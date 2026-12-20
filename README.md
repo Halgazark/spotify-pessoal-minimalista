@@ -8,6 +8,8 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
 - **Retrospectiva particular:** o resumo do que você ouviu, como as retrospectivas de fim de ano dos serviços de streaming, só que a qualquer hora e para qualquer período, calculado no seu navegador.
 
+**Abrir o app:** [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/). Abra no celular ou no computador e instale (veja [como](#instalar-no-celular-e-no-windows)).
+
 > Para outra IA continuar este projeto: leia primeiro o [`AGENTS.md`](AGENTS.md).
 
 ---
