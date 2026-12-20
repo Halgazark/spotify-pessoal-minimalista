@@ -1,4 +1,4 @@
-/* Vitrola · library.js
+/* Onda · library.js
  * A biblioteca: importa arquivos, extrai capas e letras, monta os índices
  * (álbuns, artistas, gêneros, décadas), busca, curtidas, contagem de plays,
  * playlists e backup. Tudo local, nada sai do navegador.
@@ -22,8 +22,11 @@
   // Pastas que não dizem nada sobre álbum ou artista.
   const GENERIC = /^(m[uú]sicas?|music|my music|minhas m[uú]sicas|mp3s?|flacs?|downloads?|audio|[aá]udio|songs|biblioteca|library|itunes( media)?|media|m[ií]dia|albums|[aá]lbuns|artists|artistas|desktop|[aá]rea de trabalho|documentos|documents)$/i;
   const DISC_DIR = /^(?:cd|dis[ck]o?|volume|vol\.?)[\s._-]*(\d{1,2})$/i;
-  const FEAT = /\s+(?:feat\.?|ft\.|featuring)\s+/i;
   const VARIOUS = 'Vários artistas';
+  // "Various Artists", "VA", "Vários artistas"... como artista do álbum quer dizer coletânea, não um
+  // artista: o álbum mostra "Vários artistas" e ninguém ganha página com esse nome.
+  const VARIOUS_TAG = /^(?:v\.?\s?a\.?|various(?:\s+artists?)?|varios(?:\s+artistas)?|diversos(?:\s+artistas)?|artistas\s+(?:variados|diversos)|multiple\s+artists)$/;
+  const isVarious = (n) => VARIOUS_TAG.test(u.norm(n));
 
   const L = {
     tracks: new Map(), // id → track (persistido)
@@ -33,6 +36,7 @@
     session: new Map(), // id → File, para músicas "só nesta sessão"
     albums: new Map(),
     artists: new Map(),
+    credits: new Map(), // id da música → artistas com a regra 4, só quando diferem de track.artists
     genres: new Map(),
     decades: new Map(),
     albumOf: new Map(), // id da música → id do álbum
@@ -42,14 +46,131 @@
     ver: 0,
   };
 
-  /* ---------- textos de exibição ---------- */
-  const artistName = (t) => (t.artists && t.artists.length ? t.artists.join(', ') : 'Artista desconhecido');
-  const primary = (t) => (t.artists && t.artists[0] ? t.artists[0].split(FEAT)[0].trim() : '');
-  const splitArtists = (t) => {
-    const out = [];
-    for (const a of t.artists || []) for (const p of a.split(FEAT)) if (p.trim()) out.push(p.trim());
-    return [...new Set(out)];
+  /* ---------- artistas: o mesmo critério do Spotify ---------- */
+  // No Spotify, cada artista de uma música (principal ou participação) é um nome à parte, com página
+  // própria, e o nome fica inteiro do jeito que o artista usa: "Jorge & Mateus", "Earth, Wind & Fire".
+  // Os arquivos guardam tudo num campo só ("A; B; C", "A feat. B"), então o app refaz a separação:
+  //   1. separadores de lista: ";" (é como os baixadores gravam "A; B; C"), o separador nulo dos
+  //      valores múltiplos e "/" (o ID3v2.3 separa assim), menos em nomes curtos como "AC/DC";
+  //   2. participação no campo de artista: "A feat. B", "ft.", "featuring", "part.";
+  //   3. participação no título: "Música (feat. B)" credita B (o título continua como veio);
+  //   4. ",", "&", " e ", " and ", " x " e "+" só separam quando cada parte é um artista que aparece
+  //      sozinho em outra música da biblioteca: "Jorge & Mateus" fica inteiro; "A, B" vira A e B se a
+  //      biblioteca tem A e B. Nomes com vírgula dentro de uma lista também saem certos
+  //      ("Tyler, The Creator, Kali Uchis" → Tyler, The Creator e Kali Uchis).
+  // 1 a 3 valem ao criar a música (importação e carga) e ficam em track.artists; 4 depende da
+  // biblioteca toda, é refeito em cada rebuild e fica em L.credits (veja artistsOf).
+  const LIST = /\s*[;\uff1b\u0000]\s*/;
+  const SLASH = /\s*\/\s*/;
+  const FEAT = /\s+(?:feat\.?|ft\.|featuring|part\.)\s+/i;
+  const FEAT_PAREN = /\s*[([]\s*(?:feat\.?|ft\.|featuring|part\.)\s+([^)\]]+)[)\]]/gi;
+  const TITLE_FEAT = /[([]\s*(?:feat\.?|ft\.|featuring|part\.)\s+([^)\]]+)[)\]]|\s(?:feat\.|ft\.|featuring)\s+([^()[\]]+)$/gi;
+  const NUMBER = /^\s*(?:\d+|[IVXLC]+)\s*$/; // "(Part. 2)" e "(Part. II)" não são artistas
+  const JOIN = /(\s*,\s*|\s+(?:&|e|and|x|\+)\s+)/i;
+  // "/" separa, menos quando todas as partes são curtas ("AC/DC").
+  const slash = (s) => {
+    const parts = s.split(SLASH).map((p) => p.trim()).filter(Boolean);
+    return parts.length > 1 && parts.some((p) => p.length > 3) ? parts : [s];
   };
+  // Regras 1 e 2: campo(s) de artista → nomes, sem vazios nem repetidos (maiúsculas e acentos não
+  // contam para repetir: fica a primeira grafia).
+  function splitNames(list) {
+    const out = [];
+    const seen = new Set();
+    const add = (s) => {
+      s = s.trim();
+      const k = u.norm(s);
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        out.push(s);
+      }
+    };
+    const take = (text) => {
+      for (const piece of text.split(LIST)) {
+        const guests = [];
+        const main = piece.replace(FEAT_PAREN, (m, names) => (NUMBER.test(names) ? m : (guests.push(names), ' ')));
+        for (const part of main.split(FEAT)) for (const n of slash(part)) add(n);
+        for (const g of guests) take(g);
+      }
+    };
+    for (const a of Array.isArray(list) ? list : [list]) if (a != null && a !== '') take(String(a));
+    return out;
+  }
+  // Regra 3: participações escritas no título.
+  function titleGuests(title) {
+    const out = [];
+    String(title || '').replace(TITLE_FEAT, (m, a, b) => {
+      const names = a || b;
+      if (names && !NUMBER.test(names)) out.push(names);
+      return m;
+    });
+    return out;
+  }
+  // Artistas de uma música nova: o campo de artista e as participações do título.
+  const creditsOf = (artists, title) => splitNames([...(Array.isArray(artists) ? artists : [artists]), ...titleGuests(title)]);
+
+  // Regra 4. known: nomes que aparecem inteiros em alguma música ou artista do álbum (refeito em
+  // cada rebuild); parts: cache nome → partes (ou null), valendo até o próximo rebuild.
+  let known = new Set();
+  const parts = new Map();
+  function segment(name) {
+    let r = parts.get(name);
+    if (r !== undefined) return r;
+    r = null;
+    const bits = JOIN.test(name) ? name.split(JOIN) : [];
+    // bits = [nome, separador, nome, ...]. Procura a divisão em menos partes, todas conhecidas
+    // (o nome inteiro não conta: ele sempre é "conhecido", pela própria música).
+    if (bits.length >= 3 && bits.length <= 31) {
+      const n = (bits.length + 1) / 2;
+      const piece = (i, j) => bits.slice(2 * i, 2 * j - 1).join('').trim();
+      const best = new Array(n + 1).fill(Infinity);
+      const from = new Array(n + 1).fill(-1);
+      best[0] = 0;
+      for (let j = 1; j <= n; j++) {
+        for (let i = 0; i < j; i++) {
+          if (best[i] + 1 >= best[j] || (i === 0 && j === n) || !known.has(u.norm(piece(i, j)))) continue;
+          best[j] = best[i] + 1;
+          from[j] = i;
+        }
+      }
+      if (best[n] !== Infinity) {
+        r = [];
+        for (let j = n; j > 0; j = from[j]) r.unshift(piece(from[j], j));
+      }
+    }
+    parts.set(name, r);
+    return r;
+  }
+  // Nomes (já separados pelas regras 1 a 3) → nomes com a regra 4. Devolve a mesma lista quando
+  // nada muda.
+  function creditNames(names) {
+    let out = null;
+    for (let i = 0; i < names.length; i++) {
+      const p = segment(names[i]);
+      if (p) (out = out || names.slice(0, i)).push(...p);
+      else if (out) out.push(names[i]);
+    }
+    return out ? uniq(out) : names;
+  }
+  const uniq = (names) => {
+    const seen = new Set();
+    return names.filter((n) => {
+      const k = u.norm(n);
+      return k && !seen.has(k) && seen.add(k);
+    });
+  };
+  // Os artistas de uma música, como aparecem na tela e nos índices.
+  const artistsOf = (t) => L.credits.get(t.id) || t.artists || [];
+
+  /* ---------- textos de exibição ---------- */
+  const UNKNOWN = 'Artista desconhecido';
+  const artistName = (t) => {
+    const a = artistsOf(t);
+    return a.length ? a.join(', ') : UNKNOWN;
+  };
+  const primary = (t) => artistsOf(t)[0] || '';
+  // Mantida para o diário da Retrospectiva e para quem já usava: os mesmos nomes de artistsOf.
+  const splitArtists = (t) => artistsOf(t);
   // "FLAC · 24-bit/96 kHz" ou "MP3 · 320 kbps". O formatador é um só: criar um a cada chamada
   // (toLocaleString com opções) custava mais que todo o resto de L.rebuild junto.
   const KHZ = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
@@ -230,13 +351,19 @@
       if (!groups.has(g)) groups.set(g, { dir, list: [] });
       groups.get(g).list.push(t);
     }
-    const eff = (t) => u.norm(t.albumArtist || primary(t));
+    // Vale o primeiro nome do artista do álbum: baixadores que repetem ali os artistas de cada
+    // faixa ("A; B", "A; C") não podem partir o álbum em vários.
+    const aa = (t) => {
+      const n = albumNames(t.albumArtist)[0] || '';
+      return isVarious(n) ? '*' : u.norm(n);
+    };
+    const eff = (t) => aa(t) || u.norm(primary(t));
     for (const [g, { dir, list }] of groups) {
       let sub = () => '';
       if (!dir) sub = (t) => (t.compilation ? '*' : eff(t));
       else if (!list.some((t) => t.compilation)) {
-        const tagged = new Set(list.map((t) => u.norm(t.albumArtist || '')));
-        if (!tagged.has('') && tagged.size > 1) sub = (t) => u.norm(t.albumArtist);
+        const tagged = new Set(list.map(aa));
+        if (!tagged.has('') && tagged.size > 1) sub = aa;
         else {
           const count = new Map();
           for (const t of list) count.set(eff(t), (count.get(eff(t)) || 0) + 1);
@@ -260,16 +387,53 @@
     return [best, n];
   };
   const byDiscTrack = (a, b) => (a.disc || 1) - (b.disc || 1) || (a.track || 999) - (b.track || 999) || u.cmp(a.title, b.title);
+  // Artista do álbum pelas tags: os nomes que todas as faixas marcadas têm em comum ("A; B" em
+  // todas → A e B). Baixadores que repetem ali os artistas de cada faixa ("A; B", "A; C") ficam
+  // com "A". Sem nome em comum (uma faixa com tag errada), vale o valor mais frequente.
+  function albumArtists(items) {
+    const vals = new Set();
+    for (const t of items) if (t.albumArtist) vals.add(t.albumArtist);
+    const lists = [...vals].map(albumNames).filter((l) => l.length);
+    if (lists.length < 2) return lists[0] || [];
+    const has = (l, n) => l.some((m) => u.norm(m) === u.norm(n));
+    const common = lists[0].filter((n) => lists.every((l) => has(l, n)));
+    return common.length ? common : albumNames(mostCommon(items.map((t) => t.albumArtist))[0]);
+  }
+  // Nomes de um "artista do álbum", com as 4 regras (cache válido até o próximo rebuild).
+  const albumCache = new Map();
+  function albumNames(s) {
+    if (!s) return [];
+    let r = albumCache.get(s);
+    if (r === undefined) albumCache.set(s, (r = creditNames(splitNames(s))));
+    return r;
+  }
 
   // Texto da busca de cada música. Os campos de texto de uma música nunca mudam no lugar (reler o
   // arquivo cria outro objeto), então o texto fica guardado junto ao objeto.
   const texts = new WeakMap();
   const textOf = (t) => {
     let s = texts.get(t);
-    if (s === undefined) texts.set(t, (s = u.norm([t.title, artistName(t), t.album, t.albumArtist, t.genre, t.year || '', t.name].join(' '))));
+    if (s === undefined) texts.set(t, (s = u.norm([t.title, (t.artists || []).join(', '), t.album, t.albumArtist, t.genre, t.year || '', t.name].join(' '))));
     return s;
   };
   function rebuild() {
+    // Regra 4 dos artistas: quem aparece inteiro em alguma música ou artista do álbum.
+    known = new Set();
+    parts.clear();
+    albumCache.clear();
+    L.credits.clear();
+    const aaSeen = new Set();
+    for (const t of L.tracks.values()) {
+      for (const n of t.artists || []) known.add(u.norm(n));
+      if (t.albumArtist && !aaSeen.has(t.albumArtist)) {
+        aaSeen.add(t.albumArtist);
+        for (const n of splitNames(t.albumArtist)) known.add(u.norm(n));
+      }
+    }
+    for (const t of L.tracks.values()) {
+      const c = creditNames(t.artists || []);
+      if (c !== t.artists) L.credits.set(t.id, c);
+    }
     const albums = new Map();
     const artists = new Map();
     const genres = new Map();
@@ -308,9 +472,20 @@
     for (const a of albums.values()) {
       a.items.sort(byDiscTrack);
       a.tracks = a.items.map((t) => t.id);
-      const [aa] = mostCommon(a.items.map((t) => t.albumArtist));
-      const [pa, pn] = mostCommon(a.items.map(primary));
-      a.artist = aa || (a.items.some((t) => t.compilation) || (a.items.length > 2 && pn / a.items.length < 0.5) ? VARIOUS : pa || 'Artista desconhecido');
+      // a.artist: o texto exibido; a.artists: os nomes, cada um com página de artista.
+      const tagged = albumArtists(a.items);
+      const vaTag = tagged.length > 0 && tagged.every(isVarious);
+      if (tagged.length && !vaTag) {
+        a.artist = tagged.join(', ');
+        a.artists = tagged;
+      } else {
+        const [pa, pn] = mostCommon(a.items.map(primary));
+        const various = vaTag || a.items.some((t) => t.compilation) || (a.items.length > 2 && pn / a.items.length < 0.5);
+        a.artist = various ? VARIOUS : pa || UNKNOWN;
+        a.artists = various || !pa ? [] : [pa];
+      }
+      // Um "artista do álbum" escrito "Vários artistas" ou "Artista desconhecido" não vira página.
+      a.artists = a.artists.filter((n) => !isVarious(n) && n !== UNKNOWN);
       a.year = mostCommon(a.items.map((t) => t.year))[0] || 0;
       a.cover = mostCommon(a.items.map((t) => t.cover))[0] || null;
       // Com reduce, e não Math.max(...lista): acima de ~120 mil argumentos o espalhamento estoura a
@@ -324,7 +499,7 @@
       a.quality = q.size === 1 ? [...q][0] : '';
       a.demo = a.items.every((t) => t.src === 'demo');
       for (const t of a.items) L.albumOf.set(t.id, a.id);
-      if (a.artist !== VARIOUS && a.artist !== 'Artista desconhecido') artistEntry(a.artist).albums.add(a.id);
+      for (const n of a.artists) artistEntry(n).albums.add(a.id);
       delete a.items;
       byId.set(a.id, a);
     }
@@ -551,7 +726,8 @@
       if (!same) {
         const meta = await V.tags.parse(file);
         const pi = fromPath(e.path);
-        const tagArtist = meta.artists[0] || '';
+        const tagArtists = splitNames(meta.artists);
+        const tagArtist = tagArtists[0] || '';
         const known = tagArtist || pi.artistDir;
         let title = meta.title;
         if (!title) title = pi.fileArtist && known && u.norm(pi.fileArtist) !== u.norm(known) ? pi.fullTitle : pi.title;
@@ -580,7 +756,7 @@
           mtime: file.lastModified,
           added: (old && old.added) || now,
           title: title || 'Sem título',
-          artists: meta.artists.length ? meta.artists : [pi.artistDir || (pi.fileArtist && !pi.artistDir ? pi.fileArtist : '')].filter(Boolean),
+          artists: creditsOf(tagArtists.length ? tagArtists : pi.artistDir || pi.fileArtist, title || 'Sem título'),
           albumArtist: meta.albumArtist || '',
           album: meta.album || pi.album,
           year: meta.year || pi.year || 0,
@@ -639,7 +815,7 @@
           await one(e);
         } catch (err) {
           job.failed++;
-          console.warn('Vitrola: falha ao importar', e.path, err);
+          console.warn('Onda: falha ao importar', e.path, err);
         }
         job.done++;
         if (batch.length >= 30) await flush();
@@ -678,6 +854,7 @@
 
   // Abre o seletor de pastas nativo e registra a pasta vinculada (modo 'link').
   async function pickRoot() {
+    // O id é interno (vem do nome antigo do app): o navegador lembra por ele a última pasta escolhida.
     const dir = await window.showDirectoryPicker({ id: 'vitrola-musica', mode: 'read' });
     for (const r of L.roots.values()) if (r.handle && (await r.handle.isSameEntry(dir).catch(() => false))) return r;
     const root = { id: 'd' + u.hashId(dir.name + ':' + Date.now()), name: dir.name, handle: dir, added: Date.now() };
@@ -982,7 +1159,7 @@
   async function exportBackup() {
     return JSON.stringify(
       {
-        app: 'vitrola',
+        app: 'onda',
         version: 2,
         exported: new Date().toISOString(),
         tracks: [...L.tracks.values()].map((t) => ({ id: t.id, path: t.path, size: t.size, title: t.title, artist: artistName(t), album: t.album, plays: t.plays || 0, lastPlayed: t.lastPlayed || 0, liked: t.liked || 0 })),
@@ -996,7 +1173,8 @@
   }
   async function importBackup(text) {
     const data = JSON.parse(text);
-    if (!data || data.app !== 'vitrola' || !Array.isArray(data.tracks)) throw new Error('Este arquivo não é um backup do Vitrola.');
+    // Backups feitos quando o app se chamava Vitrola continuam valendo.
+    if (!data || !['onda', 'vitrola'].includes(data.app) || !Array.isArray(data.tracks)) throw new Error('Este arquivo não é um backup da Onda.');
     const byPath = new Map([...L.tracks.values()].map((t) => [t.path.toLowerCase() + '|' + t.size, t]));
     const map = new Map();
     let matched = 0;
@@ -1045,7 +1223,12 @@
       store.all('roots').catch(() => []),
       store.kv('history', []),
     ]);
-    for (const t of tracks) L.tracks.set(t.id, t);
+    for (const t of tracks) {
+      // Músicas guardadas antes da 1.3 podem ter "A; B" ou "A feat. B" como um nome só: separa ao
+      // carregar (o objeto acabou de sair do banco; nada guardou texto dele ainda).
+      t.artists = creditsOf(t.artists || [], t.title);
+      L.tracks.set(t.id, t);
+    }
     for (const c of covers) L.covers.set(c.id, c);
     for (const p of playlists) L.playlists.set(p.id, p);
     for (const r of roots) L.roots.set(r.id, r);
@@ -1066,7 +1249,7 @@
   }
 
   Object.assign(L, {
-    VARIOUS, artistName, primary, splitArtists, quality, fromPath, parseLRC, coverFromBytes, coverURL, coverColor,
+    VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, parseLRC, coverFromBytes, coverURL, coverColor,
     rebuild, changed, sorted, playable, available, getFile, lyricsOf, rootPermission, needsPermission,
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     saveTrack, removeTracks, removeDemo, clearAll, clearListening, toggleLike, countPlay,

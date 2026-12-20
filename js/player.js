@@ -1,4 +1,4 @@
-/* Vitrola · player.js
+/* Onda · player.js
  * Um único <audio> para o app inteiro. Mantém o contexto (álbum, playlist...),
  * a fila manual "A seguir", aleatório, repetição, volume, contagem de plays (e o diário da
  * retrospectiva, em retro.js), Media Session (teclas de mídia e tela de bloqueio) e o estado salvo.
@@ -466,7 +466,7 @@
   } catch {}
 
   /* ---------- estado salvo ---------- */
-  const LS = 'vitrola:player';
+  const LS = 'vitrola:player'; // nome antigo do app, de propósito: trocar perderia a fila guardada
   // heard: a audição da música atual que já contou (para não contar de novo depois de recarregar).
   const heard = () => {
     const e = V.retro.live();

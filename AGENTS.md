@@ -1,4 +1,4 @@
-# AGENTS.md: guia para IAs que forem trabalhar no Vitrola
+# AGENTS.md: guia para IAs que forem trabalhar na Onda
 
 Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verdade sobre regras, estrutura e convenções. Detalhes de fluxo estão em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) e o visual em [`docs/DESIGN.md`](docs/DESIGN.md).
 
@@ -7,6 +7,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 1. **O que é:** um player de música pessoal que roda no navegador. A pessoa adiciona os próprios MP3/FLAC/M4A/OGG/Opus/WAV e ouve por álbuns, artistas, playlists e busca.
 2. **Como é feito:** HTML, CSS e JavaScript puros, **sem build, sem dependências e sem servidor**. Abre direto do `index.html` (inclusive por `file://`). Num endereço `https` (GitHub Pages, por exemplo), vira app instalável (PWA) no celular e no computador, que abre sem internet: `manifest.json`, `sw.js` e `js/pwa.js`.
 3. **Onde ficam os dados:** no IndexedDB `vitrola` do navegador (metadados, capas, letras, playlists e, no modo cópia, o próprio áudio). Nada sai do computador.
+   - O app se chamava **Vitrola** até a versão 1.2 e virou **Onda** na 1.3. Os nomes internos `vitrola` ficaram de propósito: o banco IndexedDB, a chave `localStorage` `vitrola:player`, o cache do service worker e o id `vitrola-musica` do seletor de pasta. **Não troque:** a pessoa perderia a biblioteca, o estado do player ou a pasta lembrada. Backups com `app: 'vitrola'` continuam aceitos.
 4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.retro`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.plat`, `V.pwa`). Os módulos conversam por eventos (`V.on` / `V.emit`).
 5. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
@@ -57,8 +58,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `icons/` | | Ícones do app: `icon.svg` e `favicon-32.png` (aba), `icon-192/512.png` (normal), `maskable-192/512.png` (com fundo, para recorte do Android), `apple-touch-icon.png` (iPhone). Desenho em `docs/DESIGN.md`, "Ícone do app" | |
 | `js/util.js` | `V.u`, `V.on`, `V.emit` | DOM, escape, formatação, hashes, aleatoriedade com semente, cores, ícones SVG e o barramento de eventos | `$`, `$$`, `esc`, `fmtTime`, `fmtBytes`, `plural`, `norm` (sem acento e minúsculo), `cmp`, `hashId`, `hashBytes`, `debounce`, `throttle`, `rng`, `shuffle`, `daySeed`, `dominantColor`, `accentFrom`, `icon(nome)` |
 | `js/store.js` | `V.store` | IndexedDB com reserva em memória | `init`, `all`, `get`, `put`, `putMany`, `del`, `delMany`, `clear`, `range(store, de, até)`, `delRange`, `kv(k, padrão)`, `setKv`, `estimate`, `persist`, `persisted`, `persistent` |
-| `js/tags.js` | `V.tags` | Leitor de tags e duração sem dependências (ID3, Vorbis, MP4, RIFF) | `parse(blob) → Meta`, `genreName`, `GENRES` |
-| `js/library.js` | `V.lib` | Importação, capas, letras, índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot`, `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `getFile`, `lyricsOf`, `toggleLike`, `countPlay`, `createPlaylist`..., `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
+| `js/tags.js` | `V.tags` | Leitor de tags e duração sem dependências (ID3, Vorbis, MP4, RIFF). Com o campo `ARTISTS` (um valor por artista), ele substitui `ARTIST` | `parse(blob) → Meta`, `genreName`, `GENRES` |
+| `js/library.js` | `V.lib` | Importação, capas, letras, separação de artistas (o critério do Spotify), índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `splitNames`, `creditsOf`, `creditNames`, `artistsOf`, `artistName`, `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot`, `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `getFile`, `lyricsOf`, `toggleLike`, `countPlay`, `createPlaylist`..., `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
 | `js/retro.js` | `V.retro` | Diário de escuta (um registro por música ouvida, no store `kv`) e as contas da Retrospectiva, puras e testadas | `start`, `progress`, `end`, `flush`, `live`, `resume`, `load`, `clear`, `forget`, `exportData`, `importData`, `periods`, `defaultPeriod`, `bounds`, `topName`, `summarize` |
 | `js/player.js` | `V.player` | Um único `<audio>`: contexto, fila manual, aleatório, repetir, volume, ReplayGain, contagem de plays (e o diário), pré-carga, Media Session, estado salvo (com a audição em andamento) | `playContext`, `next`, `prev`, `toggle`, `seek`, `addToQueue`, `playNext`, `upcoming`, `setShuffle`, `cycleRepeat`, `setVolume`, `setRG`, `restore`, `retry`, `time`, `duration`, `isPlaying` |
 | `js/demo.js` | `V.demo` | 6 álbuns de exemplo fictícios: capas desenhadas em canvas e áudio sintetizado na hora; letra sincronizada em "Manhã de Domingo" | `install`, `render`, `ALBUMS` |
@@ -67,14 +68,15 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `js/platform.js` | `V.plat` | Integração opcional com a plataforma de artefatos do Claude (`window.claude`): downloads, app de desktop, exportar, recarga a quente | `exportBackup`, `saveFile`, `initDesktop`, `trayToggle`, `install`, `applyHot` |
 | `js/pwa.js` | `V.pwa` | App instalável: registra o `sw.js`, preenche "Ajustes → Aplicativo" (botão Instalar, caminho no iPhone, "você está no app") e recebe músicas e atalhos vindos do sistema (`launchQueue`) | `start` (chamado no boot), `install`, `openFiles(files)`, `launch(params)`, `usable`, `standalone()` |
 | `js/app.js` | | Boot, cliques (`data-go` e `data-act` → mapa `ACT`), atalhos de teclado, arrastar e soltar. Publica `UI.TOP` (as telas de primeiro nível) | `boot`, `ACT`, `grant` |
-| `tests/library.test.mjs` | | Funções puras: caminho, LRC, qualidade, agrupamento de álbuns | |
+| `tests/library.test.mjs` | | Funções puras: caminho, LRC, qualidade, agrupamento de álbuns, separação de artistas e coletâneas | |
 | `tests/retro.test.mjs` | | Diário e contas da Retrospectiva: totais, rankings, destaques, fusos e horário de verão, backup, apagar e as corridas entre leitura, gravação e retomada | |
 | `tests/perf.mjs` | | Mede o desempenho com uma biblioteca sintética (padrão: 20 mil músicas) | |
 | `tests/make_fixtures.py` | | Gera 21 arquivos de áudio de teste e `expected.json` | |
-| `tests/tags.test.mjs` | | Confere `V.tags.parse` contra os arquivos gerados | |
+| `tests/tags.test.mjs` | | Confere `V.tags.parse` contra os arquivos gerados, e o campo `ARTISTS` em MP3, FLAC e M4A montados byte a byte | |
 | `tests/e2e.mjs` | | Ponta a ponta no Chromium via Playwright | |
 | `tests/estresse.mjs` | | Estresse: centenas de ações aleatórias, repetíveis pela semente, no computador, no celular e numa tela média clara. Falha com erro no console, dois menus abertos, tela de erro, volume inválido ou player apontando para música que não existe | |
-| `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/vitrola-<versão>.zip` e `dist/vitrola-<versão>-para-ia.md` (tudo num arquivo de texto). Veja "Entregar uma versão" | |
+| `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/onda-<versão>.zip` e `dist/onda-<versão>-para-ia.md` (tudo num arquivo de texto). Veja "Entregar uma versão" | |
+| `tools/icones.mjs` | | Ferramenta, fora do app: gera `icons/icon.svg` e os PNG a partir de um desenho só (a onda branca sobre o coral). Precisa do Playwright. Veja `docs/DESIGN.md`, "Ícone do app" | |
 
 ## Modelo de dados
 
@@ -88,7 +90,7 @@ Guardada no store `tracks` e mantida em `L.tracks` (um `Map` de id para track).
 | `path`, `name` | string | Caminho relativo (`Pasta/Álbum/01 - Faixa.flac`) e nome do arquivo |
 | `size`, `mtime` | number | Tamanho e data do arquivo. Se os dois não mudarem, a reimportação **não relê as tags** |
 | `added` | number | Quando entrou na biblioteca (ms) |
-| `title`, `artists[]`, `albumArtist`, `album`, `year`, `track`, `trackTotal`, `disc`, `discTotal`, `genre`, `compilation` | | Das tags. Sem tags, vêm do caminho (`fromPath`) |
+| `title`, `artists[]`, `albumArtist`, `album`, `year`, `track`, `trackTotal`, `disc`, `discTotal`, `genre`, `compilation` | | Das tags. Sem tags, vêm do caminho (`fromPath`). `artists[]` já vem separado pelas regras 1 a 3 de "Artistas" (abaixo), na importação e de novo em `L.load()`. Para exibir e agrupar, use `L.artistsOf(t)`, nunca `t.artists` direto |
 | `duration` | number | Segundos |
 | `codec`, `sampleRate`, `bits`, `channels`, `bitrate`, `lossless` | | Qualidade técnica. `quality(t)` monta "FLAC · 24-bit/96 kHz" |
 | `rgTrack`, `rgAlbum` | number ou undefined | ReplayGain em dB |
@@ -106,11 +108,12 @@ Guardada no store `tracks` e mantida em `L.tracks` (um `Map` de id para track).
 
 | Índice | Conteúdo |
 | --- | --- |
-| `L.albums` | id → `{ id: 'a'+hash, key, title, loose, tracks[], artist, year, cover, added, duration, plays, lastPlayed, discs, quality, demo }`. `loose: true` é o álbum "Faixas avulsas" de um artista |
+| `L.albums` | id → `{ id: 'a'+hash, key, title, loose, tracks[], artist, artists[], year, cover, added, duration, plays, lastPlayed, discs, quality, demo }`. `artist` é o texto exibido ("A, B" ou "Vários artistas"); `artists[]` são os nomes com página (vazio numa coletânea). `loose: true` é o álbum "Faixas avulsas" de um artista |
 | `L.artists` | id → `{ id: 'r'+hash, key, name, albums[], appears[], tracks[], plays, cover }`. `appears` são álbuns de outros em que o artista participa |
 | `L.genres` | chave normalizada → `{ id, name, tracks[] }`. Vários gêneros numa tag são separados por `;` |
 | `L.decades` | 1990 → `{ id: 1990, name: 'Anos 90', tracks[] }` |
 | `L.albumOf` | id da música → id do álbum |
+| `L.credits` | id da música → nomes, só para as músicas que a regra 4 de "Artistas" muda. Refeito em cada `rebuild()`. Leia por `L.artistsOf(t)` |
 | `L.text` | id da música → texto normalizado para a busca |
 | `L.covers`, `L.playlists`, `L.roots` | Espelhos dos stores de mesmo nome |
 | `L.session` | id → `File`, para músicas `'session'` |
@@ -121,7 +124,23 @@ Guardada no store `tracks` e mantida em `L.tracks` (um `Map` de id para track).
 - todas as faixas têm "artista do álbum" e há mais de um valor; ou
 - a pasta tem 2 ou 3 artistas com pelo menos 3 faixas cada.
 
-O artista do álbum é o "artista do álbum" mais comum. Na falta dele, vira "Vários artistas" se o disco for coletânea ou se nenhum artista tiver metade das faixas. Os casos difíceis estão em `tests/library.test.mjs`.
+O artista do álbum vem da tag "artista do álbum", separada pelas mesmas regras dos artistas. Se as faixas têm valores diferentes, valem os nomes em comum a todas (baixadores que repetem ali os artistas de cada faixa não partem o álbum). "Various Artists", "VA", "Various", "Vários artistas" e parecidos querem dizer coletânea: o álbum mostra "Vários artistas" e ninguém ganha página com esse nome. Sem a tag, vale o artista principal mais comum, ou "Vários artistas" se o disco for coletânea ou se nenhum artista tiver metade das faixas. Os casos difíceis estão em `tests/library.test.mjs`.
+
+### Artistas: o mesmo critério do Spotify
+
+A pessoa pediu que os artistas fossem separados "com o mesmo critério do Spotify": cada artista de uma música, principal ou participação, é um nome à parte, com página própria, e o nome fica inteiro do jeito que o artista usa ("Jorge & Mateus", "Earth, Wind & Fire"). Fontes em `docs/REFERENCIAS.md`. O código está em `library.js`, bloco "artistas: o mesmo critério do Spotify":
+
+1. `;` (e `；`), o caractere nulo e `/` separam. A barra não separa quando todas as partes têm até 3 letras ("AC/DC").
+2. "feat.", "feat", "ft.", "featuring" e "part." no campo de artista separam, também entre parênteses.
+3. "(feat. B)", "[ft. B]" e "feat. B" no fim do título creditam B; o título não muda. "(Part. 2)" e "(Part. II)" não contam.
+4. ",", "&", " e ", " and ", " x " e "+" só separam quando **cada parte** existe inteira em outra música ou artista do álbum da biblioteca.
+
+- 1 a 3 rodam em `creditsOf(artistas, título)` na importação e em `L.load()` e ficam em `t.artists`. Por rodar na carga, bibliotecas gravadas antes da 1.3 ("A; B" num nome só) se arrumam ao abrir, sem importar de novo.
+- 4 depende da biblioteca inteira: `rebuild()` refaz o conjunto de nomes conhecidos e grava em `L.credits` só as músicas que mudam.
+- **Use sempre `L.artistsOf(t)`** (nomes) ou `L.artistName(t)` (texto "A, B"). `L.primary(t)` é o primeiro nome; `L.splitArtists` ficou como sinônimo de `artistsOf`.
+- O campo de tag `ARTISTS` (um valor por artista, do MusicBrainz Picard e outros) substitui `ARTIST` em `tags.js`. Ele só vale para músicas lidas a partir da 1.3: arquivos já importados e não modificados não são relidos, e não houve troca de versão do track para forçar a releitura (numa pasta vinculada, isso releria a coleção inteira na abertura seguinte, sem ganho para quem não usa esse campo).
+- Na interface, cada nome é um link; "Ir para o artista" abre um submenu quando há mais de um. A página de quem só participa mostra o álbum em "Aparece em".
+- Mexeu nas regras? Acrescente casos em `tests/library.test.mjs` (blocos "regras 1 e 2", "participação no título", "regra 4" e "coletânea") e rode `node tests/perf.mjs`.
 
 ### IndexedDB (`vitrola`, versão 1)
 
@@ -149,7 +168,7 @@ Se o IndexedDB não abrir em 5 segundos (modo privado, frame sem armazenamento),
 | `demoDone` | `true` depois que os exemplos foram instalados uma vez (não voltam sozinhos) |
 | `tray` | Se os controles na barra de menus estão ligados (app de desktop) |
 
-**localStorage `vitrola:player`:** cópia do estado do player gravada ao esconder ou fechar a página (`pagehide`, `visibilitychange`). O IndexedDB pode não terminar de gravar nesse momento. Na volta, `P.restore()` usa a cópia mais nova pelo campo `at`.
+**localStorage `vitrola:player`** (nome antigo, mantido): cópia do estado do player gravada ao esconder ou fechar a página (`pagehide`, `visibilitychange`). O IndexedDB pode não terminar de gravar nesse momento. Na volta, `P.restore()` usa a cópia mais nova pelo campo `at`.
 
 ## Eventos (`V.on(nome, fn)` / `V.emit(nome, dados)`)
 
@@ -269,13 +288,13 @@ Não adicione `addEventListener` por botão: um único ouvinte de clique em `doc
 node tests/library.test.mjs
 ```
 
-Precisa do Node 18 ou mais novo. Resultado atual: 34 de 34.
+Precisa do Node 18 ou mais novo. Resultado atual: 77 de 77.
 
 ```bash
 node tests/retro.test.mjs
 ```
 
-Diário de escuta e contas da Retrospectiva, sem navegador (Node 18 ou mais novo). Resultado atual: 52 de 52.
+Diário de escuta e contas da Retrospectiva, sem navegador (Node 18 ou mais novo). Resultado atual: 56 de 56.
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -285,13 +304,13 @@ python3 tests/make_fixtures.py /tmp/fixtures
 node tests/tags.test.mjs /tmp/fixtures
 ```
 
-Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Resultado atual: 21 arquivos, 190 verificações.
+Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Resultado atual: 21 arquivos e mais 4 arquivos montados no próprio teste (o campo `ARTISTS`), 194 verificações.
 
 ```bash
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
 ```
 
-Precisa do Playwright com Chromium. Resultado atual: 84 etapas, sem erros no console. O teste sobe um servidor próprio numa porta livre e cobre:
+Precisa do Playwright com Chromium. Resultado atual: 88 etapas, sem erros no console. O teste sobe um servidor próprio numa porta livre e cobre:
 - computador, tema escuro: tocar, fila, curtir, playlists, busca, letra, backup;
 - importação dos arquivos de teste;
 - recarregar a página e continuar de onde parou;
@@ -301,6 +320,7 @@ Precisa do Playwright com Chromium. Resultado atual: 84 etapas, sem erros no con
 - celular 390×844;
 - tema claro em 1440 px e 860 px;
 - correções da 1.2: foco e teclado nas listas e no menu, playlists, ReplayGain ilegível, listas que não tocam ou desatualizadas, remover a música que carrega, importação e pasta desvinculada no meio, e a lista da busca rolada até o fim;
+- artistas separados como no Spotify ("A; B", "A / B", participação no título, "&" de dupla inteiro), o submenu "Ir para o artista", a biblioteca de antes da 1.3 se arrumando ao abrir e o foco sem contorno no título ao trocar de tela pelo teclado;
 - app instalável: a lista `SHELL` contra as pastas, o Chrome considera o app instalável (manifesto e ícones), tudo guardado, abre sem internet (também numa subpasta de um servidor que troca `/index.html` por `/`), rede primeiro com espera de 4 s, convite de instalação, atalhos do ícone, "Abrir com", texto do iPhone, texto dentro do app instalado (a tela cheia comum não conta) e nenhum service worker por `file://` ou dentro de iframe.
 
 Sem a pasta de fixtures, ele pula a importação. Se ele não achar o Playwright, aponte a variável `PLAYWRIGHT` para o pacote.
@@ -311,17 +331,17 @@ Depois de mudar algo visual, olhe as capturas da segunda pasta.
 node tests/estresse.mjs 400 1
 ```
 
-Estresse com 400 ações por cenário e semente 1 (troque os números para variar). Resultado atual: sem problemas com as sementes 1, 2 e 3 e 500 ações.
+Estresse com 400 ações por cenário e semente 1 (troque os números para variar). Resultado atual (1.3): sem problemas com as sementes 1, 2 e 3 e 400 ações.
 
 ```bash
 node tests/perf.mjs
 ```
 
 Mede, com 20 mil músicas sintéticas (ou o número passado), quanto levam `L.rebuild`, as ordenações, a busca e as contas da Retrospectiva. Referência num contêiner Linux comum:
-- refazer os índices: 82 ms;
-- ordenar por artista: 49 ms;
-- buscar "amor": 18 ms;
-- Retrospectiva do ano, com 10 mil audições: 39 ms.
+- refazer os índices: 105 ms (82 ms antes da separação de artistas da 1.3);
+- ordenar por artista: 42 ms;
+- buscar "amor": 16 ms;
+- Retrospectiva do ano, com 10 mil audições: 37 ms.
 
 No navegador, com 20 mil músicas, o app abre em menos de 1 s e cada tela desenha em até 60 ms.
 
@@ -330,10 +350,10 @@ No navegador, com 20 mil músicas, o app abre em menos de 1 s e cada tela desenh
 Com os testes passando:
 
 ```bash
-python3 tools/empacotar.py 1.2
+python3 tools/empacotar.py 1.3
 ```
 
-Troque `1.2` pelo número da versão nova; sem número, sai `1.2`. Numa versão nova, troque o número também em "Sobre" (Ajustes, `js/views.js`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
+Troque `1.3` pelo número da versão nova; sem número, sai `1.3`. Numa versão nova, troque o número também em "Sobre" (Ajustes, `js/views.js`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
 - o `.zip`, com o projeto inteiro;
 - o `-para-ia.md`, com tudo num arquivo de texto, para IAs que não aceitam `.zip`.
 
@@ -383,11 +403,11 @@ A pessoa escolheu a **Retrospectiva particular**: estatísticas de escuta calcul
 
 ## App instalável (versão 1.2)
 
-A pessoa pediu o Vitrola "para celular e Windows". Em vez de três apps nativos, o mesmo código virou um app da web instalável (PWA):
+A pessoa pediu o app (então Vitrola) "para celular e Windows". Em vez de três apps nativos, o mesmo código virou um app da web instalável (PWA):
 
 - **Onde mexer:** `manifest.json`, `sw.js`, `js/pwa.js`, o `<head>` do `index.html`, `icons/` e `fonts/`. Passo a passo para a pessoa no README ("Instalar no celular e no Windows"); por dentro em `docs/ARQUITETURA.md`, seção 13.
 - **Endereço publicado:** https://halgazark.github.io/spotify-pessoal-minimalista/ (GitHub Pages da branch `main`, pasta raiz). Cada push na `main` publica de novo sozinho, e o app instalado pega a versão nova numa abertura seguinte com internet. O GitHub Pages manda `cache-control: max-age=600`, então a mudança pode levar até uns 10 minutos para chegar.
-- **Hospedagem:** precisa de `https`. O caminho recomendado é o GitHub Pages (grátis); tudo usa endereços relativos (`./`), então funciona numa subpasta como `usuario.github.io/vitrola/`. O repositório tem um `.nojekyll` vazio: o GitHub Pages serve os arquivos como estão, sem passar pelo Jekyll.
+- **Hospedagem:** precisa de `https`. O caminho recomendado é o GitHub Pages (grátis); tudo usa endereços relativos (`./`), então funciona numa subpasta como `usuario.github.io/onda/`. O repositório tem um `.nojekyll` vazio: o GitHub Pages serve os arquivos como estão, sem passar pelo Jekyll.
 - **Sem internet:** o `sw.js` guarda os arquivos do app; as músicas já ficam no aparelho.
 - **Windows e macOS:** instala pelo Chrome ou pelo Edge, abre músicas pelo "Abrir com" (`file_handlers` + `launchQueue`) e tem atalhos no ícone. Uma janela só (`launch_handler`), para não haver dois players tocando juntos.
 - **Android:** instala pelo Chrome; toca com a tela desligada, com controles na notificação (Media Session).
@@ -400,7 +420,12 @@ Outras opções de diferencial que estavam na mesa e não foram escolhidas. Perg
 1. **DJ com IA:** a pessoa descreve em linguagem natural ("algo calmo para cozinhar, sem vocal") e recebe uma playlist da própria coleção.
    - Mande para o modelo só metadados (título, artista, álbum, gênero, ano, BPM se houver), nunca o áudio.
    - Precisa de um caminho de reserva sem IA, por palavras-chave.
-2. **Modo vitrola:** a tela "tocando agora" vira um disco girando, com a capa como selo no centro, e o álbum dividido em Lado A e Lado B.
-   - É o motivo visual que já existe no logo e nas capas.
-   - Respeitar "reduzir movimento".
-3. **Rádio infinita offline:** quando a fila acaba, continua sozinha com músicas parecidas, usando só sinais locais (artista, gênero, década, o que costuma tocar junto no histórico).
+2. **Rádio infinita offline:** quando a fila acaba, continua sozinha com músicas parecidas, usando só sinais locais (artista, gênero, década, o que costuma tocar junto no histórico).
+
+## Nome novo e artistas separados (versão 1.3)
+
+- **Nome:** a pessoa não gostou de "Vitrola" ("não escuto vinil") e pediu um nome moderno e agradável. Virou **Onda**: curto, fácil de dizer, lembra onda sonora e "estar na onda", e não é marca de outro serviço de música. A pessoa pode pedir outro nome; para trocar, procure "Onda" em `index.html`, `manifest.json`, `js/`, `css/app.css` (comentários), `tools/`, testes e documentos, e mantenha os nomes internos `vitrola` (veja o Resumo).
+- **Visual:** saíram todos os discos de vinil. O motivo agora é a onda do logo: ícones, capa que falta, cartões de gênero, Retrospectiva e o ícone `wave` (`docs/DESIGN.md`, "Motivo de onda").
+- **Artistas:** a tela Artistas mostrava "YUNG LIXO; Biffe; Hakuro" como um artista só. Agora cada um é separado com o critério do Spotify (seção "Artistas: o mesmo critério do Spotify", acima), inclusive o campo `ARTISTS` das tags e as coletâneas marcadas só por "Various Artists".
+- **Foco:** ao trocar de tela pelo teclado, o título ganhava um contorno de foco. O foco continua indo para o título (o leitor de tela anuncia a tela nova), sem o contorno.
+

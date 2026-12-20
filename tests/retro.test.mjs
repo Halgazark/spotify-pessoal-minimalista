@@ -27,7 +27,11 @@ const eq = (got, want, label) => {
 const at = (y, m, d, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
 
 /* ---------- biblioteca de teste ---------- */
-const T = (o) => L.tracks.set(o.id, { src: 'blob', artists: [], album: '', albumArtist: '', year: 0, track: 0, disc: 0, genre: '', duration: 200, plays: 0, added: 1, ...o });
+const T = (o) => {
+  const t = { src: 'blob', artists: [], album: '', albumArtist: '', year: 0, track: 0, disc: 0, genre: '', duration: 200, plays: 0, added: 1, ...o };
+  t.artists = L.creditsOf(t.artists, t.title); // como na importação e na carga
+  return L.tracks.set(t.id, t);
+};
 T({ id: 't1', title: 'Manhã', artists: ['Maré Alta'], album: 'Faróis', path: 'M/Maré Alta/Faróis/01.mp3', genre: 'MPB', duration: 200, cover: 'c1' });
 T({ id: 't2', title: 'Farol', artists: ['Maré Alta feat. Ana Lume'], album: 'Faróis', path: 'M/Maré Alta/Faróis/02.mp3', genre: 'MPB', duration: 180, cover: 'c1' });
 T({ id: 't3', title: 'Manhã', artists: ['Maré Alta'], album: 'Ao Vivo', path: 'M/Maré Alta/Ao Vivo/05.mp3', genre: 'MPB', duration: 190 });
@@ -68,6 +72,16 @@ eq(s.timeline[2], { label: 'mar', plays: 6, secs: 930 }, 'mês de março');
 eq(s.streak && [s.streak.len, s.streak.from === R.dayNum(at(2026, 3, 10)), s.streak.to === R.dayNum(at(2026, 3, 12))], [3, true, true], 'sequência de 3 dias');
 eq(s.peakDay && [s.peakDay.plays, s.peakDay.day === R.dayNum(at(2026, 3, 10))], [3, true], 'dia com mais músicas');
 eq(s.repeat && [s.repeat.title, s.repeat.n, s.repeat.day === R.dayNum(at(2026, 3, 10))], ['Manhã', 3, true], 'música repetida num dia só');
+
+// Registros de antes da 1.2.1, de músicas que saíram: "A; B" guardado como um nome só.
+const antigo = R.summarize([
+  E('gone2', at(2026, 8, 1, 10), 200, { ti: 'Junto', ar: ['YUNG LIXO; Biffe'], al: 'Fita' }),
+  E('gone3', at(2026, 8, 1, 11), 200, { ti: 'Sozinho', ar: ['YUNG LIXO'], al: 'Fita' }),
+], '2026', now);
+eq(antigo.topArtists.map((x) => [x.name, x.plays]), [['YUNG LIXO', 2], ['Biffe', 1]], 'diário antigo: nomes juntos com ";" contam separados');
+eq(antigo.artists, 2, 'diário antigo: dois artistas, não três');
+eq(antigo.top.map((x) => x.artist).sort(), ['YUNG LIXO', 'YUNG LIXO, Biffe'], 'diário antigo: artistas da música separados por vírgula');
+eq(antigo.topAlbums.map((x) => [x.title, x.plays]), [['Fita', 2]], 'diário antigo: o álbum conta junto pelo artista principal');
 eq(s.discovery && [s.discovery.name, s.discovery.plays, s.discovery.first === at(2026, 3, 10, 8)], ['Maré Alta', 5, true], 'descoberta: artista que nunca tinha tocado antes do ano');
 eq(s.genre && [s.genre.name, +s.genre.share.toFixed(3)], ['MPB', 0.833], 'gênero mais ouvido');
 
@@ -200,6 +214,7 @@ await L.clearListening();
 await store.setKv('retroSeeded', false);
 R._reset();
 const tD = at(2026, 6, 4, 10);
+// Backup do tempo em que o app se chamava Vitrola: continua valendo.
 await L.importBackup(JSON.stringify({ app: 'vitrola', version: 2, tracks: [], playlists: [], history: [{ id: 't2', at: tD, src: null }], listens: [{ id: 't2', at: tD, s: 33, ti: 'Farol', ar: ['Maré Alta'], al: 'Faróis' }] }));
 eq((await R.load()).map((e) => [e.id, e.s]), [['t2', 33]], 'restaurar numa instalação nova: tempo exato do backup');
 eq(L.history.map((h) => h.id), ['t2'], 'e as tocadas recentemente voltam também');

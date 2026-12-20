@@ -1,4 +1,4 @@
-// Teste de ponta a ponta do Vitrola num Chromium de verdade (via Playwright).
+// Teste de ponta a ponta da Onda num Chromium de verdade (via Playwright).
 //
 // Uso:
 //   node tests/e2e.mjs [pasta_fixtures] [pasta_capturas]
@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIX = process.argv[2] ? path.resolve(process.argv[2]) : null;
 const SHOTS = process.argv[3] ? path.resolve(process.argv[3]) : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'vitrola-e2e-'));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'onda-e2e-'));
 
 /* ---------- Playwright ---------- */
 const require = createRequire(import.meta.url);
@@ -457,7 +457,7 @@ await step('exporta o backup em JSON', async () => {
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-btn')]);
   await dl.saveAs(backupFile);
   const b = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
-  ok(b.app === 'vitrola' && b.playlists.length === 1 && b.tracks.filter((t) => t.liked).length === 1, 'conteúdo do backup inesperado');
+  ok(b.app === 'onda' && b.playlists.length === 1 && b.tracks.filter((t) => t.liked).length === 1, 'conteúdo do backup inesperado');
 });
 
 await step('restaura o backup numa biblioteca nova', async () => {
@@ -1109,7 +1109,7 @@ await step('o Chrome considera o app instalável (manifesto e ícones sem erros)
   const man = await cdp.send('Page.getAppManifest');
   ok(!man.errors.length, 'erros no manifesto: ' + JSON.stringify(man.errors));
   const m = JSON.parse(man.data);
-  ok(m.name === 'Vitrola' && m.display === 'standalone' && m.start_url === './' && m.scope === './', 'nome, modo de janela ou endereços do manifesto');
+  ok(m.name === 'Onda' && m.short_name === 'Onda' && m.display === 'standalone' && m.start_url === './' && m.scope === './', 'nome, modo de janela ou endereços do manifesto');
   ok(m.file_handlers && m.file_handlers[0].accept['audio/flac'] && m.launch_handler.client_mode === 'focus-existing', 'abrir arquivos ou janela única fora do manifesto');
   ok(['any', 'maskable'].every((k) => ['192x192', '512x512'].every((sz) => m.icons.some((i) => i.purpose === k && i.sizes === sz))), 'faltam ícones 192 e 512 (normal e maskable)');
   const ruins = await js(async (icons) => {
@@ -1198,8 +1198,8 @@ await step('convite de instalação: Ajustes mostra o botão, que chama o navega
   await page.click('#desk-set [data-act="pwa-install"]');
   await until(() => window.__pediu === true, null, 3000);
   await js(() => dispatchEvent(new Event('appinstalled')));
-  await toastHas('Vitrola instalado');
-  ok((await page.locator('#pwa-body').innerText()).includes('Vitrola instalado'), 'Ajustes não mostrou que o app foi instalado');
+  await toastHas('Onda instalada');
+  ok((await page.locator('#pwa-body').innerText()).includes('Onda instalada'), 'Ajustes não mostrou que o app foi instalado');
 });
 
 await step('atalho do ícone com a janela já aberta muda de tela', async () => {
@@ -1208,7 +1208,7 @@ await step('atalho do ícone com a janela já aberta muda de tela', async () => 
   await until(() => V.ui.route.v === 'curtidas', null, 3000);
 });
 
-await step('músicas abertas pelo sistema ("Abrir com → Vitrola") entram na biblioteca e tocam em ordem', async () => {
+await step('músicas abertas pelo sistema ("Abrir com → Onda") entram na biblioteca e tocam em ordem', async () => {
   const r = await js(async () => {
     // WAV mínimo (silêncio), com o nome que o sistema mandaria
     const wav = (secs) => {
@@ -1281,6 +1281,130 @@ await step('como arquivo local ou dentro de um iframe, o service worker não lig
   const dentro = await frame.evaluate(async () => ({ usable: V.pwa.usable, regs: (await navigator.serviceWorker.getRegistrations()).length }));
   ok(!dentro.usable && !dentro.regs, 'iframe: ' + JSON.stringify(dentro));
   await ctx.close();
+});
+
+/* =================== vários artistas num campo só =================== */
+console.log('\nVários artistas num campo só ("A; B")');
+// WAV de silêncio com uma tag ID3v2.3 dentro (chunk "id3 "), em texto ISO-8859-1.
+function wavID3(frames) {
+  const rate = 8000;
+  const n = rate;
+  const fr = Buffer.concat(
+    Object.entries(frames).map(([id, text]) => {
+      const data = Buffer.concat([Buffer.from([0]), Buffer.from(text, 'latin1')]);
+      const h = Buffer.alloc(10);
+      h.write(id, 0, 'latin1');
+      h.writeUInt32BE(data.length, 4);
+      return Buffer.concat([h, data]);
+    })
+  );
+  const head = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, (fr.length >> 21) & 0x7f, (fr.length >> 14) & 0x7f, (fr.length >> 7) & 0x7f, fr.length & 0x7f]);
+  const tag = Buffer.concat([head, fr, Buffer.alloc((head.length + fr.length) & 1)]);
+  const chunk = (id, body, size = body.length) => {
+    const h = Buffer.alloc(8);
+    h.write(id, 0, 'latin1');
+    h.writeUInt32LE(size, 4);
+    return Buffer.concat([h, body]);
+  };
+  const fmt = Buffer.alloc(16);
+  fmt.writeUInt16LE(1, 0); fmt.writeUInt16LE(1, 2); fmt.writeUInt32LE(rate, 4); fmt.writeUInt32LE(rate * 2, 8); fmt.writeUInt16LE(2, 12); fmt.writeUInt16LE(16, 14);
+  const body = Buffer.concat([Buffer.from('WAVE', 'latin1'), chunk('fmt ', fmt), chunk('data', Buffer.alloc(n * 2)), chunk('id3 ', tag)]);
+  return chunk('RIFF', body);
+}
+
+await step('artistas separados como no Spotify ("A; B", "A / B", participação no título; "&" de dupla fica)', async () => {
+  await open();
+  const f = (name, title, artist, album, track) => ({ name, mimeType: 'audio/wav', buffer: wavID3({ TIT2: title, TPE1: artist, TPE2: artist, TALB: album, TRCK: String(track) }) });
+  // Arquivos soltos, sem pasta; o "artista do álbum" repete os artistas de cada faixa, como fazem
+  // alguns baixadores de música.
+  await page.setInputFiles('#in-files', [
+    f('Junto.wav', 'Junto', 'Banda Nova; Convidado X', 'Disco Novo', 1),
+    f('Sozinha.wav', 'Sozinha', 'Banda Nova', 'Disco Novo', 2),
+    f('Trio.wav', 'Trio', 'Banda Nova;Convidada Y; Convidado X', 'Disco Novo', 3),
+    f('Dueto.wav', 'Dueto', 'Dupla A / Dupla B', 'Encontro', 1),
+    f('Visita.wav', 'Visita (feat. Convidada Y)', 'Banda Nova', 'Disco Novo', 4),
+    f('Nos.wav', 'Nós', 'Ana & Bia', 'Só Nós', 1),
+  ]);
+  const titles = ['Junto', 'Sozinha', 'Trio', 'Dueto', 'Visita (feat. Convidada Y)', 'Nós'];
+  await until((all) => !V.lib.importing && all.every((t) => [...V.lib.tracks.values()].some((x) => x.title === t)), titles, 20000);
+  const r = await js(() => {
+    const al = (t) => [...V.lib.albums.values()].filter((a) => a.title === t).map((a) => [a.artist, a.tracks.length]);
+    const ar = (n) => {
+      const x = [...V.lib.artists.values()].find((y) => y.name === n);
+      return x ? [x.albums.length, x.tracks.length] : null;
+    };
+    return {
+      disco: al('Disco Novo'), encontro: al('Encontro'),
+      juntos: [...V.lib.artists.values()].map((x) => x.name).filter((n) => /;|\s\/\s/.test(n)),
+      banda: ar('Banda Nova'), x: ar('Convidado X'), y: ar('Convidada Y'), a: ar('Dupla A'), b: ar('Dupla B'), duo: ar('Ana & Bia'),
+      junto: [...V.lib.tracks.values()].find((t) => t.title === 'Junto').artists,
+    };
+  });
+  const want = { disco: [['Banda Nova', 4]], encontro: [['Dupla A, Dupla B', 1]], juntos: [], banda: [1, 4], x: [0, 2], y: [0, 2], a: [1, 1], b: [1, 1], duo: [1, 1], junto: ['Banda Nova', 'Convidado X'] };
+  ok(JSON.stringify(r) === JSON.stringify(want), 'obtido ' + JSON.stringify(r));
+  // Na tela: nenhum cartão de artista com ";", e cada nome do álbum leva ao seu artista.
+  await page.click('.side [data-nav="artistas"]');
+  await page.waitForSelector('#view .card');
+  ok((await page.locator('#view .card .c-t', { hasText: ';' }).count()) === 0, 'cartão de artista com ";"');
+  await page.click('.side [data-nav="albuns"]');
+  await page.locator('#view .card', { hasText: 'Encontro' }).locator('.c-link').first().click();
+  await page.waitForSelector('.hero h1:text-is("Encontro")');
+  const nomes = await page.locator('.hero .meta button[data-go="artista"]').allInnerTexts();
+  ok(nomes.join('|') === 'Dupla A|Dupla B', 'nomes do álbum: ' + nomes.join('|'));
+  await page.locator('.hero .meta button', { hasText: 'Dupla B' }).click();
+  await page.waitForSelector('.hero h1:text-is("Dupla B")');
+  ok((await page.locator('#view .card', { hasText: 'Encontro' }).count()) === 1, 'o álbum devia aparecer na página de Dupla B');
+  await shot('27-artistas-separados');
+});
+
+await step('música com vários artistas: "Ir para o artista" abre a lista deles; com um só, vai direto', async () => {
+  await page.click('.side [data-nav="albuns"]');
+  await page.locator('#view .card', { hasText: 'Disco Novo' }).locator('.c-link').first().click();
+  await page.waitForSelector('.hero h1:text-is("Disco Novo")');
+  const menuDe = async (title) => {
+    const row = page.locator('#tracklist .tr', { hasText: title });
+    await row.hover();
+    await row.locator('.mo').click();
+    await menuClick('Ir para o artista');
+  };
+  await menuDe('Junto');
+  const nomes = (await page.locator('#layer .menu button').allInnerTexts()).map((x) => x.trim());
+  ok(nomes.join('|') === 'Voltar|Banda Nova|Convidado X', 'submenu: ' + nomes.join('|'));
+  await menuClick('Convidado X');
+  await page.waitForSelector('.hero h1:text-is("Convidado X")');
+  await page.click('#back');
+  await page.waitForSelector('.hero h1:text-is("Disco Novo")');
+  await menuDe('Sozinha');
+  await page.waitForSelector('.hero h1:text-is("Banda Nova")');
+  ok(!(await page.locator('#layer .menu').count()), 'o menu devia fechar');
+});
+
+await step('biblioteca guardada antes da correção ("A; B" num nome só) se arruma ao abrir', async () => {
+  await js(async () => {
+    const t = [...V.lib.tracks.values()].find((x) => x.title === 'Sozinha');
+    await V.store.put('tracks', { ...t, artists: ['Banda Nova; Convidada Y; Outra Pessoa'] });
+  });
+  await page.reload();
+  await page.waitForSelector('html.ready', { timeout: 20000 });
+  const r = await js(() => ({
+    artists: [...V.lib.tracks.values()].find((x) => x.title === 'Sozinha').artists,
+    juntos: [...V.lib.artists.values()].map((x) => x.name).filter((n) => n.includes(';')),
+    outra: [...V.lib.artists.values()].some((x) => x.name === 'Outra Pessoa'),
+  }));
+  ok(JSON.stringify(r) === JSON.stringify({ artists: ['Banda Nova', 'Convidada Y', 'Outra Pessoa'], juntos: [], outra: true }), 'obtido ' + JSON.stringify(r));
+});
+
+await step('trocar de tela pelo teclado põe o foco no título, sem contorno nele', async () => {
+  await page.keyboard.press('Tab');
+  await page.focus('.side [data-nav="albuns"]');
+  await page.keyboard.press('Enter');
+  await until(() => document.activeElement && document.activeElement.matches('#view h1'), null, 5000);
+  const r = await js(() => {
+    const h = document.activeElement;
+    return { visivel: h.matches(':focus-visible'), contorno: getComputedStyle(h).outlineStyle };
+  });
+  ok(r.contorno === 'none', 'o título ficou com contorno: ' + JSON.stringify(r));
+  await page.context().close();
 });
 
 /* =================== resultado =================== */

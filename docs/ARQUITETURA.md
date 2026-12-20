@@ -1,6 +1,8 @@
-# Arquitetura do Vitrola
+# Arquitetura da Onda
 
 Este documento explica como as peças funcionam por dentro. As regras do projeto, o modelo de dados completo e a tabela de eventos estão no [`AGENTS.md`](../AGENTS.md). Leia-o primeiro.
+
+> O app se chamava **Vitrola** até a versão 1.2. Alguns nomes internos continuam `vitrola` de propósito, porque trocá-los apagaria a biblioteca de quem já usa: o banco IndexedDB `vitrola`, a chave `localStorage['vitrola:player']`, o cache `vitrola` do service worker e o id `vitrola-musica` do seletor de pasta (o Chrome lembra a última pasta por ele). Backups antigos, com `app: 'vitrola'`, continuam aceitos.
 
 ## Princípios
 
@@ -85,7 +87,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 2. Três *workers* em paralelo tiram arquivos da fila. Para cada arquivo:
    1. Arquivo com 0 byte vira erro ("vazio ou ilegível").
    2. Calcula o id (veja "Música" no AGENTS.md). Se a música já existe com o mesmo `size` e `mtime`, **não relê** as tags (conta como `updated`).
-   3. `V.tags.parse(file)` lê as tags. `L.fromPath(path)` completa o que faltar a partir do caminho, como em `Artista/Álbum (2003)/CD2/03 - Título.flac`.
+   3. `V.tags.parse(file)` lê as tags. `L.fromPath(path)` completa o que faltar a partir do caminho, como em `Artista/Álbum (2003)/CD2/03 - Título.flac`. Os artistas passam por `creditsOf(artistas, título)` (regras 1 a 3 da seção 4.1) e ficam já separados em `artists[]`.
    4. **Capa:** a imagem embutida tem prioridade. Sem ela, usa a imagem da pasta, procurada nesta ordem:
       - nome `cover`, `folder`, `front`, `album`, `capa`...;
       - qualquer nome com "cover", "front", "capa" ou "folder";
@@ -132,6 +134,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
   - WAV: tamanho do `data` dividido pela taxa de bytes.
 - **Texto:** quadros ID3 declarados como Latin-1 que na verdade são UTF-8 válido são decodificados como UTF-8, um caso comum em arquivos antigos. Também lê UTF-16 com e sem BOM e a dessincronização do ID3v2.4.
 - **Robustez:** qualquer exceção vira `meta.error`, e o arquivo entra com o que deu para ler. O caminho completa o resto.
+- **Artistas:** `ARTIST` (`TPE1` no ID3, `©ART` no MP4) costuma juntar todos num texto só ("A & B", "A feat. B"). Se o arquivo tiver o campo `ARTISTS`, com um valor por artista (gravado pelo MusicBrainz Picard, beets e outros: `TXXX:ARTISTS` no ID3, `ARTISTS` nos comentários Vorbis, `----:com.apple.iTunes:ARTISTS` no MP4), ele substitui `ARTIST`. No ID3v2.4 os valores vêm separados pelo caractere nulo; no 2.3, por "/" num texto só, que `library.js` separa depois. O teste `tags.test.mjs` monta esses arquivos byte a byte.
 - A saída (`Meta`) está documentada no comentário do topo do arquivo.
 
 ## 4. Índices (`L.rebuild`)
@@ -140,19 +143,40 @@ Recalcula tudo a partir de `L.tracks` sempre que algo muda (`L.changed()`):
 
 - **Álbuns** (`albumKeys`): agrupa por nome do álbum + pasta (sem a subpasta de disco). Só separa quando as tags mostram álbuns diferentes; os critérios estão no AGENTS.md.
   - Músicas sem álbum viram "Faixas avulsas" do artista (`loose: true`). Esse álbum não aparece na grade de álbuns nem na busca.
-  - O artista, o ano e a capa do álbum são o valor mais comum entre as faixas.
+  - O ano e a capa do álbum são o valor mais comum entre as faixas. O artista do álbum está em 4.2.
   - A qualidade só aparece se for igual em todas as faixas.
-- **Artistas:** cada nome em `artists[]` é separado em "feat.", "ft." e "featuring".
-  - Os álbuns do artista são aqueles em que ele é o artista do álbum.
-  - "Aparece em" reúne os álbuns de outros em que ele tem faixas.
+- **Artistas:** cada nome de `L.artistsOf(t)` (seção 4.1) é um artista, com página própria.
+  - Os álbuns do artista são aqueles em que ele é um dos artistas do álbum.
+  - "Aparece em" reúne os álbuns de outros em que ele tem faixas (participações incluídas).
   - O nome exibido é a grafia mais comum.
 - **Gêneros:** uma tag com `;` gera vários gêneros. **Décadas:** só anos entre 1900 e 2100.
 - **Texto de busca:** `norm()` (minúsculas, sem acentos) de título, artistas, álbum, artista do álbum, gênero, ano e nome do arquivo.
 
-**Custo:** com 20 mil músicas, uns 80 ms (Node) e 60 ms (navegador). Três cuidados mantêm esse número (meça com `node tests/perf.mjs`):
+### 4.1 Separar artistas: o mesmo critério do Spotify
+
+No Spotify, cada artista de uma faixa (principal ou participação) é listado à parte, e o nome do artista fica inteiro do jeito que ele usa, "&" incluído (fontes em `docs/REFERENCIAS.md`). Os arquivos guardam tudo num campo só, então `library.js` refaz a separação em quatro regras:
+
+1. **Separadores de lista:** `;` (e o `；` de largura cheia), o caractere nulo dos valores múltiplos e `/`. A barra não separa quando todas as partes têm até 3 letras ("AC/DC").
+2. **Participação no campo de artista:** "A feat. B", "feat", "ft.", "featuring" e "part.", também entre parênteses ("A (feat. B)").
+3. **Participação no título:** "Música (feat. B)", "[ft. B]" e "Música feat. B" no fim creditam B. O título continua como veio. "(Part. 2)" e "(Part. II)" não são artistas.
+4. **",", "&", " e ", " and ", " x " e "+"** só separam quando **cada parte** é um nome que aparece inteiro em outra música ou artista do álbum da biblioteca. "Jorge & Mateus" fica inteiro (não existe "Mateus" sozinho); "A, B" vira A e B se a biblioteca tem os dois; "Tyler, The Creator, Kali Uchis" vira "Tyler, The Creator" e "Kali Uchis". `segment` acha a divisão com menos partes, todas conhecidas, por programação dinâmica; o nome inteiro não conta como parte dele mesmo.
+
+**Onde cada regra roda:**
+- 1 a 3 dependem só da música: `creditsOf` roda na importação e em `L.load()` (que também arruma as bibliotecas gravadas antes da 1.3, sem precisar importar de novo) e o resultado fica em `t.artists`.
+- 4 depende da biblioteca inteira: `rebuild()` refaz `known` (todos os nomes de `t.artists` e dos artistas do álbum), limpa os caches e grava em `L.credits` (id → nomes) só as músicas que mudam.
+- `L.artistsOf(t)` devolve `L.credits.get(id)` ou `t.artists`. É o que a interface, a busca de artistas, o player (Media Session) e a Retrospectiva usam. A exibição junta os nomes com ", ", e cada nome é um link para a página do artista. Quando há mais de um, "Ir para o artista" no menu abre um submenu com cada um.
+
+### 4.2 Artista do álbum
+
+- **Com a tag "artista do álbum":** os nomes passam pelas mesmas regras (`albumNames`). Se as faixas têm valores diferentes, valem os nomes **em comum** a todas: baixadores que repetem ali os artistas de cada faixa ("A; B" numa, "A; C" na outra) ficam com A. Sem nome em comum, vale o valor mais frequente. O álbum aparece na página de cada um desses nomes (`a.artists`), e `a.artist` é o texto exibido ("A, B").
+- **"Various Artists", "VA", "Various", "Vários artistas", "Diversos"...** (`isVarious`) querem dizer coletânea: o álbum mostra "Vários artistas" e ninguém ganha página com esse nome. No agrupamento, essas variações contam como o mesmo valor, para "VA" numa faixa e "Various Artists" na outra não partirem o álbum.
+- **Sem a tag:** o artista principal mais comum. Vira "Vários artistas" se o disco estiver marcado como coletânea ou se, com 3 ou mais faixas, nenhum artista tiver metade delas.
+
+**Custo:** com 20 mil músicas, uns 105 ms no Node (82 ms antes da separação de artistas da 1.3, que custa uns 20 ms: o conjunto de nomes conhecidos e a regra 4, com cache por nome). Os cuidados que mantêm esse número (meça com `node tests/perf.mjs`):
 - o texto de busca de cada música fica guardado por objeto (`WeakMap`), porque os campos de texto de uma música nunca mudam no lugar;
 - `u.norm` guarda os textos curtos já convertidos (nomes de artista, álbum e gênero se repetem muito);
 - `quality()` usa um `Intl.NumberFormat` criado uma vez só. Criar um por música custava 65% do tempo.
+- a regra 4 dos artistas guarda o resultado por nome (`parts`) e o dos artistas do álbum por texto (`albumCache`), até o próximo `rebuild()`; a maioria dos nomes não tem ",", "&" nem " e " e sai na primeira comparação.
 
 ## 5. Reprodução (`js/player.js`)
 
@@ -262,7 +286,7 @@ valor  { id, at, s, ti, ar, al }
 
 ### 6.5 Diálogos, menus e toasts
 - **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro, fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. `confirmDlg` e `promptDlg` são atalhos.
-- **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique. Tem navegação por setas, submenus (Adicionar à playlist) e fecha com Esc ou com um clique fora.
+- **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique. Tem navegação por setas, submenus (Adicionar à playlist; Ir para o artista, quando a música ou o álbum tem mais de um) e fecha com Esc ou com um clique fora.
 - **`UI.toast`:** no máximo 3 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer").
 
 ## 7. Telas e seleções
@@ -287,7 +311,7 @@ valor  { id, at, s, ti, ar, al }
 
 - **Períodos** (`periods`, `bounds`): cada ano com músicas (o mais recente primeiro), `30d` (hoje e os 29 dias antes) e `all` (só com mais de um ano). O padrão é o ano corrente; em janeiro, o ano que acabou, se ele tiver músicas. Os dias usam o calendário local, imune ao horário de verão (`dayNum`).
 - **Mesma música:** mesmo título e mesmo artista principal contam juntos, mesmo em arquivos diferentes (o mesmo título num disco ao vivo, por exemplo).
-- **Artistas:** cada nome de `artists[]`, separado em "feat.". Quem saiu da biblioteca aparece com o nome guardado no registro.
+- **Artistas:** os mesmos nomes da biblioteca (`L.artistsOf`, seção 4.1). Quem saiu da biblioteca aparece com o nome guardado no registro (`ar`); registros de antes da 1.3 com "A; B" num nome só são separados com as mesmas regras.
 - **Destaques:** maior sequência de dias seguidos (2 ou mais), música repetida no mesmo dia (3 ou mais vezes), descoberta (o artista mais ouvido do período, com 3 ou mais músicas, que nunca tinha tocado antes dele), o dia com mais músicas, e o gênero mais ouvido (só se pelo menos metade das músicas, e no mínimo 5, tiver gênero).
 - **Mais ouvidas** (`retro:<período>`): a lista que toca e que vira playlist é a desenhada na tela (`UI.retroIds`). Assim cada linha toca a música que aparece nela, mesmo que o ranking tenha mudado depois (músicas tocando com a tela aberta).
 - **Custo:** com 10 mil audições, uns 40 ms por período.
@@ -303,7 +327,7 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 
 ## 9. Backup
 
-- **`L.exportBackup()`:** JSON `{ app: 'vitrola', version: 2, exported, tracks[], playlists[], history[], listens[] }`. `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo).
+- **`L.exportBackup()`:** JSON `{ app: 'onda', version: 2, exported, tracks[], playlists[], history[], listens[] }` (até a 1.2, `app: 'vitrola'`; os dois são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo).
 - **`L.importBackup(text)`:** reconhece cada música pelo id ou por caminho + tamanho.
   - **Plays:** fica o maior valor entre o backup e a biblioteca.
   - **Curtidas:** só são acrescentadas, nunca removidas.
@@ -328,7 +352,7 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro. A tabela de recursos está no AGENTS.md. Detalhes:
 
 - **Instalar como app** (app do Claude para computador): só aparece se `desktop.install.state()` disser `available` ou `installed`. Esse app tem a própria biblioteca, separada da do navegador. Não confundir com o app instalável da seção 13, que não depende do Claude.
-- **Barra de menus:** precisa da permissão `menu-bar`, declarada no manifesto `<script type="application/json" id="claude-artifacts-manifest">` do `index.html`. O menu mostra a música atual com tocar, pausar, anterior, próxima e "Mostrar o Vitrola". É atualizado no máximo a cada 800 ms.
+- **Barra de menus:** precisa da permissão `menu-bar`, declarada no manifesto `<script type="application/json" id="claude-artifacts-manifest">` do `index.html`. O menu mostra a música atual com tocar, pausar, anterior, próxima e "Mostrar a Onda". É atualizado no máximo a cada 800 ms. O ícone do Dock (`drawIcon`) e o da barra de menus (`trayIcon`) são desenhados em canvas com a onda do logo.
 - **Recarga a quente:** quando a plataforma troca a versão da página, `hot.snapshot` guarda `{ route, q, np }` e `hot.ready` devolve. Só é aplicado se a pessoa ainda não clicou em nada (`UI.touched`).
 
 ## 12. Segurança e privacidade
@@ -336,7 +360,7 @@ Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro.
 - Nenhum dado da biblioteca sai do navegador. Não há telemetria nem chamada de rede para fora: a fonte vem junto, em `fonts/`. O service worker só guarda e serve os arquivos do próprio app; as músicas nunca passam por ele.
 - **Texto dos arquivos:** sempre escapado (`esc`). Os nomes de playlist também. O teste de ponta a ponta cobre um título com `<img onerror>`.
 - **Capas:** viram `blob:` URLs de imagens redimensionadas em canvas; o arquivo original nunca é inserido como HTML.
-- **Backup:** importado com validação de formato (`app === 'vitrola'`) e conversão de tipos.
+- **Backup:** importado com validação de formato (`app` igual a `'onda'` ou `'vitrola'`) e conversão de tipos.
 - **Pasta vinculada:** só pede leitura (`mode: 'read'`). O app nunca escreve nos arquivos.
 
 ## 13. App instalável (`manifest.json`, `sw.js`, `js/pwa.js`)
@@ -349,8 +373,8 @@ Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macO
 
 ### 13.2 Service worker (`sw.js`): rede primeiro
 
-- **Registro:** `navigator.serviceWorker.register('sw.js')` no `load` da página, para não disputar a rede com a abertura. O escopo é a pasta do app, por isso tudo funciona numa subpasta (`usuario.github.io/vitrola/`).
-- **Instalação:** guarda no cache `vitrola` todos os arquivos de `SHELL`, pedidos com `cache: 'reload'` (sem passar pelo cache HTTP), e chama `skipWaiting`. A ativação apaga caches de outro nome e chama `clients.claim`, então a página já fica controlada na primeira visita.
+- **Registro:** `navigator.serviceWorker.register('sw.js')` no `load` da página, para não disputar a rede com a abertura. O escopo é a pasta do app, por isso tudo funciona numa subpasta (`usuario.github.io/onda/`).
+- **Instalação:** guarda no cache `vitrola` (o nome antigo, mantido) todos os arquivos de `SHELL`, pedidos com `cache: 'reload'` (sem passar pelo cache HTTP), e chama `skipWaiting`. A ativação apaga caches de outro nome e chama `clients.claim`, então a página já fica controlada na primeira visita.
 - **Cada pedido** `GET` do mesmo endereço (sem `Range`):
   1. vai para a rede, e uma resposta 200 renova a cópia guardada (a cópia é tirada antes de a página ler a resposta);
   2. se a rede falhar, ou não responder em `WAIT` (4 s), entra a cópia guardada;
@@ -365,7 +389,7 @@ Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macO
 - `start_url` e `scope` são `./`: valem para qualquer pasta onde o app estiver.
 - **Sem `id`:** um `id` relativo seria resolvido contra a origem (`https://usuario.github.io/`), que é dividida por todos os sites do GitHub Pages da pessoa. Sem ele, a identidade do app é o próprio `start_url`, com a pasta.
 - `display: standalone`, `background_color` e `theme_color` `#0b0b0c` (o fundo escuro, para a tela de abertura do Android não piscar em branco no tema escuro). No `index.html`, duas metas `theme-color` (clara `#ffffff` e escura `#0b0b0c`, por `prefers-color-scheme`) pintam a barra de título no Windows e a barra de status no Android.
-- **Ícones:** 192 e 512 px em duas versões. `any` é só o disco, com fundo transparente; `maskable` tem fundo creme e o disco dentro da zona segura (o Android recorta em círculo ou "squircle").
+- **Ícones:** 192 e 512 px em duas versões. `any` é o quadrado coral de cantos arredondados com a onda; `maskable` é coral até a borda, com a onda dentro da zona segura (o Android recorta em círculo ou "squircle"). Todos saem de `tools/icones.mjs`.
 - **Atalhos** (`shortcuts`): Retrospectiva, Buscar e Curtidas, com endereços `./#tela`.
 - **Abrir arquivos** (`file_handlers`): `.mp3`, `.flac`, `.m4a`, `.m4b`, `.aac`, `.ogg`, `.oga`, `.opus`, `.wav`, `.wave` e `.weba`. Ficam de fora `.mp4` e `.webm`, que costumam ser vídeo.
 - `launch_handler: { client_mode: 'focus-existing' }`: com o app aberto, abrir uma música ou um atalho reaproveita a janela (senão haveria dois players tocando juntos). O que chega vai para o `launchQueue`.
@@ -377,8 +401,8 @@ A seção `#desk-set` tem dois corpos: `#desk-body` (app do Claude, `platform.js
 | Situação | O que aparece |
 | --- | --- |
 | Rodando como app (`V.pwa.standalone()`, veja 13.7) | "Você está no app instalado", e no computador como usar o "Abrir com" |
-| O navegador mandou `beforeinstallprompt` | "Instalar o Vitrola" com o botão Instalar (`data-act="pwa-install"`). O evento é guardado com `preventDefault()` e o botão chama `prompt()` |
-| Acabou de instalar (`appinstalled`) | Toast e "Vitrola instalado" |
+| O navegador mandou `beforeinstallprompt` | "Instalar a Onda" com o botão Instalar (`data-act="pwa-install"`). O evento é guardado com `preventDefault()` e o botão chama `prompt()` |
+| Acabou de instalar (`appinstalled`) | Toast e "Onda instalada" |
 | iPhone ou iPad, no Safari | O caminho "Compartilhar → Adicionar à Tela de Início" e o aviso da tela bloqueada |
 | Outros (Firefox de computador, já instalado, convite ainda não chegou) | Nada |
 
@@ -387,7 +411,7 @@ O Chrome só manda o `beforeinstallprompt` depois de algum uso da página; o men
 ### 13.5 Músicas e atalhos vindos do sistema
 
 - `V.pwa.start()` é chamado no fim do boot, com a biblioteca já aberta, e registra o consumidor do `launchQueue`. O que o sistema mandou antes disso espera na fila do navegador.
-- **Arquivos** ("Abrir com → Vitrola", ou arrastar para o ícone): `openFiles` passa os `File` por `UI.importFlow`, igual a "Escolher arquivos" (modo cópia, ou a pergunta se não couber), e toca as músicas na ordem em que vieram, com o contexto `songs`. Se a música já estava na biblioteca, só toca.
+- **Arquivos** ("Abrir com → Onda", ou arrastar para o ícone): `openFiles` passa os `File` por `UI.importFlow`, igual a "Escolher arquivos" (modo cópia, ou a pergunta se não couber), e toca as músicas na ordem em que vieram, com o contexto `songs`. Se a música já estava na biblioteca, só toca.
 - **Atalho do ícone** com a janela já aberta: chega um `targetURL` com `#tela`; se for uma tela de `UI.TOP`, `UI.go` muda para ela. Com o app fechado, a janela já abre no endereço do atalho.
 - **Tocar sem clique:** o Chrome deixa um app instalado tocar sozinho. Se o navegador recusar (`NotAllowedError`), a música fica carregada e pausada, sem erro.
 

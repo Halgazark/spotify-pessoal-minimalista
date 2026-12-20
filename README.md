@@ -1,4 +1,4 @@
-# Vitrola
+# Onda
 
 Player de música pessoal que roda no navegador. Você adiciona os seus arquivos (MP3, FLAC, M4A, OGG, Opus, WAV) e ouve por álbuns, artistas, playlists e busca, com a cara de um app de streaming. A diferença: é a **sua** coleção, sem servidor, sem conta e sem nada sair do seu computador.
 
@@ -6,6 +6,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 - **App de celular e de computador:** publicado num endereço `https` (o GitHub Pages é grátis), vira um app instalável no Android, no iPhone e no Windows, com ícone próprio, janela só sua e funcionando sem internet. Veja [Instalar no celular e no Windows](#instalar-no-celular-e-no-windows).
 - **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Nada é enviado para a internet e o app não faz nenhuma requisição externa: até a fonte (Figtree) vem junto.
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
+- **Artistas como no Spotify:** "A; B", "A feat. B" e participações no título viram artistas separados, cada um com página; duplas como "Jorge & Mateus" ficam inteiras.
 - **Retrospectiva particular:** o resumo do que você ouviu, como as retrospectivas de fim de ano dos serviços de streaming, só que a qualquer hora e para qualquer período, calculado no seu navegador.
 
 **Abrir o app:** [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/). Abra no celular ou no computador e instale (veja [como](#instalar-no-celular-e-no-windows)).
@@ -18,7 +19,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 | Área | Recursos |
 | --- | --- |
-| Biblioteca | Álbuns, artistas (com "Aparece em" para participações), músicas, gêneros, décadas, curtidas, playlists |
+| Biblioteca | Álbuns, artistas (cada artista de uma música separado, com "Aparece em" para participações), músicas, gêneros, décadas, curtidas, playlists |
 | Importação | Pasta inteira ou arquivos soltos, arrastar e soltar, leitura das tags (ID3, Vorbis, MP4, RIFF), capa embutida ou `cover.jpg`/`folder.jpg` da pasta, letras embutidas ou `.lrc` ao lado |
 | Sem tags? | Título, faixa, disco, álbum, ano e artista tirados do caminho (`Artista/Álbum (2003)/CD2/03 - Título.mp3`) |
 | Reprodução | Fila "a seguir", aleatório, repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
@@ -51,16 +52,16 @@ Testado no Chrome/Chromium (computador e celular emulado). Firefox e Safari rece
 
 ### Instalar no celular e no Windows
 
-O Vitrola é um app da web instalável (PWA): o mesmo código vira app no Android, no iPhone, no Windows, no macOS e no Linux, sem loja de aplicativos. Para isso, ele precisa estar num endereço `https`. Depois de instalado, abre sem internet.
+A Onda é um app da web instalável (PWA): o mesmo código vira app no Android, no iPhone, no Windows, no macOS e no Linux, sem loja de aplicativos. Para isso, ele precisa estar num endereço `https`. Depois de instalado, abre sem internet.
 
-**1. Pôr o Vitrola num endereço (uma vez só)**
+**1. Pôr a Onda num endereço (uma vez só)**
 
 - **GitHub Pages (recomendado, grátis e permanente):**
-  1. Crie uma conta em [github.com](https://github.com) e um repositório novo, por exemplo `vitrola`.
-  2. Em "Add file → Upload files", envie o **conteúdo** da pasta `vitrola` (o `index.html` precisa ficar na raiz do repositório, junto com `manifest.json`, `sw.js` e as pastas `css`, `js`, `fonts` e `icons`).
+  1. Crie uma conta em [github.com](https://github.com) e um repositório novo, por exemplo `onda`.
+  2. Em "Add file → Upload files", envie o **conteúdo** da pasta `onda` (o `index.html` precisa ficar na raiz do repositório, junto com `manifest.json`, `sw.js` e as pastas `css`, `js`, `fonts` e `icons`).
   3. Em "Settings → Pages", escolha "Deploy from a branch", a branch `main` e a pasta `/ (root)`.
-  4. Em um ou dois minutos, o app fica em `https://<seu-usuário>.github.io/vitrola/`.
-- **Netlify Drop (mais rápido, mas temporário sem conta):** arraste a pasta `vitrola` para [app.netlify.com/drop](https://app.netlify.com/drop). Sem conta, o site fica protegido por senha e expira em pouco tempo; crie uma conta grátis e reivindique o site para mantê-lo.
+  4. Em um ou dois minutos, o app fica em `https://<seu-usuário>.github.io/onda/`.
+- **Netlify Drop (mais rápido, mas temporário sem conta):** arraste a pasta `onda` para [app.netlify.com/drop](https://app.netlify.com/drop). Sem conta, o site fica protegido por senha e expira em pouco tempo; crie uma conta grátis e reivindique o site para mantê-lo.
 
 O app só guarda o código nesse endereço. As músicas, as curtidas e o histórico continuam só no seu aparelho.
 
@@ -68,9 +69,9 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 | Aparelho | Navegador | Como instalar |
 | --- | --- | --- |
-| **Android** | Chrome | Abra o endereço e toque em **⋮ → Instalar app** (ou em **Ajustes → Aplicativo → Instalar**, dentro do Vitrola). O ícone aparece na tela inicial. |
+| **Android** | Chrome | Abra o endereço e toque em **⋮ → Instalar app** (ou em **Ajustes → Aplicativo → Instalar**, dentro da Onda). O ícone aparece na tela inicial. |
 | **iPhone e iPad** | Safari | Toque em **Compartilhar → Adicionar à Tela de Início**. |
-| **Windows** | Edge ou Chrome | Clique no ícone de instalar na barra de endereço (ou em **Ajustes → Aplicativo → Instalar**). No Edge, também em **… → Aplicativos → Instalar este site como um aplicativo**. O Vitrola entra no menu Iniciar e pode ser fixado na barra de tarefas. |
+| **Windows** | Edge ou Chrome | Clique no ícone de instalar na barra de endereço (ou em **Ajustes → Aplicativo → Instalar**). No Edge, também em **… → Aplicativos → Instalar este site como um aplicativo**. A Onda entra no menu Iniciar e pode ser fixada na barra de tarefas. |
 | macOS e Linux | Chrome ou Edge (no Mac, também Safari: **Arquivo → Adicionar ao Dock**) | Igual ao Windows. |
 
 **3. Usar no dia a dia**
@@ -78,30 +79,49 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 - **Adicionar músicas:**
   - no computador (Chrome ou Edge), **Adicionar pasta** vincula a pasta: as músicas ficam onde estão e o navegador pede para confirmar o acesso a cada sessão;
   - no celular, **Escolher arquivos** copia as músicas para o app.
-- **Abrir pelo Windows:** clique com o botão direito numa música → **Abrir com → Vitrola**. Na primeira vez, o navegador pede permissão. A música entra na biblioteca (copiada) e começa a tocar, na janela que já estiver aberta.
+- **Abrir pelo Windows:** clique com o botão direito numa música → **Abrir com → Onda**. Na primeira vez, o navegador pede permissão. A música entra na biblioteca (copiada) e começa a tocar, na janela que já estiver aberta.
 - **Atalhos do ícone:** com o botão direito no ícone da barra de tarefas (ou tocando e segurando no Android), há atalhos para Retrospectiva, Buscar e Curtidas.
 - **Sem internet:** depois da primeira abertura, o app abre e toca sem internet.
-- **Atualizar:** quando os arquivos do endereço mudam, o app pega a versão nova na próxima vez que abrir com internet (no GitHub Pages, pode levar até uns 10 minutos). Não precisa reinstalar.
-- **Desinstalar:** no Windows, clique com o botão direito no Vitrola do menu Iniciar → **Desinstalar**; no Android, toque e segure o ícone → **Desinstalar**. O navegador pode perguntar se apaga também os dados (biblioteca e histórico).
+- **Atualizar:** quando os arquivos do endereço mudam, o app pega a versão nova na próxima vez que abrir com internet (no GitHub Pages, pode levar até uns 10 minutos). Não precisa reinstalar. Nome e ícone do app instalado (como na troca de Vitrola para Onda) o navegador atualiza sozinho mais tarde; o Chrome pode pedir para confirmar a mudança.
+- **Desinstalar:** no Windows, clique com o botão direito na Onda do menu Iniciar → **Desinstalar**; no Android, toque e segure o ícone → **Desinstalar**. O navegador pode perguntar se apaga também os dados (biblioteca e histórico).
 
 **Cuidados**
 
-- **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app. É uma limitação antiga do iOS com apps da web ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Para ouvir com a tela bloqueada, use o Vitrola numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra o Vitrola por lá pelo menos uma vez por semana e mantenha um backup.
-- **Cada endereço tem a própria biblioteca.** O Vitrola aberto como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas uns dos outros. Para levar curtidas, playlists e histórico: **Ajustes → Exportar backup** no antigo e **Restaurar backup** no novo; depois adicione as músicas de novo, e elas são reconhecidas pelo caminho e pelo tamanho do arquivo. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
+- **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app. É uma limitação antiga do iOS com apps da web ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Para ouvir com a tela bloqueada, use a Onda numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra a Onda por lá pelo menos uma vez por semana e mantenha um backup.
+- **Cada endereço tem a própria biblioteca.** A Onda aberta como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas uns dos outros. Para levar curtidas, playlists e histórico: **Ajustes → Exportar backup** no antigo e **Restaurar backup** no novo; depois adicione as músicas de novo, e elas são reconhecidas pelo caminho e pelo tamanho do arquivo. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
 - **Firefox no computador** não instala apps da web: use o Chrome ou o Edge.
-- **Alternativa no computador:** aberto como artefato no app do Claude para computador, o Vitrola também oferece **Ajustes → Aplicativo → Instalar como app** (com controles na barra de menus). Esse app tem a biblioteca separada da do navegador.
+- **Alternativa no computador:** aberta como artefato no app do Claude para computador, a Onda também oferece **Ajustes → Aplicativo → Instalar como app** (com controles na barra de menus). Esse app tem a biblioteca separada da do navegador.
 
 ### Adicionar músicas
 
-Use o botão **Adicionar** (pasta ou arquivos) ou arraste arquivos e pastas para a janela. O Vitrola guarda o áudio de um de três jeitos, escolhidos sozinhos:
+Use o botão **Adicionar** (pasta ou arquivos) ou arraste arquivos e pastas para a janela. A Onda guarda o áudio de um de três jeitos, escolhidos sozinhos:
 
 | Modo | Quando | O que acontece |
 | --- | --- | --- |
-| **Pasta vinculada** | Chrome ou Edge, com o Vitrola aberto como página principal (arquivo local ou servidor) | O app guarda só o "endereço" da pasta e lê os arquivos onde estão. Não ocupa espaço. O navegador pede para confirmar o acesso a cada sessão. Em Ajustes dá para "Ler de novo" (pega músicas novas e tira as apagadas) ou desvincular. |
+| **Pasta vinculada** | Chrome ou Edge, com a Onda aberta como página principal (arquivo local ou servidor) | O app guarda só o "endereço" da pasta e lê os arquivos onde estão. Não ocupa espaço. O navegador pede para confirmar o acesso a cada sessão. Em Ajustes dá para "Ler de novo" (pega músicas novas e tira as apagadas) ou desvincular. |
 | **Cópia no navegador** | Demais casos (inclusive dentro de um artefato) | Os arquivos são copiados para o IndexedDB e ficam disponíveis sempre, mesmo sem a pasta. |
 | **Só nesta sessão** | Quando não cabe no espaço livre ou a pessoa escolhe | Nada é copiado. Na próxima visita as músicas aparecem como indisponíveis até a pasta ser adicionada de novo. Curtidas, playlists e contagens continuam guardadas. |
 
 Se a importação passar de 2 GB, ou do espaço livre, o app pergunta qual modo usar.
+
+### Como os artistas são separados
+
+Como no Spotify, cada artista de uma música (principal ou participação) aparece separado, com página própria, e o nome fica do jeito que o artista usa:
+
+| No arquivo | Na Onda |
+| --- | --- |
+| `YUNG LIXO; Biffe; Hakuro` | três artistas: YUNG LIXO, Biffe e Hakuro |
+| `Artista A / Artista B` | dois artistas (mas `AC/DC` continua inteiro) |
+| `Artista A feat. Artista B`, `ft.`, `featuring`, `part.` | dois artistas |
+| Título `Música (feat. Artista B)` | Artista B também ganha a música (o título fica como está) |
+| `Jorge & Mateus`, `Earth, Wind & Fire` | um artista só |
+| `Ana, Bia` ou `Ana & Bia` | dois artistas **se** Ana e Bia também aparecem sozinhas em outras músicas; senão, um só |
+| Campo `ARTISTS` (gravado pelo MusicBrainz Picard e outros) | os artistas listados nele, um por valor |
+| Artista do álbum `Various Artists`, `VA`, `Vários artistas` | coletânea: o álbum mostra "Vários artistas" e ninguém ganha página com esse nome |
+
+Quem só participa de uma música aparece na tela Artistas e tem o álbum em "Aparece em". Com mais de um artista, "Ir para o artista" (no menu da música) mostra a lista deles.
+
+Não precisa adicionar as músicas de novo: a biblioteca que já existia se arruma sozinha ao abrir. A exceção é o campo `ARTISTS`, que só é lido quando a música entra ou quando o arquivo muda (arquivos que não mudaram não são lidos de novo).
 
 ### Atalhos de teclado
 
@@ -133,7 +153,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 
 ## Privacidade e armazenamento
 
-- Tudo fica no banco IndexedDB `vitrola` deste navegador, neste endereço. Outro navegador ou outro endereço tem a própria biblioteca (veja "Cuidados", acima).
+- Tudo fica no banco IndexedDB `vitrola` deste navegador, neste endereço (o banco manteve o nome antigo do app, para ninguém perder a biblioteca na troca de nome). Outro navegador ou outro endereço tem a própria biblioteca (veja "Cuidados", acima).
 - O app instalado guarda uma cópia dos **arquivos do próprio app** (código, fonte e ícones) para abrir sem internet. As músicas não passam por essa cópia.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai do computador.
@@ -165,6 +185,7 @@ js/pwa.js           app instalável (V.pwa): registra o sw.js, botão "Instalar"
 js/app.js           inicialização, cliques, atalhos de teclado, arrastar e soltar
 tests/              testes (veja abaixo)
 tools/empacotar.py  gera o pacote para compartilhar (veja "Compartilhar com outra IA")
+tools/icones.mjs    gera os ícones de icons/ a partir de um desenho só (precisa do Playwright)
 docs/               ARQUITETURA.md (como funciona), DESIGN.md (visual e texto), REFERENCIAS.md (pesquisa)
 dist/               pacote gerado pelo tools/empacotar.py (não edite; fica fora do git)
 ```
@@ -179,7 +200,7 @@ node tests/library.test.mjs
 node tests/retro.test.mjs
 ```
 
-O primeiro confere funções puras da biblioteca: leitura do caminho, LRC, qualidade, agrupamento de álbuns e uma biblioteca enorme sem tags (34 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup e as corridas entre carregar, apagar e ouvir (52 verificações). Precisam só do Node 18+.
+O primeiro confere funções puras da biblioteca: leitura do caminho, LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas e uma biblioteca enorme sem tags (77 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup e as corridas entre carregar, apagar e ouvir (56 verificações). Precisam só do Node 18+.
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -189,13 +210,13 @@ python3 tests/make_fixtures.py /tmp/fixtures
 node tests/tags.test.mjs /tmp/fixtures
 ```
 
-O primeiro comando gera 21 arquivos de áudio de teste; o segundo confere o leitor de tags contra eles. Precisa de `ffmpeg`, `mutagen` e `pillow` (`pip install mutagen pillow`) e do Node 20 ou mais novo.
+O primeiro comando gera 21 arquivos de áudio de teste; o segundo confere o leitor de tags contra eles e contra mais 4 arquivos montados no próprio teste (o campo `ARTISTS`). Precisa de `ffmpeg`, `mutagen` e `pillow` (`pip install mutagen pillow`) e do Node 20 ou mais novo.
 
 ```bash
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
 ```
 
-Teste de ponta a ponta num Chromium de verdade (84 etapas): tocar, fila, curtidas, playlists, busca, letra, backup, importação dos arquivos de teste, recarregar no meio da música, pasta vinculada, Retrospectiva com um ano de escuta, celular, tema claro, tela média, teclado e as correções da revisão. Também testa o app instalável: o Chrome o considera instalável; ele abre sem internet (inclusive numa subpasta de um servidor que troca `/index.html` por `/`), pega a versão nova do servidor, recebe músicas pelo "Abrir com" e os atalhos do ícone, explica a instalação no iPhone, reconhece quando está aberto como app e não liga o service worker como arquivo local ou dentro de um iframe. Precisa do Playwright (`npm i -D playwright && npx playwright install chromium`). As capturas de tela vão para a segunda pasta.
+Teste de ponta a ponta num Chromium de verdade (88 etapas): tocar, fila, curtidas, playlists, busca, letra, backup, importação dos arquivos de teste, recarregar no meio da música, pasta vinculada, Retrospectiva com um ano de escuta, celular, tema claro, tela média, teclado, as correções da revisão e os artistas separados (com o submenu "Ir para o artista" e a biblioteca antiga se arrumando ao abrir). Também testa o app instalável: o Chrome o considera instalável; ele abre sem internet (inclusive numa subpasta de um servidor que troca `/index.html` por `/`), pega a versão nova do servidor, recebe músicas pelo "Abrir com" e os atalhos do ícone, explica a instalação no iPhone, reconhece quando está aberto como app e não liga o service worker como arquivo local ou dentro de um iframe. Precisa do Playwright (`npm i -D playwright && npx playwright install chromium`). As capturas de tela vão para a segunda pasta.
 
 ```bash
 node tests/estresse.mjs 400 1
@@ -219,15 +240,15 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `vitrola-1.2.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
-- `vitrola-1.2-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 180 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `onda-1.3.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
+- `onda-1.3-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 180 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
-Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.3`.
+Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.4`.
 
 Comece a conversa com algo como:
 
-> Este é o Vitrola, um player de música local em HTML/CSS/JS puros. Leia `AGENTS.md` (regras, mapa dos arquivos, modelo de dados, eventos) e depois `docs/ARQUITETURA.md`. Rode `node tests/library.test.mjs` antes e depois de mudar algo.
+> Esta é a Onda, um player de música local em HTML/CSS/JS puros (até a versão 1.2, chamada Vitrola). Leia `AGENTS.md` (regras, mapa dos arquivos, modelo de dados, eventos) e depois `docs/ARQUITETURA.md`. Rode `node tests/library.test.mjs` antes e depois de mudar algo.
 
 ## Créditos
 
-Ideias de interface e de organização vieram de projetos abertos como Navidrome, Swing Music, Koel, Feishin, Museeks, Dopamine, Auxio e Diffuse. A lista completa está em [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md). Todo o código do Vitrola é original; nada foi copiado desses projetos.
+Ideias de interface e de organização vieram de projetos abertos como Navidrome, Swing Music, Koel, Feishin, Museeks, Dopamine, Auxio e Diffuse. A lista completa está em [`docs/REFERENCIAS.md`](docs/REFERENCIAS.md). Todo o código da Onda é original; nada foi copiado desses projetos.

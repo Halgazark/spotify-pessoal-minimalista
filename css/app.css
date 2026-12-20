@@ -1,4 +1,4 @@
-/* Vitrola · app.css
+/* Onda · app.css
  * Tema claro e escuro com light-dark(); data-theme="light|dark" na raiz força um deles.
  * O destaque (--accent) começa coral e passa a seguir a cor da capa que está tocando.
  * Quebras: ≥1000px barra lateral completa · 760–999px trilho de ícones · <760px abas embaixo.
@@ -72,6 +72,9 @@ img { max-width: 100%; display: block; }
 h1, h2, h3, p { margin: 0; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+/* O título recebe o foco ao trocar de tela (o leitor de tela anuncia a tela nova), mas não é clicável:
+   sem contorno nele. O próximo Tab vai para o primeiro controle, que mostra o contorno normal. */
+.view h1[tabindex="-1"]:focus { outline: none; }
 ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -94,10 +97,9 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- barra lateral ---------- */
 .brand { display: flex; align-items: center; gap: 12px; padding: 6px 12px 18px; font-weight: 800; font-size: 22px; letter-spacing: -0.02em; border-radius: 10px; }
-.logo { --s: 30px; width: var(--s); height: var(--s); flex: none; border-radius: 50%; position: relative;
-  background: radial-gradient(circle, var(--bg) 0 7%, var(--accent) 7.5% 30%, #141416 31%), repeating-radial-gradient(circle, #141416 0 1px, #26262b 1.6px 2.6px);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%); }
-.logo::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 18%, rgb(255 255 255 / 22%) 24%, transparent 30% 68%, rgb(255 255 255 / 14%) 74%, transparent 80%); }
+/* Logo: a onda branca sobre o coral, o mesmo desenho dos ícones (tools/icones.mjs). Coral fixo:
+   o logo não acompanha a cor da capa que tinge o resto do app. */
+.logo { --s: 30px; width: var(--s); height: var(--s); flex: none; border-radius: 22%; background: #f2555a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M120 256C166 176 210 176 256 256S346 336 392 256' fill='none' stroke='%23fff' stroke-width='48' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
 .logo.big { --s: 96px; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav a { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--mute); font-weight: 600; font-size: 15px; transition: background-color .15s, color .15s; }
@@ -195,9 +197,8 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 
 /* ---------- capas ---------- */
 .cover { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: var(--panel); }
-.cover.ph { --h: 8; background:
-    radial-gradient(circle, var(--bg) 0 3%, hsl(var(--h) 55% 58%) 3.5% 24%, transparent 24.5%),
-    repeating-radial-gradient(circle, #19191c 0 1px, #232327 1.8px 3.2px), #1b1b1e; }
+/* Sem capa: um degradê no tom do álbum (--h) com a onda do logo no meio. */
+.cover.ph { --h: 358; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M120 256C166 176 210 176 256 256S346 336 392 256' fill='none' stroke='%23fff' stroke-opacity='.62' stroke-width='32' stroke-linecap='round'/%3E%3C/svg%3E") center / 100% no-repeat, linear-gradient(135deg, hsl(var(--h) 50% 60%), hsl(var(--h) 42% 36%)); }
 .cover.round { border-radius: 50%; }
 .mosaic { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: var(--panel); }
 .mosaic .cover { border-radius: 0; }
@@ -206,9 +207,9 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 #view { min-height: 100%; }
 /* Enquanto o app abre (na primeira visita leva cerca de um segundo): o disco aparece devagar e gira. */
 .booting { display: grid; place-items: center; min-height: 60vh; opacity: 0; animation: boot-in .3s .4s forwards; }
-.booting .logo { animation: spin 1.6s linear infinite; }
+.booting .logo { animation: breathe 1.4s ease-in-out infinite; }
 @keyframes boot-in { to { opacity: 1; } }
-@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes breathe { 50% { transform: scale(.9); opacity: .7; } }
 .view { padding: 0 var(--gut) 48px; max-width: 1600px; }
 .view > * + * { margin-top: 28px; }
 .page-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 8px; }
@@ -266,7 +267,8 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .new-card .art .ic { width: 40px; height: 40px; }
 .genre { position: relative; overflow: hidden; height: 110px; border-radius: 10px; padding: 14px 16px; color: #fff; font-weight: 800; font-size: 20px; letter-spacing: -0.01em; text-align: left; background: hsl(var(--h) 48% 40%); display: flex; align-items: flex-start; }
 .genre span { position: relative; z-index: 1; text-shadow: 0 1px 2px rgb(0 0 0 / 25%); }
-.genre::after { content: ""; position: absolute; width: 96px; height: 96px; right: -18px; bottom: -22px; border-radius: 50%; background: radial-gradient(circle, rgb(255 255 255 / 30%) 0 6%, hsl(calc(var(--h) + 30) 60% 62%) 6.5% 24%, #17171a 24.5%), repeating-radial-gradient(circle, #17171a 0 1px, #26262b 1.6px 2.8px); transform: rotate(18deg); box-shadow: -6px 6px 18px rgb(0 0 0 / 30%); }
+/* três ondas brancas saindo pelo canto (só enfeite) */
+.genre::after { content: ""; position: absolute; width: 170px; height: 170px; right: -40px; bottom: -70px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg fill='none' stroke='%23fff' stroke-width='34' stroke-linecap='round'%3E%3Cpath d='M40 176C86 96 130 96 176 176S266 256 312 176S402 96 448 176' stroke-opacity='.34'/%3E%3Cpath d='M40 256C86 176 130 176 176 256S266 336 312 256S402 176 448 256' stroke-opacity='.22'/%3E%3Cpath d='M40 336C86 256 130 256 176 336S266 416 312 336S402 256 448 336' stroke-opacity='.12'/%3E%3C/g%3E%3C/svg%3E") center / 100% no-repeat; }
 .genre:hover { filter: brightness(1.08); }
 
 /* cabeçalho de álbum, artista, playlist */
@@ -371,10 +373,8 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .empty.big h1 { color: var(--ink); font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 800; }
 .empty.big p { max-width: 46ch; font-size: 17px; }
 .empty .hint { font-size: 14px; }
-.vinyl { --s: min(56vw, 300px); width: var(--s); aspect-ratio: 1; border-radius: 50%; position: relative; margin-bottom: 18px;
-  background: radial-gradient(circle, var(--bg) 0 2.4%, var(--accent) 2.6% 17%, color-mix(in srgb, var(--accent) 70%, #000) 17.2% 18%, #141416 18.4%), repeating-radial-gradient(circle, #141416 0 1px, #222226 1.6px 3px);
-  box-shadow: 0 30px 70px rgb(0 0 0 / 28%), inset 0 0 0 1px rgb(255 255 255 / 5%); }
-.vinyl::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 30deg, transparent 0 16%, rgb(255 255 255 / 14%) 22%, transparent 29% 66%, rgb(255 255 255 / 9%) 72%, transparent 79%); }
+/* biblioteca vazia: o logo grande, com uma sombra no mesmo coral */
+.empty .logo { --s: clamp(96px, 26vw, 136px); margin-bottom: 22px; box-shadow: 0 18px 48px rgb(242 85 90 / 24%); }
 
 /* ajustes */
 .set { max-width: 820px; }
@@ -409,12 +409,10 @@ kbd { font: 600 13px/1 var(--font); padding: 5px 8px; border-radius: 6px; border
 .r-main > * + * { margin-top: 44px; }
 .r-body .empty p { max-width: 54ch; }
 .r-hero { position: relative; overflow: hidden; isolation: isolate; padding: clamp(24px, 4vw, 40px); border-radius: 16px; background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, var(--panel)), var(--panel) 72%); }
-/* o disco de vinil do logo saindo da capa pela direita (só enfeite) */
-.r-hero::after { content: ""; position: absolute; z-index: -1; width: 320px; aspect-ratio: 1; right: -120px; top: 50%; transform: translateY(-50%) rotate(24deg); border-radius: 50%;
-  background: conic-gradient(from 30deg, transparent 0 16%, rgb(255 255 255 / 13%) 22%, transparent 29% 66%, rgb(255 255 255 / 8%) 72%, transparent 79%),
-    radial-gradient(circle, var(--panel) 0 2.6%, var(--accent) 3% 19%, color-mix(in srgb, var(--accent) 62%, #000) 19.3% 20.2%, #141416 20.6%),
-    repeating-radial-gradient(circle, #141416 0 1px, #232327 1.6px 3px);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 7%), -14px 14px 44px rgb(0 0 0 / 30%); }
+/* as ondas do logo saindo do cartão pela direita (só enfeite). A máscara deixa a cor
+   vir de --accent, que acompanha a capa que está tocando. */
+.r-hero::after { content: ""; position: absolute; z-index: -1; width: 400px; aspect-ratio: 1; right: -150px; top: 50%; transform: translateY(-50%); background: var(--accent); opacity: .6;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg fill='none' stroke='%23fff' stroke-width='22' stroke-linecap='round'%3E%3Cpath d='M40 160C86 80 130 80 176 160S266 240 312 160S402 80 448 160' stroke-opacity='1'/%3E%3Cpath d='M40 224C86 144 130 144 176 224S266 304 312 224S402 144 448 224' stroke-opacity='.7'/%3E%3Cpath d='M40 288C86 208 130 208 176 288S266 368 312 288S402 208 448 288' stroke-opacity='.45'/%3E%3Cpath d='M40 352C86 272 130 272 176 352S266 432 312 352S402 272 448 352' stroke-opacity='.25'/%3E%3C/g%3E%3C/svg%3E") center / 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg fill='none' stroke='%23fff' stroke-width='22' stroke-linecap='round'%3E%3Cpath d='M40 160C86 80 130 80 176 160S266 240 312 160S402 80 448 160' stroke-opacity='1'/%3E%3Cpath d='M40 224C86 144 130 144 176 224S266 304 312 224S402 144 448 224' stroke-opacity='.7'/%3E%3Cpath d='M40 288C86 208 130 208 176 288S266 368 312 288S402 208 448 288' stroke-opacity='.45'/%3E%3Cpath d='M40 352C86 272 130 272 176 352S266 432 312 352S402 272 448 352' stroke-opacity='.25'/%3E%3C/g%3E%3C/svg%3E") center / 100% no-repeat; }
 .r-hero > * { max-width: calc(100% - 220px); }
 .r-kicker { font-size: 17px; font-weight: 700; color: var(--mute); }
 .r-big { font-size: clamp(56px, 9vw, 96px); font-size: clamp(56px, 11cqi, 104px); line-height: 1; font-weight: 800; letter-spacing: -0.045em; margin: 8px 0 10px; white-space: nowrap; }
@@ -463,7 +461,7 @@ button.r-ar:hover { background: var(--hover); }
 }
 @container (max-width: 640px) {
   .r-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .r-hero::after { width: 170px; right: -64px; top: -34px; transform: rotate(24deg); }
+  .r-hero::after { width: 220px; right: -84px; top: -72px; transform: none; }
   .r-hero > * { max-width: none; }
   .r-hero .r-kicker { padding-right: 80px; }
 }

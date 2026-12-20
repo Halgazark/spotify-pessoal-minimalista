@@ -1,4 +1,4 @@
-/* Vitrola · retro.js
+/* Onda · retro.js
  * Diário de escuta e as contas da Retrospectiva, feitas aqui mesmo: nada sai do navegador.
  *
  * Diário: cada música que conta como ouvida (regra em player.js) vira um registro no store kv.
@@ -249,7 +249,8 @@
   // Quem é a música de um registro: a da biblioteca, se ainda existe; senão, o que o registro guardou.
   function who(e) {
     const t = L.tracks.get(e.id);
-    const names = t ? L.splitArtists(t) : e.ar;
+    // Registros de antes da 1.3 podem ter "A; B" como um nome só: separa com as mesmas regras.
+    const names = t ? L.artistsOf(t) : L.creditNames(L.splitNames(e.ar));
     return { t, title: (t ? t.title : e.ti) || 'Sem título', names, album: t ? t.album : e.al };
   }
   const rank = (a, b) => b.plays - a.plays || b.secs - a.secs || b.last - a.last;

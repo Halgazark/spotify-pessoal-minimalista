@@ -52,6 +52,7 @@ eq(L.quality({ codec: 'MP3', bitrate: 320000 }), 'MP3 · 320 kbps', 'qualidade M
 let n = 0;
 const T = (o) => {
   const t = { id: 't' + ++n, src: 'blob', title: 'Faixa ' + n, artists: [], album: '', albumArtist: '', year: 0, track: n, disc: 0, genre: '', path: '', duration: 100, plays: 0, added: n, ...o };
+  t.artists = L.creditsOf(t.artists, t.title); // como na importação e na carga
   L.tracks.set(t.id, t);
   return t;
 };
@@ -114,6 +115,103 @@ eq(byTitle2('Greatest Hits').map((a) => a.artist).sort(), ['Banda X', 'Banda Y']
 eq(byTitle2('Ao Vivo em Casa').map((a) => a.artist).sort(), ['Grupo P', 'Grupo Q'], 'homônimos na mesma pasta sem artista do álbum: separados');
 eq(byTitle2('Sucessos do Rádio').map((a) => [a.artist, a.tracks.length]), [['Vários artistas', 5]], 'coletânea sem marcação: um álbum');
 eq(byTitle2('Faróis').length, 1, 'Faróis continua um álbum só');
+
+/* artistas: o mesmo critério do Spotify (cada artista é um nome à parte; o nome fica inteiro) */
+// Regra 1: separadores de lista
+eq(L.splitNames('YUNG LIXO; Biffe; Hakuro'), ['YUNG LIXO', 'Biffe', 'Hakuro'], 'separa por ";"');
+eq(L.splitNames(['James Francies;YEBBA', 'Outro']), ['James Francies', 'YEBBA', 'Outro'], '";" sem espaço, numa lista');
+eq(L.splitNames('Banda A / Banda B'), ['Banda A', 'Banda B'], 'separa " / "');
+eq(L.splitNames('Lil Nas X/Billy Ray Cyrus'), ['Lil Nas X', 'Billy Ray Cyrus'], 'separa "/" (ID3v2.3)');
+eq(L.splitNames('AC/DC'), ['AC/DC'], '"/" entre partes curtas faz parte do nome');
+eq(L.splitNames('米津玄師；菅田将暉'), ['米津玄師', '菅田将暉'], 'ponto e vírgula japonês; nomes em japonês');
+eq(L.splitNames('A\u0000B'), ['A', 'B'], 'separador nulo (valores múltiplos)');
+eq(L.splitNames(['Maré Alta; mare alta', 'MARÉ ALTA']), ['Maré Alta'], 'repetido com outra grafia some');
+eq(L.splitNames(['', null, ' ; ', undefined]), [], 'vazios');
+eq(L.splitNames(undefined), [], 'sem lista');
+// Regra 2: participação no campo de artista
+eq(L.splitNames('Ana Lume feat. Maré Alta'), ['Ana Lume', 'Maré Alta'], '"feat." separa');
+eq(L.splitNames('MC Um ft. MC Dois; MC Três'), ['MC Um', 'MC Dois', 'MC Três'], '"ft." e ";" juntos');
+eq(L.splitNames('Banda (feat. Convidada)'), ['Banda', 'Convidada'], 'participação entre parênteses');
+eq(L.splitNames('Dupla part. Cantor'), ['Dupla', 'Cantor'], '"part." separa');
+// Nomes inteiros, como no Spotify
+eq(L.splitNames('Earth, Wind & Fire'), ['Earth, Wind & Fire'], 'vírgula e "&" ficam no nome');
+eq(L.splitNames('Jorge & Mateus'), ['Jorge & Mateus'], 'dupla com "&" fica inteira');
+// Regra 3: participação no título
+eq(L.creditsOf(['Banda'], 'Música (feat. Convidada)'), ['Banda', 'Convidada'], 'participação no título');
+eq(L.creditsOf(['Banda'], 'Música [ft. Convidada; Outro]'), ['Banda', 'Convidada', 'Outro'], 'participação no título, com colchetes e lista');
+eq(L.creditsOf(['Banda'], 'Música feat. Convidada'), ['Banda', 'Convidada'], 'participação no fim do título, sem parênteses');
+eq(L.creditsOf(['Banda', 'Convidada'], 'Música (feat. Convidada)'), ['Banda', 'Convidada'], 'participação no título que já está no artista');
+eq(L.creditsOf(['Banda'], 'Sinfonia (Part. 2)'), ['Banda'], '"(Part. 2)" não é artista');
+eq(L.creditsOf(['Banda'], 'The Feat of Clay'), ['Banda'], '"Feat" no meio do título não é participação');
+
+const S = T;
+// Baixador que repete os artistas de cada faixa no artista do álbum: um álbum só, de YUNG LIXO.
+S({ artists: 'YUNG LIXO; Biffe; Hakuro', albumArtist: 'YUNG LIXO; Biffe; Hakuro', album: 'Fita Nova', path: 'M/YUNG LIXO/Fita Nova/01.mp3' });
+S({ artists: 'YUNG LIXO; Hakuro', albumArtist: 'YUNG LIXO; Hakuro', album: 'Fita Nova', path: 'M/YUNG LIXO/Fita Nova/02.mp3' });
+S({ artists: 'YUNG LIXO', albumArtist: 'YUNG LIXO', album: 'Fita Nova', path: 'M/YUNG LIXO/Fita Nova/03.mp3' });
+// Álbum de dois artistas ("A; B" em todas as faixas), em arquivos soltos: um álbum, dos dois.
+S({ artists: 'James Francies; YEBBA', albumArtist: 'James Francies; YEBBA', album: 'Dueto', path: 'dueto1.mp3' });
+S({ artists: 'James Francies;YEBBA', albumArtist: 'James Francies;YEBBA', album: 'Dueto', path: 'dueto2.mp3' });
+S({ artists: 'James Francies', album: 'Solo', path: 'M/James Francies/Solo/01.mp3' });
+L.rebuild();
+const albums3 = [...L.albums.values()];
+const al3 = (t) => albums3.filter((a) => a.title === t).map((a) => [a.artist, a.artists, a.tracks.length]);
+const ar3 = (n) => [...L.artists.values()].find((r) => r.name === n);
+eq(al3('Fita Nova'), [['YUNG LIXO', ['YUNG LIXO'], 3]], 'artista do álbum repetindo os da faixa: um álbum, do nome em comum');
+eq(al3('Dueto'), [['James Francies, YEBBA', ['James Francies', 'YEBBA'], 2]], 'álbum de dois artistas');
+eq([...L.artists.values()].filter((r) => /[;,]/.test(r.name)).map((r) => r.name), [], 'nenhum artista com ";" ou "," no nome');
+eq(ar3('YUNG LIXO') && [ar3('YUNG LIXO').albums.length, ar3('YUNG LIXO').tracks.length], [1, 3], 'YUNG LIXO: 1 álbum, 3 músicas');
+eq(ar3('Hakuro') && [ar3('Hakuro').albums.length, ar3('Hakuro').appears.length, ar3('Hakuro').tracks.length], [0, 1, 2], 'Hakuro aparece em Fita Nova');
+eq(ar3('James Francies') && [ar3('James Francies').albums.length, ar3('James Francies').tracks.length], [2, 3], 'James Francies: Dueto e Solo, 3 músicas');
+eq(ar3('YEBBA') && [ar3('YEBBA').albums.length, ar3('YEBBA').tracks.length], [1, 2], 'YEBBA: o Dueto conta como álbum dela');
+// Uma faixa com artista do álbum errado (e outra sem) não muda o álbum: vale o mais frequente.
+S({ artists: 'Coral', albumArtist: 'Coral', album: 'Vozes', path: 'M/Coral/Vozes/01.mp3' });
+S({ artists: 'Coral', albumArtist: 'Coral', album: 'Vozes', path: 'M/Coral/Vozes/02.mp3' });
+S({ artists: 'Coral', albumArtist: 'Outro Nome', album: 'Vozes', path: 'M/Coral/Vozes/03.mp3' });
+S({ artists: 'Coral', album: 'Vozes', path: 'M/Coral/Vozes/04.mp3' });
+// Todas marcadas, com primeiros nomes diferentes na mesma pasta: continuam dois álbuns.
+S({ artists: 'Banda Um', albumArtist: 'Banda Um', album: 'Hits', path: 'Soltas2/um.mp3' });
+S({ artists: 'Banda Dois', albumArtist: 'Banda Dois; Convidado', album: 'Hits', path: 'Soltas2/dois.mp3' });
+L.rebuild();
+const al4 = (t) => [...L.albums.values()].filter((a) => a.title === t).map((a) => [a.artist, a.tracks.length]).sort();
+eq(al4('Vozes'), [['Coral', 4]], 'sem nome em comum, vale o artista do álbum mais frequente');
+eq(al4('Hits'), [['Banda Dois, Convidado', 1], ['Banda Um', 1]], 'artistas do álbum diferentes na mesma pasta continuam separados');
+
+// Regra 4: ",", "&", " e ", " x ", "+" só separam quando cada parte aparece sozinha na biblioteca.
+S({ artists: 'Jorge & Mateus', album: 'Ao Vivo em Goiânia', path: 'M/Jorge & Mateus/Ao Vivo/01.mp3' });
+S({ artists: 'Jorge', album: 'Outro', path: 'M/Jorge/Outro/01.mp3' }); // "Mateus" não existe sozinho
+S({ artists: 'Banda Um, Banda Dois', title: 'Parceria', album: 'Hits', path: 'Soltas2/parceria.mp3' });
+S({ artists: 'Tyler, The Creator', album: 'Flores', path: 'M/Tyler/Flores/01.mp3' });
+S({ artists: 'Kali Uchis', album: 'Isolação', path: 'M/Kali/Isolação/01.mp3' });
+S({ artists: 'Tyler, The Creator, Kali Uchis', title: 'Juntos', album: 'Flores', path: 'M/Tyler/Flores/02.mp3' });
+S({ artists: 'Earth, Wind & Fire', album: 'Setembro', path: 'M/EWF/Setembro/01.mp3' });
+S({ artists: 'Banda Um x Banda Dois + Kali Uchis', title: 'Trio', path: 'trio.mp3' });
+S({ artists: 'Banda Um', albumArtist: 'Banda Um & Banda Dois', album: 'Encontro', path: 'M/Encontro/01.mp3' });
+L.rebuild();
+const credit = (title) => L.artistsOf([...L.tracks.values()].find((t) => t.title === title));
+const names4 = () => [...L.artists.values()].map((r) => r.name);
+eq(names4().includes('Jorge & Mateus') && !names4().includes('Mateus'), true, 'dupla com "&" fica inteira quando uma parte não existe sozinha');
+eq(credit('Parceria'), ['Banda Um', 'Banda Dois'], '"A, B" vira A e B quando os dois existem sozinhos');
+eq(credit('Juntos'), ['Tyler, The Creator', 'Kali Uchis'], 'nome com vírgula dentro de uma lista');
+eq(names4().includes('Earth, Wind & Fire'), true, 'nome com vírgula e "&" fica inteiro');
+eq(credit('Trio'), ['Banda Um', 'Banda Dois', 'Kali Uchis'], '" x " e "+" separam quando cada parte existe');
+eq(L.artistName([...L.tracks.values()].find((t) => t.title === 'Parceria')), 'Banda Um, Banda Dois', 'exibição "A, B", como no Spotify');
+eq([...L.albums.values()].filter((a) => a.title === 'Encontro').map((a) => [a.artist, a.artists]), [['Banda Um, Banda Dois', ['Banda Um', 'Banda Dois']]], 'artista do álbum "A & B" vira os dois quando existem');
+eq(L.search('kali').artists.length, 1, 'busca acha o artista separado');
+
+/* coletânea marcada só pelo artista do álbum ("Various Artists", "VA"...), sem a tag de coletânea */
+L.tracks.clear();
+S({ artists: 'Cantora Um', albumArtist: 'Various Artists', album: 'Verão', path: 'M/Verão/01.mp3' });
+S({ artists: 'Cantor Dois', albumArtist: 'VA', album: 'Verão', path: 'M/Verão/02.mp3' });
+S({ artists: 'Banda Três', albumArtist: 'Vários Artistas', album: 'Verão', path: 'M/Verão/03.mp3' });
+S({ artists: 'Cantora Um', albumArtist: 'Various', album: 'Avulsa', path: 'avulsa.mp3' });
+S({ artists: 'Cantor Dois', albumArtist: 'Vanessa', album: 'Nome Parecido', path: 'M/Nome/01.mp3' });
+L.rebuild();
+const verao = [...L.albums.values()].filter((a) => a.title === 'Verão');
+eq(verao.map((a) => [a.artist, a.artists, a.tracks.length]), [['Vários artistas', [], 3]], 'coletânea por "Various Artists"/"VA"/"Vários Artistas" é um álbum só, de vários artistas');
+eq([...L.albums.values()].find((a) => a.title === 'Avulsa').artist, 'Vários artistas', '"Various" também conta');
+eq(names4().filter((n) => /^v(a|ari|ári)/i.test(n)).sort(), ['Vanessa'], 'nenhum artista chamado "Various Artists", "VA" ou "Vários Artistas"');
+eq([...L.albums.values()].find((a) => a.title === 'Nome Parecido').artists, ['Vanessa'], 'nome que só começa parecido continua artista');
 
 /* biblioteca enorme sem tags: um "Faixas avulsas" com mais de 120 mil músicas não pode estourar a pilha */
 L.tracks.clear();

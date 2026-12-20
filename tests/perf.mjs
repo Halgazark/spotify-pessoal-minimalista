@@ -31,11 +31,13 @@ while (n < N) {
   const genre = pick(G);
   const size = 8 + Math.floor(rnd() * 6);
   for (let k = 1; k <= size && n < N; k++, n++) {
-    const feat = rnd() < 0.1 ? ` feat. ${pick(artists)}` : '';
+    // Parcerias como chegam dos arquivos: "A feat. B", "A; B" (baixadores) e "A, B" (regra 4).
+    const r = rnd();
+    const raw = r < 0.08 ? `${ar} feat. ${pick(artists)}` : r < 0.14 ? `${ar}; ${pick(artists)}` : r < 0.2 ? `${ar}, ${pick(artists)}` : ar;
     const title = `${words(1 + Math.floor(rnd() * 3))} ${k}`;
     tracks.push({
       id: 't' + n, src: 'blob', path: `Música/${ar}/${album}/${String(k).padStart(2, '0')} ${title}.flac`, name: `${k} ${title}.flac`,
-      size: 2e7 + n, mtime: 1, added: 1e12 + n * 1000, title, artists: [ar + feat], albumArtist: ar, album, year, track: k, trackTotal: size,
+      size: 2e7 + n, mtime: 1, added: 1e12 + n * 1000, title, artists: L.creditsOf([raw], title), albumArtist: ar, album, year, track: k, trackTotal: size,
       disc: 1, discTotal: 1, genre, compilation: false, duration: 120 + Math.floor(rnd() * 300), codec: 'FLAC', sampleRate: 44100, bits: 16,
       channels: 2, bitrate: 900000, lossless: true, cover: 'c' + (n % 2000), lyr: 0, plays: Math.floor(rnd() * 20), lastPlayed: 0, liked: rnd() < 0.05 ? 1 : 0,
     });
@@ -86,6 +88,6 @@ time('retrospectiva de sempre', () => R.summarize(log, 'all', now));
 time('retrospectiva dos últimos 30 dias', () => R.summarize(log, '30d', now));
 
 const w = Math.max(...rows.map((r) => r[0].length));
-console.log(`Vitrola · desempenho com ${u.num(N)} músicas (mediana de 5 execuções)\n`);
+console.log(`Onda · desempenho com ${u.num(N)} músicas (mediana de 5 execuções)\n`);
 for (const [label, ms] of rows) console.log(`${label.padEnd(w)}  ${ms.toFixed(1).padStart(8)} ms`);
 console.log(`\nresultados: "a" → ${u.num(broad.tracks.length)} músicas, "amor" → ${u.num(mid.tracks.length)}`);

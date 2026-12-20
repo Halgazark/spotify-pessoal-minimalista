@@ -1,12 +1,12 @@
 # Referências
 
-Projetos gratuitos e de código aberto com a mesma finalidade do Vitrola: ouvir a própria coleção de músicas. A pesquisa foi feita em **18 de dezembro de 2026**. As estrelas e licenças vêm da API do GitHub nessa data.
+Projetos gratuitos e de código aberto com a mesma finalidade da Onda (até a versão 1.2, Vitrola): ouvir a própria coleção de músicas. A pesquisa foi feita em **18 de dezembro de 2026**. As estrelas e licenças vêm da API do GitHub nessa data.
 
-> **Regra do projeto:** estes projetos serviram de inspiração de ideias e de organização. **Nenhuma linha de código foi copiada.** Vários são GPL ou AGPL: copiar trechos obrigaria o Vitrola a adotar a mesma licença. Ideias e padrões de interface podem ser reaproveitados; código, não.
+> **Regra do projeto:** estes projetos serviram de inspiração de ideias e de organização. **Nenhuma linha de código foi copiada.** Vários são GPL ou AGPL: copiar trechos obrigaria a Onda a adotar a mesma licença. Ideias e padrões de interface podem ser reaproveitados; código, não.
 
-## Onde o Vitrola se encaixa
+## Onde a Onda se encaixa
 
-| | Servidores (Navidrome, Swing Music, Koel...) | Players de computador (Museeks, Dopamine, Musicat...) | **Vitrola** |
+| | Servidores (Navidrome, Swing Music, Koel...) | Players de computador (Museeks, Dopamine, Musicat...) | **Onda** |
 | --- | --- | --- | --- |
 | Instalação | Um programa ou contêiner sempre ligado | Instalar o app | Nenhuma: abrir o `index.html` |
 | Ouvir em outros aparelhos | Sim, pela rede | Não | Não: cada navegador tem a sua biblioteca |
@@ -14,7 +14,7 @@ Projetos gratuitos e de código aberto com a mesma finalidade do Vitrola: ouvir 
 | Formatos | Em geral todos, com conversão no servidor | Em geral todos | Os que o navegador toca (veja "Formatos" no README) |
 | Contas e vários usuários | Em geral sim | Não | Não |
 
-Os servidores são a melhor escolha para ouvir a coleção do celular, fora de casa. O Vitrola mira o caso mais simples, o mesmo de players como hihat e Diffuse: "a minha pasta de músicas, bonita, sem instalar nada".
+Os servidores são a melhor escolha para ouvir a coleção do celular, fora de casa. A Onda mira o caso mais simples, o mesmo de players como hihat e Diffuse: "a minha pasta de músicas, bonita, sem instalar nada".
 
 ## Projetos analisados
 
@@ -48,7 +48,7 @@ Os servidores são a melhor escolha para ouvir a coleção do celular, fora de c
 | Projeto | Licença | ★ | Plataforma | O que levamos dele |
 | --- | --- | --- | --- | --- |
 | [Diffuse](https://github.com/icidasset/diffuse) | Própria | 874 | Navegador | A prova de que um player completo pode rodar inteiro no navegador |
-| [hihat](https://github.com/johnnyshankman/hihat) | MIT | 25 | macOS | O lema "sem anúncios, sem contas, sem internet, só a sua música" resume o espírito do Vitrola |
+| [hihat](https://github.com/johnnyshankman/hihat) | MIT | 25 | macOS | O lema "sem anúncios, sem contas, sem internet, só a sua música" resume o espírito da Onda |
 | [Museeks](https://github.com/martpie/museeks) | MIT | 2.141 | Desktop | "Simples e limpo": a lista de músicas como centro |
 | [Dopamine](https://github.com/digimezzo/dopamine) | GPL-3.0 | 2.493 | Desktop | "O player que mantém tudo simples" |
 | [Tambourine](https://github.com/MMarco94/tambourine-music-player) | GPL-3.0 | 107 | Desktop | "Sua música, sem a bagunça": minimalismo |
@@ -65,9 +65,11 @@ Os servidores são a melhor escolha para ouvir a coleção do celular, fora de c
 
 ## O que veio de onde, em resumo
 
-| No Vitrola | Inspirado por |
+| Na Onda | Inspirado por |
 | --- | --- |
 | Álbuns e artistas a partir das tags, "Vários artistas", discos | Navidrome, Auxio |
+| Cada artista de uma música com página própria, participações em "Aparece em" | O guia de metadados do Spotify (veja "Artistas separados", abaixo) |
+| O campo `ARTISTS`, com um valor por artista | MusicBrainz Picard |
 | Mix do dia | Swing Music |
 | Layout em três áreas, tela "tocando agora" com letra | Koel, Feishin |
 | Prateleiras e cartões na tela inicial | Aonsoku, Feishin |
@@ -76,12 +78,13 @@ Os servidores são a melhor escolha para ouvir a coleção do celular, fora de c
 | Rodar no navegador, sem servidor | Diffuse |
 | Simplicidade como regra | Museeks, Dopamine, Tambourine, hihat |
 
-**Ideias próprias do Vitrola:**
+**Ideias próprias da Onda:**
 - os três modos de guardar o áudio (vinculado, cópia, sessão);
 - o agrupamento que só separa álbuns quando as tags mostram que são álbuns diferentes;
 - o destaque que segue a cor da capa com contraste garantido;
 - as músicas de exemplo sintetizadas no próprio navegador;
-- o motivo visual de vinil.
+- a separação de artistas que só divide "A & B" quando A e B existem sozinhos na biblioteca;
+- o motivo visual da onda.
 
 ## Fontes consultadas
 
@@ -105,3 +108,9 @@ Os servidores são a melhor escolha para ouvir a coleção do celular, fora de c
 - Dados apagados pelo Safari depois de 7 dias sem uso, e os apps da Tela de Início com contagem à parte: [Apple Developer Forums](https://developer.apple.com/forums/thread/710157), [iTnews](https://www.itnews.com.au/news/apple-cops-flak-for-deleting-local-browser-storage-after-7-days-539833)
 - Servidor que tira o `index.html` dos endereços com um redirecionamento, e a resposta redirecionada que o navegador recusa ao abrir uma página (o motivo da cópia limpa em `saved()`, no `sw.js`): [Cloudflare Pages, "Serving Pages"](https://developers.cloudflare.com/pages/configuration/serving-pages/) e o teste da plataforma web [redirected-response.https.html](https://github.com/web-platform-tests/wpt/blob/master/service-workers/service-worker/redirected-response.https.html)
 - Hospedagem sem servidor: [Netlify Drop](https://docs.netlify.com/start/get-started-with-drop/) e [Vercel Drop x Netlify Drop](https://vercel.com/kb/guide/vercel-drop-vs-netlify-drop). O GitHub Pages ficou como caminho recomendado por ser grátis e permanente.
+
+### Artistas separados (versão 1.3)
+
+- [Spotify Metadata Style Guide](https://providersupport.spotify.com/article/spotify-metadata-style-guide-msg) e [Spotify for Artists: metadata formatting guidelines](https://support.spotify.com/artists/article/metadata-formatting-guidelines): cada artista de uma faixa, principal ou participação, é listado à parte, e o nome do artista fica como o artista usa (inclusive com "&"). É a base das regras em `js/library.js` ("artistas: o mesmo critério do Spotify").
+- [MusicBrainz Picard, Basic Tags](https://picard-docs.musicbrainz.org/en/variables/tags_basic.html): `artists` é um campo de vários valores com os nomes dos artistas da faixa. No ID3 ele vai num quadro `TXXX:ARTISTS` ([MetaBrainz Community, "ARTIST vs ARTISTS tag"](https://community.metabrainz.org/t/artist-vs-artists-tag/672616)). O formato de cada tipo de arquivo foi conferido gravando os campos com o `mutagen` (a mesma biblioteca que o Picard usa) em MP3 (ID3v2.3 e 2.4), FLAC, OGG, Opus e M4A.
+

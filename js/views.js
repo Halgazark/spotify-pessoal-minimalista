@@ -1,4 +1,4 @@
-/* Vitrola · views.js
+/* Onda · views.js
  * Cada tela é uma função route → { title, html, mount(el) }.
  * Todo texto vindo dos arquivos passa por esc() (ou textContent).
  */
@@ -63,8 +63,8 @@
 
   /* ---------- tela vazia e avisos ---------- */
   const emptyLibrary = () => `<div class="view"><div class="empty big">
-      <div class="vinyl" aria-hidden="true"></div>
-      <h1>Sua vitrola está vazia</h1>
+      <span class="logo" aria-hidden="true"></span>
+      <h1>Sua biblioteca está vazia</h1>
       <p>Adicione a pasta onde ficam seus MP3, FLAC e outros arquivos de música. Tudo fica no seu computador: nada é enviado para a internet.</p>
       <div class="row" style="justify-content:center"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
       <p class="hint">Ou arraste arquivos e pastas para esta janela. <button class="link" data-act="restore-demo">Ver músicas de exemplo</button></p>
@@ -73,7 +73,7 @@
     const st = L.stats();
     let h = '';
     if ([...L.tracks.values()].some((t) => t.src === 'demo'))
-      h += `<div class="note acc">${icon('disc')}<p><strong>Estas são músicas de exemplo</strong>Foram compostas aqui mesmo pelo navegador, para você ver como tudo funciona. Quando você adicionar as suas, elas saem sozinhas.</p><div class="row"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">Arquivos</button></div></div>`;
+      h += `<div class="note acc">${icon('wave')}<p><strong>Estas são músicas de exemplo</strong>Foram compostas aqui mesmo pelo navegador, para você ver como tudo funciona. Quando você adicionar as suas, elas saem sozinhas.</p><div class="row"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">Arquivos</button></div></div>`;
     if (st.unavailable)
       h += `<div class="note">${icon('info')}<p><strong>${u.plural(st.unavailable, 'música indisponível', 'músicas indisponíveis')}</strong>Foram adicionadas só para uma sessão. Adicione a mesma pasta de novo para ouvir; curtidas e playlists continuam guardadas.</p><button class="btn" data-act="add-folder">Adicionar pasta</button></div>`;
     return h + '<div id="perm-note" hidden></div>';
@@ -85,14 +85,14 @@
       if (!roots.length || !box.isConnected) return;
       box.hidden = false;
       box.className = 'note acc';
-      box.innerHTML = `${icon('folder')}<p><strong>Permita o acesso à ${roots.length > 1 ? 'suas pastas' : `pasta “${esc(roots[0].name)}”`}</strong>O navegador pede de novo a cada sessão para o Vitrola ler os arquivos vinculados.</p><button class="btn primary" data-act="grant">Permitir acesso</button>`;
+      box.innerHTML = `${icon('folder')}<p><strong>Permita o acesso à ${roots.length > 1 ? 'suas pastas' : `pasta “${esc(roots[0].name)}”`}</strong>O navegador pede de novo a cada sessão para a Onda ler os arquivos vinculados.</p><button class="btn primary" data-act="grant">Permitir acesso</button>`;
     });
   }
 
   /* ---------- início ---------- */
   function sourceTile(src) {
     if (src.type === 'liked') return UI.tile({ go: 'curtidas', title: 'Curtidas', art: `<div class="liked-art">${icon('heartf')}</div>`, ctx: 'liked' });
-    if (src.type === 'mix') return UI.tile({ go: 'mix', title: 'Mix do dia', art: `<div class="mix-art">${icon('disc')}</div>`, ctx: 'mix' });
+    if (src.type === 'mix') return UI.tile({ go: 'mix', title: 'Mix do dia', art: `<div class="mix-art">${icon('wave')}</div>`, ctx: 'mix' });
     if (src.type === 'album') {
       const a = L.albums.get(src.id);
       return a ? UI.tile({ go: 'album', id: a.id, title: a.title, art: UI.cover(a.cover, { hue: u.hueOf(a.title) }), ctx: 'album:' + a.id, menu: 'album:' + a.id }) : '';
@@ -260,7 +260,12 @@
   views.album = (r) => {
     const a = L.albums.get(r.id);
     if (!a) return notFound();
-    const arId = UI.artistId(a.artist);
+    // Cada nome do álbum ("A, B") leva à página do artista; "Mais de" fica com o primeiro.
+    const links = a.artists.map((n) => {
+      const id = UI.artistId(n);
+      return id ? `<button data-go="artista" data-id="${id}">${esc(n)}</button>` : `<span>${esc(n)}</span>`;
+    });
+    const arId = a.artists.length ? UI.artistId(a.artists[0]) : null;
     const items = [];
     let disc = null;
     a.tracks.forEach((id, i) => {
@@ -270,7 +275,7 @@
     });
     const others = arId ? L.artists.get(arId).albums.filter((x) => x !== a.id).map((x) => L.albums.get(x)) : [];
     const meta = [
-      arId ? `<button data-go="artista" data-id="${arId}">${esc(a.artist)}</button>` : `<span>${esc(a.artist)}</span>`,
+      !links.length ? `<span>${esc(a.artist)}</span>` : links.length === 1 ? links[0] : `<span>${links.join(', ')}</span>`,
       a.year ? `<span>${a.year}</span>` : '',
       `<span>${u.plural(a.tracks.length, 'música', 'músicas')}, ${u.fmtLong(a.duration)}</span>`,
       a.quality ? `<span class="muted q">${esc(a.quality)}</span>` : '',
@@ -280,7 +285,7 @@
       html: `<div class="view">${hero({ tint: UI.tintOf(a.cover, a.title), art: UI.cover(a.cover, { full: true, hue: u.hueOf(a.title), alt: `Capa de ${a.title}` }), kind: a.loose ? 'Faixas sem álbum' : 'Álbum', title: a.title, meta })}
         ${actions('album:' + a.id)}
         <div id="tracklist"></div>
-        ${others.length ? UI.shelf(`Mais de ${a.artist}`, others.map(UI.albumCard)) : ''}</div>`,
+        ${others.length ? UI.shelf(`Mais de ${L.artists.get(arId).name}`, others.map(UI.albumCard)) : ''}</div>`,
       mount(el) {
         const l = UI.mountList(el.querySelector('#tracklist'), { ids: a.tracks, items, src: { type: 'album', id: a.id, name: a.title }, numbers: 'track', label: `Músicas de ${a.title}` });
         UI.exportFn = () => ({ sel: '#tracklist', rows: l.exportRows() });
@@ -419,8 +424,8 @@
     const ids = L.dailyMix();
     return {
       title: 'Mix do dia',
-      html: `<div class="view">${hero({ tint: 'var(--accent)', art: `<div class="mix-art">${icon('disc')}</div>`, kind: 'Feito para hoje', title: 'Mix do dia', meta: `<span>${u.plural(ids.length, 'música', 'músicas')}, ${dur(ids)}</span><span class="muted">muda todo dia</span>` })}
-        ${ids.length ? actions('mix') + '<div id="tracklist"></div>' : emptyBlock('disc', 'Ainda não há músicas suficientes', 'O mix aparece quando a biblioteca tem pelo menos algumas músicas.')}</div>`,
+      html: `<div class="view">${hero({ tint: 'var(--accent)', art: `<div class="mix-art">${icon('wave')}</div>`, kind: 'Feito para hoje', title: 'Mix do dia', meta: `<span>${u.plural(ids.length, 'música', 'músicas')}, ${dur(ids)}</span><span class="muted">muda todo dia</span>` })}
+        ${ids.length ? actions('mix') + '<div id="tracklist"></div>' : emptyBlock('wave', 'Ainda não há músicas suficientes', 'O mix aparece quando a biblioteca tem pelo menos algumas músicas.')}</div>`,
       mount(el) {
         const box = el.querySelector('#tracklist');
         if (!box) return;
@@ -833,8 +838,8 @@
     const demo = [...L.tracks.values()].some((t) => t.src === 'demo');
     const roots = [...L.roots.values()];
     const linkText = L.canLink()
-      ? 'Neste navegador, “Adicionar pasta” vincula a pasta: os arquivos continuam onde estão e o Vitrola só lê. A cada sessão o navegador pede para confirmar o acesso.'
-      : 'Aqui as músicas são copiadas para o armazenamento do navegador, então continuam disponíveis mesmo sem a pasta. Abrindo o Vitrola como arquivo local no Chrome ou no Edge, dá para vincular a pasta sem copiar nada.';
+      ? 'Neste navegador, “Adicionar pasta” vincula a pasta: os arquivos continuam onde estão e a Onda só lê. A cada sessão o navegador pede para confirmar o acesso.'
+      : 'Aqui as músicas são copiadas para o armazenamento do navegador, então continuam disponíveis mesmo sem a pasta. Abrindo a Onda como arquivo local no Chrome ou no Edge, dá para vincular a pasta sem copiar nada.';
     return {
       title: 'Ajustes',
       html: `<div class="view set">${pageH('Ajustes', '')}
@@ -870,7 +875,7 @@
         <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador. Os arquivos do seu computador não são tocados.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
       </section>
       <section class="credits"><h2>Sobre</h2>
-        <p class="muted">Vitrola 1.2. Toca a sua coleção direto do navegador, sem servidor, sem conta e sem enviar nada para a internet. Feito com HTML, CSS e JavaScript puros.</p>
+        <p class="muted">Onda 1.3. Toca a sua coleção direto do navegador, sem servidor, sem conta e sem enviar nada para a internet. Feito com HTML, CSS e JavaScript puros.</p>
         <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
       </section></div>`,
       async mount(el) {
@@ -881,7 +886,7 @@
         if (!V.store.persistent) box.innerHTML = `<div class="note">${icon('info')}<p><strong>Este navegador não deixa guardar dados aqui</strong>A biblioteca funciona, mas dura só até fechar a página.</p></div>`;
         else if (est && est.quota) {
           const frac = (est.usage || 0) / est.quota;
-          box.innerHTML = `<p><b>${esc(u.fmtBytes(est.usage || 0))}</b> <span class="muted">usados de ${esc(u.fmtBytes(est.quota))} disponíveis para o Vitrola neste navegador${st.bytes ? `, ${esc(u.fmtBytes(st.bytes))} em músicas copiadas` : ''}.</span></p><div class="meter" role="img" aria-label="${Math.round(frac * 100)}% usado"><i style="width:${Math.max(0.5, frac * 100).toFixed(1)}%"></i></div><p class="muted" style="font-size:14px">${persisted ? 'Armazenamento protegido: o navegador não apaga estes dados para liberar espaço.' : 'O navegador pode apagar estes dados se o disco ficar muito cheio. Faça um backup de vez em quando.'}</p>`;
+          box.innerHTML = `<p><b>${esc(u.fmtBytes(est.usage || 0))}</b> <span class="muted">usados de ${esc(u.fmtBytes(est.quota))} disponíveis para a Onda neste navegador${st.bytes ? `, ${esc(u.fmtBytes(st.bytes))} em músicas copiadas` : ''}.</span></p><div class="meter" role="img" aria-label="${Math.round(frac * 100)}% usado"><i style="width:${Math.max(0.5, frac * 100).toFixed(1)}%"></i></div><p class="muted" style="font-size:14px">${persisted ? 'Armazenamento protegido: o navegador não apaga estes dados para liberar espaço.' : 'O navegador pode apagar estes dados se o disco ficar muito cheio. Faça um backup de vez em quando.'}</p>`;
         } else box.innerHTML = '';
         for (const p of el.querySelectorAll('[data-perm]')) {
           const state = await L.rootPermission(p.dataset.perm, false);

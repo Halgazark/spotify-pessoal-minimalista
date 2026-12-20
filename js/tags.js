@@ -1,4 +1,4 @@
-/* Vitrola · tags.js
+/* Onda · tags.js
  * Leitor de metadados de áudio, sem dependências. Lê só os trechos necessários
  * do arquivo (Blob.slice), então funciona rápido mesmo com FLAC grandes.
  *
@@ -8,6 +8,9 @@
  *   OGG  — Vorbis, Opus e FLAC-em-Ogg (comentários + METADATA_BLOCK_PICTURE)
  *   MP4  — M4A/AAC/ALAC (átomos ilst, mvhd, stsd), moov no início ou no fim
  *   WAV  — fmt/data, LIST INFO e chunk "id3 "
+ *
+ * Artistas: se houver o campo ARTISTS (um valor por artista, como o MusicBrainz Picard grava),
+ * ele substitui ARTIST. A separação de "A; B", "A feat. B" etc. fica em library.js.
  *
  * API pública:
  *   V.tags.parse(blob) -> Promise<Meta>
@@ -240,6 +243,7 @@
       const val = clean(decodeText(f.subarray(e + (wide(enc) ? 2 : 1)), enc));
       if (!val) continue;
       if ((key === 'ALBUMARTIST' || key === 'ALBUM ARTIST') && !meta.albumArtist) meta.albumArtist = val;
+      else if (key === 'ARTISTS') meta.artistList = val.split('\u0000').map(clean).filter(Boolean);
       else if (key === 'REPLAYGAIN_TRACK_GAIN') meta.rgTrack = gain(val) ?? meta.rgTrack;
       else if (key === 'REPLAYGAIN_ALBUM_GAIN') meta.rgAlbum = gain(val) ?? meta.rgAlbum;
     }
@@ -417,6 +421,8 @@
     meta.title = one('TITLE') || meta.title;
     const ar = all('ARTIST');
     if (ar.length) meta.artists = ar;
+    const list = all('ARTISTS');
+    if (list.length) meta.artistList = list;
     meta.albumArtist = one('ALBUMARTIST', 'ALBUM ARTIST', 'ALBUM_ARTIST') || meta.albumArtist;
     meta.album = one('ALBUM') || meta.album;
     meta.year = yearOf(one('DATE', 'YEAR', 'ORIGINALDATE', 'ORIGINALYEAR')) || meta.year;
@@ -587,7 +593,8 @@
         break;
       case '----': {
         const n = name.toUpperCase();
-        if (n === 'REPLAYGAIN_TRACK_GAIN') meta.rgTrack = gain(txt()) ?? meta.rgTrack;
+        if (n === 'ARTISTS') meta.artistList = datas.map((x) => (x.type === 2 ? D.be.decode(x.d) : D.utf8.decode(x.d)).replace(/\0+$/, '').trim()).filter(Boolean);
+        else if (n === 'REPLAYGAIN_TRACK_GAIN') meta.rgTrack = gain(txt()) ?? meta.rgTrack;
         else if (n === 'REPLAYGAIN_ALBUM_GAIN') meta.rgAlbum = gain(txt()) ?? meta.rgAlbum;
         break;
       }
@@ -717,6 +724,12 @@
       else await parseMPEG(r, b.subarray(0, 65536), off, meta);
     } catch (e) {
       meta.error = String((e && e.message) || e);
+    }
+    // ARTISTS (gravado pelo MusicBrainz Picard, beets e outros) traz cada artista num valor:
+    // vale mais que ARTIST, que costuma juntar todos num texto só ("A & B", "A feat. B").
+    if (meta.artistList) {
+      if (meta.artistList.length) meta.artists = meta.artistList;
+      delete meta.artistList;
     }
     meta.artists = [...new Set(meta.artists.map((a) => a.trim()).filter(Boolean))];
     if (!isFinite(meta.duration) || meta.duration < 0) meta.duration = 0;

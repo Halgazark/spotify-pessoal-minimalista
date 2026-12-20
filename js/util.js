@@ -1,4 +1,4 @@
-/* Vitrola · util.js
+/* Onda · util.js
  * Utilidades compartilhadas: DOM, texto, tempo, hashes, aleatoriedade, cores e ícones.
  * Tudo fica em V.u. Carregado antes de todos os outros scripts.
  */
@@ -242,6 +242,7 @@
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
     disc: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/>',
+    wave: '<path d="M3 12C6 6.7 9 6.7 12 12s6 5.3 9 0"/>', // a onda do logo
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
     upload: '<path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/>',

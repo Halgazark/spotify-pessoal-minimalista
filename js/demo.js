@@ -1,4 +1,4 @@
-/* Vitrola · demo.js
+/* Onda · demo.js
  * Biblioteca de exemplo para o primeiro uso: 6 álbuns fictícios com capas
  * desenhadas em canvas e músicas sintetizadas na hora (OfflineAudioContext → WAV).
  * Nada é baixado: o áudio nasce quando a música toca. Tudo fica marcado como exemplo
@@ -44,9 +44,9 @@
 [00:12.80]Ninguém tem pressa, o relógio dormiu
 [00:17.80]E a cidade inteira ainda nem sorriu
 [00:22.80]Manhã de domingo, fica mais um pouco
-[00:27.80]Um disco girando, o resto é bem pouco
+[00:27.80]Uma música tocando, o resto é bem pouco
 [00:32.80]Manhã de domingo, a semana que espere
-[00:37.80]Quem toca a vitrola é quem decide o que quer`,
+[00:37.80]Quem escolhe a música é quem decide o que quer`,
   };
 
   /* ---------- capas ---------- */

@@ -1,4 +1,4 @@
-# Design do Vitrola
+# Design da Onda
 
 Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. Se mudar um, mude o outro.
 
@@ -6,13 +6,13 @@ Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. S
 
 **A sua coleção, com a cara de um app de streaming, mas calma.**
 
-- A moldura é neutra (branco no tema claro, quase preto no escuro). Assim, as capas dos discos são a cor da tela.
+- A moldura é neutra (branco no tema claro, quase preto no escuro). Assim, as capas dos álbuns são a cor da tela.
 - Existe uma única cor de destaque. Ela começa coral e passa a ser a cor da capa que está tocando.
-- O motivo visual é o disco de vinil:
-  - o logo;
+- O motivo visual é a onda (a onda sonora, que dá o nome ao app), sempre o mesmo traço:
+  - o logo e o ícone do app instalado: a onda branca sobre o coral;
   - as capas que faltam;
-  - o ícone do app instalado;
-  - os separadores "Disco 1 / Disco 2".
+  - os enfeites dos cartões de gênero e do resumo da Retrospectiva.
+- Até a versão 1.2 o app se chamava Vitrola e o motivo era o disco de vinil. Na 1.3 a pessoa pediu um nome moderno, porque não ouve vinil: saíram o nome e todos os discos.
 
 ## Princípios
 
@@ -119,13 +119,13 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Chips (`.chip`) | Ordenação | Pílula de 36 px (alvo de 44 px); escolhido = fundo `--ink` |
 | Chave (`.sw`) | Ajustes | 52 × 30 px (alvo de 44 px de altura), `role="switch"` |
 | Abas (`.seg`) | Tela cheia | Segmentos em pílula: Letra, A seguir, Detalhes |
-| Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu |
+| Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu (com "Voltar"). "Ir para o artista" de uma música com vários artistas abre um submenu com cada um |
 | Diálogo (`.dlg`) | Confirmações, nomes | Até 460 px, título 22 px, botões alinhados à direita, destrutivo em coral |
 | Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada, até 3 ao mesmo tempo, sobe acima da barra do player |
 | Progresso (`#task`) | Importação | Canto inferior direito, com título, "12 de 340" e barra fina no destaque |
 | Arrastar arquivos (`#drop`) | Janela inteira | Véu translúcido com desfoque e a mensagem para soltar |
 | Faixas (`.range`) | Progresso e volume | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia). Alvo de 44 px de altura |
-| Resumo (`.r-hero`) | Retrospectiva | Painel tingido com o destaque (segue a cor da capa), frase curta, o tempo ouvido em número enorme e um disco de vinil saindo pela direita (`::after`). No celular, o disco fica menor, no canto de cima |
+| Resumo (`.r-hero`) | Retrospectiva | Painel tingido com o destaque (segue a cor da capa), frase curta, o tempo ouvido em número enorme e quatro ondas finas saindo pela direita (`::after`), na cor do destaque. No celular, as ondas ficam menores, no canto de cima |
 | Número (`.stat`) | Retrospectiva, Ajustes | Cartão `--panel` com o número em negrito e a legenda embaixo. 4 colunas; 2 no celular |
 | Ranking (`.r-song`) | Retrospectiva | Posição, capa, título e artista, "N vezes". A linha inteira toca; ao passar o mouse, a posição vira ▶. Música que saiu da biblioteca fica apagada, com "fora da biblioteca" |
 | Barras de artista (`.r-bar`) | Retrospectiva | Barra de 8 px em `--coral`, proporcional ao primeiro, com o número ao lado |
@@ -134,14 +134,15 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 
 ## Ícones
 
-- **Formato:** SVG inline desenhado à mão para o Vitrola, sem biblioteca externa. `u.icon(nome)` devolve `<svg class="ic" viewBox="0 0 24 24">`.
+- **Formato:** SVG inline desenhado à mão para a Onda, sem biblioteca externa. `u.icon(nome)` devolve `<svg class="ic" viewBox="0 0 24 24">`.
 - **Traço:** 1,8 px com pontas e junções arredondadas, cor `currentColor`, tamanho padrão de 22 px.
-- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `list`, `link`.
+- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `list`, `link`.
 - **Ícone novo:** acrescente o `<path>` no mapa `ICONS` de `js/util.js`, no mesmo estilo: grade de 24, só traço. As exceções preenchidas (com a constante `F`) são:
   - os de transporte: `play`, `pause`, `next`, `prev`;
   - `heartf` e `more`;
   - o alto-falante de `vol` e `mute`.
 - **No HTML estático:** use `<i data-ic="nome"></i>`. O `ui.js` troca pelo SVG no carregamento.
+- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo e Mix do dia). **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco.
 
 ## Gráficos
 
@@ -173,25 +174,29 @@ Só a Retrospectiva tem gráficos. As regras valem para qualquer gráfico novo:
   - cada gráfico tem o botão "Ver como tabela" (`aria-pressed`), que troca o desenho por uma tabela de verdade.
 - **Largura:** a tela usa *container queries* (`.r-body`): duas colunas a partir de 880 px; números em 2 colunas abaixo de 640 px.
 
-## Motivo de vinil
+## Motivo de onda
 
-- **Logo** (`.logo`): disco feito só com gradientes CSS, com sulcos (`repeating-radial-gradient`), selo no destaque e um reflexo cônico.
-- **Capa que falta** (`.cover.ph`): disco escuro com sulcos e um selo colorido, cujo tom vem do nome do álbum.
-- **Ícone do app do Claude para computador:** o mesmo disco, desenhado em canvas (`platform.js`, `drawIcon`), com selo coral.
+Um desenho só, um período de onda com pontas redondas: `M120 256C166 176 210 176 256 256S346 336 392 256` num quadro de 512. Ele aparece em:
+
+- **Logo** (`.logo`): quadrado arredondado (cantos de 22%) em coral fixo `#f2555a`, com a onda branca no meio, desenhada por um SVG em `data:` no próprio CSS. O logo não acompanha a cor da capa. `.logo.big` (96 px) aparece na abertura (respira devagar enquanto carrega) e no véu de arrastar arquivos; na biblioteca vazia ele cresce até 136 px, com uma sombra coral.
+- **Capa que falta** (`.cover.ph`): degradê diagonal no tom do álbum (`--h`, um hash do nome; coral quando não há tom, como em "Nada tocando") com a onda branca translúcida no centro.
+- **Cartões de gênero e década** (`.genre::after`): três ondas brancas paralelas, cada uma mais transparente, saindo pelo canto de baixo à direita.
+- **Retrospectiva** (`.r-hero::after`): quatro ondas finas saindo pela direita, na cor do destaque. A cor vem de `--accent` através de uma máscara (`mask` com o SVG), por isso acompanha a capa que está tocando.
+- **Ícone do app do Claude para computador:** o mesmo ícone do app instalável, desenhado em canvas (`platform.js`, `drawIcon`). Na barra de menus, só a onda em preto (`trayIcon`).
 - **Ícone do app instalável:** os arquivos de `icons/` (seção seguinte).
 - **Músicas de exemplo:** capas ilustradas em canvas (ondas, sol, órbita, lua, colinas, cidade), em paletas próprias de cada álbum.
-- **Retrospectiva:** o resumo do topo tem um disco grande saindo pela direita, com sulcos, reflexo e selo no destaque.
 
 ## Ícone do app
 
-O disco de vinil do logo, em versão de ícone. Os PNG foram renderizados a partir do mesmo desenho em SVG (`icons/icon.svg`); os maiores foram reduzidos a 256 cores com pontilhado, sem diferença visível (de 700 KB para 200 KB no total).
+A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, gerados por `node tools/icones.mjs` (precisa do Playwright com Chromium): ele escreve `icons/icon.svg` e renderiza os PNG. Cor chapada, sem degradê: os sete arquivos somam uns 45 KB.
 
-- **Desenho:** disco preto com sulcos finos, um reflexo suave em diagonal, selo coral `#f2555a` com um anel mais escuro e o furo central. Sem texto e sem letras: fica legível a partir de 16 px.
-- **`any`** (`icon-192.png`, `icon-512.png`, `icon.svg`, `favicon-32.png`): só o disco, com fundo transparente. É o que aparece no menu Iniciar, na barra de tarefas, no Dock e na aba.
-- **`maskable`** (`maskable-192.png`, `maskable-512.png`): fundo creme em degradê (`#fbf6ef` → `#efe5d8`) e o disco com raio de 188 px num quadro de 512, dentro da zona segura (o círculo central de 80%). O Android recorta em círculo, gota ou "squircle" sem cortar o disco.
-- **Apple** (`apple-touch-icon.png`, 180 px): fundo creme, disco um pouco maior (o iOS arredonda os cantos, não recorta em círculo).
+- **Desenho:** fundo coral `#f2555a` e a onda branca, traço de 44 num quadro de 512, pontas redondas. Sem texto e sem letras: fica legível a partir de 16 px.
+- **`any`** (`icon-192.png`, `icon-512.png`, `icon.svg`): quadrado com cantos arredondados (raio de 112 em 512) e cantos transparentes. É o que aparece no menu Iniciar, na barra de tarefas, no Dock e na aba.
+- **`favicon-32.png`:** o mesmo, com o traço mais grosso (64), para continuar legível em 32 px.
+- **`maskable`** (`maskable-192.png`, `maskable-512.png`): coral até a borda e a onda a 80%, dentro da zona segura (o círculo central de 80%). O Android recorta em círculo, gota ou "squircle" sem cortar a onda.
+- **Apple** (`apple-touch-icon.png`, 180 px): coral até a borda, onda a 90% (o iOS arredonda os cantos, não recorta em círculo).
 - **Cores da janela:** `theme-color` acompanha o tema, `#ffffff` no claro e `#0b0b0c` no escuro (o `--bg` de cada um). A tela de abertura do Android usa o fundo escuro.
-- **Ícone novo:** mantenha o disco como única figura; não ponha nome nem letras dentro do ícone. Teste o `maskable` com recorte em círculo antes de trocar.
+- **Ícone novo:** mude o desenho em `tools/icones.mjs` e rode de novo; mantenha a onda como única figura, sem nome nem letras dentro do ícone. Teste o `maskable` com recorte em círculo antes de trocar. Se mudar a onda, mude junto o `.logo` do CSS e o `drawIcon` do `platform.js`.
 
 ## Movimento
 
@@ -203,14 +208,14 @@ O disco de vinil do logo, em versão de ícone. Os PNG foram renderizados a part
 - **Animações contínuas** só com significado:
   - barrinhas de equalizador na música que está tocando (param quando pausa);
   - pulso no botão de tocar enquanto carrega;
-  - o disco girando no lugar do conteúdo enquanto o app abre. Ele só aparece se a abertura passar de 0,4 s (`.booting`).
+  - o logo respirando (diminui e volta, 1,4 s) no lugar do conteúdo enquanto o app abre. Ele só aparece se a abertura passar de 0,4 s (`.booting`).
 - **Rolagens suaves** (prateleiras, letra) viram instantâneas com "reduzir movimento".
 - **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas.
 
 ## Acessibilidade
 
 - **Alvos:** todo controle tem pelo menos 44 × 44 px. Quando o desenho é menor (chips, chave, botão `+` da barra lateral, abas da tela cheia, ação do toast), um pseudo-elemento invisível aumenta a área clicável. As faixas de progresso e volume têm 44 px de altura com margem negativa, sem mudar o layout. Os botões ficam por cima delas (`.btns` com `z-index: 1`).
-- **Foco:** contorno de 2 px no destaque (`:focus-visible`). Ao trocar de tela, o foco vai para o `<h1>`. Nas listas, só a linha selecionada entra no Tab, e as setas fazem o resto.
+- **Foco:** contorno de 2 px no destaque (`:focus-visible`). Ao trocar de tela, o foco vai para o `<h1>` (para o leitor de tela anunciar a tela nova), sem contorno nele: o título não é um controle, e o contorno aparecia como uma caixa em volta do nome da tela. Nas listas, só a linha selecionada entra no Tab, e as setas fazem o resto.
 - **Leitores de tela:**
   - rótulos em todos os botões de ícone;
   - `aria-pressed` nos modos;

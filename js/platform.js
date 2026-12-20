@@ -1,4 +1,4 @@
-/* Vitrola · platform.js
+/* Onda · platform.js
  * Integração com a plataforma de artefatos do Claude, quando existe (window.claude):
  *   downloads  salvar o backup em JSON (fora dela: <a download>)
  *   desktop    instalar como app, ícone próprio e controles na barra de menus
@@ -44,14 +44,14 @@
   }
   async function exportBackup() {
     const json = await L.exportBackup();
-    const r = await saveFile(`vitrola-backup-${localDate()}.json`, json);
+    const r = await saveFile(`onda-backup-${localDate()}.json`, json);
     if (r === 'saved') return UI.toast('Backup salvo');
     if (r === 'declined') return UI.toast('Download cancelado');
     if (r === 'rate_limited') return UI.toast('Já há um download esperando confirmação');
     // Sem downloads neste lugar: oferece copiar o texto.
     UI.dialog({
       title: 'Copiar backup',
-      body: `<p>Aqui não dá para baixar arquivos. Copie o backup e cole num arquivo de texto chamado <b>vitrola-backup.json</b>.</p>`,
+      body: `<p>Aqui não dá para baixar arquivos. Copie o backup e cole num arquivo de texto chamado <b>onda-backup.json</b>.</p>`,
       actions: [{ label: 'Fechar', value: null }, { label: 'Copiar', primary: true, value: 'copy' }],
     }).then(async (v) => {
       if (v !== 'copy') return;
@@ -107,58 +107,33 @@
   }
 
   /* ---------- app de desktop ---------- */
+  // Ícone do Dock: o mesmo de icons/icon.svg (a onda branca sobre o coral, tools/icones.mjs).
+  const WAVE = 'M120 256C166 176 210 176 256 256S346 336 392 256';
   function drawIcon(size = 256) {
     const c = document.createElement('canvas');
     c.width = c.height = size;
     const g = c.getContext('2d');
-    const s = size;
-    const r = s * 0.22;
-    g.fillStyle = '#141416';
-    g.beginPath();
-    g.roundRect ? g.roundRect(0, 0, s, s, r) : g.rect(0, 0, s, s);
-    g.fill();
-    const cx = s / 2;
-    const R = s * 0.4;
-    g.fillStyle = '#1d1d21';
-    g.beginPath();
-    g.arc(cx, cx, R, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.07)';
-    g.lineWidth = s * 0.006;
-    for (let k = R * 0.42; k < R; k += s * 0.022) {
-      g.beginPath();
-      g.arc(cx, cx, k, 0, Math.PI * 2);
-      g.stroke();
-    }
+    const k = size / 512;
     g.fillStyle = '#f2555a';
     g.beginPath();
-    g.arc(cx, cx, R * 0.36, 0, Math.PI * 2);
+    g.roundRect ? g.roundRect(0, 0, size, size, 112 * k) : g.rect(0, 0, size, size);
     g.fill();
-    g.fillStyle = '#141416';
-    g.beginPath();
-    g.arc(cx, cx, R * 0.06, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.22)';
-    g.lineWidth = s * 0.03;
+    g.scale(k, k);
+    g.strokeStyle = '#fff';
+    g.lineWidth = 44;
     g.lineCap = 'round';
-    g.beginPath();
-    g.arc(cx, cx, R * 0.78, -2.3, -1.6);
-    g.stroke();
+    g.stroke(new Path2D(WAVE));
     return c.toDataURL('image/png');
   }
+  // Barra de menus: só a onda, em preto (o sistema pinta conforme o tema).
   function trayIcon() {
     const c = document.createElement('canvas');
     c.width = c.height = 36;
     const g = c.getContext('2d');
     g.strokeStyle = '#000';
-    g.lineWidth = 3;
-    g.beginPath();
-    g.arc(18, 18, 14, 0, Math.PI * 2);
-    g.stroke();
-    g.fillStyle = '#000';
-    g.beginPath();
-    g.arc(18, 18, 5, 0, Math.PI * 2);
-    g.fill();
+    g.lineWidth = 3.2;
+    g.lineCap = 'round';
+    g.stroke(new Path2D('M4.5 18C9 10 13.5 10 18 18s9 8 13.5 0'));
     return c.toDataURL('image/png');
   }
   const trayItems = () => {
@@ -170,14 +145,14 @@
       { label: 'Próxima', click: () => P.next() },
       { label: 'Anterior', click: () => P.prev() },
       { type: 'separator' },
-      { label: 'Mostrar o Vitrola', click: () => plat.desktop.window.show().catch(() => {}) },
+      { label: 'Mostrar a Onda', click: () => plat.desktop.window.show().catch(() => {}) },
     ];
   };
   let trayOn = false;
   async function setTray() {
     const d = plat.desktop;
     const t = L.tracks.get(P.current);
-    await d.tray.set({ icon: trayIcon(), toolTip: t ? `${t.title} — ${L.artistName(t)}`.slice(0, 100) : 'Vitrola', menu: trayItems() });
+    await d.tray.set({ icon: trayIcon(), toolTip: t ? `${t.title} — ${L.artistName(t)}`.slice(0, 100) : 'Onda', menu: trayItems() });
     trayOn = true;
   }
   const updateTray = u.throttle(() => trayOn && setTray().catch(() => (trayOn = false)), 800);
@@ -199,7 +174,7 @@
     const state = d.install ? await d.install.state().catch(() => 'unavailable') : 'unavailable';
     if (state === 'available' || (state === 'installed' && d.install.open)) {
       sec.hidden = false;
-      body.innerHTML = `<div class="set-row"><div><b>${state === 'installed' ? 'O Vitrola já está instalado' : 'Instalar como app'}</b><p class="d">Uma janela só para a música, com ícone próprio e controles na barra de menus. A biblioteca do app é guardada separadamente da do navegador.</p></div><button class="btn primary" data-act="${state === 'installed' ? 'open-app' : 'install-app'}">${icon('computer')}${state === 'installed' ? 'Abrir o app' : 'Instalar'}</button></div>`;
+      body.innerHTML = `<div class="set-row"><div><b>${state === 'installed' ? 'A Onda já está instalada' : 'Instalar como app'}</b><p class="d">Uma janela só para a música, com ícone próprio e controles na barra de menus. A biblioteca do app é guardada separadamente da do navegador.</p></div><button class="btn primary" data-act="${state === 'installed' ? 'open-app' : 'install-app'}">${icon('computer')}${state === 'installed' ? 'Abrir o app' : 'Instalar'}</button></div>`;
     }
   }
   V.on('settings-mounted', paintDesk);
@@ -228,7 +203,7 @@
         await setTray();
         V.store.setKv('tray', true);
       } catch (e) {
-        UI.toast('Não foi possível pôr o Vitrola na barra de menus.');
+        UI.toast('Não foi possível pôr a Onda na barra de menus.');
       }
     }
     el.setAttribute('aria-checked', String(trayOn));

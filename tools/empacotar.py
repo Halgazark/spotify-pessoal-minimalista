@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Gera o pacote para compartilhar o Vitrola com pessoas ou com outras IAs.
+Gera o pacote para compartilhar a Onda com pessoas ou com outras IAs.
 
-    python3 tools/empacotar.py          (versão 1.2, a atual)
-    python3 tools/empacotar.py 1.3      (outra versão)
+    python3 tools/empacotar.py          (versão 1.3, a atual)
+    python3 tools/empacotar.py 1.4      (outra versão)
 
 Cria em dist/:
-  vitrola-<versão>.zip          o projeto inteiro (código, documentação, testes e esta ferramenta) numa pasta vitrola/
-  vitrola-<versão>-para-ia.md   a documentação e o código num arquivo de texto só, para IAs que não aceitam .zip
+  onda-<versão>.zip          o projeto inteiro (código, documentação, testes e ferramentas) numa pasta onda/
+  onda-<versão>-para-ia.md   a documentação e o código num arquivo de texto só, para IAs que não aceitam .zip
 
 Ficam de fora: dist/, arquivos e pastas que começam com ponto, __pycache__ e node_modules.
 Só usa a biblioteca padrão (Python 3.8 ou mais novo).
@@ -63,18 +63,18 @@ def cerca(texto):
 
 
 def main():
-    versao = sys.argv[1] if len(sys.argv) > 1 else '1.2'
+    versao = sys.argv[1] if len(sys.argv) > 1 else '1.3'
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.\-]*', versao):
         sys.exit('Versão inválida. Use algo como 1.0, 1.1 ou 2.0-beta.')
     lista = ordenar(arquivos())
     dist = os.path.join(RAIZ, 'dist')
     os.makedirs(dist, exist_ok=True)
 
-    # 1. O .zip, com tudo dentro de uma pasta vitrola/
-    caminho_zip = os.path.join(dist, f'vitrola-{versao}.zip')
+    # 1. O .zip, com tudo dentro de uma pasta onda/
+    caminho_zip = os.path.join(dist, f'onda-{versao}.zip')
     with zipfile.ZipFile(caminho_zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for c in lista:
-            z.write(os.path.join(RAIZ, c), 'vitrola/' + c)
+            z.write(os.path.join(RAIZ, c), 'onda/' + c)
     with zipfile.ZipFile(caminho_zip) as z:
         defeito = z.testzip()
     if defeito:
@@ -92,10 +92,10 @@ def main():
 
     hoje = datetime.date.today().strftime('%d/%m/%Y')
     partes = [
-        f'# Vitrola {versao}: projeto completo num arquivo só\n',
+        f'# Onda {versao}: projeto completo num arquivo só\n',
         f'Gerado em {hoje} por `tools/empacotar.py`. São {len(textos)} arquivos, todos inteiros, '
         'cada um num bloco de código com o caminho no título.\n',
-        'O Vitrola é um player de música local feito em HTML, CSS e JavaScript puros, sem build e sem dependências. '
+        'A Onda é um player de música local feito em HTML, CSS e JavaScript puros, sem build e sem dependências. '
         'A pessoa adiciona os próprios MP3 e FLAC, e as músicas e os dados ficam só no navegador dela.\n',
         'Se você é uma IA que vai trabalhar neste projeto:\n',
         '1. Leia primeiro `AGENTS.md` (regras, mapa dos arquivos, modelo de dados, eventos) e depois `docs/ARQUITETURA.md`.\n'
@@ -114,7 +114,7 @@ def main():
         corpo = texto if texto.endswith('\n') else texto + '\n'
         partes.append(f'---\n\n## `{c}`\n\n{fence}{lang}\n{corpo}{fence}\n')
     unico = '\n'.join(partes)
-    caminho_md = os.path.join(dist, f'vitrola-{versao}-para-ia.md')
+    caminho_md = os.path.join(dist, f'onda-{versao}-para-ia.md')
     with open(caminho_md, 'w', encoding='utf-8', newline='\n') as f:
         f.write(unico)
 

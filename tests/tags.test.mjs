@@ -50,5 +50,41 @@ for (const [rel, exp] of Object.entries(expected)) {
   console.log(`${errs.length ? 'FALHOU' : 'ok    '} ${rel}  (${ms.toFixed(1)} ms, ${m.codec} ${m.duration.toFixed(2)}s)`);
   for (const e of errs) console.log('         - ' + e);
 }
+let extraFailed = 0;
+// Campo ARTISTS (um valor por artista, como o MusicBrainz Picard grava): arquivos montados aqui
+// mesmo, byte a byte, para não depender das fixtures. ARTISTS vale mais que ARTIST ("A & B").
+{
+  const lat = (str) => Uint8Array.from(str, (c) => c.charCodeAt(0));
+  const utf = (str) => new TextEncoder().encode(str);
+  const cat = (...ps) => { const o = new Uint8Array(ps.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of ps) { o.set(x, i); i += x.length; } return o; };
+  const be32 = (n) => new Uint8Array([n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255]);
+  const le32 = (n) => new Uint8Array([n & 255, (n >> 8) & 255, (n >> 16) & 255, n >>> 24]);
+  const ss = (n) => new Uint8Array([(n >> 21) & 127, (n >> 14) & 127, (n >> 7) & 127, n & 127]);
+  // MP3 com ID3v2.4: TPE1 "Ana Lima & Bia Souza" e TXXX:ARTISTS com os dois nomes separados por NUL
+  const frame = (id, data) => cat(lat(id), ss(data.length), new Uint8Array(2), data);
+  const utf8 = (str) => cat(new Uint8Array([3]), utf(str));
+  const tag = cat(frame('TIT2', utf8('Juntas')), frame('TPE1', utf8('Ana Lima & Bia Souza')), frame('TXXX', cat(utf8('ARTISTS'), new Uint8Array([0]), utf('Ana Lima\u0000Bia Souza'))));
+  const mp3 = cat(lat('ID3'), new Uint8Array([4, 0, 0]), ss(tag.length), tag);
+  // FLAC: STREAMINFO zerado + VORBIS_COMMENT com ARTIST e dois ARTISTS
+  const block = (type, last, data) => cat(new Uint8Array([(last ? 128 : 0) | type, data.length >> 16, (data.length >> 8) & 255, data.length & 255]), data);
+  const vc = (pairs) => cat(le32(4), lat('test'), le32(pairs.length), ...pairs.map((x) => cat(le32(utf(x).length), utf(x))));
+  const flac = cat(lat('fLaC'), block(0, false, new Uint8Array(34)), block(4, true, vc(['TITLE=Juntas', 'ARTIST=Ana Lima & Bia Souza', 'ARTISTS=Ana Lima', 'ARTISTS=Bia Souza'])));
+  // M4A: ----:com.apple.iTunes:ARTISTS com um átomo data por artista
+  const box = (type, ...ps) => { const b = cat(...ps); return cat(be32(8 + b.length), lat(type), b); };
+  const data = (str) => box('data', be32(1), be32(0), utf(str));
+  const ilst = box('ilst', box('\u00a9nam', data('Juntas')), box('\u00a9ART', data('Ana Lima & Bia Souza')),
+    box('----', box('mean', be32(0), lat('com.apple.iTunes')), box('name', be32(0), lat('ARTISTS')), data('Ana Lima'), data('Bia Souza')));
+  const m4a = cat(box('ftyp', lat('M4A '), be32(0)), box('moov', box('udta', box('meta', be32(0), box('hdlr', be32(0), be32(0), lat('mdir'), new Uint8Array(12)), ilst))));
+  // sem ARTISTS, nada muda: ARTIST continua como está (quem separa "A & B" é library.js)
+  const flacSo = cat(lat('fLaC'), block(0, false, new Uint8Array(34)), block(4, true, vc(['TITLE=Juntas', 'ARTIST=Ana Lima & Bia Souza'])));
+  for (const [name, bytes, want] of [['ARTISTS no MP3 (ID3v2.4)', mp3, ['Ana Lima', 'Bia Souza']], ['ARTISTS no FLAC', flac, ['Ana Lima', 'Bia Souza']],
+    ['ARTISTS no M4A', m4a, ['Ana Lima', 'Bia Souza']], ['FLAC sem ARTISTS', flacSo, ['Ana Lima & Bia Souza']]]) {
+    const m = await globalThis.V.tags.parse(new Blob([bytes]));
+    const ok = JSON.stringify(m.artists) === JSON.stringify(want) && m.title === 'Juntas' && !m.error && !('artistList' in m);
+    checks++;
+    if (!ok) extraFailed++;
+    console.log(`${ok ? 'ok    ' : 'FALHOU'} ${name}${ok ? '' : `: veio ${JSON.stringify(m.artists)} ${m.title} ${m.error || ''}`}`);
+  }
+}
 console.log(`\n${Object.keys(expected).length - failed}/${Object.keys(expected).length} arquivos ok, ${checks} verificações`);
-process.exit(failed ? 1 : 0);
+process.exit(failed || extraFailed ? 1 : 0);

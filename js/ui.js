@@ -1,4 +1,4 @@
-/* Vitrola · ui.js
+/* Onda · ui.js
  * Peças da interface: navegação (com histórico interno e #hash nas seções principais),
  * lista virtual de músicas, cartões, menus, diálogos, avisos, barra do player,
  * fila lateral, tela "tocando agora" e o fluxo de importação.
@@ -32,7 +32,8 @@
     const cls = o.cls ? ' ' + o.cls : '';
     if (url) return `<img class="cover${cls}" src="${url}" alt="${esc(o.alt || '')}" loading="lazy" decoding="async" draggable="false">`;
     const label = o.alt ? `role="img" aria-label="${esc(o.alt)}"` : 'aria-hidden="true"';
-    return `<span class="cover ph${cls}" style="--h:${o.hue == null ? 8 : o.hue}" ${label}></span>`;
+    // sem tom (nada tocando), o CSS usa o coral do logo
+    return `<span class="cover ph${cls}"${o.hue == null ? '' : ` style="--h:${o.hue}"`} ${label}></span>`;
   }
   function mosaic(covers, hue) {
     if (!covers.length) return cover(null, { hue });
@@ -47,8 +48,9 @@
     return L.artists.has(id2) ? id2 : null;
   };
   function artistLinks(t, tab = -1) {
-    if (!t.artists || !t.artists.length) return '<span>Artista desconhecido</span>';
-    return t.artists
+    const names = L.artistsOf(t);
+    if (!names.length) return '<span>Artista desconhecido</span>';
+    return names
       .map((n) => {
         const id = artistId(n);
         return id ? `<a data-go="artista" data-id="${id}" tabindex="${tab}" role="link">${esc(n)}</a>` : esc(n);
@@ -582,11 +584,18 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     });
   }
 
+  // "Ir para o artista": com mais de um artista, abre a lista deles (como no Spotify).
+  function artistItems(names) {
+    const seen = new Set();
+    const list = names.map((n) => ({ n, id: artistId(n) })).filter((x) => x.id && !seen.has(x.id) && seen.add(x.id));
+    const to = (x) => () => go({ v: 'artista', id: x.id });
+    if (list.length < 2) return list.map((x) => ({ label: 'Ir para o artista', icon: 'artist', run: to(x) }));
+    return [{ label: 'Ir para o artista', icon: 'artist', sub: () => list.map((x) => ({ label: x.n, icon: 'artist', run: to(x) })) }];
+  }
   function trackMenu(anchor, id, list, k) {
     const t = L.tracks.get(id);
     if (!t) return;
     const albumId = L.albumOf.get(id);
-    const artist = t.artists && t.artists[0] && artistId(t.artists[0]);
     const pl = list && list.o.playlist;
     menu(
       anchor,
@@ -598,7 +607,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         { label: t.liked ? 'Descurtir' : 'Curtir', icon: t.liked ? 'heartf' : 'heart', run: () => like(id) },
         '-',
         ...(albumId && t.album ? [{ label: 'Ir para o álbum', icon: 'album', run: () => go({ v: 'album', id: albumId }) }] : []),
-        ...(artist ? [{ label: 'Ir para o artista', icon: 'artist', run: () => go({ v: 'artista', id: artist }) }] : []),
+        ...artistItems(L.artistsOf(t)),
         ...(pl ? [{ label: 'Remover desta playlist', icon: 'x', run: () => removeFromPlaylist(pl, list.items[k]) }] : []),
         { label: 'Detalhes do arquivo', icon: 'info', run: () => void details(t) },
         '-',
@@ -621,8 +630,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (type !== 'playlist') items.push({ label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub(r.ids) });
     if (type === 'album') {
       const a = L.albums.get(id);
-      const ar = a && artistId(a.artist);
-      if (ar) items.push('-', { label: 'Ir para o artista', icon: 'artist', run: () => go({ v: 'artista', id: ar }) });
+      const to = artistItems(a ? a.artists : []);
+      if (to.length) items.push('-', ...to);
       items.push('-', { label: 'Remover álbum da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk(r.ids, a && a.title) });
     }
     if (type === 'playlist') {
@@ -649,7 +658,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!t) return;
     const what = ids.length > 1 ? `${name ? `“${name}” (${u.plural(ids.length, 'música', 'músicas')})` : u.plural(ids.length, 'música', 'músicas')}` : `“${t.title}”`;
     const where = t.src === 'handle' ? 'O arquivo continua na pasta do seu computador.' : t.src === 'blob' ? 'A cópia guardada no navegador é apagada; o arquivo original no seu computador não é tocado.' : '';
-    if (!(await confirmDlg('Remover da biblioteca?', `${what} sai da sua biblioteca do Vitrola. ${where}`, 'Remover', true))) return;
+    if (!(await confirmDlg('Remover da biblioteca?', `${what} sai da sua biblioteca. ${where}`, 'Remover', true))) return;
     await L.removeTracks(ids);
     toast(ids.length > 1 ? u.plural(ids.length, 'música removida', 'músicas removidas') : 'Música removida');
   }
@@ -1055,7 +1064,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         root = await L.pickRoot();
       } catch (e) {
         if (e && e.name === 'AbortError') return;
-        console.warn('Vitrola: seletor de pastas indisponível, usando o <input>', e);
+        console.warn('Onda: seletor de pastas indisponível, usando o <input>', e);
       }
       if (root) {
         // A pasta já foi escolhida: se a leitura falhar, avisa em vez de abrir outro seletor (que,
@@ -1064,7 +1073,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         try {
           return afterImport(await L.scanRoot(root));
         } catch (e) {
-          console.warn('Vitrola: falha ao ler a pasta', e);
+          console.warn('Onda: falha ao ler a pasta', e);
           hideTask();
           return toast(`Não consegui ler a pasta “${root.name}”. Tente “Ler de novo” em Ajustes.`, { ms: 6000 });
         }
@@ -1078,7 +1087,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const fits = size < free * 0.9;
     return dialog({
       title: `Adicionar ${u.plural(count, 'música', 'músicas')}`,
-      body: `<p>São ${u.fmtBytes(size)} de áudio. Como o Vitrola deve guardar?</p>
+      body: `<p>São ${u.fmtBytes(size)} de áudio. Como a Onda deve guardar?</p>
         <button class="choice" data-choice="copy"${fits ? '' : ' disabled'}>${icon('download')}<div><b>Guardar uma cópia no navegador</b><span>${fits ? `Fica disponível sempre, mesmo sem a pasta. Ocupa ${u.fmtBytes(size)}.` : `Não cabe: há cerca de ${u.fmtBytes(free)} livres para este site.`}</span></div></button>
         <button class="choice" data-choice="session">${icon('clock')}<div><b>Usar só nesta sessão</b><span>Não ocupa espaço. Na próxima visita, adicione a pasta de novo e tudo volta: curtidas, playlists e contagens ficam guardadas.</span></div></button>`,
       actions: [{ label: 'Cancelar', value: null }],

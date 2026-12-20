@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera arquivos de áudio de teste para o Vitrola (MP3, FLAC, OGG, Opus, M4A, WAV).
+"""Gera arquivos de áudio de teste para a Onda (MP3, FLAC, OGG, Opus, M4A, WAV).
 
 Cobre variações reais de tags: ID3v2.2/2.3/2.4, UTF-16, unsynchronisation,
 ID3v1, FLAC 24-bit com capa, FLAC com ID3 na frente, Vorbis/Opus com

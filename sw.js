@@ -1,5 +1,5 @@
-/* Vitrola · sw.js
- * Service worker do app instalável. Só é registrado quando o Vitrola é servido por https (ou em
+/* Onda · sw.js
+ * Service worker do app instalável. Só é registrado quando a Onda é servida por https (ou em
  * localhost): nunca como arquivo local (file://) nem dentro do artefato do Claude (iframe).
  *
  * Rede primeiro, cópia guardada como reserva:
@@ -11,7 +11,7 @@
  * As músicas nunca passam por aqui: ficam no IndexedDB do navegador ou nas pastas do aparelho.
  * Arquivo novo no app? Ponha também em SHELL (o teste de ponta a ponta confere a lista).
  */
-const CACHE = 'vitrola';
+const CACHE = 'vitrola'; // nome antigo do app; trocar só faria o aparelho baixar tudo de novo
 const WAIT = 4000;
 const SHELL = [
   "index.html",

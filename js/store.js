@@ -1,5 +1,6 @@
-/* Vitrola · store.js
- * Persistência local em IndexedDB (banco "vitrola", versão 1).
+/* Onda · store.js
+ * Persistência local em IndexedDB (banco "vitrola", versão 1). O banco guarda o nome antigo do app
+ * de propósito: trocar o nome dele deixaria a biblioteca de quem já usa para trás.
  * Se o navegador não deixar gravar (modo privado, frame sem armazenamento),
  * tudo funciona em memória e a biblioteca dura só até fechar a página.
  *
