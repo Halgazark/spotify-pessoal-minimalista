@@ -1,5 +1,5 @@
-/* Onda · sw.js
- * Service worker do app instalável. Só é registrado quando a Onda é servida por https (ou em
+/* Trilha · sw.js
+ * Service worker do app instalável. Só é registrado quando a Trilha é servida por https (ou em
  * localhost): nunca como arquivo local (file://) nem dentro do artefato do Claude (iframe).
  *
  * Rede primeiro, cópia guardada como reserva:

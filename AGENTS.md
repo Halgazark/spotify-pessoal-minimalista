@@ -1,4 +1,4 @@
-# AGENTS.md: guia para IAs que forem trabalhar na Onda
+# AGENTS.md: guia para IAs que forem trabalhar na Trilha
 
 Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verdade sobre regras, estrutura e convenções. Detalhes de fluxo estão em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) e o visual em [`docs/DESIGN.md`](docs/DESIGN.md).
 
@@ -7,7 +7,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 1. **O que é:** um player de música pessoal que roda no navegador. A pessoa adiciona os próprios MP3/FLAC/M4A/OGG/Opus/WAV e ouve por álbuns, artistas, playlists e busca.
 2. **Como é feito:** HTML, CSS e JavaScript puros, **sem build, sem dependências e sem servidor**. Abre direto do `index.html` (inclusive por `file://`). Num endereço `https` (GitHub Pages, por exemplo), vira app instalável (PWA) no celular e no computador, que abre sem internet: `manifest.json`, `sw.js` e `js/pwa.js`.
 3. **Onde ficam os dados:** no IndexedDB `vitrola` do navegador (metadados, capas, letras, playlists e, no modo cópia, o próprio áudio). Nada sai do computador.
-   - O app se chamava **Vitrola** até a versão 1.2 e virou **Onda** na 1.3. Os nomes internos `vitrola` ficaram de propósito: o banco IndexedDB, a chave `localStorage` `vitrola:player`, o cache do service worker e o id `vitrola-musica` do seletor de pasta. **Não troque:** a pessoa perderia a biblioteca, o estado do player ou a pasta lembrada. Backups com `app: 'vitrola'` continuam aceitos.
+   - O app se chamava **Vitrola** até a versão 1.2 e virou **Trilha** na 1.3 (a primeira publicação da 1.3, por algumas horas, se chamou **Onda**). Os nomes internos `vitrola` ficaram de propósito: o banco IndexedDB, a chave `localStorage` `vitrola:player`, o cache do service worker e o id `vitrola-musica` do seletor de pasta. **Não troque:** a pessoa perderia a biblioteca, o estado do player ou a pasta lembrada. Backups com `app: 'vitrola'` ou `'onda'` continuam aceitos.
 4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.retro`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.plat`, `V.pwa`). Os módulos conversam por eventos (`V.on` / `V.emit`).
 5. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
@@ -75,7 +75,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/tags.test.mjs` | | Confere `V.tags.parse` contra os arquivos gerados, e o campo `ARTISTS` em MP3, FLAC e M4A montados byte a byte | |
 | `tests/e2e.mjs` | | Ponta a ponta no Chromium via Playwright | |
 | `tests/estresse.mjs` | | Estresse: centenas de ações aleatórias, repetíveis pela semente, no computador, no celular e numa tela média clara. Falha com erro no console, dois menus abertos, tela de erro, volume inválido ou player apontando para música que não existe | |
-| `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/onda-<versão>.zip` e `dist/onda-<versão>-para-ia.md` (tudo num arquivo de texto). Veja "Entregar uma versão" | |
+| `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/trilha-<versão>.zip` e `dist/trilha-<versão>-para-ia.md` (tudo num arquivo de texto). Veja "Entregar uma versão" | |
 | `tools/icones.mjs` | | Ferramenta, fora do app: gera `icons/icon.svg` e os PNG a partir de um desenho só (a onda branca sobre o coral). Precisa do Playwright. Veja `docs/DESIGN.md`, "Ícone do app" | |
 
 ## Modelo de dados
@@ -294,7 +294,7 @@ Precisa do Node 18 ou mais novo. Resultado atual: 77 de 77.
 node tests/retro.test.mjs
 ```
 
-Diário de escuta e contas da Retrospectiva, sem navegador (Node 18 ou mais novo). Resultado atual: 56 de 56.
+Diário de escuta e contas da Retrospectiva, sem navegador (Node 18 ou mais novo). Resultado atual: 59 de 59.
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -397,7 +397,7 @@ A pessoa escolheu a **Retrospectiva particular**: estatísticas de escuta calcul
   - as 10 mais ouvidas (cada linha toca a seleção a partir dela) e os 5 artistas favoritos com barras;
   - até 4 destaques: sequência de dias, música repetida num dia, descoberta, dia com mais músicas, gênero;
   - álbuns favoritos, gráficos por hora e por dia da semana, e a linha do tempo. Cada gráfico vira tabela.
-- **Ações:** "Tocar as mais ouvidas" e "Salvar como playlist".
+- **Ações:** "Tocar as mais ouvidas" e "Salvar como playlist". A playlist salva e o "Tocando de" usam `R.topName`: "Trilha sonora de 2026", "Trilha sonora dos últimos 30 dias" ou "Trilha sonora de todos os tempos".
 - **Dados:** o diário fica no store `kv` (chaves `play:*`), entra no backup (versão 2, campo `listens`) e pode ser apagado em Ajustes, sem mexer nas músicas, curtidas e playlists.
 - **Visual dos gráficos:** regras em `docs/DESIGN.md`, seção "Gráficos".
 
@@ -407,7 +407,7 @@ A pessoa pediu o app (então Vitrola) "para celular e Windows". Em vez de três 
 
 - **Onde mexer:** `manifest.json`, `sw.js`, `js/pwa.js`, o `<head>` do `index.html`, `icons/` e `fonts/`. Passo a passo para a pessoa no README ("Instalar no celular e no Windows"); por dentro em `docs/ARQUITETURA.md`, seção 13.
 - **Endereço publicado:** https://halgazark.github.io/spotify-pessoal-minimalista/ (GitHub Pages da branch `main`, pasta raiz). Cada push na `main` publica de novo sozinho, e o app instalado pega a versão nova numa abertura seguinte com internet. O GitHub Pages manda `cache-control: max-age=600`, então a mudança pode levar até uns 10 minutos para chegar.
-- **Hospedagem:** precisa de `https`. O caminho recomendado é o GitHub Pages (grátis); tudo usa endereços relativos (`./`), então funciona numa subpasta como `usuario.github.io/onda/`. O repositório tem um `.nojekyll` vazio: o GitHub Pages serve os arquivos como estão, sem passar pelo Jekyll.
+- **Hospedagem:** precisa de `https`. O caminho recomendado é o GitHub Pages (grátis); tudo usa endereços relativos (`./`), então funciona numa subpasta como `usuario.github.io/trilha/`. O repositório tem um `.nojekyll` vazio: o GitHub Pages serve os arquivos como estão, sem passar pelo Jekyll.
 - **Sem internet:** o `sw.js` guarda os arquivos do app; as músicas já ficam no aparelho.
 - **Windows e macOS:** instala pelo Chrome ou pelo Edge, abre músicas pelo "Abrir com" (`file_handlers` + `launchQueue`) e tem atalhos no ícone. Uma janela só (`launch_handler`), para não haver dois players tocando juntos.
 - **Android:** instala pelo Chrome; toca com a tela desligada, com controles na notificação (Media Session).
@@ -424,8 +424,8 @@ Outras opções de diferencial que estavam na mesa e não foram escolhidas. Perg
 
 ## Nome novo e artistas separados (versão 1.3)
 
-- **Nome:** a pessoa não gostou de "Vitrola" ("não escuto vinil") e pediu um nome moderno e agradável. Virou **Onda**: curto, fácil de dizer, lembra onda sonora e "estar na onda", e não é marca de outro serviço de música. A pessoa pode pedir outro nome; para trocar, procure "Onda" em `index.html`, `manifest.json`, `js/`, `css/app.css` (comentários), `tools/`, testes e documentos, e mantenha os nomes internos `vitrola` (veja o Resumo).
-- **Visual:** saíram todos os discos de vinil. O motivo agora é a onda do logo: ícones, capa que falta, cartões de gênero, Retrospectiva e o ícone `wave` (`docs/DESIGN.md`, "Motivo de onda").
+- **Nome:** a pessoa não gostou de "Vitrola" ("não escuto vinil") e pediu um nome moderno e agradável. A primeira sugestão foi **Onda**, que ficou no ar por algumas horas. A pessoa pediu outras opções (Trilha, Toca, Refrão e Canto) e escolheu **Trilha**, de trilha sonora: o app guarda a trilha sonora da vida da pessoa, e a Retrospectiva mostra a do ano. Nenhum app de música conhecido usa esse nome (`docs/REFERENCIAS.md`, "Nome"). Para trocar de novo, procure "Trilha" em `index.html`, `manifest.json`, `js/`, `css/app.css` (comentários), `tools/`, testes e documentos. Mantenha os nomes internos `vitrola` (veja o Resumo) e a aceitação dos backups antigos (`vitrola` e `onda`).
+- **Visual:** saíram todos os discos de vinil. O motivo agora é a linha em onda do logo, que é ao mesmo tempo onda sonora e o caminho de uma trilha: ícones, capa que falta, cartões de gênero, Retrospectiva e o ícone `wave` (`docs/DESIGN.md`, "Motivo de onda").
 - **Artistas:** a tela Artistas mostrava "YUNG LIXO; Biffe; Hakuro" como um artista só. Agora cada um é separado com o critério do Spotify (seção "Artistas: o mesmo critério do Spotify", acima), inclusive o campo `ARTISTS` das tags e as coletâneas marcadas só por "Various Artists".
 - **Foco:** ao trocar de tela pelo teclado, o título ganhava um contorno de foco. O foco continua indo para o título (o leitor de tela anuncia a tela nova), sem o contorno.
 

@@ -1,4 +1,4 @@
-/* Onda · retro.js
+/* Trilha · retro.js
  * Diário de escuta e as contas da Retrospectiva, feitas aqui mesmo: nada sai do navegador.
  *
  * Diário: cada música que conta como ouvida (regra em player.js) vira um registro no store kv.
@@ -229,8 +229,9 @@
     if (ys.includes(y) || !ys.length) return String(y);
     return String(ys[0]);
   }
-  // Nome da seleção "mais ouvidas" de um período (playlist salva, "Tocando de...").
-  const topName = (id) => (id === '30d' ? 'Mais ouvidas dos últimos 30 dias' : id === 'all' ? 'Mais ouvidas de todos os tempos' : `Mais ouvidas de ${id}`);
+  // Nome da seleção das mais ouvidas de um período (playlist salva, "Tocando de..."): a trilha
+  // sonora do período, que é de onde vem o nome do app.
+  const topName = (id) => (id === '30d' ? 'Trilha sonora dos últimos 30 dias' : id === 'all' ? 'Trilha sonora de todos os tempos' : `Trilha sonora de ${id}`);
   function bounds(id, now = Date.now()) {
     const d = new Date(now);
     if (id === '30d') {

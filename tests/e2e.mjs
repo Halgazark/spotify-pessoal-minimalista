@@ -1,4 +1,4 @@
-// Teste de ponta a ponta da Onda num Chromium de verdade (via Playwright).
+// Teste de ponta a ponta da Trilha num Chromium de verdade (via Playwright).
 //
 // Uso:
 //   node tests/e2e.mjs [pasta_fixtures] [pasta_capturas]
@@ -22,7 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIX = process.argv[2] ? path.resolve(process.argv[2]) : null;
 const SHOTS = process.argv[3] ? path.resolve(process.argv[3]) : null;
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'onda-e2e-'));
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trilha-e2e-'));
 
 /* ---------- Playwright ---------- */
 const require = createRequire(import.meta.url);
@@ -457,7 +457,7 @@ await step('exporta o backup em JSON', async () => {
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-btn')]);
   await dl.saveAs(backupFile);
   const b = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
-  ok(b.app === 'onda' && b.playlists.length === 1 && b.tracks.filter((t) => t.liked).length === 1, 'conteúdo do backup inesperado');
+  ok(b.app === 'trilha' && b.playlists.length === 1 && b.tracks.filter((t) => t.liked).length === 1, 'conteúdo do backup inesperado');
 });
 
 await step('restaura o backup numa biblioteca nova', async () => {
@@ -740,13 +740,13 @@ await step('toca as mais ouvidas e salva como playlist', async () => {
   const e = await retroNow();
   await page.click('.r-hero [data-act="play"]');
   await playingTitle(e.playable[0]);
-  ok((await js(() => V.player.ctx.src.name)) === `Mais ouvidas de ${YEAR}`, 'origem da reprodução');
+  ok((await js(() => V.player.ctx.src.name)) === `Trilha sonora de ${YEAR}`, 'origem da reprodução');
   await page.locator('button.r-song').nth(2).click();
   await playingTitle(e.playable[2]);
   await js(() => V.player.isPlaying() && V.player.toggle());
   await page.click('[data-act="retro-save"]');
-  await toastHas(`Playlist “Mais ouvidas de ${YEAR}” criada`);
-  const pl = await js((y) => [...V.lib.playlists.values()].find((p) => p.name === `Mais ouvidas de ${y}`), YEAR);
+  await toastHas(`Playlist “Trilha sonora de ${YEAR}” criada`);
+  const pl = await js((y) => [...V.lib.playlists.values()].find((p) => p.name === `Trilha sonora de ${y}`), YEAR);
   ok(pl && pl.ids.length === new Set(e.playable).size, 'playlist salva: ' + (pl && pl.ids.length));
 });
 
@@ -1109,7 +1109,7 @@ await step('o Chrome considera o app instalável (manifesto e ícones sem erros)
   const man = await cdp.send('Page.getAppManifest');
   ok(!man.errors.length, 'erros no manifesto: ' + JSON.stringify(man.errors));
   const m = JSON.parse(man.data);
-  ok(m.name === 'Onda' && m.short_name === 'Onda' && m.display === 'standalone' && m.start_url === './' && m.scope === './', 'nome, modo de janela ou endereços do manifesto');
+  ok(m.name === 'Trilha' && m.short_name === 'Trilha' && m.display === 'standalone' && m.start_url === './' && m.scope === './', 'nome, modo de janela ou endereços do manifesto');
   ok(m.file_handlers && m.file_handlers[0].accept['audio/flac'] && m.launch_handler.client_mode === 'focus-existing', 'abrir arquivos ou janela única fora do manifesto');
   ok(['any', 'maskable'].every((k) => ['192x192', '512x512'].every((sz) => m.icons.some((i) => i.purpose === k && i.sizes === sz))), 'faltam ícones 192 e 512 (normal e maskable)');
   const ruins = await js(async (icons) => {
@@ -1198,8 +1198,8 @@ await step('convite de instalação: Ajustes mostra o botão, que chama o navega
   await page.click('#desk-set [data-act="pwa-install"]');
   await until(() => window.__pediu === true, null, 3000);
   await js(() => dispatchEvent(new Event('appinstalled')));
-  await toastHas('Onda instalada');
-  ok((await page.locator('#pwa-body').innerText()).includes('Onda instalada'), 'Ajustes não mostrou que o app foi instalado');
+  await toastHas('Trilha instalada');
+  ok((await page.locator('#pwa-body').innerText()).includes('Trilha instalada'), 'Ajustes não mostrou que o app foi instalado');
 });
 
 await step('atalho do ícone com a janela já aberta muda de tela', async () => {
@@ -1208,7 +1208,7 @@ await step('atalho do ícone com a janela já aberta muda de tela', async () => 
   await until(() => V.ui.route.v === 'curtidas', null, 3000);
 });
 
-await step('músicas abertas pelo sistema ("Abrir com → Onda") entram na biblioteca e tocam em ordem', async () => {
+await step('músicas abertas pelo sistema ("Abrir com → Trilha") entram na biblioteca e tocam em ordem', async () => {
   const r = await js(async () => {
     // WAV mínimo (silêncio), com o nome que o sistema mandaria
     const wav = (secs) => {

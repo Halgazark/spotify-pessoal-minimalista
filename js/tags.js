@@ -1,4 +1,4 @@
-/* Onda · tags.js
+/* Trilha · tags.js
  * Leitor de metadados de áudio, sem dependências. Lê só os trechos necessários
  * do arquivo (Blob.slice), então funciona rápido mesmo com FLAC grandes.
  *

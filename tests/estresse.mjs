@@ -1,4 +1,4 @@
-// Teste de estresse da Onda: cliques, toques e teclas ao acaso (com semente), à procura de
+// Teste de estresse da Trilha: cliques, toques e teclas ao acaso (com semente), à procura de
 // erros na página e de estados impossíveis.
 //
 // Uso:

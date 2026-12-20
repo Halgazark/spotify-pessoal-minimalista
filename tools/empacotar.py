@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
-Gera o pacote para compartilhar a Onda com pessoas ou com outras IAs.
+Gera o pacote para compartilhar a Trilha com pessoas ou com outras IAs.
 
     python3 tools/empacotar.py          (versão 1.3, a atual)
     python3 tools/empacotar.py 1.4      (outra versão)
 
 Cria em dist/:
-  onda-<versão>.zip          o projeto inteiro (código, documentação, testes e ferramentas) numa pasta onda/
-  onda-<versão>-para-ia.md   a documentação e o código num arquivo de texto só, para IAs que não aceitam .zip
+  trilha-<versão>.zip          o projeto inteiro (código, documentação, testes e ferramentas) numa pasta trilha/
+  trilha-<versão>-para-ia.md   a documentação e o código num arquivo de texto só, para IAs que não aceitam .zip
 
 Ficam de fora: dist/, arquivos e pastas que começam com ponto, __pycache__ e node_modules.
 Só usa a biblioteca padrão (Python 3.8 ou mais novo).
@@ -70,11 +70,11 @@ def main():
     dist = os.path.join(RAIZ, 'dist')
     os.makedirs(dist, exist_ok=True)
 
-    # 1. O .zip, com tudo dentro de uma pasta onda/
-    caminho_zip = os.path.join(dist, f'onda-{versao}.zip')
+    # 1. O .zip, com tudo dentro de uma pasta trilha/
+    caminho_zip = os.path.join(dist, f'trilha-{versao}.zip')
     with zipfile.ZipFile(caminho_zip, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for c in lista:
-            z.write(os.path.join(RAIZ, c), 'onda/' + c)
+            z.write(os.path.join(RAIZ, c), 'trilha/' + c)
     with zipfile.ZipFile(caminho_zip) as z:
         defeito = z.testzip()
     if defeito:
@@ -92,10 +92,10 @@ def main():
 
     hoje = datetime.date.today().strftime('%d/%m/%Y')
     partes = [
-        f'# Onda {versao}: projeto completo num arquivo só\n',
+        f'# Trilha {versao}: projeto completo num arquivo só\n',
         f'Gerado em {hoje} por `tools/empacotar.py`. São {len(textos)} arquivos, todos inteiros, '
         'cada um num bloco de código com o caminho no título.\n',
-        'A Onda é um player de música local feito em HTML, CSS e JavaScript puros, sem build e sem dependências. '
+        'A Trilha é um player de música local feito em HTML, CSS e JavaScript puros, sem build e sem dependências. '
         'A pessoa adiciona os próprios MP3 e FLAC, e as músicas e os dados ficam só no navegador dela.\n',
         'Se você é uma IA que vai trabalhar neste projeto:\n',
         '1. Leia primeiro `AGENTS.md` (regras, mapa dos arquivos, modelo de dados, eventos) e depois `docs/ARQUITETURA.md`.\n'
@@ -114,7 +114,7 @@ def main():
         corpo = texto if texto.endswith('\n') else texto + '\n'
         partes.append(f'---\n\n## `{c}`\n\n{fence}{lang}\n{corpo}{fence}\n')
     unico = '\n'.join(partes)
-    caminho_md = os.path.join(dist, f'onda-{versao}-para-ia.md')
+    caminho_md = os.path.join(dist, f'trilha-{versao}-para-ia.md')
     with open(caminho_md, 'w', encoding='utf-8', newline='\n') as f:
         f.write(unico)
 

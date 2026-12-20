@@ -1,4 +1,4 @@
-# Design da Onda
+# Design da Trilha
 
 Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. Se mudar um, mude o outro.
 
@@ -8,11 +8,11 @@ Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. S
 
 - A moldura é neutra (branco no tema claro, quase preto no escuro). Assim, as capas dos álbuns são a cor da tela.
 - Existe uma única cor de destaque. Ela começa coral e passa a ser a cor da capa que está tocando.
-- O motivo visual é a onda (a onda sonora, que dá o nome ao app), sempre o mesmo traço:
+- O motivo visual é uma linha em onda, sempre o mesmo traço. Ela é ao mesmo tempo onda sonora e o caminho de uma trilha (o nome vem de trilha sonora). Aparece em:
   - o logo e o ícone do app instalado: a onda branca sobre o coral;
   - as capas que faltam;
   - os enfeites dos cartões de gênero e do resumo da Retrospectiva.
-- Até a versão 1.2 o app se chamava Vitrola e o motivo era o disco de vinil. Na 1.3 a pessoa pediu um nome moderno, porque não ouve vinil: saíram o nome e todos os discos.
+- Até a versão 1.2 o app se chamava Vitrola e o motivo era o disco de vinil. Na 1.3 a pessoa pediu um nome moderno, porque não ouve vinil: saíram o nome e todos os discos. O app se chamou Onda por algumas horas e ficou Trilha; o desenho da onda continuou.
 
 ## Princípios
 
@@ -134,7 +134,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 
 ## Ícones
 
-- **Formato:** SVG inline desenhado à mão para a Onda, sem biblioteca externa. `u.icon(nome)` devolve `<svg class="ic" viewBox="0 0 24 24">`.
+- **Formato:** SVG inline desenhado à mão para a Trilha, sem biblioteca externa. `u.icon(nome)` devolve `<svg class="ic" viewBox="0 0 24 24">`.
 - **Traço:** 1,8 px com pontas e junções arredondadas, cor `currentColor`, tamanho padrão de 22 px.
 - **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `list`, `link`.
 - **Ícone novo:** acrescente o `<path>` no mapa `ICONS` de `js/util.js`, no mesmo estilo: grade de 24, só traço. As exceções preenchidas (com a constante `F`) são:
@@ -176,7 +176,7 @@ Só a Retrospectiva tem gráficos. As regras valem para qualquer gráfico novo:
 
 ## Motivo de onda
 
-Um desenho só, um período de onda com pontas redondas: `M120 256C166 176 210 176 256 256S346 336 392 256` num quadro de 512. Ele aparece em:
+A linha em onda é onda sonora e é o caminho da trilha. É um desenho só, um período de onda com pontas redondas: `M120 256C166 176 210 176 256 256S346 336 392 256` num quadro de 512. Ele aparece em:
 
 - **Logo** (`.logo`): quadrado arredondado (cantos de 22%) em coral fixo `#f2555a`, com a onda branca no meio, desenhada por um SVG em `data:` no próprio CSS. O logo não acompanha a cor da capa. `.logo.big` (96 px) aparece na abertura (respira devagar enquanto carrega) e no véu de arrastar arquivos; na biblioteca vazia ele cresce até 136 px, com uma sombra coral.
 - **Capa que falta** (`.cover.ph`): degradê diagonal no tom do álbum (`--h`, um hash do nome; coral quando não há tom, como em "Nada tocando") com a onda branca translúcida no centro.

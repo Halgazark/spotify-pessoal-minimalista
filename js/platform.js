@@ -1,4 +1,4 @@
-/* Onda · platform.js
+/* Trilha · platform.js
  * Integração com a plataforma de artefatos do Claude, quando existe (window.claude):
  *   downloads  salvar o backup em JSON (fora dela: <a download>)
  *   desktop    instalar como app, ícone próprio e controles na barra de menus
@@ -44,14 +44,14 @@
   }
   async function exportBackup() {
     const json = await L.exportBackup();
-    const r = await saveFile(`onda-backup-${localDate()}.json`, json);
+    const r = await saveFile(`trilha-backup-${localDate()}.json`, json);
     if (r === 'saved') return UI.toast('Backup salvo');
     if (r === 'declined') return UI.toast('Download cancelado');
     if (r === 'rate_limited') return UI.toast('Já há um download esperando confirmação');
     // Sem downloads neste lugar: oferece copiar o texto.
     UI.dialog({
       title: 'Copiar backup',
-      body: `<p>Aqui não dá para baixar arquivos. Copie o backup e cole num arquivo de texto chamado <b>onda-backup.json</b>.</p>`,
+      body: `<p>Aqui não dá para baixar arquivos. Copie o backup e cole num arquivo de texto chamado <b>trilha-backup.json</b>.</p>`,
       actions: [{ label: 'Fechar', value: null }, { label: 'Copiar', primary: true, value: 'copy' }],
     }).then(async (v) => {
       if (v !== 'copy') return;
@@ -145,14 +145,14 @@
       { label: 'Próxima', click: () => P.next() },
       { label: 'Anterior', click: () => P.prev() },
       { type: 'separator' },
-      { label: 'Mostrar a Onda', click: () => plat.desktop.window.show().catch(() => {}) },
+      { label: 'Mostrar a Trilha', click: () => plat.desktop.window.show().catch(() => {}) },
     ];
   };
   let trayOn = false;
   async function setTray() {
     const d = plat.desktop;
     const t = L.tracks.get(P.current);
-    await d.tray.set({ icon: trayIcon(), toolTip: t ? `${t.title} — ${L.artistName(t)}`.slice(0, 100) : 'Onda', menu: trayItems() });
+    await d.tray.set({ icon: trayIcon(), toolTip: t ? `${t.title} — ${L.artistName(t)}`.slice(0, 100) : 'Trilha', menu: trayItems() });
     trayOn = true;
   }
   const updateTray = u.throttle(() => trayOn && setTray().catch(() => (trayOn = false)), 800);
@@ -174,7 +174,7 @@
     const state = d.install ? await d.install.state().catch(() => 'unavailable') : 'unavailable';
     if (state === 'available' || (state === 'installed' && d.install.open)) {
       sec.hidden = false;
-      body.innerHTML = `<div class="set-row"><div><b>${state === 'installed' ? 'A Onda já está instalada' : 'Instalar como app'}</b><p class="d">Uma janela só para a música, com ícone próprio e controles na barra de menus. A biblioteca do app é guardada separadamente da do navegador.</p></div><button class="btn primary" data-act="${state === 'installed' ? 'open-app' : 'install-app'}">${icon('computer')}${state === 'installed' ? 'Abrir o app' : 'Instalar'}</button></div>`;
+      body.innerHTML = `<div class="set-row"><div><b>${state === 'installed' ? 'A Trilha já está instalada' : 'Instalar como app'}</b><p class="d">Uma janela só para a música, com ícone próprio e controles na barra de menus. A biblioteca do app é guardada separadamente da do navegador.</p></div><button class="btn primary" data-act="${state === 'installed' ? 'open-app' : 'install-app'}">${icon('computer')}${state === 'installed' ? 'Abrir o app' : 'Instalar'}</button></div>`;
     }
   }
   V.on('settings-mounted', paintDesk);
@@ -203,7 +203,7 @@
         await setTray();
         V.store.setKv('tray', true);
       } catch (e) {
-        UI.toast('Não foi possível pôr a Onda na barra de menus.');
+        UI.toast('Não foi possível pôr a Trilha na barra de menus.');
       }
     }
     el.setAttribute('aria-checked', String(trayOn));

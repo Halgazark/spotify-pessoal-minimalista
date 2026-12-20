@@ -1,8 +1,8 @@
-# Arquitetura da Onda
+# Arquitetura da Trilha
 
 Este documento explica como as peças funcionam por dentro. As regras do projeto, o modelo de dados completo e a tabela de eventos estão no [`AGENTS.md`](../AGENTS.md). Leia-o primeiro.
 
-> O app se chamava **Vitrola** até a versão 1.2. Alguns nomes internos continuam `vitrola` de propósito, porque trocá-los apagaria a biblioteca de quem já usa: o banco IndexedDB `vitrola`, a chave `localStorage['vitrola:player']`, o cache `vitrola` do service worker e o id `vitrola-musica` do seletor de pasta (o Chrome lembra a última pasta por ele). Backups antigos, com `app: 'vitrola'`, continuam aceitos.
+> O app se chamava **Vitrola** até a versão 1.2 (e **Onda** na primeira publicação da 1.3, por algumas horas). Alguns nomes internos continuam `vitrola` de propósito, porque trocá-los apagaria a biblioteca de quem já usa: o banco IndexedDB `vitrola`, a chave `localStorage['vitrola:player']`, o cache `vitrola` do service worker e o id `vitrola-musica` do seletor de pasta (o Chrome lembra a última pasta por ele). Backups antigos, com `app: 'vitrola'` ou `'onda'`, continuam aceitos.
 
 ## Princípios
 
@@ -327,7 +327,7 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 
 ## 9. Backup
 
-- **`L.exportBackup()`:** JSON `{ app: 'onda', version: 2, exported, tracks[], playlists[], history[], listens[] }` (até a 1.2, `app: 'vitrola'`; os dois são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo).
+- **`L.exportBackup()`:** JSON `{ app: 'trilha', version: 2, exported, tracks[], playlists[], history[], listens[] }` (até a 1.2, `app: 'vitrola'`; na primeira publicação da 1.3, `'onda'`; os três são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo).
 - **`L.importBackup(text)`:** reconhece cada música pelo id ou por caminho + tamanho.
   - **Plays:** fica o maior valor entre o backup e a biblioteca.
   - **Curtidas:** só são acrescentadas, nunca removidas.
@@ -352,7 +352,7 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro. A tabela de recursos está no AGENTS.md. Detalhes:
 
 - **Instalar como app** (app do Claude para computador): só aparece se `desktop.install.state()` disser `available` ou `installed`. Esse app tem a própria biblioteca, separada da do navegador. Não confundir com o app instalável da seção 13, que não depende do Claude.
-- **Barra de menus:** precisa da permissão `menu-bar`, declarada no manifesto `<script type="application/json" id="claude-artifacts-manifest">` do `index.html`. O menu mostra a música atual com tocar, pausar, anterior, próxima e "Mostrar a Onda". É atualizado no máximo a cada 800 ms. O ícone do Dock (`drawIcon`) e o da barra de menus (`trayIcon`) são desenhados em canvas com a onda do logo.
+- **Barra de menus:** precisa da permissão `menu-bar`, declarada no manifesto `<script type="application/json" id="claude-artifacts-manifest">` do `index.html`. O menu mostra a música atual com tocar, pausar, anterior, próxima e "Mostrar a Trilha". É atualizado no máximo a cada 800 ms. O ícone do Dock (`drawIcon`) e o da barra de menus (`trayIcon`) são desenhados em canvas com a onda do logo.
 - **Recarga a quente:** quando a plataforma troca a versão da página, `hot.snapshot` guarda `{ route, q, np }` e `hot.ready` devolve. Só é aplicado se a pessoa ainda não clicou em nada (`UI.touched`).
 
 ## 12. Segurança e privacidade
@@ -360,7 +360,7 @@ Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro.
 - Nenhum dado da biblioteca sai do navegador. Não há telemetria nem chamada de rede para fora: a fonte vem junto, em `fonts/`. O service worker só guarda e serve os arquivos do próprio app; as músicas nunca passam por ele.
 - **Texto dos arquivos:** sempre escapado (`esc`). Os nomes de playlist também. O teste de ponta a ponta cobre um título com `<img onerror>`.
 - **Capas:** viram `blob:` URLs de imagens redimensionadas em canvas; o arquivo original nunca é inserido como HTML.
-- **Backup:** importado com validação de formato (`app` igual a `'onda'` ou `'vitrola'`) e conversão de tipos.
+- **Backup:** importado com validação de formato (`app` igual a `'trilha'`, `'onda'` ou `'vitrola'`) e conversão de tipos.
 - **Pasta vinculada:** só pede leitura (`mode: 'read'`). O app nunca escreve nos arquivos.
 
 ## 13. App instalável (`manifest.json`, `sw.js`, `js/pwa.js`)
@@ -373,7 +373,7 @@ Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macO
 
 ### 13.2 Service worker (`sw.js`): rede primeiro
 
-- **Registro:** `navigator.serviceWorker.register('sw.js')` no `load` da página, para não disputar a rede com a abertura. O escopo é a pasta do app, por isso tudo funciona numa subpasta (`usuario.github.io/onda/`).
+- **Registro:** `navigator.serviceWorker.register('sw.js')` no `load` da página, para não disputar a rede com a abertura. O escopo é a pasta do app, por isso tudo funciona numa subpasta (`usuario.github.io/trilha/`).
 - **Instalação:** guarda no cache `vitrola` (o nome antigo, mantido) todos os arquivos de `SHELL`, pedidos com `cache: 'reload'` (sem passar pelo cache HTTP), e chama `skipWaiting`. A ativação apaga caches de outro nome e chama `clients.claim`, então a página já fica controlada na primeira visita.
 - **Cada pedido** `GET` do mesmo endereço (sem `Range`):
   1. vai para a rede, e uma resposta 200 renova a cópia guardada (a cópia é tirada antes de a página ler a resposta);
@@ -401,8 +401,8 @@ A seção `#desk-set` tem dois corpos: `#desk-body` (app do Claude, `platform.js
 | Situação | O que aparece |
 | --- | --- |
 | Rodando como app (`V.pwa.standalone()`, veja 13.7) | "Você está no app instalado", e no computador como usar o "Abrir com" |
-| O navegador mandou `beforeinstallprompt` | "Instalar a Onda" com o botão Instalar (`data-act="pwa-install"`). O evento é guardado com `preventDefault()` e o botão chama `prompt()` |
-| Acabou de instalar (`appinstalled`) | Toast e "Onda instalada" |
+| O navegador mandou `beforeinstallprompt` | "Instalar a Trilha" com o botão Instalar (`data-act="pwa-install"`). O evento é guardado com `preventDefault()` e o botão chama `prompt()` |
+| Acabou de instalar (`appinstalled`) | Toast e "Trilha instalada" |
 | iPhone ou iPad, no Safari | O caminho "Compartilhar → Adicionar à Tela de Início" e o aviso da tela bloqueada |
 | Outros (Firefox de computador, já instalado, convite ainda não chegou) | Nada |
 
@@ -411,7 +411,7 @@ O Chrome só manda o `beforeinstallprompt` depois de algum uso da página; o men
 ### 13.5 Músicas e atalhos vindos do sistema
 
 - `V.pwa.start()` é chamado no fim do boot, com a biblioteca já aberta, e registra o consumidor do `launchQueue`. O que o sistema mandou antes disso espera na fila do navegador.
-- **Arquivos** ("Abrir com → Onda", ou arrastar para o ícone): `openFiles` passa os `File` por `UI.importFlow`, igual a "Escolher arquivos" (modo cópia, ou a pergunta se não couber), e toca as músicas na ordem em que vieram, com o contexto `songs`. Se a música já estava na biblioteca, só toca.
+- **Arquivos** ("Abrir com → Trilha", ou arrastar para o ícone): `openFiles` passa os `File` por `UI.importFlow`, igual a "Escolher arquivos" (modo cópia, ou a pergunta se não couber), e toca as músicas na ordem em que vieram, com o contexto `songs`. Se a música já estava na biblioteca, só toca.
 - **Atalho do ícone** com a janela já aberta: chega um `targetURL` com `#tela`; se for uma tela de `UI.TOP`, `UI.go` muda para ela. Com o app fechado, a janela já abre no endereço do atalho.
 - **Tocar sem clique:** o Chrome deixa um app instalado tocar sozinho. Se o navegador recusar (`NotAllowedError`), a música fica carregada e pausada, sem erro.
 

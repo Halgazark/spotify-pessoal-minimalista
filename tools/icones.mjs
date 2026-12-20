@@ -1,5 +1,5 @@
 // Gera os ícones do app (icons/icon.svg e icons/*.png) a partir de um desenho só: uma onda branca
-// sobre o coral da Onda. O logo da barra lateral (.logo em css/app.css) usa a mesma onda.
+// sobre o coral da Trilha. O logo da barra lateral (.logo em css/app.css) usa a mesma onda.
 //
 // Uso: node tools/icones.mjs
 // Precisa do Playwright com Chromium, como os testes (ou a variável PLAYWRIGHT apontando para ele).

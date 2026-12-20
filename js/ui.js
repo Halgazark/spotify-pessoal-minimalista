@@ -1,4 +1,4 @@
-/* Onda · ui.js
+/* Trilha · ui.js
  * Peças da interface: navegação (com histórico interno e #hash nas seções principais),
  * lista virtual de músicas, cartões, menus, diálogos, avisos, barra do player,
  * fila lateral, tela "tocando agora" e o fluxo de importação.
@@ -1064,7 +1064,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         root = await L.pickRoot();
       } catch (e) {
         if (e && e.name === 'AbortError') return;
-        console.warn('Onda: seletor de pastas indisponível, usando o <input>', e);
+        console.warn('Trilha: seletor de pastas indisponível, usando o <input>', e);
       }
       if (root) {
         // A pasta já foi escolhida: se a leitura falhar, avisa em vez de abrir outro seletor (que,
@@ -1073,7 +1073,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         try {
           return afterImport(await L.scanRoot(root));
         } catch (e) {
-          console.warn('Onda: falha ao ler a pasta', e);
+          console.warn('Trilha: falha ao ler a pasta', e);
           hideTask();
           return toast(`Não consegui ler a pasta “${root.name}”. Tente “Ler de novo” em Ajustes.`, { ms: 6000 });
         }
@@ -1087,7 +1087,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const fits = size < free * 0.9;
     return dialog({
       title: `Adicionar ${u.plural(count, 'música', 'músicas')}`,
-      body: `<p>São ${u.fmtBytes(size)} de áudio. Como a Onda deve guardar?</p>
+      body: `<p>São ${u.fmtBytes(size)} de áudio. Como a Trilha deve guardar?</p>
         <button class="choice" data-choice="copy"${fits ? '' : ' disabled'}>${icon('download')}<div><b>Guardar uma cópia no navegador</b><span>${fits ? `Fica disponível sempre, mesmo sem a pasta. Ocupa ${u.fmtBytes(size)}.` : `Não cabe: há cerca de ${u.fmtBytes(free)} livres para este site.`}</span></div></button>
         <button class="choice" data-choice="session">${icon('clock')}<div><b>Usar só nesta sessão</b><span>Não ocupa espaço. Na próxima visita, adicione a pasta de novo e tudo volta: curtidas, playlists e contagens ficam guardadas.</span></div></button>`,
       actions: [{ label: 'Cancelar', value: null }],

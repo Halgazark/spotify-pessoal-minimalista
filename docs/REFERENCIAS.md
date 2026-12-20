@@ -1,12 +1,12 @@
 # Referências
 
-Projetos gratuitos e de código aberto com a mesma finalidade da Onda (até a versão 1.2, Vitrola): ouvir a própria coleção de músicas. A pesquisa foi feita em **18 de dezembro de 2026**. As estrelas e licenças vêm da API do GitHub nessa data.
+Projetos gratuitos e de código aberto com a mesma finalidade da Trilha (até a versão 1.2, Vitrola): ouvir a própria coleção de músicas. A pesquisa foi feita em **18 de dezembro de 2026**. As estrelas e licenças vêm da API do GitHub nessa data.
 
-> **Regra do projeto:** estes projetos serviram de inspiração de ideias e de organização. **Nenhuma linha de código foi copiada.** Vários são GPL ou AGPL: copiar trechos obrigaria a Onda a adotar a mesma licença. Ideias e padrões de interface podem ser reaproveitados; código, não.
+> **Regra do projeto:** estes projetos serviram de inspiração de ideias e de organização. **Nenhuma linha de código foi copiada.** Vários são GPL ou AGPL: copiar trechos obrigaria a Trilha a adotar a mesma licença. Ideias e padrões de interface podem ser reaproveitados; código, não.
 
-## Onde a Onda se encaixa
+## Onde a Trilha se encaixa
 
-| | Servidores (Navidrome, Swing Music, Koel...) | Players de computador (Museeks, Dopamine, Musicat...) | **Onda** |
+| | Servidores (Navidrome, Swing Music, Koel...) | Players de computador (Museeks, Dopamine, Musicat...) | **Trilha** |
 | --- | --- | --- | --- |
 | Instalação | Um programa ou contêiner sempre ligado | Instalar o app | Nenhuma: abrir o `index.html` |
 | Ouvir em outros aparelhos | Sim, pela rede | Não | Não: cada navegador tem a sua biblioteca |
@@ -14,7 +14,7 @@ Projetos gratuitos e de código aberto com a mesma finalidade da Onda (até a ve
 | Formatos | Em geral todos, com conversão no servidor | Em geral todos | Os que o navegador toca (veja "Formatos" no README) |
 | Contas e vários usuários | Em geral sim | Não | Não |
 
-Os servidores são a melhor escolha para ouvir a coleção do celular, fora de casa. A Onda mira o caso mais simples, o mesmo de players como hihat e Diffuse: "a minha pasta de músicas, bonita, sem instalar nada".
+Os servidores são a melhor escolha para ouvir a coleção do celular, fora de casa. A Trilha mira o caso mais simples, o mesmo de players como hihat e Diffuse: "a minha pasta de músicas, bonita, sem instalar nada".
 
 ## Projetos analisados
 
@@ -48,7 +48,7 @@ Os servidores são a melhor escolha para ouvir a coleção do celular, fora de c
 | Projeto | Licença | ★ | Plataforma | O que levamos dele |
 | --- | --- | --- | --- | --- |
 | [Diffuse](https://github.com/icidasset/diffuse) | Própria | 874 | Navegador | A prova de que um player completo pode rodar inteiro no navegador |
-| [hihat](https://github.com/johnnyshankman/hihat) | MIT | 25 | macOS | O lema "sem anúncios, sem contas, sem internet, só a sua música" resume o espírito da Onda |
+| [hihat](https://github.com/johnnyshankman/hihat) | MIT | 25 | macOS | O lema "sem anúncios, sem contas, sem internet, só a sua música" resume o espírito da Trilha |
 | [Museeks](https://github.com/martpie/museeks) | MIT | 2.141 | Desktop | "Simples e limpo": a lista de músicas como centro |
 | [Dopamine](https://github.com/digimezzo/dopamine) | GPL-3.0 | 2.493 | Desktop | "O player que mantém tudo simples" |
 | [Tambourine](https://github.com/MMarco94/tambourine-music-player) | GPL-3.0 | 107 | Desktop | "Sua música, sem a bagunça": minimalismo |
@@ -65,7 +65,7 @@ Os servidores são a melhor escolha para ouvir a coleção do celular, fora de c
 
 ## O que veio de onde, em resumo
 
-| Na Onda | Inspirado por |
+| Na Trilha | Inspirado por |
 | --- | --- |
 | Álbuns e artistas a partir das tags, "Vários artistas", discos | Navidrome, Auxio |
 | Cada artista de uma música com página própria, participações em "Aparece em" | O guia de metadados do Spotify (veja "Artistas separados", abaixo) |
@@ -78,13 +78,13 @@ Os servidores são a melhor escolha para ouvir a coleção do celular, fora de c
 | Rodar no navegador, sem servidor | Diffuse |
 | Simplicidade como regra | Museeks, Dopamine, Tambourine, hihat |
 
-**Ideias próprias da Onda:**
+**Ideias próprias da Trilha:**
 - os três modos de guardar o áudio (vinculado, cópia, sessão);
 - o agrupamento que só separa álbuns quando as tags mostram que são álbuns diferentes;
 - o destaque que segue a cor da capa com contraste garantido;
 - as músicas de exemplo sintetizadas no próprio navegador;
 - a separação de artistas que só divide "A & B" quando A e B existem sozinhos na biblioteca;
-- o motivo visual da onda.
+- o motivo visual da linha em onda, que é onda sonora e caminho de trilha.
 
 ## Fontes consultadas
 
@@ -114,3 +114,11 @@ Os servidores são a melhor escolha para ouvir a coleção do celular, fora de c
 - [Spotify Metadata Style Guide](https://providersupport.spotify.com/article/spotify-metadata-style-guide-msg) e [Spotify for Artists: metadata formatting guidelines](https://support.spotify.com/artists/article/metadata-formatting-guidelines): cada artista de uma faixa, principal ou participação, é listado à parte, e o nome do artista fica como o artista usa (inclusive com "&"). É a base das regras em `js/library.js` ("artistas: o mesmo critério do Spotify").
 - [MusicBrainz Picard, Basic Tags](https://picard-docs.musicbrainz.org/en/variables/tags_basic.html): `artists` é um campo de vários valores com os nomes dos artistas da faixa. No ID3 ele vai num quadro `TXXX:ARTISTS` ([MetaBrainz Community, "ARTIST vs ARTISTS tag"](https://community.metabrainz.org/t/artist-vs-artists-tag/672616)). O formato de cada tipo de arquivo foi conferido gravando os campos com o `mutagen` (a mesma biblioteca que o Picard usa) em MP3 (ID3v2.3 e 2.4), FLAC, OGG, Opus e M4A.
 
+### Nome (versão 1.3)
+
+Antes de propor nomes, em 20 de dezembro de 2026, buscamos apps e serviços de música com cada um deles:
+
+- **Trilha** (o escolhido), **Refrão** e **Escuta:** nenhum app de música com esses nomes apareceu.
+- **Toca:** só nomes parecidos, como a [Radio Toca Tudo](https://apps.apple.com/us/app/id1126494222) e o podcast [Toca Brasil](https://podnews.net/podcast/ivdsi).
+- **Canto:** existe um app pequeno de iPad com esse nome, o [Canto App Player](https://apps.apple.com/us/app/id1533097196).
+- **Onda**, a primeira sugestão, ficou no ar por algumas horas antes da troca.

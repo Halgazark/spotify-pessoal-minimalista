@@ -1,4 +1,4 @@
-/* Onda · store.js
+/* Trilha · store.js
  * Persistência local em IndexedDB (banco "vitrola", versão 1). O banco guarda o nome antigo do app
  * de propósito: trocar o nome dele deixaria a biblioteca de quem já usa para trás.
  * Se o navegador não deixar gravar (modo privado, frame sem armazenamento),

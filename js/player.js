@@ -1,4 +1,4 @@
-/* Onda · player.js
+/* Trilha · player.js
  * Um único <audio> para o app inteiro. Mantém o contexto (álbum, playlist...),
  * a fila manual "A seguir", aleatório, repetição, volume, contagem de plays (e o diário da
  * retrospectiva, em retro.js), Media Session (teclas de mídia e tela de bloqueio) e o estado salvo.

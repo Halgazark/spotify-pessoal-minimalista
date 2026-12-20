@@ -1,4 +1,4 @@
-/* Onda · app.js
+/* Trilha · app.js
  * Inicialização, cliques (data-go / data-act), atalhos de teclado e arrastar e soltar.
  */
 (() => {
@@ -302,7 +302,7 @@
     UI.settings.dynColor = settings.dynColor !== false;
     UI.settings.sorts = (await V.store.kv('sorts', {})) || {};
     await L.load();
-    if (!L.tracks.size && !(await V.store.kv('demoDone', false))) await V.demo.install().catch((e) => console.warn('Onda: exemplos', e));
+    if (!L.tracks.size && !(await V.store.kv('demoDone', false))) await V.demo.install().catch((e) => console.warn('Trilha: exemplos', e));
     await P.restore();
     UI.paintSidePlaylists();
     UI.paintTrack(L.tracks.get(P.current) || null);
@@ -320,7 +320,7 @@
   }
   boot().catch((e) => {
     console.error(e);
-    $('#view').innerHTML = `<div class="view"><div class="empty">${icon('info')}<h2>Algo deu errado ao abrir a Onda</h2><p>${u.esc(e && e.message ? e.message : String(e))}</p><button class="btn" id="reload">Recarregar</button></div></div>`;
+    $('#view').innerHTML = `<div class="view"><div class="empty">${icon('info')}<h2>Algo deu errado ao abrir a Trilha</h2><p>${u.esc(e && e.message ? e.message : String(e))}</p><button class="btn" id="reload">Recarregar</button></div></div>`;
     const b = $('#reload');
     if (b) b.addEventListener('click', () => location.reload());
   });

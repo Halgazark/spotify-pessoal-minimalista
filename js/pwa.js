@@ -1,10 +1,10 @@
-/* Onda · pwa.js
- * App instalável (PWA), quando a Onda é servida por https: celular (Android e iPhone) e
+/* Trilha · pwa.js
+ * App instalável (PWA), quando a Trilha é servida por https: celular (Android e iPhone) e
  * computador (Windows, macOS, Linux).
  *   - registra o service worker (sw.js), que guarda os arquivos do app para abrir sem internet;
  *   - mostra em Ajustes → Aplicativo como instalar: botão "Instalar" (Chrome e Edge) ou o
  *     caminho no Safari do iPhone, com o aviso sobre a tela bloqueada;
- *   - recebe as músicas abertas pelo sistema ("Abrir com → Onda" no Windows e no macOS) e os
+ *   - recebe as músicas abertas pelo sistema ("Abrir com → Trilha" no Windows e no macOS) e os
  *     atalhos do ícone (Retrospectiva, Buscar, Curtidas), com a janela que já estiver aberta.
  * Como arquivo local (file://) ou dentro do artefato do Claude (iframe), nada disto liga.
  */
@@ -38,7 +38,7 @@
     addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').then(
         (r) => (pwa.reg = r),
-        (e) => console.warn('Onda: service worker não registrado', e)
+        (e) => console.warn('Trilha: service worker não registrado', e)
       );
     });
   }
@@ -53,7 +53,7 @@
   addEventListener('appinstalled', () => {
     pwa.prompt = null;
     pwa.installed = true;
-    UI.toast(touch ? 'Onda instalada: abra pelo ícone na tela inicial.' : 'Onda instalada: abra pelo menu Iniciar ou pelo ícone na área de trabalho.', { ms: 6000 });
+    UI.toast(touch ? 'Trilha instalada: abra pelo ícone na tela inicial.' : 'Trilha instalada: abra pelo menu Iniciar ou pelo ícone na área de trabalho.', { ms: 6000 });
     paint();
   });
   async function install() {
@@ -73,12 +73,12 @@
     if (standalone())
       return row(
         'Você está no app instalado',
-        `Abre mesmo sem internet. ${'launchQueue' in window && !touch ? 'Para tocar uma música do computador, clique nela com o botão direito e escolha <b>Abrir com → Onda</b>.' : 'As músicas ficam guardadas neste aparelho.'}`
+        `Abre mesmo sem internet. ${'launchQueue' in window && !touch ? 'Para tocar uma música do computador, clique nela com o botão direito e escolha <b>Abrir com → Trilha</b>.' : 'As músicas ficam guardadas neste aparelho.'}`
       );
-    if (pwa.installed) return row('Onda instalada', touch ? 'Abra pelo ícone na tela inicial.' : 'Abra pelo menu Iniciar ou pelo ícone na área de trabalho.');
+    if (pwa.installed) return row('Trilha instalada', touch ? 'Abra pelo ícone na tela inicial.' : 'Abra pelo menu Iniciar ou pelo ícone na área de trabalho.');
     if (pwa.prompt)
       return row(
-        'Instalar a Onda',
+        'Instalar a Trilha',
         `Vira um app com ícone próprio e janela só para a música, que abre mesmo sem internet.${touch ? '' : ' No computador, dá para abrir músicas direto pelo “Abrir com”.'}`,
         `<button class="btn primary" data-act="pwa-install">${icon(touch ? 'download' : 'computer')}Instalar</button>`
       );
@@ -128,7 +128,7 @@
   }
   // Chamado pelo app.js depois de abrir a biblioteca: o que chegou antes espera na fila do navegador.
   function start() {
-    if (usable && 'launchQueue' in window) window.launchQueue.setConsumer((p) => onLaunch(p).catch((e) => console.warn('Onda: abrir arquivos', e)));
+    if (usable && 'launchQueue' in window) window.launchQueue.setConsumer((p) => onLaunch(p).catch((e) => console.warn('Trilha: abrir arquivos', e)));
   }
 
   Object.assign(pwa, { start, install, openFiles, launch: onLaunch, usable, standalone });

@@ -219,5 +219,13 @@ await L.importBackup(JSON.stringify({ app: 'vitrola', version: 2, tracks: [], pl
 eq((await R.load()).map((e) => [e.id, e.s]), [['t2', 33]], 'restaurar numa instalação nova: tempo exato do backup');
 eq(L.history.map((h) => h.id), ['t2'], 'e as tocadas recentemente voltam também');
 
+// Backup da primeira publicação da 1.3, quando o app se chamou Onda: também vale. De outro app, não.
+let recusa = null;
+await L.importBackup(JSON.stringify({ app: 'onda', version: 2, tracks: [], playlists: [], history: [], listens: [] })).catch((e) => (recusa = e.message));
+eq(recusa, null, 'backup com o nome Onda aceito');
+await L.importBackup(JSON.stringify({ app: 'outro', version: 2, tracks: [] })).catch((e) => (recusa = e.message));
+eq(recusa, 'Este arquivo não é um backup da Trilha.', 'arquivo de outro app recusado');
+eq(R.topName('2026'), 'Trilha sonora de 2026', 'nome da seleção das mais ouvidas');
+
 console.log(`${fails ? '✗' : '✓'} ${checks - fails}/${checks} verificações da retrospectiva`);
 process.exit(fails ? 1 : 0);

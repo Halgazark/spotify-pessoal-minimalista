@@ -1,4 +1,4 @@
-/* Onda · demo.js
+/* Trilha · demo.js
  * Biblioteca de exemplo para o primeiro uso: 6 álbuns fictícios com capas
  * desenhadas em canvas e músicas sintetizadas na hora (OfflineAudioContext → WAV).
  * Nada é baixado: o áudio nasce quando a música toca. Tudo fica marcado como exemplo

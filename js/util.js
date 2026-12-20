@@ -1,4 +1,4 @@
-/* Onda · util.js
+/* Trilha · util.js
  * Utilidades compartilhadas: DOM, texto, tempo, hashes, aleatoriedade, cores e ícones.
  * Tudo fica em V.u. Carregado antes de todos os outros scripts.
  */

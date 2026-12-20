@@ -1,4 +1,4 @@
-/* Onda · library.js
+/* Trilha · library.js
  * A biblioteca: importa arquivos, extrai capas e letras, monta os índices
  * (álbuns, artistas, gêneros, décadas), busca, curtidas, contagem de plays,
  * playlists e backup. Tudo local, nada sai do navegador.
@@ -815,7 +815,7 @@
           await one(e);
         } catch (err) {
           job.failed++;
-          console.warn('Onda: falha ao importar', e.path, err);
+          console.warn('Trilha: falha ao importar', e.path, err);
         }
         job.done++;
         if (batch.length >= 30) await flush();
@@ -1159,7 +1159,7 @@
   async function exportBackup() {
     return JSON.stringify(
       {
-        app: 'onda',
+        app: 'trilha',
         version: 2,
         exported: new Date().toISOString(),
         tracks: [...L.tracks.values()].map((t) => ({ id: t.id, path: t.path, size: t.size, title: t.title, artist: artistName(t), album: t.album, plays: t.plays || 0, lastPlayed: t.lastPlayed || 0, liked: t.liked || 0 })),
@@ -1173,8 +1173,9 @@
   }
   async function importBackup(text) {
     const data = JSON.parse(text);
-    // Backups feitos quando o app se chamava Vitrola continuam valendo.
-    if (!data || !['onda', 'vitrola'].includes(data.app) || !Array.isArray(data.tracks)) throw new Error('Este arquivo não é um backup da Onda.');
+    // Backups feitos quando o app se chamava Vitrola (até a 1.2) ou Onda (primeira publicação da
+    // 1.3) continuam valendo.
+    if (!data || !['trilha', 'onda', 'vitrola'].includes(data.app) || !Array.isArray(data.tracks)) throw new Error('Este arquivo não é um backup da Trilha.');
     const byPath = new Map([...L.tracks.values()].map((t) => [t.path.toLowerCase() + '|' + t.size, t]));
     const map = new Map();
     let matched = 0;

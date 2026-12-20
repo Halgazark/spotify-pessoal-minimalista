@@ -88,6 +88,6 @@ time('retrospectiva de sempre', () => R.summarize(log, 'all', now));
 time('retrospectiva dos últimos 30 dias', () => R.summarize(log, '30d', now));
 
 const w = Math.max(...rows.map((r) => r[0].length));
-console.log(`Onda · desempenho com ${u.num(N)} músicas (mediana de 5 execuções)\n`);
+console.log(`Trilha · desempenho com ${u.num(N)} músicas (mediana de 5 execuções)\n`);
 for (const [label, ms] of rows) console.log(`${label.padEnd(w)}  ${ms.toFixed(1).padStart(8)} ms`);
 console.log(`\nresultados: "a" → ${u.num(broad.tracks.length)} músicas, "amor" → ${u.num(mid.tracks.length)}`);
