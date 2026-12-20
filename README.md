@@ -81,7 +81,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 - **Abrir pelo Windows:** clique com o botão direito numa música → **Abrir com → Vitrola**. Na primeira vez, o navegador pede permissão. A música entra na biblioteca (copiada) e começa a tocar, na janela que já estiver aberta.
 - **Atalhos do ícone:** com o botão direito no ícone da barra de tarefas (ou tocando e segurando no Android), há atalhos para Retrospectiva, Buscar e Curtidas.
 - **Sem internet:** depois da primeira abertura, o app abre e toca sem internet.
-- **Atualizar:** quando os arquivos do endereço mudam, o app pega a versão nova na próxima vez que abrir com internet. Não precisa reinstalar.
+- **Atualizar:** quando os arquivos do endereço mudam, o app pega a versão nova na próxima vez que abrir com internet (no GitHub Pages, pode levar até uns 10 minutos). Não precisa reinstalar.
 - **Desinstalar:** no Windows, clique com o botão direito no Vitrola do menu Iniciar → **Desinstalar**; no Android, toque e segure o ícone → **Desinstalar**. O navegador pode perguntar se apaga também os dados (biblioteca e histórico).
 
 **Cuidados**
