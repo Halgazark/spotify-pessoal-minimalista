@@ -1,0 +1,243 @@
+# Design do Vitrola
+
+Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. Se mudar um, mude o outro.
+
+## Ideia
+
+**A sua coleção, com a cara de um app de streaming, mas calma.**
+
+- A moldura é neutra (branco no tema claro, quase preto no escuro). Assim, as capas dos discos são a cor da tela.
+- Existe uma única cor de destaque. Ela começa coral e passa a ser a cor da capa que está tocando.
+- O motivo visual é o disco de vinil:
+  - o logo;
+  - as capas que faltam;
+  - o ícone do app instalado;
+  - os separadores "Disco 1 / Disco 2".
+
+## Princípios
+
+1. **Capa primeiro.** Cartões sem borda nem fundo: a capa, o nome e uma linha de apoio. A sombra fica só embaixo da capa.
+2. **Um destaque por vez.** O destaque marca o que está ativo (a música tocando, o botão principal, o modo ligado). Nunca é decoração.
+3. **Separar por espaço, não por linha.** Linhas só em divisões estruturais: barra lateral, barra do player, cabeçalho de lista.
+4. **Texto curto.** Títulos grandes e diretos, sem frases de efeito.
+5. **Pronto para teclado e toque.** Todo controle tem foco visível e área de toque de 44 px.
+
+## Cores
+
+Todas as cores vêm de tokens com `light-dark()`. A raiz aceita `data-theme="light"` ou `"dark"` para forçar um tema. Sem o atributo, vale o tema do sistema. Navegadores sem `light-dark()` recebem as mesmas cores por `@media (prefers-color-scheme)`.
+
+| Token | Claro | Escuro | Uso |
+| --- | --- | --- | --- |
+| `--bg` | `#ffffff` | `#0b0b0c` | Fundo da área principal |
+| `--side` | `#f5f5f6` | `#111113` | Barra lateral, barra do player, fila, abas do celular |
+| `--panel` | `#f0f0f2` | `#18181b` | Campo de busca, atalhos, chips, cartões de número |
+| `--raise` | `#ffffff` | `#1e1e22` | Menus e diálogos |
+| `--ink` | `#141416` | `#f4f4f5` | Texto principal; fundo do botão de tocar |
+| `--mute` | `#62626b` | `#a3a3ad` | Texto secundário, ícones em repouso |
+| `--line` | `#e6e6ea` | `#26262b` | Divisórias e bordas de botão |
+| `--track` | `#d9d9de` | `#3a3a40` | Trilho das faixas de progresso e das chaves |
+| `--hover` / `--press` | preto 5% / 9% | branco 6% / 10% | Fundo ao passar o mouse e ao apertar |
+| `--coral` | `#cc373d` | `#f2555a` | Destaque padrão; ações destrutivas; o pico dos gráficos |
+| `--viz-soft` | `#e69b9e` | `#7f3033` | Colunas comuns dos gráficos (só na Retrospectiva) |
+| `--accent` | `--coral` ou a cor da capa | | Item ativo, botão principal, foco, barra de progresso |
+| `--on-accent` | `#ffffff` | `#1a0a0b` | Texto e ícone sobre o destaque |
+
+**Contraste medido** (razão WCAG):
+- `--mute` sobre o fundo: 6,0:1 no claro e 7,8:1 no escuro.
+- Coral padrão com `--on-accent`: 5,0:1 no claro e 5,7:1 no escuro.
+
+### Destaque com a cor da capa
+
+1. Na importação, `u.dominantColor` reduz a capa a 32×32 e separa os pixels em 12 faixas de matiz mais uma de cinzas. Saturação e luminosidade média pesam mais. A cor escolhida é a média da faixa mais pesada, guardada no registro da capa.
+2. Quando uma música começa a tocar, `UI.applyAccent` chama `u.accentFrom(cor, escuro)`:
+   - capa quase cinza (saturação abaixo de 14%): continua o coral;
+   - senão, a saturação é limitada a 50–85% e a luminosidade parte de 46% (claro) ou 62% (escuro);
+   - então o tom escurece (claro) ou clareia (escuro) até o contraste com `--on-accent` chegar a **5:1**.
+3. Testado em todos os matizes: pior caso 5,0:1 com `--on-accent`, 4,6:1 do destaque sobre `--side` e `--panel`, com o matiz mudando no máximo 1°.
+4. O resultado vai para `--dyn-l` e `--dyn-d`, e a classe `dyn` no `<html>` troca o `--accent`.
+5. Ajustes tem a chave "Cor da capa no destaque" para desligar.
+
+O cabeçalho das telas de detalhe (`.hero`) usa a mesma cor como `--tint`: um degradê de 42% para 14% e depois o fundo. Sem capa, o tom vem de um hash do nome (`u.hueOf`).
+
+## Tipografia
+
+**Figtree** (licença SIL OFL 1.1), com a fonte do sistema como reserva. Vem junto com o app, em `fonts/`: uma fonte variável (o CSS usa os pesos de 400 a 800; o arquivo vai de 300 a 900) em dois arquivos woff2, `latin` (20 KB) e `latin-ext` (10 KB), declarados com `unicode-range` para o navegador só baixar o segundo se a página tiver um caractere dele. `font-display: swap`: o texto aparece na hora, na fonte do sistema, e troca quando a Figtree chega. Corpo de 16 px com altura de linha 1,5. Nada abaixo de 13 px.
+
+| Elemento | Tamanho | Peso | Outros |
+| --- | --- | --- | --- |
+| Título de álbum, artista ou playlist (`.hero h1`) | `clamp(32px, 5.2vw, 52px)` | 800 | Altura de linha 1,05; espaçamento −0,03em; até 3 linhas |
+| Título de tela (`.page-h h1`, `.home-h h1`) | `clamp(32px, 4vw, 48px)` | 800 | Espaçamento −0,025em |
+| Título de seção (`.sec-h h2`) | 22 px | 800 | |
+| Título na tela cheia | `clamp(22px, 3vw, 32px)` | 800 | |
+| Letra sincronizada | `clamp(20px, 2.2vw, 26px)` | 800 | Verso atual em `--ink`, os outros esmaecidos |
+| Nome em cartão e em linha | 15 px | 700 / 600 | Uma linha com reticências |
+| Texto de apoio | 13,5–14 px | 400–600 | `--mute` |
+| Abas do celular, marcas como "ALAC não toca aqui" | 13 px | 700 | |
+
+Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
+
+## Espaço e forma
+
+| Medida | Valor |
+| --- | --- |
+| Margem lateral (`--gut`) | `clamp(16px, 3vw, 32px)`; 16 px no celular |
+| Largura máxima do conteúdo | 1600 px (`.view`); tela cheia com 1400 px |
+| Ritmo vertical entre blocos | 28 px (22 px no celular) |
+| Grade de cartões | `auto-fill` com mínimo de 172 px (140 px no celular), espaço de 26 × 20 px |
+| Prateleira | colunas de 150 a 190 px (136 px a 42vw no celular), rolagem lateral com encaixe |
+| Cantos | 6 px nas capas, 8 px nos itens de menu lateral, 10 px (`--r`) em painéis, 12 px em cartões, pílula (999 px) em botões, chips e busca |
+| Barra do player (`--bar-h`) | 88 px; 64 px no celular |
+| Linha de música | 56 px |
+
+## Quebras de tela
+
+| Largura | Layout |
+| --- | --- |
+| A partir de 1200 px | Barra lateral completa (248 px) e conteúdo; a fila, quando aberta, vira uma terceira coluna de 340 px |
+| 1000 a 1199 px | Barra lateral completa; a fila abre por cima, à direita |
+| 760 a 999 px | Barra lateral vira trilho de ícones (76 px); o atalho da letra some da barra do player |
+| Até 1100 px | A coluna "Álbum" das listas some |
+| Até 1239 px | O botão "tela cheia" some da barra do player (a capa e o título também abrem a tela cheia) |
+| Abaixo de 760 px | Celular: abas embaixo (Início, Buscar, Biblioteca, Ajustes); mini player de 64 px com uma linha de progresso de 2 px no topo; cabeçalhos centralizados; atalhos em 2 colunas |
+| Até 340 px | Atalhos em 1 coluna |
+
+No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(safe-area-inset-bottom)`.
+
+## Componentes
+
+| Componente | Onde | Notas |
+| --- | --- | --- |
+| Botão (`.btn`) | Ações com texto | Pílula de 44 px com borda `--line`. `.primary` é preenchido com o destaque. `.sm` tem 36 px de desenho e 44 px de alvo |
+| Botão de ícone (`.ib`) | Barra, cabeçalhos, linhas | Círculo de 44 px, ícone em `--mute`, que vira `--ink` ao passar o mouse. Modo ligado (`aria-pressed="true"`) fica no destaque com um ponto embaixo |
+| Tocar (`.play`) | Barra, cabeçalhos | Círculo `--ink` com ícone `--bg`; `.big` tem 64 px e `.accent` usa o destaque. Pulsa enquanto carrega |
+| Botão flutuante (`.fab`) | Sobre capas | 48 px, aparece ao passar o mouse; escondido em telas de toque |
+| Cartão (`.card`) | Grades e prateleiras | Capa quadrada, nome (1 linha), apoio (até 2 linhas). O cartão todo é clicável (`.c-link::after`) |
+| Atalho (`.tile`) | Topo do Início | 64 px de altura, capa à esquerda, nome em negrito, fundo `--panel` |
+| Cabeçalho (`.hero`) | Telas de detalhe | Capa grande com sombra, tipo ("Álbum"), título enorme, metadados separados por "·" |
+| Lista de músicas (`.tl`) | Álbuns, playlists, busca | Colunas: número (vira ▶ ao passar o mouse, vira barrinhas de equalizador na música tocando), título e artista, álbum, curtir, duração, mais. Linha tocando com título no destaque |
+| Prateleira (`.shelf`) | Início, artista | Rolagem lateral com `scroll-snap`, setas ‹ › no cabeçalho, setas do teclado entre cartões |
+| Chips (`.chip`) | Ordenação | Pílula de 36 px (alvo de 44 px); escolhido = fundo `--ink` |
+| Chave (`.sw`) | Ajustes | 52 × 30 px (alvo de 44 px de altura), `role="switch"` |
+| Abas (`.seg`) | Tela cheia | Segmentos em pílula: Letra, A seguir, Detalhes |
+| Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu |
+| Diálogo (`.dlg`) | Confirmações, nomes | Até 460 px, título 22 px, botões alinhados à direita, destrutivo em coral |
+| Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada, até 3 ao mesmo tempo, sobe acima da barra do player |
+| Progresso (`#task`) | Importação | Canto inferior direito, com título, "12 de 340" e barra fina no destaque |
+| Arrastar arquivos (`#drop`) | Janela inteira | Véu translúcido com desfoque e a mensagem para soltar |
+| Faixas (`.range`) | Progresso e volume | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia). Alvo de 44 px de altura |
+| Resumo (`.r-hero`) | Retrospectiva | Painel tingido com o destaque (segue a cor da capa), frase curta, o tempo ouvido em número enorme e um disco de vinil saindo pela direita (`::after`). No celular, o disco fica menor, no canto de cima |
+| Número (`.stat`) | Retrospectiva, Ajustes | Cartão `--panel` com o número em negrito e a legenda embaixo. 4 colunas; 2 no celular |
+| Ranking (`.r-song`) | Retrospectiva | Posição, capa, título e artista, "N vezes". A linha inteira toca; ao passar o mouse, a posição vira ▶. Música que saiu da biblioteca fica apagada, com "fora da biblioteca" |
+| Barras de artista (`.r-bar`) | Retrospectiva | Barra de 8 px em `--coral`, proporcional ao primeiro, com o número ao lado |
+| Destaque (`.r-fact`) | Retrospectiva | Ícone, frase em negrito ("12 dias seguidos") e uma linha de contexto. No máximo 4 |
+| Gráfico de colunas (`.viz`) | Retrospectiva | Veja "Gráficos" |
+
+## Ícones
+
+- **Formato:** SVG inline desenhado à mão para o Vitrola, sem biblioteca externa. `u.icon(nome)` devolve `<svg class="ic" viewBox="0 0 24 24">`.
+- **Traço:** 1,8 px com pontas e junções arredondadas, cor `currentColor`, tamanho padrão de 22 px.
+- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `list`, `link`.
+- **Ícone novo:** acrescente o `<path>` no mapa `ICONS` de `js/util.js`, no mesmo estilo: grade de 24, só traço. As exceções preenchidas (com a constante `F`) são:
+  - os de transporte: `play`, `pause`, `next`, `prev`;
+  - `heartf` e `more`;
+  - o alto-falante de `vol` e `mute`.
+- **No HTML estático:** use `<i data-ic="nome"></i>`. O `ui.js` troca pelo SVG no carregamento.
+
+## Gráficos
+
+Só a Retrospectiva tem gráficos. As regras valem para qualquer gráfico novo:
+
+- **Forma pelo trabalho do dado:**
+  - um total vira número grande, não gráfico;
+  - ranking vira lista com barras horizontais de uma cor só;
+  - distribuição no tempo (horas, dias da semana, meses, dias, anos) vira colunas.
+- **Cor:**
+  - colunas em `--viz-soft` e o pico (o maior valor) em `--coral`;
+  - as duas cores foram conferidas com um validador de paletas (daltonismo e contraste) sobre o fundo claro e o escuro;
+  - texto nunca usa a cor das colunas: valores e legendas ficam em `--ink` e `--mute`.
+- **Marcas:**
+  - colunas de no máximo 24 px, com 2 px de espaço entre elas e topo arredondado de 4 px, apoiadas na base;
+  - valor diferente de zero tem pelo menos 2 px de altura.
+- **Eixo:**
+  - linhas de grade finas em `--line`, só no 0, no meio e no topo;
+  - o topo é um número redondo (`niceTop`), escolhido para o pico ocupar de 75% a 100% da altura.
+- **Rótulos:**
+  - só o pico ganha o número em cima, com fundo `--bg` para cobrir a linha de grade;
+  - no eixo de baixo, poucos rótulos: 0h, 6h, 12h, 18h; nos 30 dias, um por semana terminando hoje.
+- **Legenda em frase:** cada gráfico diz a conclusão em texto ("Você ouve mais às 21h"), para quem não olha o desenho.
+- **Interação:**
+  - dica com o valor ao passar o mouse, ao tocar (fica até tocar fora) e pelo teclado (Tab entra no gráfico; ←, →, Home e End andam entre as colunas, sem mexer na música);
+  - o texto da dica entra por `textContent`.
+- **Acessibilidade:**
+  - cada coluna é `role="img"` com `aria-label` completo;
+  - cada gráfico tem o botão "Ver como tabela" (`aria-pressed`), que troca o desenho por uma tabela de verdade.
+- **Largura:** a tela usa *container queries* (`.r-body`): duas colunas a partir de 880 px; números em 2 colunas abaixo de 640 px.
+
+## Motivo de vinil
+
+- **Logo** (`.logo`): disco feito só com gradientes CSS, com sulcos (`repeating-radial-gradient`), selo no destaque e um reflexo cônico.
+- **Capa que falta** (`.cover.ph`): disco escuro com sulcos e um selo colorido, cujo tom vem do nome do álbum.
+- **Ícone do app do Claude para computador:** o mesmo disco, desenhado em canvas (`platform.js`, `drawIcon`), com selo coral.
+- **Ícone do app instalável:** os arquivos de `icons/` (seção seguinte).
+- **Músicas de exemplo:** capas ilustradas em canvas (ondas, sol, órbita, lua, colinas, cidade), em paletas próprias de cada álbum.
+- **Retrospectiva:** o resumo do topo tem um disco grande saindo pela direita, com sulcos, reflexo e selo no destaque.
+
+## Ícone do app
+
+O disco de vinil do logo, em versão de ícone. Os PNG foram renderizados a partir do mesmo desenho em SVG (`icons/icon.svg`); os maiores foram reduzidos a 256 cores com pontilhado, sem diferença visível (de 700 KB para 200 KB no total).
+
+- **Desenho:** disco preto com sulcos finos, um reflexo suave em diagonal, selo coral `#f2555a` com um anel mais escuro e o furo central. Sem texto e sem letras: fica legível a partir de 16 px.
+- **`any`** (`icon-192.png`, `icon-512.png`, `icon.svg`, `favicon-32.png`): só o disco, com fundo transparente. É o que aparece no menu Iniciar, na barra de tarefas, no Dock e na aba.
+- **`maskable`** (`maskable-192.png`, `maskable-512.png`): fundo creme em degradê (`#fbf6ef` → `#efe5d8`) e o disco com raio de 188 px num quadro de 512, dentro da zona segura (o círculo central de 80%). O Android recorta em círculo, gota ou "squircle" sem cortar o disco.
+- **Apple** (`apple-touch-icon.png`, 180 px): fundo creme, disco um pouco maior (o iOS arredonda os cantos, não recorta em círculo).
+- **Cores da janela:** `theme-color` acompanha o tema, `#ffffff` no claro e `#0b0b0c` no escuro (o `--bg` de cada um). A tela de abertura do Android usa o fundo escuro.
+- **Ícone novo:** mantenha o disco como única figura; não ponha nome nem letras dentro do ícone. Teste o `maskable` com recorte em círculo antes de trocar.
+
+## Movimento
+
+- **Durações curtas:**
+  - 0,1–0,2 s em cores e escalas de botão;
+  - 0,15 s no surgimento de menus e diálogos (`pop`, `fade`);
+  - 0,2 s nos toasts;
+  - 0,28 s na entrada da tela cheia, que sobe 24 px.
+- **Animações contínuas** só com significado:
+  - barrinhas de equalizador na música que está tocando (param quando pausa);
+  - pulso no botão de tocar enquanto carrega;
+  - o disco girando no lugar do conteúdo enquanto o app abre. Ele só aparece se a abertura passar de 0,4 s (`.booting`).
+- **Rolagens suaves** (prateleiras, letra) viram instantâneas com "reduzir movimento".
+- **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas.
+
+## Acessibilidade
+
+- **Alvos:** todo controle tem pelo menos 44 × 44 px. Quando o desenho é menor (chips, chave, botão `+` da barra lateral, abas da tela cheia, ação do toast), um pseudo-elemento invisível aumenta a área clicável. As faixas de progresso e volume têm 44 px de altura com margem negativa, sem mudar o layout. Os botões ficam por cima delas (`.btns` com `z-index: 1`).
+- **Foco:** contorno de 2 px no destaque (`:focus-visible`). Ao trocar de tela, o foco vai para o `<h1>`. Nas listas, só a linha selecionada entra no Tab, e as setas fazem o resto.
+- **Leitores de tela:**
+  - rótulos em todos os botões de ícone;
+  - `aria-pressed` nos modos;
+  - `aria-checked` nas chaves;
+  - `aria-valuetext` nas faixas ("1:02 de 3:45");
+  - cada linha da lista anuncia "título, artista, tocando agora".
+- **Tela cheia:** é um `role="dialog"` com `aria-modal`. O resto do app fica `inert` enquanto ela está aberta, e o foco volta ao botão que a abriu.
+- **Contraste:** texto e destaque com pelo menos 4,5:1 (veja "Cores").
+- **Campos de texto** têm 16 px, para o iPhone não aproximar a tela.
+
+## Tom do texto
+
+- **Língua:** português do Brasil, tratando a pessoa por "você". Frases curtas.
+- **Botões** com verbo no infinitivo e objeto claro: "Adicionar pasta", "Escolher arquivos", "Limpar tudo", "Desvincular".
+- **Erros** dizem o que aconteceu e o que fazer, com o botão certo no toast:
+  - "Permita o acesso à pasta “Música” para tocar." com o botão "Permitir";
+  - "Este navegador não toca ALAC. No Safari funciona; ou converta para FLAC."
+- **Confirmações** só para o que não tem volta ("Limpar a biblioteca?", "Desvincular pasta?"). Elas explicam o que acontece com os arquivos: "Os arquivos do seu computador não são tocados."
+- **Números** com plural certo (`u.plural`: "1 música", "12 músicas") e separador de milhar brasileiro.
+- **Aspas curvas** (“ ”) em nomes vindos da biblioteca.
+- **Termos técnicos** só onde ajudam quem procura, como na dica "Letras embutidas no arquivo (USLT, LYRICS) ou um .lrc com o mesmo nome". Nunca em mensagens de erro.
+- **Sem** caixa alta com espaçamento, sem emojis como ícone, sem slogans.
+
+## O que não fazer
+
+- Não imite a marca de nenhum serviço real: nome, logo, ícones característicos, o verde do Spotify ou layouts copiados pixel a pixel.
+- Não ponha borda nem fundo colorido em cartões de álbum. A capa basta.
+- Não crie cores fora dos tokens. Para uma variação, use `color-mix()` sobre um token.
+- Não use o destaque em texto longo nem em mais de um elemento "principal" por tela.
+- Não introduza fonte nova, biblioteca de ícones ou framework de CSS.

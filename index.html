@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vitrola</title>
+<meta name="claude:search" content="Vitrola é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0b0c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vitrola">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="css/app.css">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["menu-bar"]}</script>
+</head>
+<body>
+<div class="app" id="app">
+
+  <aside class="side" aria-label="Navegação">
+    <a class="brand" href="#inicio" data-go="inicio" aria-label="Vitrola, início"><span class="logo" aria-hidden="true"></span><span class="label">Vitrola</span></a>
+    <nav class="nav" aria-label="Principal">
+      <a href="#inicio" data-go="inicio" data-nav="inicio" title="Início"><i data-ic="home"></i><span class="label">Início</span></a>
+      <a href="#busca" data-go="busca" data-nav="busca" title="Buscar"><i data-ic="search"></i><span class="label">Buscar</span></a>
+      <a href="#retrospectiva" data-go="retrospectiva" data-nav="retrospectiva" title="Retrospectiva"><i data-ic="stats"></i><span class="label">Retrospectiva</span></a>
+    </nav>
+    <p class="side-h label">Sua coleção</p>
+    <nav class="nav" aria-label="Sua coleção">
+      <a href="#curtidas" data-go="curtidas" data-nav="curtidas" title="Curtidas"><i data-ic="heart"></i><span class="label">Curtidas</span></a>
+      <a href="#albuns" data-go="albuns" data-nav="albuns" title="Álbuns"><i data-ic="album"></i><span class="label">Álbuns</span></a>
+      <a href="#artistas" data-go="artistas" data-nav="artistas" title="Artistas"><i data-ic="artist"></i><span class="label">Artistas</span></a>
+      <a href="#musicas" data-go="musicas" data-nav="musicas" title="Músicas"><i data-ic="note"></i><span class="label">Músicas</span></a>
+      <a href="#playlists" data-go="playlists" data-nav="playlists" title="Playlists"><i data-ic="list"></i><span class="label">Playlists</span></a>
+    </nav>
+    <div class="side-pl">
+      <div class="side-row"><p class="side-h label">Suas playlists</p><button class="ib sm label" data-act="new-playlist" aria-label="Nova playlist" title="Nova playlist"><i data-ic="plus"></i></button></div>
+      <nav class="nav pls" id="side-pls" aria-label="Suas playlists"></nav>
+    </div>
+    <nav class="nav foot" aria-label="Ajustes">
+      <a href="#ajustes" data-go="ajustes" data-nav="ajustes" title="Ajustes"><i data-ic="sliders"></i><span class="label">Ajustes</span></a>
+    </nav>
+  </aside>
+
+  <header class="top">
+    <div class="hist">
+      <button class="ib" id="back" aria-label="Voltar" title="Voltar (Alt+←)"><i data-ic="left"></i></button>
+      <button class="ib" id="fwd" aria-label="Avançar" title="Avançar (Alt+→)"><i data-ic="right"></i></button>
+    </div>
+    <h1 class="top-title" id="top-title"></h1>
+    <label class="search" id="topsearch">
+      <i data-ic="search"></i>
+      <input id="q" type="search" placeholder="O que você quer ouvir?" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca">
+    </label>
+    <div class="top-act">
+      <claude-share></claude-share>
+      <button class="btn" id="add-btn" data-act="add-menu" aria-haspopup="menu"><i data-ic="plus"></i><span>Adicionar</span></button>
+    </div>
+  </header>
+
+  <main class="main" id="main" tabindex="-1">
+    <div id="view"><div class="booting" role="status" aria-label="Abrindo o Vitrola"><span class="logo big" aria-hidden="true"></span></div></div>
+  </main>
+
+  <aside class="queue" id="queue" aria-label="Fila" hidden>
+    <header class="queue-h"><h2>Fila</h2><button class="ib" data-act="toggle-queue" aria-label="Fechar fila"><i data-ic="x"></i></button></header>
+    <div class="queue-b" id="queue-b"></div>
+  </aside>
+
+  <footer class="bar" id="bar" aria-label="Player">
+    <div class="bar-line" aria-hidden="true"><i id="bar-line"></i></div>
+    <div class="bar-now">
+      <button class="bar-art" data-act="open-np" aria-label="Abrir tocando agora"><span class="cover ph" id="bar-art"></span></button>
+      <div class="bar-meta">
+        <button class="bar-title" data-act="open-np" id="bar-title">Nada tocando</button>
+        <div class="bar-sub" id="bar-sub">Escolha uma música</div>
+      </div>
+      <button class="ib like" id="bar-like" data-act="like-current" aria-label="Curtir" aria-pressed="false" hidden><i data-ic="heart"></i></button>
+    </div>
+    <div class="bar-ctl">
+      <div class="btns">
+        <button class="ib mode" id="b-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false" title="Aleatório (S)"><i data-ic="shuffle"></i></button>
+        <button class="ib" id="b-prev" data-act="prev" aria-label="Anterior" title="Anterior (Shift+←)"><i data-ic="prev"></i></button>
+        <button class="play" id="b-play" data-act="toggle" aria-label="Tocar" title="Tocar/pausar (espaço)"><i data-ic="play"></i></button>
+        <button class="ib" id="b-next" data-act="next" aria-label="Próxima" title="Próxima (Shift+→)"><i data-ic="next"></i></button>
+        <button class="ib mode" id="b-repeat" data-act="repeat-cycle" aria-label="Repetir: desligado" title="Repetir (R)"><i data-ic="repeat"></i></button>
+      </div>
+      <div class="prog">
+        <span class="t" id="t-cur">0:00</span>
+        <input class="range" type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="Posição na música">
+        <span class="t" id="t-dur">0:00</span>
+      </div>
+    </div>
+    <div class="bar-side">
+      <button class="ib x-lyr" data-act="open-lyrics" aria-label="Letra" title="Letra"><i data-ic="mic"></i></button>
+      <button class="ib mode" id="b-queue" data-act="toggle-queue" aria-label="Fila" aria-pressed="false" title="Fila (Q)"><i data-ic="queue"></i></button>
+      <button class="ib" id="b-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
+      <input class="range vol" type="range" id="vol" min="0" max="100" step="1" value="80" aria-label="Volume">
+      <button class="ib x-np" data-act="open-np" aria-label="Tocando agora em tela cheia" title="Tela cheia (F)"><i data-ic="expand"></i></button>
+    </div>
+    <button class="play mini" data-act="toggle" aria-label="Tocar" id="b-play-m"><i data-ic="play"></i></button>
+  </footer>
+
+  <nav class="tabs" aria-label="Seções">
+    <a href="#inicio" data-go="inicio" data-nav="inicio"><i data-ic="home"></i><span>Início</span></a>
+    <a href="#busca" data-go="busca" data-nav="busca"><i data-ic="search"></i><span>Buscar</span></a>
+    <a href="#biblioteca" data-go="biblioteca" data-nav="biblioteca"><i data-ic="library"></i><span>Biblioteca</span></a>
+    <a href="#ajustes" data-go="ajustes" data-nav="ajustes"><i data-ic="sliders"></i><span>Ajustes</span></a>
+  </nav>
+</div>
+
+<section class="np" id="np" role="dialog" aria-modal="true" aria-labelledby="np-title" hidden>
+  <div class="np-bg" aria-hidden="true"></div>
+  <header class="np-top">
+    <button class="ib" data-act="close-np" aria-label="Fechar tocando agora" title="Fechar (Esc)"><i data-ic="down"></i></button>
+    <p class="np-from" id="np-from"></p>
+    <button class="ib" data-act="np-menu" aria-label="Mais opções"><i data-ic="more"></i></button>
+  </header>
+  <div class="np-body">
+    <div class="np-main">
+      <div class="np-art"><span class="cover ph" id="np-art"></span></div>
+      <div class="np-head">
+        <div class="np-names">
+          <h2 id="np-title">Nada tocando</h2>
+          <p id="np-artist"></p>
+        </div>
+        <button class="ib like" id="np-like" data-act="like-current" aria-label="Curtir" aria-pressed="false"><i data-ic="heart"></i></button>
+      </div>
+      <div class="prog np-prog">
+        <input class="range" type="range" id="np-seek" min="0" max="1000" step="1" value="0" aria-label="Posição na música">
+        <div class="np-times"><span class="t" id="np-cur">0:00</span><span class="badge" id="np-q"></span><span class="t" id="np-dur">0:00</span></div>
+      </div>
+      <div class="btns np-btns">
+        <button class="ib mode" id="np-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false"><i data-ic="shuffle"></i></button>
+        <button class="ib" data-act="prev" aria-label="Anterior"><i data-ic="prev"></i></button>
+        <button class="play big" id="np-play" data-act="toggle" aria-label="Tocar"><i data-ic="play"></i></button>
+        <button class="ib" data-act="next" aria-label="Próxima"><i data-ic="next"></i></button>
+        <button class="ib mode" id="np-repeat" data-act="repeat-cycle" aria-label="Repetir: desligado"><i data-ic="repeat"></i></button>
+      </div>
+    </div>
+    <div class="np-side">
+      <div class="seg" role="tablist" aria-label="Painel">
+        <button role="tab" id="tab-lyrics" data-act="np-tab" data-tab="lyrics" aria-selected="true">Letra</button>
+        <button role="tab" id="tab-queue" data-act="np-tab" data-tab="queue" aria-selected="false">A seguir</button>
+        <button role="tab" id="tab-info" data-act="np-tab" data-tab="info" aria-selected="false">Detalhes</button>
+      </div>
+      <div class="np-panel" id="np-panel" role="tabpanel" tabindex="0"></div>
+    </div>
+  </div>
+</section>
+
+<div class="task" id="task" hidden>
+  <div class="task-txt"><strong id="task-title">Adicionando músicas</strong><span id="task-sub"></span></div>
+  <div class="task-bar"><i id="task-bar"></i></div>
+  <button class="btn sm" data-act="cancel-import">Parar</button>
+</div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+<div id="layer"></div>
+<div class="drop" id="drop" hidden><div><span class="logo big" aria-hidden="true"></span><p>Solte para adicionar à sua biblioteca</p></div></div>
+
+<input type="file" id="in-folder" webkitdirectory multiple hidden>
+<input type="file" id="in-files" multiple accept="audio/*,.mp3,.flac,.m4a,.m4b,.aac,.ogg,.oga,.opus,.wav,.webm,.lrc,.jpg,.jpeg,.png,.webp" hidden>
+<input type="file" id="in-backup" accept=".json,application/json" hidden>
+
+<script src="js/util.js"></script>
+<script src="js/store.js"></script>
+<script src="js/tags.js"></script>
+<script src="js/library.js"></script>
+<script src="js/retro.js"></script>
+<script src="js/player.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/views.js"></script>
+<script src="js/platform.js"></script>
+<script src="js/pwa.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

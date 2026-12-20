@@ -1,0 +1,327 @@
+/* Vitrola · app.js
+ * Inicialização, cliques (data-go / data-act), atalhos de teclado e arrastar e soltar.
+ */
+(() => {
+  const V = window.V;
+  const { u } = V;
+  const { $, icon } = u;
+  const L = V.lib;
+  const P = V.player;
+  const UI = V.ui;
+  const TOP = ['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'ajustes'];
+  UI.TOP = TOP;
+
+  /* ---------- ações ---------- */
+  const listOf = (el) => {
+    const l = el.closest('.tl');
+    const r = el.closest('[data-k]');
+    return l && l._list && r ? { list: l._list, k: +r.dataset.k, id: r.dataset.id } : null;
+  };
+  const saveSettings = () => V.store.setKv('settings', { dynColor: UI.settings.dynColor });
+  function focusSearch() {
+    if (UI.mobile.matches) {
+      UI.focusSearch = true;
+      if (UI.route.v === 'busca') $('#q2') && $('#q2').focus();
+      else UI.go('busca');
+    } else {
+      $('#q').focus();
+      $('#q').select();
+    }
+  }
+  function showKeys() {
+    UI.dialog({ title: 'Atalhos de teclado', wide: true, body: UI.keysHTML(), actions: [{ label: 'Fechar', primary: true }] });
+  }
+  async function grant() {
+    // Primeiro todos os pedidos (ainda perto do clique), depois as leituras, uma pasta de cada vez:
+    // uma importação nova cancela a que está em andamento, e a leitura da primeira pasta parava no
+    // meio quando a da segunda começava (músicas novas dela não entravam, as apagadas ficavam).
+    const ok = [];
+    for (const r of await L.needsPermission()) if ((await L.rootPermission(r.id, true)) === 'granted') ok.push(r);
+    if (ok.length) {
+      UI.toast('Acesso liberado');
+      if (P.current && !P.isLoaded()) P.retry();
+    }
+    UI.refresh();
+    for (const r of ok) {
+      const job = await L.scanRoot(r).catch(() => null);
+      if (job && job.cancel) break; // "Parar" ou outra importação: não passa por cima dela
+    }
+  }
+
+  const ACT = {
+    play: (el) => UI.playCtx(el.dataset.ctx, { index: +el.dataset.i || 0 }),
+    shuffle: (el) => UI.playCtx(el.dataset.ctx, { shuffle: true }),
+    'shuffle-all': () => UI.playCtx('songs', { shuffle: true }),
+    'play-track': (el) => {
+      const ids = UI.searchIds && UI.searchIds.includes(el.dataset.id) ? UI.searchIds : [el.dataset.id];
+      P.playContext(ids, ids.indexOf(el.dataset.id), UI.resolve('search').src);
+    },
+    'row-play': (el) => {
+      const h = listOf(el);
+      if (h) h.list.play(h.k);
+    },
+    'row-menu': (el) => {
+      const h = listOf(el);
+      if (h) UI.trackMenu(el, h.id, h.list, h.k);
+    },
+    like: (el) => UI.like(el.dataset.id),
+    'like-current': () => P.current && UI.like(P.current),
+    'ctx-menu': (el) => UI.ctxMenu(el, el.dataset.ctx),
+    toggle: () => P.toggle(),
+    next: () => P.next(),
+    prev: () => P.prev(),
+    'shuffle-toggle': () => P.setShuffle(!P.shuffle),
+    'repeat-cycle': () => P.cycleRepeat(),
+    mute: () => P.toggleMute(),
+    'toggle-queue': () => UI.toggleQueue(),
+    'open-np': () => UI.openNp(),
+    'open-lyrics': () => UI.openNp('lyrics'),
+    'close-np': () => UI.closeNp(),
+    'np-tab': (el) => {
+      UI.npTab = el.dataset.tab;
+      UI.paintNp();
+    },
+    'np-menu': (el) => P.current && UI.trackMenu(el, P.current),
+    lyric: (el) => UI.seekLyric(+el.dataset.i),
+    'details-current': () => P.current && UI.details(L.tracks.get(P.current)),
+    'q-play': (el) => P.playQueued(+el.dataset.i),
+    'q-next': (el) => P.playUpcoming(+el.dataset.i),
+    'q-remove': (el) => P.removeQueued(+el.dataset.i),
+    'q-clear': () => P.clearQueue(),
+    'add-menu': (el) =>
+      UI.menu(el, [
+        { label: 'Adicionar pasta…', icon: 'folder', run: () => void UI.addFolder() },
+        { label: 'Escolher arquivos…', icon: 'file', run: () => void UI.addFiles() },
+        '-',
+        { head: 'Ou arraste arquivos e pastas para a janela' },
+      ], 'Adicionar músicas'),
+    'add-folder': () => UI.addFolder(),
+    'add-files': () => UI.addFiles(),
+    'new-playlist': () => UI.newPlaylist(),
+    sort: (el) => UI.setSort(el.dataset.key, el.dataset.val),
+    shelf: (el) => {
+      const sh = el.closest('section').querySelector('.shelf');
+      if (sh) sh.scrollBy({ left: +el.dataset.dir * sh.clientWidth * 0.85, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    },
+    'artist-all': () => {
+      UI.route.all = !UI.route.all;
+      UI.refresh();
+    },
+    grant,
+    rescan: async (el) => {
+      const r = L.roots.get(el.dataset.id);
+      if (!r) return;
+      if ((await L.rootPermission(r.id, true)) !== 'granted') return UI.toast('Sem permissão para ler a pasta.');
+      UI.showTask('Lendo a pasta', `“${r.name}”`, 0);
+      const job = await L.scanRoot(r).catch(() => null);
+      UI.hideTask();
+      UI.toast(job ? `“${r.name}” lida de novo: ${u.plural(job.added, 'nova', 'novas')}${job.removed ? `, ${u.plural(job.removed, 'removida', 'removidas')}` : ''}` : 'Não consegui ler a pasta.');
+    },
+    unlink: async (el) => {
+      const r = L.roots.get(el.dataset.id);
+      if (!r) return;
+      if (!(await UI.confirmDlg('Desvincular pasta?', `As músicas de “${r.name}” saem da biblioteca. Os arquivos continuam no seu computador.`, 'Desvincular', true))) return;
+      await L.unlinkRoot(r.id);
+      UI.toast('Pasta desvinculada');
+      UI.refresh();
+    },
+    'toggle-rg': (el) => {
+      P.setRG(!P.rg);
+      el.setAttribute('aria-checked', String(P.rg));
+    },
+    'toggle-dyn': (el) => {
+      UI.settings.dynColor = !UI.settings.dynColor;
+      saveSettings();
+      UI.applyAccent(L.tracks.get(P.current));
+      el.setAttribute('aria-checked', String(UI.settings.dynColor));
+    },
+    export: () => V.plat.exportBackup(),
+    'import-backup': () => $('#in-backup').click(),
+    'remove-demo': async () => {
+      const n = await L.removeDemo();
+      UI.toast(u.plural(n, 'exemplo removido', 'exemplos removidos'));
+    },
+    'restore-demo': async () => {
+      await V.demo.install();
+      UI.toast('Músicas de exemplo de volta');
+      UI.go('inicio');
+    },
+    'retro-period': (el) => UI.retroPeriod(el.dataset.id),
+    'retro-save': () => UI.retroSave(),
+    'viz-table': (el) => UI.vizTable(el),
+    'clear-listening': async () => {
+      if (!(await UI.confirmDlg('Apagar o histórico de escuta?', 'A retrospectiva, as contagens de plays e as tocadas recentemente voltam a zero. Suas músicas, curtidas e playlists continuam. Não dá para desfazer.', 'Apagar histórico', true))) return;
+      await L.clearListening();
+      UI.toast('Histórico de escuta apagado');
+    },
+    'clear-all': async () => {
+      if (!(await UI.confirmDlg('Limpar a biblioteca?', 'Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador. Os arquivos do seu computador não são tocados. Não dá para desfazer.', 'Limpar tudo', true))) return;
+      P.pause();
+      await L.clearAll();
+      UI.toast('Biblioteca limpa');
+      UI.go('inicio', { replace: true, force: true });
+    },
+    'cancel-import': () => L.importing && (L.importing.cancel = true),
+    'tray-toggle': (el) => V.plat.trayToggle(el),
+    'install-app': () => V.plat.install(false),
+    'open-app': () => V.plat.install(true),
+    'desk-perms': () => V.plat.perms(),
+    'pwa-install': () => V.pwa.install(),
+  };
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act],[data-go]');
+    if (!el || el.disabled) return;
+    if (el.dataset.go) {
+      e.preventDefault();
+      UI.touched = true;
+      return UI.go({ v: el.dataset.go, id: el.dataset.id });
+    }
+    const fn = ACT[el.dataset.act];
+    if (fn) {
+      e.preventDefault();
+      UI.touched = true;
+      fn(el, e);
+    }
+  });
+  document.addEventListener('contextmenu', (e) => {
+    const m = e.target.closest('[data-menu]');
+    if (!m || !m.dataset.menu || e.target.closest('.tl')) return;
+    e.preventDefault();
+    UI.ctxMenu({ x: e.clientX, y: e.clientY }, m.dataset.menu);
+  });
+  $('#back').addEventListener('click', () => UI.step(-1));
+  $('#fwd').addEventListener('click', () => UI.step(1));
+  const q = $('#q');
+  q.addEventListener('input', () => UI.setQuery(q.value));
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && UI.route.v !== 'busca') UI.setQuery(q.value);
+    if (e.key === 'Escape' && q.value) (e.stopPropagation(), UI.setQuery(''));
+  });
+  addEventListener('hashchange', () => {
+    const h = location.hash.slice(1);
+    if (h === UI.ownHash) return (UI.ownHash = null);
+    if (TOP.includes(h) && (!UI.route || UI.route.v !== h)) UI.go(h);
+  });
+
+  /* ---------- teclado ---------- */
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
+    const t = e.target;
+    const k = e.key;
+    if (k === 'Escape') {
+      if (document.querySelector('.menu, .scrim')) return;
+      if (!$('#np').hidden) return UI.closeNp();
+      if (!$('#queue').hidden) return UI.toggleQueue(false);
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'k') return e.preventDefault(), focusSearch();
+    // <a data-go> sem href (artistas na barra e no tocando agora, playlists da barra lateral): o
+    // navegador não transforma o Enter em clique nesses links, então o clique vem daqui.
+    if (k === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && t.matches && t.matches('a[data-go]:not([href])')) return e.preventDefault(), t.click();
+    if (u.isTyping(t) || document.querySelector('.scrim')) return;
+    if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight')) return e.preventDefault(), UI.step(k === 'ArrowLeft' ? -1 : 1);
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const shelf = t.closest && t.closest('.shelf');
+    if (shelf && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+      const cards = [...shelf.children];
+      const i = cards.findIndex((c) => c.contains(t));
+      const n = cards[i + (k === 'ArrowLeft' ? -1 : 1)];
+      if (n) {
+        e.preventDefault();
+        n.querySelector('.c-link').focus({ preventScroll: true });
+        n.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      return;
+    }
+    if (t.closest && t.closest('.menu, input, select, textarea')) return;
+    switch (k) {
+      case ' ':
+        if (t.closest('button, a, [role="switch"], [role="tab"]')) return;
+        e.preventDefault();
+        P.toggle();
+        break;
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        e.preventDefault();
+        if (e.shiftKey) k === 'ArrowLeft' ? P.prev() : P.next();
+        else P.seek(P.time() + (k === 'ArrowLeft' ? -5 : 5));
+        break;
+      case 'ArrowUp':
+      case 'ArrowDown':
+        if (!e.shiftKey) return;
+        e.preventDefault();
+        P.setVolume((P.muted ? 0 : P.volume) + (k === 'ArrowUp' ? 0.05 : -0.05));
+        break;
+      default:
+        switch (k.toLowerCase()) {
+          case 'm': P.toggleMute(); break;
+          case 's': P.setShuffle(!P.shuffle); UI.toast(P.shuffle ? 'Aleatório ligado' : 'Aleatório desligado'); break;
+          case 'r': P.cycleRepeat(); UI.toast({ off: 'Repetir desligado', all: 'Repetindo tudo', one: 'Repetindo esta música' }[P.repeat]); break;
+          case 'l': if (P.current) UI.like(P.current); break;
+          case 'q': UI.toggleQueue(); break;
+          case 'f': $('#np').hidden ? UI.openNp() : UI.closeNp(); break;
+          case '/': e.preventDefault(); focusSearch(); break;
+          case '?': showKeys(); break;
+          default: return;
+        }
+    }
+  });
+
+  /* ---------- arrastar e soltar arquivos ---------- */
+  let depth = 0;
+  const hasFiles = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  addEventListener('dragenter', (e) => {
+    if (!hasFiles(e)) return;
+    depth++;
+    $('#drop').hidden = false;
+  });
+  addEventListener('dragover', (e) => {
+    if (hasFiles(e)) e.preventDefault();
+  });
+  addEventListener('dragleave', (e) => {
+    if (!hasFiles(e)) return;
+    if (--depth <= 0) {
+      depth = 0;
+      $('#drop').hidden = true;
+    }
+  });
+  addEventListener('drop', async (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    depth = 0;
+    $('#drop').hidden = true;
+    const entries = await L.fromDrop(e.dataTransfer);
+    UI.importFlow(entries);
+  });
+
+  /* ---------- início ---------- */
+  async function boot() {
+    await V.store.init();
+    const settings = await V.store.kv('settings', {});
+    UI.settings.dynColor = settings.dynColor !== false;
+    UI.settings.sorts = (await V.store.kv('sorts', {})) || {};
+    await L.load();
+    if (!L.tracks.size && !(await V.store.kv('demoDone', false))) await V.demo.install().catch((e) => console.warn('Vitrola: exemplos', e));
+    await P.restore();
+    UI.paintSidePlaylists();
+    UI.paintTrack(L.tracks.get(P.current) || null);
+    UI.paintState();
+    UI.paintMode();
+    UI.paintVolume();
+    const h = location.hash.slice(1);
+    UI.go(TOP.includes(h) ? h : 'inicio', { replace: true, silent: true, force: true });
+    V.plat.booted = true;
+    V.plat.applyHot();
+    V.plat.initDesktop();
+    V.pwa.start();
+    if (!V.store.persistent) UI.toast('Este navegador não deixa guardar dados aqui: a biblioteca dura até fechar a página.', { ms: 7000 });
+    document.documentElement.classList.add('ready');
+  }
+  boot().catch((e) => {
+    console.error(e);
+    $('#view').innerHTML = `<div class="view"><div class="empty">${icon('info')}<h2>Algo deu errado ao abrir o Vitrola</h2><p>${u.esc(e && e.message ? e.message : String(e))}</p><button class="btn" id="reload">Recarregar</button></div></div>`;
+    const b = $('#reload');
+    if (b) b.addEventListener('click', () => location.reload());
+  });
+})();

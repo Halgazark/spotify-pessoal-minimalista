@@ -1,0 +1,39 @@
+{
+  "name": "Vitrola",
+  "short_name": "Vitrola",
+  "description": "Seu player de música pessoal: toca os seus MP3 e FLAC, sem servidor, sem conta e sem internet.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
+  "categories": ["music", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Retrospectiva", "description": "O que você mais ouviu", "url": "./#retrospectiva", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Buscar", "description": "Buscar na sua biblioteca", "url": "./#busca", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Curtidas", "description": "As músicas que você curtiu", "url": "./#curtidas", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "audio/mpeg": [".mp3"],
+        "audio/flac": [".flac"],
+        "audio/mp4": [".m4a", ".m4b"],
+        "audio/aac": [".aac"],
+        "audio/ogg": [".ogg", ".oga", ".opus"],
+        "audio/wav": [".wav", ".wave"],
+        "audio/webm": [".weba"]
+      }
+    }
+  ],
+  "launch_handler": { "client_mode": "focus-existing" }
+}

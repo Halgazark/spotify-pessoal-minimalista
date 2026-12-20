@@ -1,0 +1,131 @@
+// Testes das funções puras da biblioteca (sem navegador).
+// Uso: node tests/library.test.mjs
+import fs from 'node:fs';
+import vm from 'node:vm';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+globalThis.window = globalThis;
+for (const f of ['js/util.js', 'js/store.js', 'js/library.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+const L = globalThis.V.lib;
+
+let fails = 0;
+let checks = 0;
+const eq = (got, want, label) => {
+  checks++;
+  const g = JSON.stringify(got);
+  const w = JSON.stringify(want);
+  if (g !== w) {
+    fails++;
+    console.log(`✗ ${label}\n    obtido:   ${g}\n    esperado: ${w}`);
+  }
+};
+const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+
+/* fromPath */
+const P = (p) => L.fromPath(p);
+eq(pick(P('biblioteca/Artista Teste/Álbum Sem Tags (2003)/03 - Faixa Três.mp3'), ['title', 'track', 'album', 'year', 'artistDir']),
+  { title: 'Faixa Três', track: 3, album: 'Álbum Sem Tags', year: 2003, artistDir: 'Artista Teste' }, 'fixture 6');
+eq(pick(P('Música/Maré Alta/2021 - Faróis/CD2/1-04 Farol Norte.flac'), ['title', 'track', 'disc', 'album', 'year', 'artistDir']),
+  { title: 'Farol Norte', track: 4, disc: 2, album: 'Faróis', year: 2021, artistDir: 'Maré Alta' }, 'pasta de disco + ano na frente');
+eq(pick(P('Downloads/Ana Lume - Janela Aberta.mp3'), ['title', 'track', 'album', 'fileArtist']),
+  { title: 'Janela Aberta', track: 0, album: '', fileArtist: 'Ana Lume' }, 'artista - título em pasta genérica');
+eq(pick(P('Trio Maresia - Maré Mansa [2024]/02. Ondas.ogg'), ['title', 'track', 'album', 'year', 'artistDir']),
+  { title: 'Ondas', track: 2, album: 'Maré Mansa', year: 2024, artistDir: 'Trio Maresia' }, 'pasta "Artista - Álbum [ano]"');
+eq(pick(P('01_abertura.mp3'), ['title', 'track']), { title: 'abertura', track: 1 }, 'sublinhados');
+eq(pick(P('Rock/Banda/Álbum/Banda - 07 - Nome.mp3'), ['title', 'track', 'fileArtist', 'album', 'artistDir']),
+  { title: 'Nome', track: 7, fileArtist: 'Banda', album: 'Álbum', artistDir: 'Banda' }, 'artista - nº - título');
+eq(pick(P('2001 Uma Odisseia.mp3'), ['title', 'track']), { title: '2001 Uma Odisseia', track: 0 }, 'número de 4 dígitos não é faixa');
+
+/* parseLRC */
+const lrc = L.parseLRC('[ar:X]\n[offset:+500]\n[00:01.00]um\n[00:03.50][00:10.00]dois\n[00:05,25]três');
+eq(lrc && lrc.map((l) => [+l.t.toFixed(2), l.s]), [[0.5, 'um'], [3, 'dois'], [4.75, 'três'], [9.5, 'dois']], 'LRC com offset e marcas múltiplas');
+eq(L.parseLRC('só texto\nsem marcas'), null, 'texto simples não é LRC');
+
+/* quality */
+eq(L.quality({ codec: 'FLAC', lossless: true, bits: 24, sampleRate: 96000 }), 'FLAC · 24-bit/96 kHz', 'qualidade FLAC');
+eq(L.quality({ codec: 'FLAC', lossless: true, bits: 16, sampleRate: 44100 }), 'FLAC · 16-bit/44,1 kHz', 'qualidade 44,1');
+eq(L.quality({ codec: 'MP3', bitrate: 320000 }), 'MP3 · 320 kbps', 'qualidade MP3');
+
+/* índices */
+let n = 0;
+const T = (o) => {
+  const t = { id: 't' + ++n, src: 'blob', title: 'Faixa ' + n, artists: [], album: '', albumArtist: '', year: 0, track: n, disc: 0, genre: '', path: '', duration: 100, plays: 0, added: n, ...o };
+  L.tracks.set(t.id, t);
+  return t;
+};
+// Álbum com convidados em cada faixa, sem albumArtist: deve virar um álbum só, da Maré Alta.
+T({ artists: ['Maré Alta'], album: 'Faróis', path: 'M/Maré Alta/Faróis/01.mp3', year: 2021, genre: 'MPB' });
+T({ artists: ['Maré Alta feat. Ana Lume'], album: 'Faróis', path: 'M/Maré Alta/Faróis/02.mp3', year: 2021, genre: 'MPB' });
+T({ artists: ['Maré Alta', 'Convidada'], album: 'Faróis', path: 'M/Maré Alta/Faróis/CD2/03.mp3', disc: 2, year: 2021, genre: 'MPB; Pop' });
+// Coletânea marcada
+T({ artists: ['Um'], album: 'Verão', compilation: true, path: 'M/Verão/01.mp3', year: 1995, genre: 'Pop' });
+T({ artists: ['Dois'], album: 'Verão', compilation: true, path: 'M/Verão/02.mp3', year: 1995, genre: 'pop' });
+// Mesmo nome de álbum, artistas diferentes, arquivos avulsos (sem pasta)
+T({ artists: ['Banda A'], album: 'Ao Vivo', path: 'a.mp3' });
+T({ artists: ['Banda B'], album: 'Ao Vivo', path: 'b.mp3' });
+// Sem álbum
+T({ artists: ['Solo'], path: 'x.mp3', title: 'Avulsa' });
+L.rebuild();
+
+const albums = [...L.albums.values()];
+const byTitle = (t) => albums.filter((a) => a.title === t);
+eq(byTitle('Faróis').length, 1, 'Faróis agrupado (convidados + CD2)');
+eq(byTitle('Faróis')[0] && byTitle('Faróis')[0].artist, 'Maré Alta', 'artista do álbum por maioria');
+eq(byTitle('Faróis')[0] && byTitle('Faróis')[0].discs, 2, 'dois discos');
+eq(byTitle('Verão')[0] && byTitle('Verão')[0].artist, 'Vários artistas', 'coletânea');
+eq(byTitle('Ao Vivo').length, 2, 'álbuns homônimos de artistas diferentes separados');
+eq(byTitle('Faixas avulsas').length, 1, 'faixa sem álbum vira "Faixas avulsas"');
+const ana = [...L.artists.values()].find((r) => r.name === 'Ana Lume');
+eq(ana && ana.tracks.length, 1, 'artista convidado (feat.) indexado');
+eq(ana && ana.appears.length, 1, 'convidado aparece em "Aparece em"');
+const mare = [...L.artists.values()].find((r) => r.name === 'Maré Alta');
+eq(mare && [mare.albums.length, mare.tracks.length], [1, 3], 'Maré Alta: 1 álbum, 3 faixas');
+eq([...L.genres.values()].map((g) => [g.name, g.tracks.length]).sort(), [['MPB', 3], ['Pop', 3]].sort(), 'gêneros (separados por ;, sem diferenciar maiúsculas)');
+eq([...L.decades.values()].map((d) => d.name).sort(), ['Anos 2020', 'Anos 90'].sort(), 'décadas');
+
+/* busca */
+const r = L.search('mare');
+eq(r.top && r.top.type, 'artist', 'busca sem acento acha o artista primeiro');
+eq(r.tracks.length, 3, 'busca: músicas da Maré Alta');
+eq(L.search('faixa 7').tracks.length, 1, 'busca com dois termos');
+eq(L.search('  '), null, 'busca vazia');
+
+/* ordenação */
+eq(L.sorted(['t2', 't1', 't3'], 'artist'), ['t1', 't2', 't3'], 'ordenar por artista/álbum/disco/faixa');
+
+/* agrupamento de álbuns em casos difíceis */
+// "Artista do álbum" marcado só em parte das faixas da mesma pasta: continua um álbum só.
+T({ artists: ['Trio Garoa'], albumArtist: 'Trio Garoa', album: 'Café Duplo', path: 'M/Trio Garoa/Café Duplo/01.m4a' });
+T({ artists: ['Trio Garoa'], albumArtist: 'Trio Garoa', album: 'Café Duplo', path: 'M/Trio Garoa/Café Duplo/02.m4a' });
+T({ artists: ['Trio Garoa'], album: 'Café Duplo', path: 'M/Trio Garoa/Café Duplo/03.m4a' });
+// Pasta "plana" com dois álbuns homônimos, todos com artista do álbum: separa.
+for (const b of ['Banda X', 'Banda Y']) for (let i = 1; i <= 2; i++) T({ artists: [b], albumArtist: b, album: 'Greatest Hits', path: `Downloads/${b} ${i}.mp3` });
+// Pasta "plana" sem artista do álbum, 2 artistas com 3 faixas cada: separa.
+for (const b of ['Grupo P', 'Grupo Q']) for (let i = 1; i <= 3; i++) T({ artists: [b], album: 'Ao Vivo em Casa', path: `Soltas/${b} ${i}.mp3` });
+// Coletânea sem marcação numa pasta só (5 artistas, 1 faixa cada): um álbum, "Vários artistas".
+for (const a of ['A1', 'A2', 'A3', 'A4', 'A5']) T({ artists: [a], album: 'Sucessos do Rádio', path: `M/Sucessos do Rádio/${a}.mp3` });
+L.rebuild();
+const albums2 = [...L.albums.values()];
+const byTitle2 = (t) => albums2.filter((a) => a.title === t);
+eq(byTitle2('Café Duplo').map((a) => [a.artist, a.tracks.length]), [['Trio Garoa', 3]], 'artista do álbum parcial não divide o álbum');
+eq(byTitle2('Greatest Hits').map((a) => a.artist).sort(), ['Banda X', 'Banda Y'], 'homônimos na mesma pasta com artista do álbum: separados');
+eq(byTitle2('Ao Vivo em Casa').map((a) => a.artist).sort(), ['Grupo P', 'Grupo Q'], 'homônimos na mesma pasta sem artista do álbum: separados');
+eq(byTitle2('Sucessos do Rádio').map((a) => [a.artist, a.tracks.length]), [['Vários artistas', 5]], 'coletânea sem marcação: um álbum');
+eq(byTitle2('Faróis').length, 1, 'Faróis continua um álbum só');
+
+/* biblioteca enorme sem tags: um "Faixas avulsas" com mais de 120 mil músicas não pode estourar a pilha */
+L.tracks.clear();
+for (let i = 0; i < 130000; i++) L.tracks.set('h' + i, { id: 'h' + i, src: 'blob', title: 'x', artists: [], album: '', path: `Música/${i}.mp3`, added: i + 1, lastPlayed: 0, duration: 1 });
+let huge;
+try {
+  L.rebuild();
+  huge = [...L.albums.values()].map((a) => [a.title, a.tracks.length, a.added]);
+} catch (e) {
+  huge = String(e);
+}
+eq(huge, [['Faixas avulsas', 130000, 130000]], 'Faixas avulsas com 130 mil músicas');
+
+console.log(`${fails ? '✗' : '✓'} ${checks - fails}/${checks} verificações da biblioteca`);
+process.exit(fails ? 1 : 0);

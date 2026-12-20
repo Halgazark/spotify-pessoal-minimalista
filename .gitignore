@@ -1,0 +1,13 @@
+# Pacotes gerados por tools/empacotar.py (refaça com: python3 tools/empacotar.py)
+dist/
+
+# Dependências e caches locais (o app não tem dependências; só os testes usam o Playwright)
+node_modules/
+__pycache__/
+*.pyc
+
+# Segredos e arquivos do sistema
+.env
+.env.*
+.DS_Store
+Thumbs.db

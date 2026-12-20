@@ -1,0 +1,107 @@
+# Referências
+
+Projetos gratuitos e de código aberto com a mesma finalidade do Vitrola: ouvir a própria coleção de músicas. A pesquisa foi feita em **18 de dezembro de 2026**. As estrelas e licenças vêm da API do GitHub nessa data.
+
+> **Regra do projeto:** estes projetos serviram de inspiração de ideias e de organização. **Nenhuma linha de código foi copiada.** Vários são GPL ou AGPL: copiar trechos obrigaria o Vitrola a adotar a mesma licença. Ideias e padrões de interface podem ser reaproveitados; código, não.
+
+## Onde o Vitrola se encaixa
+
+| | Servidores (Navidrome, Swing Music, Koel...) | Players de computador (Museeks, Dopamine, Musicat...) | **Vitrola** |
+| --- | --- | --- | --- |
+| Instalação | Um programa ou contêiner sempre ligado | Instalar o app | Nenhuma: abrir o `index.html` |
+| Ouvir em outros aparelhos | Sim, pela rede | Não | Não: cada navegador tem a sua biblioteca |
+| Onde ficam os arquivos | No servidor | No disco | No disco (pasta vinculada) ou copiados para o navegador |
+| Formatos | Em geral todos, com conversão no servidor | Em geral todos | Os que o navegador toca (veja "Formatos" no README) |
+| Contas e vários usuários | Em geral sim | Não | Não |
+
+Os servidores são a melhor escolha para ouvir a coleção do celular, fora de casa. O Vitrola mira o caso mais simples, o mesmo de players como hihat e Diffuse: "a minha pasta de músicas, bonita, sem instalar nada".
+
+## Projetos analisados
+
+### Servidores de música (self-hosted)
+
+| Projeto | Licença | ★ | Linguagem | O que levamos dele |
+| --- | --- | --- | --- | --- |
+| [Navidrome](https://github.com/navidrome/navidrome) | GPL-3.0 | 25.412 | Go | A biblioteca montada pelas tags: álbum, "artista do álbum" separado do artista da faixa, coletâneas como "Vários artistas", discos múltiplos |
+| [Jellyfin](https://github.com/jellyfin/jellyfin) | GPL-2.0 | 60.665 | C# | Mostrou o que evitar num player pessoal: um sistema de mídia completo é pesado demais para "ouvir a minha pasta" |
+| [Koel](https://github.com/koel/koel) | MIT | 17.384 | PHP | Player web com cara de app de streaming: barra lateral, área principal e player fixo embaixo |
+| [Swing Music](https://github.com/swingmx/swingmusic) ([site](https://swingmx.com)) | AGPL-3.0 | 2.115 | Python | Indicado pela pessoa. Inspirou o "Mix do dia" (as *Daily Mixes*), o cuidado com metadados e a interface limpa. As estatísticas de escuta inspiraram a ideia da "Retrospectiva particular" |
+| [Ampache](https://github.com/ampache/ampache) | AGPL-3.0 | 3.850 | PHP | Veterano do streaming pela web; referência de recursos clássicos (playlists, busca, curtidas) |
+| [gonic](https://github.com/sentriz/gonic) | GPL-3.0 | 2.689 | Go | Servidor Subsonic leve que lê a coleção pela estrutura de pastas |
+| [mStream](https://github.com/IrosTheBeggar/mStream) | GPL-3.0 | 2.453 | JavaScript | "O servidor mais fácil": a facilidade de começar como prioridade |
+| [Polaris](https://github.com/agersant/polaris) | MIT | 2.753 | Rust | Servidor focado em desempenho; reforçou a meta de aguentar coleções grandes |
+| [Black Candy](https://github.com/blackcandy-org/blackcandy) | MIT | 4.447 | Ruby | Interface simples e bem acabada para servidor pessoal |
+| [LMS](https://github.com/epoupon/lms) | GPL-3.0 | 1.709 | C++ | Servidor leve com interface web própria |
+| [Meelo](https://github.com/Arthi-chaud/Meelo) | GPL-3.0 | 1.453 | TypeScript | Foco em metadados bem organizados e em interface |
+
+### Clientes para servidores (Subsonic, Navidrome, Jellyfin)
+
+| Projeto | Licença | ★ | Plataforma | O que levamos dele |
+| --- | --- | --- | --- | --- |
+| [Feishin](https://github.com/jeffvli/feishin) | GPL-3.0 | 10.695 | Desktop e web | O layout moderno em três áreas e a tela "tocando agora" em tela cheia com letra |
+| [Aonsoku](https://github.com/victoralvesf/aonsoku) ([Flathub](https://flathub.org/apps/io.github.victoralvesf.aonsoku)) | MIT | 991 | Desktop | Prateleiras e cartões de álbum numa interface atual |
+| [Finamp](https://github.com/finamp-app/finamp) | MPL-2.0 | 4.684 | Celular | Player de celular para Jellyfin; referência de navegação por abas e mini player |
+| [Tempus](https://github.com/eddyizm/tempus) | GPL-3.0 | 1.494 | Android | Cliente leve; referência de simplicidade no celular |
+
+### Players locais (sem servidor)
+
+| Projeto | Licença | ★ | Plataforma | O que levamos dele |
+| --- | --- | --- | --- | --- |
+| [Diffuse](https://github.com/icidasset/diffuse) | Própria | 874 | Navegador | A prova de que um player completo pode rodar inteiro no navegador |
+| [hihat](https://github.com/johnnyshankman/hihat) | MIT | 25 | macOS | O lema "sem anúncios, sem contas, sem internet, só a sua música" resume o espírito do Vitrola |
+| [Museeks](https://github.com/martpie/museeks) | MIT | 2.141 | Desktop | "Simples e limpo": a lista de músicas como centro |
+| [Dopamine](https://github.com/digimezzo/dopamine) | GPL-3.0 | 2.493 | Desktop | "O player que mantém tudo simples" |
+| [Tambourine](https://github.com/MMarco94/tambourine-music-player) | GPL-3.0 | 107 | Desktop | "Sua música, sem a bagunça": minimalismo |
+| [Musicat](https://github.com/basharovV/musicat) | GPL-3.0 | 960 | Desktop | Player offline elegante para coleções locais |
+| [Strawberry](https://github.com/strawberrymusicplayer/strawberry) | GPL-3.0 | 4.147 | Desktop | Pensado para colecionadores: mostrar a qualidade do arquivo (FLAC 24-bit/96 kHz) |
+| [Tauon](https://github.com/Taiko2k/Tauon) | GPL-3.0 | 3.045 | Desktop | Player de computador cheio de recursos; referência do que um player completo oferece |
+| [Harmonoid](https://github.com/harmonoid/harmonoid) | Própria | 4.856 | Desktop e celular | Visual bonito com capas grandes |
+| [Nuclear](https://github.com/nukeop/nuclear) | AGPL-3.0 | 19.186 | Desktop | Player popular, mas busca música em fontes da internet; serviu de contraste com a proposta local |
+| [Auxio](https://github.com/OxygenCobalt/Auxio) | GPL-3.0 | 4.600 | Android | "Simples e racional": respeito às tags (artista do álbum, discos) |
+| [Gramophone](https://github.com/FoedusProgramme/Gramophone) | GPL-3.0 | 2.450 | Android | Player local "sensato" para celular: menos recursos, mais cuidado |
+| [Namida](https://github.com/namidaco/namida) | Própria | 7.162 | Celular e desktop | Referência de visual caprichado num player local |
+
+"Própria" quer dizer que o GitHub não reconhece a licença como uma das padrão (`NOASSERTION`). Leia o arquivo de licença antes de reaproveitar qualquer coisa.
+
+## O que veio de onde, em resumo
+
+| No Vitrola | Inspirado por |
+| --- | --- |
+| Álbuns e artistas a partir das tags, "Vários artistas", discos | Navidrome, Auxio |
+| Mix do dia | Swing Music |
+| Layout em três áreas, tela "tocando agora" com letra | Koel, Feishin |
+| Prateleiras e cartões na tela inicial | Aonsoku, Feishin |
+| Abas embaixo e mini player no celular | Finamp e players de celular em geral |
+| Qualidade do arquivo à mostra | Strawberry |
+| Rodar no navegador, sem servidor | Diffuse |
+| Simplicidade como regra | Museeks, Dopamine, Tambourine, hihat |
+
+**Ideias próprias do Vitrola:**
+- os três modos de guardar o áudio (vinculado, cópia, sessão);
+- o agrupamento que só separa álbuns quando as tags mostram que são álbuns diferentes;
+- o destaque que segue a cor da capa com contraste garantido;
+- as músicas de exemplo sintetizadas no próprio navegador;
+- o motivo visual de vinil.
+
+## Fontes consultadas
+
+- [GitHub API](https://api.github.com) (estrelas, licenças e datas dos repositórios)
+- [Swing Music (site)](https://swingmx.com) e o [README do Swing Music](https://raw.githubusercontent.com/swingmx/swingmusic/master/README.md)
+- [Navidrome: apps compatíveis](https://www.navidrome.org/apps/)
+- [Self-hosted music streaming (dev.to)](https://dev.to/selfhostingsh/music-streaming-3ghb)
+- [Best self-hosted media servers (Pinggy)](https://pinggy.io/blog/best_self_hosted_media_servers/)
+- [Alternativas self-hosted ao Spotify (AlternativeTo)](https://alternativeto.net/software/spotify/?platform=self-hosted)
+- [Best free self-hosted music streaming software (Linuxiac)](https://linuxiac.com/best-free-self-hosted-music-streaming-software/)
+- [SelfHosted Music Awesome](https://tal0na.github.io/SelfHosted-Music-Awesome)
+- [Aonsoku no Flathub](https://flathub.org/apps/io.github.victoralvesf.aonsoku)
+- [Musicat](https://github.com/basharovV/musicat), [Tambourine](https://github.com/MMarco94/tambourine-music-player), [noiz](https://codeberg.org/armin/noiz)
+
+### App instalável (versão 1.2)
+
+- [File Handling API (Chrome for Developers)](https://developer.chrome.com/docs/capabilities/web-apis/file-handling): `file_handlers` e `launchQueue`, Chrome e Edge 102 ou mais novos, com pedido de permissão na primeira vez
+- [Abrir arquivos com um PWA (Microsoft Edge)](https://learn.microsoft.com/microsoft-edge/progressive-web-apps-chromium/how-to/handle-files)
+- [Associar arquivos ao seu PWA (MDN)](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/How_to/Associate_files_with_your_PWA)
+- iPhone, música parando com a tela bloqueada em apps da Tela de Início: [WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277), [Apple Developer Forums](https://developer.apple.com/forums/thread/762582), [Discourse Meta](https://meta.discourse.org/t/media-playback-with-pwa-keep-playing-when-phone-locked/182219)
+- Dados apagados pelo Safari depois de 7 dias sem uso, e os apps da Tela de Início com contagem à parte: [Apple Developer Forums](https://developer.apple.com/forums/thread/710157), [iTnews](https://www.itnews.com.au/news/apple-cops-flak-for-deleting-local-browser-storage-after-7-days-539833)
+- Servidor que tira o `index.html` dos endereços com um redirecionamento, e a resposta redirecionada que o navegador recusa ao abrir uma página (o motivo da cópia limpa em `saved()`, no `sw.js`): [Cloudflare Pages, "Serving Pages"](https://developers.cloudflare.com/pages/configuration/serving-pages/) e o teste da plataforma web [redirected-response.https.html](https://github.com/web-platform-tests/wpt/blob/master/service-workers/service-worker/redirected-response.https.html)
+- Hospedagem sem servidor: [Netlify Drop](https://docs.netlify.com/start/get-started-with-drop/) e [Vercel Drop x Netlify Drop](https://vercel.com/kb/guide/vercel-drop-vs-netlify-drop). O GitHub Pages ficou como caminho recomendado por ser grátis e permanente.

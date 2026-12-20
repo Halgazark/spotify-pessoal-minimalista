@@ -1,0 +1,404 @@
+# Arquitetura do Vitrola
+
+Este documento explica como as peças funcionam por dentro. As regras do projeto, o modelo de dados completo e a tabela de eventos estão no [`AGENTS.md`](../AGENTS.md). Leia-o primeiro.
+
+## Princípios
+
+- **Uma página, nenhum servidor.** Tudo roda no navegador. O `index.html` funciona por `file://`, por um servidor estático qualquer ou publicado como artefato do Claude, sem mudar nada. Num endereço `https`, o mesmo código vira um app instalável que abre sem internet (seção 13).
+- **Sem build.** Scripts clássicos carregados em ordem, cada um pendurando um módulo em `window.V`. Nada de módulos ES (não carregam por `file://`) e nada de dependências.
+- **Local-first.** O IndexedDB é a fonte da verdade. A memória (`V.lib`) é um espelho reconstruído a cada mudança.
+- **Um único `<audio>`.** Toda a reprodução passa por ele. Os arquivos viram `blob:` URLs na hora de tocar.
+- **Texto, não marcação.** As telas são montadas com template strings e `innerHTML`, e todo dado vindo de arquivo passa por `esc()`.
+
+## Camadas
+
+```
+index.html  (casca estática)          css/app.css  (todo o visual)
+     │
+app.js ─────────── boot, cliques (data-go / data-act), teclado, arrastar e soltar
+     │
+views.js ── ui.js ── platform.js      telas · peças de interface · integração opcional
+     │        │       pwa.js ── sw.js   app instalável: instalar, "Abrir com", sem internet
+     │        │
+     │    player.js ──────────────┐   um <audio>, contexto, fila, estado salvo
+     │        │                   │
+     ├──── retro.js               │   diário de escuta e contas da Retrospectiva
+     │        │                   │
+     └──── library.js ── tags.js  │   importação, índices, busca · leitor de tags
+              │     └── demo.js   │   álbuns de exemplo (canvas + áudio sintetizado)
+              │                   │
+           store.js ──────────────┘   IndexedDB (ou memória)
+              │
+           util.js                    V.u (utilidades, ícones) e V.on / V.emit
+```
+
+As camadas de baixo não conhecem as de cima. `library.js` e `player.js` nunca tocam no DOM das telas. Elas avisam por eventos (`library`, `track`, `state`...) e `ui.js` redesenha. A exceção é o `<audio>`, que `player.js` cria e controla.
+
+## 1. Boot
+
+Enquanto os scripts carregam e o boot roda, `#view` mostra o disco girando (`.booting`, no próprio `index.html`). O primeiro `render` o substitui.
+
+`app.js` → `boot()`:
+
+1. `V.store.init()` abre o banco `vitrola` (versão 1). Se não abrir em 5 s, passa a usar `Map`s em memória e `V.store.persistent` fica `false`.
+2. Lê os ajustes (`settings`, `sorts`) do store `kv`.
+3. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`.
+4. Se a biblioteca está vazia e `demoDone` não existe, `V.demo.install()` cria os 6 álbuns de exemplo.
+5. `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar.
+6. Pinta a barra do player e a lista de playlists da barra lateral.
+7. `UI.go(âncora da URL ou 'inicio')`.
+8. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5). O service worker é registrado à parte, no `load` da página.
+9. Se não há armazenamento, um toast avisa. Por fim, a classe `ready` entra no `<html>`; o teste de ponta a ponta espera por ela antes de começar.
+
+Se algo falhar no boot, `#view` mostra uma mensagem com o erro e um botão "Recarregar".
+
+## 2. Importação
+
+### 2.1 De onde vêm os arquivos
+
+Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ path, handle }`.
+
+| Fonte | Função | Observação |
+| --- | --- | --- |
+| Botão "Adicionar pasta" com File System Access | `L.pickRoot()` e `L.scanRoot(root)` | Só Chrome/Edge na página principal (`L.canLink()`). Lê a pasta recursivamente com `walk()` |
+| Botão "Adicionar pasta" sem File System Access | `<input webkitdirectory>` → `L.fromFileList` | `path` vem de `webkitRelativePath` |
+| Botão "Escolher arquivos" | `<input multiple>` → `L.fromFileList` | `path` é só o nome do arquivo |
+| Arrastar e soltar | `L.fromDrop(dataTransfer)` | Percorre pastas com `webkitGetAsEntry` |
+
+`L.classify(entries)` separa a lista em três grupos e ignora arquivos ocultos (`.algo`, `._algo`):
+- `audio`: as músicas;
+- `images`: imagens agrupadas por pasta;
+- `lrcs`: letras indexadas por pasta e nome do arquivo.
+
+### 2.2 Escolha do modo (`UI.importFlow`)
+
+| Situação | Modo |
+| --- | --- |
+| Sem IndexedDB | `session` |
+| Cabe com folga (menos de 2 GB e menos de 90% do espaço livre) | `copy` |
+| Não cabe ou é muito grande | Pergunta: "Guardar uma cópia" (desabilitado se não cabe) ou "Usar só nesta sessão" |
+| Pasta vinculada | `link`, decidido por `addFolder` antes de chegar aqui |
+
+### 2.3 `L.importEntries(entries, { mode, rootId })`
+
+1. Cria o `job` (`{ total, done, added, updated, failed, cancel, quota, mode, rootId }`) e o guarda em `L.importing`. Uma importação nova cancela a anterior (por isso "Permitir acesso", em `app.js`, lê as pastas vinculadas uma de cada vez), e "Limpar tudo" (`L.clearAll`) cancela a que estiver rodando e espera as músicas que já estavam sendo lidas, para nada voltar depois de limpar. No modo `copy`, pede armazenamento persistente (`navigator.storage.persist()`).
+2. Três *workers* em paralelo tiram arquivos da fila. Para cada arquivo:
+   1. Arquivo com 0 byte vira erro ("vazio ou ilegível").
+   2. Calcula o id (veja "Música" no AGENTS.md). Se a música já existe com o mesmo `size` e `mtime`, **não relê** as tags (conta como `updated`).
+   3. `V.tags.parse(file)` lê as tags. `L.fromPath(path)` completa o que faltar a partir do caminho, como em `Artista/Álbum (2003)/CD2/03 - Título.flac`.
+   4. **Capa:** a imagem embutida tem prioridade. Sem ela, usa a imagem da pasta, procurada nesta ordem:
+      - nome `cover`, `folder`, `front`, `album`, `capa`...;
+      - qualquer nome com "cover", "front", "capa" ou "folder";
+      - a única imagem da pasta.
+
+      `coverFromBytes` gera uma miniatura de 360 px, uma versão de 960 px (se a original for maior que 480 px) e a cor dominante. Faixas com a mesma imagem dividem o registro, cuja chave é o hash dos bytes.
+
+      Ao remover músicas, `gcCovers` apaga as capas que nenhuma música usa. Enquanto uma importação roda, as capas já entregues a músicas que ainda estão sendo lidas ficam reservadas (`claimed`): como a capa é dividida pelo hash, remover um álbum no meio da importação de uma cópia dele apagaria a capa da cópia. A reserva some quando a última importação termina.
+   5. **Letra:** a embutida (USLT, `LYRICS`, `©lyr`) ou um `.lrc` com o mesmo nome ao lado. O `.lrc` vence se for sincronizado ou se não houver letra embutida. `lyr` fica 2 para sincronizada e 1 para texto simples.
+   6. Guarda o áudio conforme o modo:
+      - `copy` → `media: { id, blob }`;
+      - `link` → `media: { id, handle }`;
+      - `session` → `L.session`, só em memória.
+
+      Se o navegador recusar por falta de espaço, aquela música cai para `session` e `job.quota` liga o aviso.
+3. A cada 30 músicas, grava o lote em `tracks` (só as que ainda estão em `L.tracks`: uma música removida enquanto esperava o lote não volta ao banco). Os índices (`L.changed()`) são refeitos no máximo a cada 2 s, e sempre no fim: numa biblioteca grande, refazer a cada lote tomava a maior parte do tempo. A tela se redesenha 1,5 s depois de cada mudança, mas espera a pessoa parar de rolar, tocar ou digitar, e o foco volta para o mesmo controle.
+4. No fim:
+   - se havia exemplos e entrou alguma música real, os exemplos saem (`removeDemo`);
+   - o `job` recebe `finished: true` e `import` é emitido uma última vez;
+   - `UI.afterImport` mostra o resumo ("12 músicas adicionadas · 2 com erro").
+
+### 2.4 Pasta vinculada
+
+1. `pickRoot()` abre o seletor nativo. Se for a mesma pasta de antes (`isSameEntry`), reaproveita o registro. Senão, grava um novo em `roots`.
+2. `scanRoot(root)` lê a pasta e chama `importEntries(..., { mode: 'link' })`. Depois, remove da biblioteca as músicas daquela pasta que não existem mais (`job.removed`).
+3. **Permissão:** o navegador esquece a permissão de leitura entre sessões. Na hora de tocar, `L.getFile(t, ask)` consulta `queryPermission`, e só pede (`requestPermission`) dentro de um clique.
+   - Se a permissão falta, `player.js` emite `play-error` com `code: 'permission'` e não pula a música.
+   - `ui.js` mostra um toast com o botão "Permitir".
+   - Ajustes mostra "permitir acesso" ao lado de cada pasta sem permissão.
+4. `unlinkRoot(id)` tira a pasta, para a leitura dela que estiver em andamento (para não pôr músicas de volta), tira as músicas e apaga o registro. Os arquivos no disco nunca são tocados.
+
+## 3. Leitor de tags (`js/tags.js`)
+
+- **Leitura parcial:** lê só os trechos necessários com `Blob.slice`: os primeiros 256 KB, depois o que cada formato pedir (o átomo `moov` no fim de um M4A, o último pacote Ogg para a duração...). FLAC de centenas de MB são lidos em milissegundos.
+- **Detecção pelo conteúdo, não pela extensão:**
+  1. ID3v2 na frente → processa e pula;
+  2. depois `fLaC`, `OggS`, `ftyp` (MP4) ou `RIFF....WAVE`;
+  3. o resto é tratado como MPEG (MP3).
+- **Duração:**
+  - MP3: cabeçalho Xing/Info/VBRI ou estimativa por taxa constante;
+  - FLAC: STREAMINFO;
+  - Ogg: granule position do último pacote (Opus descontando o pre-skip);
+  - MP4: `mvhd`;
+  - WAV: tamanho do `data` dividido pela taxa de bytes.
+- **Texto:** quadros ID3 declarados como Latin-1 que na verdade são UTF-8 válido são decodificados como UTF-8, um caso comum em arquivos antigos. Também lê UTF-16 com e sem BOM e a dessincronização do ID3v2.4.
+- **Robustez:** qualquer exceção vira `meta.error`, e o arquivo entra com o que deu para ler. O caminho completa o resto.
+- A saída (`Meta`) está documentada no comentário do topo do arquivo.
+
+## 4. Índices (`L.rebuild`)
+
+Recalcula tudo a partir de `L.tracks` sempre que algo muda (`L.changed()`):
+
+- **Álbuns** (`albumKeys`): agrupa por nome do álbum + pasta (sem a subpasta de disco). Só separa quando as tags mostram álbuns diferentes; os critérios estão no AGENTS.md.
+  - Músicas sem álbum viram "Faixas avulsas" do artista (`loose: true`). Esse álbum não aparece na grade de álbuns nem na busca.
+  - O artista, o ano e a capa do álbum são o valor mais comum entre as faixas.
+  - A qualidade só aparece se for igual em todas as faixas.
+- **Artistas:** cada nome em `artists[]` é separado em "feat.", "ft." e "featuring".
+  - Os álbuns do artista são aqueles em que ele é o artista do álbum.
+  - "Aparece em" reúne os álbuns de outros em que ele tem faixas.
+  - O nome exibido é a grafia mais comum.
+- **Gêneros:** uma tag com `;` gera vários gêneros. **Décadas:** só anos entre 1900 e 2100.
+- **Texto de busca:** `norm()` (minúsculas, sem acentos) de título, artistas, álbum, artista do álbum, gênero, ano e nome do arquivo.
+
+**Custo:** com 20 mil músicas, uns 80 ms (Node) e 60 ms (navegador). Três cuidados mantêm esse número (meça com `node tests/perf.mjs`):
+- o texto de busca de cada música fica guardado por objeto (`WeakMap`), porque os campos de texto de uma música nunca mudam no lugar;
+- `u.norm` guarda os textos curtos já convertidos (nomes de artista, álbum e gênero se repetem muito);
+- `quality()` usa um `Intl.NumberFormat` criado uma vez só. Criar um por música custava 65% do tempo.
+
+## 5. Reprodução (`js/player.js`)
+
+### 5.1 Contexto e fila
+- **Contexto:** `P.ctx = { ids[], order[], pos, src }`.
+  - `order` é a ordem de execução, em índices de `ids`. Com aleatório, a música escolhida vem primeiro e o resto é embaralhado.
+  - `src` diz de onde veio (álbum, playlist...). Vai para o histórico e para o "Tocando de..." da tela cheia.
+- **Fila manual ("A seguir"):** `P.queue[]`.
+  - `next()` sempre tira da fila primeiro; nesse caso `P.fromQueue = true`.
+  - `prev()`, depois de uma música da fila, volta para a música do contexto.
+  - `prev()` depois de 3 segundos de música volta ao começo da faixa (uma audição nova; veja 5.5).
+- **Fim do contexto:**
+  - repetir tudo: recomeça (no aleatório, com uma ordem nova que não repete a última música logo de cara);
+  - sem repetir: volta à primeira música, pausado.
+- **Indisponíveis:** músicas que não tocam (codec não suportado, sessão perdida) são puladas automaticamente (`findFrom`).
+
+### 5.2 Carregar (`load(id, autoplay, at)`)
+1. Um `token` crescente descarta carregamentos antigos quando a pessoa pula rápido.
+2. `L.getFile(t)` devolve um `Blob`, conforme `t.src`:
+   - `demo`: sintetiza;
+   - `session`: pega da memória;
+   - `blob`: lê do IndexedDB;
+   - `handle`: confere a permissão e lê o arquivo.
+3. Cria o `blob:` URL (o anterior é revogado), aplica o volume e, se houver `at`, posiciona depois do `loadedmetadata`.
+4. **Erros:** o código (`session`, `codec`, `missing`, `permission`, `error`) vai no evento `play-error`, e `ui.js` mostra o toast certo. Em reprodução automática, pula até 3 falhas seguidas; com `permission`, espera a pessoa.
+5. **Safari:** no primeiro clique, `unlock()` toca um WAV silencioso para liberar o áudio.
+
+### 5.3 Detalhes
+- **Pré-carga:** com menos de 15 s para acabar, já pede o `Blob` da próxima música (`prefetchNext`).
+- **Volume:** curva quadrática (`volume²`), que soa mais natural.
+- **ReplayGain** (opcional, em Ajustes): usa o ganho do álbum quando o contexto é um álbum e o da faixa nos outros casos. Só reduz o volume (no máximo 1), para não distorcer.
+- **Contagem de plays:** soma só o tempo realmente ouvido, ignorando saltos. Conta ao chegar em min(30 s, max(5 s, metade da duração)). `L.countPlay` grava `plays`, `lastPlayed` e uma entrada no histórico (na hora), e `V.retro.start` abre o registro do diário. Veja 5.5.
+- **Media Session:** título, artista, álbum e capa na tela de bloqueio. Teclas de mídia para tocar, pausar, anterior, próxima e buscar posição. A posição é atualizada no máximo uma vez por segundo.
+- **Duração real:** se a duração do `<audio>` diferir mais de 1,5 s da lida nas tags, a do `<audio>` vence e é gravada.
+
+### 5.4 Estado salvo
+| Quando | O quê | Onde |
+| --- | --- | --- |
+| 500 ms depois de qualquer mudança | contexto, fila, música, modos, volume, posição e a audição em andamento (`snapshot()`) | `kv.player` |
+| A cada 5 s tocando, e ao pausar | `{ id, t }` | `kv.pos` |
+| Quando uma música conta | a entrada do histórico recente | `kv.history` |
+| A cada 15 s tocando, ao pausar e ao sair | os segundos ouvidos da audição em andamento | `kv` `play:*` |
+| Ao esconder ou fechar a página | tudo acima | `kv.player`, `kv.pos` e o espelho `localStorage['vitrola:player']` |
+
+O espelho existe porque a gravação no IndexedDB pode não terminar quando a página fecha. `P.restore()` usa a cópia com o `at` mais recente e não toca nada sozinho: a pessoa aperta o play e continua de onde parou.
+
+Quando músicas são removidas, o ouvinte de `library` tira do contexto e da fila o que sumiu. Se a música atual foi removida, o player esvazia o `<audio>` (`removeAttribute('src')` e `load()`) para a barra não ficar com o tempo antigo.
+
+### 5.5 Audições e o diário de escuta (`js/retro.js`)
+
+Uma **audição** começa quando uma música é carregada. Ela conta uma vez só, pela regra de 5.3, e vira um registro no diário:
+
+```
+chave  play:<momento em ms, 13 dígitos>:<id>     (a ordem das chaves é a ordem no tempo)
+valor  { id, at, s, ti, ar, al }
+```
+
+- `at` é o mesmo momento de `track.lastPlayed` e da entrada do histórico.
+- `s` são os segundos ouvidos de fato. Cresce enquanto a música toca e vai para o banco a cada 15 s, ao pausar e ao sair.
+- `ti`, `ar` e `al` (título, artistas, álbum) guardam a música daquele momento, para a Retrospectiva continuar certa se ela sair da biblioteca.
+
+**Quando começa uma audição nova da mesma música:** ao repetir uma (cada volta), e ao voltar ao começo (`seek` para antes de 1 s, como o "anterior" com a música andando) depois de ela já ter contado. Voltar só um trecho não abre audição nova: os segundos continuam somando.
+
+**Recarregar a página no meio da música** não conta de novo:
+1. o estado salvo leva `heard = { id, at, s }`, a audição que já contou;
+2. `P.restore()` guarda isso como audição a retomar;
+3. o primeiro `load()` dessa mesma música a partir da posição salva continua a audição (`V.retro.resume`): o player não chama `countPlay` e os segundos continuam somando no mesmo registro;
+4. começar do zero ou tocar outra música descarta a retomada. Se o arquivo não carregar (permissão da pasta), a nova tentativa ainda retoma;
+5. apagar o histórico de escuta (evento `listens-cleared`) também descarta, para a audição apagada não voltar.
+
+**Leitura** (`V.retro.load()`): o diário só é lido quando alguém precisa dele (Retrospectiva, backup) e depois fica em `R.log`, em ordem de tempo.
+- Na primeira leitura de todas (`retroSeeded`), o diário começa pelo histórico recente da 1.0, com `s` = duração (até 20 min).
+- As audições que aconteceram nesta página antes da leitura entram como objetos vivos, com o maior `s` entre o da memória e o do banco, e não são semeadas de novo.
+- `forget(ids)` (os exemplos, quando saem) confere de novo depois de uma leitura que tenha começado no meio do caminho.
+- `clear()` apaga a faixa `play:*` inteira.
+
+## 6. Interface (`js/ui.js` e `js/views.js`)
+
+### 6.1 Telas e navegação
+- **Telas:** cada uma é uma função `views.nome(route) → { title, html, mount(el) }`.
+  - `UI.render()` destrói as listas da tela anterior, injeta o `html` em `#view` e chama `mount`.
+  - Depois restaura a rolagem, acende o item do menu, sincroniza a âncora e põe o foco no `<h1>` (para leitores de tela).
+- **Histórico:** `UI.hist` com `UI.hi` (posição atual). Os botões ← → do topo e Alt + ← → percorrem o histórico interno. A âncora da URL mostra só a seção de primeiro nível, via `location.replace`, para não sujar o histórico do navegador.
+- **Cliques:** um único ouvinte em `document` resolve `[data-go]` (navegar) e `[data-act]` (ação do mapa `ACT` em `app.js`). O botão direito usa `[data-menu]`.
+- **Atualização:** os eventos da biblioteca redesenham a tela atual mantendo a rolagem (`UI.refresh`). O redesenho é agrupado em 250 ms (1,5 s durante uma importação). Curtir ou trocar de música só atualiza as linhas visíveis.
+
+### 6.2 Lista virtual (`VList`)
+- Cada linha tem 56 px. Só as visíveis (mais 10 acima e 10 abaixo) existem no DOM, posicionadas com `transform`. Redesenha na rolagem do `#main` e quando o tamanho muda.
+- `range()` devolve sempre um intervalo dentro da lista (0 ≤ início ≤ fim ≤ total). Com a lista inteira acima da tela (a lista "Músicas" da busca, ou as populares do artista, com a página rolada até o fim), o intervalo fica vazio; antes da 1.2 ele passava do fim da lista e cada rolagem dava erro.
+- **Teclado:** ↑ ↓ Home End PageUp PageDown para mover o foco e Enter para tocar.
+  - Menu da música: Shift + F10 ou a tecla de menu.
+  - Em playlists: Delete tira a música e Alt + ↑ ↓ reordena.
+- **Playlists:** arrastar e soltar para reordenar.
+- **Tocar uma linha:** clique duplo, ou toque no celular.
+- **Exportar:** `UI.exportFn` entrega todas as linhas (não só as desenhadas) quando a plataforma exporta a página.
+
+### 6.3 Tocando agora
+- `#np` é um diálogo modal (`aria-modal`). Ao abrir, o resto do app fica `inert` e o foco vai para dentro; ao fechar, volta ao botão que abriu.
+- Três abas:
+  - **Letra:** sincronizada, com o verso atual destacado, rolagem suave e clique num verso para pular até ele;
+  - **A seguir;**
+  - **Detalhes.**
+- Um único `requestAnimationFrame` atualiza o tempo e a letra enquanto toca. Pausado, nada roda.
+
+### 6.4 Cor dinâmica
+`UI.applyAccent(track)` pega a cor dominante da capa (calculada na importação) e gera duas variações com contraste suficiente, uma para o tema claro e outra para o escuro (`u.accentFrom`). Elas entram em `--dyn-l` / `--dyn-d` com a classe `dyn` no `<html>`. Sem capa, ou com a opção desligada em Ajustes, volta ao coral. Veja `docs/DESIGN.md`.
+
+### 6.5 Diálogos, menus e toasts
+- **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro, fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. `confirmDlg` e `promptDlg` são atalhos.
+- **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique. Tem navegação por setas, submenus (Adicionar à playlist) e fecha com Esc ou com um clique fora.
+- **`UI.toast`:** no máximo 3 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer").
+
+## 7. Telas e seleções
+
+| Tela | Conteúdo |
+| --- | --- |
+| Início | Saudação pela hora e "Tocar tudo no aleatório"; até 8 atalhos (Curtidas, Mix do dia a partir de 12 músicas, o que foi ouvido por último, álbuns recentes e, se ainda faltar, os gêneros mais presentes); prateleiras Novos na coleção, Mais tocados, Redescubra (a partir de 12 álbuns) e Seus artistas |
+| Busca | Sem texto: "Navegue por gênero" e "Por década". Com texto: Melhor resultado, Músicas, Artistas e Álbuns |
+| Biblioteca (celular) | Entradas para Curtidas, Álbuns, Artistas, Músicas e Playlists, e a lista "Suas playlists" |
+| Álbuns / Artistas / Músicas | Grade ou lista com ordenação lembrada (`kv.sorts`) |
+| Álbum, Artista, Playlist, Gênero, Década, Mix | Telas de detalhe com cabeçalho tingido pela capa |
+| Retrospectiva | Escolha do período, tempo ouvido, números, mais ouvidas, artistas, destaques, álbuns favoritos e gráficos. Veja 7.1 |
+| Ajustes | Sua biblioteca (números e espaço usado), Pastas vinculadas, Reprodução (normalizar volume, cor da capa no destaque), Aplicativo (só na plataforma), Backup, Atalhos de teclado (escondidos no celular), Exemplos, Histórico de escuta, Começar do zero, Sobre |
+
+- **`L.recentSources()`:** percorre o histórico e devolve as últimas origens distintas que ainda existem (álbum, artista, playlist, curtidas, mix...).
+- **`L.dailyMix()`:** até 40 músicas sorteadas com a semente do dia (`u.daySeed`), no máximo 3 por artista. Muda uma vez por dia, mas é estável durante o dia.
+- **`L.rediscover()`:** álbuns não ouvidos nos últimos 30 dias, em ordem sorteada do dia.
+
+### 7.1 Retrospectiva
+
+`V.retro.summarize(log, período)` faz todas as contas. É uma função pura, testada em `tests/retro.test.mjs`; `views.retrospectiva` só desenha.
+
+- **Períodos** (`periods`, `bounds`): cada ano com músicas (o mais recente primeiro), `30d` (hoje e os 29 dias antes) e `all` (só com mais de um ano). O padrão é o ano corrente; em janeiro, o ano que acabou, se ele tiver músicas. Os dias usam o calendário local, imune ao horário de verão (`dayNum`).
+- **Mesma música:** mesmo título e mesmo artista principal contam juntos, mesmo em arquivos diferentes (o mesmo título num disco ao vivo, por exemplo).
+- **Artistas:** cada nome de `artists[]`, separado em "feat.". Quem saiu da biblioteca aparece com o nome guardado no registro.
+- **Destaques:** maior sequência de dias seguidos (2 ou mais), música repetida no mesmo dia (3 ou mais vezes), descoberta (o artista mais ouvido do período, com 3 ou mais músicas, que nunca tinha tocado antes dele), o dia com mais músicas, e o gênero mais ouvido (só se pelo menos metade das músicas, e no mínimo 5, tiver gênero).
+- **Mais ouvidas** (`retro:<período>`): a lista que toca e que vira playlist é a desenhada na tela (`UI.retroIds`). Assim cada linha toca a música que aparece nela, mesmo que o ranking tenha mudado depois (músicas tocando com a tela aberta).
+- **Custo:** com 10 mil audições, uns 40 ms por período.
+
+## 8. Busca
+
+`L.search(q)`:
+1. Separa a busca em palavras normalizadas (sem acento, minúsculas). Uma música entra se o texto dela contém **todas** as palavras.
+2. Ordena por quão bem o título casa: igual, começa com, contém. Desempata pelo número de plays. A nota de cada resultado é calculada uma vez só, antes de ordenar (com 20 mil músicas, buscar "a" leva uns 60 ms).
+3. O "Melhor resultado" compara o primeiro artista, o primeiro álbum e a primeira música, com uma pequena vantagem para artista e depois álbum.
+
+A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem servidor, percorrendo `L.text` inteiro. Quando a biblioteca muda, os resultados se refazem na hora; durante uma importação, só quando a pessoa para de interagir.
+
+## 9. Backup
+
+- **`L.exportBackup()`:** JSON `{ app: 'vitrola', version: 2, exported, tracks[], playlists[], history[], listens[] }`. `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo).
+- **`L.importBackup(text)`:** reconhece cada música pelo id ou por caminho + tamanho.
+  - **Plays:** fica o maior valor entre o backup e a biblioteca.
+  - **Curtidas:** só são acrescentadas, nunca removidas.
+  - **Playlists:** entram com os ids traduzidos. Uma playlist com o mesmo id é substituída.
+  - **Diário de escuta:** os registros novos entram, com os ids traduzidos; os repetidos ficam de fora. Um backup da 1.0, sem `listens`, usa o `history` como começo do diário.
+  - **Histórico:** só é restaurado se o atual estiver vazio, e **depois** do diário. Ao contrário, a primeira leitura do diário começaria pelo histórico restaurado (sem o tempo ouvido) e os registros exatos do backup ficariam de fora como repetidos.
+- O arquivo é salvo por `V.plat.saveFile`. Se o lugar onde o app está aberto não permitir downloads, o app oferece copiar o texto.
+
+## 10. Exemplos (`js/demo.js`)
+
+- **Seis álbuns fictícios**, com artistas e músicas inventados.
+- **Capas:** desenhadas em canvas (ondas, sol, órbita, lua, colinas, cidade) a partir de uma paleta de cada álbum.
+- **Áudio:** sintetizado na hora com `OfflineAudioContext` a partir da semente e do BPM da faixa, e entregue como WAV.
+- **Letra:** "Manhã de Domingo" tem letra sincronizada original, para demonstrar a função.
+- **Ciclo de vida:**
+  - instalados só na primeira visita (`kv.demoDone`);
+  - saem sozinhos quando entra a primeira música real;
+  - voltam com "Restaurar exemplos" em Ajustes.
+
+## 11. Plataforma (`js/platform.js`)
+
+Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro. A tabela de recursos está no AGENTS.md. Detalhes:
+
+- **Instalar como app** (app do Claude para computador): só aparece se `desktop.install.state()` disser `available` ou `installed`. Esse app tem a própria biblioteca, separada da do navegador. Não confundir com o app instalável da seção 13, que não depende do Claude.
+- **Barra de menus:** precisa da permissão `menu-bar`, declarada no manifesto `<script type="application/json" id="claude-artifacts-manifest">` do `index.html`. O menu mostra a música atual com tocar, pausar, anterior, próxima e "Mostrar o Vitrola". É atualizado no máximo a cada 800 ms.
+- **Recarga a quente:** quando a plataforma troca a versão da página, `hot.snapshot` guarda `{ route, q, np }` e `hot.ready` devolve. Só é aplicado se a pessoa ainda não clicou em nada (`UI.touched`).
+
+## 12. Segurança e privacidade
+
+- Nenhum dado da biblioteca sai do navegador. Não há telemetria nem chamada de rede para fora: a fonte vem junto, em `fonts/`. O service worker só guarda e serve os arquivos do próprio app; as músicas nunca passam por ele.
+- **Texto dos arquivos:** sempre escapado (`esc`). Os nomes de playlist também. O teste de ponta a ponta cobre um título com `<img onerror>`.
+- **Capas:** viram `blob:` URLs de imagens redimensionadas em canvas; o arquivo original nunca é inserido como HTML.
+- **Backup:** importado com validação de formato (`app === 'vitrola'`) e conversão de tipos.
+- **Pasta vinculada:** só pede leitura (`mode: 'read'`). O app nunca escreve nos arquivos.
+
+## 13. App instalável (`manifest.json`, `sw.js`, `js/pwa.js`)
+
+Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macOS e no Linux, sem loja e sem código nativo. O passo a passo para a pessoa está no README ("Instalar no celular e no Windows").
+
+### 13.1 Quando liga
+
+`js/pwa.js` calcula `V.pwa.usable`: verdadeiro só com `https` (ou `localhost` e `127.0.0.1`), na janela principal (fora de iframe) e sem `window.claude`. Por `file://` e dentro do artefato do Claude, nada desta seção acontece: sem service worker, sem seção na tela de Ajustes, sem `launchQueue`. O teste de ponta a ponta confere os dois casos.
+
+### 13.2 Service worker (`sw.js`): rede primeiro
+
+- **Registro:** `navigator.serviceWorker.register('sw.js')` no `load` da página, para não disputar a rede com a abertura. O escopo é a pasta do app, por isso tudo funciona numa subpasta (`usuario.github.io/vitrola/`).
+- **Instalação:** guarda no cache `vitrola` todos os arquivos de `SHELL`, pedidos com `cache: 'reload'` (sem passar pelo cache HTTP), e chama `skipWaiting`. A ativação apaga caches de outro nome e chama `clients.claim`, então a página já fica controlada na primeira visita.
+- **Cada pedido** `GET` do mesmo endereço (sem `Range`):
+  1. vai para a rede, e uma resposta 200 renova a cópia guardada (a cópia é tirada antes de a página ler a resposta);
+  2. se a rede falhar, ou não responder em `WAIT` (4 s), entra a cópia guardada;
+  3. navegação sem cópia própria recebe o `index.html` guardado (sem internet, `./#retrospectiva` também abre).
+- **Por que rede primeiro:** com internet, cada arquivo vem do servidor, então uma versão nova publicada aparece na próxima abertura, sem número de versão para lembrar de trocar (as outras IAs que mexerem no projeto também não precisam lembrar). Sem internet, o app abre com os arquivos da última visita.
+- **Pedidos de fora** (outro endereço) e o que não é `GET` passam direto, sem cópia.
+- **Servidor que troca `/index.html` por `/`** (o Cloudflare Pages, por exemplo, troca `/about/index.html` por `/about/`): a primeira visita não passa pelo service worker, então o endereço do app ainda não tem cópia própria. Sem internet, entra a cópia do `index.html`, que veio de um redirecionamento e fica marcada assim no cache. O navegador recusa uma resposta redirecionada ao abrir uma página, e o app não abria (`net::ERR_FAILED`). Por isso `saved()` entrega essas cópias, nas navegações, como uma resposta nova com o mesmo conteúdo. O teste de ponta a ponta simula esse servidor, com o app numa subpasta (`/__redir/`).
+- **Lista `SHELL`:** todo arquivo do app. O teste de ponta a ponta compara a lista com `index.html`, `manifest.json`, `css/`, `js/`, `fonts/` e `icons/` e falha se faltar ou sobrar algo.
+
+### 13.3 Manifesto (`manifest.json`)
+
+- `start_url` e `scope` são `./`: valem para qualquer pasta onde o app estiver.
+- **Sem `id`:** um `id` relativo seria resolvido contra a origem (`https://usuario.github.io/`), que é dividida por todos os sites do GitHub Pages da pessoa. Sem ele, a identidade do app é o próprio `start_url`, com a pasta.
+- `display: standalone`, `background_color` e `theme_color` `#0b0b0c` (o fundo escuro, para a tela de abertura do Android não piscar em branco no tema escuro). No `index.html`, duas metas `theme-color` (clara `#ffffff` e escura `#0b0b0c`, por `prefers-color-scheme`) pintam a barra de título no Windows e a barra de status no Android.
+- **Ícones:** 192 e 512 px em duas versões. `any` é só o disco, com fundo transparente; `maskable` tem fundo creme e o disco dentro da zona segura (o Android recorta em círculo ou "squircle").
+- **Atalhos** (`shortcuts`): Retrospectiva, Buscar e Curtidas, com endereços `./#tela`.
+- **Abrir arquivos** (`file_handlers`): `.mp3`, `.flac`, `.m4a`, `.m4b`, `.aac`, `.ogg`, `.oga`, `.opus`, `.wav`, `.wave` e `.weba`. Ficam de fora `.mp4` e `.webm`, que costumam ser vídeo.
+- `launch_handler: { client_mode: 'focus-existing' }`: com o app aberto, abrir uma música ou um atalho reaproveita a janela (senão haveria dois players tocando juntos). O que chega vai para o `launchQueue`.
+
+### 13.4 Instalar (Ajustes → Aplicativo)
+
+A seção `#desk-set` tem dois corpos: `#desk-body` (app do Claude, `platform.js`) e `#pwa-body` (`pwa.js`). Ela só aparece se um dos dois tiver conteúdo. `pwa.js` pinta `#pwa-body` no `settings-mounted` e de novo quando o estado muda:
+
+| Situação | O que aparece |
+| --- | --- |
+| Rodando como app (`V.pwa.standalone()`, veja 13.7) | "Você está no app instalado", e no computador como usar o "Abrir com" |
+| O navegador mandou `beforeinstallprompt` | "Instalar o Vitrola" com o botão Instalar (`data-act="pwa-install"`). O evento é guardado com `preventDefault()` e o botão chama `prompt()` |
+| Acabou de instalar (`appinstalled`) | Toast e "Vitrola instalado" |
+| iPhone ou iPad, no Safari | O caminho "Compartilhar → Adicionar à Tela de Início" e o aviso da tela bloqueada |
+| Outros (Firefox de computador, já instalado, convite ainda não chegou) | Nada |
+
+O Chrome só manda o `beforeinstallprompt` depois de algum uso da página; o menu do navegador oferece "Instalar" de qualquer jeito.
+
+### 13.5 Músicas e atalhos vindos do sistema
+
+- `V.pwa.start()` é chamado no fim do boot, com a biblioteca já aberta, e registra o consumidor do `launchQueue`. O que o sistema mandou antes disso espera na fila do navegador.
+- **Arquivos** ("Abrir com → Vitrola", ou arrastar para o ícone): `openFiles` passa os `File` por `UI.importFlow`, igual a "Escolher arquivos" (modo cópia, ou a pergunta se não couber), e toca as músicas na ordem em que vieram, com o contexto `songs`. Se a música já estava na biblioteca, só toca.
+- **Atalho do ícone** com a janela já aberta: chega um `targetURL` com `#tela`; se for uma tela de `UI.TOP`, `UI.go` muda para ela. Com o app fechado, a janela já abre no endereço do atalho.
+- **Tocar sem clique:** o Chrome deixa um app instalado tocar sozinho. Se o navegador recusar (`NotAllowedError`), a música fica carregada e pausada, sem erro.
+
+### 13.6 Uma biblioteca por endereço
+
+O IndexedDB é por origem. O app no endereço `https` não vê a biblioteca do artefato nem a do `file://`. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele. Para mudar de endereço: backup (curtidas, playlists, contagens e diário) e adicionar as músicas de novo, que são reconhecidas pelo caminho e pelo tamanho.
+
+### 13.7 Limites
+
+- **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando a pessoa troca de app. É um problema antigo do WebKit com apps da web (bug 198277); numa aba do Safari, a música continua. A seção de Ajustes avisa. Em troca, o Safari pode apagar os dados (IndexedDB incluído) de um site que passa 7 dias de uso do Safari sem ser aberto, e o app da Tela de Início conta os dias à parte. O app pede armazenamento persistente (`navigator.storage.persist()`) ao copiar músicas, mas o navegador decide se concede.
+- **"Rodando como app"** (`V.pwa.standalone()`): só `display-mode: standalone` ou `window-controls-overlay`, ou `navigator.standalone` no iPhone. `fullscreen` fica de fora porque também vale para F11 numa aba comum.
+- **"Abrir com" e atalhos do ícone:** Chrome e Edge de computador. No Android, o app abre pelo ícone, e as músicas entram por "Escolher arquivos".
+- **Firefox de computador:** não instala apps da web.
+- **Pasta vinculada no celular:** o Android e o iPhone não têm o seletor de pastas do Chrome de computador; as músicas são copiadas para o app.

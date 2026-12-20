@@ -1,0 +1,896 @@
+/* Vitrola · views.js
+ * Cada tela é uma função route → { title, html, mount(el) }.
+ * Todo texto vindo dos arquivos passa por esc() (ou textContent).
+ */
+(() => {
+  const V = window.V;
+  const { u } = V;
+  const { $, esc, icon } = u;
+  const L = V.lib;
+  const P = V.player;
+  const UI = V.ui;
+  const views = {};
+
+  /* ---------- ajudantes ---------- */
+  const S = () => UI.settings.sorts;
+  const setSort = (key, val) => {
+    S()[key] = val;
+    V.store.setKv('sorts', S());
+    UI.refresh();
+  };
+  UI.setSort = setSort;
+  const chips = (key, options, current) =>
+    `<div class="chips" role="group" aria-label="Ordenar">${options
+      .map(([v, label]) => `<button class="chip" data-act="sort" data-key="${key}" data-val="${v}" aria-pressed="${v === current}">${esc(label)}</button>`)
+      .join('')}</div>`;
+  const dur = (ids) => u.fmtLong(ids.reduce((s, id) => s + ((L.tracks.get(id) || {}).duration || 0), 0));
+  const actions = (ctx, extra = '') =>
+    `<div class="actions"><button class="play big accent" data-act="play" data-ctx="${esc(ctx)}" aria-label="Tocar">${icon('play')}</button><button class="ib" data-act="shuffle" data-ctx="${esc(ctx)}" aria-label="Tocar no aleatório" title="Tocar no aleatório">${icon('shuffle')}</button>${extra}<button class="ib" data-act="ctx-menu" data-ctx="${esc(ctx)}" aria-label="Mais opções">${icon('more')}</button></div>`;
+  const hero = (o) =>
+    `<header class="hero${o.cls ? ' ' + o.cls : ''}" style="--tint:${o.tint}${o.hue != null ? `;--h:${o.hue}` : ''}"><div class="h-art">${o.art}</div><div class="h-txt"><p class="kind">${esc(o.kind)}</p><h1>${esc(o.title)}</h1><p class="meta">${o.meta}</p></div></header>`;
+  const notFound = () => ({ title: 'Não encontrado', html: `<div class="view"><div class="empty">${icon('info')}<h2>Isto não está mais na biblioteca</h2><button class="btn" data-go="inicio">Ir para o início</button></div></div>` });
+  // Grade que desenha aos poucos (120 por vez) conforme a rolagem chega ao fim.
+  function lazyGrid(items, fn, cls = '') {
+    const first = items.slice(0, 120).map(fn).join('');
+    return {
+      html: `<div class="grid ${cls}">${first}</div>${items.length > 120 ? '<div class="sentinel" aria-hidden="true" style="height:1px"></div>' : ''}`,
+      mount(el) {
+        const s = el.querySelector('.sentinel');
+        if (!s) return;
+        const grid = s.previousElementSibling;
+        let n = 120;
+        const io = new IntersectionObserver(
+          (es) => {
+            if (!es.some((e) => e.isIntersecting)) return;
+            grid.insertAdjacentHTML('beforeend', items.slice(n, n + 120).map(fn).join(''));
+            n += 120;
+            if (n >= items.length) (io.disconnect(), s.remove());
+          },
+          { root: $('#main'), rootMargin: '600px' }
+        );
+        io.observe(s);
+      },
+    };
+  }
+  const albumSorts = {
+    added: (a, b) => b.added - a.added,
+    title: (a, b) => u.cmp(a.title, b.title),
+    artist: (a, b) => u.cmp(a.artist, b.artist) || (a.year || 0) - (b.year || 0),
+    year: (a, b) => (b.year || 0) - (a.year || 0) || u.cmp(a.title, b.title),
+    plays: (a, b) => b.plays - a.plays || b.lastPlayed - a.lastPlayed,
+  };
+  const liveAlbums = () => [...L.albums.values()];
+
+  /* ---------- tela vazia e avisos ---------- */
+  const emptyLibrary = () => `<div class="view"><div class="empty big">
+      <div class="vinyl" aria-hidden="true"></div>
+      <h1>Sua vitrola está vazia</h1>
+      <p>Adicione a pasta onde ficam seus MP3, FLAC e outros arquivos de música. Tudo fica no seu computador: nada é enviado para a internet.</p>
+      <div class="row" style="justify-content:center"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
+      <p class="hint">Ou arraste arquivos e pastas para esta janela. <button class="link" data-act="restore-demo">Ver músicas de exemplo</button></p>
+    </div></div>`;
+  function notes() {
+    const st = L.stats();
+    let h = '';
+    if ([...L.tracks.values()].some((t) => t.src === 'demo'))
+      h += `<div class="note acc">${icon('disc')}<p><strong>Estas são músicas de exemplo</strong>Foram compostas aqui mesmo pelo navegador, para você ver como tudo funciona. Quando você adicionar as suas, elas saem sozinhas.</p><div class="row"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">Arquivos</button></div></div>`;
+    if (st.unavailable)
+      h += `<div class="note">${icon('info')}<p><strong>${u.plural(st.unavailable, 'música indisponível', 'músicas indisponíveis')}</strong>Foram adicionadas só para uma sessão. Adicione a mesma pasta de novo para ouvir; curtidas e playlists continuam guardadas.</p><button class="btn" data-act="add-folder">Adicionar pasta</button></div>`;
+    return h + '<div id="perm-note" hidden></div>';
+  }
+  function permNote(el) {
+    const box = el.querySelector('#perm-note');
+    if (!box || !L.roots.size) return;
+    L.needsPermission().then((roots) => {
+      if (!roots.length || !box.isConnected) return;
+      box.hidden = false;
+      box.className = 'note acc';
+      box.innerHTML = `${icon('folder')}<p><strong>Permita o acesso à ${roots.length > 1 ? 'suas pastas' : `pasta “${esc(roots[0].name)}”`}</strong>O navegador pede de novo a cada sessão para o Vitrola ler os arquivos vinculados.</p><button class="btn primary" data-act="grant">Permitir acesso</button>`;
+    });
+  }
+
+  /* ---------- início ---------- */
+  function sourceTile(src) {
+    if (src.type === 'liked') return UI.tile({ go: 'curtidas', title: 'Curtidas', art: `<div class="liked-art">${icon('heartf')}</div>`, ctx: 'liked' });
+    if (src.type === 'mix') return UI.tile({ go: 'mix', title: 'Mix do dia', art: `<div class="mix-art">${icon('disc')}</div>`, ctx: 'mix' });
+    if (src.type === 'album') {
+      const a = L.albums.get(src.id);
+      return a ? UI.tile({ go: 'album', id: a.id, title: a.title, art: UI.cover(a.cover, { hue: u.hueOf(a.title) }), ctx: 'album:' + a.id, menu: 'album:' + a.id }) : '';
+    }
+    if (src.type === 'artist') {
+      const r = L.artists.get(src.id);
+      return r ? UI.tile({ go: 'artista', id: r.id, title: r.name, art: UI.cover(r.cover, { hue: u.hueOf(r.name) }), ctx: 'artist:' + r.id, menu: 'artist:' + r.id }) : '';
+    }
+    if (src.type === 'playlist') {
+      const p = L.playlists.get(src.id);
+      return p ? UI.tile({ go: 'playlist', id: p.id, title: p.name, art: UI.mosaic(L.playlistCovers(p), u.hueOf(p.name)), ctx: 'playlist:' + p.id, menu: 'playlist:' + p.id }) : '';
+    }
+    if (src.type === 'genre' || src.type === 'decade') {
+      const g = src.type === 'genre' ? L.genres.get(src.id) : L.decades.get(+src.id);
+      return g ? UI.tile({ go: src.type === 'genre' ? 'genero' : 'decada', id: g.id, title: g.name, art: `<div class="mix-art" style="--h:${u.hueOf(g.name)}">${icon('note')}</div>`, ctx: `${src.type}:${g.id}` }) : '';
+    }
+    return '';
+  }
+  views.inicio = () => {
+    const st = L.stats();
+    if (!st.tracks) return { title: 'Início', html: emptyLibrary() };
+    const albums = liveAlbums().filter((a) => !a.loose);
+    const srcs = [];
+    if ([...L.tracks.values()].some((t) => t.liked)) srcs.push({ type: 'liked', id: 'liked' });
+    if (st.tracks >= 12) srcs.push({ type: 'mix', id: 'mix' });
+    for (const s of L.recentSources(8)) if (!srcs.some((x) => x.type === s.type && String(x.id) === String(s.id))) srcs.push(s);
+    for (const a of albums.slice().sort(albumSorts.added)) {
+      if (srcs.length >= 8) break;
+      if (!srcs.some((x) => x.type === 'album' && x.id === a.id)) srcs.push({ type: 'album', id: a.id });
+    }
+    // Biblioteca pequena: completa os atalhos com os gêneros mais presentes.
+    for (const g of [...L.genres.values()].sort((a, b) => b.tracks.length - a.tracks.length)) {
+      if (srcs.length >= 8) break;
+      if (!srcs.some((x) => x.type === 'genre' && x.id === g.id)) srcs.push({ type: 'genre', id: g.id });
+    }
+    const tiles = srcs.slice(0, 8).map(sourceTile).filter(Boolean);
+    if (L.history.length || (R.log && R.log.length)) {
+      const y = retroYear();
+      tiles.splice(7, Infinity, UI.tile({ go: 'retrospectiva', id: y, title: `Retrospectiva ${y}`, art: `<div class="mix-art">${icon('stats')}</div>` }));
+    }
+    const shown = new Set(srcs.filter((s) => s.type === 'album').map((s) => s.id));
+    const added = albums.slice().sort(albumSorts.added).slice(0, 14);
+    const most = albums.filter((a) => a.plays > 0).sort(albumSorts.plays).slice(0, 14);
+    const redis = albums.length >= 12 ? L.rediscover(12).filter((id) => !shown.has(id)) : [];
+    const artists = [...L.artists.values()].sort((a, b) => b.plays - a.plays || b.tracks.length - a.tracks.length).slice(0, 14);
+    const html = `<div class="view">
+      ${notes()}
+      <div class="home-h"><h1>${u.greeting()}</h1><button class="btn" data-act="shuffle-all">${icon('shuffle')}Tocar tudo no aleatório</button></div>
+      ${tiles.length ? `<div class="tiles">${tiles.join('')}</div>` : ''}
+      ${albums.length > 3 ? UI.shelf('Novos na coleção', added.map(UI.albumCard), 'albuns') : ''}
+      ${most.length >= 3 ? UI.shelf('Mais tocados', most.map(UI.albumCard)) : ''}
+      ${redis.length >= 4 ? UI.shelf('Redescubra', redis.map((id) => UI.albumCard(L.albums.get(id)))) : ''}
+      ${artists.length > 1 ? UI.shelf('Seus artistas', artists.map(UI.artistCard), 'artistas') : ''}
+    </div>`;
+    return { title: 'Início', html, mount: permNote };
+  };
+
+  /* ---------- busca ---------- */
+  views.busca = () => ({
+    title: 'Buscar',
+    html: `<div class="view"><label class="search mobile-search">${icon('search')}<input id="q2" type="search" placeholder="O que você quer ouvir?" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca" value="${esc(UI.q)}"></label><div id="results"></div></div>`,
+    mount(el) {
+      const q2 = el.querySelector('#q2');
+      q2.addEventListener('input', () => UI.setQuery(q2.value));
+      UI.renderResults();
+      if (UI.mobile.matches && UI.focusSearch) {
+        UI.focusSearch = false;
+        q2.focus();
+      }
+    },
+  });
+  const genreTile = (g, kind) => `<button class="genre" style="--h:${u.hueOf(g.name + kind)}" data-go="${kind}" data-id="${esc(g.id)}"><span>${esc(g.name)}</span></button>`;
+  UI.renderResults = () => {
+    const box = $('#results');
+    if (!box) return;
+    for (const l of [...UI.lists]) if (box.contains(l.el)) l.destroy();
+    UI.exportFn = null;
+    const r = L.search(UI.q);
+    UI.searchIds = r ? r.tracks : [];
+    if (!r) {
+      const genres = [...L.genres.values()].sort((a, b) => b.tracks.length - a.tracks.length).slice(0, 24);
+      const decades = [...L.decades.values()].sort((a, b) => b.id - a.id);
+      box.innerHTML = L.tracks.size
+        ? `${genres.length ? `<section><div class="sec-h"><h2>Navegue por gênero</h2></div><div class="grid" style="--card:190px">${genres.map((g) => genreTile(g, 'genero')).join('')}</div></section>` : ''}
+           ${decades.length ? `<section style="margin-top:28px"><div class="sec-h"><h2>Por década</h2></div><div class="grid" style="--card:190px">${decades.map((d) => genreTile(d, 'decada')).join('')}</div></section>` : ''}
+           ${!genres.length && !decades.length ? `<div class="empty">${icon('search')}<h2>Busque por música, artista ou álbum</h2><p>A busca ignora acentos: “cancao” encontra “Canção”.</p></div>` : ''}`
+        : `<div class="empty">${icon('search')}<h2>Nada para buscar ainda</h2><p>Adicione suas músicas primeiro.</p><button class="btn primary" data-act="add-folder">Adicionar pasta</button></div>`;
+      return;
+    }
+    if (!r.tracks.length && !r.albums.length && !r.artists.length) {
+      box.innerHTML = `<div class="empty">${icon('search')}<h2>Nada encontrado para “${esc(UI.q)}”</h2><p>Confira a grafia ou tente menos palavras.</p></div>`;
+      return;
+    }
+    let best = '';
+    if (r.top) {
+      const it = r.top.item;
+      const [kind, title, sub, art, go, ctx] =
+        r.top.type === 'artist'
+          ? ['Artista', it.name, u.plural(it.tracks.length, 'música', 'músicas'), UI.cover(it.cover, { cls: 'round', hue: u.hueOf(it.name) }), 'artista', 'artist:' + it.id]
+          : r.top.type === 'album'
+            ? ['Álbum', it.title, it.artist, UI.cover(it.cover, { hue: u.hueOf(it.title) }), 'album', 'album:' + it.id]
+            : ['Música', it.title, L.artistName(it), UI.cover(it.cover, { hue: u.hueOf(it.album) }), null, null];
+      best = `<div class="best"><div class="art">${art}</div><div><button class="nm c-link" ${go ? `data-go="${go}" data-id="${esc(it.id)}"` : `data-act="play-track" data-id="${esc(it.id)}"`}>${esc(title)}</button><p class="muted">${esc(kind)} · ${esc(sub)}</p></div><button class="fab" data-act="${ctx ? 'play' : 'play-track'}" ${ctx ? `data-ctx="${esc(ctx)}"` : `data-id="${esc(it.id)}"`} aria-label="Tocar ${esc(title)}">${icon('play')}</button></div>`;
+    }
+    const albums = r.albums.slice(0, 12).map((id) => L.albums.get(id));
+    const artists = r.artists.slice(0, 12).map((id) => L.artists.get(id));
+    box.innerHTML = `${r.tracks.length || best ? `<div class="s-top">${best ? `<section><div class="sec-h"><h2>Melhor resultado</h2></div>${best}</section>` : ''}${r.tracks.length ? `<section><div class="sec-h"><h2>Músicas</h2>${r.tracks.length > 5 ? `<span class="muted">${u.num(r.tracks.length)}</span>` : ''}</div><div id="s-songs"></div></section>` : ''}</div>` : ''}
+      ${artists.length ? `<div style="margin-top:28px">${UI.shelf('Artistas', artists.map(UI.artistCard))}</div>` : ''}
+      ${albums.length ? `<div style="margin-top:28px">${UI.shelf('Álbuns', albums.map(UI.albumCard))}</div>` : ''}
+      ${r.tracks.length > 5 ? `<section style="margin-top:28px"><div class="sec-h"><h2>Mais músicas</h2></div><div id="s-more"></div></section>` : ''}`;
+    const src = { type: 'search', id: UI.q, name: `“${UI.q}”` };
+    const s1 = box.querySelector('#s-songs');
+    if (s1) UI.mountList(s1, { ids: r.tracks, items: r.tracks.slice(0, 5).map((id, i) => ({ id, i })), src, thumbs: true, header: false, label: 'Músicas encontradas' });
+    const s2 = box.querySelector('#s-more');
+    if (s2) UI.mountList(s2, { ids: r.tracks, items: r.tracks.slice(5).map((id, k) => ({ id, i: k + 5 })), src, thumbs: true, album: true, label: 'Mais músicas encontradas' });
+    UI.exportFn = () => ({ sel: '#results', rows: r.tracks.map((id) => L.tracks.get(id)).map((t) => ({ Título: t.title, Artista: L.artistName(t), Álbum: t.album || '', Duração: u.fmtTime(t.duration) })) });
+  };
+  const renderSoon = u.debounce(() => UI.renderResults(), 120);
+  UI.setQuery = (q) => {
+    UI.q = q;
+    const top = $('#q');
+    if (top.value !== q) top.value = q;
+    if (!UI.route || UI.route.v !== 'busca') UI.go('busca', { silent: true });
+    else renderSoon();
+  };
+
+  /* ---------- biblioteca (celular) ---------- */
+  views.biblioteca = () => {
+    const st = L.stats();
+    const liked = UI.likedIds().length;
+    const item = (go, ic, name, sub, acc) => `<div class="lib-item"><div class="art${acc ? ' acc' : ''}">${icon(ic)}</div><div><button class="nm c-link stretch" data-go="${go}">${esc(name)}</button><p class="sb">${esc(sub)}</p></div></div>`;
+    const pls = [...L.playlists.values()].sort((a, b) => b.updated - a.updated);
+    return {
+      title: 'Biblioteca',
+      html: `<div class="view"><div class="page-h"><h1>Sua biblioteca</h1><button class="btn sm" data-act="add-menu">${icon('plus')}Adicionar</button></div>
+        <div class="lib-list">
+          ${item('curtidas', 'heartf', 'Curtidas', u.plural(liked, 'música', 'músicas'), true)}
+          ${item('albuns', 'album', 'Álbuns', u.plural(st.albums, 'álbum', 'álbuns'))}
+          ${item('artistas', 'artist', 'Artistas', u.plural(st.artists, 'artista', 'artistas'))}
+          ${item('musicas', 'note', 'Músicas', u.plural(st.tracks, 'música', 'músicas'))}
+          ${item('playlists', 'list', 'Playlists', u.plural(pls.length, 'playlist', 'playlists'))}
+          ${item('retrospectiva', 'stats', 'Retrospectiva', 'Seu ano em música')}
+        </div>
+        ${pls.length ? `<section><div class="sec-h"><h2>Suas playlists</h2><button class="more" data-act="new-playlist">Nova playlist</button></div><div class="lib-list">${pls.map((p) => `<div class="lib-item"><div class="art">${UI.mosaic(L.playlistCovers(p), u.hueOf(p.name))}</div><div><button class="nm c-link stretch" data-go="playlist" data-id="${esc(p.id)}">${esc(p.name)}</button><p class="sb">${esc(u.plural(L.playlistTracks(p).length, 'música', 'músicas'))}</p></div></div>`).join('')}</div></section>` : ''}
+      </div>`,
+    };
+  };
+
+  /* ---------- álbuns ---------- */
+  views.albuns = () => {
+    const sort = S().albuns || 'added';
+    const list = liveAlbums().sort(albumSorts[sort] || albumSorts.added);
+    if (!list.length) return { title: 'Álbuns', html: `<div class="view">${pageH('Álbuns', '')}${emptyBlock('album', 'Nenhum álbum ainda', 'Adicione suas músicas e os álbuns aparecem aqui, com capa e tudo.')}</div>` };
+    const g = lazyGrid(list, UI.albumCard);
+    UI.exportFn = () => ({ sel: '#view', rows: list.map((a) => ({ Álbum: a.title, Artista: a.artist, Ano: a.year || '', Músicas: a.tracks.length, Duração: u.fmtLong(a.duration) })) });
+    return {
+      title: 'Álbuns',
+      html: `<div class="view">${pageH('Álbuns', u.plural(list.length, 'álbum', 'álbuns'))}${chips('albuns', [['added', 'Recentes'], ['title', 'A–Z'], ['artist', 'Artista'], ['year', 'Ano'], ['plays', 'Mais tocados']], sort)}${g.html}</div>`,
+      mount: g.mount,
+    };
+  };
+  const pageH = (title, sub, right = '') => `<div class="page-h"><div><h1>${esc(title)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}</div>${right}</div>`;
+  const emptyBlock = (ic, title, text, btn = true) => `<div class="empty">${icon(ic)}<h2>${esc(title)}</h2><p>${esc(text)}</p>${btn ? `<button class="btn primary" data-act="add-folder">Adicionar pasta</button>` : ''}</div>`;
+
+  views.album = (r) => {
+    const a = L.albums.get(r.id);
+    if (!a) return notFound();
+    const arId = UI.artistId(a.artist);
+    const items = [];
+    let disc = null;
+    a.tracks.forEach((id, i) => {
+      const t = L.tracks.get(id);
+      if (a.discs > 1 && (t.disc || 1) !== disc) items.push({ disc: (disc = t.disc || 1) });
+      items.push({ id, i });
+    });
+    const others = arId ? L.artists.get(arId).albums.filter((x) => x !== a.id).map((x) => L.albums.get(x)) : [];
+    const meta = [
+      arId ? `<button data-go="artista" data-id="${arId}">${esc(a.artist)}</button>` : `<span>${esc(a.artist)}</span>`,
+      a.year ? `<span>${a.year}</span>` : '',
+      `<span>${u.plural(a.tracks.length, 'música', 'músicas')}, ${u.fmtLong(a.duration)}</span>`,
+      a.quality ? `<span class="muted q">${esc(a.quality)}</span>` : '',
+    ].filter(Boolean).join('');
+    return {
+      title: a.title,
+      html: `<div class="view">${hero({ tint: UI.tintOf(a.cover, a.title), art: UI.cover(a.cover, { full: true, hue: u.hueOf(a.title), alt: `Capa de ${a.title}` }), kind: a.loose ? 'Faixas sem álbum' : 'Álbum', title: a.title, meta })}
+        ${actions('album:' + a.id)}
+        <div id="tracklist"></div>
+        ${others.length ? UI.shelf(`Mais de ${a.artist}`, others.map(UI.albumCard)) : ''}</div>`,
+      mount(el) {
+        const l = UI.mountList(el.querySelector('#tracklist'), { ids: a.tracks, items, src: { type: 'album', id: a.id, name: a.title }, numbers: 'track', label: `Músicas de ${a.title}` });
+        UI.exportFn = () => ({ sel: '#tracklist', rows: l.exportRows() });
+      },
+    };
+  };
+
+  /* ---------- artistas ---------- */
+  views.artistas = () => {
+    const sort = S().artistas || 'name';
+    const fns = { name: (a, b) => u.cmp(a.name, b.name), plays: (a, b) => b.plays - a.plays || u.cmp(a.name, b.name), tracks: (a, b) => b.tracks.length - a.tracks.length };
+    const list = [...L.artists.values()].sort(fns[sort] || fns.name);
+    if (!list.length) return { title: 'Artistas', html: `<div class="view">${pageH('Artistas', '')}${emptyBlock('artist', 'Nenhum artista ainda', 'Os artistas aparecem conforme você adiciona músicas.')}</div>` };
+    const g = lazyGrid(list, UI.artistCard);
+    UI.exportFn = () => ({ sel: '#view', rows: list.map((r) => ({ Artista: r.name, Álbuns: r.albums.length, Músicas: r.tracks.length, Plays: r.plays })) });
+    return {
+      title: 'Artistas',
+      html: `<div class="view">${pageH('Artistas', u.plural(list.length, 'artista', 'artistas'))}${chips('artistas', [['name', 'A–Z'], ['plays', 'Mais tocados'], ['tracks', 'Mais músicas']], sort)}${g.html}</div>`,
+      mount: g.mount,
+    };
+  };
+  views.artista = (r) => {
+    const ar = L.artists.get(r.id);
+    if (!ar) return notFound();
+    const ids = UI.artistTracks(ar);
+    const expanded = !!r.all;
+    const n = expanded ? ids.length : Math.min(5, ids.length);
+    const albums = ar.albums.map((x) => L.albums.get(x));
+    const appears = ar.appears.map((x) => L.albums.get(x)).filter(Boolean);
+    const meta = [albums.length ? `<span>${u.plural(albums.length, 'álbum', 'álbuns')}</span>` : '', `<span>${u.plural(ar.tracks.length, 'música', 'músicas')}</span>`, ar.plays ? `<span class="muted">${u.plural(ar.plays, 'play', 'plays')}</span>` : ''].filter(Boolean).join('');
+    return {
+      title: ar.name,
+      html: `<div class="view">${hero({ tint: UI.tintOf(ar.cover, ar.name), art: UI.cover(ar.cover, { cls: 'round', full: true, hue: u.hueOf(ar.name) }), kind: 'Artista', title: ar.name, meta })}
+        ${actions('artist:' + ar.id)}
+        <section><div class="sec-h"><h2>${ids.some((id) => L.tracks.get(id).plays) ? 'Populares' : 'Músicas'}</h2></div><div id="tracklist"></div>${ids.length > 5 ? `<button class="btn ghost sm" data-act="artist-all" style="margin-top:8px">${expanded ? 'Mostrar menos' : `Ver todas (${u.num(ids.length)})`}</button>` : ''}</section>
+        ${albums.length ? `<section><div class="sec-h"><h2>Álbuns</h2></div><div class="grid">${albums.map(UI.albumCard).join('')}</div></section>` : ''}
+        ${appears.length ? `<section><div class="sec-h"><h2>Aparece em</h2></div><div class="grid">${appears.map(UI.albumCard).join('')}</div></section>` : ''}</div>`,
+      mount(el) {
+        const l = UI.mountList(el.querySelector('#tracklist'), { ids, items: ids.slice(0, n).map((id, i) => ({ id, i })), src: { type: 'artist', id: ar.id, name: ar.name }, thumbs: true, album: true, header: false, label: `Músicas de ${ar.name}` });
+        UI.exportFn = () => ({ sel: '#tracklist', rows: l.exportRows() });
+      },
+    };
+  };
+
+  /* ---------- músicas e curtidas ---------- */
+  views.musicas = () => {
+    const sort = S().musicas || 'artist';
+    const ids = L.sorted([...L.tracks.keys()], sort);
+    if (!ids.length) return { title: 'Músicas', html: `<div class="view">${pageH('Músicas', '')}${emptyBlock('note', 'Nenhuma música ainda', 'Adicione uma pasta ou arraste arquivos para esta janela.')}</div>` };
+    return {
+      title: 'Músicas',
+      html: `<div class="view">${pageH('Músicas', `${u.plural(ids.length, 'música', 'músicas')} · ${dur(ids)}`, actions('songs'))}
+        ${chips('musicas', [['artist', 'Artista'], ['title', 'Título'], ['album', 'Álbum'], ['added', 'Adicionadas'], ['plays', 'Mais tocadas'], ['duration', 'Duração']], sort)}
+        <div id="tracklist"></div></div>`,
+      mount(el) {
+        const l = UI.mountList(el.querySelector('#tracklist'), { ids, src: { type: 'songs', id: 'songs', name: 'Músicas' }, thumbs: true, album: true, label: 'Todas as músicas' });
+        UI.exportFn = () => ({ sel: '#tracklist', rows: l.exportRows() });
+      },
+    };
+  };
+  views.curtidas = () => {
+    const ids = UI.likedIds();
+    const meta = `<span>${u.plural(ids.length, 'música', 'músicas')}${ids.length ? ', ' + dur(ids) : ''}</span>`;
+    return {
+      title: 'Curtidas',
+      html: `<div class="view">${hero({ tint: 'var(--accent)', art: `<div class="liked-art">${icon('heartf')}</div>`, kind: 'Coleção', title: 'Curtidas', meta })}
+        ${ids.length ? actions('liked') + '<div id="tracklist"></div>' : `<div class="empty">${icon('heart')}<h2>As músicas que você curtir aparecem aqui</h2><p>Toque no coração ao lado de qualquer música, ou aperte L enquanto ela toca.</p></div>`}</div>`,
+      mount(el) {
+        const box = el.querySelector('#tracklist');
+        if (!box) return;
+        const l = UI.mountList(box, { ids, src: { type: 'liked', id: 'liked', name: 'Curtidas' }, thumbs: true, album: true, label: 'Músicas curtidas' });
+        UI.exportFn = () => ({ sel: '#tracklist', rows: l.exportRows() });
+      },
+    };
+  };
+
+  /* ---------- playlists ---------- */
+  views.playlists = () => {
+    const pls = [...L.playlists.values()].sort((a, b) => b.updated - a.updated);
+    const liked = UI.likedIds();
+    const likedCard = UI.card({ go: 'curtidas', title: 'Curtidas', sub: esc(u.plural(liked.length, 'música', 'músicas')), art: `<div class="liked-art">${icon('heartf')}</div>`, ctx: liked.length ? 'liked' : null });
+    const newCard = `<div class="card new-card"><div class="art">${icon('plus')}</div><button class="c-link c-t" data-act="new-playlist">Nova playlist</button><p class="c-s">Junte músicas do seu jeito</p></div>`;
+    return {
+      title: 'Playlists',
+      html: `<div class="view">${pageH('Playlists', u.plural(pls.length, 'playlist', 'playlists'))}<div class="grid">${likedCard}${pls.map(UI.playlistCard).join('')}${newCard}</div></div>`,
+    };
+  };
+  views.playlist = (r) => {
+    const p = L.playlists.get(r.id);
+    if (!p) return notFound();
+    const items = [];
+    let i = 0;
+    p.ids.forEach((id, pi) => L.tracks.has(id) && items.push({ id, i: i++, pi }));
+    const ids = items.map((it) => it.id);
+    const missing = p.ids.length - ids.length;
+    const meta = [`<span>${u.plural(ids.length, 'música', 'músicas')}${ids.length ? ', ' + dur(ids) : ''}</span>`, missing ? `<span class="muted">${u.plural(missing, 'indisponível', 'indisponíveis')}</span>` : ''].join('');
+    return {
+      title: p.name,
+      html: `<div class="view">${hero({ tint: UI.tintOf(L.playlistCovers(p)[0], p.name), art: UI.mosaic(L.playlistCovers(p), u.hueOf(p.name)), kind: 'Playlist', title: p.name, meta })}
+        ${ids.length ? actions('playlist:' + p.id) + '<div id="tracklist"></div><p class="muted" style="font-size:14px">Arraste para reordenar, ou use Alt + ↑ ↓ na música selecionada.</p>' : `<div class="actions"><button class="ib" data-act="ctx-menu" data-ctx="playlist:${esc(p.id)}" aria-label="Mais opções">${icon('more')}</button></div><div class="empty">${icon('list')}<h2>Esta playlist está vazia</h2><p>Use o menu ⋯ de uma música ou de um álbum e escolha “Adicionar à playlist”.</p><button class="btn" data-go="musicas">Ver todas as músicas</button></div>`}</div>`,
+      mount(el) {
+        const box = el.querySelector('#tracklist');
+        if (!box) return;
+        const l = UI.mountList(box, { ids, items, src: { type: 'playlist', id: p.id, name: p.name }, thumbs: true, album: true, playlist: p.id, label: `Músicas de ${p.name}` });
+        UI.exportFn = () => ({ sel: '#tracklist', rows: l.exportRows() });
+      },
+    };
+  };
+
+  /* ---------- gênero, década e mix ---------- */
+  function groupView(kind, g, ctx, label) {
+    const ids = L.sorted(g.tracks, 'artist');
+    const albums = [...new Set(ids.map((id) => L.albumOf.get(id)))].map((id) => L.albums.get(id)).filter((a) => a && !a.loose);
+    const hue = u.hueOf(g.name + kind);
+    return {
+      title: g.name,
+      html: `<div class="view">${hero({ cls: 'genre-h', hue, tint: `hsl(${hue} 50% 45%)`, art: `<div class="mix-art" style="--h:${hue}">${icon('note')}</div>`, kind: label, title: g.name, meta: `<span>${u.plural(ids.length, 'música', 'músicas')}, ${dur(ids)}</span>${albums.length ? `<span>${u.plural(albums.length, 'álbum', 'álbuns')}</span>` : ''}` })}
+        ${actions(ctx)}
+        ${albums.length > 1 ? UI.shelf('Álbuns', albums.slice(0, 20).map(UI.albumCard)) : ''}
+        <div id="tracklist"></div></div>`,
+      mount(el) {
+        const l = UI.mountList(el.querySelector('#tracklist'), { ids, src: { type: kind === 'genero' ? 'genre' : 'decade', id: g.id, name: g.name }, thumbs: true, album: true, label: `Músicas de ${g.name}` });
+        UI.exportFn = () => ({ sel: '#tracklist', rows: l.exportRows() });
+      },
+    };
+  }
+  views.genero = (r) => {
+    const g = L.genres.get(r.id);
+    return g ? groupView('genero', g, 'genre:' + g.id, 'Gênero') : notFound();
+  };
+  views.decada = (r) => {
+    const d = L.decades.get(+r.id);
+    return d ? groupView('decada', d, 'decade:' + d.id, 'Década') : notFound();
+  };
+  views.mix = () => {
+    const ids = L.dailyMix();
+    return {
+      title: 'Mix do dia',
+      html: `<div class="view">${hero({ tint: 'var(--accent)', art: `<div class="mix-art">${icon('disc')}</div>`, kind: 'Feito para hoje', title: 'Mix do dia', meta: `<span>${u.plural(ids.length, 'música', 'músicas')}, ${dur(ids)}</span><span class="muted">muda todo dia</span>` })}
+        ${ids.length ? actions('mix') + '<div id="tracklist"></div>' : emptyBlock('disc', 'Ainda não há músicas suficientes', 'O mix aparece quando a biblioteca tem pelo menos algumas músicas.')}</div>`,
+      mount(el) {
+        const box = el.querySelector('#tracklist');
+        if (!box) return;
+        const l = UI.mountList(box, { ids, src: { type: 'mix', id: 'mix', name: 'Mix do dia' }, thumbs: true, album: true, label: 'Mix do dia' });
+        UI.exportFn = () => ({ sel: '#tracklist', rows: l.exportRows() });
+      },
+    };
+  };
+
+  /* ---------- retrospectiva ---------- */
+  // As contas ficam em retro.js (V.retro); aqui só o desenho. Os gráficos seguem docs/DESIGN.md:
+  // colunas de no máximo 24 px, pico em --coral, o resto em --viz-soft, só o pico com número,
+  // dica no mouse, no toque e no teclado, e uma tabela equivalente em cada gráfico.
+  const R = V.retro;
+  let retroSel = null; // período escolhido nesta sessão: '2026', '30d' ou 'all'
+  let retroShown = null; // { id, ids }: a seleção "mais ouvidas" que está desenhada na tela
+  const vizOn = new Set(); // gráficos que a pessoa preferiu ver como tabela
+  const MONTH_L = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  const WEEK = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const WEEK_S = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const WEEK_PL = ['aos domingos', 'às segundas-feiras', 'às terças-feiras', 'às quartas-feiras', 'às quintas-feiras', 'às sextas-feiras', 'aos sábados'];
+  const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const compact = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 });
+  const bigNum = (n) => (n >= 10000 ? compact.format(n) : u.num(n));
+  // Os dias vêm de R.dayNum (dias desde 1970 no calendário local): lidos em UTC, voltam à data certa.
+  const dayDate = (d) => new Date(d * 864e5);
+  const dayOf = (D) => (D.getUTCDate() === 1 ? '1º' : String(D.getUTCDate()));
+  const dayText = (d, year) => {
+    const D = dayDate(d);
+    return `${dayOf(D)} de ${MONTH_L[D.getUTCMonth()]}${year ? ' de ' + D.getUTCFullYear() : ''}`;
+  };
+  function rangeText(a, b, year) {
+    const A = dayDate(a);
+    const B = dayDate(b);
+    const sameY = A.getUTCFullYear() === B.getUTCFullYear();
+    if (sameY && A.getUTCMonth() === B.getUTCMonth()) return `de ${dayOf(A)} a ${dayText(b, year)}`;
+    return `de ${dayText(a, year || !sameY)} a ${dayText(b, year || !sameY)}`;
+  }
+  const hourPhrase = (h) => (h === 0 ? 'por volta da meia-noite' : h === 12 ? 'por volta do meio-dia' : h === 1 ? 'por volta da 1h' : `por volta das ${h}h`);
+  // "37 h", "2 h 15 min" ou "45 min", com a leitura por extenso para leitores de tela.
+  function bigTime(secs) {
+    const mins = Math.max(1, Math.round(secs / 60));
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    const sm = (x) => `<small>${x}</small>`;
+    let vis;
+    let said;
+    if (h >= 10) {
+      const H = Math.round(secs / 3600);
+      vis = `${bigNum(H)}${sm(' h')}`;
+      said = u.plural(H, 'hora', 'horas');
+    } else if (h) {
+      vis = `${h}${sm(' h')}${m ? ` ${m}${sm(' min')}` : ''}`;
+      said = u.plural(h, 'hora', 'horas') + (m ? ' e ' + u.plural(m, 'minuto', 'minutos') : '');
+    } else {
+      vis = `${m}${sm(' min')}`;
+      said = u.plural(m, 'minuto', 'minutos');
+    }
+    return `<span aria-hidden="true">${vis}</span><span class="sr">${said}</span>`;
+  }
+  // Topo do eixo: o dobro do menor passo "redondo" (1; 1,5; 2; 2,5; 3; 4; 5; 6; 7,5; 8 × 10ⁿ, sempre inteiro)
+  // que cobre metade do máximo. As marcas ficam em 0, no passo e no topo (ex.: 0, 15, 30 para um pico de 25).
+  function niceTop(max) {
+    const half = Math.max(1, max / 2);
+    const p = Math.pow(10, Math.floor(Math.log10(half)));
+    for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10]) if (m * p >= half && Number.isInteger(m * p)) return m * p * 2;
+    return 20 * p;
+  }
+
+  // Gráfico de colunas. o: { k, title, cap, vals[], labels[] (eixo; '' não mostra), names[] (nome completo),
+  // subs[] (segunda linha da dica), head[] (cabeçalho da tabela), extra[] (colunas a mais), h3 (mostra o título) }
+  function columns(o) {
+    const n = o.vals.length;
+    const max = Math.max(...o.vals);
+    const top = niceTop(max);
+    const pk = o.vals.indexOf(max);
+    const asTable = vizOn.has(o.k);
+    const pct = (v) => ((v / top) * 100).toFixed(2) + '%';
+    const unit = (v) => u.plural(v, 'música', 'músicas');
+    const cols = o.vals
+      .map(
+        (v, i) =>
+          `<div class="viz-col${i === pk ? ' pk' : ''}" role="img" tabindex="${i === pk ? 0 : -1}" aria-label="${esc(`${o.names[i]}: ${unit(v)}`)}" data-tip="${esc(unit(v))}" data-sub="${esc(o.subs[i])}"><i style="height:${v ? `max(2px, ${pct(v)})` : '0'}"></i>${i === pk ? `<b class="viz-val" style="bottom:calc(${pct(v)} + 6px)">${u.num(v)}</b>` : ''}</div>`
+      )
+      .join('');
+    const ticks = [0, top / 2, top].map((t, j) => `<span${j ? '' : ' class="base"'} style="bottom:${(t / top) * 100}%"><em>${u.num(t)}</em></span>`).join('');
+    const rows = o.vals.map((v, i) => `<tr><th scope="row">${esc(o.names[i])}</th><td>${u.num(v)}</td>${(o.extra ? o.extra[i] : []).map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('');
+    const label = asTable ? 'Ver como gráfico' : 'Ver como tabela';
+    return `<figure class="viz" data-k="${esc(o.k)}">
+      <figcaption class="viz-h"><div>${o.h3 ? `<h3>${esc(o.title)}</h3>` : ''}<p class="viz-cap">${esc(o.cap)}</p></div><button class="ib sm" data-act="viz-table" aria-pressed="${asTable}" aria-label="${label}" title="${label}">${icon(asTable ? 'stats' : 'list')}</button></figcaption>
+      <div class="viz-plot"${asTable ? ' hidden' : ''}><div class="viz-area"><div class="viz-gl" aria-hidden="true">${ticks}</div><div class="viz-cols" role="group" aria-label="${esc(o.title)}" style="--n:${n}">${cols}</div><div class="viz-tip" hidden></div></div><div class="viz-x" aria-hidden="true" style="--n:${n}">${o.labels.map((l) => `<span>${esc(l)}</span>`).join('')}</div></div>
+      <div class="viz-tw" role="region" tabindex="0" aria-label="${esc('Tabela: ' + o.title)}"${asTable ? '' : ' hidden'}><table class="viz-table"><thead><tr>${o.head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    </figure>`;
+  }
+  // Dica de cada coluna: mouse (some ao sair), toque (fica até o próximo toque) e teclado (setas, Home, End).
+  function mountViz(root) {
+    for (const area of root.querySelectorAll('.viz-area')) {
+      const tip = area.querySelector('.viz-tip');
+      const box = area.querySelector('.viz-cols');
+      const cols = [...box.children];
+      let hot = null;
+      const show = (c) => {
+        if (hot) hot.classList.remove('hot');
+        hot = c;
+        c.classList.add('hot');
+        const b = document.createElement('b');
+        b.textContent = c.dataset.tip;
+        const s = document.createElement('span');
+        s.textContent = c.dataset.sub;
+        tip.replaceChildren(b, s);
+        tip.hidden = false;
+        const w = tip.offsetWidth;
+        const x = c.offsetLeft + c.offsetWidth / 2 - w / 2;
+        tip.style.left = Math.round(Math.max(-30, Math.min(area.clientWidth - w + 4, x))) + 'px';
+        tip.style.bottom = c.firstElementChild.offsetHeight + 12 + 'px';
+      };
+      const hide = () => {
+        if (hot) hot.classList.remove('hot');
+        hot = null;
+        tip.hidden = true;
+      };
+      box.addEventListener('pointerover', (e) => {
+        const c = e.target.closest('.viz-col');
+        if (c && c !== hot) show(c);
+      });
+      box.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && hide());
+      box.addEventListener('pointerdown', (e) => {
+        const c = e.pointerType !== 'mouse' && e.target.closest('.viz-col');
+        if (!c) return;
+        show(c);
+        setTimeout(() => document.addEventListener('pointerdown', (ev) => !box.contains(ev.target) && hide(), { capture: true, once: true }));
+      });
+      box.addEventListener('focusin', (e) => {
+        const c = e.target.closest('.viz-col');
+        if (c) show(c);
+      });
+      box.addEventListener('focusout', (e) => !box.contains(e.relatedTarget) && hide());
+      box.addEventListener('keydown', (e) => {
+        const i = cols.indexOf(document.activeElement);
+        let j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: cols.length - 1 }[e.key];
+        if (i < 0 || j == null) return;
+        e.preventDefault(); // o atalho global de ← → (avançar a música) respeita isto
+        j = Math.max(0, Math.min(cols.length - 1, j));
+        cols[i].tabIndex = -1;
+        cols[j].tabIndex = 0;
+        cols[j].focus();
+      });
+    }
+  }
+  UI.vizTable = (btn) => {
+    const f = btn.closest('.viz');
+    const on = btn.getAttribute('aria-pressed') !== 'true';
+    if (on) vizOn.add(f.dataset.k);
+    else vizOn.delete(f.dataset.k);
+    const label = on ? 'Ver como gráfico' : 'Ver como tabela';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    btn.innerHTML = icon(on ? 'stats' : 'list');
+    f.querySelector('.viz-plot').hidden = on;
+    f.querySelector('.viz-tw').hidden = !on;
+  };
+
+  function retroEmpty() {
+    const st = L.stats();
+    const btn = !st.tracks
+      ? `<button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button>`
+      : st.tracks >= 12
+        ? `<button class="btn primary" data-act="play" data-ctx="mix">${icon('play')}Tocar o Mix do dia</button>`
+        : `<button class="btn primary" data-act="shuffle-all">${icon('shuffle')}Tocar tudo no aleatório</button>`;
+    return `<div class="empty">${icon('stats')}<h2>Sua retrospectiva começa agora</h2><p>Cada música que você ouvir entra aqui: as mais ouvidas, os artistas favoritos, os horários e as sequências de dias. As contas são feitas no seu navegador.</p>${btn}</div>`;
+  }
+  function retroHTML(s) {
+    const ctx = 'retro:' + s.id;
+    const many = s.kind === 'all'; // vários anos: as datas levam o ano
+    const playable = s.top.some((x) => x.id);
+    const kicker = s.kind === 'days' ? 'Nos últimos 30 dias você ouviu' : many ? `Desde ${new Date(R.log[0].at).getFullYear()} você ouviu` : `Em ${s.year} você ouviu`;
+    const days = s.secs / 86400;
+    const line = s.secs >= 3600 ? `${u.num(Math.round(s.secs / 60))} minutos de música${days >= 1 ? `, o equivalente a ${days < 2 ? 'um dia inteiro' : `${Math.floor(days)} dias`} sem parar` : ''}.` : '';
+    const hero = `<section class="r-hero" aria-label="Resumo"><p class="r-kicker">${esc(kicker)}</p><p class="r-big">${bigTime(s.secs)}</p>${line ? `<p class="r-line">${esc(line)}</p>` : ''}${
+      playable ? `<div class="row"><button class="btn primary" data-act="play" data-ctx="${esc(ctx)}">${icon('play')}Tocar as mais ouvidas</button><button class="btn" data-act="retro-save">${icon('plus')}Salvar como playlist</button></div>` : ''
+    }</section>`;
+    const stats = `<div class="r-stats">${[
+      [s.plays, 'música tocada', 'músicas tocadas'],
+      [s.songs, 'música diferente', 'músicas diferentes'],
+      [s.artists, 'artista', 'artistas'],
+      [s.days, 'dia com música', 'dias com música'],
+    ]
+      .map(([n, one, many2]) => `<div class="stat"><b>${bigNum(n)}</b><span>${n === 1 ? one : many2}</span></div>`)
+      .join('')}</div>`;
+
+    // Mais ouvidas: cada linha toca a seleção a partir dela (data-i conta só as que ainda estão na biblioteca).
+    let k = 0;
+    const songs = s.top
+      .slice(0, 10)
+      .map((x, i) => {
+        const times = u.plural(x.plays, 'vez', 'vezes');
+        const inner = (n, sub) => `<span class="n">${n}</span><span class="art">${UI.cover(x.cover, { hue: u.hueOf(x.title) })}</span><span class="tt"><span class="tn">${esc(x.title)}</span><span class="ta">${esc(sub)}</span></span><span class="pl">${times}</span>`;
+        if (!x.id) return `<div class="r-song off">${inner(`<span class="num">${i + 1}</span>`, `${x.artist} · fora da biblioteca`)}</div>`;
+        return `<button class="r-song" data-act="play" data-ctx="${esc(ctx)}" data-i="${k++}" aria-label="${esc(`${i + 1}º: ${x.title}, de ${x.artist}, ${times}. Tocar`)}">${inner(`<span class="num">${i + 1}</span>${icon('play')}`, x.artist)}</button>`;
+      })
+      .join('');
+
+    const ars = s.topArtists.slice(0, 5);
+    const arsHTML = ars
+      .map((a) => {
+        const inner = `<span class="nm">${esc(a.name)}</span><span class="r-bar" aria-hidden="true"><i style="--w:${(a.plays / ars[0].plays).toFixed(3)}"></i><em>${u.num(a.plays)}</em></span><span class="sr">${esc(u.plural(a.plays, 'música tocada', 'músicas tocadas'))}</span>`;
+        return a.id ? `<button class="r-ar" data-go="artista" data-id="${esc(a.id)}">${inner}</button>` : `<div class="r-ar">${inner}</div>`;
+      })
+      .join('');
+
+    const facts = [];
+    if (s.streak) facts.push(['calendar', `${u.num(s.streak.len)} dias seguidos`, `Sua maior sequência com música, ${rangeText(s.streak.from, s.streak.to, many)}.`]);
+    if (s.repeat) facts.push(['repeat', `${u.num(s.repeat.n)} vezes no mesmo dia`, `“${s.repeat.title}”, de ${s.repeat.artist}, em ${dayText(s.repeat.day, many)}.`]);
+    if (s.discovery) {
+      const when = s.kind === 'days' ? dayText(R.dayNum(s.discovery.first)) : MONTH_L[new Date(s.discovery.first).getMonth()];
+      facts.push(['spark', `Descoberta: ${s.discovery.name}`, `Primeira vez em ${when}, com ${u.plural(s.discovery.plays, 'música tocada', 'músicas tocadas')} ${s.kind === 'days' ? 'nestes 30 dias' : 'em ' + s.year}.`]);
+    }
+    if (s.peakDay) facts.push(['stats', `${u.num(s.peakDay.plays)} músicas num dia só`, `${capFirst(WEEK[dayDate(s.peakDay.day).getUTCDay()])}, ${dayText(s.peakDay.day, many)}: o dia em que você mais ouviu.`]);
+    if (s.genre) facts.push(['note', `Seu gênero: ${s.genre.name}`, `${Math.round(s.genre.share * 100)}% das músicas tocadas, entre as que informam o gênero.`]);
+    const factsHTML = facts
+      .slice(0, 4)
+      .map(([ic, t, d]) => `<div class="r-fact">${icon(ic)}<div><b>${esc(t)}</b><p>${esc(d)}</p></div></div>`)
+      .join('');
+
+    const albums = s.topAlbums.filter((a) => a.id && L.albums.has(a.id));
+    const albumsHTML =
+      albums.length >= 2
+        ? UI.shelf(
+            'Álbuns favoritos',
+            albums.map((a) => UI.card({ go: 'album', id: a.id, title: a.title, sub: `${esc(a.artist)}<br>${esc(u.plural(a.plays, 'música tocada', 'músicas tocadas'))}`, art: UI.cover(a.cover, { hue: u.hueOf(a.title) }), ctx: 'album:' + a.id, menu: 'album:' + a.id }))
+          )
+        : '';
+
+    let when = '';
+    if (s.plays >= 5) {
+      const hp = s.hours.indexOf(Math.max(...s.hours));
+      const order = [1, 2, 3, 4, 5, 6, 0]; // a semana começa na segunda
+      const wv = order.map((d) => s.weekdays[d]);
+      const wp = order[wv.indexOf(Math.max(...wv))];
+      when = `<section><div class="sec-h"><h2>Quando você ouve</h2></div><div class="r-when">${columns({
+        k: 'hours',
+        h3: true,
+        title: 'Por hora do dia',
+        cap: `Você ouve mais ${hourPhrase(hp)}`,
+        vals: s.hours,
+        labels: s.hours.map((_, h) => (h % 6 ? '' : h + 'h')),
+        names: s.hours.map((_, h) => `${h}h`),
+        subs: s.hours.map((_, h) => `das ${h}h às ${(h + 1) % 24}h`),
+        head: ['Hora', 'Músicas'],
+      })}${columns({
+        k: 'week',
+        h3: true,
+        title: 'Por dia da semana',
+        cap: `Você ouve mais ${WEEK_PL[wp]}`,
+        vals: wv,
+        labels: order.map((d) => WEEK_S[d]),
+        names: order.map((d) => capFirst(WEEK[d])),
+        subs: order.map((d) => capFirst(WEEK[d])),
+        head: ['Dia', 'Músicas'],
+      })}</div></section>`;
+    }
+
+    let timeline = '';
+    if (s.timeline.filter((x) => x.plays).length > 1) {
+      const tl = s.timeline;
+      const n = tl.length;
+      const isY = s.kind === 'year';
+      const isD = s.kind === 'days';
+      const vals = tl.map((x) => x.plays);
+      const tp = vals.indexOf(Math.max(...vals));
+      const d0 = R.dayNum(s.from);
+      const names = tl.map((x, i) => (isY ? capFirst(MONTH_L[i]) : isD ? dayText(d0 + i) : x.label));
+      const step = isD ? 7 : n > 12 ? Math.ceil(n / 8) : 1; // nos 30 dias, um rótulo por semana terminando hoje
+      const title = isY ? 'Ao longo do ano' : isD ? 'Dia a dia' : 'Ano a ano';
+      timeline = `<section><div class="sec-h"><h2>${title}</h2></div>${columns({
+        k: 'timeline',
+        title,
+        cap: isY ? `O mês com mais música foi ${MONTH_L[tp]}` : isD ? `O dia com mais música foi ${names[tp]}` : `O ano com mais música foi ${tl[tp].label}`,
+        vals,
+        labels: tl.map((x, i) => ((n - 1 - i) % step ? '' : x.label)),
+        names,
+        subs: tl.map((x, i) => (x.plays ? `${names[i]} · ${u.fmtLong(x.secs)}` : names[i])),
+        head: [isY ? 'Mês' : isD ? 'Dia' : 'Ano', 'Músicas', 'Tempo'],
+        extra: tl.map((x) => [x.plays ? u.fmtLong(x.secs) : '—']),
+      })}</section>`;
+    }
+
+    return `${hero}${stats}
+      <div class="r-two">
+        <section><div class="sec-h"><h2>Mais ouvidas</h2></div><div class="r-top">${songs}</div></section>
+        <div class="r-col">
+          ${ars.length ? `<section><div class="sec-h"><h2>Artistas favoritos</h2></div><p class="r-sub">Músicas tocadas de cada um</p><div class="r-ars">${arsHTML}</div></section>` : ''}
+          ${facts.length ? `<section><div class="sec-h"><h2>Destaques</h2></div><div class="r-facts">${factsHTML}</div></section>` : ''}
+        </div>
+      </div>
+      ${albumsHTML}${when}${timeline}
+      <p class="r-foot">Uma música conta como ouvida depois de 30 segundos tocando, ou da metade, se ela tiver menos de um minuto. Para apagar este histórico, vá em <button class="link" data-go="ajustes">Ajustes</button>.</p>`;
+  }
+  function paintPeriod(box) {
+    const main = box.querySelector('#retro-main');
+    const s = R.summarize(R.log, retroSel);
+    retroShown = { id: s.id, ids: s.top.map((x) => x.id).filter(Boolean) };
+    main.innerHTML = s.plays
+      ? retroHTML(s)
+      : `<div class="empty">${icon('calendar')}<h2>${s.kind === 'days' ? 'Nenhuma música nos últimos 30 dias' : `Nenhuma música em ${esc(s.id)}`}</h2><p>Escolha outro período acima.</p></div>`;
+    mountViz(main);
+    UI.exportFn = s.top.length ? () => ({ sel: '#retro-main', rows: s.top.map((x, i) => ({ Posição: i + 1, Música: x.title, Artista: x.artist, Vezes: x.plays, Tempo: u.fmtLong(x.secs) })) }) : null;
+  }
+  function paintRetro(box) {
+    const log = R.log || [];
+    const ps = R.periods(log);
+    if (!retroSel || !ps.some((p) => p.id === retroSel)) retroSel = R.defaultPeriod(log);
+    if (!log.length) {
+      box.innerHTML = retroEmpty();
+      return;
+    }
+    box.innerHTML = `<div class="chips" role="group" aria-label="Período">${ps
+      .map((p) => `<button class="chip" data-act="retro-period" data-id="${esc(p.id)}" aria-pressed="${p.id === retroSel}">${esc(p.label)}</button>`)
+      .join('')}</div><div class="r-main" id="retro-main"></div><p class="sr" id="retro-live" aria-live="polite"></p>`;
+    paintPeriod(box);
+  }
+  views.retrospectiva = (r) => {
+    if (r.id) retroSel = String(r.id); // o atalho da tela inicial abre num ano
+    return {
+      title: 'Retrospectiva',
+      html: `<div class="view">${pageH('Retrospectiva', 'Calculada aqui no seu navegador. Nada sai do seu computador.')}<div class="r-body" id="retro-body"><p class="muted r-wait" hidden>Calculando…</p></div></div>`,
+      mount(el) {
+        const box = el.querySelector('#retro-body');
+        // Diário já lido: desenha na hora, para a rolagem voltar ao lugar certo ao redesenhar.
+        if (R.log) return paintRetro(box);
+        const wait = setTimeout(() => (box.firstElementChild.hidden = false), 300);
+        R.load()
+          .catch(() => null)
+          .then(() => {
+            clearTimeout(wait);
+            if (box.isConnected) paintRetro(box);
+          });
+      },
+    };
+  };
+  UI.retroPeriod = (id) => {
+    const box = $('#retro-body');
+    if (!box || !R.log) return;
+    retroSel = id;
+    if (UI.route && UI.route.v === 'retrospectiva') UI.route.id = id;
+    for (const c of box.querySelectorAll('[data-act="retro-period"]')) c.setAttribute('aria-pressed', String(c.dataset.id === id));
+    paintPeriod(box);
+    const live = box.querySelector('#retro-live');
+    if (live) live.textContent = id === '30d' ? 'Mostrando os últimos 30 dias' : id === 'all' ? 'Mostrando todo o histórico' : `Mostrando ${id}`;
+  };
+  // Ids da seleção "mais ouvidas" de um período, para UI.resolve('retro:<período>'). Se a tela
+  // mostra esse período, valem os ids desenhados: cada linha toca a música que aparece nela,
+  // mesmo que o ranking tenha mudado depois (músicas que tocaram enquanto a tela estava aberta).
+  UI.retroIds = (id) => {
+    if (retroShown && retroShown.id === id) return retroShown.ids.slice();
+    return R.log ? R.summarize(R.log, id).top.map((x) => x.id).filter(Boolean) : null;
+  };
+  UI.retroSave = () => {
+    const r = UI.resolve('retro:' + retroSel);
+    if (!r || !r.ids.length) return UI.toast('Nada para salvar aqui.');
+    const p = L.createPlaylist(r.src.name, r.ids);
+    UI.toast(`Playlist “${p.name}” criada com ${u.plural(p.ids.length, 'música', 'músicas')}`, { action: 'Abrir', run: () => UI.go({ v: 'playlist', id: p.id }) });
+  };
+  // Ano do atalho da tela inicial (o mesmo que a Retrospectiva abre): em janeiro, o ano que acabou.
+  function retroYear() {
+    if (R.log && R.log.length) return R.defaultPeriod(R.log);
+    const now = new Date();
+    const y = now.getFullYear();
+    if (now.getMonth() === 0 && L.history.some((h) => new Date(h.at).getFullYear() === y - 1)) return String(y - 1);
+    const last = L.history.length ? new Date(L.history[0].at).getFullYear() : y;
+    return String(last < y ? last : y);
+  }
+
+  /* ---------- ajustes ---------- */
+  const KEYS = [
+    ['Espaço', 'Tocar ou pausar'],
+    ['← →', 'Voltar ou avançar 5 segundos'],
+    ['Shift + ← →', 'Música anterior ou próxima'],
+    ['Shift + ↑ ↓', 'Volume'],
+    ['M', 'Silenciar'],
+    ['S', 'Aleatório'],
+    ['R', 'Repetir: tudo, uma, desligado'],
+    ['L', 'Curtir a música que está tocando'],
+    ['Q', 'Mostrar ou esconder a fila'],
+    ['F', 'Tocando agora em tela cheia'],
+    ['/ ou Ctrl + K', 'Buscar'],
+    ['Alt + ← →', 'Voltar ou avançar entre telas'],
+    ['↑ ↓ e Enter', 'Escolher e tocar numa lista'],
+    ['Shift + F10', 'Menu da música selecionada'],
+    ['Esc', 'Fechar menus, painéis e a tela cheia'],
+    ['?', 'Ver os atalhos'],
+  ];
+  UI.KEYS = KEYS;
+  const keysHTML = () => `<div class="keys">${KEYS.map(([k, d]) => `<span>${k.split(' ou ').map((x) => x.split(' + ').map((y) => `<kbd>${esc(y)}</kbd>`).join(' + ')).join(' ou ')}</span><span>${esc(d)}</span>`).join('')}</div>`;
+  UI.keysHTML = keysHTML;
+  const sw = (act, on, label) => `<button class="sw" role="switch" data-act="${act}" aria-checked="${!!on}" aria-label="${esc(label)}"></button>`;
+  const CREDITS = [
+    ['Navidrome', 'https://github.com/navidrome/navidrome'],
+    ['Koel', 'https://github.com/koel/koel'],
+    ['Swing Music', 'https://github.com/swingmx/swingmusic'],
+    ['Feishin', 'https://github.com/jeffvli/feishin'],
+    ['Museeks', 'https://github.com/martpie/museeks'],
+    ['Dopamine', 'https://github.com/digimezzo/dopamine'],
+    ['Auxio', 'https://github.com/OxygenCobalt/Auxio'],
+    ['Diffuse', 'https://github.com/icidasset/diffuse'],
+  ];
+  views.ajustes = () => {
+    const st = L.stats();
+    const demo = [...L.tracks.values()].some((t) => t.src === 'demo');
+    const roots = [...L.roots.values()];
+    const linkText = L.canLink()
+      ? 'Neste navegador, “Adicionar pasta” vincula a pasta: os arquivos continuam onde estão e o Vitrola só lê. A cada sessão o navegador pede para confirmar o acesso.'
+      : 'Aqui as músicas são copiadas para o armazenamento do navegador, então continuam disponíveis mesmo sem a pasta. Abrindo o Vitrola como arquivo local no Chrome ou no Edge, dá para vincular a pasta sem copiar nada.';
+    return {
+      title: 'Ajustes',
+      html: `<div class="view set">${pageH('Ajustes', '')}
+      <section><h2>Sua biblioteca</h2>
+        <div class="stats">
+          <div class="stat"><b>${u.num(st.tracks)}</b><span>músicas</span></div>
+          <div class="stat"><b>${u.num(st.albums)}</b><span>álbuns</span></div>
+          <div class="stat"><b>${u.num(st.artists)}</b><span>artistas</span></div>
+          <div class="stat"><b>${esc(u.fmtLong(st.duration))}</b><span>de música</span></div>
+        </div>
+        <div id="storage"><p class="muted">Calculando o espaço usado…</p></div>
+        <p class="muted" style="margin:10px 0 14px">${esc(linkText)}</p>
+        <div class="row"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
+      </section>
+      ${roots.length ? `<section><h2>Pastas vinculadas</h2><div class="roots">${roots.map((r) => `<div class="root">${icon('folder')}<div><b>${esc(r.name)}</b><p class="muted" data-perm="${esc(r.id)}">${u.plural([...L.tracks.values()].filter((t) => t.rootId === r.id).length, 'música', 'músicas')}</p></div><button class="btn sm" data-act="rescan" data-id="${esc(r.id)}">${icon('refresh')}Ler de novo</button><button class="btn sm ghost danger" data-act="unlink" data-id="${esc(r.id)}">Desvincular</button></div>`).join('')}</div></section>` : ''}
+      <section><h2>Reprodução</h2>
+        <div class="set-row"><div><b>Normalizar volume</b><p class="d">Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.</p></div>${sw('toggle-rg', P.rg, 'Normalizar volume')}</div>
+        <div class="set-row"><div><b>Cor da capa no destaque</b><p class="d">Botões e barra de progresso ganham a cor do álbum que está tocando.</p></div>${sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque')}</div>
+      </section>
+      <section id="desk-set" hidden><h2>Aplicativo</h2><div id="desk-body"></div><div id="pwa-body"></div></section>
+      <section><h2>Backup</h2>
+        <p class="muted" style="margin-bottom:14px">Guarda curtidas, playlists, contagens de plays e o histórico de escuta (a sua retrospectiva) num arquivo JSON. O áudio não vai junto: ao restaurar, as músicas são reconhecidas pelo caminho do arquivo.</p>
+        <div class="row"><button class="btn" data-act="export" id="export-btn">${icon('download')}Exportar backup</button><button class="btn" data-act="import-backup">${icon('upload')}Restaurar backup</button></div>
+      </section>
+      <section class="keys-sec"><h2>Atalhos de teclado</h2>${keysHTML()}</section>
+      <section><h2>Exemplos</h2>
+        <div class="set-row"><div><b>${demo ? 'Músicas de exemplo ativas' : 'Músicas de exemplo'}</b><p class="d">Seis álbuns fictícios com músicas compostas pelo próprio navegador, para testar o app.</p></div>${demo ? `<button class="btn" data-act="remove-demo">Remover exemplos</button>` : `<button class="btn" data-act="restore-demo">Mostrar exemplos</button>`}</div>
+      </section>
+      <section><h2>Histórico de escuta</h2>
+        <div class="set-row"><div><b>Apagar histórico de escuta</b><p class="d">A retrospectiva, as contagens de plays e as tocadas recentemente ficam só neste navegador. Ao apagar, suas músicas, curtidas e playlists continuam.</p></div><button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button></div>
+      </section>
+      <section><h2>Começar do zero</h2>
+        <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador. Os arquivos do seu computador não são tocados.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
+      </section>
+      <section class="credits"><h2>Sobre</h2>
+        <p class="muted">Vitrola 1.2. Toca a sua coleção direto do navegador, sem servidor, sem conta e sem enviar nada para a internet. Feito com HTML, CSS e JavaScript puros.</p>
+        <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
+      </section></div>`,
+      async mount(el) {
+        const est = await V.store.estimate();
+        const persisted = await V.store.persisted();
+        const box = el.querySelector('#storage');
+        if (!box || !box.isConnected) return;
+        if (!V.store.persistent) box.innerHTML = `<div class="note">${icon('info')}<p><strong>Este navegador não deixa guardar dados aqui</strong>A biblioteca funciona, mas dura só até fechar a página.</p></div>`;
+        else if (est && est.quota) {
+          const frac = (est.usage || 0) / est.quota;
+          box.innerHTML = `<p><b>${esc(u.fmtBytes(est.usage || 0))}</b> <span class="muted">usados de ${esc(u.fmtBytes(est.quota))} disponíveis para o Vitrola neste navegador${st.bytes ? `, ${esc(u.fmtBytes(st.bytes))} em músicas copiadas` : ''}.</span></p><div class="meter" role="img" aria-label="${Math.round(frac * 100)}% usado"><i style="width:${Math.max(0.5, frac * 100).toFixed(1)}%"></i></div><p class="muted" style="font-size:14px">${persisted ? 'Armazenamento protegido: o navegador não apaga estes dados para liberar espaço.' : 'O navegador pode apagar estes dados se o disco ficar muito cheio. Faça um backup de vez em quando.'}</p>`;
+        } else box.innerHTML = '';
+        for (const p of el.querySelectorAll('[data-perm]')) {
+          const state = await L.rootPermission(p.dataset.perm, false);
+          if (state !== 'granted' && p.isConnected) p.insertAdjacentHTML('beforeend', ' · <button class="link" data-act="grant">permitir acesso</button>');
+        }
+        V.emit('settings-mounted', el);
+      },
+    };
+  };
+
+  V.views = views;
+})();

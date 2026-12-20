@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="vinyl" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#202024"/><stop offset="0.6" stop-color="#151518"/><stop offset="1" stop-color="#0c0c0e"/>
+    </radialGradient>
+    <radialGradient id="sheen" cx="50%" cy="50%" r="50%">
+      <stop offset="0.35" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.75" stop-color="#ffffff" stop-opacity="0.32"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
+    </radialGradient>
+    <linearGradient id="coral" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6656a"/><stop offset="1" stop-color="#d83c42"/>
+    </linearGradient>
+    <linearGradient id="dark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#232327"/><stop offset="1" stop-color="#0e0e10"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fbf6ef"/><stop offset="1" stop-color="#efe5d8"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="244" fill="url(#vinyl)"/>
+  <circle cx="256" cy="256" r="97.60" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.9"/>
+  <circle cx="256" cy="256" r="105.41" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="113.22" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="121.02" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.9"/>
+  <circle cx="256" cy="256" r="128.83" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="136.64" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="144.45" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.9"/>
+  <circle cx="256" cy="256" r="152.26" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="160.06" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="167.87" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.9"/>
+  <circle cx="256" cy="256" r="175.68" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="183.49" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="191.30" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.9"/>
+  <circle cx="256" cy="256" r="199.10" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="206.91" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="214.72" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.9"/>
+  <circle cx="256" cy="256" r="222.53" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <circle cx="256" cy="256" r="230.34" fill="none" stroke="#2c2c31" stroke-width="1.28" opacity="0.55"/>
+  <path d="M256,256 L134.00,44.69 A244,244 0 0,1 226.26,13.82 Z" fill="url(#sheen)" opacity="0.38"/>
+  <path d="M256,256 L378.00,467.31 A244,244 0 0,1 285.74,498.18 Z" fill="url(#sheen)" opacity="0.26"/>
+  <circle cx="256" cy="256" r="243.00" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="2.71"/>
+  <circle cx="256" cy="256" r="81.74" fill="#f2555a"/>
+  <circle cx="256" cy="256" r="70.76" fill="none" stroke="#c63a40" stroke-width="2.22" opacity="0.55"/>
+  <circle cx="256" cy="256" r="13.42" fill="#0b0b0c"/>
+</svg>
