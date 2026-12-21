@@ -68,13 +68,13 @@ function rng(seed) {
   };
 }
 
-const KEYS = ['Space', 'ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowRight', 'Shift+ArrowUp', 'Shift+ArrowDown', 'm', 's', 'r', 'l', 'q', 'f', '/', 'Escape', 'Escape', 'Alt+ArrowLeft', 'Alt+ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'Enter', 'Home', 'End', 'PageDown', 'PageUp', 'Tab', 'Tab', 'Shift+Tab', 'Shift+F10', 'Delete', 'Backspace', 'Alt+ArrowDown', 'Alt+ArrowUp', '?', 'Control+k'];
+const KEYS = ['Space', 'ArrowLeft', 'ArrowRight', 'Shift+ArrowLeft', 'Shift+ArrowRight', 'Shift+ArrowUp', 'Shift+ArrowDown', 'm', 's', 'r', 'l', 'q', 'f', '/', 'Escape', 'Escape', 'Alt+ArrowLeft', 'Alt+ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'Enter', 'Home', 'End', 'PageDown', 'PageUp', 'Tab', 'Tab', 'Shift+Tab', 'Shift+F10', 'Delete', 'Backspace', 'Alt+ArrowDown', 'Alt+ArrowUp', '?', 'Control+k', 'v', 'v'];
 const ROUTES = ['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'ajustes'];
 const WORDS = ['a', 'ana', 'café', 'cancao', 'zzz', '<b>x</b>', 'lua', ' ', 'Ó', 'Domingo'];
 
 // Escolhe, dentro da página, um elemento clicável visível e devolve o ponto central dele.
 function candidate(r) {
-  const sel = 'button, a[data-go], a[href^="#"], [data-act], .tr, .tile, .card, .chip, .r-song, [role="img"][tabindex], input[type=range], .range';
+  const sel = 'button, a[data-go], a[href^="#"], [data-act], .tr, .tile, .card, .chip, .r-song, [role="img"][tabindex], [role="slider"], input[type=range], .range';
   const els = [...document.querySelectorAll(sel)].filter((el) => {
     if (el.closest('[hidden], [inert]') || el.disabled) return false;
     const b = el.getBoundingClientRect();
@@ -103,6 +103,24 @@ function invariants() {
   if (document.querySelectorAll('#layer .menu').length > 1) out.push('dois menus abertos');
   if (/Algo deu errado/.test((document.querySelector('#view') || {}).textContent || '')) out.push('tela "Algo deu errado"');
   if (!Number.isFinite(P.audio.volume)) out.push('volume inválido');
+  // Fluxo (fluxo.js): na frente, com a Clássica inerte por baixo; escondido, a Clássica volta a responder.
+  const fx = document.querySelector('#fx');
+  const np = document.querySelector('#np');
+  const app = document.querySelector('#app');
+  if (fx && V.fluxo.on === fx.hidden) out.push('o Fluxo diz uma coisa e a tela mostra outra');
+  if (V.fluxo.on && !np.hidden) out.push('Fluxo e tela cheia abertos juntos');
+  if (app.inert !== (V.fluxo.on || !np.hidden)) out.push(app.inert ? 'a Clássica ficou inerte sem nada na frente' : 'a Clássica responde por baixo do Fluxo ou da tela cheia');
+  // Até 1199px a fila flutua sobre a tela; o Fluxo e a tela cheia têm de cobri-la. Como elementFromPoint
+  // pula o que está inerte, o teste tira o inert por um instante para ver a ordem de pintura.
+  const q = document.querySelector('#queue');
+  if ((V.fluxo.on || !np.hidden) && !q.hidden) {
+    const r = q.getBoundingClientRect();
+    const was = app.inert;
+    app.inert = false;
+    const top = r.width && r.height ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+    app.inert = was;
+    if (top && q.contains(top)) out.push('a fila aparece por cima do Fluxo ou da tela cheia');
+  }
   return out;
 }
 

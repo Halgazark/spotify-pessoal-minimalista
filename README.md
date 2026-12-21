@@ -4,8 +4,10 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 - **Sem instalação e sem build:** é HTML, CSS e JavaScript puros. Abra o `index.html` e pronto.
 - **App de celular e de computador:** publicado num endereço `https` (o GitHub Pages é grátis), vira um app instalável no Android, no iPhone e no Windows, com ícone próprio, janela só sua e funcionando sem internet. Veja [Instalar no celular e no Windows](#instalar-no-celular-e-no-windows).
-- **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Nada é enviado para a internet e o app não faz nenhuma requisição externa: até a fonte (Figtree) vem junto.
+- **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Nada da sua biblioteca vai para a internet: até a fonte (Figtree) vem junto. A única saída é opcional e começa desligada: a busca de fotos e capas, que manda só nomes de artistas, álbuns e músicas.
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
+- **Duas interfaces:** a **Clássica**, com a barra lateral, as telas da biblioteca e o player embaixo, e o **Fluxo**, em tela cheia: o fundo ganha as cores da capa e se move devagar, a onda da própria música é a barra de progresso, a letra vira o destaque e o que ouvir em seguida fica logo embaixo. Troque em Ajustes ou pela tecla V.
+- **Fotos e capas da internet (opcional):** fotos para os artistas e capas para os álbuns que não têm, buscadas no Deezer e guardadas no aparelho, para aparecer mesmo sem internet. No menu de cada artista ou álbum dá para escolher outra imagem, ou uma do computador.
 - **Artistas como no Spotify:** "A; B", "A feat. B" e participações no título viram artistas separados, cada um com página; duplas como "Jorge & Mateus" ficam inteiras.
 - **Retrospectiva particular:** a trilha sonora do seu ano, que dá o nome ao app. É como as retrospectivas de fim de ano dos serviços de streaming, só que a qualquer hora e para qualquer período, calculada no seu navegador.
 
@@ -24,10 +26,12 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Sem tags? | Título, faixa, disco, álbum, ano e artista tirados do caminho (`Artista/Álbum (2003)/CD2/03 - Título.mp3`), inclusive pastas "Artista - Álbum" e "Álbum - Artista" |
 | Reprodução | Fila "a seguir", aleatório, repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
 | Tocando agora | Tela cheia com capa grande, letra sincronizada (clique num verso para pular), fila e detalhes do arquivo |
+| Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a letra sincronizada em destaque; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam sem sair do Fluxo |
+| Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do computador |
 | Início | Saudação, atalhos para o que você ouviu, "Mix do dia" (muda a cada dia), novos na coleção, mais tocados, redescubra, seus artistas |
 | Retrospectiva | Tempo ouvindo, músicas, artistas e álbuns mais tocados, horário e dia da semana preferidos, linha do tempo e destaques (maior sequência de dias, dia recorde, a música repetida no mesmo dia, a descoberta do período, seu gênero). Por ano, últimos 30 dias ou desde o começo. As mais ouvidas tocam com um clique ou viram a playlist "Trilha sonora de 2026" (ou do período escolhido). Gráficos com dica pelo mouse, toque e teclado, e versão em tabela |
 | Busca | Ignora acentos ("cancao" acha "Canção"), melhor resultado, músicas, artistas e álbuns |
-| Backup | Exporta e restaura curtidas, playlists, contagem de plays, histórico e o diário da Retrospectiva em JSON (sem o áudio) |
+| Backup | Exporta e restaura curtidas, playlists, contagem de plays, histórico, o diário da Retrospectiva e as fotos e capas escolhidas da internet em JSON (sem o áudio e sem as imagens) |
 | Desempenho | Feito para coleções grandes: com 20 mil músicas, abre em menos de 1 s, cada tela desenha em até 60 ms e a busca responde enquanto você digita |
 | Acessibilidade | Tudo funciona pelo teclado, alvos de toque de 44 px, rótulos para leitores de tela, respeita "reduzir movimento" |
 
@@ -105,6 +109,34 @@ Use o botão **Adicionar** (pasta ou arquivos) ou arraste arquivos e pastas para
 
 Se a importação passar de 2 GB, ou do espaço livre, o app pergunta qual modo usar.
 
+### Clássica ou Fluxo
+
+A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
+
+- **Clássica:** a barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.
+- **Fluxo:** tela cheia, para deixar tocando.
+  - O fundo é um campo de cor tirado da capa, que se move devagar e acompanha o volume da música.
+  - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
+  - Com letra sincronizada, a linha cantada vira o destaque. O botão "Letra" esconde a letra.
+  - Embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar tocam sem sair do Fluxo. O botão direito (ou a tecla de menu) num cartão abre o menu dele.
+
+Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de onda no player (no celular, no Tocando agora) ou o botão **Clássica** no canto do Fluxo. A escolha vale também para as próximas vezes que você abrir o app. **Esc** só esconde o Fluxo, sem mudar a escolha; o nome de um artista, o de um álbum ou "Ver todos" também levam à tela dele na Clássica.
+
+A onda é lida do próprio arquivo, só da música que está tocando e só com o Fluxo aberto. Até ela ficar pronta aparece uma ondulação regular, que não finge ser a música. A ondulação também fica quando o arquivo é grande demais para ler rápido: músicas de mais de 12 minutos (6 no celular).
+
+### Fotos e capas da internet
+
+Sem foto, cada artista aparece com a capa de um álbum dele. A Trilha pode buscar no Deezer fotos para os artistas e capas para os álbuns que não têm capa nos arquivos:
+
+- **Ligar:** pelo aviso da tela Artistas ("Buscar fotos") ou em **Ajustes → Fotos e capas**. Começa desligado.
+- **O que sai do aparelho:** só os nomes de artistas, álbuns e músicas usados na busca. Nenhum arquivo, nenhum áudio, nenhuma conta.
+- **Como confere:** para cada artista, a Trilha procura no Deezer uma música ou um álbum dele com o mesmo nome de artista. O nome sozinho só vale quando há um único artista com ele, de pelo menos 4 letras. Para um álbum, título e artista têm de bater; se vários álbuns do artista tiverem título parecido, vale o que tem uma música sua. O que não achou é procurado de novo depois de 30 dias, ou na hora em **Procurar de novo**.
+- **Trocar:** no menu de um artista ou de um álbum (botão ⋯ ou botão direito), **Trocar foto…** ou **Trocar capa…** mostra outras opções da busca, aceita uma imagem do computador e tem a volta ao padrão. A sua escolha vale mais que a busca automática e continua valendo com a busca desligada.
+- **Sem internet:** as imagens da internet que aparecem na tela (as que você escolheu e as que a busca achou) são baixadas e guardadas no aparelho. Depois disso, aparecem sem internet. Até a cópia ficar pronta, a imagem vem da internet; sem conexão, a tela volta para a capa dos arquivos.
+- **Dentro do Claude** (aberta como artefato), o navegador bloqueia imagens de fora: a busca some, e fica a troca por uma imagem do computador.
+
+A FAQ de desenvolvedores do Deezer diz que as imagens não podem ser guardadas: "No, images are not allowed to be stored for legal reasons" ([Deezer FAQs For Developers](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers)). A Trilha guarda uma cópia mesmo assim porque é um app pessoal e o dono pediu, para usar sem internet. Se for usar a Trilha de outro jeito, reveja essa decisão (`docs/ARQUITETURA.md`, seção 14).
+
 ### Como os artistas são separados
 
 Como no Spotify, cada artista de uma música (principal ou participação) aparece separado, com página própria, e o nome fica do jeito que o artista usa:
@@ -150,12 +182,15 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | Shift + ← → | Música anterior ou próxima |
 | Shift + ↑ ↓ | Volume |
 | M / S / R / L / Q / F | Silenciar / aleatório / repetir / curtir / fila / tela cheia |
+| V | Trocar entre a interface Clássica e o Fluxo |
 | / ou Ctrl + K | Buscar |
 | Alt + ← → | Voltar ou avançar entre telas |
 | ↑ ↓ e Enter | Escolher e tocar numa lista |
 | Shift + F10 | Menu da música selecionada (Delete tira da playlist, Alt + ↑ ↓ reordena) |
-| Esc | Fechar menus, painéis e a tela cheia |
+| Esc | Fechar menus, painéis, a tela cheia e o Fluxo |
 | ? | Ver todos os atalhos |
+
+No Fluxo e na tela cheia, Q vai para a aba "A seguir". No Fluxo, ← → andam entre as abas e entre os cartões, ↓ e ↑ passam das abas para os cartões e de volta, e na onda ← → voltam ou avançam 5 segundos (Page Up e Page Down, 30).
 
 ## Formatos
 
@@ -172,6 +207,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 ## Privacidade e armazenamento
 
 - Tudo fica no banco IndexedDB `vitrola` deste navegador, neste endereço (o banco manteve o nome antigo do app, para ninguém perder a biblioteca na troca de nome). Outro navegador ou outro endereço tem a própria biblioteca (veja "Cuidados", acima).
+- **Fotos e capas** (opcional, começa desligado): com a busca ligada, a Trilha manda ao Deezer só nomes (artista, álbum, título de música) e baixa as imagens que aparecem na tela. Os pedidos saem de uma moldura isolada (um `iframe` com `sandbox`), sem acesso à biblioteca, e só entram endereços de imagem do próprio Deezer. As cópias ficam no mesmo banco das capas.
 - O app instalado guarda uma cópia dos **arquivos do próprio app** (código, fonte e ícones) para abrir sem internet. As músicas não passam por essa cópia.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai do computador.
@@ -183,7 +219,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 ```
 README.md           este arquivo
 AGENTS.md           guia para IAs: regras, mapa dos arquivos, modelo de dados, eventos, receitas
-index.html          casca estática: barra lateral, topo, área principal, fila, player, tela "tocando agora"
+index.html          casca estática: barra lateral, topo, área principal, fila, player, tela "tocando agora", Fluxo
 manifest.json       manifesto do app instalável: nome, ícones, cores, atalhos, arquivos de áudio que ele abre
 sw.js               service worker: guarda os arquivos do app para abrir sem internet (rede primeiro)
 css/app.css         todo o visual (tokens de cor, layout, componentes, quebras de tela)
@@ -193,11 +229,13 @@ js/util.js          utilidades (V.u), ícones SVG e o barramento de eventos V.on
 js/store.js         IndexedDB (V.store), com reserva em memória
 js/tags.js          leitor de tags e duração (V.tags): MP3, FLAC, OGG/Opus, MP4/M4A, WAV
 js/library.js       biblioteca (V.lib): importação, índices, busca, curtidas, playlists, backup
+js/artwork.js       fotos e capas pela internet (V.art): busca no Deezer, escolha, cópia no aparelho
 js/retro.js         Retrospectiva (V.retro): diário de escuta, períodos e as contas do resumo
 js/player.js        player (V.player): um <audio>, contexto, fila, modos, Media Session, estado salvo
 js/demo.js          álbuns de exemplo (V.demo): capas em canvas e áudio sintetizado
 js/ui.js            peças de interface (V.ui): navegação, lista virtual, menus, diálogos, barra, fila
 js/views.js         as telas (V.views): início, busca, álbuns, artista, playlists, Retrospectiva, ajustes...
+js/fluxo.js         a interface Fluxo (V.fluxo): campo de cor, onda da música, letra e o que ouvir embaixo
 js/platform.js      integração opcional com a plataforma de artefatos do Claude (V.plat)
 js/pwa.js           app instalável (V.pwa): registra o sw.js, botão "Instalar", "Abrir com" e atalhos do ícone
 js/app.js           inicialização, cliques, atalhos de teclado, arrastar e soltar
@@ -218,7 +256,15 @@ node tests/library.test.mjs
 node tests/retro.test.mjs
 ```
 
-O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags e a correção das músicas lidas antes da 1.3.1 (105 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos) e as corridas entre carregar, apagar e ouvir (59 verificações). Precisam só do Node 18+.
+```bash
+node tests/artwork.test.mjs
+```
+
+```bash
+node tests/fluxo.test.mjs
+```
+
+O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags e a correção das músicas lidas antes da 1.3.1 (105 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos) e as corridas entre carregar, apagar e ouvir (59 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). Precisam só do Node 18+.
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -234,13 +280,13 @@ O primeiro comando gera 21 arquivos de áudio de teste; o segundo confere o leit
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
 ```
 
-Teste de ponta a ponta num Chromium de verdade (89 etapas): tocar, fila, curtidas, playlists, busca, letra, backup, importação dos arquivos de teste, recarregar no meio da música, pasta vinculada, Retrospectiva com um ano de escuta, celular, tema claro, tela média, teclado, as correções da revisão e os artistas separados (com o submenu "Ir para o artista" e a biblioteca antiga se arrumando ao abrir, inclusive uma música numa pasta "Álbum - Artista" repetida). Também testa o app instalável: o Chrome o considera instalável; ele abre sem internet (inclusive numa subpasta de um servidor que troca `/index.html` por `/`), pega a versão nova do servidor, recebe músicas pelo "Abrir com" e os atalhos do ícone, explica a instalação no iPhone, reconhece quando está aberto como app e não liga o service worker como arquivo local ou dentro de um iframe. Precisa do Playwright (`npm i -D playwright && npx playwright install chromium`). As capturas de tela vão para a segunda pasta.
+Teste de ponta a ponta num Chromium de verdade (106 etapas): tocar, fila, curtidas, playlists, busca, letra, backup, importação dos arquivos de teste, recarregar no meio da música, pasta vinculada, Retrospectiva com um ano de escuta, celular, tema claro, tela média, teclado, as correções da revisão e os artistas separados (com o submenu "Ir para o artista" e a biblioteca antiga se arrumando ao abrir, inclusive uma música numa pasta "Álbum - Artista" repetida). Testa as fotos e capas com o Deezer simulado (ligar pelo aviso, trocar pelo menu, a cópia que aparece sem internet e depois de recarregar, a volta para a capa dos arquivos e a Trilha dentro de outra página) e o Fluxo (escolha em Ajustes, recarregar a página, a onda tirada do arquivo, letra, teclado, busca, fila, Esc, V, o botão Clássica, celular, uma tela baixa sem nada sobreposto e a fila aberta numa tela média, que o Fluxo e a tela cheia cobrem). Também testa o app instalável: o Chrome o considera instalável; ele abre sem internet (inclusive numa subpasta de um servidor que troca `/index.html` por `/`), pega a versão nova do servidor, recebe músicas pelo "Abrir com" e os atalhos do ícone, explica a instalação no iPhone, reconhece quando está aberto como app e não liga o service worker como arquivo local ou dentro de um iframe. Precisa do Playwright (`npm i -D playwright && npx playwright install chromium`). As capturas de tela vão para a segunda pasta.
 
 ```bash
 node tests/estresse.mjs 400 1
 ```
 
-Teste de estresse: centenas de cliques, toques, teclas, rolagens e buscas aleatórios (mas repetíveis pela semente, o segundo número) no computador, no celular e numa tela média clara. Falha se aparecer erro no console ou se o player apontar para uma música que não existe mais. Foi ele que achou o erro da lista ao rolar a busca até o fim, corrigido na 1.2.
+Teste de estresse: centenas de cliques, toques, teclas, rolagens e buscas aleatórios (mas repetíveis pela semente, o segundo número) no computador, no celular e numa tela média clara, entrando e saindo do Fluxo. Falha se aparecer erro no console, se o player apontar para uma música que não existe mais ou se o Fluxo e a Clássica ficarem num estado impossível (os dois respondendo ao mesmo tempo, por exemplo). Foi ele que achou o erro da lista ao rolar a busca até o fim, corrigido na 1.2.
 
 ```bash
 node tests/perf.mjs
@@ -258,10 +304,10 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.3.1.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
-- `trilha-1.3.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 200 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.4.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
+- `trilha-1.4-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 200 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
-Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.4`.
+Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.5`.
 
 Comece a conversa com algo como:
 

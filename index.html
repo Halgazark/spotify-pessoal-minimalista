@@ -100,6 +100,7 @@
       <button class="ib mode" id="b-queue" data-act="toggle-queue" aria-label="Fila" aria-pressed="false" title="Fila (Q)"><i data-ic="queue"></i></button>
       <button class="ib" id="b-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
       <input class="range vol" type="range" id="vol" min="0" max="100" step="1" value="80" aria-label="Volume">
+      <button class="ib x-fx" data-act="fluxo" aria-label="Abrir o Fluxo" title="Fluxo (V)"><i data-ic="wave"></i></button>
       <button class="ib x-np" data-act="open-np" aria-label="Tocando agora em tela cheia" title="Tela cheia (F)"><i data-ic="expand"></i></button>
     </div>
     <button class="play mini" data-act="toggle" aria-label="Tocar" id="b-play-m"><i data-ic="play"></i></button>
@@ -118,7 +119,10 @@
   <header class="np-top">
     <button class="ib" data-act="close-np" aria-label="Fechar tocando agora" title="Fechar (Esc)"><i data-ic="down"></i></button>
     <p class="np-from" id="np-from"></p>
-    <button class="ib" data-act="np-menu" aria-label="Mais opções"><i data-ic="more"></i></button>
+    <div class="np-acts">
+      <button class="ib" data-act="fluxo" aria-label="Abrir o Fluxo" title="Fluxo (V)"><i data-ic="wave"></i></button>
+      <button class="ib" data-act="np-menu" aria-label="Mais opções"><i data-ic="more"></i></button>
+    </div>
   </header>
   <div class="np-body">
     <div class="np-main">
@@ -153,6 +157,61 @@
   </div>
 </section>
 
+<!-- Fluxo (js/fluxo.js): a interface alternativa, em tela cheia por cima da Clássica. -->
+<section class="fx" id="fx" aria-label="Fluxo" hidden>
+  <div class="fx-field" aria-hidden="true"><i></i><i></i><i></i></div>
+  <header class="fx-top">
+    <p class="fx-brand"><span class="logo" aria-hidden="true"></span><span>Trilha</span><span class="fx-badge">Fluxo</span></p>
+    <p class="fx-from" id="fx-from"></p>
+    <div class="fx-acts">
+      <button class="ib" id="fx-menu" data-act="np-menu" aria-label="Mais opções da música"><i data-ic="more"></i></button>
+      <button class="btn sm fx-classic" data-act="layout-classic" title="Voltar para a interface Clássica (V)"><i data-ic="layout"></i><span>Clássica</span></button>
+    </div>
+  </header>
+  <div class="fx-stage">
+    <div class="fx-art"><span class="cover ph" id="fx-art"></span></div>
+    <div class="fx-type">
+      <h2 class="fx-title" id="fx-title">Nada tocando</h2>
+      <p class="fx-sub" id="fx-sub"></p>
+      <div class="fx-lyr" id="fx-lyr" hidden><p></p><p></p><p></p></div>
+    </div>
+  </div>
+  <div class="fx-wave" id="fx-wave" role="slider" tabindex="0" aria-label="Posição na música" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00 de 0:00">
+    <canvas id="fx-cv" aria-hidden="true"></canvas>
+    <span class="fx-tip" id="fx-tip" hidden></span>
+  </div>
+  <div class="fx-times">
+    <span class="t" id="fx-cur">0:00</span>
+    <button class="fx-pill" id="fx-lyr-btn" aria-pressed="true" hidden><i data-ic="mic"></i>Letra</button>
+    <span class="t" id="fx-dur">0:00</span>
+  </div>
+  <div class="fx-ctl">
+    <button class="ib like" id="fx-like" data-act="like-current" aria-label="Curtir" aria-pressed="false"><i data-ic="heart"></i></button>
+    <button class="ib mode" id="fx-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false"><i data-ic="shuffle"></i></button>
+    <button class="ib" data-act="prev" aria-label="Anterior"><i data-ic="prev"></i></button>
+    <button class="play" id="fx-play" data-act="toggle" aria-label="Tocar"><i data-ic="play"></i></button>
+    <button class="ib" data-act="next" aria-label="Próxima"><i data-ic="next"></i></button>
+    <button class="ib mode" id="fx-repeat" data-act="repeat-cycle" aria-label="Repetir: desligado"><i data-ic="repeat"></i></button>
+    <button class="ib" id="fx-mute" data-act="mute" aria-label="Silenciar"><i data-ic="vol"></i></button>
+  </div>
+  <div class="fx-river">
+    <div class="fx-chips" id="fx-chips" role="tablist" aria-label="O que ouvir">
+      <button role="tab" id="fx-chip-next" data-chip="next" aria-controls="fx-panel" aria-selected="false" tabindex="-1">A seguir</button>
+      <button role="tab" id="fx-chip-mix" data-chip="mix" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Mix do dia</button>
+      <button role="tab" id="fx-chip-recent" data-chip="recent" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Recentes</button>
+      <button role="tab" id="fx-chip-albums" data-chip="albums" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Álbuns</button>
+      <button role="tab" id="fx-chip-artists" data-chip="artists" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Artistas</button>
+      <button role="tab" id="fx-chip-playlists" data-chip="playlists" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Playlists</button>
+      <button role="tab" id="fx-chip-liked" data-chip="liked" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Curtidas</button>
+      <button role="tab" id="fx-chip-search" data-chip="search" aria-controls="fx-panel" aria-selected="false" tabindex="-1"><i data-ic="search"></i>Buscar</button>
+    </div>
+    <div class="fx-panel" id="fx-panel" role="tabpanel">
+      <div class="fx-find" id="fx-find" hidden><label class="fx-q"><i data-ic="search"></i><input id="fx-q" type="search" placeholder="Música, artista ou álbum" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca"></label></div>
+      <div class="fx-cards" id="fx-cards"></div>
+    </div>
+  </div>
+</section>
+
 <div class="task" id="task" hidden>
   <div class="task-txt"><strong id="task-title">Adicionando músicas</strong><span id="task-sub"></span></div>
   <div class="task-bar"><i id="task-bar"></i></div>
@@ -170,11 +229,13 @@
 <script src="js/store.js"></script>
 <script src="js/tags.js"></script>
 <script src="js/library.js"></script>
+<script src="js/artwork.js"></script>
 <script src="js/retro.js"></script>
 <script src="js/player.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/views.js"></script>
+<script src="js/fluxo.js"></script>
 <script src="js/platform.js"></script>
 <script src="js/pwa.js"></script>
 <script src="js/app.js"></script>

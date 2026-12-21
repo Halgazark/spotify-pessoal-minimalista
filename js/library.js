@@ -1,7 +1,8 @@
 /* Trilha · library.js
  * A biblioteca: importa arquivos, extrai capas e letras, monta os índices
  * (álbuns, artistas, gêneros, décadas), busca, curtidas, contagem de plays,
- * playlists e backup. Tudo local, nada sai do navegador.
+ * playlists e backup. Tudo local: nada sai do navegador, a não ser os nomes que a busca opcional de
+ * fotos e capas (artwork.js) manda ao Deezer, quando a pessoa liga.
  *
  * Três jeitos de guardar o áudio (campo track.src):
  *   'blob'    cópia do arquivo dentro do IndexedDB (funciona em qualquer navegador)
@@ -42,6 +43,11 @@
     albumOf: new Map(), // id da música → id do álbum
     text: new Map(), // id da música → texto normalizado para busca
     history: [], // [{ id, at, src: {type, id, name} }]
+    // Imagens escolhidas para artistas (r: chave do artista) e álbuns (a: id do álbum), da internet
+    // ou de um arquivo da pessoa. Persistidas no kv como "arte:r:<chave>" e "arte:a:<id>".
+    art: { r: new Map(), a: new Map() },
+    web: new Map(), // id 'w…' → { s, b }: imagem da internet ainda sem cópia no aparelho, mostrada pelo endereço
+    artAuto: false, // mostrar o que a busca automática achou (só com ela ligada)
     importing: null,
     ver: 0,
   };
@@ -353,7 +359,13 @@
     pendingCovers.set(id, p);
     return p;
   }
+  // Ids de capa: 'c…' é uma imagem guardada no store covers; 'w…' é uma imagem da internet que ainda
+  // não tem cópia no aparelho, mostrada pelo endereço (veja "imagens escolhidas", abaixo).
   function coverURL(id, full) {
+    if (id && id[0] === 'w') {
+      const w = L.web.get(id);
+      return w ? (full ? w.b : w.s) : '';
+    }
     const c = id && L.covers.get(id);
     if (!c) return '';
     const big = full && c.full;
@@ -362,7 +374,118 @@
     if (!url) coverUrls.set(key, (url = URL.createObjectURL(big ? c.full : c.thumb)));
     return url;
   }
-  const coverColor = (id) => (id && L.covers.get(id) && L.covers.get(id).color) || null;
+  // Imagem da internet sem cópia não tem cor: a tela usa um tom tirado do nome.
+  const coverColor = (id) => {
+    const c = id && id[0] !== 'w' && L.covers.get(id);
+    return (c && c.color) || null;
+  };
+
+  /* ---------- imagens escolhidas: foto de artista e capa de álbum ---------- */
+  // Vêm de duas fontes: a busca na internet (artwork.js) ou um arquivo de imagem da pessoa.
+  // Cada escolha fica no kv ("arte:r:<chave do artista>", "arte:a:<id do álbum>") com um destes valores:
+  //   { s, b, by, src: 'deezer', ref, name, how, at, cover? }  imagem da internet: endereços de 500 e
+  //       1000 px e, depois que artwork.js baixa a imagem, cover: a cópia guardada no store covers
+  //       (keepArt). Com a cópia, a imagem aparece mesmo sem internet; até lá, aparece pelo endereço,
+  //       e sem internet a tela volta para a capa dos arquivos. Guardar a cópia foi pedido do dono do
+  //       app, para usar offline (a FAQ de desenvolvedores do Deezer diz que as imagens não podem ser
+  //       guardadas; veja docs/ARQUITETURA.md);
+  //   { cover: 'c…', by: 'manual', src: 'arquivo', at }       imagem escolhida do computador, guardada
+  //       no store covers como as capas dos arquivos;
+  //   { off: 1, by: 'manual', at }  a pessoa voltou ao padrão: a busca automática não mexe mais;
+  //   { none: 1, by: 'auto', at }   a busca automática não achou; tenta de novo depois de 30 dias.
+  // by: 'manual' foi escolhido pela pessoa e vale mais que tudo; 'auto' veio da busca automática e só
+  // preenche o que falta (álbum sem capa nos arquivos, artista sem foto).
+  const ART_KV = 'arte:';
+  const WEB_IMG = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.dzcdn\.net\/images\/(?:artist|cover)\/[0-9a-f]{32}\/[\w.-]+\.(?:jpe?g|png|webp)$/i;
+  const webOk = (s) => typeof s === 'string' && s.length < 300 && WEB_IMG.test(s);
+  // Confere e limpa um valor que veio do banco ou de um backup (pode ter sido editado à mão).
+  function cleanArt(v) {
+    if (!v || typeof v !== 'object') return null;
+    const at = Number.isFinite(+v.at) && +v.at > 0 ? +v.at : Date.now();
+    if (v.off) return { off: 1, by: 'manual', at };
+    if (v.none) return { none: 1, by: 'auto', at };
+    const cover = typeof v.cover === 'string' && /^c[0-9a-z]+$/i.test(v.cover) ? v.cover : null;
+    const s = webOk(v.s) ? v.s : webOk(v.b) ? v.b : null;
+    if (!s) return cover ? { cover, by: 'manual', src: 'arquivo', at } : null;
+    const out = { s, b: webOk(v.b) ? v.b : s, by: v.by === 'manual' ? 'manual' : 'auto', src: 'deezer', at };
+    if (Number.isSafeInteger(+v.ref) && +v.ref > 0) out.ref = +v.ref;
+    if (typeof v.name === 'string' && v.name) out.name = v.name.slice(0, 200);
+    if (typeof v.how === 'string' && v.how) out.how = v.how.slice(0, 16);
+    if (cover) out.cover = cover;
+    return out;
+  }
+  // Id de capa da escolha, ou null quando ela não tem imagem (ou a imagem do arquivo sumiu). Imagem da
+  // internet: a cópia guardada, se houver; senão o endereço (id 'w…').
+  function artCover(e) {
+    if (!e || e.off || e.none) return null;
+    if (e.cover && L.covers.has(e.cover)) return e.cover;
+    if (!e.s) return null;
+    const id = 'w' + u.hashId(e.s);
+    if (!L.web.has(id)) L.web.set(id, { s: e.s, b: e.b || e.s });
+    return id;
+  }
+  // A imagem da internet já tem cópia guardada no aparelho?
+  const artSaved = (e) => !!(e && e.s && e.cover && L.covers.has(e.cover));
+  // Põe as escolhas sobre o que veio dos arquivos. Álbum: a capa escolhida pela pessoa, senão a dos
+  // arquivos, senão a achada na internet. Artista: a foto, senão a capa do álbum mais recente dele.
+  // Barato (passa só por álbuns e artistas): roda no fim de rebuild() e a cada escolha.
+  // O que a busca automática achou só aparece com ela ligada (L.artAuto, ligado por artwork.js).
+  const shown = (e) => (e && (e.by === 'manual' || L.artAuto) ? e : null);
+  function applyArt() {
+    L.web.clear(); // refeito abaixo: assim não sobra endereço de escolha antiga
+    for (const a of L.albums.values()) {
+      const e = a.loose ? null : shown(L.art.a.get(a.id));
+      const w = artCover(e);
+      a.coverSet = !!(w && e.by === 'manual');
+      a.cover = a.coverSet ? w : a.cover0 || w || null;
+    }
+    for (const r of L.artists.values()) {
+      const w = artCover(shown(L.art.r.get(r.key)));
+      const first = L.albums.get(r.first);
+      r.photo = !!w;
+      r.cover = w || (first ? first.cover : null);
+      // Reserva para quando a imagem da internet não carrega (sem conexão): a capa do álbum, se ela
+      // não vier também da internet; senão a dos arquivos.
+      r.cover0 = !first ? null : first.cover && first.cover[0] !== 'w' ? first.cover : first.cover0;
+    }
+  }
+  // A capa de uma música: a escolhida pela pessoa para o álbum vale para todas as faixas; senão a do
+  // arquivo; senão a do álbum (que pode ter vindo da internet).
+  function coverOf(t) {
+    if (!t) return null;
+    const a = L.albums.get(L.albumOf.get(t.id));
+    return a && a.coverSet ? a.cover : t.cover || (a ? a.cover : null);
+  }
+  const emitArt = u.debounce(() => V.emit('art'), 120);
+  // kind: 'r' (artista, pela chave) ou 'a' (álbum, pelo id). v: um dos valores acima, ou null para
+  // apagar a escolha.
+  async function setArt(kind, key, v) {
+    const m = L.art[kind];
+    if (!m || !key) return;
+    const old = m.get(key);
+    v = v ? cleanArt(v) : null;
+    if (v) m.set(key, v);
+    else m.delete(key);
+    applyArt();
+    L.ver++;
+    emitArt();
+    const k = ART_KV + kind + ':' + key;
+    await (v ? store.put('kv', { k, v }) : store.del('kv', k)).catch(() => {});
+    if (old && old.cover && (!v || v.cover !== old.cover)) await gcCovers([old.cover]);
+  }
+  // Guarda a cópia de uma imagem da internet (artwork.js baixa os bytes) e liga à escolha, se ela ainda
+  // for a mesma (s, o endereço); senão a cópia fica sem dona e sai. Devolve o id da capa, ou null.
+  async function keepArt(kind, key, s, data, mime) {
+    const id = await L.coverFromBytes(data, mime); // L.: os testes trocam
+    if (!id) return null;
+    const cur = L.art[kind] && L.art[kind].get(key);
+    if (!cur || cur.s !== s) {
+      await gcCovers([id]);
+      return null;
+    }
+    await setArt(kind, key, { ...cur, cover: id });
+    return id;
+  }
 
   /* ---------- índices ---------- */
   /* Chave de álbum de cada música (Map id → chave).
@@ -532,7 +655,8 @@
       // Um "artista do álbum" escrito "Vários artistas" ou "Artista desconhecido" não vira página.
       a.artists = a.artists.filter((n) => !isVarious(n) && n !== UNKNOWN);
       a.year = mostCommon(a.items.map((t) => t.year))[0] || 0;
-      a.cover = mostCommon(a.items.map((t) => t.cover))[0] || null;
+      // cover0: a capa dos arquivos; a.cover sai de applyArt() (com as imagens escolhidas).
+      a.cover0 = a.cover = mostCommon(a.items.map((t) => t.cover))[0] || null;
       // Com reduce, e não Math.max(...lista): acima de ~120 mil argumentos o espalhamento estoura a
       // pilha, e "Faixas avulsas" de quem não tem tag nenhuma pode passar disso.
       a.added = a.items.reduce((m, t) => Math.max(m, t.added || 0), 0);
@@ -564,13 +688,14 @@
       r.albums = [...r.albums].sort((x, y) => (byId.get(y).year || 0) - (byId.get(x).year || 0));
       r.appears = [...r.appears];
       const first = byId.get(r.albums[0] || r.appears[0]);
-      r.cover = first ? first.cover : null;
+      r.first = first ? first.id : null; // a capa dele faz as vezes de foto (applyArt)
     }
     for (const g of genres.values()) g.name = mostCommon(g.names)[0];
     L.albums = byId;
     L.artists = new Map([...artists.values()].map((r) => [r.id, r]));
     L.genres = genres;
     L.decades = decades;
+    applyArt();
     L.ver++;
   }
 
@@ -984,6 +1109,7 @@
   async function gcCovers(cand) {
     const used = new Set([...L.tracks.values()].map((t) => t.cover));
     for (const c of claimed) used.add(c);
+    for (const m of [L.art.r, L.art.a]) for (const e of m.values()) if (e.cover) used.add(e.cover); // imagens escolhidas do computador
     const pool = running.size && cand ? cand : L.covers.keys();
     const dead = [...pool].filter((id) => L.covers.has(id) && !used.has(id));
     for (const id of dead) {
@@ -1012,6 +1138,9 @@
     L.playlists.clear();
     L.roots.clear();
     L.session.clear();
+    L.art.r.clear();
+    L.art.a.clear();
+    await store.delRange('kv', ART_KV, ART_KV + '\uffff').catch(() => {});
     L.history = [];
     await store.setKv('history', []);
     await V.retro.clear();
@@ -1123,8 +1252,8 @@
   const playlistCovers = (p) => {
     const out = [];
     for (const id of p.ids) {
-      const t = L.tracks.get(id);
-      if (t && t.cover && !out.includes(t.cover)) out.push(t.cover);
+      const c = coverOf(L.tracks.get(id));
+      if (c && !out.includes(c)) out.push(c);
       if (out.length === 4) break;
     }
     return out;
@@ -1197,6 +1326,7 @@
   }
 
   /* ---------- backup (sem áudio) ---------- */
+  const onlyWeb = ({ cover, ...v }) => v; // escolha da internet sem a cópia guardada
   // version 2 acrescenta "listens" (o diário da retrospectiva). A 1.0 lê o arquivo e ignora o campo.
   async function exportBackup() {
     return JSON.stringify(
@@ -1208,6 +1338,9 @@
         playlists: [...L.playlists.values()],
         history: L.history.slice(0, 300),
         listens: await V.retro.exportData(),
+        // Fotos e capas da internet (só os endereços: a cópia guardada é deste aparelho, e o outro baixa
+        // a dele) e as voltas ao padrão. Imagens escolhidas do computador ficam de fora, como o áudio.
+        art: ['r', 'a'].flatMap((kind) => [...L.art[kind]].filter(([, v]) => v.s || v.off).map(([key, v]) => ({ kind, key, v: v.s ? onlyWeb(v) : v }))),
       },
       null,
       1
@@ -1252,9 +1385,30 @@
         .map((h) => ({ id: map.get(h.id) || h.id, at: +h.at, src: h.src && typeof h.src === 'object' ? h.src : null }));
       saveHistory();
     }
+    // Fotos e capas (backup da 1.4 em diante). Uma escolha feita aqui pela pessoa vale mais. Só entram
+    // os endereços: as cópias no aparelho, artwork.js baixa depois (V.art.keepAll, chamado por quem
+    // importa); a cópia que já existe aqui da mesma imagem continua valendo.
+    let arts = 0;
+    const replaced = [];
+    for (const x of Array.isArray(data.art) ? data.art : []) {
+      if (!x || (x.kind !== 'r' && x.kind !== 'a') || typeof x.key !== 'string' || !x.key || x.key.length > 300) continue;
+      let v = cleanArt(x.v);
+      const cur = L.art[x.kind].get(x.key);
+      if (!v || !(v.s || v.off) || (cur && cur.by === 'manual')) continue;
+      if (v.s) v = onlyWeb(v);
+      if (cur && cur.cover) {
+        if (v.s && v.s === cur.s) v.cover = cur.cover;
+        else replaced.push(cur.cover);
+      }
+      L.art[x.kind].set(x.key, v);
+      await store.put('kv', { k: ART_KV + x.kind + ':' + x.key, v }).catch(() => {});
+      arts++;
+    }
+    if (replaced.length) await gcCovers(replaced);
     changed();
     V.emit('playlists');
-    return { matched, total: data.tracks.length, lists, listens };
+    if (arts) V.emit('art');
+    return { matched, total: data.tracks.length, lists, listens, arts };
   }
 
   /* ---------- carga inicial ---------- */
@@ -1284,14 +1438,20 @@
     return JSON.stringify([t.title, t.album, t.artists]) !== before;
   }
   async function load() {
-    const [tracks, covers, playlists, roots, history, rules] = await Promise.all([
+    const [tracks, covers, playlists, roots, history, rules, art] = await Promise.all([
       store.all('tracks').catch(() => []),
       store.all('covers').catch(() => []),
       store.all('playlists').catch(() => []),
       store.all('roots').catch(() => []),
       store.kv('history', []),
       store.kv('pathRules', 0),
+      store.range('kv', ART_KV, ART_KV + '\uffff').catch(() => []),
     ]);
+    for (const rec of art) {
+      const m = rec && /^arte:([ra]):(.+)$/.exec(rec.k);
+      const v = m && cleanArt(rec.v);
+      if (v) L.art[m[1]].set(m[2], v);
+    }
     const redone = rules < PATH_RULES ? [] : null;
     for (const t of tracks) {
       // Músicas guardadas antes da 1.3 podem ter "A; B" ou "A feat. B" como um nome só: separa ao
@@ -1323,6 +1483,7 @@
 
   Object.assign(L, {
     VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, fileTitle, repath, parseLRC, coverFromBytes, coverURL, coverColor,
+    coverOf, setArt, keepArt, applyArt, cleanArt, webOk, artSaved,
     rebuild, changed, sorted, playable, available, getFile, lyricsOf, rootPermission, needsPermission,
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     saveTrack, removeTracks, removeDemo, clearAll, clearListening, toggleLike, countPlay,

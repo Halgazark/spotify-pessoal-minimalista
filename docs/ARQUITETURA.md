@@ -8,7 +8,7 @@ Este documento explica como as peças funcionam por dentro. As regras do projeto
 
 - **Uma página, nenhum servidor.** Tudo roda no navegador. O `index.html` funciona por `file://`, por um servidor estático qualquer ou publicado como artefato do Claude, sem mudar nada. Num endereço `https`, o mesmo código vira um app instalável que abre sem internet (seção 13).
 - **Sem build.** Scripts clássicos carregados em ordem, cada um pendurando um módulo em `window.V`. Nada de módulos ES (não carregam por `file://`) e nada de dependências.
-- **Local-first.** O IndexedDB é a fonte da verdade. A memória (`V.lib`) é um espelho reconstruído a cada mudança.
+- **Local-first.** O IndexedDB é a fonte da verdade. A memória (`V.lib`) é um espelho reconstruído a cada mudança. A única saída para a internet é opcional e começa desligada: a busca de fotos e capas (seção 14).
 - **Um único `<audio>`.** Toda a reprodução passa por ele. Os arquivos viram `blob:` URLs na hora de tocar.
 - **Texto, não marcação.** As telas são montadas com template strings e `innerHTML`, e todo dado vindo de arquivo passa por `esc()`.
 
@@ -19,12 +19,16 @@ index.html  (casca estática)          css/app.css  (todo o visual)
      │
 app.js ─────────── boot, cliques (data-go / data-act), teclado, arrastar e soltar
      │
+fluxo.js                              Fluxo: a interface alternativa, por cima da Clássica
+     │
 views.js ── ui.js ── platform.js      telas · peças de interface · integração opcional
      │        │       pwa.js ── sw.js   app instalável: instalar, "Abrir com", sem internet
      │        │
      │    player.js ──────────────┐   um <audio>, contexto, fila, estado salvo
      │        │                   │
      ├──── retro.js               │   diário de escuta e contas da Retrospectiva
+     │        │                   │
+     ├──── artwork.js             │   fotos e capas da internet (opcional, num iframe isolado)
      │        │                   │
      └──── library.js ── tags.js  │   importação, índices, busca · leitor de tags
               │     └── demo.js   │   álbuns de exemplo (canvas + áudio sintetizado)
@@ -38,18 +42,18 @@ As camadas de baixo não conhecem as de cima. `library.js` e `player.js` nunca t
 
 ## 1. Boot
 
-Enquanto os scripts carregam e o boot roda, `#view` mostra o disco girando (`.booting`, no próprio `index.html`). O primeiro `render` o substitui.
+Enquanto os scripts carregam e o boot roda, `#view` mostra o logo da onda pulsando devagar (`.booting`, no próprio `index.html`). O primeiro `render` o substitui.
 
 `app.js` → `boot()`:
 
 1. `V.store.init()` abre o banco `vitrola` (versão 1). Se não abrir em 5 s, passa a usar `Map`s em memória e `V.store.persistent` fica `false`.
-2. Lê os ajustes (`settings`, `sorts`) do store `kv`.
-3. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`. Na primeira abertura da 1.3.1, também refaz o que tinha vindo do caminho nas músicas lidas antes (seção 4.3).
+2. Lê os ajustes (`settings`: cor dinâmica, busca de fotos e capas, interface; e `sorts`) do store `kv`.
+3. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`. Na primeira abertura da 1.3.1, também refaz o que tinha vindo do caminho nas músicas lidas antes (seção 4.3). Logo depois, `V.art.init()` diz se as fotos e capas achadas pela busca valem (só com ela ligada), antes da primeira tela (seção 14).
 4. Se a biblioteca está vazia e `demoDone` não existe, `V.demo.install()` cria os 6 álbuns de exemplo.
 5. `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar.
 6. Pinta a barra do player e a lista de playlists da barra lateral.
-7. `UI.go(âncora da URL ou 'inicio')`.
-8. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5). O service worker é registrado à parte, no `load` da página.
+7. `UI.go(âncora da URL ou 'inicio')`. Com a interface Fluxo escolhida, o Fluxo abre na frente, a não ser que a âncora peça uma tela; ao recarregar a página, vale o que estava aberto nesta aba (seção 15).
+8. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5). `V.art.start()` marca para 3 s depois a busca de fotos e capas, se ligada, e as cópias que faltam (seção 14). O service worker é registrado à parte, no `load` da página.
 9. Se não há armazenamento, um toast avisa. Por fim, a classe `ready` entra no `<html>`; o teste de ponta a ponta espera por ela antes de começar.
 
 Se algo falhar no boot, `#view` mostra uma mensagem com o erro e um botão "Recarregar".
@@ -173,7 +177,7 @@ No Spotify, cada artista de uma faixa (principal ou participação) é listado �
 - **"Various Artists", "VA", "Various", "Vários artistas", "Diversos"...** (`isVarious`) querem dizer coletânea: o álbum mostra "Vários artistas" e ninguém ganha página com esse nome. No agrupamento, essas variações contam como o mesmo valor, para "VA" numa faixa e "Various Artists" na outra não partirem o álbum.
 - **Sem a tag:** o artista principal mais comum. Vira "Vários artistas" se o disco estiver marcado como coletânea ou se, com 3 ou mais faixas, nenhum artista tiver metade delas.
 
-**Custo:** com 20 mil músicas, uns 90 ms no Node. A separação de artistas da 1.3 custa uns 20 ms (o conjunto de nomes conhecidos e a regra 4, com cache por nome); a limpeza dos nomes compostos da 1.3.1, uns 5 ms. Os cuidados que mantêm esse número (meça com `node tests/perf.mjs`):
+**Custo:** com 20 mil músicas, de 90 a 140 ms no Node (a máquina de testes varia uns 30% de uma rodada para outra). A separação de artistas da 1.3 custa uns 20 ms (o conjunto de nomes conhecidos e a regra 4, com cache por nome); a limpeza dos nomes compostos da 1.3.1, uns 5 ms; as fotos e capas escolhidas da 1.4 (`applyArt`, no fim do `rebuild`), menos de 3 ms, mesmo com uma imagem da internet em cada álbum e artista. Os cuidados que mantêm esse número (meça com `node tests/perf.mjs`):
 - o texto de busca de cada música fica guardado por objeto (`WeakMap`), porque os campos de texto de uma música nunca mudam no lugar;
 - `u.norm` guarda os textos curtos já convertidos (nomes de artista, álbum e gênero se repetem muito);
 - `quality()` usa um `Intl.NumberFormat` criado uma vez só. Criar um por música custava 65% do tempo.
@@ -297,6 +301,8 @@ valor  { id, at, s, ti, ar, al }
 
 ### 6.3 Tocando agora
 - `#np` é um diálogo modal (`aria-modal`). Ao abrir, o resto do app fica `inert` e o foco vai para dentro; ao fechar, volta ao botão que abriu.
+- Não abre com o Fluxo na frente, e abrir o Fluxo fecha a tela cheia (seção 15). A fila flutuante das telas médias fica por baixo dela.
+- A tecla Q, com a tela cheia aberta, mostra a aba A seguir.
 - Três abas:
   - **Letra:** sincronizada, com o verso atual destacado, rolagem suave e clique num verso para pular até ele;
   - **A seguir;**
@@ -309,7 +315,7 @@ valor  { id, at, s, ti, ar, al }
 ### 6.5 Diálogos, menus e toasts
 - **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro, fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. `confirmDlg` e `promptDlg` são atalhos.
 - **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique. Tem navegação por setas, submenus (Adicionar à playlist; Ir para o artista, quando a música ou o álbum tem mais de um) e fecha com Esc ou com um clique fora.
-- **`UI.toast`:** no máximo 3 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer").
+- **`UI.toast`:** no máximo 3 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer"). Com o Fluxo aberto, sobem para o topo da tela.
 
 ## 7. Telas e seleções
 
@@ -349,12 +355,13 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 
 ## 9. Backup
 
-- **`L.exportBackup()`:** JSON `{ app: 'trilha', version: 2, exported, tracks[], playlists[], history[], listens[] }` (até a 1.2, `app: 'vitrola'`; na primeira publicação da 1.3, `'onda'`; os três são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo).
+- **`L.exportBackup()`:** JSON `{ app: 'trilha', version: 2, exported, tracks[], playlists[], history[], listens[], art[] }` (até a 1.2, `app: 'vitrola'`; na primeira publicação da 1.3, `'onda'`; os três são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo). `art` (1.4) leva as fotos e capas da internet, só os endereços, e as voltas ao padrão; imagens escolhidas do computador ficam de fora, como o áudio.
 - **`L.importBackup(text)`:** reconhece cada música pelo id ou por caminho + tamanho.
   - **Plays:** fica o maior valor entre o backup e a biblioteca.
   - **Curtidas:** só são acrescentadas, nunca removidas.
   - **Playlists:** entram com os ids traduzidos. Uma playlist com o mesmo id é substituída.
   - **Diário de escuta:** os registros novos entram, com os ids traduzidos; os repetidos ficam de fora. Um backup da 1.0, sem `listens`, usa o `history` como começo do diário.
+  - **Fotos e capas:** uma escolha feita neste aparelho pela pessoa vale mais. As do backup entram sem a cópia guardada; depois de restaurar, `V.art.keepAll()` baixa as cópias para este aparelho.
   - **Histórico:** só é restaurado se o atual estiver vazio, e **depois** do diário. Ao contrário, a primeira leitura do diário começaria pelo histórico restaurado (sem o tempo ouvido) e os registros exatos do backup ficariam de fora como repetidos.
 - O arquivo é salvo por `V.plat.saveFile`. Se o lugar onde o app está aberto não permitir downloads, o app oferece copiar o texto.
 
@@ -375,13 +382,14 @@ Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro.
 
 - **Instalar como app** (app do Claude para computador): só aparece se `desktop.install.state()` disser `available` ou `installed`. Esse app tem a própria biblioteca, separada da do navegador. Não confundir com o app instalável da seção 13, que não depende do Claude.
 - **Barra de menus:** precisa da permissão `menu-bar`, declarada no manifesto `<script type="application/json" id="claude-artifacts-manifest">` do `index.html`. O menu mostra a música atual com tocar, pausar, anterior, próxima e "Mostrar a Trilha". É atualizado no máximo a cada 800 ms. O ícone do Dock (`drawIcon`) e o da barra de menus (`trayIcon`) são desenhados em canvas com a onda do logo.
-- **Recarga a quente:** quando a plataforma troca a versão da página, `hot.snapshot` guarda `{ route, q, np }` e `hot.ready` devolve. Só é aplicado se a pessoa ainda não clicou em nada (`UI.touched`).
+- **Recarga a quente:** quando a plataforma troca a versão da página, `hot.snapshot` guarda `{ route, q, np, fx }` (`fx`: o Fluxo estava aberto) e `hot.ready` devolve. Só é aplicado se a pessoa ainda não clicou em nada (`UI.touched`).
 
 ## 12. Segurança e privacidade
 
-- Nenhum dado da biblioteca sai do navegador. Não há telemetria nem chamada de rede para fora: a fonte vem junto, em `fonts/`. O service worker só guarda e serve os arquivos do próprio app; as músicas nunca passam por ele.
+- Nenhum dado da biblioteca sai do navegador. Não há telemetria, e a fonte vem junto, em `fonts/`. A única chamada para fora é a busca de fotos e capas, desligada até a pessoa ligar: saem só nomes de artistas, álbuns e músicas (seção 14). O service worker só guarda e serve os arquivos do próprio app; as músicas e as imagens da internet nunca passam por ele.
+- **Scripts de fora:** a resposta JSONP do Deezer roda num iframe `sandbox="allow-scripts"`, sem `allow-same-origin`, longe do IndexedDB e do DOM do app; só os dados voltam, por `postMessage`, e cada campo é conferido. Endereço de imagem só entra se passar em `L.webOk`.
 - **Texto dos arquivos:** sempre escapado (`esc`). Os nomes de playlist também. O teste de ponta a ponta cobre um título com `<img onerror>`.
-- **Capas:** viram `blob:` URLs de imagens redimensionadas em canvas; o arquivo original nunca é inserido como HTML.
+- **Capas:** viram `blob:` URLs de imagens redimensionadas em canvas; o arquivo original nunca é inserido como HTML. As cópias das imagens da internet seguem o mesmo caminho, depois de conferidos os primeiros bytes (JPEG, PNG ou WebP, até 8 MB).
 - **Backup:** importado com validação de formato (`app` igual a `'trilha'`, `'onda'` ou `'vitrola'`) e conversão de tipos.
 - **Pasta vinculada:** só pede leitura (`mode: 'read'`). O app nunca escreve nos arquivos.
 
@@ -448,3 +456,67 @@ O IndexedDB é por origem. O app no endereço `https` não vê a biblioteca do a
 - **"Abrir com" e atalhos do ícone:** Chrome e Edge de computador. No Android, o app abre pelo ícone, e as músicas entram por "Escolher arquivos".
 - **Firefox de computador:** não instala apps da web.
 - **Pasta vinculada no celular:** o Android e o iPhone não têm o seletor de pastas do Chrome de computador; as músicas são copiadas para o app.
+
+## 14. Fotos e capas da internet (`js/artwork.js`)
+
+Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busca, opcional, traz fotos de artistas e capas para álbuns sem capa nos arquivos. Resumo e regras no AGENTS.md ("Fotos e capas da internet"); fontes e limites em `docs/REFERENCIAS.md`.
+
+### 14.1 Pedidos à API do Deezer
+- **JSONP num iframe isolado.** A API não manda `Access-Control-Allow-Origin` (conferido em 21 de dezembro de 2026), então o navegador não deixa ler a resposta de um `fetch`, e ela vem como script (`&output=jsonp&callback=...`). Um iframe `sandbox="allow-scripts"` (sem `allow-same-origin`, com `srcdoc`) carrega esse script e devolve os dados por `postMessage`. O app só aceita mensagens desse iframe, com o número do pedido, e confere cada campo que usa.
+- **Ritmo:** uma fila com um pedido a cada 250 ms (`GAP`) e no máximo 10 s cada um (`WAIT`). Pedidos da pessoa (o diálogo "Trocar foto…") passam na frente dos da busca automática. As respostas ficam guardadas na sessão, por endereço (até 400).
+- **Erros:** código 800 é "nada encontrado"; código 4 é o limite de pedidos: espera 6 s e 12 s, e na terceira vez para a rodada e tenta de novo em 2 minutos. Sem internet, para e continua no evento `online`.
+- **Desligar no meio:** os pedidos da busca automática que ainda não saíram são cancelados, e a rodada para no pedido seguinte.
+
+### 14.2 Busca automática (`run`)
+- **Artistas sem foto** (só os que têm pelo menos uma música de verdade, não os exemplos): primeiro uma música do artista no Deezer cujo artista, ou um dos créditos da música, tenha o mesmo nome; depois um álbum com o mesmo nome de artista; até 4 pedidos de créditos por artista (`LIMIT`). Sem nenhuma confirmação, aceita o nome sozinho só se houver um único artista com ele e ele tiver pelo menos 4 letras.
+- **Álbuns sem capa nos arquivos:** título e artista iguais (comparados sem acentos, maiúsculas e sufixos como "(Deluxe)"; um título que começa pelo outro também vale, com pelo menos 6 letras). Com um resultado só, é ele. Com vários (no Deezer, os discos "Tim Maia" de 1970 a 1973 aparecem como "Tim Maia 1973", "Tim Maia 1970"...), vale o álbum de uma música da pessoa, buscada pelo título; sem ela, o de título igual, e só então o primeiro.
+- **Não achou:** grava `{ none: 1 }` e só procura de novo depois de 30 dias (`AGAIN`) ou em "Procurar de novo".
+- **Progresso:** `#art-status` em Ajustes mostra "Procurando: N de M…" e o resultado.
+
+### 14.3 Escolhas (`L.art`, em `js/library.js`)
+- Cada escolha fica no `kv`, em `arte:r:<chave do artista>` ou `arte:a:<id do álbum>`, e passa por `L.cleanArt` ao entrar e ao carregar (formato no AGENTS.md, "Modelo de dados").
+- `by: 'manual'` (escolha da pessoa) vale mais que tudo e continua valendo com a busca desligada. `by: 'auto'` só preenche o que falta e só aparece com a busca ligada (`L.artAuto`).
+- `L.applyArt()` põe as escolhas sobre os índices, no fim de cada `rebuild()` e a cada escolha:
+  - álbum: `cover` é a capa escolhida pela pessoa, senão a dos arquivos (`cover0`), senão a achada na internet; `coverSet` diz se a pessoa escolheu;
+  - artista: `cover` é a foto, senão a capa do álbum mais recente dele (`first`); `photo` diz se há foto; `cover0` é a reserva para quando a imagem da internet não carrega.
+- Ids de capa que começam com `w` são imagens da internet ainda sem cópia no aparelho (`L.web`); para elas, `L.coverURL` devolve o endereço.
+
+### 14.4 Cópias no aparelho (`keep`, `keepAll`)
+- **Decisão:** a FAQ de desenvolvedores do Deezer diz que as imagens não podem ser guardadas. A primeira versão da busca seguia isso. A pessoa pediu para usar as imagens sem internet, e como o app é pessoal, a Trilha guarda uma cópia das escolhidas e das achadas pela busca. Para voltar atrás, basta não chamar `keep` e `keepAll`; as cópias já guardadas saem com "Voltar ao padrão" ou ao apagar a biblioteca.
+- **Download:** `fetch(endereço, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' })`, com tempo máximo. Funciona porque o servidor de imagens (`cdn-images.dzcdn.net`) responde com `Access-Control-Allow-Origin: *` (conferido em 21 de dezembro de 2026). Se isso mudar, as cópias falham e as imagens continuam aparecendo pelo endereço. Os primeiros bytes têm de ser de JPEG, PNG ou WebP, com até 8 MB. Álbum: a imagem de 1000 px; artista: a de 500 px.
+- **Guardar:** `L.keepArt` → `L.coverFromBytes`, o mesmo caminho das capas dos arquivos (redimensiona em canvas para 360 e 960 px, tira a cor dominante e grava no store `covers`); o id da cópia vai para o campo `cover` da escolha.
+- **Quando:** logo depois de uma escolha, 3 s depois de abrir o app, no evento `online` e em "Procurar de novo". Duas por vez (`KEEP_MAX`); três falhas seguidas pausam até a próxima dessas ocasiões.
+- **Na tela:** com a cópia, a capa é um `blob:` como as outras. Sem ela, `UI.cover` usa o endereço, com `referrerpolicy="no-referrer"` e `data-fb` (a capa dos arquivos); um ouvinte de `error` troca para `data-fb` e, sem ela, para o desenho de capa vazia.
+
+### 14.5 Dentro do artefato
+`V.art.available` fica `false` dentro de um iframe ou com `window.claude`: o navegador do artefato bloqueia scripts e imagens de fora. A seção de Ajustes e o aviso da tela Artistas somem; "Trocar foto…" e "Trocar capa…" explicam o motivo e oferecem só a imagem do computador e, se houver escolha, a volta ao padrão.
+
+## 15. Fluxo (`js/fluxo.js`)
+
+Versão 1.4. A interface alternativa: tela cheia, por cima da Clássica, que continua igual por baixo. Visual em `docs/DESIGN.md` ("Fluxo"); regras no AGENTS.md ("Fluxo, a interface alternativa").
+
+### 15.1 Camadas e estados
+- `#fx` (`z-index` 44) cobre a tela inteira, e `#app` fica `inert`. Menus, diálogos e avisos ficam em `#layer` e `#toasts`, fora do `#app`, e aparecem por cima. A tela cheia (`#np`, 40) e o Fluxo nunca ficam abertos juntos. A fila flutuante das telas médias (30) fica por baixo dos dois.
+- `V.fluxo.show(on, { instant, restore })` só mostra ou esconde. Ao esconder, devolve o foco a quem abriu (se ainda estiver na tela) ou ao botão de tocar.
+- `V.fluxo.setLayout('fluxo' | 'classica', { tell })` grava `UI.settings.layout` e mostra ou esconde.
+- `F.show` grava `sessionStorage['trilha:fluxo']` (`'1'` ou `'0'`). No boot, com a escolha `fluxo`, o Fluxo abre se a aba já estava com ele aberto, ou, na primeira carga da aba, se a âncora for vazia ou `#inicio`.
+- `UI.go` esconde o Fluxo quando a pessoa vai para uma tela da Clássica (nome de artista ou de álbum, "Ver todos"), mas não nas trocas feitas pelo próprio app (`replace`, `silent`).
+
+### 15.2 Desenho
+- **Um laço só:** um `requestAnimationFrame` atualiza a onda, os tempos, a letra e `--amp` enquanto toca; o laço da Clássica para enquanto o Fluxo está aberto. Pausado, nada roda.
+- **Cores:** `fieldColors(cor da capa)` gera as três cores do campo; elas entram em `--c1`, `--c2`, `--c3`, registradas com `@property` para a transição de 1,2 s funcionar.
+- **Volume do trecho:** `sample(onda, fração)` dá o volume perto do ponto que toca; vira `--amp`, que aumenta o campo de cor em até 6%.
+- **Título:** `titleSize` escolhe o tamanho pelo comprimento; cada palavra entra com um atraso de 60 ms.
+- **Letra:** `lineAt(linhas, tempo)` escolhe a linha cantada; três linhas na tela (a anterior, a atual e a próxima).
+
+### 15.3 A onda (`loadPeaks`)
+- Só para a música atual, só com o Fluxo aberto, uma de cada vez e 350 ms depois de a música começar.
+- `L.getFile` → `decodeAudioData` num `OfflineAudioContext` de 8 kHz (ou 22,05 kHz, ou 44,1 kHz, o menor que o navegador aceitar) → `peaks`: 480 pontos de volume (RMS) de 0 a 1, com no máximo ~400 amostras lidas por ponto.
+- Guardadas em memória, as últimas 30 (`cache`, um mapa em ordem de uso).
+- **Limites:** 12 minutos e 64 MB; no celular ou com menos de 4 GB de memória (`navigator.deviceMemory`), 6 minutos e 24 MB. Fora deles, ou num formato que o navegador não abre, fica `calmWave`, a ondulação regular.
+- Para os testes, `V.fluxo.state()` diz se a onda na tela é do arquivo (`'arquivo'`) ou a regular.
+
+### 15.4 Teclado
+- O ouvinte geral (`app.js`) trata V (trocar e gravar), Esc (esconder), Q (aba A seguir), / e Ctrl+K (aba Buscar); F e Alt + setas não fazem nada com o Fluxo aberto.
+- A onda é um `role="slider"`: setas ±5 s, PageUp/PageDown ±30 s, Home e End.
+- Abas (`role="tablist"`) e cartões: setas, Home e End; seta para cima volta do cartão para a aba. A busca do Fluxo toca o primeiro resultado com Enter, e Esc só limpa o texto.

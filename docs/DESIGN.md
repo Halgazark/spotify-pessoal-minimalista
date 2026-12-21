@@ -12,6 +12,7 @@ Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. S
   - o logo e o ícone do app instalado: a onda branca sobre o coral;
   - as capas que faltam;
   - os enfeites dos cartões de gênero e do resumo da Retrospectiva.
+- Duas interfaces (versão 1.4): a **Clássica**, que é a biblioteca, e o **Fluxo**, que é a música em tela cheia (seção "Fluxo"). As regras deste guia valem para as duas; o Fluxo tem as dele por cima.
 - Até a versão 1.2 o app se chamava Vitrola e o motivo era o disco de vinil. Na 1.3 a pessoa pediu um nome moderno, porque não ouve vinil: saíram o nome e todos os discos. O app se chamou Onda por algumas horas e ficou Trilha; o desenho da onda continuou.
 
 ## Princípios
@@ -94,7 +95,7 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | Largura | Layout |
 | --- | --- |
 | A partir de 1200 px | Barra lateral completa (248 px) e conteúdo; a fila, quando aberta, vira uma terceira coluna de 340 px |
-| 1000 a 1199 px | Barra lateral completa; a fila abre por cima, à direita |
+| 1000 a 1199 px | Barra lateral completa; a fila abre por cima, à direita (abaixo da tela cheia e do Fluxo) |
 | 760 a 999 px | Barra lateral vira trilho de ícones (76 px); o atalho da letra some da barra do player |
 | Até 1100 px | A coluna "Álbum" das listas some |
 | Até 1239 px | O botão "tela cheia" some da barra do player (a capa e o título também abrem a tela cheia) |
@@ -131,18 +132,35 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Barras de artista (`.r-bar`) | Retrospectiva | Barra de 8 px em `--coral`, proporcional ao primeiro, com o número ao lado |
 | Destaque (`.r-fact`) | Retrospectiva | Ícone, frase em negrito ("12 dias seguidos") e uma linha de contexto. No máximo 4 |
 | Gráfico de colunas (`.viz`) | Retrospectiva | Veja "Gráficos" |
+| Escolha de interface (`.choice.lay`) | Ajustes → Interface | Dois cartões lado a lado, cada um com um desenho pequeno da interface (`.lay-pv`, 92 × 64 px): a Clássica com barra lateral e player, o Fluxo com o campo de cor e a onda. O escolhido (`aria-pressed`) tem borda e um fundo leve no destaque |
+| Trocar foto ou capa (`.picks`) | Menu de artista e de álbum | Diálogo largo: campo de busca, grade de resultados (cartões de pelo menos 96 px, com nome e apoio; a grade rola sozinha para os botões ficarem à vista) e a nota da fonte. O escolhido tem borda no destaque. Botões: "Escolher do computador…", "Voltar ao padrão" (ou "Tirar a capa") e "Cancelar" |
+
+### Camadas
+
+| Camada | `z-index` | Notas |
+| --- | --- | --- |
+| Fila flutuante (até 1199 px) | 30 | Abaixo da tela cheia e do Fluxo, que a cobrem; continua aberta quando eles fecham |
+| Tela cheia (`#np`) | 40 | Deixa o `#app` inerte |
+| Fluxo (`#fx`) | 44 | Deixa o `#app` inerte; nunca fica aberto junto com a tela cheia |
+| Progresso da importação (`#task`) | 50 | |
+| Menus (`.menu`) | 60 | |
+| Diálogos (`.scrim`) | 70 | |
+| Avisos (`.toasts`) | 80 | |
+| Soltar arquivos (`#drop`) | 90 | |
+
+A tela cheia, o Fluxo, o progresso, os avisos, os menus e os diálogos ficam fora do `#app` no `index.html`: assim funcionam por cima da Clássica inerte.
 
 ## Ícones
 
 - **Formato:** SVG inline desenhado à mão para a Trilha, sem biblioteca externa. `u.icon(nome)` devolve `<svg class="ic" viewBox="0 0 24 24">`.
 - **Traço:** 1,8 px com pontas e junções arredondadas, cor `currentColor`, tamanho padrão de 22 px.
-- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `list`, `link`.
+- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `layout`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `list`, `link`, `stats`, `calendar`, `image`, `spark`.
 - **Ícone novo:** acrescente o `<path>` no mapa `ICONS` de `js/util.js`, no mesmo estilo: grade de 24, só traço. As exceções preenchidas (com a constante `F`) são:
   - os de transporte: `play`, `pause`, `next`, `prev`;
   - `heartf` e `more`;
   - o alto-falante de `vol` e `mute`.
 - **No HTML estático:** use `<i data-ic="nome"></i>`. O `ui.js` troca pelo SVG no carregamento.
-- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo e Mix do dia). **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco.
+- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo, Mix do dia e o botão que abre o Fluxo). **`layout`** desenha a Clássica (barra lateral e player) e volta do Fluxo para ela; **`image`** é "Trocar foto…" e "Trocar capa…". **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco.
 
 ## Gráficos
 
@@ -174,6 +192,26 @@ Só a Retrospectiva tem gráficos. As regras valem para qualquer gráfico novo:
   - cada gráfico tem o botão "Ver como tabela" (`aria-pressed`), que troca o desenho por uma tabela de verdade.
 - **Largura:** a tela usa *container queries* (`.r-body`): duas colunas a partir de 880 px; números em 2 colunas abaixo de 640 px.
 
+## Fluxo
+
+A interface alternativa (versão 1.4): tela cheia, para deixar tocando. Na Clássica, a capa colore a moldura; no Fluxo, a capa vira o ambiente.
+
+- **Fundo:** um campo de cor com três manchas radiais (78, 66 e 48 vmax), nas cores `--c1`, `--c2` e `--c3`. Elas saem da cor da capa e de duas vizinhas no círculo das cores (`fieldColors`); capa cinza dá campo cinza, música sem cor de capa usa o tom do nome do álbum, e sem música fica o coral do logo. As manchas andam devagar (34, 41 e 47 s, ida e volta), e o campo cresce até 6% com o volume do trecho que toca (`--amp`). Ao trocar de música, as cores mudam em 1,2 s.
+- **Texto sobre a cor:** a tinta com transparência (`--fx-soft`, 68% de `--ink`), e não `--mute`, para o contraste valer sobre qualquer cor do campo. O destaque continua sendo a cor da capa.
+- **De cima para baixo:**
+  1. barra do topo: a marca com o selo "Fluxo", o "Tocando de" no meio e, à direita, o menu da música e o botão "Clássica";
+  2. palco: a capa (até 480 px, cantos de 20 px, sombra tingida com a cor da capa) e, ao lado, o título, o artista e a letra;
+  3. a onda, que é a barra de progresso;
+  4. os tempos, com o botão "Letra" entre eles;
+  5. os controles (curtir, aleatório, anterior, tocar, próxima, repetir e som), com o tocar de 68 px no destaque;
+  6. o rio: as abas e os cartões.
+- **Título:** peso 800, `letter-spacing` -0,035em, no máximo 3 linhas, em três tamanhos pelo comprimento (até 108, 76 ou 54 px; menor com a letra na tela). As palavras entram uma a uma: sobem 0,42em saindo de um desfoque, em 0,8 s, com 60 ms entre elas.
+- **Letra:** três linhas. A anterior e a próxima pequenas, em 45% da tinta; a cantada grande (até 48 px). Quando a linha muda, as três sobem uma logo depois da outra (50 ms). Em telas baixas (até 760 px de altura) e no celular, sai a linha que já passou.
+- **A onda:** barras de 3 px com 3 px de espaço e pontas redondas, altura pelo volume do trecho. O que já tocou fica no destaque; o resto, em 24% da tinta (12% sem música). Com o mouse em cima, uma linha fina e uma dica com o tempo. Quando a onda do arquivo fica pronta, a ondulação regular se transforma nela em 0,52 s. A ondulação regular é igual para toda música: não finge ser a onda dela.
+- **O rio:** abas em pílula de 34 px (a escolhida com fundo `--ink`) e uma fileira de cartões de 244 × 68 px, translúcidos sobre o campo, com capa de 50 px, título e apoio, e `scroll-snap`. Artistas com capa redonda; a música tocando com o título no destaque; a posta na fila com a marca "NA FILA". Na aba Buscar, um campo em pílula fica à esquerda dos cartões.
+- **Celular:** a capa em cima e o texto centralizado embaixo, sem o "Tocando de"; a onda com 54 px; cartões de 220 px; com a busca aberta, a letra sai.
+- **Avisos:** sobem para o topo, longe dos cartões. A partir de 1000 px de largura, ficam no meio da barra do topo, sem cobrir o título.
+
 ## Motivo de onda
 
 A linha em onda é onda sonora e é o caminho da trilha. É um desenho só, um período de onda com pontas redondas: `M120 256C166 176 210 176 256 256S346 336 392 256` num quadro de 512. Ele aparece em:
@@ -204,13 +242,15 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - 0,1–0,2 s em cores e escalas de botão;
   - 0,15 s no surgimento de menus e diálogos (`pop`, `fade`);
   - 0,2 s nos toasts;
-  - 0,28 s na entrada da tela cheia, que sobe 24 px.
+  - 0,28 s na entrada da tela cheia, que sobe 24 px;
+  - 0,45 s na entrada do Fluxo, que aparece com um leve zoom (de 101,5%).
 - **Animações contínuas** só com significado:
   - barrinhas de equalizador na música que está tocando (param quando pausa);
   - pulso no botão de tocar enquanto carrega;
-  - o logo respirando (diminui e volta, 1,4 s) no lugar do conteúdo enquanto o app abre. Ele só aparece se a abertura passar de 0,4 s (`.booting`).
+  - o logo respirando (diminui e volta, 1,4 s) no lugar do conteúdo enquanto o app abre. Ele só aparece se a abertura passar de 0,4 s (`.booting`);
+  - no Fluxo: as manchas do campo de cor (34 a 47 s por ida), o campo que respira com o volume, as palavras do título e a troca de linha da letra. Pausado, o campo para de respirar.
 - **Rolagens suaves** (prateleiras, letra) viram instantâneas com "reduzir movimento".
-- **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas.
+- **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas. No Fluxo, as palavras do título já aparecem inteiras e o campo fica parado.
 
 ## Acessibilidade
 
@@ -223,6 +263,7 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - `aria-valuetext` nas faixas ("1:02 de 3:45");
   - cada linha da lista anuncia "título, artista, tocando agora".
 - **Tela cheia:** é um `role="dialog"` com `aria-modal`. O resto do app fica `inert` enquanto ela está aberta, e o foco volta ao botão que a abriu.
+- **Fluxo:** a Clássica fica `inert` por baixo. A onda é um `role="slider"` com `aria-valuetext`; as abas são um `tablist`; cada cartão diz o que toca. Ao esconder, o foco volta a quem abriu o Fluxo.
 - **Contraste:** texto e destaque com pelo menos 4,5:1 (veja "Cores").
 - **Campos de texto** têm 16 px, para o iPhone não aproximar a tela.
 

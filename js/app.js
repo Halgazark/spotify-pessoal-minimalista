@@ -17,8 +17,22 @@
     const r = el.closest('[data-k]');
     return l && l._list && r ? { list: l._list, k: +r.dataset.k, id: r.dataset.id } : null;
   };
-  const saveSettings = () => V.store.setKv('settings', { dynColor: UI.settings.dynColor });
+  // webArt: busca de fotos e capas ligada (true), recusada (false) ou ainda sem resposta (undefined).
+  // layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js).
+  const saveSettings = () => V.store.setKv('settings', { dynColor: UI.settings.dynColor, webArt: UI.settings.webArt, layout: UI.settings.layout });
+  UI.saveSettings = saveSettings;
+  // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
+  // vai para o título.
+  function artAnswered() {
+    UI.refresh();
+    const h = document.querySelector('#view h1');
+    if (h) {
+      h.tabIndex = -1;
+      h.focus({ preventScroll: true });
+    }
+  }
   function focusSearch() {
+    if (V.fluxo.on) return V.fluxo.chip('search', true);
     if (UI.mobile.matches) {
       UI.focusSearch = true;
       if (UI.route.v === 'busca') $('#q2') && $('#q2').focus();
@@ -82,6 +96,10 @@
       UI.paintNp();
     },
     'np-menu': (el) => P.current && UI.trackMenu(el, P.current),
+    // Interface: Fluxo (fluxo.js) ou Clássica. A escolha fica guardada para a próxima vez.
+    fluxo: () => V.fluxo.setLayout('fluxo'),
+    'layout-classic': () => V.fluxo.setLayout('classica', { tell: true }),
+    layout: (el) => V.fluxo.setLayout(el.dataset.val),
     lyric: (el) => UI.seekLyric(+el.dataset.i),
     'details-current': () => P.current && UI.details(L.tracks.get(P.current)),
     'q-play': (el) => P.playQueued(+el.dataset.i),
@@ -134,6 +152,30 @@
       saveSettings();
       UI.applyAccent(L.tracks.get(P.current));
       el.setAttribute('aria-checked', String(UI.settings.dynColor));
+    },
+    // Fotos e capas pela internet (artwork.js). setOn avisa a tela ('art'), que se redesenha.
+    'toggle-art': (el) => {
+      UI.settings.webArt = !V.art.on;
+      saveSettings();
+      V.art.setOn(UI.settings.webArt);
+      el.setAttribute('aria-checked', String(V.art.on));
+    },
+    'art-yes': () => {
+      UI.settings.webArt = true;
+      saveSettings();
+      V.art.setOn(true);
+      artAnswered();
+      UI.toast('Buscando fotos e capas. Elas aparecem aos poucos.');
+    },
+    'art-no': () => {
+      UI.settings.webArt = false;
+      saveSettings();
+      artAnswered();
+      UI.toast('Tudo bem. Dá para ligar depois em Ajustes, em “Fotos e capas”.', { ms: 5000 });
+    },
+    'art-again': () => {
+      if (V.art.running) return UI.toast('A busca já está em andamento.');
+      V.art.run(true);
     },
     export: () => V.plat.exportBackup(),
     'import-backup': () => $('#in-backup').click(),
@@ -211,6 +253,7 @@
     const k = e.key;
     if (k === 'Escape') {
       if (document.querySelector('.menu, .scrim')) return;
+      if (V.fluxo.on) return V.fluxo.show(false);
       if (!$('#np').hidden) return UI.closeNp();
       if (!$('#queue').hidden) return UI.toggleQueue(false);
       return;
@@ -220,7 +263,7 @@
     // navegador não transforma o Enter em clique nesses links, então o clique vem daqui.
     if (k === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && t.matches && t.matches('a[data-go]:not([href])')) return e.preventDefault(), t.click();
     if (u.isTyping(t) || document.querySelector('.scrim')) return;
-    if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight')) return e.preventDefault(), UI.step(k === 'ArrowLeft' ? -1 : 1);
+    if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight')) return V.fluxo.on ? undefined : (e.preventDefault(), UI.step(k === 'ArrowLeft' ? -1 : 1));
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const shelf = t.closest && t.closest('.shelf');
     if (shelf && (k === 'ArrowLeft' || k === 'ArrowRight')) {
@@ -259,8 +302,14 @@
           case 's': P.setShuffle(!P.shuffle); UI.toast(P.shuffle ? 'Aleatório ligado' : 'Aleatório desligado'); break;
           case 'r': P.cycleRepeat(); UI.toast({ off: 'Repetir desligado', all: 'Repetindo tudo', one: 'Repetindo esta música' }[P.repeat]); break;
           case 'l': if (P.current) UI.like(P.current); break;
-          case 'q': UI.toggleQueue(); break;
-          case 'f': $('#np').hidden ? UI.openNp() : UI.closeNp(); break;
+          case 'q':
+            // Com o Fluxo ou a tela cheia na frente, a fila aparece dentro deles (o painel da Clássica fica por baixo).
+            if (V.fluxo.on) V.fluxo.chip('next', true);
+            else if (!$('#np').hidden) (UI.npTab = 'queue'), UI.paintNp(), $('#tab-queue').focus();
+            else UI.toggleQueue();
+            break;
+          case 'f': if (!V.fluxo.on) $('#np').hidden ? UI.openNp() : UI.closeNp(); break;
+          case 'v': V.fluxo.setLayout(V.fluxo.on ? 'classica' : 'fluxo'); break;
           case '/': e.preventDefault(); focusSearch(); break;
           case '?': showKeys(); break;
           default: return;
@@ -300,8 +349,11 @@
     await V.store.init();
     const settings = await V.store.kv('settings', {});
     UI.settings.dynColor = settings.dynColor !== false;
+    UI.settings.webArt = typeof settings.webArt === 'boolean' ? settings.webArt : undefined;
+    UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
     UI.settings.sorts = (await V.store.kv('sorts', {})) || {};
     await L.load();
+    V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada
     if (!L.tracks.size && !(await V.store.kv('demoDone', false))) await V.demo.install().catch((e) => console.warn('Trilha: exemplos', e));
     await P.restore();
     UI.paintSidePlaylists();
@@ -311,10 +363,18 @@
     UI.paintVolume();
     const h = location.hash.slice(1);
     UI.go(TOP.includes(h) ? h : 'inicio', { replace: true, silent: true, force: true });
+    // Fluxo escolhido em Ajustes abre na frente; um atalho para uma tela (#busca, #curtidas) abre a tela.
+    // Ao recarregar a página, vale o que estava aberto nesta aba (fluxo.js guarda no sessionStorage).
+    let fxWas = null;
+    try {
+      fxWas = sessionStorage.getItem('trilha:fluxo');
+    } catch {}
+    if (UI.settings.layout === 'fluxo' && (fxWas ? fxWas === '1' : !h || h === 'inicio')) V.fluxo.show(true, { instant: true });
     V.plat.booted = true;
     V.plat.applyHot();
     V.plat.initDesktop();
     V.pwa.start();
+    V.art.start();
     if (!V.store.persistent) UI.toast('Este navegador não deixa guardar dados aqui: a biblioteca dura até fechar a página.', { ms: 7000 });
     document.documentElement.classList.add('ready');
   }

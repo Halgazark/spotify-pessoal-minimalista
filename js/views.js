@@ -29,21 +29,28 @@
   const hero = (o) =>
     `<header class="hero${o.cls ? ' ' + o.cls : ''}" style="--tint:${o.tint}${o.hue != null ? `;--h:${o.hue}` : ''}"><div class="h-art">${o.art}</div><div class="h-txt"><p class="kind">${esc(o.kind)}</p><h1>${esc(o.title)}</h1><p class="meta">${o.meta}</p></div></header>`;
   const notFound = () => ({ title: 'Não encontrado', html: `<div class="view"><div class="empty">${icon('info')}<h2>Isto não está mais na biblioteca</h2><button class="btn" data-go="inicio">Ir para o início</button></div></div>` });
+  // Quantos cartões a grade de cada rota já mostrou. Ao redesenhar a mesma tela (uma foto que chegou,
+  // uma importação, voltar pelo histórico), a grade volta com todos eles: com só os 120 primeiros, a
+  // rolagem guardada passaria do fim e a tela pularia para cima.
+  const gridShown = new WeakMap();
   // Grade que desenha aos poucos (120 por vez) conforme a rolagem chega ao fim.
   function lazyGrid(items, fn, cls = '') {
-    const first = items.slice(0, 120).map(fn).join('');
+    const route = UI.route;
+    const start = Math.min(items.length, Math.max(120, (route && gridShown.get(route)) || 0));
+    const first = items.slice(0, start).map(fn).join('');
     return {
-      html: `<div class="grid ${cls}">${first}</div>${items.length > 120 ? '<div class="sentinel" aria-hidden="true" style="height:1px"></div>' : ''}`,
+      html: `<div class="grid ${cls}">${first}</div>${items.length > start ? '<div class="sentinel" aria-hidden="true" style="height:1px"></div>' : ''}`,
       mount(el) {
         const s = el.querySelector('.sentinel');
         if (!s) return;
         const grid = s.previousElementSibling;
-        let n = 120;
+        let n = start;
         const io = new IntersectionObserver(
           (es) => {
             if (!es.some((e) => e.isIntersecting)) return;
             grid.insertAdjacentHTML('beforeend', items.slice(n, n + 120).map(fn).join(''));
             n += 120;
+            if (route) gridShown.set(route, n);
             if (n >= items.length) (io.disconnect(), s.remove());
           },
           { root: $('#main'), rootMargin: '600px' }
@@ -95,11 +102,11 @@
     if (src.type === 'mix') return UI.tile({ go: 'mix', title: 'Mix do dia', art: `<div class="mix-art">${icon('wave')}</div>`, ctx: 'mix' });
     if (src.type === 'album') {
       const a = L.albums.get(src.id);
-      return a ? UI.tile({ go: 'album', id: a.id, title: a.title, art: UI.cover(a.cover, { hue: u.hueOf(a.title) }), ctx: 'album:' + a.id, menu: 'album:' + a.id }) : '';
+      return a ? UI.tile({ go: 'album', id: a.id, title: a.title, art: UI.cover(a.cover, { hue: u.hueOf(a.title), fb: a.cover0 }), ctx: 'album:' + a.id, menu: 'album:' + a.id }) : '';
     }
     if (src.type === 'artist') {
       const r = L.artists.get(src.id);
-      return r ? UI.tile({ go: 'artista', id: r.id, title: r.name, art: UI.cover(r.cover, { hue: u.hueOf(r.name) }), ctx: 'artist:' + r.id, menu: 'artist:' + r.id }) : '';
+      return r ? UI.tile({ go: 'artista', id: r.id, title: r.name, art: UI.cover(r.cover, { hue: u.hueOf(r.name), fb: r.cover0 }), ctx: 'artist:' + r.id, menu: 'artist:' + r.id }) : '';
     }
     if (src.type === 'playlist') {
       const p = L.playlists.get(src.id);
@@ -191,10 +198,10 @@
       const it = r.top.item;
       const [kind, title, sub, art, go, ctx] =
         r.top.type === 'artist'
-          ? ['Artista', it.name, u.plural(it.tracks.length, 'música', 'músicas'), UI.cover(it.cover, { cls: 'round', hue: u.hueOf(it.name) }), 'artista', 'artist:' + it.id]
+          ? ['Artista', it.name, u.plural(it.tracks.length, 'música', 'músicas'), UI.cover(it.cover, { cls: 'round', hue: u.hueOf(it.name), fb: it.cover0 }), 'artista', 'artist:' + it.id]
           : r.top.type === 'album'
-            ? ['Álbum', it.title, it.artist, UI.cover(it.cover, { hue: u.hueOf(it.title) }), 'album', 'album:' + it.id]
-            : ['Música', it.title, L.artistName(it), UI.cover(it.cover, { hue: u.hueOf(it.album) }), null, null];
+            ? ['Álbum', it.title, it.artist, UI.cover(it.cover, { hue: u.hueOf(it.title), fb: it.cover0 }), 'album', 'album:' + it.id]
+            : ['Música', it.title, L.artistName(it), UI.cover(L.coverOf(it), { hue: u.hueOf(it.album), fb: it.cover }), null, null];
       best = `<div class="best"><div class="art">${art}</div><div><button class="nm c-link" ${go ? `data-go="${go}" data-id="${esc(it.id)}"` : `data-act="play-track" data-id="${esc(it.id)}"`}>${esc(title)}</button><p class="muted">${esc(kind)} · ${esc(sub)}</p></div><button class="fab" data-act="${ctx ? 'play' : 'play-track'}" ${ctx ? `data-ctx="${esc(ctx)}"` : `data-id="${esc(it.id)}"`} aria-label="Tocar ${esc(title)}">${icon('play')}</button></div>`;
     }
     const albums = r.albums.slice(0, 12).map((id) => L.albums.get(id));
@@ -282,7 +289,7 @@
     ].filter(Boolean).join('');
     return {
       title: a.title,
-      html: `<div class="view">${hero({ tint: UI.tintOf(a.cover, a.title), art: UI.cover(a.cover, { full: true, hue: u.hueOf(a.title), alt: `Capa de ${a.title}` }), kind: a.loose ? 'Faixas sem álbum' : 'Álbum', title: a.title, meta })}
+      html: `<div class="view">${hero({ tint: UI.tintOf(a.cover, a.title), art: UI.cover(a.cover, { full: true, hue: u.hueOf(a.title), alt: `Capa de ${a.title}`, fb: a.cover0 }), kind: a.loose ? 'Faixas sem álbum' : 'Álbum', title: a.title, meta })}
         ${actions('album:' + a.id)}
         <div id="tracklist"></div>
         ${others.length ? UI.shelf(`Mais de ${L.artists.get(arId).name}`, others.map(UI.albumCard)) : ''}</div>`,
@@ -301,9 +308,14 @@
     if (!list.length) return { title: 'Artistas', html: `<div class="view">${pageH('Artistas', '')}${emptyBlock('artist', 'Nenhum artista ainda', 'Os artistas aparecem conforme você adiciona músicas.')}</div>` };
     const g = lazyGrid(list, UI.artistCard);
     UI.exportFn = () => ({ sel: '#view', rows: list.map((r) => ({ Artista: r.name, Álbuns: r.albums.length, Músicas: r.tracks.length, Plays: r.plays })) });
+    // Enquanto a pessoa não decidiu, oferece a busca de fotos (artwork.js): sem foto, o artista mostra
+    // a capa de um álbum dele.
+    const offer = V.art.offer()
+      ? `<div class="note acc" id="art-offer">${icon('image')}<p><strong>Quer fotos dos artistas?</strong>Sem foto, cada artista aparece com a capa de um álbum. A Trilha pode buscar no Deezer fotos para os artistas e capas para os álbuns que não têm. Vão para a internet só os nomes de artistas, álbuns e músicas.</p><div class="row"><button class="btn primary" data-act="art-yes">Buscar fotos</button><button class="btn" data-act="art-no">Agora não</button></div></div>`
+      : '';
     return {
       title: 'Artistas',
-      html: `<div class="view">${pageH('Artistas', u.plural(list.length, 'artista', 'artistas'))}${chips('artistas', [['name', 'A–Z'], ['plays', 'Mais tocados'], ['tracks', 'Mais músicas']], sort)}${g.html}</div>`,
+      html: `<div class="view">${pageH('Artistas', u.plural(list.length, 'artista', 'artistas'))}${offer}${chips('artistas', [['name', 'A–Z'], ['plays', 'Mais tocados'], ['tracks', 'Mais músicas']], sort)}${g.html}</div>`,
       mount: g.mount,
     };
   };
@@ -318,7 +330,7 @@
     const meta = [albums.length ? `<span>${u.plural(albums.length, 'álbum', 'álbuns')}</span>` : '', `<span>${u.plural(ar.tracks.length, 'música', 'músicas')}</span>`, ar.plays ? `<span class="muted">${u.plural(ar.plays, 'play', 'plays')}</span>` : ''].filter(Boolean).join('');
     return {
       title: ar.name,
-      html: `<div class="view">${hero({ tint: UI.tintOf(ar.cover, ar.name), art: UI.cover(ar.cover, { cls: 'round', full: true, hue: u.hueOf(ar.name) }), kind: 'Artista', title: ar.name, meta })}
+      html: `<div class="view">${hero({ tint: UI.tintOf(ar.cover, ar.name), art: UI.cover(ar.cover, { cls: 'round', full: true, hue: u.hueOf(ar.name), fb: ar.cover0 }), kind: 'Artista', title: ar.name, meta })}
         ${actions('artist:' + ar.id)}
         <section><div class="sec-h"><h2>${ids.some((id) => L.tracks.get(id).plays) ? 'Populares' : 'Músicas'}</h2></div><div id="tracklist"></div>${ids.length > 5 ? `<button class="btn ghost sm" data-act="artist-all" style="margin-top:8px">${expanded ? 'Mostrar menos' : `Ver todas (${u.num(ids.length)})`}</button>` : ''}</section>
         ${albums.length ? `<section><div class="sec-h"><h2>Álbuns</h2></div><div class="grid">${albums.map(UI.albumCard).join('')}</div></section>` : ''}
@@ -623,7 +635,7 @@
       .slice(0, 10)
       .map((x, i) => {
         const times = u.plural(x.plays, 'vez', 'vezes');
-        const inner = (n, sub) => `<span class="n">${n}</span><span class="art">${UI.cover(x.cover, { hue: u.hueOf(x.title) })}</span><span class="tt"><span class="tn">${esc(x.title)}</span><span class="ta">${esc(sub)}</span></span><span class="pl">${times}</span>`;
+        const inner = (n, sub) => `<span class="n">${n}</span><span class="art">${UI.cover(x.cover, { hue: u.hueOf(x.title), fb: x.fb })}</span><span class="tt"><span class="tn">${esc(x.title)}</span><span class="ta">${esc(sub)}</span></span><span class="pl">${times}</span>`;
         if (!x.id) return `<div class="r-song off">${inner(`<span class="num">${i + 1}</span>`, `${x.artist} · fora da biblioteca`)}</div>`;
         return `<button class="r-song" data-act="play" data-ctx="${esc(ctx)}" data-i="${k++}" aria-label="${esc(`${i + 1}º: ${x.title}, de ${x.artist}, ${times}. Tocar`)}">${inner(`<span class="num">${i + 1}</span>${icon('play')}`, x.artist)}</button>`;
       })
@@ -656,7 +668,7 @@
       albums.length >= 2
         ? UI.shelf(
             'Álbuns favoritos',
-            albums.map((a) => UI.card({ go: 'album', id: a.id, title: a.title, sub: `${esc(a.artist)}<br>${esc(u.plural(a.plays, 'música tocada', 'músicas tocadas'))}`, art: UI.cover(a.cover, { hue: u.hueOf(a.title) }), ctx: 'album:' + a.id, menu: 'album:' + a.id }))
+            albums.map((a) => UI.card({ go: 'album', id: a.id, title: a.title, sub: `${esc(a.artist)}<br>${esc(u.plural(a.plays, 'música tocada', 'músicas tocadas'))}`, art: UI.cover(a.cover, { hue: u.hueOf(a.title), fb: a.fb }), ctx: 'album:' + a.id, menu: 'album:' + a.id }))
           )
         : '';
 
@@ -810,19 +822,28 @@
     ['S', 'Aleatório'],
     ['R', 'Repetir: tudo, uma, desligado'],
     ['L', 'Curtir a música que está tocando'],
-    ['Q', 'Mostrar ou esconder a fila'],
+    ['Q', 'Mostrar ou esconder a fila (no Fluxo e na tela cheia, ir para A seguir)'],
     ['F', 'Tocando agora em tela cheia'],
+    ['V', 'Trocar entre a interface Clássica e o Fluxo'],
     ['/ ou Ctrl + K', 'Buscar'],
     ['Alt + ← →', 'Voltar ou avançar entre telas'],
     ['↑ ↓ e Enter', 'Escolher e tocar numa lista'],
     ['Shift + F10', 'Menu da música selecionada'],
-    ['Esc', 'Fechar menus, painéis e a tela cheia'],
+    ['Esc', 'Fechar menus, painéis, a tela cheia e o Fluxo'],
     ['?', 'Ver os atalhos'],
   ];
   UI.KEYS = KEYS;
   const keysHTML = () => `<div class="keys">${KEYS.map(([k, d]) => `<span>${k.split(' ou ').map((x) => x.split(' + ').map((y) => `<kbd>${esc(y)}</kbd>`).join(' + ')).join(' ou ')}</span><span>${esc(d)}</span>`).join('')}</div>`;
   UI.keysHTML = keysHTML;
   const sw = (act, on, label) => `<button class="sw" role="switch" data-act="${act}" aria-checked="${!!on}" aria-label="${esc(label)}"></button>`;
+  // As duas interfaces (fluxo.js), cada uma com um desenho pequeno de como ela é.
+  const BARS = [0.35, 0.6, 0.9, 0.55, 0.75, 1, 0.7, 0.45, 0.8, 0.95, 0.6, 0.4, 0.65, 0.3];
+  const layoutsHTML = () => {
+    const on = UI.settings.layout === 'fluxo' ? 'fluxo' : 'classica';
+    const wave = `<svg viewBox="0 0 84 20" aria-hidden="true">${BARS.map((v, i) => `<rect x="${i * 6 + 1}" y="${(10 - v * 9).toFixed(1)}" width="3" height="${(v * 18).toFixed(1)}" rx="1.5"${i < 6 ? ' class="on"' : ''}/>`).join('')}</svg>`;
+    const opt = (val, name, text, pv) => `<button class="choice lay" data-act="layout" data-val="${val}" aria-pressed="${on === val}">${pv}<span class="lay-t"><b>${name}</b><span>${text}</span></span></button>`;
+    return `<div class="lays" role="group" aria-label="Interface">${opt('classica', 'Clássica', 'Barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.', '<span class="lay-pv cl" aria-hidden="true"><i></i><i></i><i></i><i></i></span>')}${opt('fluxo', 'Fluxo', 'Tela cheia com a cor da capa, a onda da música como barra de progresso, a letra em destaque e o que ouvir logo embaixo.', `<span class="lay-pv fl" aria-hidden="true">${wave}</span>`)}</div>`;
+  };
   const CREDITS = [
     ['Navidrome', 'https://github.com/navidrome/navidrome'],
     ['Koel', 'https://github.com/koel/koel'],
@@ -855,9 +876,19 @@
         <div class="row"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
       </section>
       ${roots.length ? `<section><h2>Pastas vinculadas</h2><div class="roots">${roots.map((r) => `<div class="root">${icon('folder')}<div><b>${esc(r.name)}</b><p class="muted" data-perm="${esc(r.id)}">${u.plural([...L.tracks.values()].filter((t) => t.rootId === r.id).length, 'música', 'músicas')}</p></div><button class="btn sm" data-act="rescan" data-id="${esc(r.id)}">${icon('refresh')}Ler de novo</button><button class="btn sm ghost danger" data-act="unlink" data-id="${esc(r.id)}">Desvincular</button></div>`).join('')}</div></section>` : ''}
+      <section id="ui-set"><h2>Interface</h2>
+        ${layoutsHTML()}
+        <p class="muted lay-hint">Dá para trocar a qualquer hora pela tecla V ou pelo botão de onda no player.</p>
+      </section>
       <section><h2>Reprodução</h2>
         <div class="set-row"><div><b>Normalizar volume</b><p class="d">Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.</p></div>${sw('toggle-rg', P.rg, 'Normalizar volume')}</div>
         <div class="set-row"><div><b>Cor da capa no destaque</b><p class="d">Botões e barra de progresso ganham a cor do álbum que está tocando.</p></div>${sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque')}</div>
+      </section>
+      <section id="art-set"><h2>Fotos e capas</h2>
+        ${V.art.available ? `<div class="set-row"><div><b>Buscar fotos e capas na internet</b><p class="d">Procura no Deezer fotos para os artistas e capas para os álbuns sem capa nos arquivos. Vão para a internet só os nomes de artistas, álbuns e músicas. As imagens ficam guardadas no aparelho e aparecem mesmo sem internet.</p></div>${sw('toggle-art', V.art.on, 'Buscar fotos e capas na internet')}</div>` : ''}
+        <p class="muted art-status" id="art-status" aria-live="polite">${esc(V.art.statusText())}</p>
+        ${V.art.available && V.art.on ? `<div class="row"><button class="btn" data-act="art-again">${icon('refresh')}Procurar de novo</button></div>` : ''}
+        <p class="muted art-hint">Para trocar uma imagem, abra o menu de um artista ou de um álbum e escolha “Trocar foto…” ou “Trocar capa…”: dá para escolher outra imagem${V.art.available ? ' da busca' : ''} ou uma do computador.</p>
       </section>
       <section id="desk-set" hidden><h2>Aplicativo</h2><div id="desk-body"></div><div id="pwa-body"></div></section>
       <section><h2>Backup</h2>
@@ -875,7 +906,7 @@
         <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador. Os arquivos do seu computador não são tocados.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
       </section>
       <section class="credits"><h2>Sobre</h2>
-        <p class="muted">Trilha 1.3.1. Toca a sua coleção direto do navegador, sem servidor, sem conta e sem enviar nada para a internet. Feito com HTML, CSS e JavaScript puros.</p>
+        <p class="muted">Trilha 1.4. Toca a sua coleção direto do navegador, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de fotos e capas, se você ligar. Feito com HTML, CSS e JavaScript puros.</p>
         <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
       </section></div>`,
       async mount(el) {

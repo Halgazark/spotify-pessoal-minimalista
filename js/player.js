@@ -439,7 +439,11 @@
     const ms = navigator.mediaSession;
     if (!ms || typeof MediaMetadata === 'undefined') return;
     try {
-      const art = t.cover ? [{ src: L.coverURL(t.cover, true), sizes: '512x512', type: 'image/jpeg' }] : [];
+      // A capa que a tela mostra (pode vir da internet: sem conexão, fica a do arquivo).
+      let id = L.coverOf(t);
+      if (id && id[0] === 'w' && navigator.onLine === false) id = t.cover;
+      const url = id ? L.coverURL(id, true) : '';
+      const art = url ? [{ src: url, sizes: id[0] === 'w' ? '1000x1000' : '512x512', type: 'image/jpeg' }] : [];
       ms.metadata = new MediaMetadata({ title: t.title, artist: L.artistName(t), album: t.album || '', artwork: art });
     } catch {}
   }
@@ -546,6 +550,11 @@
 
   // O histórico de escuta foi apagado: a audição salva não volta para o diário.
   V.on('listens-cleared', () => (resume = null));
+  // Capa trocada (artwork.js): a notificação do sistema também troca.
+  V.on('art', () => {
+    const t = L.tracks.get(P.current);
+    if (t) mediaMeta(t);
+  });
 
   // A biblioteca mudou (remoções): tira do player o que sumiu.
   V.on('library', () => {

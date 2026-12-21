@@ -69,6 +69,7 @@
     if (!f) return;
     try {
       const r = await L.importBackup(await f.text());
+      if (r.arts && V.art) V.art.keepAll(); // baixa as fotos e capas do backup para este aparelho
       UI.toast(`Backup restaurado: ${u.plural(r.matched, 'música reconhecida', 'músicas reconhecidas')} de ${u.num(r.total)}, ${u.plural(r.lists, 'playlist', 'playlists')}`, { ms: 6000 });
     } catch (err) {
       UI.toast(err && err.message ? err.message : 'Não consegui ler este arquivo.', { ms: 5000 });
@@ -85,7 +86,7 @@
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) {
     try {
-      hot.snapshot(() => ({ route: UI.route ? { v: UI.route.v, id: UI.route.id ?? null } : null, q: UI.q || '', np: !$('#np').hidden }));
+      hot.snapshot(() => ({ route: UI.route ? { v: UI.route.v, id: UI.route.id ?? null } : null, q: UI.q || '', np: !$('#np').hidden, fx: !!(V.fluxo && V.fluxo.on) }));
     } catch {}
   }
   if (hot && hot.ready) {
@@ -103,6 +104,7 @@
     if (d.q) UI.q = d.q;
     $('#q').value = UI.q;
     UI.go({ v: d.route.v, id: d.route.id ?? undefined }, { replace: true, silent: true });
+    if (typeof d.fx === 'boolean' && V.fluxo.on !== d.fx) V.fluxo.show(d.fx, { instant: true, restore: false });
     if (d.np) UI.openNp();
   }
 

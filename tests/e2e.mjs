@@ -12,6 +12,7 @@
 // O teste sobe sozinho um servidor estático na pasta do projeto, numa porta livre.
 
 import http from 'node:http';
+import zlib from 'node:zlib';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -1425,6 +1426,577 @@ await step('trocar de tela pelo teclado põe o foco no título, sem contorno nel
   ok(r.contorno === 'none', 'o título ficou com contorno: ' + JSON.stringify(r));
   await page.context().close();
 });
+
+/* =================== fotos e capas (Deezer simulado) =================== */
+console.log('\nFotos e capas (Deezer simulado)');
+// PNG de uma cor só: as imagens simuladas do Deezer e a imagem "do computador".
+function png(w, h, [r, g, b]) {
+  const T = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf) => {
+    let c = 0xffffffff;
+    for (const x of buf) c = T[(c ^ x) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const td = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const c = Buffer.alloc(4);
+    c.writeUInt32BE(crc(td));
+    return Buffer.concat([len, td, c]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // 8 bits por canal
+  ihdr[9] = 2; // RGB
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: w }, () => [r, g, b]).flat())]);
+  const raw = Buffer.concat(Array.from({ length: h }, () => row));
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+// Respostas no formato do Deezer. O app pede por JSONP (&output=jsonp&callback=...), de dentro de
+// um iframe isolado; o Playwright responde a esses pedidos também.
+const hex32 = (n) => n.toString(16).padStart(32, '0');
+const dz = (kind, n, size) => `https://e-cdns-images.dzcdn.net/images/${kind}/${hex32(n)}/${size}x${size}-000000-80-0-0.jpg`;
+const dzArtist = (id, name) => ({ id, name, type: 'artist', nb_fan: id * 1000, picture_big: dz('artist', id, 500), picture_xl: dz('artist', id, 1000) });
+const dzAlbum = (id, title, ar) => ({ id, title, type: 'album', record_type: 'album', cover_big: dz('cover', id, 500), cover_xl: dz('cover', id, 1000), artist: ar });
+function dzAnswer(url) {
+  const x = new URL(url);
+  const p = x.pathname.slice(1);
+  const q = x.searchParams.get('q') || '';
+  const yebba = dzArtist(100, 'YEBBA');
+  if (p === 'search' && /^Yebba brilho$/i.test(q)) return { data: [{ type: 'track', id: 11, title: 'Brilho', artist: yebba, album: dzAlbum(500, 'Jean', yebba) }] };
+  if (p === 'search/album' && /^Yebba jean$/i.test(q)) return { data: [dzAlbum(500, 'Jean', yebba)] };
+  if (p === 'search/artist') return { data: [dzArtist(700, 'Opção Um'), dzArtist(701, 'Opção Dois')] };
+  return { data: [] };
+}
+async function fakeDeezer(ctx, images = true) {
+  const log = { api: [], img: 0, imgs: [] };
+  await ctx.route('https://api.deezer.com/**', (route) => {
+    const url = route.request().url();
+    log.api.push(url);
+    const cb = new URL(url).searchParams.get('callback') || 'cb';
+    return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: `${cb}(${JSON.stringify(dzAnswer(url))})` });
+  });
+  await ctx.route(/^https:\/\/[^/]+\.dzcdn\.net\//, (route) => {
+    log.img++;
+    log.imgs.push(route.request().url());
+    // Com CORS, como o servidor de imagens do Deezer: o app baixa a imagem e guarda uma cópia. Cada
+    // imagem tem uma cor (a foto de Yebba, id 100, é [40, 120, 200]): imagens iguais dariam uma cópia só.
+    const id = parseInt((route.request().url().match(/\/images\/\w+\/([0-9a-f]{32})\//) || [])[1] || '0', 16);
+    const cor = id === 100 ? [40, 120, 200] : [(id * 53) % 256, (id * 97) % 256, (id * 29) % 256];
+    return images ? route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: png(8, 8, cor) }) : route.abort();
+  });
+  return log;
+}
+const artLib = (f) => [f('Brilho.wav', 'Brilho', 'Yebba', 'Jean', 1), f('Faroeste.wav', 'Faroeste', 'Carteiro', 'Bang', 1)];
+const wavFile = (name, title, artist, album, track) => ({ name, mimeType: 'audio/wav', buffer: wavID3({ TIT2: title, TPE1: artist, TALB: album, TRCK: String(track) }) });
+const cardImg = (name) => js((n) => {
+  const c = [...document.querySelectorAll('#view .card')].find((x) => x.querySelector('.c-t').textContent === n);
+  const i = c && c.querySelector('.cover');
+  return i ? (i.tagName === 'IMG' ? i.getAttribute('src') : 'ph') : null;
+}, name);
+// Espera o cartão mostrar a cópia guardada no aparelho da imagem escolhida (kind 'r' ou 'a', chave).
+const showsCopy = (name, kind, key, ms = 10000) =>
+  until(([n, k, key]) => {
+    const e = V.lib.art[k].get(key === null ? [...V.lib.albums.values()].find((a) => a.title === n).id : key);
+    const c = [...document.querySelectorAll('#view .card')].find((x) => x.querySelector('.c-t').textContent === n);
+    const i = c && c.querySelector('img.cover');
+    return !!(e && e.cover && V.lib.covers.has(e.cover) && i && i.getAttribute('src') === V.lib.coverURL(e.cover));
+  }, [name, kind, key], ms);
+let dzLog = null;
+
+await step('fotos e capas: o aviso em Artistas liga a busca, e as fotos e capas aparecem', async () => {
+  await open();
+  dzLog = await fakeDeezer(page.context());
+  await page.click('.side [data-nav="artistas"]');
+  await page.waitForSelector('#view .card');
+  ok(!(await page.locator('#art-offer').count()), 'só com os exemplos não devia oferecer a busca');
+  await page.setInputFiles('#in-files', artLib(wavFile));
+  await until(() => !V.lib.importing && ['Brilho', 'Faroeste'].every((t) => [...V.lib.tracks.values()].some((x) => x.title === t)), null, 20000);
+  await page.waitForSelector('#art-offer');
+  ok(!dzLog.api.length, 'pediu ao Deezer antes de a pessoa ligar');
+  await shot('28-fotos-aviso');
+  await page.click('#art-offer [data-act="art-yes"]');
+  await toastHas('Buscando fotos');
+  await until(() => !document.querySelector('#art-offer') && document.activeElement && document.activeElement.matches('#view h1'), null, 5000);
+  await until(() => !V.art.running && V.lib.art.r.size >= 2, null, 20000);
+  await showsCopy('Yebba', 'r', 'yebba');
+  const r = await js(async () => ({
+    settings: await V.store.kv('settings', {}),
+    yebba: V.lib.art.r.get('yebba'),
+    carteiro: V.lib.art.r.get('carteiro'),
+    jean: V.lib.art.a.get([...V.lib.albums.values()].find((a) => a.title === 'Jean').id),
+    demo: [...V.lib.art.r.keys()].filter((k) => !['yebba', 'carteiro'].includes(k)),
+  }));
+  ok(r.settings.webArt === true, 'a escolha não foi gravada: ' + JSON.stringify(r.settings));
+  ok(r.yebba && r.yebba.how === 'musica' && r.yebba.by === 'auto' && r.yebba.ref === 100, 'Yebba: ' + JSON.stringify(r.yebba));
+  ok(r.carteiro && r.carteiro.none, 'Carteiro devia ficar sem foto: ' + JSON.stringify(r.carteiro));
+  ok(r.jean && r.jean.how === 'album' && r.jean.ref === 500, 'capa de Jean: ' + JSON.stringify(r.jean));
+  // A foto é baixada (a de 500 px) e guardada no aparelho, com a cor dela para o fundo da página.
+  const copia = await js(async () => {
+    const e = V.lib.art.r.get('yebba');
+    return { cor: V.lib.coverColor(e.cover), banco: !!(await V.store.get('covers', e.cover)), gravada: (await V.store.get('kv', 'arte:r:yebba')).v.cover === e.cover };
+  });
+  ok(JSON.stringify(copia) === JSON.stringify({ cor: [40, 120, 200], banco: true, gravada: true }), 'cópia da foto: ' + JSON.stringify(copia));
+  ok(dzLog.imgs.includes(dz('artist', 100, 500)), 'a foto do artista devia ser baixada na versão de 500 px');
+  ok(!r.demo.length, 'procurou artistas de exemplo: ' + r.demo.join(', '));
+  ok(dzLog.api.every((u) => u.startsWith('https://api.deezer.com/') && u.includes('output=jsonp')), 'pedido estranho: ' + dzLog.api.join(' '));
+  await page.click('.side [data-nav="albuns"]');
+  await page.waitForSelector('#view .card');
+  await showsCopy('Jean', 'a', null);
+  ok(dzLog.imgs.includes(dz('cover', 500, 1000)), 'a capa do álbum devia ser baixada na versão de 1000 px');
+  await page.click('.side [data-nav="artistas"]');
+  await page.waitForSelector('#view .card');
+  await shot('29-fotos-artistas');
+});
+
+await step('fotos e capas: "Trocar foto…" busca, escolhe, e a escolha fica mesmo com a busca desligada', async () => {
+  await page.locator('#view .card', { hasText: 'Carteiro' }).locator('.c-t').click({ button: 'right' });
+  await menuClick('Trocar foto…');
+  await page.waitForSelector('.dlg .pick');
+  ok((await page.locator('.dlg #pick-q').inputValue()) === 'Carteiro', 'a busca devia começar pelo nome do artista');
+  ok((await page.locator('.dlg .pick').count()) === 2, 'esperava 2 resultados');
+  await shot('30-fotos-escolha');
+  await page.locator('.dlg .pick', { hasText: 'Opção Dois' }).click();
+  await toastHas('Foto trocada');
+  const e = await js(() => V.lib.art.r.get('carteiro'));
+  ok(e && e.by === 'manual' && e.ref === 701 && e.how === 'escolha', 'escolha: ' + JSON.stringify(e));
+  await showsCopy('Carteiro', 'r', 'carteiro');
+  const escolhida = await js(() => V.lib.art.r.get('carteiro').cover);
+  // Desligar a busca tira a foto achada sozinha (Yebba) e deixa a escolhida (Carteiro).
+  await page.click('.side [data-nav="ajustes"]');
+  await page.waitForSelector('#art-set [data-act="toggle-art"][aria-checked="true"]');
+  await page.click('#art-set [data-act="toggle-art"]');
+  await page.waitForSelector('#art-set [data-act="toggle-art"][aria-checked="false"]');
+  ok((await js(() => document.activeElement && document.activeElement.dataset.act)) === 'toggle-art', 'o foco devia ficar na chave');
+  ok((await js(async () => (await V.store.kv('settings', {})).webArt)) === false, 'desligar não foi gravado');
+  await page.click('.side [data-nav="artistas"]');
+  await page.waitForSelector('#view .card');
+  ok((await cardImg('Carteiro')) === (await js((id) => V.lib.coverURL(id), escolhida)), 'a foto escolhida sumiu');
+  const yebba = await cardImg('Yebba');
+  ok(yebba === 'ph', 'a foto automática (e a capa automática do álbum dela) devia sumir: ' + yebba);
+  ok(!(await page.locator('#art-offer').count()), 'quem já respondeu não vê o aviso de novo');
+  // Voltar ao padrão: a capa do álbum.
+  await page.locator('#view .card', { hasText: 'Carteiro' }).locator('.c-t').click({ button: 'right' });
+  await menuClick('Trocar foto…');
+  await page.locator('.dlg .acts button', { hasText: 'Usar a capa do álbum' }).click();
+  await toastHas('Voltou a capa do álbum');
+  ok((await js(() => V.lib.art.r.get('carteiro').off)) === 1, 'devia ficar marcado como padrão');
+  const sobrou = await js(async (id) => !!(await V.store.get('covers', id)) || V.lib.covers.has(id), escolhida);
+  ok(!sobrou, 'a cópia da foto que saiu devia ser apagada do aparelho');
+  await page.click('.side [data-nav="ajustes"]');
+  await page.click('#art-set [data-act="toggle-art"]');
+  await page.waitForSelector('#art-set [data-act="toggle-art"][aria-checked="true"]');
+});
+
+await step('fotos e capas: guardadas no aparelho, aparecem sem internet, mesmo depois de recarregar', async () => {
+  // A busca foi religada no fim da etapa anterior: espera isso ficar gravado (senão, depois de
+  // recarregar, ela volta desligada e as imagens achadas sozinhas não aparecem, como deve ser).
+  for (let i = 0; i < 50 && !(await js(async () => (await V.store.kv('settings', {})).webArt === true)); i++) await page.waitForTimeout(100);
+  const antes = dzLog.img;
+  await page.reload();
+  await page.waitForSelector('html.ready', { timeout: 20000 });
+  await page.click('.side [data-nav="artistas"]');
+  await page.waitForSelector('#view .card');
+  await page.waitForTimeout(3500); // a rodada que começa 3 s depois de abrir: nada a buscar nem a baixar
+  const r = await js(async () => {
+    const e = V.lib.art.r.get('yebba');
+    const j = V.lib.art.a.get([...V.lib.albums.values()].find((a) => a.title === 'Jean').id);
+    return { e: !!e.cover, j: !!j.cover, banco: !!(await V.store.get('covers', e.cover)) && !!(await V.store.get('covers', j.cover)), url: V.lib.coverURL(e.cover), fila: V.art.saving };
+  });
+  ok(r.e && r.j && r.banco && r.fila === 0, 'cópias depois de recarregar: ' + JSON.stringify(r));
+  ok(dzLog.img === antes, `depois de recarregar, pediu ${dzLog.img - antes} imagens ao Deezer`);
+  await page.context().setOffline(true);
+  await js(() => V.ui.refresh());
+  const diag = await js(() => {
+    const y = [...V.lib.artists.values()].find((x) => x.name === 'Yebba');
+    const e = V.lib.art.r.get('yebba');
+    return { busca: V.art.on, rcover: y && y.cover, cover: e && e.cover, has: !!(e && V.lib.covers.has(e.cover)), online: navigator.onLine };
+  });
+  ok((await cardImg('Yebba')) === r.url, 'sem internet, a foto guardada devia aparecer: ' + (await cardImg('Yebba')) + ' ' + r.url + ' ' + JSON.stringify(diag));
+  await page.click('.side [data-nav="albuns"]');
+  await page.waitForSelector('#view .card');
+  await showsCopy('Jean', 'a', null, 3000);
+  await page.click('.side [data-nav="ajustes"]');
+  const st = await page.locator('#art-status').innerText();
+  ok(st.includes('Todas guardadas no aparelho: aparecem mesmo sem internet.'), 'status: ' + st);
+  await page.context().setOffline(false);
+});
+
+await step('fotos e capas: sem a imagem da internet, a tela volta para a capa dos arquivos', async () => {
+  const backup = await js(() => V.lib.exportBackup());
+  await page.context().close();
+  // Página própria: aqui as imagens falham de propósito, e o navegador avisa no console.
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' });
+  page = await ctx.newPage();
+  const fora = [];
+  page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && fora.push(m.text()));
+  page.on('pageerror', (e) => fora.push(e.message));
+  await fakeDeezer(ctx, false);
+  await page.goto(URL_APP);
+  await page.waitForSelector('html.ready', { timeout: 20000 });
+  await page.setInputFiles('#in-files', artLib(wavFile));
+  await until(() => !V.lib.importing && [...V.lib.tracks.values()].some((x) => x.title === 'Faroeste'), null, 20000);
+  await js((text) => V.lib.importBackup(text), backup);
+  await js(async () => {
+    V.ui.settings.webArt = true;
+    V.art.setOn(true);
+  });
+  await page.click('.side [data-nav="artistas"]');
+  await page.waitForSelector('#view .card');
+  await until(() => [...V.lib.artists.values()].some((r) => r.name === 'Yebba' && r.photo), null, 10000);
+  await until(() => ![...document.querySelectorAll('#view img.cover')].some((i) => i.src.includes('dzcdn')), null, 8000);
+  ok((await cardImg('Yebba')) === 'ph', 'Yebba devia mostrar o desenho de capa vazia: ' + (await cardImg('Yebba')));
+  await ctx.setOffline(true);
+  await js(() => V.ui.refresh());
+  const sem = await js(() => [...document.querySelectorAll('img')].filter((i) => /dzcdn/.test(i.getAttribute('src') || '')).length);
+  ok(sem === 0, `sem internet, ${sem} imagens ainda apontam para a internet`);
+  ok(!fora.length, 'erros: ' + fora.join(' | '));
+  await ctx.close();
+});
+
+await step('fotos e capas: dentro de outra página (como no Claude), a busca some e sobra a imagem do computador', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  page = watch(await ctx.newPage());
+  const log = await fakeDeezer(ctx);
+  await page.goto(BASE + '__iframe.html');
+  const frame = await (await page.waitForSelector('iframe')).contentFrame();
+  await frame.waitForSelector('html.ready', { timeout: 20000 });
+  await frame.click('.side [data-nav="ajustes"]');
+  await frame.waitForSelector('#art-set');
+  const r = await frame.evaluate(() => ({ available: V.art.available, sw: !!document.querySelector('[data-act="toggle-art"]'), text: document.querySelector('#art-status').textContent }));
+  ok(!r.available && !r.sw && r.text.includes('outra página'), 'Ajustes: ' + JSON.stringify(r));
+  await frame.click('.side [data-nav="artistas"]');
+  const name = await frame.locator('#view .card .c-t').first().innerText();
+  await frame.locator('#view .card').first().locator('.c-t').click({ button: 'right' });
+  await frame.locator('#layer .menu button', { hasText: 'Trocar foto…' }).click();
+  await frame.waitForSelector('.dlg');
+  ok(!(await frame.locator('.dlg #pick-q').count()), 'não devia mostrar a busca');
+  const chooser = page.waitForEvent('filechooser');
+  await frame.locator('.dlg .acts button', { hasText: 'Escolher do computador' }).click();
+  await (await chooser).setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: png(64, 64, [200, 60, 90]) });
+  await frame.waitForFunction(() => [...document.querySelectorAll('#toasts .toast')].some((x) => x.textContent.includes('Foto trocada')), null, { timeout: 8000 });
+  const e = await frame.evaluate(() => [...V.lib.art.r.values()].find((v) => v.cover));
+  ok(e && e.by === 'manual' && e.src === 'arquivo', 'escolha do computador: ' + JSON.stringify(e));
+  await frame.waitForFunction((n) => {
+    const r = [...V.lib.artists.values()].find((x) => x.name === n);
+    const v = r && V.lib.art.r.get(r.key);
+    const c = [...document.querySelectorAll('#view .card')].find((x) => x.querySelector('.c-t').textContent === n);
+    const i = c && c.querySelector('img.cover');
+    return v && v.cover && r.cover === v.cover && i && i.getAttribute('src') === V.lib.coverURL(v.cover);
+  }, name, { timeout: 5000 });
+  ok(!log.api.length && !log.img, 'dentro de outra página não devia pedir nada ao Deezer');
+  await ctx.close();
+});
+
+/* =================== Fluxo, a interface alternativa =================== */
+console.log('\nFluxo (a interface alternativa)');
+await open();
+const fxState = () => js(() => V.fluxo.state());
+const savedLayout = () => js(async () => (await V.store.kv('settings', {})).layout);
+const fxCard = (label) => page.locator(`#fx-cards .fx-card[aria-label^="${label}"]`).first();
+const playAlbum = (title, i = 0) =>
+  js(([t, i]) => V.ui.playCtx('album:' + [...V.lib.albums.values()].find((a) => a.title === t).id, { index: i }), [title, i]);
+// As faixas do Fluxo, de cima para baixo, não podem se sobrepor nem sair da tela; a capa e o texto
+// ficam dentro do palco.
+const fxOverlaps = () =>
+  js(() => {
+    const box = (s) => document.querySelector('#fx ' + s).getBoundingClientRect();
+    const rows = ['.fx-top', '.fx-stage', '.fx-wave', '.fx-times', '.fx-ctl', '.fx-river'];
+    const r = rows.map(box);
+    const bad = [];
+    for (let i = 1; i < r.length; i++) if (r[i].top < r[i - 1].bottom - 1) bad.push(`${rows[i - 1]} invade ${rows[i]}`);
+    if (r[r.length - 1].bottom > innerHeight + 1) bad.push('o rio passa do fim da tela');
+    for (const s of ['.fx-art', '.fx-type']) {
+      const b = box(s);
+      if (b.top < r[1].top - 1 || b.bottom > r[1].bottom + 1 || b.right > innerWidth + 1) bad.push(s + ' sai do palco');
+    }
+    return bad;
+  });
+
+await step('Fluxo: escolhido em Ajustes, abre na frente e continua aberto ao recarregar a página', async () => {
+  await page.click('.side [data-nav="ajustes"]');
+  await page.waitForSelector('#ui-set');
+  ok((await page.getAttribute('#ui-set [data-val="classica"]', 'aria-pressed')) === 'true', 'a Clássica devia vir marcada');
+  await page.click('#ui-set [data-val="fluxo"]');
+  await page.waitForSelector('#fx:not([hidden])');
+  const s = await js(() => ({ inert: document.querySelector('#app').inert, focus: document.activeElement.id, title: document.querySelector('#fx-title').textContent, pressed: document.querySelector('#ui-set [data-val="fluxo"]').getAttribute('aria-pressed') }));
+  ok(s.inert && s.focus === 'fx-play' && s.pressed === 'true', 'ao abrir: ' + JSON.stringify(s));
+  ok(s.title === 'Nada tocando', 'título: ' + s.title);
+  const st = await fxState();
+  ok(st.tab === 'mix' && st.cards > 0, 'sem nada ouvido, o rio devia abrir no Mix do dia: ' + JSON.stringify(st));
+  ok((await savedLayout()) === 'fluxo', 'a escolha não ficou guardada');
+  await page.waitForTimeout(800);
+  await shot('fx-01-nada-tocando');
+  await page.reload();
+  await page.waitForSelector('html.ready', { timeout: 20000 });
+  ok(await js(() => V.fluxo.on && !document.querySelector('#fx').hidden && location.hash === '#ajustes'), 'depois de recarregar, o Fluxo devia continuar aberto');
+});
+
+await step('Fluxo: toca um álbum pelo rio, com a onda tirada do arquivo e a letra sincronizada', async () => {
+  await page.click('#fx-chip-albums');
+  await fxCard('Tocar o álbum Janela Aberta').click();
+  await playingTitle('Manhã de Domingo');
+  await until(() => V.fluxo.state().wave === 'arquivo', null, 15000);
+  const s = await js(() => ({ title: document.querySelector('#fx-title').dataset.text, words: document.querySelectorAll('#fx-title .w').length, sub: document.querySelector('#fx-sub').textContent, from: document.querySelector('#fx-from').textContent, c1: document.querySelector('#fx').style.getPropertyValue('--c1') }));
+  ok(s.title === 'Manhã de Domingo' && s.words === 3, 'título: ' + JSON.stringify(s));
+  ok(s.sub.includes('Ana Lume') && s.sub.includes('Janela Aberta'), 'artista e álbum: ' + s.sub);
+  ok(s.from.includes('Janela Aberta'), '"Tocando de": ' + s.from);
+  ok(/^hsl\(/.test(s.c1), 'o fundo devia ganhar a cor da capa: ' + s.c1);
+  await until(() => V.fluxo.state().lyrics, null, 5000);
+  await js(() => V.player.seek(8.5));
+  await until(() => document.querySelector('#fx-lyr p:nth-child(2)').textContent.startsWith('O café'), null, 5000);
+  ok((await page.textContent('#fx-lyr p:nth-child(3)')).startsWith('Ninguém tem pressa'), 'a próxima linha da letra devia aparecer embaixo');
+  await page.click('#fx-like');
+  await until(() => V.lib.tracks.get(V.player.current).liked > 0 && document.querySelector('#fx-like').getAttribute('aria-pressed') === 'true');
+  await toastHas('Adicionada às Curtidas');
+  // O aviso não cobre o título nem os botões de cima.
+  const hit = await js(() => {
+    const a = document.querySelector('#toasts .toast').getBoundingClientRect();
+    return ['#fx-title', '#fx .fx-acts', '#fx .fx-brand'].filter((s) => {
+      const b = document.querySelector(s).getBoundingClientRect();
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    });
+  });
+  ok(!hit.length, 'o aviso cobre ' + hit.join(', '));
+  await page.click('#fx-like');
+  await until(() => !V.lib.tracks.get(V.player.current).liked);
+  await page.waitForTimeout(900);
+  await shot('fx-02-tocando');
+});
+
+await step('Fluxo: a onda é a barra de progresso (teclado, clique e dica com o tempo)', async () => {
+  await js(() => V.player.isPlaying() && V.player.toggle());
+  await until(() => !V.player.isPlaying());
+  await js(() => V.player.seek(10));
+  await page.focus('#fx-wave');
+  await page.keyboard.press('ArrowRight');
+  let t = await js(() => V.player.time());
+  ok(Math.abs(t - 15) < 0.6, `→ na onda devia ir para 15 s; foi para ${t.toFixed(2)}`);
+  await page.keyboard.press('Home');
+  t = await js(() => V.player.time());
+  ok(t < 0.6, `Home devia voltar ao começo; ficou em ${t.toFixed(2)}`);
+  const box = await page.locator('#fx-wave').boundingBox();
+  const want = await js(() => V.u.fmtTime(0.25 * V.player.duration()));
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2);
+  await until(() => !document.querySelector('#fx-tip').hidden);
+  ok((await page.textContent('#fx-tip')) === want, `a dica devia mostrar ${want}`);
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
+  const r = await js(() => ({ t: V.player.time(), d: V.player.duration() }));
+  ok(Math.abs(r.t - r.d / 2) < 0.8, `o clique no meio da onda devia ir para ${(r.d / 2).toFixed(1)} s; foi para ${r.t.toFixed(2)}`);
+  await until(() => Math.abs(+document.querySelector('#fx-wave').getAttribute('aria-valuenow') - V.player.time()) <= 1);
+  const painted = await js(() => {
+    const c = document.querySelector('#fx-cv');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+    return n;
+  });
+  ok(painted > 500, 'a onda não foi desenhada');
+  await page.mouse.move(box.x + box.width / 2, box.y - 120);
+  await until(() => document.querySelector('#fx-tip').hidden);
+  await js(() => V.player.toggle());
+  await until(() => V.player.isPlaying());
+});
+
+await step('Fluxo: abas e cartões pelo teclado; a busca toca com Enter e Esc só limpa o texto', async () => {
+  await page.focus('#fx-chip-albums');
+  await page.keyboard.press('ArrowRight');
+  ok((await fxState()).tab === 'artists' && (await js(() => document.activeElement.id)) === 'fx-chip-artists', '→ nas abas devia ir para Artistas');
+  await page.keyboard.press('ArrowDown');
+  ok(await js(() => document.activeElement.matches('.fx-card') && document.activeElement.dataset.i === '0'), '↓ devia ir para o primeiro cartão');
+  await page.keyboard.press('ArrowRight');
+  ok(await js(() => document.activeElement.dataset.i === '1'), '→ devia ir para o segundo cartão');
+  const t0 = await js(() => V.player.time());
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  ok(await js(() => document.activeElement.dataset.i === '0'), '← devia voltar ao primeiro cartão');
+  ok((await js(() => V.player.time())) >= t0 - 0.3, 'no primeiro cartão, ← não devia voltar a música 5 s');
+  await page.keyboard.press('ArrowUp');
+  ok((await js(() => document.activeElement.id)) === 'fx-chip-artists', '↑ devia voltar para a aba');
+  await page.keyboard.press('End');
+  await until(() => V.fluxo.state().tab === 'search' && document.activeElement.id === 'fx-q');
+  await page.keyboard.type('bicicleta');
+  await until(() => V.fluxo.state().cards > 0 && document.querySelector('#fx-cards .fx-card').getAttribute('aria-label').startsWith('Tocar Bicicleta'), null, 5000);
+  await shot('fx-03-busca');
+  await page.keyboard.press('Enter');
+  await playingTitle('Bicicleta');
+  await page.keyboard.press('Escape');
+  ok(await js(() => V.fluxo.on && document.querySelector('#fx-q').value === ''), 'Esc com texto na busca devia só limpar o texto');
+});
+
+await step('Fluxo: música posta na fila pelo menu aparece em A seguir, com a marca; Q leva até lá', async () => {
+  await page.click('#fx-chip-mix');
+  const card = page.locator('#fx-cards .fx-card[data-tid]').nth(1);
+  const label = await card.getAttribute('aria-label');
+  await card.click({ button: 'right' });
+  await menuClick('Adicionar à fila');
+  await toastHas('Adicionada à fila');
+  await blur();
+  await page.keyboard.press('q');
+  await until(() => V.fluxo.state().tab === 'next' && document.activeElement.id === 'fx-chip-next');
+  const first = await js(() => {
+    const c = document.querySelector('#fx-cards .fx-card');
+    return { label: c.getAttribute('aria-label'), tag: (c.querySelector('.fx-tag') || {}).textContent };
+  });
+  ok(first.label === label && first.tag === 'Na fila', 'A seguir: ' + JSON.stringify(first));
+});
+
+await step('Fluxo: Esc esconde sem mudar a escolha; o botão Clássica guarda e avisa como voltar; V volta', async () => {
+  await blur();
+  await page.keyboard.press('Escape');
+  await until(() => document.querySelector('#fx').hidden);
+  const s = await js(() => ({ on: V.fluxo.on, inert: document.querySelector('#app').inert, inApp: !!(document.activeElement && document.activeElement.closest('#app')) }));
+  ok(!s.on && !s.inert && s.inApp, 'depois do Esc: ' + JSON.stringify(s));
+  ok((await savedLayout()) === 'fluxo', 'o Esc não devia mudar a escolha');
+  await blur();
+  await page.keyboard.press('v');
+  await page.waitForSelector('#fx:not([hidden])');
+  await page.click('#fx .fx-classic');
+  await until(() => document.querySelector('#fx').hidden);
+  await toastHas('pela tecla V');
+  ok((await savedLayout()) === 'classica', 'o botão Clássica devia guardar a escolha');
+  await page.reload();
+  await page.waitForSelector('html.ready', { timeout: 20000 });
+  ok(await js(() => !V.fluxo.on), 'com a Clássica escolhida, o Fluxo não devia abrir ao recarregar');
+  await blur();
+  await page.keyboard.press('v');
+  await page.waitForSelector('#fx:not([hidden])');
+  ok((await savedLayout()) === 'fluxo', 'a tecla V devia guardar o Fluxo');
+});
+
+await step('Fluxo: o nome do artista abre a tela dele na Clássica; o botão de onda do player traz o Fluxo de volta', async () => {
+  const link = page.locator('#fx-sub a[data-go="artista"]').first();
+  const name = await link.innerText();
+  await link.click();
+  await page.waitForSelector(`.hero h1:text-is("${name}")`);
+  ok(await js(() => !V.fluxo.on && document.querySelector('#fx').hidden), 'o Fluxo devia sair da frente');
+  ok((await savedLayout()) === 'fluxo', 'ir para um artista não devia mudar a escolha');
+  await page.click('.bar-side .x-fx');
+  await page.waitForSelector('#fx:not([hidden])');
+});
+
+await step('Fluxo: aberto numa janela nova, segue a escolha; um atalho para uma tela abre a tela', async () => {
+  const p2 = watch(await page.context().newPage());
+  await p2.goto(URL_APP);
+  await p2.waitForSelector('html.ready', { timeout: 20000 });
+  ok(await p2.evaluate(() => V.fluxo.on), 'numa janela nova, com o Fluxo escolhido, ele devia abrir');
+  await p2.close();
+  const p3 = watch(await page.context().newPage());
+  await p3.goto(URL_APP + '#curtidas');
+  await p3.waitForSelector('html.ready', { timeout: 20000 });
+  ok(await p3.evaluate(() => !V.fluxo.on && V.ui.route.v === 'curtidas'), 'o atalho #curtidas devia abrir a tela Curtidas');
+  await p3.close();
+});
+
+await step('Fluxo: tela baixa (1366×640) e tema claro, com letra e com a busca aberta, sem nada sobreposto', async () => {
+  await page.setViewportSize({ width: 1366, height: 640 });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await playAlbum('Janela Aberta');
+  await playingTitle('Manhã de Domingo');
+  await until(() => V.fluxo.state().lyrics && V.fluxo.state().wave === 'arquivo', null, 15000);
+  await js(() => V.player.seek(13));
+  await page.waitForTimeout(900);
+  let bad = await fxOverlaps();
+  ok(!bad.length, 'tocando: ' + bad.join('; '));
+  await shot('fx-04-tela-baixa-claro');
+  await page.click('#fx-chip-search');
+  await page.fill('#fx-q', 'ana');
+  await until(() => V.fluxo.state().cards > 2, null, 5000);
+  bad = await fxOverlaps();
+  ok(!bad.length, 'com a busca: ' + bad.join('; '));
+  await shot('fx-05-tela-baixa-busca');
+});
+
+// Até 1199px a fila flutua sobre a tela. O Fluxo e a tela cheia têm de cobri-la: antes, ela ficava por
+// cima dos dois, à vista e sem responder (a Clássica fica inerte por baixo deles). Como elementFromPoint
+// pula o que está inerte, o teste tira o inert por um instante para ver a ordem de pintura.
+const topAtQueue = () =>
+  js(() => {
+    const q = document.querySelector('#queue');
+    const app = document.querySelector('#app');
+    const r = q.getBoundingClientRect();
+    const was = app.inert;
+    app.inert = false;
+    const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    app.inert = was;
+    return el.closest('#fx') ? 'Fluxo' : el.closest('#np') ? 'tela cheia' : el.closest('#queue') ? 'fila' : el.tagName;
+  });
+
+await step('Fila aberta numa tela média (1100×800): o Fluxo e a tela cheia ficam por cima dela, e Q na tela cheia mostra "A seguir"', async () => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await js(() => V.fluxo.show(false));
+  await js(() => document.activeElement && document.activeElement.blur());
+  await page.keyboard.press('q');
+  await until(() => !document.querySelector('#queue').hidden);
+  let top = await topAtQueue();
+  ok(top === 'fila', 'com a fila aberta na Clássica, quem aparece no meio dela é ' + top);
+  await page.keyboard.press('v');
+  await until(() => V.fluxo.on);
+  await page.waitForTimeout(500);
+  top = await topAtQueue();
+  ok(top === 'Fluxo', 'com o Fluxo aberto, quem aparece no meio da fila é ' + top);
+  await shot('fx-06-tela-media-com-fila');
+  // Esc esconde o Fluxo; a fila continua aberta, responde e recebe o foco de volta.
+  await page.keyboard.press('Escape');
+  await until(() => !V.fluxo.on);
+  ok(await js(() => !document.querySelector('#queue').hidden && !document.querySelector('#app').inert), 'a fila devia continuar aberta e respondendo');
+  ok(await js(() => !!document.activeElement.closest('#queue')), 'o foco devia voltar para a fila');
+  // F abre a tela cheia por cima da fila; Q, lá dentro, mostra a aba "A seguir".
+  await page.keyboard.press('f');
+  await until(() => !document.querySelector('#np').hidden);
+  top = await topAtQueue();
+  ok(top === 'tela cheia', 'com a tela cheia aberta, quem aparece no meio da fila é ' + top);
+  await page.keyboard.press('q');
+  await until(() => document.querySelector('#tab-queue').getAttribute('aria-selected') === 'true');
+  ok(await js(() => document.activeElement.id === 'tab-queue' && /Tocando agora/.test(document.querySelector('#np-panel').textContent)), 'Q na tela cheia devia mostrar a aba "A seguir", com o foco nela');
+  await page.keyboard.press('Escape');
+  await until(() => document.querySelector('#np').hidden);
+  await page.keyboard.press('Escape');
+  await until(() => document.querySelector('#queue').hidden);
+  await js(() => (V.ui.npTab = 'lyrics'));
+});
+await page.context().close();
+
+console.log('\nFluxo no celular (390×844, toque)');
+await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+await step('Fluxo no celular: o botão de onda do Tocando agora abre o Fluxo, que cabe na tela', async () => {
+  await page.locator('.tiles .tile', { hasText: 'Janela Aberta' }).locator('.nm').tap();
+  await page.waitForSelector('.hero h1:text-is("Janela Aberta")');
+  await page.locator('#tracklist .tr').first().tap({ position: { x: 60, y: 16 } });
+  await playingTitle('Manhã de Domingo');
+  await page.locator('#bar-title').tap();
+  await page.waitForSelector('#np:not([hidden])');
+  await page.locator('#np [data-act="fluxo"]').tap();
+  await page.waitForSelector('#fx:not([hidden])');
+  ok(await js(() => document.querySelector('#np').hidden && document.querySelector('#app').inert), 'o Tocando agora devia fechar por baixo do Fluxo');
+  await until(() => V.fluxo.state().lyrics && V.fluxo.state().wave === 'arquivo', null, 15000);
+  await page.waitForTimeout(900);
+  let bad = await fxOverlaps();
+  ok(!bad.length, 'tocando: ' + bad.join('; '));
+  await shot('fx-06-celular');
+  await page.locator('#fx-chip-search').tap();
+  await page.locator('#fx-q').fill('ana');
+  await until(() => V.fluxo.state().cards > 2, null, 5000);
+  bad = await fxOverlaps();
+  ok(!bad.length, 'com a busca: ' + bad.join('; '));
+  await shot('fx-07-celular-busca');
+});
+
+await step('Fluxo no celular: o botão Clássica explica onde o Fluxo fica', async () => {
+  await page.locator('#fx .fx-classic').tap();
+  await until(() => document.querySelector('#fx').hidden);
+  await toastHas('botão de onda do Tocando agora');
+  ok((await savedLayout()) === 'classica', 'o botão Clássica devia guardar a escolha');
+});
+await page.context().close();
 
 /* =================== resultado =================== */
 await browser.close();

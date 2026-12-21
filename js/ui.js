@@ -20,17 +20,25 @@
     lists: new Set(),
     q: '',
     mobile: matchMedia('(max-width: 759px)'),
-    settings: { dynColor: true, sorts: {} },
+    settings: { dynColor: true, webArt: undefined, sorts: {} },
   };
 
   // Ícones do HTML estático: <i data-ic="nome"> vira SVG.
   for (const el of $$('i[data-ic]')) el.outerHTML = icon(el.dataset.ic);
 
   /* ---------- pedaços de HTML ---------- */
+  // Capa ou foto. Uma imagem da internet (id 'w…', veja artwork.js) leva a reserva o.fb, o id da capa
+  // dos arquivos: sem internet, ou se a imagem não carregar, a tela troca por ela (e, sem reserva,
+  // pelo desenho de capa vazia). O endereço da página não vai junto no pedido (no-referrer).
   function cover(id, o = {}) {
+    const web = !!id && id[0] === 'w';
+    if (web && navigator.onLine === false) return cover(o.fb, { ...o, fb: null });
     const url = L.coverURL(id, o.full);
     const cls = o.cls ? ' ' + o.cls : '';
-    if (url) return `<img class="cover${cls}" src="${url}" alt="${esc(o.alt || '')}" loading="lazy" decoding="async" draggable="false">`;
+    if (url) {
+      const extra = web ? ` referrerpolicy="no-referrer" data-fb="${esc(L.coverURL(o.fb, o.full))}"${o.hue == null ? '' : ` data-h="${o.hue}"`}` : '';
+      return `<img class="cover${cls}" src="${esc(url)}" alt="${esc(o.alt || '')}" loading="lazy" decoding="async" draggable="false"${extra}>`;
+    }
     const label = o.alt ? `role="img" aria-label="${esc(o.alt)}"` : 'aria-hidden="true"';
     // sem tom (nada tocando), o CSS usa o coral do logo
     return `<span class="cover ph${cls}"${o.hue == null ? '' : ` style="--h:${o.hue}"`} ${label}></span>`;
@@ -66,9 +74,9 @@
     </div>`;
   }
   const albumCard = (a) =>
-    card({ go: 'album', id: a.id, title: a.title, sub: esc([a.artist, a.year || ''].filter(Boolean).join(' · ')), art: cover(a.cover, { hue: u.hueOf(a.title) }), ctx: 'album:' + a.id, menu: 'album:' + a.id, on: P.current && L.albumOf.get(P.current) === a.id });
+    card({ go: 'album', id: a.id, title: a.title, sub: esc([a.artist, a.year || ''].filter(Boolean).join(' · ')), art: cover(a.cover, { hue: u.hueOf(a.title), fb: a.cover0 }), ctx: 'album:' + a.id, menu: 'album:' + a.id, on: P.current && L.albumOf.get(P.current) === a.id });
   const artistCard = (r) =>
-    card({ go: 'artista', id: r.id, title: r.name, sub: 'Artista', art: cover(r.cover, { cls: 'round', hue: u.hueOf(r.name) }), ctx: 'artist:' + r.id, menu: 'artist:' + r.id, round: true });
+    card({ go: 'artista', id: r.id, title: r.name, sub: 'Artista', art: cover(r.cover, { cls: 'round', hue: u.hueOf(r.name), fb: r.cover0 }), ctx: 'artist:' + r.id, menu: 'artist:' + r.id, round: true });
   const playlistCard = (p) =>
     card({ go: 'playlist', id: p.id, title: p.name, sub: esc(u.plural(L.playlistTracks(p).length, 'música', 'músicas')), art: mosaic(L.playlistCovers(p), u.hueOf(p.name)), ctx: 'playlist:' + p.id, menu: 'playlist:' + p.id });
   function tile(o) {
@@ -213,7 +221,7 @@
       const flag = !L.playable(t) ? `<span class="flag">${esc(t.codec)} não toca aqui</span>` : !L.available(t) ? '<span class="flag">indisponível</span>' : '';
       return `<div class="tr${on ? ' on' : ''}${ok ? '' : ' off'}" role="listitem" ${pos} data-id="${t.id}" tabindex="${k === this.focusK ? 0 : -1}"${this.o.playlist ? ' draggable="true"' : ''} aria-label="${esc(t.title)}, ${esc(L.artistName(t))}${on ? ', tocando agora' : ''}">
 <div class="n"><span class="num">${on ? eq(P.isPlaying()) : num}</span><button class="pb" data-act="row-play" tabindex="-1" aria-label="Tocar ${esc(t.title)}">${icon('play')}</button></div>
-<div class="ti">${this.o.thumbs ? cover(t.cover, { hue: u.hueOf(t.album) }) : ''}<div class="tt"><span class="tn">${esc(t.title)}${flag}</span><span class="ta">${artistLinks(t)}</span></div></div>
+<div class="ti">${this.o.thumbs ? cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }) : ''}<div class="tt"><span class="tn">${esc(t.title)}${flag}</span><span class="ta">${artistLinks(t)}</span></div></div>
 ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.albumOf.get(t.id)}" tabindex="-1" role="link">${esc(t.album)}</a>` : ''}</div>` : ''}
 <button class="ib like" data-act="like" data-id="${t.id}" tabindex="-1" aria-pressed="${!!t.liked}" aria-label="${t.liked ? 'Descurtir' : 'Curtir'} ${esc(t.title)}">${icon(t.liked ? 'heartf' : 'heart')}</button>
 <div class="dur">${u.fmtTime(t.duration)}</div>
@@ -380,6 +388,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (typeof route === 'string') route = { v: route };
     if (!V.views[route.v]) route = { v: 'inicio' };
     closeMenu();
+    // Ir para uma tela da Clássica (um artista, "Ver todos") esconde o Fluxo até a próxima vez. Trocas
+    // feitas pelo próprio app (replace: a tela sumiu; silent: ao abrir) não o tiram da frente.
+    if (V.fluxo && V.fluxo.on && !opts.replace && !opts.silent) V.fluxo.show(false, { restore: false });
     if (!$('#np').hidden && !opts.keepNp) closeNp();
     if (UI.mobile.matches && !$('#queue').hidden) toggleQueue(false);
     if (sameRoute(route, UI.route) && !opts.force) {
@@ -456,6 +467,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const FOCUS_ATTRS = ['data-act', 'data-go', 'data-id', 'data-ctx', 'data-i', 'data-k', 'data-key', 'data-val', 'data-tab', 'data-dir'];
   function focusKey(el) {
     if (!el || !view.contains(el)) return null;
+    if (el.matches('h1')) return 'h1'; // o título, que recebe o foco ao trocar de tela
     if (el.id) return '#' + CSS.escape(el.id);
     const sel = FOCUS_ATTRS.filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join('');
     return sel ? el.tagName.toLowerCase() + sel : null;
@@ -465,6 +477,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const key = UI.pendingFocus == null && focusKey(document.activeElement);
     render({ keep: main.scrollTop || 0.01 });
     const el = key && view.querySelector(key);
+    if (el && el.matches('h1')) el.tabIndex = -1;
     if (el) el.focus({ preventScroll: true });
   };
   // Durante uma importação, a tela se atualiza a cada poucos segundos (os índices são refeitos a
@@ -631,9 +644,11 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (type === 'album') {
       const a = L.albums.get(id);
       const to = artistItems(a ? a.artists : []);
+      if (a && !a.loose) to.push({ label: 'Trocar capa…', icon: 'image', run: () => void V.art.pick('a', id) });
       if (to.length) items.push('-', ...to);
       items.push('-', { label: 'Remover álbum da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk(r.ids, a && a.title) });
     }
+    if (type === 'artist') items.push('-', { label: 'Trocar foto…', icon: 'image', run: () => void V.art.pick('r', id) });
     if (type === 'playlist') {
       items.push('-', { label: 'Renomear', icon: 'edit', run: () => void renamePlaylist(id) }, { label: 'Excluir playlist', icon: 'trash', danger: true, run: () => void deletePlaylist(id) });
     }
@@ -770,7 +785,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   /* ---------- cor de destaque ---------- */
   function applyAccent(t) {
     const root = document.documentElement;
-    const rgb = t && UI.settings.dynColor ? L.coverColor(t.cover) : null;
+    const rgb = t && UI.settings.dynColor ? L.coverColor(L.coverOf(t)) : null;
     const l = u.accentFrom(rgb, false);
     const d = u.accentFrom(rgb, true);
     if (l && d) {
@@ -810,10 +825,14 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#bar-line').style.width = frac * 100 + '%';
   }
   let raf = 0;
+  const fluxoOn = () => !!(V.fluxo && V.fluxo.on);
+  // Com o Fluxo na frente, a barra fica parada (o Fluxo desenha o próprio progresso) e volta ao fechar.
   function loop() {
+    raf = 0;
+    if (fluxoOn()) return;
     paintTime();
     if (!$('#np').hidden) syncLyrics();
-    raf = P.isPlaying() ? requestAnimationFrame(loop) : 0;
+    if (P.isPlaying()) raf = requestAnimationFrame(loop);
   }
   function startLoop() {
     if (!raf) raf = requestAnimationFrame(loop);
@@ -846,7 +865,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   function paintTrack(t) {
     painted = t;
     const has = !!t;
-    const art = t ? cover(t.cover, { hue: u.hueOf(t.album) }) : cover(null);
+    const art = t ? cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }) : cover(null);
     $('#bar-art').outerHTML = art.replace('class="cover', 'id="bar-art" class="cover');
     $('#bar-title').textContent = t ? t.title : 'Nada tocando';
     $('#bar-sub').innerHTML = t ? artistLinks(t, 0) : 'Escolha uma música';
@@ -856,9 +875,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     paintNp();
     paintTime();
   }
+  const els = (...ids) => ids.map((id) => document.getElementById(id)).filter(Boolean);
   function paintLike() {
     const t = L.tracks.get(P.current);
-    for (const b of [$('#bar-like'), $('#np-like')]) {
+    for (const b of els('bar-like', 'np-like', 'fx-like')) {
       b.setAttribute('aria-pressed', String(!!(t && t.liked)));
       b.setAttribute('aria-label', t && t.liked ? 'Descurtir' : 'Curtir');
       b.innerHTML = icon(t && t.liked ? 'heartf' : 'heart');
@@ -867,7 +887,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   function paintState() {
     const playing = P.isPlaying();
     const label = playing ? 'Pausar' : 'Tocar';
-    for (const b of [$('#b-play'), $('#np-play'), $('#b-play-m')]) {
+    for (const b of els('b-play', 'np-play', 'b-play-m', 'fx-play')) {
       b.innerHTML = icon(playing ? 'pause' : 'play');
       b.setAttribute('aria-label', label);
     }
@@ -878,8 +898,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function paintMode() {
     const labels = { off: 'Repetir: desligado', all: 'Repetir: tudo', one: 'Repetir: esta música' };
-    for (const b of [$('#b-shuffle'), $('#np-shuffle')]) b.setAttribute('aria-pressed', String(P.shuffle));
-    for (const b of [$('#b-repeat'), $('#np-repeat')]) {
+    for (const b of els('b-shuffle', 'np-shuffle', 'fx-shuffle')) b.setAttribute('aria-pressed', String(P.shuffle));
+    for (const b of els('b-repeat', 'np-repeat', 'fx-repeat')) {
       b.classList.toggle('on', P.repeat !== 'off');
       b.setAttribute('aria-label', labels[P.repeat]);
       b.title = labels[P.repeat] + ' (R)';
@@ -891,16 +911,17 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     bar.vol.value = Math.round(v * 100);
     setRange(bar.vol, v);
     bar.vol.setAttribute('aria-valuetext', Math.round(v * 100) + '%');
-    const b = $('#b-mute');
-    b.innerHTML = icon(v === 0 ? 'mute' : v < 0.5 ? 'vol1' : 'vol');
-    b.setAttribute('aria-label', P.muted ? 'Ativar som' : 'Silenciar');
+    for (const b of els('b-mute', 'fx-mute')) {
+      b.innerHTML = icon(v === 0 ? 'mute' : v < 0.5 ? 'vol1' : 'vol');
+      b.setAttribute('aria-label', P.muted ? 'Ativar som' : 'Silenciar');
+    }
   }
 
   /* ---------- fila lateral ---------- */
   function queueItem(id, act, i, on) {
     const t = L.tracks.get(id);
     if (!t) return '';
-    return `<div class="qi${on ? ' on' : ''}">${cover(t.cover, { hue: u.hueOf(t.album) })}<div class="tt"><button class="tn c-link stretch" ${act ? `data-act="${act}" data-i="${i}"` : 'data-act="open-np"'}>${esc(t.title)}</button><div class="ta">${esc(L.artistName(t))}</div></div>${
+    return `<div class="qi${on ? ' on' : ''}">${cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover })}<div class="tt"><button class="tn c-link stretch" ${act ? `data-act="${act}" data-i="${i}"` : 'data-act="open-np"'}>${esc(t.title)}</button><div class="ta">${esc(L.artistName(t))}</div></div>${
       act === 'q-play' ? `<button class="ib x" data-act="q-remove" data-i="${i}" aria-label="Tirar ${esc(t.title)} da fila">${icon('x')}</button>` : ''
     }</div>`;
   }
@@ -939,6 +960,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   let lyr = null;
   let lyrLine = -1;
   function openNp(tab) {
+    if (fluxoOn()) return;
     const np = $('#np');
     if (tab) UI.npTab = tab;
     np.hidden = false;
@@ -950,21 +972,30 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function closeNp() {
     $('#np').hidden = true;
-    $('#app').inert = false;
+    $('#app').inert = fluxoOn();
     if (UI.npOpener && UI.npOpener.isConnected) UI.npOpener.focus({ preventScroll: true });
+  }
+  // De onde vem a música: "Tocando de Álbum · Faróis", "Tocando de Curtidas", "Tocando da fila".
+  function fromHTML() {
+    const src = P.fromQueue ? { type: 'queue' } : P.ctx && P.ctx.src;
+    if (!src || !P.current) return '';
+    if (src.type === 'queue') return 'Tocando da <b>fila</b>';
+    const kind = SRC_NAMES[src.type];
+    const name = src.name && src.name !== kind ? String(src.name) : '';
+    if (!kind) return name ? `Tocando de <b>${esc(name)}</b>` : '';
+    return name ? `Tocando de ${esc(kind)} · <b>${esc(name)}</b>` : `Tocando de <b>${esc(kind)}</b>`;
   }
   async function paintNp() {
     const np = $('#np');
     if (np.hidden) return;
     const t = L.tracks.get(P.current);
-    np.style.setProperty('--tint', t ? tintOf(t.cover, t.album) : 'var(--accent)');
-    $('#np-art').outerHTML = (t ? cover(t.cover, { full: true, hue: u.hueOf(t.album), alt: t.album ? `Capa de ${t.album}` : '' }) : cover(null)).replace('class="cover', 'id="np-art" class="cover');
+    np.style.setProperty('--tint', t ? tintOf(L.coverOf(t), t.album) : 'var(--accent)');
+    $('#np-art').outerHTML = (t ? cover(L.coverOf(t), { full: true, hue: u.hueOf(t.album), alt: t.album ? `Capa de ${t.album}` : '', fb: t.cover }) : cover(null)).replace('class="cover', 'id="np-art" class="cover');
     $('#np-title').textContent = t ? t.title : 'Nada tocando';
     $('#np-artist').innerHTML = t ? artistLinks(t, 0) : '';
     $('#np-q').textContent = t ? L.quality(t) : '';
     $('#np-q').hidden = !(t && L.quality(t));
-    const src = P.fromQueue ? { name: 'Fila', type: 'queue' } : P.ctx && P.ctx.src;
-    $('#np-from').innerHTML = src ? `Tocando de ${esc(SRC_NAMES[src.type] || '')}${src.name && src.type !== 'liked' && src.type !== 'songs' ? ` · <b>${esc(src.name)}</b>` : ''}` : '';
+    $('#np-from').innerHTML = fromHTML();
     for (const b of $$('#np .seg button')) b.setAttribute('aria-selected', String(b.dataset.tab === UI.npTab));
     const panel = $('#np-panel');
     panel.setAttribute('aria-labelledby', 'tab-' + UI.npTab);
@@ -1179,7 +1210,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   V.on('volume', paintVolume);
   V.on('queue', paintQueue);
   V.on('time', () => {
-    if (!raf) paintTime();
+    if (!raf && !fluxoOn()) paintTime();
   });
   V.on('like', (id) => {
     if (id === P.current) paintLike();
@@ -1199,13 +1230,50 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (UI.route && UI.route.v === 'busca') return L.importing ? resultsSlow() : results();
     if (UI.route) refreshSoon();
   });
+  // Foto ou capa nova (escolha da pessoa, busca automática ou cópia guardada no aparelho): enquanto a
+  // busca automática roda ou as cópias são baixadas, a tela espera a pessoa parar de rolar, como numa
+  // importação.
+  V.on('art', () => {
+    const cur = P.current && L.tracks.get(P.current);
+    if (cur) paintTrack(cur);
+    paintSidePlaylists();
+    if (!UI.route) return;
+    const busy = V.art.running || V.art.saving > 0;
+    if (UI.route.v === 'busca') return busy ? resultsSlow() : results();
+    (busy ? refreshSlow : refreshFast)();
+  });
+  // Imagem da internet que não carregou (sem internet, endereço que saiu do ar): vai para a reserva
+  // (data-fb) e, sem ela, para o desenho de capa vazia.
+  document.addEventListener(
+    'error',
+    (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.hasAttribute('data-fb')) return;
+      const fb = img.getAttribute('data-fb');
+      if (fb) {
+        img.setAttribute('data-fb', '');
+        img.src = fb;
+        return;
+      }
+      const ph = document.createElement('span');
+      ph.className = img.className + ' ph';
+      if (img.dataset.h) ph.style.setProperty('--h', img.dataset.h);
+      if (img.id) ph.id = img.id;
+      if (img.alt) {
+        ph.setAttribute('role', 'img');
+        ph.setAttribute('aria-label', img.alt);
+      } else ph.setAttribute('aria-hidden', 'true');
+      img.replaceWith(ph);
+    },
+    true
+  );
   UI.mobile.addEventListener('change', () => UI.route && refresh());
 
   Object.assign(UI, {
     cover, mosaic, card, albumCard, artistCard, playlistCard, tile, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
     mountList, updateRows, go, step, render, refresh, refreshSoon, menu, closeMenu, trackMenu, ctxMenu, playlistSub, addTo, newPlaylist,
     renamePlaylist, deletePlaylist, removeTracksAsk, like, dialog, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
-    paintTrack, paintState, paintMode, paintVolume, paintTime, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, paintNp,
+    paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, paintNp, fromHTML,
     addFolder, addFiles, importFlow, showTask, hideTask, likedIds, artistTracks,
   });
   V.ui = UI;

@@ -321,10 +321,13 @@
       out.secs += e.s;
       // Música: mesmo título e mesmo artista principal contam juntos, mesmo em arquivos diferentes.
       const sk = u.norm(title) + '|' + u.norm(main);
-      const S = bump(songs, sk, () => ({ title, artist: names.join(', ') || 'Artista desconhecido', ids: new Map(), cover: null }), e);
+      const S = bump(songs, sk, () => ({ title, artist: names.join(', ') || 'Artista desconhecido', ids: new Map(), cover: null, fb: null }), e);
       if (t) {
         S.ids.set(t.id, (S.ids.get(t.id) || 0) + 1);
-        if (t.cover) S.cover = t.cover;
+        // A capa que a tela mostra (pode ser a escolhida para o álbum, até da internet) e a do arquivo,
+        // de reserva para quando a imagem da internet não carrega.
+        const c = L.coverOf(t);
+        if (c) (S.cover = c), (S.fb = t.cover || null);
       }
       for (const n of names) {
         const k = u.norm(n);
@@ -332,8 +335,8 @@
       }
       // Álbum: o da biblioteca (sem "Faixas avulsas"); se a música saiu, o nome guardado.
       const al = t && L.albums.get(L.albumOf.get(t.id));
-      if (al && !al.loose) bump(albums, al.id, () => ({ id: al.id, title: al.title, artist: al.artist, cover: al.cover }), e);
-      else if (!t && album) bump(albums, 'x|' + u.norm(album) + '|' + u.norm(main), () => ({ id: null, title: album, artist: main || 'Artista desconhecido', cover: null }), e);
+      if (al && !al.loose) bump(albums, al.id, () => ({ id: al.id, title: al.title, artist: al.artist, cover: al.cover, fb: al.cover0 || null }), e);
+      else if (!t && album) bump(albums, 'x|' + u.norm(album) + '|' + u.norm(main), () => ({ id: null, title: album, artist: main || 'Artista desconhecido', cover: null, fb: null }), e);
       if (t && t.genre) {
         withGenre++;
         for (const g of new Set(String(t.genre).split(/\s*;\s*/).filter(Boolean).map((x) => x.trim()))) {
@@ -366,13 +369,13 @@
       let id = null;
       let best = 0;
       for (const [k, n] of S.ids) if (L.tracks.has(k) && n > best) (best = n), (id = k);
-      return { key: S.key, id, title: S.title, artist: S.artist, plays: S.plays, secs: S.secs, cover: S.cover };
+      return { key: S.key, id, title: S.title, artist: S.artist, plays: S.plays, secs: S.secs, cover: S.cover, fb: S.fb };
     });
     out.topArtists = [...artists.values()].sort(rank).slice(0, 10).map((A) => {
       const r = L.artists.get('r' + u.hashId(A.key));
-      return { key: A.key, id: r ? r.id : null, name: r ? r.name : A.name, plays: A.plays, secs: A.secs, cover: r ? r.cover : null };
+      return { key: A.key, id: r ? r.id : null, name: r ? r.name : A.name, plays: A.plays, secs: A.secs, cover: r ? r.cover : null, fb: r ? r.cover0 : null };
     });
-    out.topAlbums = [...albums.values()].sort(rank).slice(0, 10).map(({ key, id, title, artist, plays, secs, cover }) => ({ key, id, title, artist, plays, secs, cover }));
+    out.topAlbums = [...albums.values()].sort(rank).slice(0, 10).map(({ key, id, title, artist, plays, secs, cover, fb }) => ({ key, id, title, artist, plays, secs, cover, fb }));
 
     // Maior sequência de dias seguidos e o dia com mais músicas.
     let run = 0;
