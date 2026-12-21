@@ -259,7 +259,7 @@ python3 tools/empacotar.py
 Ele cria dois arquivos em `dist/`:
 
 - `trilha-1.3.1.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
-- `trilha-1.3.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 190 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.3.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 200 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.4`.
 
