@@ -402,6 +402,46 @@ kbd { font: 600 13px/1 var(--font); padding: 5px 8px; border-radius: 6px; border
 .roots { display: flex; flex-direction: column; gap: 8px; }
 .root { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--panel); flex-wrap: wrap; }
 .root > div { flex: 1 1 200px; }
+/* aparelhos conectados (aparelhos.js): um cartão por aparelho, com o estado, o que trazer de lá e as ações */
+.sync-intro { margin-bottom: 14px; }
+#sync-body .note { margin-bottom: 14px; }
+.devs { display: flex; flex-direction: column; gap: 8px; }
+.dev { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: 14px 16px; border-radius: 12px; background: var(--panel); }
+.dev > .ic { margin-top: 2px; color: var(--mute); }
+.dev-t b { display: block; }
+.dev-t p { font-size: 14.5px; }
+.dev-t p:empty { display: none; }
+.dev .meter { height: 6px; margin: 8px 0 2px; background: var(--bg); }
+.dev-warn { margin-top: 4px; }
+.dev-acts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.dev-rule { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.dev-rule > span { color: var(--mute); font-size: 14px; margin-right: 2px; }
+.dev .chip { background: var(--bg); }
+.dev .chip:hover { background: var(--press); }
+.dev .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.sync-more { margin-top: 12px; }
+.sync-how { margin-top: 14px; font-size: 14px; }
+/* QR code do pareamento: fundo branco nos dois temas (as câmeras leem escuro sobre claro) e módulos
+   de 5 px inteiros (--qr = módulos, com a margem) */
+.pair { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; margin-top: 6px; }
+.pair-qr { width: calc(var(--qr, 49) * 5px); max-width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.pair-qr svg { display: block; width: 100%; height: 100%; }
+.pair-ph { display: block; height: 100%; background: var(--panel); animation: pulse 1.4s ease-in-out infinite; }
+.pair-steps { padding-left: 22px; display: grid; gap: 8px; color: var(--mute); }
+.pair-steps li { padding-left: 2px; }
+.pair-steps li::marker { color: var(--ink); font-weight: 800; }
+.dlg .pair-st { margin: 16px 0 12px; color: var(--ink); font-weight: 700; }
+.dlg .pair-note { margin-top: 14px; font-size: 14px; }
+@media (max-width: 559px) {
+  .pair { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .pair > div { justify-self: stretch; }
+  .pair > .pair-qr { justify-self: center; }
+  /* Celular: o que trazer e os botões ocupam a largura toda, embaixo do nome. */
+  .dev { grid-template-columns: auto minmax(0, 1fr); padding: 14px; }
+  .dev-rule { grid-column: 1 / -1; order: 1; margin-top: 12px; }
+  .dev-rule > span { flex-basis: 100%; }
+  .dev-acts { grid-column: 1 / -1; order: 2; justify-content: space-between; margin-top: 10px; }
+}
 
 /* ---------- retrospectiva ---------- */
 .r-body { container-type: inline-size; }

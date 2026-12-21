@@ -492,7 +492,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   };
   const refreshFast = u.debounce(refresh, 250);
   const refreshSlow = whenIdle(refresh);
-  const refreshSoon = () => (L.importing ? refreshSlow() : refreshFast());
+  // Músicas chegando aos montes (importação, ou vindo de outro aparelho): a tela espera a pessoa parar.
+  const bulk = () => !!(L.importing || (V.sync && V.sync.receiving));
+  const refreshSoon = () => (bulk() ? refreshSlow() : refreshFast());
   const results = () => UI.renderResults && UI.renderResults();
   const resultsSlow = whenIdle(results);
 
@@ -672,8 +674,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const t = L.tracks.get(ids[0]);
     if (!t) return;
     const what = ids.length > 1 ? `${name ? `“${name}” (${u.plural(ids.length, 'música', 'músicas')})` : u.plural(ids.length, 'música', 'músicas')}` : `“${t.title}”`;
-    const where = t.src === 'handle' ? 'O arquivo continua na pasta do seu computador.' : t.src === 'blob' ? 'A cópia guardada no navegador é apagada; o arquivo original no seu computador não é tocado.' : '';
-    if (!(await confirmDlg('Remover da biblioteca?', `${what} sai da sua biblioteca. ${where}`, 'Remover', true))) return;
+    const where = t.src === 'handle' ? 'O arquivo continua na pasta do seu computador.' : t.src === 'blob' ? (t.from ? 'A cópia guardada neste aparelho é apagada.' : 'A cópia guardada no navegador é apagada; o arquivo original no seu computador não é tocado.') : '';
+    const note = V.devices ? V.devices.removeNote(ids) : '';
+    if (!(await confirmDlg('Remover da biblioteca?', `${what} ${ids.length > 1 && !name ? 'saem' : 'sai'} da sua biblioteca. ${where} ${note}`.trim(), 'Remover', true))) return;
     await L.removeTracks(ids);
     toast(ids.length > 1 ? u.plural(ids.length, 'música removida', 'músicas removidas') : 'Música removida');
   }
@@ -1079,12 +1082,17 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
 
   /* ---------- importação ---------- */
   const GB = 1024 ** 3;
-  function showTask(title, sub, frac) {
+  // act: o que o botão "Parar" faz (importação, ou o envio entre aparelhos com o id do par).
+  function showTask(title, sub, frac, act = 'cancel-import', id = '') {
     const t = $('#task');
     t.hidden = false;
     $('#task-title').textContent = title;
     $('#task-sub').textContent = sub || '';
     $('#task-bar').style.width = (frac == null ? 0 : u.clamp(frac, 0, 1) * 100) + '%';
+    const b = t.querySelector('button');
+    b.dataset.act = act;
+    if (id) b.dataset.id = id;
+    else delete b.dataset.id;
   }
   const hideTask = () => ($('#task').hidden = true);
 
@@ -1227,7 +1235,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const cur = P.current && L.tracks.get(P.current);
     if (cur && cur !== painted) paintTrack(cur);
     paintSidePlaylists();
-    if (UI.route && UI.route.v === 'busca') return L.importing ? resultsSlow() : results();
+    if (UI.route && UI.route.v === 'busca') return bulk() ? resultsSlow() : results();
     if (UI.route) refreshSoon();
   });
   // Foto ou capa nova (escolha da pessoa, busca automática ou cópia guardada no aparelho): enquanto a

@@ -466,6 +466,7 @@
     v = v ? cleanArt(v) : null;
     if (v) m.set(key, v);
     else m.delete(key);
+    V.emit('art-set', { kind, key, v, old });
     applyArt();
     L.ver++;
     emitArt();
@@ -1089,6 +1090,7 @@
 
   async function removeTracks(ids) {
     if (!ids.length) return;
+    V.emit('removed', ids.map((id) => L.tracks.get(id)).filter(Boolean)); // antes de apagar: sync.js precisa dos dados
     const covers = new Set();
     for (const id of ids) {
       const t = L.tracks.get(id);
@@ -1147,9 +1149,11 @@
     await store.setKv('demoDone', true);
     changed();
     V.emit('playlists');
+    V.emit('cleared-all');
   }
   // Apaga o histórico de escuta: diário da retrospectiva, tocadas recentemente e contagens de plays.
   async function clearListening() {
+    V.emit('listening-cleared', Date.now());
     L.history = [];
     await store.setKv('history', []);
     const touched = [];
@@ -1164,10 +1168,14 @@
     changed();
   }
 
+  // liked: quando foi curtida (0 = não curtida). likedAt: quando a curtida mudou pela última vez, para
+  // a sincronização entre aparelhos (sync.js) saber qual mudança é a mais nova.
   function toggleLike(id, on) {
     const t = L.tracks.get(id);
     if (!t) return false;
+    const was = !!t.liked;
     t.liked = (on === undefined ? !t.liked : on) ? t.liked || Date.now() : 0;
+    if (was !== !!t.liked) t.likedAt = Math.max(Date.now(), (t.likedAt || 0) + 1); // sempre cresce, mesmo no mesmo milissegundo
     saveTrack(t);
     V.emit('like', id);
     return !!t.liked;
@@ -1191,11 +1199,14 @@
 
   /* ---------- playlists ---------- */
   const savePl = (p) => store.put('playlists', p).catch(() => {});
+  // Data da última mudança: sempre cresce, mesmo com duas mudanças no mesmo milissegundo (a
+  // sincronização entre aparelhos fica com a mudança de data maior).
+  const bump = (p) => (p.updated = Math.max(Date.now(), (p.updated || 0) + 1));
   function createPlaylist(name, ids = []) {
     const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || 'Nova playlist', ids: [...new Set(ids)], created: Date.now(), updated: Date.now() };
     L.playlists.set(p.id, p);
     savePl(p);
-    V.emit('playlists');
+    V.emit('playlists', { id: p.id });
     return p;
   }
   function addToPlaylist(pid, ids) {
@@ -1204,48 +1215,48 @@
     const have = new Set(p.ids);
     const fresh = ids.filter((id) => !have.has(id));
     for (const id of fresh) p.ids.push(id); // sem push(...fresh): estoura a pilha com listas enormes
-    p.updated = Date.now();
+    bump(p);
     savePl(p);
-    V.emit('playlists');
+    V.emit('playlists', { id: p.id });
     return fresh.length;
   }
   function removeFromPlaylist(pid, index) {
     const p = L.playlists.get(pid);
     if (!p) return;
     p.ids.splice(index, 1);
-    p.updated = Date.now();
+    bump(p);
     savePl(p);
-    V.emit('playlists');
+    V.emit('playlists', { id: p.id });
   }
   function movePlaylistItem(pid, from, to) {
     const p = L.playlists.get(pid);
     if (!p || from === to || from < 0 || to < 0 || from >= p.ids.length || to >= p.ids.length) return;
     const [x] = p.ids.splice(from, 1);
     p.ids.splice(to, 0, x);
-    p.updated = Date.now();
+    bump(p);
     savePl(p);
-    V.emit('playlists');
+    V.emit('playlists', { id: p.id });
   }
   function insertIntoPlaylist(pid, index, id) {
     const p = L.playlists.get(pid);
     if (!p) return;
     p.ids.splice(u.clamp(index, 0, p.ids.length), 0, id);
-    p.updated = Date.now();
+    bump(p);
     savePl(p);
-    V.emit('playlists');
+    V.emit('playlists', { id: p.id });
   }
   function renamePlaylist(pid, name) {
     const p = L.playlists.get(pid);
     if (!p || !name) return;
     p.name = name;
-    p.updated = Date.now();
+    bump(p);
     savePl(p);
-    V.emit('playlists');
+    V.emit('playlists', { id: p.id });
   }
   function deletePlaylist(pid) {
-    L.playlists.delete(pid);
+    if (!L.playlists.delete(pid)) return;
     store.del('playlists', pid).catch(() => {});
-    V.emit('playlists');
+    V.emit('playlists', { id: pid, del: true });
   }
   // Ids presentes na biblioteca, na ordem da playlist (os ausentes ficam guardados).
   const playlistTracks = (p) => p.ids.filter((id) => L.tracks.has(id));
@@ -1408,6 +1419,7 @@
     changed();
     V.emit('playlists');
     if (arts) V.emit('art');
+    V.emit('backup-restored');
     return { matched, total: data.tracks.length, lists, listens, arts };
   }
 

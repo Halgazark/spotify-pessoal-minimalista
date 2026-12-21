@@ -1,0 +1,1702 @@
+/* Trilha · sync.js
+ * Aparelhos conectados: o celular com as mesmas músicas do computador e, nos dois, as mesmas
+ * curtidas, playlists, contagens de plays, tocadas recentemente e Retrospectiva.
+ *
+ * Como funciona (detalhes em docs/ARQUITETURA.md, seção "Aparelhos conectados"):
+ *   - Pareamento: o computador mostra um QR code com um link de uso único (#parear=<segredo>). O
+ *     celular abre o link, os dois trocam um "oi" cifrado e guardam a chave do par, derivada do
+ *     segredo e de dois números aleatórios que só passaram por mensagens efêmeras.
+ *   - Recados: cada mudança local (curtida, escuta, playlist…) vira uma operação numerada num diário
+ *     de saída. O diário vai, cifrado com a chave do par (AES-GCM), para relays públicos da rede
+ *     Nostr (NIP-01/NIP-78), que guardam só a última versão de cada aparelho. Assim o outro
+ *     aparelho recebe as mudanças mesmo que os dois nunca estejam abertos ao mesmo tempo. Os relays
+ *     veem só uma chave pública aleatória do par, a hora e o tamanho dos recados.
+ *   - Músicas: vão direto de um aparelho para o outro por WebRTC (canal de dados), com os dois
+ *     abertos, de preferência no mesmo Wi-Fi. Os relays só levam os convites da conexão, cifrados.
+ *     Na mesma conexão vai também o estado completo (diário de escuta inteiro, curtidas, playlists,
+ *     imagens escolhidas), que conserta qualquer diferença.
+ *   - Junção: escutas se somam (cada escuta é um registro com momento e música); curtidas, playlists
+ *     e imagens ficam com a mudança mais recente; "apagar histórico" vale para os dois.
+ *
+ * Desligado dentro do artefato do Claude (iframe) e onde faltar crypto.subtle, WebSocket ou WebRTC.
+ */
+(() => {
+  const V = window.V;
+  const { u, store } = V;
+  const L = V.lib;
+  const R = V.retro;
+  const NS = V.nostr;
+
+  const CFG = Object.assign(
+    {
+      relays: ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom'],
+      ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }],
+      site: 'https://halgazark.github.io/spotify-pessoal-minimalista/',
+    },
+    (typeof window !== 'undefined' && window.__trilhaSync) || {} // os testes de ponta a ponta trocam por um relay local
+  );
+  const LIVE = 21088; // eventos efêmeros (20000–29999): entregues na hora, não guardados
+  const BOX = 30078; // NIP-78: substituível por chave + etiqueta d (o relay guarda só o último)
+  const CHUNK = 64 * 1024; // pedaço de arquivo no canal de dados
+  const HIGH = 4 * 1024 * 1024; // acima disto, espera o canal esvaziar
+  const LOW = 1024 * 1024;
+  const BOX_MAX = 36 * 1024; // tamanho máximo do recado comprimido, antes de cifrar
+  const LOG_MAX = 5000; // operações guardadas à espera de confirmação
+  const BATCH = 3; // músicas pedidas de cada vez
+  const ONLINE = 3 * 60 * 1000; // visto há menos que isto = aberto agora
+  const HOLD = 30 * 60 * 1000; // o outro aparelho tocou em "Parar": não insiste por este tempo
+  const RULES = ['tudo', 'curtidas', 'nada'];
+
+  const framed = (() => {
+    try {
+      return window.top !== window;
+    } catch {
+      return true;
+    }
+  })();
+  // Por que não funciona aqui ('' = funciona): dentro do artefato do Claude, página sem https ou
+  // navegador sem o necessário. As telas explicam cada caso.
+  const why =
+    typeof window === 'undefined'
+      ? 'navegador'
+      : framed || window.claude
+        ? 'artefato'
+        : !window.isSecureContext
+          ? 'inseguro'
+          : !(window.crypto && crypto.subtle) || typeof WebSocket === 'undefined' || typeof RTCPeerConnection === 'undefined'
+            ? 'navegador'
+            : '';
+  const S = {
+    available: !why,
+    why,
+    ready: false,
+    me: null,
+    pairs: [],
+    // Telas (aparelhos.js) preenchem: ask(par, resumo) → regra; avisos de andamento e de fim; par novo;
+    // e needPerm(par), quando o outro aparelho pede músicas de uma pasta que precisa de permissão aqui.
+    ui: { ask: null, progress: null, done: null, paired: null, needPerm: null },
+  };
+
+  /* ---------- bytes e cifra ---------- */
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  function concat(parts) {
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let i = 0;
+    for (const p of parts) out.set(p, i), (i += p.length);
+    return out;
+  }
+  function b64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const b64url = (bytes) => b64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64url = (s) => unb64(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
+  const sha = async (label, ...parts) => new Uint8Array(await crypto.subtle.digest('SHA-256', concat([enc.encode(label), ...parts])));
+  const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  const canZip = typeof CompressionStream !== 'undefined' && typeof DecompressionStream !== 'undefined';
+  const aesKey = (raw) => crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  // Texto cifrado: base64(iv de 12 bytes || AES-GCM(1 byte de formato || JSON, comprimido ou não)).
+  // ad (dados associados): o tipo do recado, para um não poder ser reaproveitado como outro.
+  async function seal(key, obj, ad) {
+    let data = enc.encode(JSON.stringify(obj));
+    let flag = 0;
+    if (canZip && data.length > 200) (data = await pipe(data, new CompressionStream('deflate-raw'))), (flag = 1);
+    const iv = random(12);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(ad) }, key, concat([Uint8Array.of(flag), data])));
+    return b64(concat([iv, ct]));
+  }
+  async function open(key, text, ad) {
+    try {
+      const b = unb64(text);
+      if (b.length < 30) return null;
+      const pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: enc.encode(ad) }, key, b.subarray(12)));
+      let data = pt.subarray(1);
+      if (pt[0] === 1) data = await pipe(data, new DecompressionStream('deflate-raw'));
+      else if (pt[0] !== 0) return null;
+      return JSON.parse(dec.decode(data));
+    } catch {
+      return null;
+    }
+  }
+  // JSON grande (estado e manifesto) no canal de dados: comprimido quando dá.
+  const pack = async (obj) => {
+    const data = enc.encode(JSON.stringify(obj));
+    return canZip ? { z: 1, bytes: await pipe(data, new CompressionStream('deflate-raw')) } : { z: 0, bytes: data };
+  };
+  const unpack = async (bytes, z) => JSON.parse(dec.decode(z ? await pipe(bytes, new DecompressionStream('deflate-raw')) : bytes));
+
+  // Chaves do par a partir do segredo k2 (32 bytes).
+  async function pairKeys(k2) {
+    return {
+      keys: await NS.keys(await sha('trilha:nostr:', k2)),
+      aes: await aesKey(await sha('trilha:aes:', k2)),
+      id: hex(await sha('trilha:id:', k2)).slice(0, 16),
+      d: async (dev) => hex(await sha('trilha:d:', k2, enc.encode(dev))).slice(0, 32),
+    };
+  }
+
+  /* ---------- estado guardado ---------- */
+  let seq = 0; // número da última operação deste aparelho
+  let log = []; // [{ seq, op, skip? }] operações ainda não confirmadas por todos os pares
+  let excl = new Set(); // ids de cópias apagadas aqui: não recebe de novo
+  let pd = {}; // playlists apagadas: { id: momento }
+  let zera = 0; // último "apagar histórico de escuta" (daqui ou de um par)
+  let gone = {}; // pares desfeitos: id do par → id do aparelho de lá (conectar de novo devolve as cópias)
+  const live = new Map(); // id do par → conexão em andamento (relays, sessão)
+
+  const kvLog = (n) => 'sync:o:' + String(n).padStart(12, '0');
+  const savePairs = u.debounce(() => store.setKv('sync:pares', S.pairs).catch(() => {}), 150);
+  const saveExcl = () => store.setKv('sync:excl', [...excl]).catch(() => {});
+  const savePd = () => store.setKv('sync:pd', pd).catch(() => {});
+  const tell = u.debounce(() => V.emit('sync'), 80); // telas redesenham
+
+  function cleanPair(p) {
+    if (!p || typeof p.id !== 'string' || typeof p.k !== 'string' || !p.peer || typeof p.peer.id !== 'string') return null;
+    return {
+      id: p.id,
+      k: p.k,
+      peer: { id: p.peer.id, name: String(p.peer.name || 'Aparelho').slice(0, 60) },
+      rule: RULES.includes(p.rule) ? p.rule : undefined,
+      seen: +p.seen || 0,
+      synced: +p.synced || 0,
+      syncedLib: typeof p.syncedLib === 'string' ? p.syncedLib : '',
+      peerLib: typeof p.peerLib === 'string' ? p.peerLib : '',
+      need: p.need !== false,
+      more: !!p.more,
+      ack: +p.ack || 0,
+      got: +p.got || 0,
+      boxAt: +p.boxAt || 0,
+      created: +p.created || Date.now(),
+      lastCreated: +p.lastCreated || 0, // created_at do último recado (sempre cresce, mesmo depois de recarregar)
+      stats: p.stats && typeof p.stats === 'object' ? p.stats : null,
+    };
+  }
+
+  function deviceName() {
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+    if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? 'Celular Android' : 'Tablet Android';
+    if (/iPhone/.test(ua)) return 'iPhone';
+    if (/iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iPad';
+    if (/Windows/.test(ua)) return 'Computador Windows';
+    if (/CrOS/.test(ua)) return 'Chromebook';
+    if (/Mac OS X|Macintosh/.test(ua)) return 'Mac';
+    if (/Linux/.test(ua)) return 'Computador Linux';
+    return 'Navegador';
+  }
+
+  /* ---------- identidade das músicas ---------- */
+  // A mesma música nos dois aparelhos: cópia recebida mantém o id de lá; arquivos iguais importados
+  // nos dois (ids diferentes) se acham pelo tamanho + nome do arquivo.
+  const tkey = (t) => (t ? (t.size || 0) + ':' + String(t.name || String(t.path || '').split('/').pop()).toLowerCase() : '');
+  let keyIdx = null;
+  let keyVer = -1;
+  function byKey() {
+    if (keyIdx && keyVer === L.ver && keyIdx.n === L.tracks.size) return keyIdx.map;
+    const map = new Map();
+    for (const t of L.tracks.values()) if (t.src !== 'demo') map.set(tkey(t), t);
+    keyIdx = { map, n: L.tracks.size };
+    keyVer = L.ver;
+    return map;
+  }
+  function mapId(id, key) {
+    if (L.tracks.has(id)) return id;
+    const t = key && byKey().get(key);
+    return t ? t.id : id;
+  }
+  const real = (t) => !!t && t.src !== 'demo';
+  // Músicas que este aparelho oferece a um par: guardadas aqui (cópia ou pasta vinculada), menos as
+  // que vieram dele.
+  const offered = (t, pair) => !!t && (t.src === 'blob' || t.src === 'handle') && t.from !== pair.id;
+  function libHash(pair) {
+    const ids = [];
+    for (const t of L.tracks.values()) if (offered(t, pair)) ids.push(t.id);
+    ids.sort();
+    return ids.length + ':' + u.hashId(ids.join(','));
+  }
+
+  /* ---------- operações locais ---------- */
+  let applying = 0; // > 0 enquanto aplica mudanças vindas de outro aparelho (não viram operação)
+  const quiet = (fn) => {
+    applying++;
+    try {
+      return fn();
+    } finally {
+      applying--;
+    }
+  };
+  function addLog(op, skip) {
+    const e = { seq: ++seq, op };
+    if (skip) e.skip = skip;
+    log.push(e);
+    store.put('kv', { k: kvLog(e.seq), v: e }).catch(() => {});
+    store.setKv('sync:seq', seq).catch(() => {});
+    if (log.length > LOG_MAX) {
+      // Um par sumido há muito tempo: as mais antigas saem; ele percebe o buraco e compara tudo depois.
+      const drop = log.splice(0, log.length - LOG_MAX);
+      store.delMany('kv', drop.map((x) => kvLog(x.seq))).catch(() => {});
+    }
+    for (const p of S.pairs) if (p.id !== skip) schedule(p);
+  }
+  function note(op) {
+    if (applying || !S.pairs.length || !S.ready) return;
+    addLog(op, null);
+  }
+  // Mudou algo aqui por causa de um par: os outros pares também ficam sabendo.
+  const forward = (op, from) => {
+    if (S.pairs.length > 1) addLog(op, from);
+  };
+  function prune() {
+    if (!log.length) return;
+    const done = (e) => S.pairs.every((p) => e.seq <= p.ack || e.skip === p.id);
+    let n = 0;
+    while (n < log.length && done(log[n])) n++;
+    if (!n) return;
+    const drop = log.splice(0, n);
+    store.delMany('kv', drop.map((x) => kvLog(x.seq))).catch(() => {});
+  }
+
+  const text = (x, max) => (typeof x === 'string' ? x.slice(0, max) : '');
+  const cleanSrc = (s) => (s && typeof s === 'object' && typeof s.type === 'string' ? { type: s.type.slice(0, 20), id: typeof s.id === 'number' ? s.id : text(s.id, 300), name: text(s.name, 300) } : null);
+  const plOut = (p) => ({ id: p.id, name: p.name, created: p.created, updated: p.updated, items: p.ids.map((id) => [id, tkey(L.tracks.get(id)) || null]) });
+  const artOut = (v) => {
+    if (!v) return null;
+    if (v.s) {
+      const { cover, ...w } = v; // a cópia da imagem da internet é deste aparelho; o outro baixa a dele
+      return w;
+    }
+    return v;
+  };
+
+  V.on('listen', (e) => {
+    const t = L.tracks.get(e.id);
+    if (!t || !real(t)) return;
+    const h = L.history.find((x) => x.at === e.at && x.id === e.id);
+    note({ k: 'l', id: e.id, key: tkey(t), at: e.at, s: e.s, ti: e.ti, ar: e.ar, al: e.al, src: h ? cleanSrc(h.src) : null });
+  });
+  V.on('like', (id) => {
+    const t = L.tracks.get(id);
+    if (!real(t)) return;
+    note({ k: 'lk', id, key: tkey(t), v: t.liked || 0, t: t.likedAt || Date.now() });
+  });
+  V.on('playlists', (d) => {
+    if (!d || typeof d.id !== 'string') return;
+    if (d.del) {
+      if (applying || !S.pairs.length) return;
+      const t = Date.now();
+      pd[d.id] = t;
+      savePd();
+      note({ k: 'pd', id: d.id, t });
+      return;
+    }
+    const p = L.playlists.get(d.id);
+    if (p) note({ k: 'pl', p: plOut(p) });
+  });
+  V.on('art-set', ({ kind, key, v, old }) => {
+    if (applying || !S.pairs.length) return;
+    // Só a cópia da imagem da internet ficou pronta (keepArt): é deste aparelho.
+    if (v && old && v.s && v.s === old.s && v.by === old.by) return;
+    // O que a busca automática acha vai na comparação completa, não um recado por imagem.
+    if (v && v.by !== 'manual') return;
+    note({ k: 'art', kind, key, v: artOut(v), t: v ? v.at : Date.now() });
+  });
+  V.on('removed', (list) => {
+    if (applying || !S.pairs.length) return;
+    const own = [];
+    for (const t of list) {
+      if (!real(t) || t.src === 'session') continue;
+      if (t.from) excl.add(t.id); // cópia de outro aparelho apagada aqui: não vem de novo
+      else own.push([t.id, tkey(t)]);
+    }
+    if (list.some((t) => t.from)) saveExcl();
+    for (let i = 0; i < own.length; i += 500) note({ k: 'rm', ids: own.slice(i, i + 500), t: Date.now() });
+  });
+  V.on('listening-cleared', (t) => {
+    if (applying || !S.pairs.length) return;
+    zera = t;
+    store.setKv('sync:zera', t).catch(() => {});
+    note({ k: 'z', t });
+  });
+  V.on('backup-restored', () => {
+    for (const p of S.pairs) p.need = true; // na próxima conexão, compara tudo
+    savePairs();
+  });
+  V.on('cleared-all', () => void reset());
+
+  /* ---------- aplicar o que veio do par ---------- */
+  function cleanOp(op) {
+    if (!op || typeof op !== 'object' || typeof op.k !== 'string') return null;
+    const id = (x) => typeof x === 'string' && x.length > 0 && x.length < 200;
+    switch (op.k) {
+      case 'l':
+        return id(op.id) && op.at > 0 ? op : null;
+      case 'lk':
+        return id(op.id) && op.t > 0 ? op : null;
+      case 'pl':
+        return op.p && id(op.p.id) && Array.isArray(op.p.items) && op.p.updated > 0 ? op : null;
+      case 'pd':
+        return id(op.id) && op.t > 0 ? op : null;
+      case 'art':
+        return (op.kind === 'r' || op.kind === 'a') && typeof op.key === 'string' && op.key && op.key.length < 300 && op.t > 0 ? op : null;
+      case 'rm':
+        return Array.isArray(op.ids) ? op : null;
+      case 'z':
+        return op.t > 0 ? op : null;
+      default:
+        return null;
+    }
+  }
+  function cleanPl(p) {
+    const items = p.items.filter((x) => Array.isArray(x) && typeof x[0] === 'string' && x[0].length < 200).slice(0, 50000);
+    return { id: p.id, name: text(p.name, 200) || 'Playlist', created: +p.created || +p.updated, updated: +p.updated, items };
+  }
+
+  // Aplica uma lista de mudanças (operações e/ou estado). fx junta os efeitos para avisar as telas
+  // uma vez só no fim.
+  function newFx() {
+    return { lib: false, likes: [], pl: false, hist: false, listens: [], fwd: [], covers: new Set() };
+  }
+  async function applyOps(pair, ops, fx) {
+    for (const item of ops) {
+      if (!Array.isArray(item)) continue;
+      const [n, raw] = item;
+      if (!(n > pair.got)) continue;
+      const op = cleanOp(raw);
+      if (op && (await applyOp(pair, op, fx))) fx.fwd.push(op);
+      pair.got = n;
+    }
+  }
+  async function applyOp(pair, op, fx) {
+    switch (op.k) {
+      case 'l': {
+        if (!(op.at > zera)) return false;
+        fx.listens.push({ rec: { id: mapId(op.id, op.key), at: op.at, s: op.s, ti: op.ti, ar: op.ar, al: op.al }, src: cleanSrc(op.src), op });
+        return false; // repassada depois, se entrou ou cresceu (applyListens)
+      }
+      case 'lk':
+        return applyLike(pair, mapId(op.id, op.key), op.v, op.t, fx);
+      case 'pl':
+        return applyPl(cleanPl(op.p), fx);
+      case 'pd':
+        return applyPd(op.id, op.t, fx);
+      case 'art':
+        return applyArt(op.kind, op.key, op.v, op.t, fx);
+      case 'rm': {
+        const gone = op.ids.filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => x[0]).filter((id) => {
+          const t = L.tracks.get(id);
+          return t && t.from === pair.id; // só as cópias que vieram dele; nunca uma música daqui
+        });
+        if (!gone.length) return false;
+        await quiet(() => L.removeTracks(gone));
+        fx.lib = true;
+        return true;
+      }
+      case 'z':
+        return clearUpTo(op.t, fx);
+    }
+    return false;
+  }
+  function applyLike(pair, id, v, t, fx) {
+    const tr = L.tracks.get(id);
+    if (!real(tr)) {
+      // Curtida de uma música que ainda não está aqui: com a regra "curtidas", vale buscar.
+      if (v && pair.rule === 'curtidas') pair.more = true;
+      return false;
+    }
+    if (!(t > (tr.likedAt || tr.liked || 0))) return false;
+    tr.liked = v > 0 ? +v : 0;
+    tr.likedAt = +t;
+    L.saveTrack(tr);
+    fx.likes.push(id);
+    return true;
+  }
+  function applyPl(p, fx) {
+    if ((pd[p.id] || 0) >= p.updated) return false;
+    const cur = L.playlists.get(p.id);
+    if (cur && cur.updated >= p.updated) return false;
+    const q = { id: p.id, name: p.name, ids: [], created: p.created, updated: p.updated };
+    const seen = new Set();
+    for (const [id, key] of p.items) {
+      const x = mapId(id, key);
+      if (!seen.has(x)) seen.add(x), q.ids.push(x);
+    }
+    L.playlists.set(q.id, q);
+    store.put('playlists', q).catch(() => {});
+    fx.pl = true;
+    return true;
+  }
+  function applyPd(id, t, fx) {
+    const was = pd[id] || 0;
+    if (t > was) (pd[id] = t), savePd();
+    const cur = L.playlists.get(id);
+    if (cur && cur.updated <= t) {
+      L.playlists.delete(id);
+      store.del('playlists', id).catch(() => {});
+      fx.pl = true;
+      return true;
+    }
+    return t > was;
+  }
+  async function applyArt(kind, key, v, t, fx) {
+    const cur = L.art[kind].get(key);
+    if (cur && cur.at >= t) return false;
+    if (!v) {
+      if (!cur) return false;
+      await quiet(() => L.setArt(kind, key, null));
+      return true;
+    }
+    let w = L.cleanArt({ ...v, at: t });
+    if (!w) return false;
+    if (w.s) {
+      delete w.cover;
+      if (cur && cur.s === w.s && cur.cover) w.cover = cur.cover; // a cópia daqui da mesma imagem continua
+    } else if (w.cover && !L.covers.has(w.cover)) {
+      fx.covers.add(w.cover); // imagem do computador: vem pela conexão direta
+      pendArt.set(kind + ':' + key, { kind, key, v: w });
+      return false;
+    }
+    await quiet(() => L.setArt(kind, key, w));
+    return true;
+  }
+  const pendArt = new Map(); // escolhas com imagem do computador que ainda não chegou
+  async function clearUpTo(t, fx) {
+    if (!(t > zera)) return false;
+    zera = t;
+    store.setKv('sync:zera', t).catch(() => {});
+    const left = await R.dropUpTo(t);
+    const count = new Map();
+    const last = new Map();
+    for (const e of left) {
+      count.set(e.id, (count.get(e.id) || 0) + 1);
+      if (e.at > (last.get(e.id) || 0)) last.set(e.id, e.at);
+    }
+    const touched = [];
+    for (const tr of L.tracks.values()) {
+      const p = count.get(tr.id) || 0;
+      const lp = last.get(tr.id) || 0;
+      if ((tr.plays || 0) !== p || (tr.lastPlayed || 0) !== lp) (tr.plays = p), (tr.lastPlayed = lp), touched.push(tr);
+    }
+    await store.putMany('tracks', touched).catch(() => {});
+    L.history = L.history.filter((h) => h.at > t);
+    fx.hist = true;
+    fx.lib = true;
+    return true;
+  }
+  // Escutas novas somam um play na música (se ela está aqui) e entram nas tocadas recentemente.
+  async function applyListens(fx) {
+    const list = fx.listens.filter((x) => x.rec.at > zera); // um "apagar histórico" pode ter vindo na mesma leva
+    fx.listens = [];
+    if (!list.length) return;
+    const { added, grown } = await R.upsert(list.map((x) => x.rec));
+    if (!added.length && !grown.length) return;
+    const key = (e) => e.at + '|' + e.id;
+    const addedK = new Set(added.map(key));
+    const changedAt = new Set(added.concat(grown).map((e) => e.at));
+    const touched = new Map();
+    for (const e of added) {
+      const t = L.tracks.get(e.id);
+      if (t && t.src !== 'demo') {
+        t.plays = (t.plays || 0) + 1;
+        if (e.at > (t.lastPlayed || 0)) t.lastPlayed = e.at;
+        touched.set(t.id, t);
+      }
+    }
+    const have = new Set(L.history.map(key));
+    for (const x of list) {
+      const k = key(x.rec);
+      // Só as escutas que chegaram uma a uma (operações): na comparação completa, as tocadas
+      // recentemente vêm prontas do outro aparelho (st.hist), e o diário inteiro não é "recente".
+      if (x.op && addedK.has(k) && !have.has(k)) {
+        L.history.push({ id: x.rec.id, at: x.rec.at, src: x.src });
+        have.add(k);
+        fx.hist = true;
+      }
+      if (x.op && changedAt.has(x.rec.at)) fx.fwd.push(x.op);
+    }
+    if (touched.size) {
+      await store.putMany('tracks', [...touched.values()]).catch(() => {});
+      fx.lib = true;
+    }
+  }
+  // Fim de uma leva: grava, avisa as telas e repassa aos outros pares o que mudou aqui.
+  async function finish(pair, fx) {
+    await applyListens(fx);
+    if (fx.hist) {
+      L.history.sort((a, b) => b.at - a.at);
+      if (L.history.length > 300) L.history.length = 300;
+      await store.setKv('history', L.history.slice(0, 300)).catch(() => {});
+    }
+    if (fx.lib || fx.pl) L.changed();
+    if (fx.pl) quiet(() => V.emit('playlists'));
+    for (const id of fx.likes) quiet(() => V.emit('like', id));
+    for (const op of fx.fwd) forward(op, pair.id);
+    if (fx.lib || fx.likes.length || fx.pl || fx.hist) V.emit('synced', { pair: pair.id });
+  }
+
+  /* ---------- estado completo (na conexão direta) ---------- */
+  async function buildState(pair) {
+    R.flush();
+    const diary = await R.load();
+    const lk = [];
+    for (const t of L.tracks.values()) if (real(t) && (t.liked || t.likedAt)) lk.push([t.id, tkey(t), t.liked || 0, t.likedAt || t.liked || 0]);
+    const art = [];
+    for (const kind of ['r', 'a']) for (const [key, v] of L.art[kind]) art.push([kind, key, artOut(v)]);
+    return {
+      v: 1,
+      from: S.me.id,
+      seq,
+      ops: log.filter((e) => e.seq > pair.ack && e.skip !== pair.id).map((e) => [e.seq, e.op]),
+      listens: diary.filter((e) => !/^demo-/.test(e.id) && e.at > zera).map((e) => [e.id, tkey(L.tracks.get(e.id)) || null, e.at, e.s, e.ti, e.ar, e.al]),
+      hist: L.history.filter((h) => !/^demo-/.test(h.id)).map((h) => [h.id, tkey(L.tracks.get(h.id)) || null, h.at, h.src || null]),
+      likes: lk,
+      pls: [...L.playlists.values()].map(plOut),
+      pd,
+      art,
+      zera,
+      webArt: V.ui && V.ui.settings ? V.ui.settings.webArt : undefined,
+    };
+  }
+  async function mergeState(pair, st) {
+    const fx = newFx();
+    const ops = Array.isArray(st.ops) ? st.ops : [];
+    // As operações que o par ainda não sabia se eu tinha recebido (remoções e "apagar histórico" não
+    // aparecem no estado).
+    const before = pair.got;
+    await applyOps(pair, ops, fx);
+    pair.got = Math.max(before, pair.got, +st.seq || 0);
+    if (st.zera > zera) await clearUpTo(+st.zera, fx);
+    // Tocadas recentemente: junta as duas listas pelo momento (antes das escutas, que não trazem
+    // o contexto de onde a música tocou).
+    const have = new Set(L.history.map((h) => h.at + '|' + h.id));
+    for (const x of Array.isArray(st.hist) ? st.hist : []) {
+      if (!Array.isArray(x) || typeof x[0] !== 'string' || !(x[2] > zera)) continue;
+      const id = mapId(x[0], x[1]);
+      if (have.has(x[2] + '|' + id)) continue;
+      have.add(x[2] + '|' + id);
+      L.history.push({ id, at: +x[2], src: cleanSrc(x[3]) });
+      fx.hist = true;
+    }
+    for (const x of Array.isArray(st.listens) ? st.listens : []) {
+      if (!Array.isArray(x) || typeof x[0] !== 'string' || !(x[2] > zera)) continue;
+      fx.listens.push({ rec: { id: mapId(x[0], x[1]), at: x[2], s: x[3], ti: x[4], ar: x[5], al: x[6] }, src: null, op: null });
+    }
+    await applyListens(fx);
+    for (const x of Array.isArray(st.likes) ? st.likes : []) if (Array.isArray(x) && typeof x[0] === 'string') applyLike(pair, mapId(x[0], x[1]), x[2], x[3], fx);
+    if (st.pd && typeof st.pd === 'object') for (const [id, t] of Object.entries(st.pd)) if (t > 0) applyPd(id, +t, fx);
+    for (const p of Array.isArray(st.pls) ? st.pls : []) if (p && typeof p.id === 'string' && Array.isArray(p.items) && p.updated > 0) applyPl(cleanPl(p), fx);
+    for (const x of Array.isArray(st.art) ? st.art : []) {
+      if (!Array.isArray(x) || (x[0] !== 'r' && x[0] !== 'a') || typeof x[1] !== 'string' || !x[2]) continue;
+      const v = x[2];
+      if (v.by !== 'manual') {
+        // Achado da busca automática: só preenche o que não tem escolha aqui.
+        if (L.art[x[0]].has(x[1])) continue;
+      }
+      if (v.at > 0) await applyArt(x[0], x[1], v, +v.at, fx);
+    }
+    // Fotos e capas pela internet: ligadas lá e nunca respondidas aqui → liga aqui também.
+    if (st.webArt === true && V.ui && V.ui.settings && V.ui.settings.webArt === undefined) {
+      V.ui.settings.webArt = true;
+      if (V.ui.saveSettings) V.ui.saveSettings();
+      if (V.art && V.art.setOn) V.art.setOn(true);
+    }
+    await finish(pair, fx);
+    if (V.art && V.art.keepAll) V.art.keepAll(); // cópias das imagens da internet escolhidas lá
+    return fx;
+  }
+  // Músicas que este aparelho oferece ao par: [id, key, tamanho, capa, liked].
+  function manifest(pair) {
+    const out = [];
+    for (const t of L.tracks.values()) if (offered(t, pair)) out.push([t.id, tkey(t), t.size || 0, t.cover || null]);
+    return out;
+  }
+
+  /* ---------- relays ---------- */
+  function rtOf(pair) {
+    return live.get(pair.id);
+  }
+  async function connect(pair) {
+    if (live.has(pair.id) || !S.available) return;
+    const k2 = unb64url(pair.k);
+    const pk = await pairKeys(k2);
+    const rt = {
+      pair,
+      keys: pk.keys,
+      aes: pk.aes,
+      dMine: await pk.d(S.me.id),
+      dPeer: await pk.d(pair.peer.id),
+      pool: null,
+      chain: Promise.resolve(),
+      online: 0,
+      session: null,
+      pubTimer: 0,
+      lastPub: 0,
+      failAt: 0,
+      seenN: new Set(),
+      relays: 0,
+      lastLib: '',
+      sentGot: -1,
+    };
+    live.set(pair.id, rt);
+    rt.pool = NS.pool(CFG.relays, {
+      key: rt.keys,
+      onEvent: (ev) => {
+        if (ev.pubkey !== rt.keys.pub) return;
+        if (ev.kind === BOX) rt.chain = rt.chain.then(() => onBox(rt, ev)).catch((e) => console.warn('Trilha: recado', e));
+        else if (ev.kind === LIVE) onLive(rt, ev).catch((e) => console.warn('Trilha: aviso', e));
+      },
+      onStatus: (st) => {
+        const was = rt.relays;
+        rt.relays = st.open;
+        if (!was && st.open) {
+          hi(rt);
+          if (dirty(rt)) schedule(pair, 1500);
+        }
+        tell();
+      },
+    });
+    rt.pool.sub('box', [{ kinds: [BOX], authors: [rt.keys.pub], '#d': [rt.dPeer] }]);
+    rt.pool.sub('live', [{ kinds: [LIVE], authors: [rt.keys.pub], since: Math.floor(Date.now() / 1000) - 60 }]);
+  }
+  function disconnect(pairId) {
+    const rt = live.get(pairId);
+    if (!rt) return;
+    clearTimeout(rt.pubTimer);
+    if (rt.session) endSession(rt.session, false, 'fechado');
+    rt.pool.close();
+    live.delete(pairId);
+  }
+
+  // Precisa publicar: operações que o par não confirmou, confirmação nova, ou biblioteca mudou.
+  const pending = (pair) => log.some((e) => e.seq > pair.ack && e.skip !== pair.id);
+  const dirty = (rt) => pending(rt.pair) || rt.sentGot !== rt.pair.got || rt.lastLib !== libHash(rt.pair);
+  function schedule(pair, delay = 4000) {
+    const rt = rtOf(pair);
+    if (!rt) return;
+    clearTimeout(rt.pubTimer);
+    const wait = Math.max(delay, rt.lastPub + 15000 - Date.now());
+    rt.pubTimer = setTimeout(() => publishBox(rt).catch((e) => console.warn('Trilha: publicar', e)), wait);
+  }
+  async function publishBox(rt) {
+    const pair = rt.pair;
+    clearTimeout(rt.pubTimer);
+    if (!live.has(pair.id)) return;
+    let from0 = 0;
+    let upto = pair.ack;
+    let ops = [];
+    for (const e of log) {
+      if (e.seq <= pair.ack) continue;
+      if (!from0) from0 = e.seq;
+      upto = e.seq;
+      if (e.skip !== pair.id) ops.push([e.seq, e.op]);
+    }
+    if (!from0) from0 = seq + 1;
+    const lib = libHash(pair);
+    let content = null;
+    // Recado grande demais: manda as operações mais antigas que couberem (o resto vai no próximo).
+    for (;;) {
+      const body = { v: 1, from: S.me.id, name: S.me.name, at: Date.now(), ack: pair.got, from0, upto, seq, ops, lib, need: !!pair.need };
+      content = await seal(rt.aes, body, 'box');
+      if (content.length * 0.75 <= BOX_MAX || ops.length <= 1) break;
+      ops = ops.slice(0, Math.ceil(ops.length / 2));
+      upto = ops[ops.length - 1][0];
+    }
+    // O relay guarda o recado de created_at maior (no empate, o de id menor): sempre um segundo a mais.
+    const created = Math.max(Math.floor(Date.now() / 1000), (pair.lastCreated || 0) + 1);
+    pair.lastCreated = created;
+    const ev = await NS.event(rt.keys, BOX, [['d', rt.dMine]], content, created);
+    rt.lastPub = Date.now();
+    const res = await rt.pool.publish(ev);
+    if (res.ok) {
+      rt.sentGot = pair.got;
+      rt.lastLib = lib;
+      pair.sent = Date.now();
+    } else schedule(pair, 30000); // nenhum relay aceitou: tenta de novo daqui a pouco
+    tell();
+    return res;
+  }
+  async function onBox(rt, ev) {
+    const pair = rt.pair;
+    const body = await open(rt.aes, ev.content, 'box');
+    if (!body || body.from !== pair.peer.id || !(body.at > pair.boxAt)) return;
+    pair.boxAt = body.at;
+    pair.seen = Math.max(pair.seen, body.at);
+    if (typeof body.name === 'string' && body.name) pair.peer.name = body.name.slice(0, 60);
+    if (body.ack > pair.ack) {
+      pair.ack = Math.min(+body.ack, seq);
+      prune();
+    }
+    if (body.from0 > pair.got + 1) pair.need = true; // faltou algo no meio: compara tudo na próxima conexão
+    const gotBefore = pair.got;
+    const fx = newFx();
+    await applyOps(pair, Array.isArray(body.ops) ? body.ops : [], fx);
+    if (body.upto > pair.got) pair.got = Math.min(+body.upto, +body.seq || +body.upto); // operações puladas (eram minhas) contam como vistas
+    await finish(pair, fx);
+    if (typeof body.lib === 'string') pair.peerLib = body.lib;
+    if (body.need) pair.peerNeed = true;
+    savePairs();
+    tell();
+    if (pair.got !== gotBefore) schedule(pair, 10000); // confirma o recebimento
+    maybeSession(rt, false);
+  }
+
+  // Avisos efêmeros: "estou aqui" e os convites da conexão direta.
+  async function sendLive(rt, msg) {
+    const body = { ...msg, from: S.me.id, at: Date.now(), n: hex(random(8)) };
+    const ev = await NS.event(rt.keys, LIVE, [], await seal(rt.aes, body, 'live'));
+    return rt.pool.publish(ev, 5000);
+  }
+  function wants(pair) {
+    if (pair.manual) return true;
+    const rt = live.get(pair.id);
+    if (rt && rt.paused) return false; // "Parar" nesta sessão do app: só volta com "Sincronizar agora"
+    return pair.need || pair.more || (pair.rule !== 'nada' && !!pair.peerLib && pair.peerLib !== pair.syncedLib) || pendArt.size > 0;
+  }
+  function hi(rt, re) {
+    if (!rt.relays) return;
+    sendLive(rt, { t: 'hi', want: wants(rt.pair), lib: libHash(rt.pair), re: re ? 1 : 0, name: S.me.name }).catch(() => {});
+  }
+  async function onLive(rt, ev) {
+    const pair = rt.pair;
+    const m = await open(rt.aes, ev.content, 'live');
+    if (!m || m.from !== pair.peer.id || Math.abs(Date.now() - m.at) > 5 * 60 * 1000 || rt.seenN.has(m.n)) return;
+    rt.seenN.add(m.n);
+    if (rt.seenN.size > 500) rt.seenN.clear();
+    if (m.to && m.to !== S.me.id) return;
+    rt.online = Date.now();
+    pair.seen = Date.now();
+    tell();
+    if (m.t === 'hi') {
+      if (typeof m.lib === 'string') pair.peerLib = m.lib;
+      if (typeof m.name === 'string' && m.name) pair.peer.name = m.name.slice(0, 60);
+      if (!m.re) hi(rt, true);
+      if (m.want && rt.paused && !pair.manual) return void sendLive(rt, { t: 'hold' }).catch(() => {});
+      maybeSession(rt, !!m.want);
+    } else if (m.t === 'offer' && typeof m.sdp === 'string') {
+      if (rt.paused && !pair.manual) return void sendLive(rt, { t: 'hold' }).catch(() => {});
+      await answer(rt, m);
+    } else if (m.t === 'hold') {
+      // O outro aparelho tocou em "Parar": não insiste até ele pedir de novo.
+      rt.heldAt = Date.now();
+      if (rt.session) endSession(rt.session, false, 'pausado lá');
+      tell();
+    } else if (m.t === 'answer' && typeof m.sdp === 'string') {
+      const s = rt.session;
+      if (s && s.sid === m.sid && s.initiator && s.pc.signalingState === 'have-local-offer') await s.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+    } else if (m.t === 'bye') {
+      rt.online = 0;
+      if (m.unpair) await unpair(pair.id, true);
+      tell();
+    }
+  }
+
+  /* ---------- pareamento ---------- */
+  function siteUrl() {
+    if (/^https?:$/.test(location.protocol)) return location.origin + location.pathname.replace(/index\.html$/, '');
+    return CFG.site;
+  }
+  async function inviteChannel(q) {
+    const k0 = await sha('trilha:parear:', q);
+    return { keys: await NS.keys(k0), aes: await aesKey(await sha('trilha:parear:aes:', q)) };
+  }
+  // Novo par (ou o mesmo aparelho pareado de novo): as cópias que vieram dele passam para o par novo.
+  // Também vale para um aparelho desconectado antes ("Desconectar" e conectar de novo): as cópias
+  // continuam sendo dele, e apagar a música lá volta a apagar a cópia aqui.
+  async function addPair(p) {
+    const old = S.pairs.find((x) => x.peer.id === p.peer.id);
+    const was = new Set(Object.keys(gone).filter((k) => gone[k] === p.peer.id));
+    if (old) was.add(old.id);
+    if (was.size) {
+      const moved = [];
+      for (const t of L.tracks.values()) if (was.has(t.from)) (t.from = p.id), moved.push(t);
+      if (moved.length) await store.putMany('tracks', moved).catch(() => {});
+      for (const k of was) delete gone[k];
+      await store.setKv('sync:antigos', gone).catch(() => {});
+    }
+    if (old) {
+      disconnect(old.id);
+      S.pairs = S.pairs.filter((x) => x !== old);
+    }
+    S.pairs.push(p);
+    await store.setKv('sync:pares', S.pairs).catch(() => {});
+    await connect(p);
+    tell();
+  }
+  const fail = (code, msg) => Object.assign(new Error(msg), { code });
+  // Computador: mostra o QR. Devolve { url, cancel }. onState(estado, dados): 'esperando';
+  // 'rede' com { open, total } (relays ligados); 'conectado' (o celular respondeu) e 'pronto', com o par.
+  async function invite(onState = () => {}) {
+    if (!S.available) throw fail('indisponivel', 'indisponível');
+    await S.start();
+    const q = random(16);
+    const ch = await inviteChannel(q);
+    let accepted = null; // { nP, nC, pair }
+    let done = false;
+    const pool = NS.pool(CFG.relays, {
+      key: ch.keys,
+      onStatus: (st) => !done && onState('rede', st),
+      onEvent: async (ev) => {
+        if (ev.kind !== LIVE || ev.pubkey !== ch.keys.pub || done) return;
+        const m = await open(ch.aes, ev.content, 'parear');
+        if (!m || Math.abs(Date.now() - m.at) > 5 * 60 * 1000) return;
+        if (m.from === S.me.id) {
+          // O link foi aberto neste mesmo navegador (outra aba, ou colado aqui): avisa quem abriu.
+          if (m.t === 'join' && typeof m.nP === 'string') {
+            const self = { t: 'self', from: S.me.id, at: Date.now(), to: m.nP };
+            pool.publish(await NS.event(ch.keys, LIVE, [], await seal(ch.aes, self, 'parear')), 4000);
+          }
+          return;
+        }
+        if (m.t === 'join' && typeof m.nP === 'string' && typeof m.id === 'string' && m.id.length < 40) {
+          if (accepted && accepted.nP !== m.nP) return; // o código é de uso único
+          if (!accepted) {
+            const nC = random(16);
+            const k2 = await sha('trilha:par:', q, nC, unb64url(m.nP));
+            const pk = await pairKeys(k2);
+            const pair = cleanPair({ id: pk.id, k: b64url(k2), peer: { id: m.id, name: m.name }, rule: 'tudo', created: Date.now(), need: true });
+            accepted = { nP: m.nP, nC: b64url(nC), pair };
+            await addPair(pair);
+            onState('conectado', pair);
+          }
+          const reply = { t: 'welcome', from: S.me.id, at: Date.now(), id: S.me.id, name: S.me.name, nC: accepted.nC };
+          pool.publish(await NS.event(ch.keys, LIVE, [], await seal(ch.aes, reply, 'parear')), 5000);
+        } else if (m.t === 'ok' && accepted) {
+          done = true;
+          setTimeout(() => pool.close(), 3000);
+          onState('pronto', accepted.pair);
+          if (S.ui.paired) S.ui.paired(accepted.pair, 'computador');
+        }
+      },
+    });
+    pool.sub('p', [{ kinds: [LIVE], authors: [ch.keys.pub], since: Math.floor(Date.now() / 1000) - 60 }]);
+    onState('esperando');
+    return {
+      url: siteUrl() + '#parear=' + b64url(q),
+      cancel() {
+        if (done) return;
+        done = true;
+        pool.close();
+        // Celular que começou e não terminou: o par fica de fora se ele nunca apareceu.
+        if (accepted && !accepted.pair.seen && !accepted.pair.synced) void unpair(accepted.pair.id, true);
+      },
+    };
+  }
+  // Celular: abre o link do QR. Resolve com o par criado. Erros (err.code): 'invalido' (código
+  // estragado), 'self' (link aberto no mesmo aparelho que mostra o código), 'rede' (nenhum relay
+  // respondeu), 'tempo' (o computador não respondeu em 2 minutos) e 'cancelado' (opts.signal).
+  async function join(qText, onState = () => {}, opts = {}) {
+    if (!S.available) throw fail('indisponivel', 'indisponível');
+    await S.start();
+    let q;
+    try {
+      q = unb64url(String(qText));
+    } catch {
+      throw fail('invalido', 'código inválido');
+    }
+    if (q.length !== 16) throw fail('invalido', 'código inválido');
+    if (opts.signal && opts.signal.aborted) throw fail('cancelado', 'cancelado');
+    const ch = await inviteChannel(q);
+    const nP = random(16);
+    const nPtext = b64url(nP);
+    return new Promise((resolve, reject) => {
+      let finished = false;
+      let timer = 0;
+      let limit = 0;
+      let opened = false; // algum relay chegou a responder
+      const onAbort = () => end(fail('cancelado', 'cancelado'));
+      const end = (err, pair) => {
+        if (finished) return;
+        finished = true;
+        clearInterval(timer);
+        clearTimeout(limit);
+        if (opts.signal) opts.signal.removeEventListener('abort', onAbort);
+        setTimeout(() => pool.close(), err ? 0 : 2500);
+        err ? reject(err) : resolve(pair);
+      };
+      const pool = NS.pool(CFG.relays, {
+        key: ch.keys,
+        onEvent: async (ev) => {
+          if (ev.kind !== LIVE || ev.pubkey !== ch.keys.pub || finished) return;
+          const m = await open(ch.aes, ev.content, 'parear');
+          if (!m || finished) return;
+          if (m.t === 'self' && m.from === S.me.id && m.to === nPtext) return end(fail('self', 'mesmo aparelho'));
+          if (m.t !== 'welcome' || m.from === S.me.id || typeof m.nC !== 'string' || typeof m.id !== 'string' || m.id.length > 40) return;
+          const k2 = await sha('trilha:par:', q, unb64url(m.nC), nP);
+          const pk = await pairKeys(k2);
+          if (finished) return; // cancelado enquanto calculava a chave
+          const pair = cleanPair({ id: pk.id, k: b64url(k2), peer: { id: m.id, name: m.name }, created: Date.now(), need: true });
+          await addPair(pair);
+          const ok = { t: 'ok', from: S.me.id, at: Date.now() };
+          for (let i = 0; i < 2; i++) pool.publish(await NS.event(ch.keys, LIVE, [], await seal(ch.aes, ok, 'parear')), 4000);
+          onState('conectado', pair);
+          if (S.ui.paired) S.ui.paired(pair, 'celular');
+          end(null, pair);
+        },
+        onStatus: (st) => {
+          if (st.open) (opened = true), onState('procurando');
+        },
+      });
+      if (opts.signal) opts.signal.addEventListener('abort', onAbort);
+      pool.sub('p', [{ kinds: [LIVE], authors: [ch.keys.pub], since: Math.floor(Date.now() / 1000) - 60 }]);
+      const ask = async () => {
+        if (finished) return;
+        const m = { t: 'join', from: S.me.id, at: Date.now(), id: S.me.id, name: S.me.name, nP: nPtext };
+        pool.publish(await NS.event(ch.keys, LIVE, [], await seal(ch.aes, m, 'parear')), 4000);
+      };
+      ask().catch(() => {});
+      timer = setInterval(() => ask().catch(() => {}), 3000);
+      limit = setTimeout(() => end(opened ? fail('tempo', 'O computador não respondeu.') : fail('rede', 'Sem conexão com os servidores.')), opts.wait || 120000);
+    });
+  }
+
+  /* ---------- conexão direta (WebRTC) ---------- */
+  const cellular = () => typeof navigator !== 'undefined' && navigator.connection && navigator.connection.type === 'cellular';
+  function maybeSession(rt, peerWants) {
+    const pair = rt.pair;
+    if (rt.session || !rt.relays || Date.now() - rt.online > ONLINE) return;
+    if (rt.paused && !pair.manual) return;
+    if (!(peerWants || wants(pair) || pair.peerNeed)) return;
+    if (!pair.manual && !peerWants && Date.now() - (rt.heldAt || 0) < HOLD) return;
+    if (Date.now() - rt.failAt < 60000 && !pair.manual) return;
+    if (S.me.id < pair.peer.id) startSession(rt, true).catch((e) => console.warn('Trilha: conexão', e));
+    else if (!peerWants) hi(rt, true); // quem abre a conexão é o outro (o de id menor): ele vê o pedido
+  }
+  // Espera juntar os candidatos de rede (sem envio aos poucos): no máximo ms.
+  function gathered(pc, ms) {
+    return new Promise((resolve) => {
+      if (pc.iceGatheringState === 'complete') return resolve();
+      const t = setTimeout(resolve, ms);
+      pc.addEventListener('icegatheringstatechange', () => {
+        if (pc.iceGatheringState === 'complete') clearTimeout(t), resolve();
+      });
+    });
+  }
+  function newSession(rt, initiator, sid) {
+    const pc = new RTCPeerConnection({ iceServers: CFG.ice });
+    const s = {
+      rt,
+      pair: rt.pair,
+      pc,
+      ch: null,
+      sid,
+      initiator,
+      started: Date.now(),
+      phase: 'conectando',
+      hello: null,
+      state: false,
+      man: null,
+      planned: false,
+      asking: false,
+      want: [],
+      wantCovers: [],
+      coverReq: null,
+      inflight: new Set(),
+      recv: { n: 0, bytes: 0, total: 0, totalBytes: 0, miss: 0, perm: 0 },
+      sent: { n: 0, bytes: 0 },
+      result: {},
+      myDone: false,
+      peerDone: false,
+      outQ: [],
+      pumping: false,
+      inBig: null,
+      chain: Promise.resolve(),
+      last: Date.now(),
+      timer: 0,
+      closed: false,
+      peerLikes: new Set(),
+    };
+    rt.session = s;
+    pc.addEventListener('connectionstatechange', () => {
+      if (pc.connectionState === 'failed') endSession(s, false, 'sem conexão direta');
+    });
+    s.timer = setInterval(() => {
+      if (s.asking) return sendCtl(s, { t: 'wait' });
+      if (Date.now() - s.last > (s.ch && s.ch.readyState === 'open' ? 60000 : 30000)) endSession(s, false, s.ch ? 'parou de responder' : 'sem conexão direta');
+    }, 5000);
+    tell();
+    return s;
+  }
+  async function startSession(rt, initiator) {
+    const s = newSession(rt, initiator, hex(random(6)));
+    s.ch = s.pc.createDataChannel('trilha', { ordered: true });
+    setupChannel(s);
+    await s.pc.setLocalDescription(await s.pc.createOffer());
+    await gathered(s.pc, 3000);
+    if (s.closed) return;
+    await sendLive(rt, { t: 'offer', to: rt.pair.peer.id, sid: s.sid, sdp: s.pc.localDescription.sdp });
+  }
+  async function answer(rt, m) {
+    if (rt.session) {
+      if (rt.session.sid === m.sid) return;
+      endSession(rt.session, false, 'trocada'); // convite novo do outro lado vale mais que uma tentativa velha
+    }
+    const s = newSession(rt, false, m.sid);
+    s.pc.addEventListener('datachannel', (e) => {
+      s.ch = e.channel;
+      setupChannel(s);
+    });
+    await s.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+    await s.pc.setLocalDescription(await s.pc.createAnswer());
+    await gathered(s.pc, 3000);
+    if (s.closed) return;
+    await sendLive(rt, { t: 'answer', to: rt.pair.peer.id, sid: s.sid, sdp: s.pc.localDescription.sdp });
+  }
+  function setupChannel(s) {
+    const ch = s.ch;
+    ch.binaryType = 'arraybuffer';
+    ch.bufferedAmountLowThreshold = LOW;
+    ch.addEventListener('open', () => {
+      s.phase = 'comparando';
+      s.last = Date.now();
+      sendCtl(s, { t: 'hello', v: 1, id: S.me.id, name: S.me.name, seq, lib: libHash(s.pair) });
+      tell();
+    });
+    ch.addEventListener('close', () => endSession(s, s.myDone && s.peerDone, 'canal fechado'));
+    ch.addEventListener('message', (e) => {
+      s.last = Date.now();
+      if (typeof e.data === 'string') {
+        let m;
+        try {
+          m = JSON.parse(e.data);
+        } catch {
+          return;
+        }
+        if (!m || typeof m.t !== 'string') return;
+        if (m.t === 'big') {
+          // Cabeçalho de um arquivo ou JSON grande: os pedaços binários que vêm a seguir são dele.
+          s.inBig = { kind: m.kind, meta: m.meta || {}, size: Math.max(0, +m.size || 0), parts: [], got: 0 };
+          if (!s.inBig.size) bigDone(s);
+          return;
+        }
+        s.chain = s.chain.then(() => onCtl(s, m)).catch((err) => endSession(s, false, String((err && err.message) || err)));
+      } else {
+        const b = s.inBig;
+        if (!b) return;
+        b.parts.push(e.data);
+        b.got += e.data.byteLength;
+        if (b.kind === 'track') s.recv.bytes += e.data.byteLength, progress(s);
+        if (b.got >= b.size) bigDone(s);
+      }
+    });
+  }
+  function bigDone(s) {
+    const b = s.inBig;
+    s.inBig = null;
+    s.chain = s.chain.then(() => onBig(s, b)).catch((err) => endSession(s, false, String((err && err.message) || err)));
+  }
+  function sendCtl(s, m) {
+    if (s.ch && s.ch.readyState === 'open') s.ch.send(JSON.stringify(m));
+  }
+  function sendBig(s, kind, meta, blob) {
+    s.outQ.push({ kind, meta, blob });
+    pump(s);
+  }
+  function drained(s) {
+    return new Promise((resolve) => {
+      const done = () => (s.ch.removeEventListener('bufferedamountlow', done), s.ch.removeEventListener('close', done), resolve());
+      s.ch.addEventListener('bufferedamountlow', done);
+      s.ch.addEventListener('close', done);
+    });
+  }
+  async function pump(s) {
+    if (s.pumping) return;
+    s.pumping = true;
+    try {
+      while (s.outQ.length && !s.closed && s.ch.readyState === 'open') {
+        const { kind, meta, blob } = s.outQ.shift();
+        const size = blob ? blob.size : 0;
+        sendCtl(s, { t: 'big', kind, size, meta });
+        for (let off = 0; off < size; off += CHUNK) {
+          if (s.ch.bufferedAmount > HIGH) await drained(s);
+          if (s.closed || s.ch.readyState !== 'open') return;
+          const buf = await blob.slice(off, off + CHUNK).arrayBuffer();
+          s.ch.send(buf);
+          s.last = Date.now();
+          if (kind === 'track') s.sent.bytes += buf.byteLength;
+        }
+        if (kind === 'track') s.sent.n++, progress(s);
+      }
+    } finally {
+      s.pumping = false;
+    }
+  }
+
+  async function onCtl(s, m) {
+    const pair = s.pair;
+    switch (m.t) {
+      case 'hello': {
+        if (m.id !== pair.peer.id) return endSession(s, false, 'aparelho diferente');
+        s.hello = m;
+        if (typeof m.lib === 'string') pair.peerLib = m.lib;
+        const st = await pack(await buildState(pair));
+        sendBig(s, 'state', { z: st.z }, new Blob([st.bytes]));
+        const man = await pack(manifest(pair));
+        sendBig(s, 'man', { z: man.z }, new Blob([man.bytes]));
+        return;
+      }
+      case 'get':
+        for (const id of Array.isArray(m.ids) ? m.ids.slice(0, 20) : []) await provideTrack(s, id);
+        return;
+      case 'covers':
+        for (const id of Array.isArray(m.ids) ? m.ids.slice(0, 100) : []) {
+          const c = typeof id === 'string' && L.covers.get(id);
+          if (!c || !c.thumb) {
+            sendCtl(s, { t: 'nocover', id });
+            continue;
+          }
+          sendBig(s, 'cover', { id, color: c.color || null, tn: c.thumb.size, fn: c.full ? c.full.size : 0, tt: c.thumb.type || 'image/jpeg', ft: c.full ? c.full.type || 'image/jpeg' : '' }, new Blob(c.full ? [c.thumb, c.full] : [c.thumb]));
+        }
+        return;
+      case 'plan':
+        // Quantas músicas o outro lado vai pedir: barra de progresso daqui e, se alguma estiver numa
+        // pasta vinculada sem permissão nesta sessão, o pedido para a pessoa permitir.
+        s.sent.total = Math.max(0, Math.floor(+m.n || 0));
+        s.sent.totalBytes = Math.max(0, +m.bytes || 0);
+        if (s.sent.total) await checkPerm(s);
+        progress(s);
+        return;
+      case 'nocover':
+        if (s.coverReq) s.coverReq.delete(m.id);
+        return next(s);
+      case 'miss':
+        if (s.inflight.delete(m.id)) {
+          s.recv.miss++;
+          if (m.why === 'perm') s.recv.perm++;
+          progress(s);
+        }
+        return next(s);
+      case 'done':
+        s.peerDone = true;
+        if (m.got > pair.ack) (pair.ack = Math.min(+m.got, seq)), prune();
+        return maybeEnd(s);
+      case 'wait':
+        return;
+      case 'bye':
+        return endSession(s, s.myDone && s.peerDone, 'fim');
+    }
+  }
+  // Escutas por música no diário daqui (refeito quando o diário cresce).
+  async function counts(s) {
+    const diary = await R.load();
+    if (!s.counts || s.countsN !== diary.length) {
+      const n = new Map();
+      const last = new Map();
+      for (const e of diary) {
+        n.set(e.id, (n.get(e.id) || 0) + 1);
+        if (e.at > (last.get(e.id) || 0)) last.set(e.id, e.at);
+      }
+      s.counts = { n, last };
+      s.countsN = diary.length;
+    }
+    return s.counts;
+  }
+  function askPerm(s) {
+    if (s.permAsked || !S.ui.needPerm) return;
+    s.permAsked = true;
+    S.ui.needPerm(s.pair);
+  }
+  async function checkPerm(s) {
+    if (s.permAsked || !L.needsPermission) return;
+    const roots = new Set((await L.needsPermission().catch(() => [])).map((r) => r.id));
+    if (!roots.size) return;
+    for (const t of L.tracks.values()) if (t.src === 'handle' && roots.has(t.rootId) && offered(t, s.pair)) return askPerm(s);
+  }
+  async function provideTrack(s, id) {
+    const t = typeof id === 'string' && L.tracks.get(id);
+    if (!t || !offered(t, s.pair)) return sendCtl(s, { t: 'miss', id, why: 'gone' });
+    let file;
+    try {
+      file = await L.getFile(t, false);
+    } catch (e) {
+      const perm = e && e.code === 'permission';
+      if (perm) askPerm(s);
+      return sendCtl(s, { t: 'miss', id, why: perm ? 'perm' : 'gone' });
+    }
+    const n = (await counts(s)).n.get(t.id) || 0;
+    const { src, rootId, from, plays, lastPlayed, ...rec } = t;
+    rec.extra = Math.max(0, (plays || 0) - n); // plays de antes do diário (o diário vai inteiro no estado)
+    rec.lastPlayed = lastPlayed || 0;
+    let lyr = null;
+    if (t.lyr) {
+      const r = await store.get('lyrics', t.id).catch(() => null);
+      lyr = r && typeof r.text === 'string' ? r.text : null;
+    }
+    sendBig(s, 'track', { rec, lyr, mime: file.type || '', bytes: file.size }, file);
+  }
+
+  async function onBig(s, b) {
+    if (b.kind === 'track') {
+      await takeTrack(s, b.meta, b.parts, b.got);
+      s.inflight.delete(b.meta && b.meta.rec && b.meta.rec.id);
+      return next(s);
+    }
+    const bytes = new Uint8Array(await new Blob(b.parts).arrayBuffer());
+    switch (b.kind) {
+      case 'state': {
+        const st = await unpack(bytes, b.meta.z);
+        if (!st || st.from !== s.pair.peer.id) return endSession(s, false, 'estado inválido');
+        for (const x of Array.isArray(st.likes) ? st.likes : []) if (Array.isArray(x) && x[2]) s.peerLikes.add(x[0]);
+        await mergeState(s.pair, st);
+        s.state = true;
+        savePairs();
+        return plan(s);
+      }
+      case 'man':
+        s.man = await unpack(bytes, b.meta.z);
+        if (!Array.isArray(s.man)) s.man = [];
+        return plan(s);
+      case 'cover':
+        await takeCover(b.meta, bytes);
+        if (s.coverReq) s.coverReq.delete(b.meta.id);
+        return next(s);
+    }
+  }
+
+  // O que pedir: pela regra deste aparelho (tudo, curtidas e playlists, nada), sem o que já tem
+  // (pelo id ou pelo arquivo) e sem o que a pessoa apagou daqui.
+  function wanted(s, rule) {
+    const inPl = new Set();
+    for (const p of L.playlists.values()) for (const id of p.ids) inPl.add(id);
+    const keys = byKey();
+    const fav = [];
+    const rest = [];
+    for (const x of s.man) {
+      if (!Array.isArray(x) || typeof x[0] !== 'string' || !/^t[0-9a-z]{1,16}$/.test(x[0])) continue;
+      const [id, key, size, cover] = x;
+      if (L.tracks.has(id) || keys.has(key) || excl.has(id)) continue;
+      const item = { id, size: +size || 0, cover: typeof cover === 'string' ? cover : null, key };
+      (s.peerLikes.has(id) || inPl.has(id) ? fav : rest).push(item);
+    }
+    const all = { n: fav.length + rest.length, bytes: [...fav, ...rest].reduce((a, x) => a + x.size, 0) };
+    const favs = { n: fav.length, bytes: fav.reduce((a, x) => a + x.size, 0) };
+    const list = rule === 'tudo' ? fav.concat(rest) : rule === 'curtidas' ? fav : [];
+    return { list, all, favs };
+  }
+  async function freeSpace() {
+    try {
+      const e = await navigator.storage.estimate();
+      return e && e.quota ? Math.max(0, e.quota - (e.usage || 0)) : null;
+    } catch {
+      return null;
+    }
+  }
+  async function plan(s) {
+    if (s.planned || !s.state || !s.man) return;
+    s.planned = true;
+    const pair = s.pair;
+    let rule = pair.rule;
+    const free = await freeSpace();
+    if (!rule) {
+      const w = wanted(s, 'nada');
+      if (!w.all.n) rule = 'tudo';
+      else if (S.ui.ask) {
+        s.asking = true;
+        tell();
+        try {
+          rule = await S.ui.ask(pair, { all: w.all, favs: w.favs, free, from: pair.peer.name });
+        } finally {
+          s.asking = false;
+          s.last = Date.now();
+        }
+      } else rule = 'tudo';
+      pair.rule = RULES.includes(rule) ? rule : 'nada';
+      savePairs();
+      tell();
+      if (s.closed) return;
+    }
+    const w = wanted(s, pair.rule);
+    let list = w.list;
+    if (list.length && cellular()) {
+      s.result.cellular = true;
+      list = [];
+    }
+    if (free != null) {
+      // Deixa uma folga de 5%: o navegador para de gravar perto do limite.
+      let room = free * 0.95;
+      const fit = [];
+      for (const x of list) if (x.size <= room) (room -= x.size), fit.push(x);
+      if (fit.length < list.length) s.result.full = list.length - fit.length;
+      list = fit;
+    }
+    s.want = list;
+    s.recv.total = list.length;
+    s.recv.totalBytes = list.reduce((a, x) => a + x.size, 0);
+    sendCtl(s, { t: 'plan', n: s.recv.total, bytes: s.recv.totalBytes });
+    const needCovers = new Set();
+    for (const x of list) if (x.cover && !L.covers.has(x.cover)) needCovers.add(x.cover);
+    for (const p of pendArt.values()) if (p.v.cover && !L.covers.has(p.v.cover)) needCovers.add(p.v.cover);
+    s.wantCovers = [...needCovers];
+    if (list.length) {
+      s.phase = 'recebendo';
+      keepAwake(true);
+      try {
+        if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
+      } catch {}
+    }
+    progress(s);
+    next(s);
+  }
+  function next(s) {
+    if (s.closed || !s.planned) return;
+    if (s.coverReq && s.coverReq.size) return;
+    if (s.coverReq) {
+      s.coverReq = null;
+      flushPendArt();
+    }
+    if (s.wantCovers.length) {
+      const ids = s.wantCovers.splice(0, 40);
+      s.coverReq = new Set(ids);
+      return sendCtl(s, { t: 'covers', ids });
+    }
+    if (s.inflight.size) return;
+    if (s.want.length) {
+      const ids = s.want.splice(0, BATCH).map((x) => x.id);
+      for (const id of ids) s.inflight.add(id);
+      return sendCtl(s, { t: 'get', ids });
+    }
+    if (!s.myDone) {
+      s.myDone = true;
+      keepAwake(false);
+      if (s.recv.n) L.changed();
+      sendCtl(s, { t: 'done', got: s.pair.got });
+      progress(s);
+      maybeEnd(s);
+    }
+  }
+  async function flushPendArt() {
+    const fx = newFx();
+    for (const [k, p] of [...pendArt]) {
+      if (!L.covers.has(p.v.cover)) continue;
+      pendArt.delete(k);
+      const cur = L.art[p.kind].get(p.key);
+      if (cur && cur.at >= p.v.at) continue;
+      await quiet(() => L.setArt(p.kind, p.key, p.v));
+    }
+    return fx;
+  }
+  async function takeCover(meta, bytes) {
+    if (!meta || typeof meta.id !== 'string' || !/^c[0-9a-z]+$/.test(meta.id) || L.covers.has(meta.id)) return;
+    const tn = Math.min(bytes.length, Math.max(0, +meta.tn || 0));
+    const fn = Math.min(bytes.length - tn, Math.max(0, +meta.fn || 0));
+    if (!tn) return;
+    const imgType = (x) => (/^image\/(jpeg|png|webp)$/.test(x) ? x : 'image/jpeg');
+    const rec = {
+      id: meta.id,
+      thumb: new Blob([bytes.slice(0, tn)], { type: imgType(meta.tt) }),
+      full: fn ? new Blob([bytes.slice(tn, tn + fn)], { type: imgType(meta.ft) }) : null,
+      color: Array.isArray(meta.color) && meta.color.length === 3 && meta.color.every((x) => Number.isFinite(x)) ? meta.color.map((x) => Math.max(0, Math.min(255, Math.round(x)))) : null,
+    };
+    await store.put('covers', rec);
+    L.covers.set(rec.id, rec);
+  }
+  // Grava a música recebida como cópia deste aparelho (sem reimportar): áudio, letra e os dados.
+  const STR = ['path', 'name', 'title', 'albumArtist', 'album', 'genre', 'codec'];
+  const NUM = ['size', 'mtime', 'added', 'year', 'track', 'trackTotal', 'disc', 'discTotal', 'duration', 'sampleRate', 'bits', 'channels', 'bitrate', 'liked', 'likedAt', 'lastPlayed'];
+  let rebuiltAt = 0;
+  async function takeTrack(s, meta, parts, size) {
+    const r = meta && meta.rec;
+    if (!r || typeof r.id !== 'string' || !/^t[0-9a-z]{1,16}$/.test(r.id) || L.tracks.has(r.id)) return;
+    if (size !== +meta.bytes) return void s.recv.miss++; // chegou incompleta
+    const t = { id: r.id };
+    for (const k of STR) t[k] = text(r[k], 1000);
+    for (const k of NUM) t[k] = Number.isFinite(+r[k]) ? +r[k] : 0;
+    t.artists = Array.isArray(r.artists) ? r.artists.filter((a) => typeof a === 'string' && a).slice(0, 30).map((a) => a.slice(0, 300)) : [];
+    t.compilation = !!r.compilation;
+    t.lossless = !!r.lossless;
+    if (Number.isFinite(r.rgTrack)) t.rgTrack = r.rgTrack;
+    if (Number.isFinite(r.rgAlbum)) t.rgAlbum = r.rgAlbum;
+    t.cover = typeof r.cover === 'string' && /^c[0-9a-z]+$/.test(r.cover) ? r.cover : null;
+    t.lyr = 0;
+    t.title = t.title || 'Sem título';
+    t.src = 'blob';
+    t.from = s.pair.id;
+    const mime = typeof meta.mime === 'string' && /^(audio|video)\/[\w.+-]+$/.test(meta.mime) ? meta.mime : '';
+    await store.put('media', { id: t.id, blob: new Blob(parts, mime ? { type: mime } : {}) });
+    if (typeof meta.lyr === 'string' && meta.lyr.trim()) {
+      const lyr = meta.lyr.slice(0, 500000);
+      await store.put('lyrics', { id: t.id, text: lyr });
+      t.lyr = L.parseLRC(lyr) ? 2 : 1;
+    }
+    // Plays: os de antes do diário (extra) + as escutas desta música no diário daqui, que já é a
+    // junção dos dois aparelhos.
+    const c = await counts(s);
+    t.plays = Math.max(0, Math.round(+r.extra || 0)) + (c.n.get(t.id) || 0);
+    t.lastPlayed = Math.max(t.lastPlayed, c.last.get(t.id) || 0);
+    t.artists = L.creditsOf(t.artists, t.title);
+    await store.put('tracks', t);
+    const first = !S.gotAny && [...L.tracks.values()].some((x) => x.src === 'demo');
+    L.tracks.set(t.id, t);
+    s.recv.n++;
+    S.gotAny = true;
+    if (first) await L.removeDemo();
+    if (Date.now() - rebuiltAt > 2500) (rebuiltAt = Date.now()), L.changed();
+    progress(s);
+  }
+  function progress(s) {
+    if (S.ui.progress) S.ui.progress(s.pair, view(s));
+    tell();
+  }
+  const view = (s) =>
+    s && {
+      phase: s.phase,
+      asking: s.asking,
+      recv: { ...s.recv },
+      sent: { ...s.sent },
+      myDone: s.myDone,
+      result: { ...s.result },
+    };
+  function maybeEnd(s) {
+    if (!s.myDone || !s.peerDone || s.closed) return;
+    sendCtl(s, { t: 'bye' });
+    setTimeout(() => endSession(s, true, 'fim'), 300);
+  }
+  function endSession(s, ok, why) {
+    if (s.closed) return;
+    s.closed = true;
+    clearInterval(s.timer);
+    keepAwake(false);
+    try {
+      if (s.ch) s.ch.close();
+    } catch {}
+    try {
+      s.pc.close();
+    } catch {}
+    const rt = s.rt;
+    if (rt.session === s) rt.session = null;
+    const pair = s.pair;
+    const complete = ok && s.myDone && !s.result.cellular && !s.result.full && !s.recv.perm && s.recv.miss === 0;
+    pair.manual = false; // "Sincronizar agora" vale para uma tentativa
+    if (!(ok && s.myDone) && !['parado', 'trocada', 'fechado'].includes(why)) rt.lastFail = { at: Date.now(), why };
+    if (ok && s.myDone) {
+      pair.synced = Date.now();
+      pair.need = false;
+      pair.peerNeed = false;
+      if (complete && s.hello) {
+        pair.syncedLib = s.hello.lib;
+        pair.more = false;
+      } else if (s.recv.perm || s.result.full || s.result.cellular) pair.more = true;
+      pair.stats = { at: Date.now(), got: s.recv.n, sent: s.sent.n, bytes: s.recv.bytes, perm: s.recv.perm, full: s.result.full || 0, cellular: !!s.result.cellular };
+    } else rt.failAt = Date.now();
+    if (s.recv.n) L.changed();
+    savePairs();
+    schedule(pair, 3000); // o recado com a confirmação e a biblioteca nova
+    tell();
+    if (S.ui.done) S.ui.done(pair, { ok: !!(ok && s.myDone), why, recv: { ...s.recv }, sent: { ...s.sent }, result: { ...s.result } });
+  }
+
+  // Tela ligada enquanto recebe (o Android pausa a página com a tela apagada).
+  let wake = null;
+  let wakeWanted = false;
+  async function keepAwake(on) {
+    wakeWanted = on;
+    if (on && !wake && typeof navigator !== 'undefined' && navigator.wakeLock && document.visibilityState === 'visible') {
+      try {
+        wake = await navigator.wakeLock.request('screen');
+        wake.addEventListener('release', () => (wake = null));
+      } catch {}
+    } else if (!on && wake) {
+      const w = wake;
+      wake = null;
+      w.release().catch(() => {});
+    }
+  }
+
+  /* ---------- API ---------- */
+  let starting = null;
+  S.start = function start() {
+    if (!S.available) return Promise.resolve();
+    if (!starting)
+      starting = (async () => {
+        let me = await store.kv('sync:me', null);
+        if (!me || typeof me.id !== 'string') {
+          me = { id: hex(random(8)), name: deviceName() };
+          await store.setKv('sync:me', me);
+        }
+        S.me = me;
+        S.pairs = (await store.kv('sync:pares', [])).map(cleanPair).filter(Boolean);
+        seq = +(await store.kv('sync:seq', 0)) || 0;
+        log = (await store.range('kv', 'sync:o:', 'sync:o:\uffff').catch(() => []))
+          .map((r) => r && r.v)
+          .filter((e) => e && e.seq > 0 && e.op)
+          .sort((a, b) => a.seq - b.seq);
+        if (log.length) seq = Math.max(seq, log[log.length - 1].seq);
+        excl = new Set(await store.kv('sync:excl', []));
+        pd = (await store.kv('sync:pd', {})) || {};
+        zera = +(await store.kv('sync:zera', 0)) || 0;
+        const g = await store.kv('sync:antigos', {});
+        gone = g && typeof g === 'object' && !Array.isArray(g) ? g : {};
+        S.ready = true;
+        for (const p of S.pairs) await connect(p);
+        addEventListener('pagehide', () => {
+          for (const rt of live.values()) {
+            if (dirty(rt)) publishBox(rt).catch(() => {});
+            if (rt.relays) sendLive(rt, { t: 'bye' }).catch(() => {});
+          }
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState !== 'visible') {
+            for (const rt of live.values()) if (dirty(rt)) publishBox(rt).catch(() => {});
+            return;
+          }
+          if (wakeWanted) keepAwake(true);
+          for (const rt of live.values()) hi(rt);
+        });
+        // De tempos em tempos, "estou aqui" (para o outro saber que dá para conectar direto).
+        setInterval(() => {
+          if (document.visibilityState === 'visible') for (const rt of live.values()) hi(rt);
+        }, 120000);
+        // Biblioteca mudou (músicas novas): o par fica sabendo pelo recado.
+        V.on('library', u.debounce(() => {
+          for (const rt of live.values()) if (rt.lastLib && rt.lastLib !== libHash(rt.pair)) schedule(rt.pair, 20000);
+        }, 3000));
+        tell();
+      })();
+    return starting;
+  };
+  // Como está cada par, para as telas.
+  S.list = () =>
+    S.pairs.map((p) => {
+      const rt = live.get(p.id);
+      return {
+        id: p.id,
+        name: p.peer.name,
+        rule: p.rule,
+        online: !!rt && Date.now() - rt.online < ONLINE,
+        relays: rt ? rt.relays : 0,
+        seen: p.seen,
+        synced: p.synced,
+        sent: p.sent || 0,
+        pending: pending(p),
+        need: p.need,
+        stats: p.stats,
+        session: rt && rt.session ? view(rt.session) : null,
+        paused: !!(rt && rt.paused), // "Parar" aqui
+        held: !!rt && Date.now() - (rt.heldAt || 0) < HOLD, // "Parar" lá
+        fail: rt && rt.lastFail && rt.lastFail.at > p.synced ? { ...rt.lastFail } : null,
+      };
+    });
+  // Recebendo músicas agora (as telas se redesenham com calma, como numa importação).
+  Object.defineProperty(S, 'receiving', {
+    get: () => [...live.values()].some((rt) => rt.session && rt.session.recv.total > 0 && !rt.session.myDone && !rt.session.closed),
+  });
+  S.syncNow = (id) => {
+    const pair = S.pairs.find((p) => p.id === id);
+    const rt = pair && live.get(id);
+    if (!rt) return false;
+    rt.paused = false;
+    rt.heldAt = 0;
+    rt.failAt = 0;
+    pair.manual = true;
+    publishBox(rt).catch(() => {});
+    hi(rt);
+    maybeSession(rt, false);
+    tell();
+    return true;
+  };
+  // "Parar": encerra a conexão direta e não tenta de novo nesta sessão do app (o outro lado também
+  // espera). Curtidas, playlists e escutas continuam indo pelos recados.
+  S.stop = (id) => {
+    const rt = live.get(id);
+    if (!rt) return;
+    rt.paused = true;
+    rt.pair.manual = false;
+    if (rt.session) endSession(rt.session, false, 'parado');
+    sendLive(rt, { t: 'hold' }).catch(() => {});
+    tell();
+  };
+  S.setRule = (id, rule) => {
+    const pair = S.pairs.find((p) => p.id === id);
+    if (!pair || !RULES.includes(rule)) return;
+    pair.rule = rule;
+    if (rule !== 'nada') pair.more = true;
+    savePairs();
+    tell();
+    const rt = live.get(id);
+    if (rt) maybeSession(rt, false);
+  };
+  // Esquece o par (e avisa o outro lado, se ele estiver por perto). As músicas recebidas ficam.
+  async function unpair(id, silent) {
+    const rt = live.get(id);
+    if (rt && !silent) await sendLive(rt, { t: 'bye', unpair: 1 }).catch(() => {});
+    disconnect(id);
+    const p = S.pairs.find((x) => x.id === id);
+    if (p) {
+      gone[id] = p.peer.id;
+      const ks = Object.keys(gone);
+      for (const k of ks.slice(0, Math.max(0, ks.length - 20))) delete gone[k]; // os 20 mais recentes
+      await store.setKv('sync:antigos', gone).catch(() => {});
+    }
+    S.pairs = S.pairs.filter((p) => p.id !== id);
+    await store.setKv('sync:pares', S.pairs).catch(() => {});
+    if (!S.pairs.length) {
+      await store.delRange('kv', 'sync:o:', 'sync:o:\uffff').catch(() => {});
+      log = [];
+    } else prune();
+    tell();
+  }
+  S.unpair = (id) => unpair(id, false);
+  // "Limpar biblioteca": desconecta todos e apaga o estado da sincronização.
+  async function reset() {
+    for (const p of [...S.pairs]) await unpair(p.id, false);
+    excl = new Set();
+    pd = {};
+    zera = 0;
+    gone = {};
+    for (const k of ['sync:excl', 'sync:pd', 'sync:zera', 'sync:antigos']) await store.del('kv', k).catch(() => {});
+    tell();
+  }
+  S.invite = invite;
+  S.join = join;
+  S.excluded = () => excl.size;
+  S.forgetExcluded = () => {
+    excl = new Set();
+    saveExcl();
+    for (const p of S.pairs) p.more = true;
+    savePairs();
+    tell();
+    for (const rt of live.values()) maybeSession(rt, false); // com o outro aberto, já busca
+  };
+  // Só para os testes (tests/sync.test.mjs).
+  S._t = {
+    seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, cleanPair, b64url, unb64url, takeTrack, wanted,
+    get log() {
+      return log;
+    },
+    get seq() {
+      return seq;
+    },
+    set ready(v) {
+      S.ready = v;
+    },
+    setPairs(list) {
+      S.pairs = list;
+    },
+    setMe(me) {
+      S.me = me;
+    },
+    get zera() {
+      return zera;
+    },
+    get pd() {
+      return pd;
+    },
+    get excl() {
+      return excl;
+    },
+    reset() {
+      seq = 0;
+      log = [];
+      excl = new Set();
+      pd = {};
+      zera = 0;
+      gone = {};
+      pendArt.clear();
+    },
+    addPair: (p) => addPair(p),
+    unpair: (id) => unpair(id, true),
+  };
+  V.sync = S;
+})();

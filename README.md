@@ -1,13 +1,14 @@
 # Trilha
 
-Player de música pessoal que roda no navegador. Você adiciona os seus arquivos (MP3, FLAC, M4A, OGG, Opus, WAV) e ouve por álbuns, artistas, playlists e busca, com a cara de um app de streaming. A diferença: é a **sua** coleção, sem servidor, sem conta e sem nada sair do seu computador.
+Player de música pessoal que roda no navegador. Você adiciona os seus arquivos (MP3, FLAC, M4A, OGG, Opus, WAV) e ouve por álbuns, artistas, playlists e busca, com a cara de um app de streaming. A diferença: é a **sua** coleção, sem servidor e sem conta, guardada nos seus aparelhos.
 
 - **Sem instalação e sem build:** é HTML, CSS e JavaScript puros. Abra o `index.html` e pronto.
 - **App de celular e de computador:** publicado num endereço `https` (o GitHub Pages é grátis), vira um app instalável no Android, no iPhone e no Windows, com ícone próprio, janela só sua e funcionando sem internet. Veja [Instalar no celular e no Windows](#instalar-no-celular-e-no-windows).
-- **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Nada da sua biblioteca vai para a internet: até a fonte (Figtree) vem junto. A única saída é opcional e começa desligada: a busca de fotos e capas, que manda só nomes de artistas, álbuns e músicas.
+- **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Até a fonte (Figtree) vem junto. Só duas coisas usam a internet, e as duas só ligam quando você pede: a busca de fotos e capas, que manda só nomes de artistas, álbuns e músicas, e a conexão entre os seus aparelhos, cifrada de ponta a ponta.
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
 - **Duas interfaces:** a **Clássica**, com a barra lateral, as telas da biblioteca e o player embaixo, e o **Fluxo**, em tela cheia: o fundo ganha as cores da capa e se move devagar, a onda da própria música é a barra de progresso, a letra vira o destaque e o que ouvir em seguida fica logo embaixo. Troque em Ajustes ou pela tecla V.
 - **Fotos e capas da internet (opcional):** fotos para os artistas e capas para os álbuns que não têm, buscadas no Deezer e guardadas no aparelho, para aparecer mesmo sem internet. No menu de cada artista ou álbum dá para escolher outra imagem, ou uma do computador.
+- **Celular e computador com as mesmas músicas (1.5):** conecte o celular lendo um QR code na tela do computador. As músicas passam direto de um para o outro pelo Wi-Fi e ficam guardadas no celular, para tocar sem internet. Curtidas, playlists, contagens de plays, tocadas recentemente e a Retrospectiva ficam iguais nos dois, sozinhas, mesmo que um deles esteja desligado na hora. Veja [como conectar](#celular-e-computador-com-as-mesmas-músicas).
 - **Artistas como no Spotify:** "A; B", "A feat. B" e participações no título viram artistas separados, cada um com página; duplas como "Jorge & Mateus" ficam inteiras.
 - **Retrospectiva particular:** a trilha sonora do seu ano, que dá o nome ao app. É como as retrospectivas de fim de ano dos serviços de streaming, só que a qualquer hora e para qualquer período, calculada no seu navegador.
 
@@ -28,6 +29,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Tocando agora | Tela cheia com capa grande, letra sincronizada (clique num verso para pular), fila e detalhes do arquivo |
 | Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a letra sincronizada em destaque; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam sem sair do Fluxo |
 | Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do computador |
+| Aparelhos | O celular (ou outro computador) conectado por QR code: as músicas passam direto pelo Wi-Fi e ficam guardadas nele; curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva e imagens escolhidas iguais nos dois, também quando um deles está fechado. Pergunta quais músicas trazer (todas, ou só as curtidas e as das playlists), mostra o andamento e dá para parar e continuar |
 | Início | Saudação, atalhos para o que você ouviu, "Mix do dia" (muda a cada dia), novos na coleção, mais tocados, redescubra, seus artistas |
 | Retrospectiva | Tempo ouvindo, músicas, artistas e álbuns mais tocados, horário e dia da semana preferidos, linha do tempo e destaques (maior sequência de dias, dia recorde, a música repetida no mesmo dia, a descoberta do período, seu gênero). Por ano, últimos 30 dias ou desde o começo. As mais ouvidas tocam com um clique ou viram a playlist "Trilha sonora de 2026" (ou do período escolhido). Gráficos com dica pelo mouse, toque e teclado, e versão em tabela |
 | Busca | Ignora acentos ("cancao" acha "Canção"), melhor resultado, músicas, artistas e álbuns |
@@ -93,7 +95,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 **Cuidados**
 
 - **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app. É uma limitação antiga do iOS com apps da web ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Para ouvir com a tela bloqueada, use a Trilha numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra a Trilha por lá pelo menos uma vez por semana e mantenha um backup.
-- **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para levar curtidas, playlists e histórico: **Ajustes → Exportar backup** no antigo e **Restaurar backup** no novo; depois adicione as músicas de novo, e elas são reconhecidas pelo caminho e pelo tamanho do arquivo. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
+- **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para conectar o celular ao computador, use a Trilha pelo site nos dois. Para levar curtidas, playlists e histórico: **Ajustes → Exportar backup** no antigo e **Restaurar backup** no novo; depois adicione as músicas de novo, e elas são reconhecidas pelo caminho e pelo tamanho do arquivo. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
 - **Firefox no computador** não instala apps da web: use o Chrome ou o Edge.
 - **Alternativa no computador:** aberta como artefato no app do Claude para computador, a Trilha também oferece **Ajustes → Aplicativo → Instalar como app** (com controles na barra de menus). Esse app tem a biblioteca separada da do navegador.
 
@@ -136,6 +138,35 @@ Sem foto, cada artista aparece com a capa de um álbum dele. A Trilha pode busca
 - **Dentro do Claude** (aberta como artefato), o navegador bloqueia imagens de fora: a busca some, e fica a troca por uma imagem do computador.
 
 A FAQ de desenvolvedores do Deezer diz que as imagens não podem ser guardadas: "No, images are not allowed to be stored for legal reasons" ([Deezer FAQs For Developers](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers)). A Trilha guarda uma cópia mesmo assim porque é um app pessoal e o dono pediu, para usar sem internet. Se for usar a Trilha de outro jeito, reveja essa decisão (`docs/ARQUITETURA.md`, seção 14).
+
+### Celular e computador com as mesmas músicas
+
+Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtidas, playlists, contagens de plays, tocadas recentemente e Retrospectiva, como num serviço de streaming. Feito para o Android, com o Chrome (os testes usam um Android simulado no Chromium); no iPhone deve funcionar pelo Safari, mas não foi testado.
+
+**Antes:** abra a Trilha pelo site nos dois aparelhos, [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/) (ou pelo app instalado desse endereço). No computador, as músicas precisam estar na Trilha desse endereço: se você usava a Trilha pelo arquivo `index.html` ou dentro do Claude, adicione a pasta de novo pelo site (e, para levar curtidas e histórico, use o backup).
+
+**Conectar (uma vez só):**
+
+1. No computador, vá em **Ajustes → Seus aparelhos → Conectar um celular**. Aparece um QR code.
+2. No celular, abra a câmera, aponte para o código e toque no link. A Trilha abre no Chrome e pergunta **Conectar aparelhos?**: toque em **Conectar**.
+3. O celular pergunta **Quais músicas trazer?**: todas, ou só as curtidas e as das playlists. Ele mostra quantas são, o tamanho e o espaço livre.
+4. Deixe a Trilha aberta e na frente nos dois enquanto as músicas passam, de preferência no mesmo Wi-Fi. O andamento aparece no canto da tela e em Ajustes, e a tela do celular fica acesa enquanto recebe. **Parar**, no canto, interrompe o envio.
+5. Depois, instale o app no celular (**⋮ → Instalar app**): no Android, o app instalado e a aba do Chrome no mesmo endereço dividem as músicas.
+
+**No dia a dia:**
+
+- Curtidas, playlists, escutas e as fotos e capas que você escolher passam sozinhas, nos dois sentidos: em segundos com os dois abertos, ou guardadas (cifradas) até o outro abrir a Trilha.
+- Músicas novas no computador vêm para o celular na próxima vez que os dois estiverem abertos ao mesmo tempo. As que não couberem no espaço livre ficam de fora, com aviso. No 4G ou 5G as músicas esperam um Wi-Fi; o resto passa.
+- Apagar uma música no computador apaga a cópia do celular. Apagar a cópia no celular não mexe no computador, e ela não volta sozinha: **Receber de novo**, em Ajustes, traz de volta.
+- **Apagar histórico de escuta** num deles apaga nos dois.
+- Em **Ajustes → Seus aparelhos**: o estado de cada aparelho ("Aberto agora", "Visto há 5 min", "Recebendo 8 de 21 músicas"), **Trazer músicas de lá** (todas, curtidas e playlists ou nenhuma), **Sincronizar agora** (compara tudo e continua um envio parado) e **Desconectar** (os dois param de se acertar; as músicas que já passaram ficam).
+- Também funciona entre dois computadores, ou com um tablet: **Conectar outro aparelho**.
+
+**Se não conectar:**
+
+- As músicas só passam com os dois abertos. No Android, com a tela apagada ou com outro app na frente, o Chrome pode pausar a Trilha: deixe-a na frente até terminar.
+- Redes que isolam os aparelhos (Wi-Fi de visitantes, de hotel, de algumas empresas) e aparelhos em redes diferentes podem impedir a conexão direta. A Trilha avisa: "Da última vez, não deu para conectar direto". Curtidas, playlists e escutas passam mesmo assim, porque não dependem da conexão direta.
+- O link do QR code conecta um aparelho só e para de valer quando você fecha a janela do código. Enquanto ele está na tela, não o compartilhe.
 
 ### Como os artistas são separados
 
@@ -208,6 +239,10 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 
 - Tudo fica no banco IndexedDB `vitrola` deste navegador, neste endereço (o banco manteve o nome antigo do app, para ninguém perder a biblioteca na troca de nome). Outro navegador ou outro endereço tem a própria biblioteca (veja "Cuidados", acima).
 - **Fotos e capas** (opcional, começa desligado): com a busca ligada, a Trilha manda ao Deezer só nomes (artista, álbum, título de música) e baixa as imagens que aparecem na tela. Os pedidos saem de uma moldura isolada (um `iframe` com `sandbox`), sem acesso à biblioteca, e só entram endereços de imagem do próprio Deezer. As cópias ficam no mesmo banco das capas.
+- **Aparelhos conectados** (só liga quando você conecta um aparelho):
+  - as músicas vão direto de um aparelho para o outro (WebRTC, que o navegador sempre cifra) e não passam por servidor nenhum;
+  - para os dois se acharem, e para guardar as mudanças enquanto um deles está fechado, a Trilha usa servidores públicos e gratuitos da rede Nostr (`relay.damus.io`, `nos.lol`, `relay.primal.net` e `nostr.mom`). O que vai para lá é cifrado (AES-GCM) com uma chave que só os seus aparelhos têm: os servidores veem uma chave pública aleatória, a hora e o tamanho dos recados e o endereço IP, nunca nomes de músicas, playlists ou aparelhos;
+  - para achar o caminho da conexão direta, o navegador consulta servidores STUN do Google e da Cloudflare, que veem o endereço IP, como em qualquer chamada de vídeo pelo navegador.
 - O app instalado guarda uma cópia dos **arquivos do próprio app** (código, fonte e ícones) para abrir sem internet. As músicas não passam por essa cópia.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai do computador.
@@ -231,6 +266,9 @@ js/tags.js          leitor de tags e duração (V.tags): MP3, FLAC, OGG/Opus, MP
 js/library.js       biblioteca (V.lib): importação, índices, busca, curtidas, playlists, backup
 js/artwork.js       fotos e capas pela internet (V.art): busca no Deezer, escolha, cópia no aparelho
 js/retro.js         Retrospectiva (V.retro): diário de escuta, períodos e as contas do resumo
+js/qr.js            gerador de QR code (V.qr), código próprio, sem dependências
+js/nostr.js         cliente mínimo da rede Nostr (V.nostr): chaves e assinaturas BIP-340, eventos, relays
+js/sync.js          aparelhos conectados (V.sync): pareamento, recados cifrados, conexão direta, junção
 js/player.js        player (V.player): um <audio>, contexto, fila, modos, Media Session, estado salvo
 js/demo.js          álbuns de exemplo (V.demo): capas em canvas e áudio sintetizado
 js/ui.js            peças de interface (V.ui): navegação, lista virtual, menus, diálogos, barra, fila
@@ -238,6 +276,7 @@ js/views.js         as telas (V.views): início, busca, álbuns, artista, playli
 js/fluxo.js         a interface Fluxo (V.fluxo): campo de cor, onda da música, letra e o que ouvir embaixo
 js/platform.js      integração opcional com a plataforma de artefatos do Claude (V.plat)
 js/pwa.js           app instalável (V.pwa): registra o sw.js, botão "Instalar", "Abrir com" e atalhos do ícone
+js/aparelhos.js     telas dos aparelhos conectados (V.devices): Ajustes → Seus aparelhos, QR code, avisos
 js/app.js           inicialização, cliques, atalhos de teclado, arrastar e soltar
 tests/              testes (veja abaixo)
 tools/empacotar.py  gera o pacote para compartilhar (veja "Compartilhar com outra IA")
@@ -264,7 +303,15 @@ node tests/artwork.test.mjs
 node tests/fluxo.test.mjs
 ```
 
-O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags e a correção das músicas lidas antes da 1.3.1 (105 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos) e as corridas entre carregar, apagar e ouvir (59 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). Precisam só do Node 18+.
+```bash
+node tests/qr.test.mjs
+```
+
+```bash
+node tests/sync.test.mjs
+```
+
+O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags e a correção das músicas lidas antes da 1.3.1 (105 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos) e as corridas entre carregar, apagar e ouvir (59 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). O quinto confere o gerador de QR code contra códigos de referência (32 verificações). O sexto simula dois aparelhos e confere a sincronização: cifra e chaves, as assinaturas contra os vetores oficiais do BIP-340, as operações, a primeira conexão, os recados, a junção do estado completo, o repasse com três aparelhos e desconectar e conectar de novo (83 verificações). Precisam só do Node 18+ (o do QR code, do Node 20+).
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -281,6 +328,12 @@ node tests/e2e.mjs /tmp/fixtures /tmp/capturas
 ```
 
 Teste de ponta a ponta num Chromium de verdade (106 etapas): tocar, fila, curtidas, playlists, busca, letra, backup, importação dos arquivos de teste, recarregar no meio da música, pasta vinculada, Retrospectiva com um ano de escuta, celular, tema claro, tela média, teclado, as correções da revisão e os artistas separados (com o submenu "Ir para o artista" e a biblioteca antiga se arrumando ao abrir, inclusive uma música numa pasta "Álbum - Artista" repetida). Testa as fotos e capas com o Deezer simulado (ligar pelo aviso, trocar pelo menu, a cópia que aparece sem internet e depois de recarregar, a volta para a capa dos arquivos e a Trilha dentro de outra página) e o Fluxo (escolha em Ajustes, recarregar a página, a onda tirada do arquivo, letra, teclado, busca, fila, Esc, V, o botão Clássica, celular, uma tela baixa sem nada sobreposto e a fila aberta numa tela média, que o Fluxo e a tela cheia cobrem). Também testa o app instalável: o Chrome o considera instalável; ele abre sem internet (inclusive numa subpasta de um servidor que troca `/index.html` por `/`), pega a versão nova do servidor, recebe músicas pelo "Abrir com" e os atalhos do ícone, explica a instalação no iPhone, reconhece quando está aberto como app e não liga o service worker como arquivo local ou dentro de um iframe. Precisa do Playwright (`npm i -D playwright && npx playwright install chromium`). As capturas de tela vão para a segunda pasta.
+
+```bash
+node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
+```
+
+Os aparelhos conectados de ponta a ponta (25 etapas), com dois navegadores de verdade, um no papel do computador e outro no de um celular Android, e um servidor Nostr mínimo, local, no lugar dos públicos. Confere o QR code e o link (e os avisos de código estragado e de link aberto no próprio computador), a pergunta de quais músicas trazer, o envio com **Parar** e **Sincronizar agora**, as mesmas músicas, capas, letras, curtidas, playlists, contagens e Retrospectiva nos dois, as mudanças nos dois sentidos (com um deles fechado e com o servidor fora do ar por uns segundos), apagar músicas e o histórico, desconectar e, do lado do servidor, que só passou texto cifrado, com assinaturas válidas.
 
 ```bash
 node tests/estresse.mjs 400 1
@@ -304,10 +357,10 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.4.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
-- `trilha-1.4-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 260 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.5.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
+- `trilha-1.5-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 335 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
-Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.5`.
+Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.6`.
 
 Comece a conversa com algo como:
 

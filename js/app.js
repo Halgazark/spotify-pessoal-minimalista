@@ -192,12 +192,14 @@
     'retro-save': () => UI.retroSave(),
     'viz-table': (el) => UI.vizTable(el),
     'clear-listening': async () => {
-      if (!(await UI.confirmDlg('Apagar o histórico de escuta?', 'A retrospectiva, as contagens de plays e as tocadas recentemente voltam a zero. Suas músicas, curtidas e playlists continuam. Não dá para desfazer.', 'Apagar histórico', true))) return;
+      const where = V.devices.paired() ? ', aqui e nos aparelhos conectados' : '';
+      if (!(await UI.confirmDlg('Apagar o histórico de escuta?', `A retrospectiva, as contagens de plays e as tocadas recentemente voltam a zero${where}. Suas músicas, curtidas e playlists continuam. Não dá para desfazer.`, 'Apagar histórico', true))) return;
       await L.clearListening();
       UI.toast('Histórico de escuta apagado');
     },
     'clear-all': async () => {
-      if (!(await UI.confirmDlg('Limpar a biblioteca?', 'Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador. Os arquivos do seu computador não são tocados. Não dá para desfazer.', 'Limpar tudo', true))) return;
+      const devs = V.devices.paired() ? ' Os aparelhos conectados são desconectados e ficam com o que já receberam.' : '';
+      if (!(await UI.confirmDlg('Limpar a biblioteca?', `Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador.${devs} Os arquivos do seu computador não são tocados. Não dá para desfazer.`, 'Limpar tudo', true))) return;
       P.pause();
       await L.clearAll();
       UI.toast('Biblioteca limpa');
@@ -209,6 +211,13 @@
     'open-app': () => V.plat.install(true),
     'desk-perms': () => V.plat.perms(),
     'pwa-install': () => V.pwa.install(),
+    // Aparelhos conectados (aparelhos.js).
+    'sync-invite': () => V.devices.invite(),
+    'sync-now': (el) => V.devices.syncNow(el.dataset.id),
+    'sync-unpair': (el) => V.devices.unpair(el.dataset.id),
+    'sync-rule': (el) => V.devices.setRule(el.dataset.id, el.dataset.val),
+    'sync-forget': () => V.devices.forget(),
+    'sync-stop': (el) => V.devices.stop(el.dataset.id),
   };
 
   document.addEventListener('click', (e) => {
@@ -375,6 +384,7 @@
     V.plat.initDesktop();
     V.pwa.start();
     V.art.start();
+    V.devices.start(); // aparelhos conectados; e o link do QR, se a Trilha abriu por ele
     if (!V.store.persistent) UI.toast('Este navegador não deixa guardar dados aqui: a biblioteca dura até fechar a página.', { ms: 7000 });
     document.documentElement.classList.add('ready');
   }

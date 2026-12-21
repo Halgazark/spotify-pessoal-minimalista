@@ -9,12 +9,12 @@ Projetos gratuitos e de código aberto com a mesma finalidade da Trilha (até a 
 | | Servidores (Navidrome, Swing Music, Koel...) | Players de computador (Museeks, Dopamine, Musicat...) | **Trilha** |
 | --- | --- | --- | --- |
 | Instalação | Um programa ou contêiner sempre ligado | Instalar o app | Nenhuma: abrir o `index.html` |
-| Ouvir em outros aparelhos | Sim, pela rede | Não | Não: cada navegador tem a sua biblioteca |
+| Ouvir em outros aparelhos | Sim, pela rede | Não | Sim, com cópias: o celular recebe as músicas do computador pelo Wi-Fi e toca sem internet (versão 1.5) |
 | Onde ficam os arquivos | No servidor | No disco | No disco (pasta vinculada) ou copiados para o navegador |
 | Formatos | Em geral todos, com conversão no servidor | Em geral todos | Os que o navegador toca (veja "Formatos" no README) |
 | Contas e vários usuários | Em geral sim | Não | Não |
 
-Os servidores são a melhor escolha para ouvir a coleção do celular, fora de casa. A Trilha mira o caso mais simples, o mesmo de players como hihat e Diffuse: "a minha pasta de músicas, bonita, sem instalar nada".
+Os servidores são a melhor escolha para ouvir a coleção inteira do celular, fora de casa, sem copiar nada. A Trilha mira o caso mais simples, o mesmo de players como hihat e Diffuse: "a minha pasta de músicas, bonita, sem instalar nada".
 
 ## Projetos analisados
 
@@ -84,7 +84,8 @@ Os servidores são a melhor escolha para ouvir a coleção do celular, fora de c
 - o destaque que segue a cor da capa com contraste garantido;
 - as músicas de exemplo sintetizadas no próprio navegador;
 - a separação de artistas que só divide "A & B" quando A e B existem sozinhos na biblioteca;
-- o motivo visual da linha em onda, que é onda sonora e caminho de trilha.
+- o motivo visual da linha em onda, que é onda sonora e caminho de trilha;
+- os aparelhos conectados sem servidor próprio e sem conta: QR code, recados cifrados por relays públicos e as músicas direto de um aparelho ao outro.
 
 ## Fontes consultadas
 
@@ -144,3 +145,27 @@ Antes de propor nomes, em 20 de dezembro de 2026, buscamos apps e serviços de m
 - **Busca automática com artistas reais:** 9 músicas sem capa nos arquivos, com 10 artistas e 9 álbuns, entre eles nomes com acento (Anavitória), letra estrangeira e só duas letras (MØ), um nome com muitos homônimos (Silva), uma participação (Tiago Iorc, em "Trevo (Tu) (feat. Tiago Iorc)") e um artista e um álbum inventados. Os 9 artistas reais ganharam a foto certa, todos confirmados por uma música. Os 8 álbuns reais ganharam a capa certa: 6 pela busca de álbum (título e artista iguais) e 2 por uma música. O artista e o álbum inventados ficaram marcados como não achados. A última rodada levou 7,7 s, com 21 pedidos e pelo menos 298 ms entre um e outro.
 - **Caso que mudou a regra:** o álbum "Tim Maia" (1970) ganhava a capa de "Tim Maia 1973", o primeiro título parecido da lista do Deezer. Agora, com vários títulos parecidos, vale o álbum que tem uma música da pessoa ("Azul da Cor do Mar" está em "Tim Maia 1970").
 - **Cópias:** todas as imagens foram guardadas no aparelho. Com o servidor de imagens bloqueado e a página recarregada, todas vieram das cópias.
+
+### Aparelhos conectados (versão 1.5)
+
+- **O problema:** a página é estática (GitHub Pages) e não há servidor da Trilha. Para o celular e o computador se acharem e trocarem recados, mesmo com um deles fechado, foi preciso um serviço público e gratuito que o navegador alcance e que guarde o último recado.
+- **ntfy.sh, a primeira escolha, descartada:** serviço público de notificações, sem conta, com publicação por HTTP ([ntfy: publicar](https://docs.ntfy.sh/publish/), [ntfy: perguntas frequentes](https://docs.ntfy.sh/faq/)). **Conferido em 21 de dezembro de 2026:** publicar com o cabeçalho `Origin` de uma página (github.io, example.com e localhost) recebe 403 com `{"code":40399,"http":403,"error":"blocked","origin":"ntlb"}`, e o mesmo pedido sem `Origin`, fora do navegador, é aceito. O servidor público recusa, de propósito, publicações vindas de páginas da web. A Trilha não usa o ntfy.sh e não tenta contornar o bloqueio.
+- **Relays Nostr, os escolhidos:**
+  - [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md): eventos assinados e as mensagens `REQ`, `EVENT`, `OK`, `EOSE` e `CLOSED`. Tipos de 20000 a 29999 são efêmeros (o relay entrega e não guarda); de 30000 a 39999 são endereçáveis (o relay guarda só o último de cada chave, tipo e etiqueta `d`).
+  - [NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md): o tipo 30078, para dados de aplicativo, sem formato definido.
+  - [NIP-42](https://github.com/nostr-protocol/nips/blob/master/42.md): o `AUTH`, a resposta assinada ao desafio que alguns relays mandam.
+- **Assinatura:** [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki) (Schnorr na curva secp256k1). O `js/nostr.js` reproduz os 8 vetores de assinatura da [lista oficial](https://github.com/bitcoin/bips/blob/master/bip-0340/test-vectors.csv), conferidos em `tests/sync.test.mjs`. Assinar leva uns 2 ms no Node.
+- **Relays conferidos de verdade em 21 de dezembro de 2026**, num Chromium com o `js/nostr.js` da Trilha. Em cada relay: publicar um recado de 1 KB e outro de 40 KB (tipo 30078, etiquetas `d` diferentes) e um aviso efêmero de 800 bytes (tipo 21088); numa segunda conexão, ler de volta os dois guardados e receber o efêmero.
+
+  | Relay | Conectou em | Guardou os de 1 KB e 40 KB | Entregou o efêmero | Pediu `AUTH` |
+  | --- | --- | --- | --- | --- |
+  | relay.damus.io | 802 ms | Sim | Sim | Não |
+  | nos.lol | 702 ms | Sim | Sim | Não |
+  | relay.primal.net | 601 ms | Sim | Sim | Não |
+  | nostr.mom | 501 ms | Sim | Sim | Não |
+  | offchain.pub | 300 ms | Sim | Sim | Sim |
+
+  A Trilha usa os quatro primeiros. O offchain.pub também funcionou, com `AUTH`, mas ficou fora da lista: quatro bastam.
+- **QR code:** código próprio, pela norma ISO/IEC 18004. Para conferir, o gerador [segno](https://github.com/heuer/segno) 1.6.6 (Python) fez matrizes de referência: em 448 combinações (versões 1 a 40, níveis L, M, Q e H, as 8 máscaras, texto com acentos) as duas saíram iguais módulo a módulo, e os códigos com a máscara automática foram lidos pelo [zxing-cpp](https://github.com/zxing-cpp/zxing-cpp). O QR na tela do teste de ponta a ponta também foi lido pelo zxing-cpp, com o link certo e o nível M.
+- **Conexão direta (WebRTC):** o Chrome esconde os endereços locais nos candidatos de rede atrás de nomes mDNS terminados em `.local` ([aviso no grupo discuss-webrtc](https://groups.google.com/g/discuss-webrtc/c/6stQXi72BEU)). No contêiner dos testes não há mDNS, então o Chromium roda com `--disable-features=WebRtcHideLocalIpsWithMdns` e `--allow-loopback-in-peer-connection`. Nos aparelhos de verdade, no mesmo Wi-Fi, valem esses nomes ou o endereço que os servidores STUN (`stun.l.google.com` e `stun.cloudflare.com`) devolvem. Sem servidor TURN, redes que bloqueiam a conexão direta não passam músicas.
+- **Recursos do navegador usados:** [Screen Wake Lock](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Wake_Lock_API) (a tela acesa enquanto recebe), [`StorageManager.estimate()`](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/estimate) e [`persist()`](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist) (o espaço livre e o pedido para o navegador não apagar as músicas), [`NetworkInformation.type`](https://developer.mozilla.org/en-US/docs/Web/API/NetworkInformation/type) (4G ou 5G, só no Chrome do Android) e [`RTCDataChannel.bufferedAmountLowThreshold`](https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel/bufferedAmountLowThreshold) (o ritmo do envio).

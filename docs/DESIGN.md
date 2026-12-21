@@ -123,7 +123,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu (com "Voltar"). "Ir para o artista" de uma música com vários artistas abre um submenu com cada um |
 | Diálogo (`.dlg`) | Confirmações, nomes | Até 460 px, título 22 px, botões alinhados à direita, destrutivo em coral |
 | Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada, até 3 ao mesmo tempo, sobe acima da barra do player |
-| Progresso (`#task`) | Importação | Canto inferior direito, com título, "12 de 340" e barra fina no destaque |
+| Progresso (`#task`) | Importação, envio entre aparelhos | Canto inferior direito, com título, "12 de 340" e barra fina no destaque. No envio entre aparelhos, "Recebendo do Computador Windows" ou "Enviando para o Celular Android", o tamanho que já passou e o botão "Parar". A importação tem a vez |
 | Arrastar arquivos (`#drop`) | Janela inteira | Véu translúcido com desfoque e a mensagem para soltar |
 | Faixas (`.range`) | Progresso e volume | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia). Alvo de 44 px de altura |
 | Resumo (`.r-hero`) | Retrospectiva | Painel tingido com o destaque (segue a cor da capa), frase curta, o tempo ouvido em número enorme e quatro ondas finas saindo pela direita (`::after`), na cor do destaque. No celular, as ondas ficam menores, no canto de cima |
@@ -133,6 +133,8 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Destaque (`.r-fact`) | Retrospectiva | Ícone, frase em negrito ("12 dias seguidos") e uma linha de contexto. No máximo 4 |
 | Gráfico de colunas (`.viz`) | Retrospectiva | Veja "Gráficos" |
 | Escolha de interface (`.choice.lay`) | Ajustes → Interface | Dois cartões lado a lado, cada um com um desenho pequeno da interface (`.lay-pv`, 92 × 64 px): a Clássica com barra lateral e player, o Fluxo com o campo de cor e a onda. O escolhido (`aria-pressed`) tem borda e um fundo leve no destaque |
+| Aparelho (`.dev`) | Ajustes → Seus aparelhos | Cartão `--panel`, cantos de 12 px: o ícone (`computer` ou `phone`, em `--mute`), o nome em negrito, o estado e "N músicas vieram de lá" em `--mute`, a barra de progresso (`.meter`, 6 px, trilho `--bg`) durante o envio e, se houver, um aviso. "Trazer músicas de lá" (`.dev-rule`) são chips com fundo `--bg`; o escolhido, fundo `--ink`. À direita, "Sincronizar agora" e "Desconectar" (fantasma, em coral). No celular (até 559 px), a regra e os botões descem para a largura toda, o rótulo da regra fica numa linha só dele e os dois botões vão para as pontas |
+| QR code do pareamento (`.pair`) | Diálogo "Conectar um celular" | Diálogo largo: o QR à esquerda (`.pair-qr`) e, à direita, três passos numerados (`.pair-steps`, números em `--ink`), o estado em negrito (`.pair-st`, `aria-live`) e "Copiar link". O QR é preto sobre branco nos dois temas (as câmeras leem escuro sobre claro), com a margem de 4 módulos da norma e módulos de 5 px inteiros (`--qr` = módulos com a margem; o link dá 49, ou 245 px). Enquanto o código não fica pronto, um quadrado `--panel` pulsa no lugar (`.pair-ph`). No celular, o QR fica centralizado em cima e o texto embaixo |
 | Trocar foto ou capa (`.picks`) | Menu de artista e de álbum | Diálogo largo: campo de busca, grade de resultados (cartões de pelo menos 96 px, com nome e apoio; a grade rola sozinha para os botões ficarem à vista) e a nota da fonte. O escolhido tem borda no destaque. Botões: "Escolher do computador…", "Voltar ao padrão" (ou "Tirar a capa") e "Cancelar" |
 
 ### Camadas
@@ -154,13 +156,13 @@ A tela cheia, o Fluxo, o progresso, os avisos, os menus e os diálogos ficam for
 
 - **Formato:** SVG inline desenhado à mão para a Trilha, sem biblioteca externa. `u.icon(nome)` devolve `<svg class="ic" viewBox="0 0 24 24">`.
 - **Traço:** 1,8 px com pontas e junções arredondadas, cor `currentColor`, tamanho padrão de 22 px.
-- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `layout`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `list`, `link`, `stats`, `calendar`, `image`, `spark`.
+- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `layout`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `phone`, `list`, `link`, `stats`, `calendar`, `image`, `spark`.
 - **Ícone novo:** acrescente o `<path>` no mapa `ICONS` de `js/util.js`, no mesmo estilo: grade de 24, só traço. As exceções preenchidas (com a constante `F`) são:
   - os de transporte: `play`, `pause`, `next`, `prev`;
   - `heartf` e `more`;
   - o alto-falante de `vol` e `mute`.
 - **No HTML estático:** use `<i data-ic="nome"></i>`. O `ui.js` troca pelo SVG no carregamento.
-- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo, Mix do dia e o botão que abre o Fluxo). **`layout`** desenha a Clássica (barra lateral e player) e volta do Fluxo para ela; **`image`** é "Trocar foto…" e "Trocar capa…". **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco.
+- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo, Mix do dia e o botão que abre o Fluxo). **`layout`** desenha a Clássica (barra lateral e player) e volta do Fluxo para ela; **`image`** é "Trocar foto…" e "Trocar capa…". **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco. **`computer`** e **`phone`** são os aparelhos em "Seus aparelhos" (o do cartão segue o nome: "Celular Android", "Tablet Android", "iPhone" e "iPad" ganham `phone`).
 
 ## Gráficos
 
@@ -211,6 +213,19 @@ A interface alternativa (versão 1.4): tela cheia, para deixar tocando. Na Clás
 - **O rio:** abas em pílula de 34 px (a escolhida com fundo `--ink`) e uma fileira de cartões de 244 × 68 px, translúcidos sobre o campo, com capa de 50 px, título e apoio, e `scroll-snap`. Artistas com capa redonda; a música tocando com o título no destaque; a posta na fila com a marca "NA FILA". Na aba Buscar, um campo em pílula fica à esquerda dos cartões.
 - **Celular:** a capa em cima e o texto centralizado embaixo, sem o "Tocando de"; a onda com 54 px; cartões de 220 px; com a busca aberta, a letra sai.
 - **Avisos:** sobem para o topo, longe dos cartões. A partir de 1000 px de largura, ficam no meio da barra do topo, sem cobrir o título.
+
+## Aparelhos conectados
+
+Versão 1.5. O celular com as mesmas músicas do computador. Tudo acontece em Ajustes → Seus aparelhos, em diálogos e no canto do progresso: nenhuma tela nova na barra lateral.
+
+- **Sem aparelho:** uma frase ("Tenha no celular as mesmas músicas daqui, com as mesmas curtidas, playlists, contagens de plays e Retrospectiva") e o botão principal "Conectar um celular". No celular, a nota "Comece pelo computador" vem antes, porque o código se lê com a câmera do celular; o botão vira "Mostrar código daqui" (secundário).
+- **Conectar:** o diálogo do QR (componente "QR code do pareamento") diz o que fazer em três passos curtos e mostra o estado numa linha só: "Preparando o código…", "Esperando o celular…", "Celular encontrado. Terminando a conexão…", "Pronto: conectado com o Celular Android." Pronto, o diálogo fecha sozinho em 1,5 s, e os dois aparelhos mostram o aviso "Conectado com o …".
+- **No celular:** o link abre a Trilha e pergunta antes ("Conectar aparelhos?", com "Cancelar" e "Conectar"); depois, "Conectando…" com o que está fazendo. Na primeira vez, "Quais músicas trazer?": "Todas as músicas" e, se fizer diferença, "Só as curtidas e as das playlists", cada uma com quantas são e o tamanho, e "Agora não". A frase de baixo lembra que curtidas, playlists e estatísticas ficam iguais de qualquer jeito.
+- **Enquanto passa:** o canto do progresso (`#task`) com "Parar", e a barra no cartão do aparelho. Ao terminar, um aviso só ("18 músicas recebidas do Computador Linux").
+- **Estado do aparelho:** uma linha curta, do mais importante para o menos: o que está acontecendo agora ("Recebendo 3 de 21 músicas · 12 MB de 80 MB"), uma pausa ("Pausado aqui até você tocar em “Sincronizar agora”"), se o outro está aberto ("Aberto agora", "Visto há 5 min") e, depois de um "·", "sincronizado hoje às 14:05". Avisos que pedem ação ficam numa segunda linha (`.dev-warn`), em frase completa.
+- **Erros:** dizem o que fazer com o código ou com a rede, sem termo técnico: "Este código não funciona. No computador, toque em “Conectar um celular” de novo e leia o código novo."; "O outro aparelho não respondeu. Confira se o código ainda aparece na tela dele e leia de novo.".
+- **Transparência:** a nota no fim da seção diz por onde as coisas passam: as músicas vão direto, e curtidas, playlists e escutas passam cifradas por "servidores públicos da rede Nostr, que não conseguem ler nada". É o único lugar em que o nome da rede aparece, para quem quiser saber.
+- **Dentro do Claude** (o artefato) e fora de `https`, a seção explica onde funciona, com o link do site.
 
 ## Motivo de onda
 

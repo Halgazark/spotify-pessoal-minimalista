@@ -858,6 +858,7 @@
     const st = L.stats();
     const demo = [...L.tracks.values()].some((t) => t.src === 'demo');
     const roots = [...L.roots.values()];
+    const paired = V.devices ? V.devices.paired() : 0;
     const linkText = L.canLink()
       ? 'Neste navegador, “Adicionar pasta” vincula a pasta: os arquivos continuam onde estão e a Trilha só lê. A cada sessão o navegador pede para confirmar o acesso.'
       : 'Aqui as músicas são copiadas para o armazenamento do navegador, então continuam disponíveis mesmo sem a pasta. Abrindo a Trilha como arquivo local no Chrome ou no Edge, dá para vincular a pasta sem copiar nada.';
@@ -876,6 +877,7 @@
         <div class="row"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
       </section>
       ${roots.length ? `<section><h2>Pastas vinculadas</h2><div class="roots">${roots.map((r) => `<div class="root">${icon('folder')}<div><b>${esc(r.name)}</b><p class="muted" data-perm="${esc(r.id)}">${u.plural([...L.tracks.values()].filter((t) => t.rootId === r.id).length, 'música', 'músicas')}</p></div><button class="btn sm" data-act="rescan" data-id="${esc(r.id)}">${icon('refresh')}Ler de novo</button><button class="btn sm ghost danger" data-act="unlink" data-id="${esc(r.id)}">Desvincular</button></div>`).join('')}</div></section>` : ''}
+      ${V.devices ? V.devices.section() : ''}
       <section id="ui-set"><h2>Interface</h2>
         ${layoutsHTML()}
         <p class="muted lay-hint">Dá para trocar a qualquer hora pela tecla V ou pelo botão de onda no player.</p>
@@ -900,13 +902,13 @@
         <div class="set-row"><div><b>${demo ? 'Músicas de exemplo ativas' : 'Músicas de exemplo'}</b><p class="d">Seis álbuns fictícios com músicas compostas pelo próprio navegador, para testar o app.</p></div>${demo ? `<button class="btn" data-act="remove-demo">Remover exemplos</button>` : `<button class="btn" data-act="restore-demo">Mostrar exemplos</button>`}</div>
       </section>
       <section><h2>Histórico de escuta</h2>
-        <div class="set-row"><div><b>Apagar histórico de escuta</b><p class="d">A retrospectiva, as contagens de plays e as tocadas recentemente ficam só neste navegador. Ao apagar, suas músicas, curtidas e playlists continuam.</p></div><button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button></div>
+        <div class="set-row"><div><b>Apagar histórico de escuta</b><p class="d">${paired ? 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam neste navegador e nos seus aparelhos conectados. Ao apagar, apaga em todos; suas músicas, curtidas e playlists continuam.' : 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam só neste navegador. Ao apagar, suas músicas, curtidas e playlists continuam.'}</p></div><button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button></div>
       </section>
       <section><h2>Começar do zero</h2>
         <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador. Os arquivos do seu computador não são tocados.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
       </section>
       <section class="credits"><h2>Sobre</h2>
-        <p class="muted">Trilha 1.4. Toca a sua coleção direto do navegador, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de fotos e capas, se você ligar. Feito com HTML, CSS e JavaScript puros.</p>
+        <p class="muted">Trilha 1.5. Toca a sua coleção direto do navegador, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de fotos e capas, se você ligar, e o que vai para os aparelhos que você conectar. Feito com HTML, CSS e JavaScript puros.</p>
         <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
       </section></div>`,
       async mount(el) {

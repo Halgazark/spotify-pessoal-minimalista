@@ -8,7 +8,7 @@ Este documento explica como as peças funcionam por dentro. As regras do projeto
 
 - **Uma página, nenhum servidor.** Tudo roda no navegador. O `index.html` funciona por `file://`, por um servidor estático qualquer ou publicado como artefato do Claude, sem mudar nada. Num endereço `https`, o mesmo código vira um app instalável que abre sem internet (seção 13).
 - **Sem build.** Scripts clássicos carregados em ordem, cada um pendurando um módulo em `window.V`. Nada de módulos ES (não carregam por `file://`) e nada de dependências.
-- **Local-first.** O IndexedDB é a fonte da verdade. A memória (`V.lib`) é um espelho reconstruído a cada mudança. A única saída para a internet é opcional e começa desligada: a busca de fotos e capas (seção 14).
+- **Local-first.** O IndexedDB é a fonte da verdade. A memória (`V.lib`) é um espelho reconstruído a cada mudança. As saídas para a internet são duas, e as duas começam desligadas: a busca de fotos e capas (seção 14) e a conexão entre os aparelhos da pessoa, cifrada de ponta a ponta (seção 16).
 - **Um único `<audio>`.** Toda a reprodução passa por ele. Os arquivos viram `blob:` URLs na hora de tocar.
 - **Texto, não marcação.** As telas são montadas com template strings e `innerHTML`, e todo dado vindo de arquivo passa por `esc()`.
 
@@ -20,11 +20,14 @@ index.html  (casca estática)          css/app.css  (todo o visual)
 app.js ─────────── boot, cliques (data-go / data-act), teclado, arrastar e soltar
      │
 fluxo.js                              Fluxo: a interface alternativa, por cima da Clássica
+aparelhos.js ── qr.js                 Seus aparelhos: QR code, lista, "Quais músicas trazer?"
      │
 views.js ── ui.js ── platform.js      telas · peças de interface · integração opcional
      │        │       pwa.js ── sw.js   app instalável: instalar, "Abrir com", sem internet
      │        │
      │    player.js ──────────────┐   um <audio>, contexto, fila, estado salvo
+     │        │                   │
+     ├──── sync.js ── nostr.js    │   aparelhos conectados: recados cifrados e WebRTC
      │        │                   │
      ├──── retro.js               │   diário de escuta e contas da Retrospectiva
      │        │                   │
@@ -38,7 +41,7 @@ views.js ── ui.js ── platform.js      telas · peças de interface · in
            util.js                    V.u (utilidades, ícones) e V.on / V.emit
 ```
 
-As camadas de baixo não conhecem as de cima. `library.js` e `player.js` nunca tocam no DOM das telas. Elas avisam por eventos (`library`, `track`, `state`...) e `ui.js` redesenha. A exceção é o `<audio>`, que `player.js` cria e controla.
+As camadas de baixo não conhecem as de cima. `library.js`, `player.js` e `sync.js` nunca tocam no DOM das telas. Elas avisam por eventos (`library`, `track`, `state`...) e `ui.js` redesenha. A exceção é o `<audio>`, que `player.js` cria e controla.
 
 ## 1. Boot
 
@@ -53,7 +56,7 @@ Enquanto os scripts carregam e o boot roda, `#view` mostra o logo da onda pulsan
 5. `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar.
 6. Pinta a barra do player e a lista de playlists da barra lateral.
 7. `UI.go(âncora da URL ou 'inicio')`. Com a interface Fluxo escolhida, o Fluxo abre na frente, a não ser que a âncora peça uma tela; ao recarregar a página, vale o que estava aberto nesta aba (seção 15).
-8. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5). `V.art.start()` marca para 3 s depois a busca de fotos e capas, se ligada, e as cópias que faltam (seção 14). O service worker é registrado à parte, no `load` da página.
+8. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5). `V.art.start()` marca para 3 s depois a busca de fotos e capas, se ligada, e as cópias que faltam (seção 14). `V.devices.start()` liga a conexão com os aparelhos pareados e, se a página abriu pelo link do QR (`#parear=`), pergunta e conecta (seção 16). O service worker é registrado à parte, no `load` da página.
 9. Se não há armazenamento, um toast avisa. Por fim, a classe `ready` entra no `<html>`; o teste de ponta a ponta espera por ela antes de começar.
 
 Se algo falhar no boot, `#view` mostra uma mensagem com o erro e um botão "Recarregar".
@@ -386,12 +389,15 @@ Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro.
 
 ## 12. Segurança e privacidade
 
-- Nenhum dado da biblioteca sai do navegador. Não há telemetria, e a fonte vem junto, em `fonts/`. A única chamada para fora é a busca de fotos e capas, desligada até a pessoa ligar: saem só nomes de artistas, álbuns e músicas (seção 14). O service worker só guarda e serve os arquivos do próprio app; as músicas e as imagens da internet nunca passam por ele.
+- Não há telemetria, e a fonte vem junto, em `fonts/`. O service worker só guarda e serve os arquivos do próprio app; as músicas e as imagens da internet nunca passam por ele. Só duas coisas saem do navegador, as duas por escolha da pessoa:
+  - a busca de fotos e capas, desligada até a pessoa ligar: saem só nomes de artistas, álbuns e músicas (seção 14);
+  - a conexão entre os aparelhos dela (seção 16): as músicas vão direto de um aparelho ao outro (WebRTC, cifrado pelo próprio navegador com DTLS), e os recados e convites passam pelos relays Nostr cifrados com AES-GCM, pela chave do par. Os relays veem só uma chave pública aleatória, a hora, o tamanho e o IP; os servidores STUN, o IP.
 - **Scripts de fora:** a resposta JSONP do Deezer roda num iframe `sandbox="allow-scripts"`, sem `allow-same-origin`, longe do IndexedDB e do DOM do app; só os dados voltam, por `postMessage`, e cada campo é conferido. Endereço de imagem só entra se passar em `L.webOk`.
 - **Texto dos arquivos:** sempre escapado (`esc`). Os nomes de playlist também. O teste de ponta a ponta cobre um título com `<img onerror>`.
 - **Capas:** viram `blob:` URLs de imagens redimensionadas em canvas; o arquivo original nunca é inserido como HTML. As cópias das imagens da internet seguem o mesmo caminho, depois de conferidos os primeiros bytes (JPEG, PNG ou WebP, até 8 MB).
 - **Backup:** importado com validação de formato (`app` igual a `'trilha'`, `'onda'` ou `'vitrola'`) e conversão de tipos.
 - **Pasta vinculada:** só pede leitura (`mode: 'read'`). O app nunca escreve nos arquivos.
+- **O que chega de outro aparelho:** tudo passa por conferência antes de entrar (`cleanOp`, `cleanPl`, `cleanSrc`, `takeTrack`, `takeCover`): ids no formato do app, textos cortados, números finitos, imagens só JPEG, PNG ou WebP, e a música só entra com o tamanho exato. Um recado só é aceito se abrir com a chave do par e vier do aparelho pareado.
 
 ## 13. App instalável (`manifest.json`, `sw.js`, `js/pwa.js`)
 
@@ -520,3 +526,143 @@ Versão 1.4. A interface alternativa: tela cheia, por cima da Clássica, que con
 - O ouvinte geral (`app.js`) trata V (trocar e gravar), Esc (esconder), Q (aba A seguir), / e Ctrl+K (aba Buscar); F e Alt + setas não fazem nada com o Fluxo aberto.
 - A onda é um `role="slider"`: setas ±5 s, PageUp/PageDown ±30 s, Home e End.
 - Abas (`role="tablist"`) e cartões: setas, Home e End; seta para cima volta do cartão para a aba. A busca do Fluxo toca o primeiro resultado com Enter, e Esc só limpa o texto.
+
+## 16. Aparelhos conectados (`js/sync.js`, `js/nostr.js`, `js/qr.js`, `js/aparelhos.js`)
+
+Versão 1.5. O celular com as mesmas músicas do computador e, nos dois, as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva. Resumo, regras e limites no AGENTS.md ("Aparelhos conectados"); visual em `docs/DESIGN.md`; fontes em `docs/REFERENCIAS.md`.
+
+### 16.1 Três caminhos
+
+```
+            relays Nostr (públicos, 4 ao mesmo tempo)
+     ┌──────────────────────────────────────────────────┐
+     │ 30078 (guardado): recado com o diário de saída     │  curtidas, escutas, playlists…
+     │ 21088 (efêmero): hi, hold, offer, answer, bye      │  presença e convites da conexão
+     └───────────▲──────────────────────────▲───────────┘
+                 │ AES-GCM (chave do par)    │
+          computador ◄═══════ WebRTC ═══════► celular      músicas, capas, letras e o estado completo
+                        (STUN: Google, Cloudflare)
+```
+
+- **Recados** (`publishBox` / `onBox`): cada aparelho tem um evento substituível por par (tipo 30078, etiqueta `d` própria). O relay guarda só o último, e o outro aparelho o lê quando abrir, mesmo dias depois.
+- **Avisos ao vivo** (`sendLive` / `onLive`): eventos efêmeros (21088), entregues a quem está conectado ao relay naquele momento e não guardados.
+- **Conexão direta** (a sessão): um `RTCPeerConnection` com um canal de dados `trilha` (ordenado). Só existe com os dois abertos.
+
+### 16.2 Cifra e chaves
+
+- `seal(chave, objeto, ad)` → base64(iv de 12 bytes ‖ AES-GCM(1 byte de formato ‖ JSON)). O formato 1 é JSON comprimido (`deflate-raw`, quando passa de 200 bytes e o navegador tem `CompressionStream`); 0 é JSON puro. `ad` (dados associados) é o tipo: `'box'`, `'live'` ou `'parear'`. `open` devolve `null` para qualquer coisa que não abra.
+- Pareamento: `q` (16 bytes, no QR) → `inviteChannel(q)`: chaves Nostr de `SHA-256('trilha:parear:' ‖ q)` e AES de `SHA-256('trilha:parear:aes:' ‖ q)`.
+- Par: `k2 = SHA-256('trilha:par:' ‖ q ‖ nC ‖ nP)`, guardado em `sync:pares` (base64url). `pairKeys(k2)` dá as chaves Nostr (`'trilha:nostr:'`), a AES (`'trilha:aes:'`), o id do par (`'trilha:id:'`, 16 hexadecimais) e `d(aparelho)` (`'trilha:d:'` ‖ id do aparelho, 32 hexadecimais).
+- Os dois aparelhos assinam os eventos com a mesma chave Nostr do par: para o relay, os recados dos dois são do mesmo autor. Cada aparelho pede ao relay só o recado com o `d` do outro.
+
+### 16.3 Pareamento
+
+```
+computador (invite)                                       celular (join)
+  q = 16 bytes aleatórios; QR do link #parear=q
+  escuta o canal do convite (21088) ────────────────────── abre o link, tira #parear= do endereço,
+                                                           pergunta "Conectar aparelhos?"
+                                   ◄── join {id, name, nP} (a cada 3 s, até 2 min)
+  aceita o primeiro nP; nC = 16 bytes;
+  grava o par (regra 'tudo')
+  welcome {id, name, nC} ──────────────────────────────►
+                                                           k2 = SHA-256(q ‖ nC ‖ nP); grava o par
+                                   ◄── ok (duas vezes)
+  fecha o QR ("Pronto: conectado…")                        Ajustes → Seus aparelhos
+```
+
+- Mesmo aparelho (o `join` vem de `S.me.id`): o computador responde `self`, e o celular mostra o erro `self`.
+- Erros de `join` (`err.code`): `invalido` (código estragado), `self`, `rede` (nenhum relay respondeu em 2 minutos), `tempo` (relays ligados, mas o computador não respondeu) e `cancelado`.
+- `invite().cancel()` (o diálogo do QR fechou): o código para de valer; um par aceito que nunca deu sinal é desfeito.
+- `addPair`: se o mesmo aparelho já era um par (ou foi um par desfeito, em `sync:antigos`), as cópias que vieram dele passam para o par novo.
+
+### 16.4 Diário de saída e recados
+
+- **Operações** (`note`): `l { id, key, at, s, ti, ar, al, src }`, `lk { id, key, v, t }`, `pl { p: { id, name, created, updated, items: [[id, key]] } }`, `pd { id, t }`, `art { kind, key, v, t }`, `rm { ids: [[id, key]], t }` e `z { t }`. `key` é a `tkey` da música, para o outro achar o arquivo igual com outro id.
+- `addLog` numera (`seq`), grava em `sync:o:<seq com 12 dígitos>` e agenda um recado para cada par. Acima de 5 mil operações, as mais antigas saem.
+- **Recado** (`publishBox`): `{ v: 1, from, name, at, ack, from0, upto, seq, ops: [[seq, op]], lib, need }`.
+  - `from0..upto`: a faixa de operações que o recado cobre; as puladas (`skip` = o próprio par, que as originou) contam como vistas.
+  - `ack`: até onde este aparelho já aplicou as do par (`pair.got`).
+  - `lib`: `libHash` das músicas que este aparelho oferece ao par (quantas e um hash dos ids). Diferente do `syncedLib` guardado lá, o outro aparelho sabe que há músicas novas.
+  - Até 36 KB comprimido: senão, metade das operações, até caber.
+  - `created_at`: `max(agora, último + 1)`. Os relays guardam o evento de `created_at` maior; com dois recados no mesmo segundo, o segundo se perderia.
+- **Ritmo** (`schedule(par, espera)`): nunca menos de 15 s depois do último recado. Nenhum relay aceitou: tenta de novo em 30 s. `pagehide` e página escondida: publica na hora, se há algo a mandar (`dirty`).
+- **Receber** (`onBox`, uma de cada vez por par, em `rt.chain`): abre com a chave do par; ignora recado de outro aparelho ou mais velho que o último (`boxAt`); `ack` maior → `prune`; `from0 > got + 1` → `need` (faltou algo: na próxima conexão direta, compara tudo); aplica as operações acima de `got`; `finish`; confirma (agenda um recado em 10 s).
+
+### 16.5 Avisos ao vivo e presença
+
+- `hi { want, lib, re, name }`: ao ligar o primeiro relay, ao voltar para a página e a cada 2 minutos com ela visível. Quem recebe um `hi` sem `re` responde com outro (`re: 1`), para os dois saberem que o outro está aberto (`rt.online`; "aberto agora" = sinal há menos de 3 minutos).
+- `hold`: o outro tocou em "Parar". Encerra a sessão e não insiste por 30 minutos, a não ser que o outro peça (`want`).
+- `offer { to, sid, sdp }` e `answer { to, sid, sdp }`: SDP com todos os candidatos de rede, depois de até 3 s juntando (`gathered`); sem envio aos poucos (trickle).
+- `bye`: ao fechar a página; com `unpair: 1`, o outro desfaz o par também.
+- Todo aviso leva `from`, `at` e um número aleatório `n`: fora de 5 minutos do relógio daqui, ou repetido, é ignorado.
+
+### 16.6 A sessão (conexão direta)
+
+`maybeSession(rt, peerWants)` decide:
+
+1. Precisa de relays ligados, do outro aberto agora e de nenhuma sessão em andamento.
+2. Alguém quer (`wants`): `need`, `more`, músicas novas lá (`peerLib ≠ syncedLib`, com regra diferente de `'nada'`), uma imagem esperando a capa (`pendArt`), ou o outro pediu (`peerWants`, `peerNeed`). "Sincronizar agora" (`pair.manual`) vale como pedido e passa por cima das esperas.
+3. Esperas: "Parar" aqui (`rt.paused`, até recarregar ou "Sincronizar agora"); "Parar" lá (30 minutos); falha recente (60 s).
+4. O aparelho de id menor faz a oferta (`startSession`); o outro manda um `hi` com `want` e espera.
+
+Mensagens no canal (texto JSON; arquivos em binário):
+
+| Mensagem | Quem manda | O que faz |
+| --- | --- | --- |
+| `hello { v, id, name, seq, lib }` | os dois, ao abrir o canal | confere o aparelho; quem recebe manda `state` e `man` |
+| `big { kind, size, meta }` + pedaços | quem tem o dado | `kind`: `state` (`buildState`, comprimido), `man` (`manifest`: `[id, tkey, tamanho, capa]`), `cover` (miniatura + grande) ou `track` (o arquivo, com `rec`, `lyr`, `mime`, `bytes`) |
+| `plan { n, bytes }` | quem vai receber | quantas músicas vai pedir: a barra de quem envia e o pedido de permissão das pastas |
+| `covers { ids }` / `nocover { id }` | quem recebe / quem envia | capas que faltam, 40 por vez |
+| `get { ids }` / `miss { id, why }` | quem recebe / quem envia | músicas, 3 por vez; `why`: `perm` (pasta sem permissão) ou `gone` |
+| `wait` | quem está perguntando | a pessoa ainda escolhe "Quais músicas trazer?": não deixa a sessão expirar |
+| `done { got }` | os dois | terminou de pedir; `got` confirma as operações |
+| `bye` | quem viu os dois `done` | fecha |
+
+- **Envio** (`pump`): um item por vez da fila `outQ`; pedaços de 64 KB lidos com `blob.slice`; acima de 4 MB no buffer do canal, espera `bufferedamountlow` (1 MB).
+- **Tempo:** sem nada no canal por 60 s (30 s antes de abrir), a sessão acaba com "parou de responder" ou "sem conexão direta". `connectionState === 'failed'` também acaba.
+- **Plano** (`plan`): espera o estado e o manifesto. Sem regra: se não há nada a trazer, a regra vira `'tudo'` sem perguntar; senão, `S.ui.ask` (só uma pergunta por par). Depois: `wanted(regra)` (sem o que está aqui pelo id ou pela `tkey` e sem `sync:excl`; as curtidas lá e as das playlists vêm primeiro) → nada no 4G/5G → só o que cabe em 95% do espaço livre (`navigator.storage.estimate`) → `navigator.storage.persist()` e Wake Lock.
+- **Receber uma música** (`takeTrack`): `rec.id` no formato `t…`; ainda não existe aqui; tamanho igual a `bytes`; os campos de texto e número da música, um por um (`STR`, `NUM`), artistas refeitos com `L.creditsOf`; grava `media`, `lyrics` (se houver) e `tracks`. Os índices são refeitos no máximo a cada 2,5 s durante a recepção; as telas se redesenham com calma, como numa importação (`V.sync.receiving`).
+- **Fim** (`endSession(s, ok, why)`): completa (`ok`, `myDone`, sem 4G, sem falta de espaço, de permissão ou de arquivo) → `syncedLib = hello.lib` e `more = false`. Terminou mas faltou algo → `more = true`. Falhou → `failAt` (espera 60 s) e `lastFail` (a tela mostra). Sempre agenda um recado (a confirmação) e chama `S.ui.done`.
+
+### 16.7 Junção (`mergeState`, `applyOp`)
+
+`mergeState(par, estado)`, na ordem:
+
+1. As operações do par que ainda não tinham chegado (`ops`): remoções, "apagar histórico" e escolhas de imagem não estão no resto do estado.
+2. `zera` maior → `clearUpTo`: o diário perde tudo até ali (`R.dropUpTo`), e plays e "tocada por último" são refeitos a partir do que sobrou.
+3. Tocadas recentemente (`hist`), unidas pelo momento e pela música.
+4. O diário inteiro (`listens`) → `applyListens`: `R.upsert` diz o que é novo e o que cresceu; cada escuta nova soma um play.
+5. Curtidas (`likedAt` maior), playlists apagadas (`pd`), playlists (`updated` maior), imagens (escolha da pessoa vence a busca automática; a mais recente vence).
+6. Busca de fotos e capas ligada lá e nunca respondida aqui → liga aqui.
+7. `finish`: grava as tocadas recentemente (até 300), refaz os índices, avisa as telas (`playlists`, `like`, `synced`) e repassa aos outros pares o que mudou (`forward`).
+
+As mudanças vindas do par passam por `quiet()`: os eventos que elas disparam (`like`, `playlists`, `art-set`, `removed`) não viram operações de novo.
+
+### 16.8 Relays (`js/nostr.js`)
+
+- **Assinatura:** BIP-340 (Schnorr na secp256k1), com `BigInt` e coordenadas jacobianas; hashes marcados (`BIP0340/aux`, `/nonce`, `/challenge`) pelo `crypto.subtle`. A chave secreta vem de 32 bytes de semente (refaz o hash se cair fora de 1..n−1).
+- **Evento:** `id = SHA-256(JSON.stringify([0, pubkey, created_at, kind, tags, content]))` (NIP-01).
+- **`pool(urls, { key, onEvent, onStatus, onEose })`:**
+  - uma conexão WebSocket por relay; reconecta com espera crescente (2 s, 4 s… até 60 s, mais até 1 s ao acaso);
+  - `sub(id, filtros)` pede os eventos a todos os relays; na reconexão, pede de novo com `since` = o último evento visto menos 2 minutos;
+  - eventos repetidos (o mesmo id de relays diferentes) chegam uma vez só (os últimos 2 mil ids);
+  - `publish(evento, prazo)` resolve com `{ ok, oks, fails }` quando um relay aceita (`OK` verdadeiro), todos respondem ou o prazo acaba. Relay fora do ar: até 50 eventos esperam a reconexão; os efêmeros valem por 1 minuto;
+  - `AUTH` (NIP-42): responde ao desafio com um evento 22242 assinado pela chave do par; um pedido de eventos (`REQ`) recusado com `auth-required` é refeito 1,5 s depois.
+
+### 16.9 QR code (`js/qr.js`)
+
+- Modo byte (UTF-8), versões 1 a 40, níveis L, M, Q e H. A menor versão em que o texto cabe; Reed-Solomon em GF(256) com o polinômio 0x11D; blocos intercalados; formato e versão por BCH.
+- Máscara: as 8 são testadas e fica a de menor pontuação pelas quatro regras de penalidade da norma.
+- `svg`: um caminho só, um retângulo por sequência de módulos escuros, margem de 4 módulos, fundo branco nos dois temas. O link de pareamento (`https://…/#parear=` + 22 caracteres) dá a versão 6, nível M: 49 módulos com a margem, desenhados com 5 px cada (`--qr`).
+
+### 16.10 Telas (`js/aparelhos.js`)
+
+- **Ajustes → Seus aparelhos** (`section`):
+  - sem par: no computador, a explicação e "Conectar um celular"; no celular, a nota "Comece pelo computador" e "Mostrar código daqui";
+  - com par: um cartão por aparelho (`row`), com o estado (`statusText`: esperando a escolha, recebendo, enviando, conectando direto, pausado aqui ou lá, aberto agora, servidores sem resposta, visto há…, mais "sincronizado há…"), quantas músicas vieram de lá (`fromText`), os avisos (`warnText`: sem conexão direta, 4G, espaço, permissão), "Trazer músicas de lá" (Todas, Curtidas e playlists, Nenhuma), "Sincronizar agora" e "Desconectar"; embaixo, "Conectar outro aparelho";
+  - "Receber de novo", quando há cópias apagadas aqui.
+- **Redesenho** (`repaint`, só com Ajustes aberto): o motor avisa por `sync` (agrupado em 80 ms) e pelo gancho `progress` (no máximo 4 vezes por segundo, `tick`); também a cada 30 s ("visto há 5 min") e quando a internet cai ou volta. A seção só é refeita quando muda a estrutura (`sig`: os pares, a disponibilidade, as cópias apagadas), devolvendo o foco ao mesmo botão; o resto (estado, barra, regra) muda no lugar.
+- **Andamento no canto:** o mesmo `#task` da importação, com o botão "Parar" (`sync-stop`); a importação tem a vez.
+- **Diálogos:** o do QR (`invite`: "Conectar um celular", ou "Conectar outro aparelho" no celular), com "Copiar link" e o estado ("Esperando o celular…", "Celular encontrado…", "Os servidores de conexão não respondem…" depois de 8 s sem nenhum relay); "Conectar aparelhos?" e "Conectando…" (`join`); "Quais músicas trazer?" (`askRule`); os erros do `join` (`JOIN_ERR`).
+- **Ganchos em outras telas:** a confirmação de "Remover da biblioteca" diz o que acontece nos aparelhos (`removeNote`); "Apagar histórico de escuta" e "Limpar a biblioteca" avisam que valem para os aparelhos conectados (`app.js`); Início e Retrospectiva se refazem no evento `synced`.

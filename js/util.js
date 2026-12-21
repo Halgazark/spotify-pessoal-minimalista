@@ -251,6 +251,7 @@
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
     refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>',
     computer: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>',
+    phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
     list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7L11.5 6.8M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>',
     stats: '<path d="M4 20h16"/><path d="M7 16.5v-5M12 16.5v-10M17 16.5V13"/>',
@@ -267,7 +268,9 @@
 
   // Barramento de eventos entre módulos: V.on('track', fn) / V.emit('track', dados).
   // Eventos: library, track, state, time, volume, queue, mode, like, playlists, import,
-  // play-error, permission, view, settings-mounted. Tabela completa no AGENTS.md.
+  // play-error, permission, view, settings-mounted, e os da sincronização entre aparelhos (listen,
+  // removed, art-set, listening-cleared, cleared-all, backup-restored, sync, synced). Tabela
+  // completa no AGENTS.md.
   const bus = new EventTarget();
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));
   V.emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));

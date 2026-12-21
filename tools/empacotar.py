@@ -2,8 +2,8 @@
 """
 Gera o pacote para compartilhar a Trilha com pessoas ou com outras IAs.
 
-    python3 tools/empacotar.py          (versão 1.4, a atual)
-    python3 tools/empacotar.py 1.5      (outra versão)
+    python3 tools/empacotar.py          (versão 1.5, a atual)
+    python3 tools/empacotar.py 1.6      (outra versão)
 
 Cria em dist/:
   trilha-<versão>.zip          o projeto inteiro (código, documentação, testes e ferramentas) numa pasta trilha/
@@ -63,7 +63,7 @@ def cerca(texto):
 
 
 def main():
-    versao = sys.argv[1] if len(sys.argv) > 1 else '1.4'
+    versao = sys.argv[1] if len(sys.argv) > 1 else '1.5'
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.\-]*', versao):
         sys.exit('Versão inválida. Use algo como 1.0, 1.1 ou 2.0-beta.')
     lista = ordenar(arquivos())
@@ -96,7 +96,8 @@ def main():
         f'Gerado em {hoje} por `tools/empacotar.py`. São {len(textos)} arquivos, todos inteiros, '
         'cada um num bloco de código com o caminho no título.\n',
         'A Trilha é um player de música local feito em HTML, CSS e JavaScript puros, sem build e sem dependências. '
-        'A pessoa adiciona os próprios MP3 e FLAC, e as músicas e os dados ficam só no navegador dela.\n',
+        'A pessoa adiciona os próprios MP3 e FLAC, e as músicas e os dados ficam no navegador, nos aparelhos dela '
+        '(desde a versão 1.5, o celular e o computador ficam com as mesmas músicas, sem servidor próprio).\n',
         'Se você é uma IA que vai trabalhar neste projeto:\n',
         '1. Leia primeiro `AGENTS.md` (regras, mapa dos arquivos, modelo de dados, eventos) e depois `docs/ARQUITETURA.md`.\n'
         '2. Siga as regras de ouro do `AGENTS.md`: sem build, texto da interface em pt-BR, escape de HTML, '

@@ -27,6 +27,7 @@
   const R = { log: null }; // null até a primeira leitura
   let loading = null;
   let current = null; // registro da música que está tocando agora
+  let told = 0; // segundos de current já avisados no evento 'listen' (sync.js manda para o outro aparelho)
   const fresh = []; // registros criados antes de o diário ser lido (objetos vivos)
   const dirty = new Map();
   let timer = 0;
@@ -58,9 +59,11 @@
     end();
     const e = { id, at: at || Date.now(), s: Math.round(secs || 0), ...snap(t) };
     current = e;
+    told = e.s;
     if (R.log) R.log.push(e);
     else fresh.push(e);
     write([e]);
+    V.emit('listen', e);
     return e;
   }
   function progress(secs) {
@@ -79,8 +82,10 @@
     dirty.clear();
     write(list);
   }
+  // No fim da audição, o tempo ouvido de fato vai de novo para o outro aparelho (se cresceu bem).
   function end() {
     flush();
+    if (current && current.s >= told + 5) V.emit('listen', current);
     current = null;
   }
   // A audição em andamento (o registro que progress atualiza), ou null.
@@ -96,6 +101,7 @@
     if (!e) fresh.push((e = { id, at, s: 0, ...snap(t) })); // load junta com o registro do banco
     e.s = Math.max(e.s, Math.round(secs || 0));
     current = e;
+    told = e.s;
     return e;
   }
 
@@ -201,6 +207,49 @@
     await write(add);
     R.log = (R.log || log).concat(add).sort(byTime);
     return add.length;
+  }
+
+  /* ---------- outro aparelho (sync.js) ---------- */
+  // Junta registros vindos de outro aparelho. Um registro é o mesmo quando tem a mesma chave
+  // (momento + id) ou o mesmo momento e o mesmo título (a mesma música com outro id lá). Os novos
+  // entram; nos que já existem, fica o maior tempo ouvido. Devolve { added, grown }.
+  async function upsert(list) {
+    const log = await load();
+    const byKey = new Map();
+    const byAt = new Map();
+    for (const e of log) {
+      byKey.set(keyOf(e), e);
+      byAt.set(e.at + '|' + u.norm(e.ti), e);
+    }
+    const added = [];
+    const grown = [];
+    for (const raw of Array.isArray(list) ? list : []) {
+      const e = clean(raw);
+      if (!e || !e.ti) continue;
+      const old = byKey.get(keyOf(e)) || byAt.get(e.at + '|' + u.norm(e.ti));
+      if (old) {
+        if (e.s > old.s) {
+          old.s = e.s;
+          grown.push(old);
+        }
+        continue;
+      }
+      byKey.set(keyOf(e), e);
+      byAt.set(e.at + '|' + u.norm(e.ti), e);
+      added.push(e);
+    }
+    await write(added.concat(grown));
+    if (added.length) R.log = (R.log || log).concat(added).sort(byTime);
+    return { added, grown };
+  }
+  // Tira do diário tudo até o momento t (o "apagar histórico" feito no outro aparelho).
+  async function dropUpTo(t) {
+    const log = await load();
+    if (current && current.at <= t) current = null;
+    for (const [k, e] of dirty) if (e.at <= t) dirty.delete(k);
+    R.log = log.filter((e) => e.at > t);
+    await store.delRange('kv', LO, PRE + String(Math.floor(t)).padStart(13, '0') + ':\uffff').catch(() => {});
+    return R.log;
   }
 
   /* ---------- períodos ---------- */
@@ -421,7 +470,7 @@
   }
 
   Object.assign(R, {
-    start, progress, end, flush, live, resume, load, clear, forget, exportData, importData,
+    start, progress, end, flush, live, resume, load, clear, forget, exportData, importData, upsert, dropUpTo,
     periods, defaultPeriod, bounds, topName, summarize, dayNum, keyOf, clean, MONTHS,
     // Só para os testes: esquece o que está em memória, como se a página tivesse recarregado.
     _reset: () => {
