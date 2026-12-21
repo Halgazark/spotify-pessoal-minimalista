@@ -1394,6 +1394,25 @@ await step('biblioteca guardada antes da correção ("A; B" num nome só) se arr
   ok(JSON.stringify(r) === JSON.stringify({ artists: ['Banda Nova', 'Convidada Y', 'Outra Pessoa'], juntos: [], outra: true }), 'obtido ' + JSON.stringify(r));
 });
 
+await step('música lida antes da 1.3.1 numa pasta "Álbum - Artista" repetida se arruma ao abrir', async () => {
+  await js(async () => {
+    const t = [...V.lib.tracks.values()].find((x) => x.title === 'Sozinha');
+    const path = 'Música/Jean - Yebba/Jean - Yebba/Yebba - Earth, Wind & California.mp3';
+    await V.store.put('tracks', { ...t, id: 't-yebba-velha', path, name: path.split('/').pop(), title: 'Yebba - Earth, Wind & California', artists: ['Jean - Yebba'], album: 'Jean - Yebba', albumArtist: '' });
+    await V.store.del('kv', 'pathRules');
+  });
+  await page.reload();
+  await page.waitForSelector('html.ready', { timeout: 20000 });
+  for (let i = 0; i < 50 && (await js(() => V.store.kv('pathRules', 0))) !== 2; i++) await page.waitForTimeout(100);
+  const r = await js(async () => {
+    const t = V.lib.tracks.get('t-yebba-velha');
+    const db = await V.store.get('tracks', 't-yebba-velha');
+    return { mem: [t.title, t.artists, t.album], db: [db.title, db.artists, db.album], marca: await V.store.kv('pathRules', 0), velho: [...V.lib.artists.values()].some((a) => /jean/i.test(a.name)) };
+  });
+  const certo = ['Earth, Wind & California', ['Yebba'], 'Jean'];
+  ok(JSON.stringify(r) === JSON.stringify({ mem: certo, db: certo, marca: 2, velho: false }), 'obtido ' + JSON.stringify(r));
+});
+
 await step('trocar de tela pelo teclado põe o foco no título, sem contorno nele', async () => {
   await page.keyboard.press('Tab');
   await page.focus('.side [data-nav="albuns"]');

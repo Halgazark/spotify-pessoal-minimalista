@@ -2,7 +2,7 @@
 """
 Gera o pacote para compartilhar a Trilha com pessoas ou com outras IAs.
 
-    python3 tools/empacotar.py          (versão 1.3, a atual)
+    python3 tools/empacotar.py          (versão 1.3.1, a atual)
     python3 tools/empacotar.py 1.4      (outra versão)
 
 Cria em dist/:
@@ -63,7 +63,7 @@ def cerca(texto):
 
 
 def main():
-    versao = sys.argv[1] if len(sys.argv) > 1 else '1.3'
+    versao = sys.argv[1] if len(sys.argv) > 1 else '1.3.1'
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.\-]*', versao):
         sys.exit('Versão inválida. Use algo como 1.0, 1.1 ou 2.0-beta.')
     lista = ordenar(arquivos())

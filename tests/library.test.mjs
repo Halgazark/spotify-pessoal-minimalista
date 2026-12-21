@@ -37,6 +37,46 @@ eq(pick(P('01_abertura.mp3'), ['title', 'track']), { title: 'abertura', track: 1
 eq(pick(P('Rock/Banda/Álbum/Banda - 07 - Nome.mp3'), ['title', 'track', 'fileArtist', 'album', 'artistDir']),
   { title: 'Nome', track: 7, fileArtist: 'Banda', album: 'Álbum', artistDir: 'Banda' }, 'artista - nº - título');
 eq(pick(P('2001 Uma Odisseia.mp3'), ['title', 'track']), { title: '2001 Uma Odisseia', track: 0 }, 'número de 4 dígitos não é faixa');
+// Pasta "X - Y": o lado do artista sai das tags do arquivo, do nome do arquivo ou da pasta de cima.
+const PT = (p, tags = []) => {
+  const pi = L.fromPath(p, tags);
+  return { title: L.fileTitle(pi, tags), artist: tags[0] || pi.artistDir || pi.fileArtist, album: pi.album };
+};
+const jean = { title: 'Earth, Wind & California', artist: 'Yebba', album: 'Jean' };
+eq(PT('Música/Jean - Yebba/Yebba - Earth, Wind & California.mp3'), jean, 'pasta "Álbum - Artista", artista no nome do arquivo');
+eq(PT('Música/Jean - Yebba/Jean - Yebba/Yebba - Earth, Wind & California.mp3'), jean, 'pasta repetida (.zip extraído numa pasta de mesmo nome)');
+eq(PT('Jean - Yebba/Jean - Yebba/Yebba - Earth, Wind & California.mp3'), jean, 'pasta repetida na raiz');
+eq(PT('Minhas Coisas/Jean - Yebba/Yebba - Earth, Wind & California.mp3'), jean, 'o nome do arquivo vale mais que a pasta de cima');
+eq(PT('Música/Jean - Yebba/01 - Yebba - Earth, Wind & California.mp3'), jean, '"01 - Artista - Título": o artista sai do título');
+eq(PT('Música/Yebba/Yebba - Jean/01 Earth, Wind & California.mp3'), jean, 'pasta de cima com o nome do artista: "Artista/Artista - Álbum"');
+eq(PT('Música/Yebba/Jean - Yebba/03. Earth, Wind & California.mp3'), jean, 'pasta de cima com o nome do artista: "Artista/Álbum - Artista"');
+eq(PT('Música/Jean - Yebba/03 Earth, Wind & California.mp3', ['Yebba']), jean, 'artista das tags sem tag de álbum');
+eq(PT('Música/Jean - Yebba/03 Earth, Wind & California.mp3'), { title: 'Earth, Wind & California', artist: 'Jean', album: 'Yebba' }, 'sem pista nenhuma: "Artista - Álbum"');
+eq(PT('Música/Maré Alta/Maré Alta/01 Farol.mp3'), { title: 'Farol', artist: 'Maré Alta', album: 'Maré Alta' }, 'álbum com o nome do artista ("Artista/Artista") continua assim');
+eq(PT('Pink Floyd/Live - 1994/Pink Floyd - Comfortably Numb.mp3'), { title: 'Comfortably Numb', artist: 'Pink Floyd', album: 'Live - 1994' }, 'pasta "X - Y" sem o artista: o nome inteiro é o álbum');
+eq(PT('Música/Banda/Álbum/05 - Intro - Reprise.mp3'), { title: 'Intro - Reprise', artist: 'Banda', album: 'Álbum' }, '"01 - X - Y" com X diferente do artista: título inteiro');
+eq(PT('Música/Banda/Álbum/05 - Banda - Reprise.mp3'), { title: 'Reprise', artist: 'Banda', album: 'Álbum' }, '"01 - Artista - Título" em "Artista/Álbum"');
+// Música lida antes da 1.3.1 (regras antigas): L.load refaz o que veio do caminho, sem reler o arquivo.
+const velha = (p, tags = {}) => {
+  const o = L.fromPath(p, null, true);
+  const a = tags.artists ? L.splitNames(tags.artists) : [];
+  const title = tags.title || L.fileTitle(o, a) || 'Sem título';
+  return { path: p, title, artists: L.creditsOf(a.length ? a : o.artistDir || o.fileArtist, title), album: tags.album || o.album, albumArtist: '', genre: tags.genre || '', year: o.year, track: tags.track || o.track, disc: o.disc };
+};
+const RP = (t) => [L.repath(t), pick(t, ['title', 'artists', 'album'])];
+const yebba = { title: 'Earth, Wind & California', artists: ['Yebba'], album: 'Jean' };
+eq(RP(velha('Música/Jean - Yebba/Jean - Yebba/Yebba - Earth, Wind & California.mp3')), [true, yebba], 'carga: a música da captura (artista e álbum "Jean - Yebba") se arruma');
+eq(RP(velha('Música/Jean - Yebba/Yebba - Earth, Wind & California (feat. Ana).mp3')), [true, { title: 'Earth, Wind & California (feat. Ana)', artists: ['Yebba', 'Ana'], album: 'Jean' }], 'carga: participação no título continua');
+eq(RP(velha('Música/Jean - Yebba/03 Earth.mp3', { artists: 'Yebba' })), [true, { title: 'Earth', artists: ['Yebba'], album: 'Jean' }], 'carga: artista das tags e álbum da pasta');
+eq(RP(velha('Música/Jean - Yebba/03 Earth.mp3', { artists: 'Yebba', album: 'Jean (Deluxe)', title: 'Earth (Ao Vivo)' })), [false, { title: 'Earth (Ao Vivo)', artists: ['Yebba'], album: 'Jean (Deluxe)' }], 'carga: o que veio das tags fica');
+eq(RP(velha('Música/Yebba - Jean/Yebba - Earth.mp3')), [false, { title: 'Earth', artists: ['Yebba'], album: 'Jean' }], 'carga: "Artista - Álbum" já certa não muda');
+eq(RP(velha('Música/Banda/Álbum/03 Faixa.mp3', { artists: 'Banda' })), [false, { title: 'Faixa', artists: ['Banda'], album: 'Álbum' }], 'carga: caminho sem "X - Y" não muda');
+eq(RP(velha('Música/Jean - Yebba/01 - Yebba - Earth.mp3')), [true, { title: 'Earth', artists: ['Yebba'], album: 'Jean' }], 'carga: sem tags, numa pasta só, o nome do arquivo decide');
+eq(RP(velha('Música/Jean - Yebba/Yebba - Earth.mp3', { title: 'Earth' })), [false, { title: 'Earth', artists: ['Jean'], album: 'Yebba' }], 'carga: com outras tags, um artista igual ao das regras antigas pode ser tag: fica');
+eq(RP(velha('Música/Jean - Yebba/Jean - Yebba/Yebba - Earth.mp3', { genre: 'Pop' })), [true, { title: 'Earth', artists: ['Yebba'], album: 'Jean' }], 'carga: "Jean - Yebba" inteiro não é tag de artista, mesmo com outras tags');
+const t2 = velha('Música/Jean - Yebba/Jean - Yebba/Yebba - Earth.mp3');
+L.repath(t2);
+eq(L.repath(t2), false, 'carga: rodar de novo não muda nada');
 
 /* parseLRC */
 const lrc = L.parseLRC('[ar:X]\n[offset:+500]\n[00:01.00]um\n[00:03.50][00:10.00]dois\n[00:05,25]três');
@@ -198,6 +238,17 @@ eq(credit('Trio'), ['Banda Um', 'Banda Dois', 'Kali Uchis'], '" x " e "+" separa
 eq(L.artistName([...L.tracks.values()].find((t) => t.title === 'Parceria')), 'Banda Um, Banda Dois', 'exibição "A, B", como no Spotify');
 eq([...L.albums.values()].filter((a) => a.title === 'Encontro').map((a) => [a.artist, a.artists]), [['Banda Um, Banda Dois', ['Banda Um', 'Banda Dois']]], 'artista do álbum "A & B" vira os dois quando existem');
 eq(L.search('kali').artists.length, 1, 'busca acha o artista separado');
+// Participações de três nomes no título, com "(feat. Biffe & Hakuro)" em outra música: os três
+// separados, sem "Biffe & Hakuro" como artista nem repetido nos créditos.
+S({ artists: 'YUNG LIXO; Biffe; Hakuro', title: 'Filho Pródigo (feat. Biffe & Hakuro)', album: 'Fita Dois', path: 'M/YUNG LIXO/Fita Dois/01.mp3' });
+S({ artists: 'YUNG LIXO; Massaru; Biffe; Hakuro', title: 'Back Home (feat. Massaru, Biffe & Hakuro)', album: 'Fita Dois', path: 'M/YUNG LIXO/Fita Dois/02.mp3' });
+S({ artists: 'YUNG LIXO/D$ Luqi/Biffe/Hakuro', title: 'Prefiro Morrer (feat. D$ Luqi, Biffe & Hakuro)', album: 'Fita Dois', path: 'M/YUNG LIXO/Fita Dois/03.mp3' });
+L.rebuild();
+eq(credit('Back Home (feat. Massaru, Biffe & Hakuro)'), ['YUNG LIXO', 'Massaru', 'Biffe', 'Hakuro'], 'participação de três nomes, dois deles juntos no título de outra música');
+eq(credit('Prefiro Morrer (feat. D$ Luqi, Biffe & Hakuro)'), ['YUNG LIXO', 'D$ Luqi', 'Biffe', 'Hakuro'], 'idem, com "/" entre os artistas');
+eq(credit('Filho Pródigo (feat. Biffe & Hakuro)'), ['YUNG LIXO', 'Biffe', 'Hakuro'], 'participação de dois nomes no título');
+eq(names4().filter((n) => /biffe|hakuro/i.test(n)).sort(), ['Biffe', 'Hakuro'], 'nenhum artista "Biffe & Hakuro" nem "Massaru, Biffe & Hakuro"');
+eq([names4().includes('Jorge & Mateus'), credit('Juntos')], [true, ['Tyler, The Creator', 'Kali Uchis']], 'nomes inteiros continuam inteiros');
 
 /* coletânea marcada só pelo artista do álbum ("Various Artists", "VA"...), sem a tag de coletânea */
 L.tracks.clear();

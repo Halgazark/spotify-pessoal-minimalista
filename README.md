@@ -21,7 +21,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | --- | --- |
 | Biblioteca | Álbuns, artistas (cada artista de uma música separado, com "Aparece em" para participações), músicas, gêneros, décadas, curtidas, playlists |
 | Importação | Pasta inteira ou arquivos soltos, arrastar e soltar, leitura das tags (ID3, Vorbis, MP4, RIFF), capa embutida ou `cover.jpg`/`folder.jpg` da pasta, letras embutidas ou `.lrc` ao lado |
-| Sem tags? | Título, faixa, disco, álbum, ano e artista tirados do caminho (`Artista/Álbum (2003)/CD2/03 - Título.mp3`) |
+| Sem tags? | Título, faixa, disco, álbum, ano e artista tirados do caminho (`Artista/Álbum (2003)/CD2/03 - Título.mp3`), inclusive pastas "Artista - Álbum" e "Álbum - Artista" |
 | Reprodução | Fila "a seguir", aleatório, repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
 | Tocando agora | Tela cheia com capa grande, letra sincronizada (clique num verso para pular), fila e detalhes do arquivo |
 | Início | Saudação, atalhos para o que você ouviu, "Mix do dia" (muda a cada dia), novos na coleção, mais tocados, redescubra, seus artistas |
@@ -82,7 +82,8 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 - **Abrir pelo Windows:** clique com o botão direito numa música → **Abrir com → Trilha**. Na primeira vez, o navegador pede permissão. A música entra na biblioteca (copiada) e começa a tocar, na janela que já estiver aberta.
 - **Atalhos do ícone:** com o botão direito no ícone da barra de tarefas (ou tocando e segurando no Android), há atalhos para Retrospectiva, Buscar e Curtidas.
 - **Sem internet:** depois da primeira abertura, o app abre e toca sem internet.
-- **Atualizar:** quando os arquivos do endereço mudam, o app pega a versão nova na próxima vez que abrir com internet (no GitHub Pages, pode levar até uns 10 minutos). Não precisa reinstalar. Nome e ícone do app instalado (como na troca de Vitrola para Trilha) o navegador atualiza sozinho mais tarde; o Chrome pode pedir para confirmar a mudança.
+- **Atualizar:** quando os arquivos do endereço mudam, o app pega a versão nova na próxima vez que abrir com internet (no GitHub Pages, pode levar até uns 10 minutos). Não precisa reinstalar. A versão aparece em **Ajustes → Sobre**.
+- **Nome e ícone novos no Windows** (como na troca de Vitrola para Trilha): o navegador pede a sua confirmação. A janela da Trilha mostra **Atualização de aplicativo disponível** no canto de cima; clique, confira o nome e o ícone novos e aceite. Até lá, o menu Iniciar e a barra de tarefas mostram os antigos. Não desinstale para trocar o nome: a desinstalação pode apagar a biblioteca e o histórico.
 - **Desinstalar:** no Windows, clique com o botão direito na Trilha do menu Iniciar → **Desinstalar**; no Android, toque e segure o ícone → **Desinstalar**. O navegador pode perguntar se apaga também os dados (biblioteca e histórico).
 
 **Cuidados**
@@ -116,12 +117,29 @@ Como no Spotify, cada artista de uma música (principal ou participação) apare
 | Título `Música (feat. Artista B)` | Artista B também ganha a música (o título fica como está) |
 | `Jorge & Mateus`, `Earth, Wind & Fire` | um artista só |
 | `Ana, Bia` ou `Ana & Bia` | dois artistas **se** Ana e Bia também aparecem sozinhas em outras músicas; senão, um só |
+| Título `Música (feat. Ana, Bia & Caio)` | Ana, Bia e Caio também ganham a música, cada um uma vez, pela regra da linha de cima |
 | Campo `ARTISTS` (gravado pelo MusicBrainz Picard e outros) | os artistas listados nele, um por valor |
 | Artista do álbum `Various Artists`, `VA`, `Vários artistas` | coletânea: o álbum mostra "Vários artistas" e ninguém ganha página com esse nome |
 
 Quem só participa de uma música aparece na tela Artistas e tem o álbum em "Aparece em". Com mais de um artista, "Ir para o artista" (no menu da música) mostra a lista deles.
 
 Não precisa adicionar as músicas de novo: a biblioteca que já existia se arruma sozinha ao abrir. A exceção é o campo `ARTISTS`, que só é lido quando a música entra ou quando o arquivo muda (arquivos que não mudaram não são lidos de novo).
+
+### Arquivos sem tags
+
+Sem tags, título, artista, álbum, ano, disco e faixa saem do caminho do arquivo:
+
+| Caminho | Título | Artista | Álbum |
+| --- | --- | --- | --- |
+| `Artista/Álbum (2003)/CD2/03 - Título.mp3` | Título | Artista | Álbum (ano 2003, disco 2, faixa 3) |
+| `Artista - Álbum/01 Título.mp3` | Título | Artista | Álbum |
+| `Jean - Yebba/Yebba - Título.mp3` | Título | Yebba | Jean |
+| `Jean - Yebba/Jean - Yebba/01 - Yebba - Título.mp3` | Título | Yebba | Jean |
+| `Yebba/Jean - Yebba/03 Título.mp3` | Título | Yebba | Jean |
+
+Numa pasta "X - Y", o artista é o lado que aparece nas tags do arquivo, no nome do arquivo ("Yebba - Título") ou na pasta de cima. Sem nenhuma dessas pistas, vale "Artista - Álbum". Uma pasta repetida dentro dela mesma, como sai ao extrair um `.zip` numa pasta de mesmo nome, conta uma vez. Pastas de nome genérico ("Música", "Downloads", "Álbuns"...) não contam como artista nem como álbum.
+
+As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir, sem ler os arquivos de novo: mudam só o título, o artista e o álbum que tinham vindo do caminho. O que veio das tags continua como está.
 
 ### Atalhos de teclado
 
@@ -200,7 +218,7 @@ node tests/library.test.mjs
 node tests/retro.test.mjs
 ```
 
-O primeiro confere funções puras da biblioteca: leitura do caminho, LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas e uma biblioteca enorme sem tags (77 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos) e as corridas entre carregar, apagar e ouvir (59 verificações). Precisam só do Node 18+.
+O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags e a correção das músicas lidas antes da 1.3.1 (105 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos) e as corridas entre carregar, apagar e ouvir (59 verificações). Precisam só do Node 18+.
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -216,7 +234,7 @@ O primeiro comando gera 21 arquivos de áudio de teste; o segundo confere o leit
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
 ```
 
-Teste de ponta a ponta num Chromium de verdade (88 etapas): tocar, fila, curtidas, playlists, busca, letra, backup, importação dos arquivos de teste, recarregar no meio da música, pasta vinculada, Retrospectiva com um ano de escuta, celular, tema claro, tela média, teclado, as correções da revisão e os artistas separados (com o submenu "Ir para o artista" e a biblioteca antiga se arrumando ao abrir). Também testa o app instalável: o Chrome o considera instalável; ele abre sem internet (inclusive numa subpasta de um servidor que troca `/index.html` por `/`), pega a versão nova do servidor, recebe músicas pelo "Abrir com" e os atalhos do ícone, explica a instalação no iPhone, reconhece quando está aberto como app e não liga o service worker como arquivo local ou dentro de um iframe. Precisa do Playwright (`npm i -D playwright && npx playwright install chromium`). As capturas de tela vão para a segunda pasta.
+Teste de ponta a ponta num Chromium de verdade (89 etapas): tocar, fila, curtidas, playlists, busca, letra, backup, importação dos arquivos de teste, recarregar no meio da música, pasta vinculada, Retrospectiva com um ano de escuta, celular, tema claro, tela média, teclado, as correções da revisão e os artistas separados (com o submenu "Ir para o artista" e a biblioteca antiga se arrumando ao abrir, inclusive uma música numa pasta "Álbum - Artista" repetida). Também testa o app instalável: o Chrome o considera instalável; ele abre sem internet (inclusive numa subpasta de um servidor que troca `/index.html` por `/`), pega a versão nova do servidor, recebe músicas pelo "Abrir com" e os atalhos do ícone, explica a instalação no iPhone, reconhece quando está aberto como app e não liga o service worker como arquivo local ou dentro de um iframe. Precisa do Playwright (`npm i -D playwright && npx playwright install chromium`). As capturas de tela vão para a segunda pasta.
 
 ```bash
 node tests/estresse.mjs 400 1
@@ -240,8 +258,8 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.3.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
-- `trilha-1.3-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 190 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.3.1.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
+- `trilha-1.3.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 190 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.4`.
 

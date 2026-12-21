@@ -182,8 +182,11 @@
   }
 
   /* ---------- caminho do arquivo como reserva para tags ausentes ---------- */
-  // "Artista/Álbum (2003)/CD1/03 - Título.mp3" → { artistDir, album, year, disc, track, title }
-  function fromPath(path) {
+  // "Artista/Álbum (2003)/CD1/03 - Título.mp3" → { artistDir, album, year, disc, track, title }.
+  // artists: os artistas das tags do próprio arquivo, pista para o lado do artista numa pasta
+  // "X - Y". v1: as regras de antes da 1.3.1, para L.load saber quais músicas lidas antes mudam.
+  const DASH = /\s+[-–—]\s+/;
+  function fromPath(path, artists, v1) {
     const parts = String(path || '').split('/').filter(Boolean);
     const file = parts.pop() || '';
     const out = { title: '', fullTitle: '', track: 0, disc: 0, year: 0, album: '', artistDir: '', fileArtist: '' };
@@ -202,7 +205,8 @@
       base = m[2];
     }
     out.fullTitle = base.trim();
-    const seg = base.split(/\s+[-–—]\s+/);
+    const seg = base.split(DASH);
+    let lead = ''; // "01 - Fulano - Título": Fulano é o artista se bater com a pasta ou com as tags
     if (seg.length >= 3 && /^\d{1,3}$/.test(seg[1])) {
       out.fileArtist = seg[0];
       out.track = out.track || +seg[1];
@@ -210,8 +214,10 @@
     } else if (seg.length === 2 && !out.track) {
       out.fileArtist = seg[0];
       base = seg[1];
-    }
+    } else if (seg.length === 2 && !v1) lead = seg[0].trim();
     out.title = base.trim() || out.fullTitle;
+    const same = (a, b) => !!a && !!b && u.norm(a) === u.norm(b);
+    const tagged = (n) => !!artists && artists.some((a) => same(a, n));
     const parent = parts[parts.length - 1];
     if (parent && !GENERIC.test(parent)) {
       let al = parent.trim();
@@ -223,16 +229,45 @@
         al = m[2];
       }
       if (out.year < 1900 || out.year > 2100) out.year = 0;
-      const gp = parts[parts.length - 2];
-      const s = al.split(/\s+[-–—]\s+/);
-      if (s.length === 2 && (!gp || GENERIC.test(gp))) {
+      const s = al.split(DASH);
+      let g = parts.length - 2;
+      // "Álbum - Artista/Álbum - Artista/" (um .zip extraído numa pasta de mesmo nome) conta uma vez.
+      if (s.length === 2 && !v1) while (g >= 0 && same(parts[g], parent)) g--;
+      const gp = g >= 0 && !GENERIC.test(parts[g]) ? parts[g].trim() : '';
+      // Qual lado de "X - Y" é o artista: o que está nas tags do arquivo, o do nome do arquivo ou o
+      // da pasta de cima, nessa ordem ("Jean - Yebba/Yebba - Música.mp3" → Yebba, álbum Jean).
+      let side = -1;
+      if (s.length === 2 && !v1) {
+        for (const is of [tagged, (n) => same(n, out.fileArtist || lead), (n) => same(n, gp)]) {
+          const a = is(s[0]);
+          if (a !== is(s[1])) {
+            side = a ? 0 : 1;
+            break;
+          }
+        }
+      }
+      if (side >= 0) {
+        out.artistDir = s[side].trim();
+        al = s[1 - side];
+      } else if (s.length === 2 && !gp) {
+        // Sem pista: "Artista - Álbum". Com uma pasta de artista acima, o nome inteiro é o álbum.
         out.artistDir = s[0].trim();
         al = s[1];
-      } else if (gp && !GENERIC.test(gp)) out.artistDir = gp.trim();
+      } else if (gp) out.artistDir = gp;
       out.album = al.trim();
+    }
+    if (lead && (same(lead, out.artistDir) || tagged(lead))) {
+      out.fileArtist = lead;
+      out.title = seg[1].trim() || out.fullTitle;
     }
     return out;
   }
+  // Título pelo nome do arquivo, para quem não tem a tag: "Fulano - Título" perde o "Fulano - "
+  // quando Fulano é o artista (o primeiro das tags ou o da pasta) ou quando não há outro artista.
+  const fileTitle = (pi, artists) => {
+    const known = (artists && artists[0]) || pi.artistDir;
+    return (pi.fileArtist && known && u.norm(pi.fileArtist) !== u.norm(known) ? pi.fullTitle : pi.title) || '';
+  };
 
   // Pasta do álbum, sem a subpasta de disco ("Álbum/CD2" → "álbum").
   function dirKey(path) {
@@ -429,6 +464,16 @@
         aaSeen.add(t.albumArtist);
         for (const n of splitNames(t.albumArtist)) known.add(u.norm(n));
       }
+    }
+    // Nomes compostos de outros nomes conhecidos saem: "(feat. Biffe & Hakuro)" no título de uma
+    // música põe "Biffe & Hakuro" na lista dela, e com ele "Massaru, Biffe & Hakuro" viraria
+    // Massaru e "Biffe & Hakuro" (a divisão em menos partes), em vez de Massaru, Biffe e Hakuro.
+    // Uma passada basta: as partes de um composto também se dividem em nomes que ficam.
+    const compound = [];
+    for (const k of known) if (JOIN.test(k) && segment(k)) compound.push(k);
+    if (compound.length) {
+      for (const k of compound) known.delete(k);
+      parts.clear();
     }
     for (const t of L.tracks.values()) {
       const c = creditNames(t.artists || []);
@@ -725,12 +770,9 @@
       let t = old;
       if (!same) {
         const meta = await V.tags.parse(file);
-        const pi = fromPath(e.path);
         const tagArtists = splitNames(meta.artists);
-        const tagArtist = tagArtists[0] || '';
-        const known = tagArtist || pi.artistDir;
-        let title = meta.title;
-        if (!title) title = pi.fileArtist && known && u.norm(pi.fileArtist) !== u.norm(known) ? pi.fullTitle : pi.title;
+        const pi = fromPath(e.path, tagArtists);
+        const title = meta.title || fileTitle(pi, tagArtists);
         let cover = null;
         if (meta.picture) cover = await coverFromBytes(meta.picture.data, meta.picture.mime);
         if (!cover) cover = await dirCover(dirOf(e.path));
@@ -1216,20 +1258,50 @@
   }
 
   /* ---------- carga inicial ---------- */
+  // Regras de pasta e nome de arquivo (fromPath) da biblioteca gravada; abaixo desta, L.load refaz
+  // uma vez o que as regras novas mudam.
+  const PATH_RULES = 2;
+  const sameNames = (a, b) => a.length === b.length && a.every((n, i) => u.norm(n) === u.norm(b[i]));
+  // Música lida antes da 1.3.1, com as regras antigas de pasta: refaz o título, os artistas e o álbum
+  // que vieram do caminho, sem reler o arquivo ("Jean - Yebba/Jean - Yebba/Yebba - Música.mp3" dava
+  // artista e álbum "Jean - Yebba"; agora Yebba, álbum Jean). Um campo veio do caminho quando é igual
+  // ao que as regras antigas tiravam dele; os que vieram das tags ficam. Devolve true se mudou.
+  function repath(t) {
+    if (!t.path || !DASH.test(t.path)) return false;
+    const o = fromPath(t.path, null, true);
+    const own = !sameNames(t.artists, creditsOf(o.artistDir || o.fileArtist, t.title)); // vieram das tags
+    const ot = fileTitle(o, t.artists) || 'Sem título';
+    // Os artistas servem de pista para o lado do artista numa pasta "X - Y", como as tags numa
+    // importação, menos quando nada na música indica tags (tudo igual ao que o caminho dava): aí eles
+    // também vieram do caminho, e a pista seria a própria regra antiga.
+    const bare = !own && t.title === ot && t.album === o.album && !t.albumArtist && !t.genre && !t.trackTotal && !t.discTotal && (t.track || 0) === o.track && (t.disc || 0) === o.disc && (t.year || 0) === o.year;
+    const n = fromPath(t.path, bare ? [] : t.artists);
+    if (n.album === o.album && n.artistDir === o.artistDir && n.fileArtist === o.fileArtist && n.title === o.title) return false;
+    const before = JSON.stringify([t.title, t.album, t.artists]);
+    if (t.title === ot) t.title = fileTitle(n, own ? t.artists : []) || 'Sem título';
+    if (!own) t.artists = creditsOf(n.artistDir || n.fileArtist, t.title);
+    if (t.album === o.album) t.album = n.album;
+    return JSON.stringify([t.title, t.album, t.artists]) !== before;
+  }
   async function load() {
-    const [tracks, covers, playlists, roots, history] = await Promise.all([
+    const [tracks, covers, playlists, roots, history, rules] = await Promise.all([
       store.all('tracks').catch(() => []),
       store.all('covers').catch(() => []),
       store.all('playlists').catch(() => []),
       store.all('roots').catch(() => []),
       store.kv('history', []),
+      store.kv('pathRules', 0),
     ]);
+    const redone = rules < PATH_RULES ? [] : null;
     for (const t of tracks) {
       // Músicas guardadas antes da 1.3 podem ter "A; B" ou "A feat. B" como um nome só: separa ao
       // carregar (o objeto acabou de sair do banco; nada guardou texto dele ainda).
       t.artists = creditsOf(t.artists || [], t.title);
+      if (redone && repath(t)) redone.push(t);
       L.tracks.set(t.id, t);
     }
+    // A marca só é gravada depois das músicas: se a gravação falhar, a conta é refeita na próxima.
+    if (redone) (redone.length ? store.putMany('tracks', redone) : Promise.resolve()).then(() => store.setKv('pathRules', PATH_RULES), () => {});
     for (const c of covers) L.covers.set(c.id, c);
     for (const p of playlists) L.playlists.set(p.id, p);
     for (const r of roots) L.roots.set(r.id, r);
@@ -1250,7 +1322,7 @@
   }
 
   Object.assign(L, {
-    VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, parseLRC, coverFromBytes, coverURL, coverColor,
+    VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, fileTitle, repath, parseLRC, coverFromBytes, coverURL, coverColor,
     rebuild, changed, sorted, playable, available, getFile, lyricsOf, rootPermission, needsPermission,
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     saveTrack, removeTracks, removeDemo, clearAll, clearListening, toggleLike, countPlay,

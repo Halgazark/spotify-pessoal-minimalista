@@ -122,3 +122,8 @@ Antes de propor nomes, em 20 de dezembro de 2026, buscamos apps e serviços de m
 - **Toca:** só nomes parecidos, como a [Radio Toca Tudo](https://apps.apple.com/us/app/id1126494222) e o podcast [Toca Brasil](https://podnews.net/podcast/ivdsi).
 - **Canto:** existe um app pequeno de iPad com esse nome, o [Canto App Player](https://apps.apple.com/us/app/id1533097196).
 - **Onda**, a primeira sugestão, ficou no ar por algumas horas antes da troca.
+
+### Correções da versão 1.3.1
+
+- Nome e ícone do app instalado que não mudavam sozinhos no Windows ("Atualização de aplicativo disponível" na barra de título): o Chrome trata a troca de nome ou de ícone de um app da web instalado como mudança sensível e pede a confirmação da pessoa. Fontes: [Chrome for Developers, "Improvements to web app updates"](https://developer.chrome.com/blog/improvements-to-web-app-updates) e [web.dev, "How Chrome handles updates to the web app manifest"](https://web.dev/articles/manifest-updates).
+- Pastas "Álbum - Artista" e "Artista - Álbum": não há padrão único entre os organizadores de música, por isso a Trilha decide o lado do artista por pistas do próprio arquivo (tags, nome do arquivo, pasta de cima) e só usa a convenção "Artista - Álbum" quando não há pista nenhuma (`js/library.js`, `fromPath`).

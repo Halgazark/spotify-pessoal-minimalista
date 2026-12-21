@@ -136,11 +136,27 @@ A pessoa pediu que os artistas fossem separados "com o mesmo critério do Spotif
 4. ",", "&", " e ", " and ", " x " e "+" só separam quando **cada parte** existe inteira em outra música ou artista do álbum da biblioteca.
 
 - 1 a 3 rodam em `creditsOf(artistas, título)` na importação e em `L.load()` e ficam em `t.artists`. Por rodar na carga, bibliotecas gravadas antes da 1.3 ("A; B" num nome só) se arrumam ao abrir, sem importar de novo.
-- 4 depende da biblioteca inteira: `rebuild()` refaz o conjunto de nomes conhecidos e grava em `L.credits` só as músicas que mudam.
+- 4 depende da biblioteca inteira: `rebuild()` refaz o conjunto de nomes conhecidos e grava em `L.credits` só as músicas que mudam. Antes da conta, saem do conjunto os nomes compostos de outros nomes conhecidos: "(feat. Biffe & Hakuro)" no título de uma música põe "Biffe & Hakuro" na lista dela, e com ele "Massaru, Biffe & Hakuro" virava Massaru e "Biffe & Hakuro" (a divisão em menos partes) em vez dos três. Uma passada basta: as partes de um composto também se dividem em nomes que ficam.
 - **Use sempre `L.artistsOf(t)`** (nomes) ou `L.artistName(t)` (texto "A, B"). `L.primary(t)` é o primeiro nome; `L.splitArtists` ficou como sinônimo de `artistsOf`.
 - O campo de tag `ARTISTS` (um valor por artista, do MusicBrainz Picard e outros) substitui `ARTIST` em `tags.js`. Ele só vale para músicas lidas a partir da 1.3: arquivos já importados e não modificados não são relidos, e não houve troca de versão do track para forçar a releitura (numa pasta vinculada, isso releria a coleção inteira na abertura seguinte, sem ganho para quem não usa esse campo).
 - Na interface, cada nome é um link; "Ir para o artista" abre um submenu quando há mais de um. A página de quem só participa mostra o álbum em "Aparece em".
 - Mexeu nas regras? Acrescente casos em `tests/library.test.mjs` (blocos "regras 1 e 2", "participação no título", "regra 4" e "coletânea") e rode `node tests/perf.mjs`.
+
+### Arquivos sem tags: o caminho
+
+`L.fromPath(caminho, artistasDasTags)` tira do caminho o que falta nas tags, e `L.fileTitle(pi, artistasDasTags)` escolhe o título pelo nome do arquivo. As regras, todas em `library.js`:
+
+- Pasta de disco (`CD2`, `Disco 2`, `Vol. 2`) vira o número do disco e sai do caminho. Pastas de nome genérico (`GENERIC`: "Música", "Downloads", "Álbuns"...) não contam como artista nem como álbum.
+- Nome do arquivo: "1-04 Título" (disco e faixa), "03 - Título", "Artista - Título" e "Artista - 07 - Título". Em "01 - Fulano - Título", Fulano só sai do título se for o artista (o da pasta ou um das tags); senão o título fica inteiro ("05 - Intro - Reprise").
+- Ano no nome da pasta do álbum: "Álbum (2003)", "Álbum [2003]" e "2003 - Álbum".
+- Pasta "X - Y": o artista é o lado que está nas tags do arquivo, o do nome do arquivo ou o da pasta de cima, nessa ordem ("Jean - Yebba/Yebba - Música.mp3" → Yebba, álbum Jean). Sem pista, vale "Artista - Álbum" quando não há pasta de artista acima; com uma, ela é o artista e o nome inteiro é o álbum ("Pink Floyd/Live - 1994").
+- "X - Y/X - Y/" (um `.zip` extraído numa pasta de mesmo nome) conta uma vez. "Artista/Artista/", sem traço, continua artista e álbum: é o álbum com o nome do artista.
+
+**Biblioteca gravada com as regras antigas (correção da 1.3.1).** Arquivos que não mudaram não são relidos, então `L.load()` refaz uma vez, sem ler os arquivos, o que as regras novas mudam (`repath`). Para cada música, compara o que as regras de antes tiravam do caminho (`fromPath(caminho, null, true)`: o terceiro parâmetro, `v1`, desliga as regras novas) com o que as novas tiram. Muda só o campo igual ao que as regras de antes dariam, ou seja, que veio do caminho; os artistas só mudam se nenhum deles veio das tags. Os artistas da música servem de pista para o lado do artista numa pasta "X - Y", como as tags numa importação, menos quando nada na música indica tags (título, artistas e álbum iguais ao que o caminho dava, sem gênero, artista do álbum nem totais, e faixa, disco e ano iguais aos do caminho). Por isso, uma música com alguma tag mas sem a de artista pode ficar como estava: não dá para saber se o artista igual ao das regras de antes veio de uma tag. As músicas alteradas são gravadas e só depois a chave `kv` `pathRules` recebe `PATH_RULES` (hoje 2); com ela gravada, a conta não roda mais. Numa biblioteca de 20 mil músicas com muitos " - " nos nomes, a conta leva uns 75 ms, uma vez só.
+
+Limite conhecido: uma tag idêntica ao que as regras de antes tirariam do caminho (um álbum marcado "Jean - Yebba" dentro da pasta "Jean - Yebba") é tratada como vinda do caminho. Se o arquivo mudar e for relido, a tag volta a valer.
+
+Mexeu nessas regras de novo? A comparação precisa do resultado da versão anterior: troque o `v1` por um número de versão, suba `PATH_RULES` e acrescente casos ao bloco "fromPath" de `tests/library.test.mjs` (inclusive os de carga, com `L.repath`).
 
 ### IndexedDB (`vitrola`, versão 1)
 
@@ -166,6 +182,7 @@ Se o IndexedDB não abrir em 5 segundos (modo privado, frame sem armazenamento),
 | `play:<momento>:<id>` | Um registro do diário de escuta: `{ id, at, s, ti, ar, al }` (momento em ms com 13 dígitos, para a ordem das chaves ser a do tempo). Veja `js/retro.js` |
 | `retroSeeded` | `true` depois que o diário começou pelo histórico recente da 1.0 (acontece uma vez só) |
 | `demoDone` | `true` depois que os exemplos foram instalados uma vez (não voltam sozinhos) |
+| `pathRules` | Versão das regras de caminho (`PATH_RULES`, hoje 2) com que as músicas gravadas já foram conferidas. Abaixo dela, `L.load()` refaz uma vez o que tinha vindo do caminho (seção "Arquivos sem tags: o caminho") |
 | `tray` | Se os controles na barra de menus estão ligados (app de desktop) |
 
 **localStorage `vitrola:player`** (nome antigo, mantido): cópia do estado do player gravada ao esconder ou fechar a página (`pagehide`, `visibilitychange`). O IndexedDB pode não terminar de gravar nesse momento. Na volta, `P.restore()` usa a cópia mais nova pelo campo `at`.
@@ -288,7 +305,7 @@ Não adicione `addEventListener` por botão: um único ouvinte de clique em `doc
 node tests/library.test.mjs
 ```
 
-Precisa do Node 18 ou mais novo. Resultado atual: 77 de 77.
+Precisa do Node 18 ou mais novo. Resultado atual: 105 de 105.
 
 ```bash
 node tests/retro.test.mjs
@@ -310,7 +327,7 @@ Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Result
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
 ```
 
-Precisa do Playwright com Chromium. Resultado atual: 88 etapas, sem erros no console. O teste sobe um servidor próprio numa porta livre e cobre:
+Precisa do Playwright com Chromium. Resultado atual: 89 etapas, sem erros no console. O teste sobe um servidor próprio numa porta livre e cobre:
 - computador, tema escuro: tocar, fila, curtir, playlists, busca, letra, backup;
 - importação dos arquivos de teste;
 - recarregar a página e continuar de onde parou;
@@ -320,7 +337,7 @@ Precisa do Playwright com Chromium. Resultado atual: 88 etapas, sem erros no con
 - celular 390×844;
 - tema claro em 1440 px e 860 px;
 - correções da 1.2: foco e teclado nas listas e no menu, playlists, ReplayGain ilegível, listas que não tocam ou desatualizadas, remover a música que carrega, importação e pasta desvinculada no meio, e a lista da busca rolada até o fim;
-- artistas separados como no Spotify ("A; B", "A / B", participação no título, "&" de dupla inteiro), o submenu "Ir para o artista", a biblioteca de antes da 1.3 se arrumando ao abrir e o foco sem contorno no título ao trocar de tela pelo teclado;
+- artistas separados como no Spotify ("A; B", "A / B", participação no título, "&" de dupla inteiro), o submenu "Ir para o artista", a biblioteca de antes da 1.3 se arrumando ao abrir (e, desde a 1.3.1, a música lida numa pasta "Álbum - Artista" repetida) e o foco sem contorno no título ao trocar de tela pelo teclado;
 - app instalável: a lista `SHELL` contra as pastas, o Chrome considera o app instalável (manifesto e ícones), tudo guardado, abre sem internet (também numa subpasta de um servidor que troca `/index.html` por `/`), rede primeiro com espera de 4 s, convite de instalação, atalhos do ícone, "Abrir com", texto do iPhone, texto dentro do app instalado (a tela cheia comum não conta) e nenhum service worker por `file://` ou dentro de iframe.
 
 Sem a pasta de fixtures, ele pula a importação. Se ele não achar o Playwright, aponte a variável `PLAYWRIGHT` para o pacote.
@@ -331,17 +348,18 @@ Depois de mudar algo visual, olhe as capturas da segunda pasta.
 node tests/estresse.mjs 400 1
 ```
 
-Estresse com 400 ações por cenário e semente 1 (troque os números para variar). Resultado atual (1.3): sem problemas com as sementes 1, 2 e 3 e 400 ações.
+Estresse com 400 ações por cenário e semente 1 (troque os números para variar). Resultado atual (1.3.1): sem problemas com as sementes 1, 2 e 3 e 400 ações.
 
 ```bash
 node tests/perf.mjs
 ```
 
 Mede, com 20 mil músicas sintéticas (ou o número passado), quanto levam `L.rebuild`, as ordenações, a busca e as contas da Retrospectiva. Referência num contêiner Linux comum:
-- refazer os índices: 105 ms (82 ms antes da separação de artistas da 1.3);
-- ordenar por artista: 42 ms;
-- buscar "amor": 16 ms;
-- Retrospectiva do ano, com 10 mil audições: 37 ms.
+- refazer os índices: uns 90 ms (a 1.3, medida agora na mesma máquina, leva uns 85 ms: a diferença é a limpeza dos nomes compostos da 1.3.1);
+- ordenar por artista: 34 ms;
+- buscar "amor": 15 ms;
+- Retrospectiva do ano, com 10 mil audições: 31 ms;
+- a correção única de `L.load()` para bibliotecas gravadas antes da 1.3.1: uns 75 ms com 20 mil músicas cheias de " - " (`repath`, uma vez só).
 
 No navegador, com 20 mil músicas, o app abre em menos de 1 s e cada tela desenha em até 60 ms.
 
@@ -350,10 +368,10 @@ No navegador, com 20 mil músicas, o app abre em menos de 1 s e cada tela desenh
 Com os testes passando:
 
 ```bash
-python3 tools/empacotar.py 1.3
+python3 tools/empacotar.py 1.3.1
 ```
 
-Troque `1.3` pelo número da versão nova; sem número, sai `1.3`. Numa versão nova, troque o número também em "Sobre" (Ajustes, `js/views.js`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
+Troque `1.3.1` pelo número da versão nova; sem número, sai `1.3.1`. Numa versão nova, troque o número também em "Sobre" (Ajustes, `js/views.js`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
 - o `.zip`, com o projeto inteiro;
 - o `-para-ia.md`, com tudo num arquivo de texto, para IAs que não aceitam `.zip`.
 
@@ -428,4 +446,12 @@ Outras opções de diferencial que estavam na mesa e não foram escolhidas. Perg
 - **Visual:** saíram todos os discos de vinil. O motivo agora é a linha em onda do logo, que é ao mesmo tempo onda sonora e o caminho de uma trilha: ícones, capa que falta, cartões de gênero, Retrospectiva e o ícone `wave` (`docs/DESIGN.md`, "Motivo de onda").
 - **Artistas:** a tela Artistas mostrava "YUNG LIXO; Biffe; Hakuro" como um artista só. Agora cada um é separado com o critério do Spotify (seção "Artistas: o mesmo critério do Spotify", acima), inclusive o campo `ARTISTS` das tags e as coletâneas marcadas só por "Various Artists".
 - **Foco:** ao trocar de tela pelo teclado, o título ganhava um contorno de foco. O foco continua indo para o título (o leitor de tela anuncia a tela nova), sem o contorno.
+
+## Correções da versão 1.3.1
+
+A pessoa mandou capturas do app instalado no Windows com três problemas:
+
+- **Participação repetida:** "Back Home (feat. Massaru, Biffe & Hakuro)" aparecia como "YUNG LIXO, Massaru, Biffe, Hakuro, Biffe & Hakuro", e a tela Artistas ganhava um "Biffe & Hakuro". Causa e correção na regra 4 de "Artistas: o mesmo critério do Spotify". Não precisa de nada na biblioteca gravada: a regra 4 é refeita em cada `rebuild()`.
+- **Pasta "Álbum - Artista":** uma música sem tags em "Jean - Yebba/Jean - Yebba/Yebba - Earth, Wind & California.mp3" aparecia com artista e álbum "Jean - Yebba" e o título começando por "Yebba - ". Agora fica Yebba, álbum Jean, título "Earth, Wind & California", e as músicas já gravadas se arrumam ao abrir (seção "Arquivos sem tags: o caminho").
+- **Nome e ícone antigos no Windows:** o app instalado na 1.2 continuava "Vitrola", com o disco, no menu Iniciar, mas abria como Trilha. Não é defeito: o Chrome trata a troca de nome ou de ícone de um app instalado como mudança sensível, que precisa da confirmação da pessoa, e a janela mostra "Atualização de aplicativo disponível" até ela aceitar ([Chrome for Developers](https://developer.chrome.com/blog/improvements-to-web-app-updates), [web.dev](https://web.dev/articles/manifest-updates)). O README explica ("Nome e ícone novos no Windows"). Nunca sugira desinstalar para isso: a desinstalação pode apagar a biblioteca.
 

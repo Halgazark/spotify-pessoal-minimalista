@@ -44,7 +44,7 @@ Enquanto os scripts carregam e o boot roda, `#view` mostra o disco girando (`.bo
 
 1. `V.store.init()` abre o banco `vitrola` (versão 1). Se não abrir em 5 s, passa a usar `Map`s em memória e `V.store.persistent` fica `false`.
 2. Lê os ajustes (`settings`, `sorts`) do store `kv`.
-3. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`.
+3. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`. Na primeira abertura da 1.3.1, também refaz o que tinha vindo do caminho nas músicas lidas antes (seção 4.3).
 4. Se a biblioteca está vazia e `demoDone` não existe, `V.demo.install()` cria os 6 álbuns de exemplo.
 5. `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar.
 6. Pinta a barra do player e a lista de playlists da barra lateral.
@@ -87,7 +87,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 2. Três *workers* em paralelo tiram arquivos da fila. Para cada arquivo:
    1. Arquivo com 0 byte vira erro ("vazio ou ilegível").
    2. Calcula o id (veja "Música" no AGENTS.md). Se a música já existe com o mesmo `size` e `mtime`, **não relê** as tags (conta como `updated`).
-   3. `V.tags.parse(file)` lê as tags. `L.fromPath(path)` completa o que faltar a partir do caminho, como em `Artista/Álbum (2003)/CD2/03 - Título.flac`. Os artistas passam por `creditsOf(artistas, título)` (regras 1 a 3 da seção 4.1) e ficam já separados em `artists[]`.
+   3. `V.tags.parse(file)` lê as tags. `L.fromPath(path, artistas das tags)` completa o que faltar a partir do caminho, como em `Artista/Álbum (2003)/CD2/03 - Título.flac`, e `L.fileTitle` escolhe o título pelo nome do arquivo quando falta a tag (seção 4.3). Os artistas passam por `creditsOf(artistas, título)` (regras 1 a 3 da seção 4.1) e ficam já separados em `artists[]`.
    4. **Capa:** a imagem embutida tem prioridade. Sem ela, usa a imagem da pasta, procurada nesta ordem:
       - nome `cover`, `folder`, `front`, `album`, `capa`...;
       - qualquer nome com "cover", "front", "capa" ou "folder";
@@ -164,6 +164,7 @@ No Spotify, cada artista de uma faixa (principal ou participação) é listado �
 **Onde cada regra roda:**
 - 1 a 3 dependem só da música: `creditsOf` roda na importação e em `L.load()` (que também arruma as bibliotecas gravadas antes da 1.3, sem precisar importar de novo) e o resultado fica em `t.artists`.
 - 4 depende da biblioteca inteira: `rebuild()` refaz `known` (todos os nomes de `t.artists` e dos artistas do álbum), limpa os caches e grava em `L.credits` (id → nomes) só as músicas que mudam.
+- Antes de calcular os créditos, `known` perde os nomes compostos de outros nomes conhecidos. Sem isso, "(feat. Biffe & Hakuro)" no título de uma música punha "Biffe & Hakuro" em `known`, e "Massaru, Biffe & Hakuro", no título de outra, virava Massaru e "Biffe & Hakuro" (a divisão em menos partes), que aparecia repetido nos créditos e ganhava página na tela Artistas. Uma passada basta: as partes de um composto são mais curtas e também se dividem em nomes que ficam. Depois dela, o cache `parts` é limpo.
 - `L.artistsOf(t)` devolve `L.credits.get(id)` ou `t.artists`. É o que a interface, a busca de artistas, o player (Media Session) e a Retrospectiva usam. A exibição junta os nomes com ", ", e cada nome é um link para a página do artista. Quando há mais de um, "Ir para o artista" no menu abre um submenu com cada um.
 
 ### 4.2 Artista do álbum
@@ -172,11 +173,32 @@ No Spotify, cada artista de uma faixa (principal ou participação) é listado �
 - **"Various Artists", "VA", "Various", "Vários artistas", "Diversos"...** (`isVarious`) querem dizer coletânea: o álbum mostra "Vários artistas" e ninguém ganha página com esse nome. No agrupamento, essas variações contam como o mesmo valor, para "VA" numa faixa e "Various Artists" na outra não partirem o álbum.
 - **Sem a tag:** o artista principal mais comum. Vira "Vários artistas" se o disco estiver marcado como coletânea ou se, com 3 ou mais faixas, nenhum artista tiver metade delas.
 
-**Custo:** com 20 mil músicas, uns 105 ms no Node (82 ms antes da separação de artistas da 1.3, que custa uns 20 ms: o conjunto de nomes conhecidos e a regra 4, com cache por nome). Os cuidados que mantêm esse número (meça com `node tests/perf.mjs`):
+**Custo:** com 20 mil músicas, uns 90 ms no Node. A separação de artistas da 1.3 custa uns 20 ms (o conjunto de nomes conhecidos e a regra 4, com cache por nome); a limpeza dos nomes compostos da 1.3.1, uns 5 ms. Os cuidados que mantêm esse número (meça com `node tests/perf.mjs`):
 - o texto de busca de cada música fica guardado por objeto (`WeakMap`), porque os campos de texto de uma música nunca mudam no lugar;
 - `u.norm` guarda os textos curtos já convertidos (nomes de artista, álbum e gênero se repetem muito);
 - `quality()` usa um `Intl.NumberFormat` criado uma vez só. Criar um por música custava 65% do tempo.
 - a regra 4 dos artistas guarda o resultado por nome (`parts`) e o dos artistas do álbum por texto (`albumCache`), até o próximo `rebuild()`; a maioria dos nomes não tem ",", "&" nem " e " e sai na primeira comparação.
+
+### 4.3 Arquivos sem tags: o caminho (`fromPath`)
+
+`L.fromPath(path, artists)` devolve `{ title, fullTitle, track, disc, year, album, artistDir, fileArtist }`; `artists` são os artistas das tags do próprio arquivo, usados só como pista. Na importação, cada campo vale o da tag e, sem ela, o do caminho; o título sem tag sai de `L.fileTitle(pi, artists)`.
+
+1. **Disco:** uma pasta `CD2`, `Disco 2` ou `Vol. 2` vira o disco e sai do caminho; "1-04 Título" também dá disco e faixa.
+2. **Faixa e artista no nome do arquivo:** "03 - Título", "Artista - Título", "Artista - 07 - Título". Em "01 - Fulano - Título", Fulano só vira o artista do arquivo (e sai do título) se for o artista da pasta ou um das tags; senão o título fica inteiro.
+3. **Título:** `fileTitle` tira o "Artista - " da frente quando ele é o artista (o primeiro das tags ou o da pasta) ou quando não há outro artista. Se for outro nome, o título fica inteiro ("Música - Ao Vivo" não perde nada).
+4. **Pasta do álbum** (a última, se o nome não for genérico): o ano sai de "Álbum (2003)", "Álbum [2003]" ou "2003 - Álbum".
+5. **Pasta "X - Y"**: o lado do artista é o que está nas tags do arquivo, o do nome do arquivo ou o da pasta de cima, nessa ordem; o outro lado é o álbum. Sem pista, "X - Y" é "Artista - Álbum" quando não há pasta de artista acima; com uma, ela é o artista e o nome inteiro é o álbum. Antes disso, "X - Y/X - Y/" (um `.zip` extraído numa pasta de mesmo nome) conta uma vez. "Artista/Artista/" sem traço não muda: é o álbum com o nome do artista.
+6. **Pasta de cima** (a penúltima, se não for genérica): o artista, quando a pasta do álbum não decidiu.
+
+**Músicas lidas com as regras de antes (até a 1.3).** Arquivo que não mudou não é relido (seção 2.3), então a correção das regras não chegaria às músicas que já estavam na biblioteca. `L.load()` confere `kv.pathRules`: abaixo de `PATH_RULES` (2), passa cada música por `repath(t)` antes do `rebuild()`, sem ler arquivo nenhum:
+
+- calcula o resultado das regras de antes (`fromPath(path, null, true)`; o terceiro parâmetro desliga as regras novas) e o das novas;
+- os artistas vieram do caminho quando são iguais ao que as regras de antes dariam (`creditsOf(artistDir || fileArtist, título)`);
+- nas regras novas, os artistas da música servem de pista, como as tags numa importação, menos quando nada na música indica tags (`bare`: título, artistas e álbum iguais ao que o caminho dava, sem gênero, artista do álbum nem totais, e faixa, disco e ano iguais aos do caminho). Uma música com alguma tag mas sem a de artista pode ficar como estava, porque o artista igual ao das regras de antes pode ter vindo de uma tag;
+- muda o título se ele é igual ao que as regras de antes dariam; o álbum, idem; os artistas, só se vieram do caminho. O que veio das tags fica;
+- grava as músicas alteradas e, só depois, `pathRules = 2`. Se a gravação falhar, a conta roda de novo na próxima abertura; rodar duas vezes não muda mais nada.
+
+A conta não lê arquivos e não depende de permissão, então vale para os três modos (cópia, pasta vinculada e sessão). Uma tag idêntica ao que as regras de antes tirariam do caminho é tratada como vinda do caminho; se o arquivo mudar e for relido, a tag volta a valer. Custo: uns 75 ms com 20 mil músicas cheias de " - ", uma vez só.
 
 ## 5. Reprodução (`js/player.js`)
 
