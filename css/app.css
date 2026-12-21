@@ -887,6 +887,8 @@ button.r-ar:hover { background: var(--hover); }
   .np-panel { overflow: visible; }
   .lyrics { padding-bottom: 32px; }
   .toasts { bottom: calc(var(--bar-h) + 72px); }
+  /* Com um diálogo aberto, os avisos vão para o topo: embaixo, cobririam os botões dele. */
+  body:has(.scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 12px); }
   .task { bottom: calc(var(--bar-h) + 72px); right: 16px; }
   .queue { bottom: 0; top: 0; width: 100vw; }
   .best .nm { font-size: 24px; }

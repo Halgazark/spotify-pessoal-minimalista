@@ -400,11 +400,18 @@
     }
     return false;
   }
+  // Pede mais músicas ao par (regra nova, "Receber de novo", curtida de uma música que não está aqui).
+  // Uma conexão que já fez o plano não sabe do pedido: ela não o apaga ao terminar, e outra começa.
+  function wantMore(pair) {
+    pair.more = true;
+    const rt = live.get(pair.id);
+    if (rt && rt.session && rt.session.planned) rt.session.stale = true;
+  }
   function applyLike(pair, id, v, t, fx) {
     const tr = L.tracks.get(id);
     if (!real(tr)) {
       // Curtida de uma música que ainda não está aqui: com a regra "curtidas", vale buscar.
-      if (v && pair.rule === 'curtidas') pair.more = true;
+      if (v && pair.rule === 'curtidas') wantMore(pair);
       return false;
     }
     if (!(t > (tr.likedAt || tr.liked || 0))) return false;
@@ -635,6 +642,8 @@
       pubTimer: 0,
       lastPub: 0,
       failAt: 0,
+      ended: new Set(), // sids das conexões diretas que já terminaram aqui
+      offerAt: 0, // horário (do outro) da oferta mais nova aceita aqui
       seenN: new Set(),
       relays: 0,
       lastLib: '',
@@ -755,32 +764,48 @@
     if (rt && rt.paused) return false; // "Parar" nesta sessão do app: só volta com "Sincronizar agora"
     return pair.need || pair.more || (pair.rule !== 'nada' && !!pair.peerLib && pair.peerLib !== pair.syncedLib) || pendArt.size > 0;
   }
-  function hi(rt, re) {
+  // go: a pessoa tocou em "Sincronizar agora" aqui (o outro tenta na hora, mesmo logo depois de uma falha).
+  function hi(rt, re, go) {
     if (!rt.relays) return;
-    sendLive(rt, { t: 'hi', want: wants(rt.pair), lib: libHash(rt.pair), re: re ? 1 : 0, name: S.me.name }).catch(() => {});
+    sendLive(rt, { t: 'hi', want: wants(rt.pair), lib: libHash(rt.pair), re: re ? 1 : 0, ...(go ? { go: 1 } : {}), name: S.me.name }).catch(() => {});
   }
   async function onLive(rt, ev) {
     const pair = rt.pair;
     const m = await open(rt.aes, ev.content, 'live');
-    if (!m || m.from !== pair.peer.id || Math.abs(Date.now() - m.at) > 5 * 60 * 1000 || rt.seenN.has(m.n)) return;
+    if (!m || m.from !== pair.peer.id || !(Math.abs(Date.now() - m.at) <= 5 * 60 * 1000) || rt.seenN.has(m.n)) return;
     rt.seenN.add(m.n);
     if (rt.seenN.size > 500) rt.seenN.clear();
     if (m.to && m.to !== S.me.id) return;
     rt.online = Date.now();
     pair.seen = Date.now();
     tell();
+    // Horários do relógio do outro: um pedido mais novo que o "Parar" dele quer dizer que ele saiu da
+    // pausa; um "Parar" mais velho que um pedido dele chegou atrasado por outro relay.
+    const after = m.at > (rt.holdAt || 0);
     if (m.t === 'hi') {
       if (typeof m.lib === 'string') pair.peerLib = m.lib;
       if (typeof m.name === 'string' && m.name) pair.peer.name = m.name.slice(0, 60);
+      if (m.want && after) {
+        rt.wantAt = Math.max(rt.wantAt || 0, m.at);
+        if (rt.heldAt) (rt.heldAt = 0), tell(); // em pausa, o outro não pede nada
+      }
       if (!m.re) hi(rt, true);
       if (m.want && rt.paused && !pair.manual) return void sendLive(rt, { t: 'hold' }).catch(() => {});
-      maybeSession(rt, !!m.want);
+      maybeSession(rt, !!m.want, m.go === 1);
     } else if (m.t === 'offer' && typeof m.sdp === 'string') {
+      if (!after) return; // convite de antes do "Parar" dele
+      rt.wantAt = Math.max(rt.wantAt || 0, m.at);
       if (rt.paused && !pair.manual) return void sendLive(rt, { t: 'hold' }).catch(() => {});
+      rt.heldAt = 0;
       await answer(rt, m);
     } else if (m.t === 'hold') {
-      // O outro aparelho tocou em "Parar": não insiste até ele pedir de novo.
+      if (m.at < (rt.wantAt || 0)) return; // "Parar" de antes de um pedido dele: já saiu da pausa
+      // O outro aparelho tocou em "Parar": não insiste até ele pedir de novo. A conexão direta
+      // costuma fechar antes deste aviso chegar: aquele fim foi a pausa, não uma falha.
       rt.heldAt = Date.now();
+      rt.holdAt = Math.max(rt.holdAt || 0, m.at);
+      rt.failAt = 0;
+      if (rt.lastFail && Date.now() - rt.lastFail.at < 15000) rt.lastFail = null;
       if (rt.session) endSession(rt.session, false, 'pausado lá');
       tell();
     } else if (m.t === 'answer' && typeof m.sdp === 'string') {
@@ -841,7 +866,7 @@
       onEvent: async (ev) => {
         if (ev.kind !== LIVE || ev.pubkey !== ch.keys.pub || done) return;
         const m = await open(ch.aes, ev.content, 'parear');
-        if (!m || Math.abs(Date.now() - m.at) > 5 * 60 * 1000) return;
+        if (!m || !(Math.abs(Date.now() - m.at) <= 5 * 60 * 1000)) return;
         if (m.from === S.me.id) {
           // O link foi aberto neste mesmo navegador (outra aba, ou colado aqui): avisa quem abriu.
           if (m.t === 'join' && typeof m.nP === 'string') {
@@ -954,13 +979,15 @@
 
   /* ---------- conexão direta (WebRTC) ---------- */
   const cellular = () => typeof navigator !== 'undefined' && navigator.connection && navigator.connection.type === 'cellular';
-  function maybeSession(rt, peerWants) {
+  // peerWants: o outro quer sincronizar; asked: ele tocou em "Sincronizar agora" (tenta mesmo logo
+  // depois de uma falha, como se fosse aqui).
+  function maybeSession(rt, peerWants, asked) {
     const pair = rt.pair;
     if (rt.session || !rt.relays || Date.now() - rt.online > ONLINE) return;
     if (rt.paused && !pair.manual) return;
     if (!(peerWants || wants(pair) || pair.peerNeed)) return;
     if (!pair.manual && !peerWants && Date.now() - (rt.heldAt || 0) < HOLD) return;
-    if (Date.now() - rt.failAt < 60000 && !pair.manual) return;
+    if (Date.now() - rt.failAt < 60000 && !pair.manual && !asked) return;
     if (S.me.id < pair.peer.id) startSession(rt, true).catch((e) => console.warn('Trilha: conexão', e));
     else if (!peerWants) hi(rt, true); // quem abre a conexão é o outro (o de id menor): ele vê o pedido
   }
@@ -1026,13 +1053,28 @@
     await s.pc.setLocalDescription(await s.pc.createOffer());
     await gathered(s.pc, 3000);
     if (s.closed) return;
-    await sendLive(rt, { t: 'offer', to: rt.pair.peer.id, sid: s.sid, sdp: s.pc.localDescription.sdp });
+    const offer = { t: 'offer', to: rt.pair.peer.id, sid: s.sid, sdp: s.pc.localDescription.sdp };
+    // Os avisos pelo relay não ficam guardados: o que sai enquanto o outro está sem conexão com ele
+    // (reconectando, a tela do celular acabou de acender) se perde. Enquanto a resposta não chega, a
+    // oferta vai de novo a cada 4 s; o outro reconhece a mesma oferta (sid) e repete a resposta. A
+    // conexão desiste sozinha em 30 s.
+    while (!s.closed && s.pc.signalingState === 'have-local-offer') {
+      await sendLive(rt, offer).catch(() => {});
+      await u.sleep(4000);
+    }
   }
   async function answer(rt, m) {
-    if (rt.session) {
-      if (rt.session.sid === m.sid) return;
-      endSession(rt.session, false, 'trocada'); // convite novo do outro lado vale mais que uma tentativa velha
+    const cur = rt.session;
+    if (cur && cur.sid === m.sid) {
+      // A mesma oferta de novo: a resposta daqui se perdeu no caminho (ou ainda está saindo). Repete.
+      if (cur.reply) sendLive(rt, cur.reply).catch(() => {});
+      return;
     }
+    // Cópia atrasada de uma oferta velha (de uma conexão que já terminou aqui, ou que chegou por um
+    // relay lento depois de uma mais nova): responder abriria uma conexão que ninguém espera.
+    if (rt.ended.has(m.sid) || m.at < rt.offerAt) return;
+    rt.offerAt = m.at;
+    if (cur) endSession(cur, false, 'trocada'); // convite novo do outro lado vale mais que uma tentativa velha
     const s = newSession(rt, false, m.sid);
     s.pc.addEventListener('datachannel', (e) => {
       s.ch = e.channel;
@@ -1042,7 +1084,8 @@
     await s.pc.setLocalDescription(await s.pc.createAnswer());
     await gathered(s.pc, 3000);
     if (s.closed) return;
-    await sendLive(rt, { t: 'answer', to: rt.pair.peer.id, sid: s.sid, sdp: s.pc.localDescription.sdp });
+    s.reply = { t: 'answer', to: rt.pair.peer.id, sid: s.sid, sdp: s.pc.localDescription.sdp };
+    await sendLive(rt, s.reply);
   }
   function setupChannel(s) {
     const ch = s.ch;
@@ -1466,25 +1509,38 @@
     } catch {}
     const rt = s.rt;
     if (rt.session === s) rt.session = null;
+    rt.ended.add(s.sid);
+    if (rt.ended.size > 20) rt.ended.delete(rt.ended.values().next().value);
     const pair = s.pair;
     const complete = ok && s.myDone && !s.result.cellular && !s.result.full && !s.recv.perm && s.recv.miss === 0;
     pair.manual = false; // "Sincronizar agora" vale para uma tentativa
-    if (!(ok && s.myDone) && !['parado', 'trocada', 'fechado'].includes(why)) rt.lastFail = { at: Date.now(), why };
+    // "Parar" (aqui ou no outro aparelho), convite trocado e par desfeito não são falhas: não fazem
+    // esperar antes de tentar de novo.
+    const calm = ['parado', 'pausado lá', 'trocada', 'fechado'].includes(why);
+    if (!(ok && s.myDone) && !calm) rt.lastFail = { at: Date.now(), why };
     if (ok && s.myDone) {
+      rt.failAt = 0;
       pair.synced = Date.now();
       pair.need = false;
       pair.peerNeed = false;
       if (complete && s.hello) {
         pair.syncedLib = s.hello.lib;
-        pair.more = false;
+        if (!s.stale) pair.more = false;
       } else if (s.recv.perm || s.result.full || s.result.cellular) pair.more = true;
       pair.stats = { at: Date.now(), got: s.recv.n, sent: s.sent.n, bytes: s.recv.bytes, perm: s.recv.perm, full: s.result.full || 0, cellular: !!s.result.cellular };
-    } else rt.failAt = Date.now();
+    } else if (!calm) rt.failAt = Date.now();
     if (s.recv.n) L.changed();
     savePairs();
     schedule(pair, 3000); // o recado com a confirmação e a biblioteca nova
     tell();
-    if (S.ui.done) S.ui.done(pair, { ok: !!(ok && s.myDone), why, recv: { ...s.recv }, sent: { ...s.sent }, result: { ...s.result } });
+    if (s.stale && ok && s.myDone) setTimeout(() => live.get(pair.id) === rt && maybeSession(rt, false), 1000); // o pedido que chegou no meio
+    if (!S.ui.done) return;
+    const res = { ok: !!(ok && s.myDone), why, recv: { ...s.recv }, sent: { ...s.sent }, result: { ...s.result } };
+    if (why !== 'canal fechado' || res.ok) return S.ui.done(pair, res);
+    // Conexão fechada no meio: se foi o "Parar" do outro aparelho, o aviso dele (pelo relay) chega
+    // logo depois, e a tela diz que pausou lá em vez de "parou em…".
+    const at = Date.now();
+    setTimeout(() => live.has(pair.id) && S.ui.done(pair, (rt.heldAt || 0) >= at - 2000 ? { ...res, why: 'pausado lá' } : res), 2000);
   }
 
   // Tela ligada enquanto recebe (o Android pausa a página com a tela apagada).
@@ -1542,7 +1598,13 @@
             return;
           }
           if (wakeWanted) keepAwake(true);
-          for (const rt of live.values()) hi(rt);
+          for (const rt of live.values()) {
+            rt.pool.wake(); // relay que caiu com a tela apagada: reconecta já, sem a espera crescente
+            hi(rt);
+          }
+        });
+        addEventListener('online', () => {
+          for (const rt of live.values()) rt.pool.wake();
         });
         // De tempos em tempos, "estou aqui" (para o outro saber que dá para conectar direto).
         setInterval(() => {
@@ -1591,7 +1653,7 @@
     rt.failAt = 0;
     pair.manual = true;
     publishBox(rt).catch(() => {});
-    hi(rt);
+    hi(rt, false, true);
     maybeSession(rt, false);
     tell();
     return true;
@@ -1607,15 +1669,23 @@
     sendLive(rt, { t: 'hold' }).catch(() => {});
     tell();
   };
+  // A pessoa pediu agora algo que precisa da conexão direta ("Receber de novo", outra escolha em
+  // "Trazer músicas de lá"): tenta já, mesmo logo depois de uma falha, aqui e no outro aparelho (go).
+  function nudge(rt) {
+    rt.failAt = 0;
+    hi(rt, false, true);
+    maybeSession(rt, false);
+  }
   S.setRule = (id, rule) => {
     const pair = S.pairs.find((p) => p.id === id);
     if (!pair || !RULES.includes(rule)) return;
     pair.rule = rule;
-    if (rule !== 'nada') pair.more = true;
+    if (rule !== 'nada') wantMore(pair);
     savePairs();
     tell();
     const rt = live.get(id);
-    if (rt) maybeSession(rt, false);
+    if (rt && rule !== 'nada') nudge(rt);
+    else if (rt) maybeSession(rt, false);
   };
   // Esquece o par (e avisa o outro lado, se ele estiver por perto). As músicas recebidas ficam.
   async function unpair(id, silent) {
@@ -1654,10 +1724,10 @@
   S.forgetExcluded = () => {
     excl = new Set();
     saveExcl();
-    for (const p of S.pairs) p.more = true;
+    for (const p of S.pairs) wantMore(p);
     savePairs();
     tell();
-    for (const rt of live.values()) maybeSession(rt, false); // com o outro aberto, já busca
+    for (const rt of live.values()) nudge(rt); // com o outro aberto, já busca
   };
   // Só para os testes (tests/sync.test.mjs).
   S._t = {

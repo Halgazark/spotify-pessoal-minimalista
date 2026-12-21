@@ -144,7 +144,7 @@
    * (o mesmo id vindo de mais de um relay) chegam uma vez só. Reconecta sozinho, com espera crescente,
    * e refaz as assinaturas com since = o último evento visto (menos uma folga).
    *   const pool = V.nostr.pool(urls, { key, onEvent(ev, subId), onStatus(info) });
-   *   pool.sub('id', [filtros]); pool.unsub('id'); await pool.publish(ev); pool.close();
+   *   pool.sub('id', [filtros]); pool.unsub('id'); await pool.publish(ev); pool.wake(); pool.close();
    * key: as chaves usadas para responder ao AUTH (NIP-42), quando um relay pede. */
   function pool(urls, opts = {}) {
     const subs = new Map(); // id → { filters, last }
@@ -263,6 +263,16 @@
       unsub(id) {
         if (!subs.delete(id)) return;
         for (const r of relays) if (r.open) send(r, ['CLOSE', id]);
+      },
+      // Reconecta agora os relays fora do ar (a tela acendeu, a internet voltou), sem a espera crescente.
+      wake() {
+        if (closed) return;
+        for (const r of relays) {
+          if (r.ws) continue; // aberto ou conectando
+          clearTimeout(r.timer);
+          r.tries = 0;
+          connect(r);
+        }
       },
       // Resolve com { ok, oks, fails } quando um relay aceita, todos respondem ou o tempo acaba.
       publish(ev, timeout = 8000) {

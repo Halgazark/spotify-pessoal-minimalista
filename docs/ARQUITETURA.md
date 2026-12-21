@@ -591,19 +591,22 @@ computador (invite)                                       celular (join)
 
 ### 16.5 Avisos ao vivo e presença
 
-- `hi { want, lib, re, name }`: ao ligar o primeiro relay, ao voltar para a página e a cada 2 minutos com ela visível. Quem recebe um `hi` sem `re` responde com outro (`re: 1`), para os dois saberem que o outro está aberto (`rt.online`; "aberto agora" = sinal há menos de 3 minutos).
-- `hold`: o outro tocou em "Parar". Encerra a sessão e não insiste por 30 minutos, a não ser que o outro peça (`want`).
+- `hi { want, lib, re, go, name }`: ao ligar o primeiro relay, ao voltar para a página e a cada 2 minutos com ela visível. Quem recebe um `hi` sem `re` responde com outro (`re: 1`), para os dois saberem que o outro está aberto (`rt.online`; "aberto agora" = sinal há menos de 3 minutos). `go: 1`: a pessoa pediu lá algo que precisa da conexão direta ("Sincronizar agora", "Receber de novo" ou outra escolha em "Trazer músicas de lá": `nudge`); quem recebe tenta na hora, mesmo logo depois de uma falha (`maybeSession(rt, want, asked)`).
+- `hold`: o outro tocou em "Parar". Encerra a sessão, se ainda houver, e não insiste por 30 minutos, a não ser que o outro peça (`want`). Não é falha: apaga `failAt` e um `lastFail` recente, porque a conexão direta costuma fechar ("canal fechado") antes de o aviso chegar.
+- Ordem pelo `at` (relógio de quem mandou): um `hi` com `want` ou uma oferta mais novos que o último `hold` (`holdAt`) tiram a pausa (`heldAt = 0`); uma oferta mais velha é ignorada; um `hold` mais velho que o último pedido de lá (`wantAt`) chegou atrasado por outro relay e é ignorado.
 - `offer { to, sid, sdp }` e `answer { to, sid, sdp }`: SDP com todos os candidatos de rede, depois de até 3 s juntando (`gathered`); sem envio aos poucos (trickle).
+- **Avisos perdidos:** o relay só repassa um aviso ao vivo a quem está conectado naquela hora; nada fica guardado. Quem abre a conexão manda a oferta de novo a cada 4 s enquanto a resposta não chega (`signalingState === 'have-local-offer'`; a sessão desiste em 30 s). Quem responde guarda a resposta (`s.reply`) e a repete quando a mesma oferta (`sid`) chega de novo. Uma oferta com `sid` de uma conexão que já terminou aqui (`rt.ended`, as 20 últimas) ou com `at` mais velho que o da última aceita (`rt.offerAt`) é cópia atrasada: não abre nada, senão abriria uma conexão que ninguém espera e terminaria em falha.
+- **Reconexão:** cada relay reconecta sozinho, com espera crescente (2 s, 4 s, 8 s… até 1 minuto). Tela acesa (`visibilitychange`) e internet de volta (`online`) chamam `pool.wake()`: os relays fora do ar reconectam na hora, e a contagem das tentativas recomeça.
 - `bye`: ao fechar a página; com `unpair: 1`, o outro desfaz o par também.
 - Todo aviso leva `from`, `at` e um número aleatório `n`: fora de 5 minutos do relógio daqui, ou repetido, é ignorado.
 
 ### 16.6 A sessão (conexão direta)
 
-`maybeSession(rt, peerWants)` decide:
+`maybeSession(rt, peerWants, asked)` decide:
 
 1. Precisa de relays ligados, do outro aberto agora e de nenhuma sessão em andamento.
 2. Alguém quer (`wants`): `need`, `more`, músicas novas lá (`peerLib ≠ syncedLib`, com regra diferente de `'nada'`), uma imagem esperando a capa (`pendArt`), ou o outro pediu (`peerWants`, `peerNeed`). "Sincronizar agora" (`pair.manual`) vale como pedido e passa por cima das esperas.
-3. Esperas: "Parar" aqui (`rt.paused`, até recarregar ou "Sincronizar agora"); "Parar" lá (30 minutos); falha recente (60 s).
+3. Esperas: "Parar" aqui (`rt.paused`, até recarregar ou "Sincronizar agora"); "Parar" lá (30 minutos, até o outro pedir de novo); falha recente (60 s, a não ser que a pessoa tenha pedido, aqui ou lá: `nudge` zera `failAt` daqui e manda `go`, que vira `asked` lá; uma sessão completa também zera).
 4. O aparelho de id menor faz a oferta (`startSession`); o outro manda um `hi` com `want` e espera.
 
 Mensagens no canal (texto JSON; arquivos em binário):
@@ -623,7 +626,8 @@ Mensagens no canal (texto JSON; arquivos em binário):
 - **Tempo:** sem nada no canal por 60 s (30 s antes de abrir), a sessão acaba com "parou de responder" ou "sem conexão direta". `connectionState === 'failed'` também acaba.
 - **Plano** (`plan`): espera o estado e o manifesto. Sem regra: se não há nada a trazer, a regra vira `'tudo'` sem perguntar; senão, `S.ui.ask` (só uma pergunta por par). Depois: `wanted(regra)` (sem o que está aqui pelo id ou pela `tkey` e sem `sync:excl`; as curtidas lá e as das playlists vêm primeiro) → nada no 4G/5G → só o que cabe em 95% do espaço livre (`navigator.storage.estimate`) → `navigator.storage.persist()` e Wake Lock.
 - **Receber uma música** (`takeTrack`): `rec.id` no formato `t…`; ainda não existe aqui; tamanho igual a `bytes`; os campos de texto e número da música, um por um (`STR`, `NUM`), artistas refeitos com `L.creditsOf`; grava `media`, `lyrics` (se houver) e `tracks`. Os índices são refeitos no máximo a cada 2,5 s durante a recepção; as telas se redesenham com calma, como numa importação (`V.sync.receiving`).
-- **Fim** (`endSession(s, ok, why)`): completa (`ok`, `myDone`, sem 4G, sem falta de espaço, de permissão ou de arquivo) → `syncedLib = hello.lib` e `more = false`. Terminou mas faltou algo → `more = true`. Falhou → `failAt` (espera 60 s) e `lastFail` (a tela mostra). Sempre agenda um recado (a confirmação) e chama `S.ui.done`.
+- **Fim** (`endSession(s, ok, why)`): completa (`ok`, `myDone`, sem 4G, sem falta de espaço, de permissão ou de arquivo) → `syncedLib = hello.lib` e `more = false` (a não ser que um pedido tenha chegado no meio: `stale`). Terminou mas faltou algo → `more = true`. Terminou → `failAt = 0`. Falhou → `failAt` (espera 60 s) e `lastFail` (a tela mostra). O `sid` vai para `rt.ended`. "Parar" aqui ou lá (`parado`, `pausado lá`), convite trocado (`trocada`) e par desfeito (`fechado`) não são falhas. Sempre agenda um recado (a confirmação) e chama `S.ui.done`; com o canal fechado no meio (`canal fechado`), espera 2 s antes: se o `hold` do outro chegou, a tela recebe `pausado lá`.
+- **Pedido no meio** (`wantMore`): "Receber de novo", outra regra em "Trazer músicas de lá" e a curtida de uma música que não está aqui (com a regra "curtidas") ligam `more`. Se a sessão em andamento já fez o plano, ela fica `stale`: completa, não apaga `more`, e outra sessão começa 1 s depois com o pedido novo.
 
 ### 16.7 Junção (`mergeState`, `applyOp`)
 

@@ -4,16 +4,22 @@
 //
 // Uso:
 //   node tests/aparelhos.mjs <pasta_fixtures> [pasta_capturas]
+//   ORDEM=computador node tests/aparelhos.mjs <pasta_fixtures>   (ou ORDEM=celular)
 //
 //   pasta_fixtures  saída de `python3 tests/make_fixtures.py <pasta>` (as músicas do computador).
 //   pasta_capturas  onde salvar capturas de tela das etapas (e de cada etapa que falhar).
+//   ORDEM           qual dos dois abre a conexão direta (o de id menor). Sem ela, os ids são
+//                   sorteados, como no app; o resumo do fim diz qual abriu.
 //
 // Confere: o QR code e o link de pareamento (e os erros: código estragado, link aberto no próprio
 // computador); a pergunta de quais músicas trazer; a transferência com "Parar" e "Sincronizar
-// agora"; músicas, capas, letras, curtidas, playlists, contagens e Retrospectiva iguais nos dois;
-// mudanças nos dois sentidos pelo relay, inclusive com um dos aparelhos fechado e com o relay fora do
-// ar por uns segundos; remoção; apagar histórico; desconectar. E, do lado do relay: assinaturas
-// BIP-340 válidas, ids certos, a resposta ao AUTH (NIP-42) e só texto cifrado (nenhum nome de música).
+// agora" nos dois aparelhos (um deles é sempre o que não abre a conexão direta); músicas, capas,
+// letras, curtidas, playlists, contagens e Retrospectiva iguais nos dois; mudanças nos dois
+// sentidos pelo relay, inclusive com um dos aparelhos fechado e com o relay fora do ar por uns
+// segundos (e a reconexão na hora quando a tela acende); oferta e resposta perdidas no relay;
+// remoção; "Receber de novo" no meio de um envio; apagar histórico; desconectar. E, do lado do
+// relay: assinaturas BIP-340 válidas, ids certos, a resposta ao AUTH (NIP-42) e só texto cifrado
+// (nenhum nome de música).
 //
 // O relay e o site rodam num servidor só, numa porta livre. O Chromium sobe com WebRTC liberado para
 // endereços locais (no contêiner não há mDNS) e sem exigir clique para tocar.
@@ -21,6 +27,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -33,6 +40,11 @@ if (!FIX || !fs.existsSync(path.join(FIX, 'biblioteca'))) {
   process.exit(2);
 }
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const ORDEM = process.env.ORDEM || '';
+if (!['', 'computador', 'celular'].includes(ORDEM)) {
+  console.error('ORDEM deve ser "computador" ou "celular" (quem abre a conexão direta).');
+  process.exit(2);
+}
 
 /* ---------- Playwright ---------- */
 const require = createRequire(import.meta.url);
@@ -157,7 +169,10 @@ const server = http.createServer((req, res) => {
 });
 
 // Relay Nostr mínimo (NIP-01, NIP-42) sobre um WebSocket escrito aqui (RFC 6455, só o necessário).
-const relay = { conns: new Set(), stored: [], events: [], badId: 0, badSig: 0, auths: 0, down: false };
+// lose: { computador: n, celular: n } perde os próximos n avisos grandes (oferta ou resposta, os
+// únicos com SDP) daquele aparelho, como quando o outro está sem conexão com o relay.
+const relay = { conns: new Set(), stored: [], events: [], badId: 0, badSig: 0, auths: 0, down: false, lose: {}, lost: [] };
+const BIG = 700; // tamanho do conteúdo cifrado acima do qual um aviso tem SDP (oi, pausa e tchau ficam bem abaixo)
 const eventId = (ev) => crypto.createHash('sha256').update(JSON.stringify([0, ev.pubkey, ev.created_at, ev.kind, ev.tags, ev.content])).digest('hex');
 const dTag = (ev) => (ev.tags.find((t) => t[0] === 'd') || [])[1] || '';
 function frame(op, data) {
@@ -195,6 +210,7 @@ function onMessage(c, text) {
       relay.stored.push(ev);
     }
     send(c, ['OK', ev.id, true, '']);
+    if (ev.kind === 21088 && ev.content.length > BIG && relay.lose[c.who] > 0) return relay.lose[c.who]--, relay.lost.push(c.who);
     for (const o of relay.conns) for (const [sid, filters] of o.subs) if (filters.some((f) => matches(f, ev))) send(o, ['EVENT', sid, ev]);
   } else if (msg[0] === 'REQ') {
     const [, sid, ...filters] = msg;
@@ -212,7 +228,8 @@ server.on('upgrade', (req, socket) => {
   if (relay.down || !/^\/relay/.test(req.url)) return socket.end('HTTP/1.1 503 Service Unavailable\r\n\r\n');
   const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  const c = { socket, subs: new Map(), buf: Buffer.alloc(0), parts: [], challenge: crypto.randomBytes(8).toString('hex') };
+  const who = /Android/.test(req.headers['user-agent'] || '') ? 'celular' : 'computador';
+  const c = { socket, who, subs: new Map(), buf: Buffer.alloc(0), parts: [], challenge: crypto.randomBytes(8).toString('hex') };
   relay.conns.add(c);
   socket.on('close', () => relay.conns.delete(c));
   socket.on('error', () => {});
@@ -304,6 +321,12 @@ async function step(name, fn) {
   } catch (e) {
     failed.push(name);
     console.log('  ✗ ' + name + '\n      ' + String((e && e.message) || e).split('\n')[0]);
+    // O estado da sincronização nos dois, para entender a falha sem rodar de novo.
+    for (const [p, who] of [[pc, 'computador'], [cel, 'celular']]) {
+      if (!p || p.isClosed()) continue;
+      const st = await p.evaluate(() => JSON.stringify(V.sync.list().map((x) => ({ ...x, stats: undefined })))).catch(() => '?');
+      console.log(`      ${who}: ${st.slice(0, 600)}`);
+    }
     if (SHOTS) {
       for (const [p, who] of [[pc, 'computador'], [cel, 'celular']]) if (p && !p.isClosed()) await p.screenshot({ path: path.join(SHOTS, `falha-${slug(name)}-${who}.png`) }).catch(() => {});
     }
@@ -338,6 +361,18 @@ async function listen(p, id) {
   });
 }
 const copies = (p) => js(p, () => [...V.lib.tracks.values()].filter((t) => t.from).length);
+// Com ORDEM, troca o id deste aparelho antes de conectar: quem tem o id menor abre a conexão direta.
+async function forceOrder(p, who) {
+  if (!ORDEM) return;
+  const id = (ORDEM === who ? '0000' : 'ffff') + crypto.randomBytes(6).toString('hex');
+  await js(p, async (id) => {
+    await V.sync.start();
+    const me = { ...V.sync.me, id };
+    await V.store.setKv('sync:me', me);
+    V.sync._t.setMe(me);
+  }, id);
+}
+let opener = ''; // quem abriu a conexão direta (o de id menor)
 const pairId = (p) => js(p, () => V.sync.pairs[0] && V.sync.pairs[0].id);
 // O que os dois aparelhos devem ter igual.
 const snap = (p) =>
@@ -376,6 +411,7 @@ await step('dentro de uma moldura (como no artefato do Claude), a seção explic
 
 await step('computador: importa a pasta de teste (21 músicas copiadas)', async () => {
   pc = await openPage(pcCtx, 'computador');
+  await forceOrder(pc, 'computador');
   await pc.setInputFiles('#in-folder', path.join(FIX, 'biblioteca'));
   await until(pc, () => !V.lib.importing && [...V.lib.tracks.values()].filter((t) => t.src === 'blob').length === 21 && ![...V.lib.tracks.values()].some((t) => t.src === 'demo'), null, 90000);
   Object.assign(
@@ -439,6 +475,7 @@ await step('o link aberto no próprio computador (outra aba) explica que é para
 
 await step('celular: código estragado no link dá um aviso claro', async () => {
   cel = await openPage(celCtx, 'celular', URL_APP + '#parear=abc');
+  await forceOrder(cel, 'celular');
   await cel.waitForSelector('.dlg h2:has-text("Conectar aparelhos?")', { timeout: 10000 });
   await cel.click('.dlg .btn.primary');
   await cel.waitForSelector('.dlg h2:has-text("Não deu para conectar")', { timeout: 10000 });
@@ -463,6 +500,8 @@ await step('os dois se conectam: avisos, o QR fecha e cada um vê o outro em Aju
   ok((await cel.textContent('#sync-set .dev b')) === 'Computador Linux', 'nome no celular');
   await until(pc, () => document.querySelector('#sync-set .dev b') && document.querySelector('#sync-set .dev b').textContent === 'Celular Android', null, 5000);
   ok((await pairId(pc)) === (await pairId(cel)), 'os dois guardaram pares diferentes');
+  opener = (await js(pc, () => V.sync.me.id)) < (await js(cel, () => V.sync.me.id)) ? 'computador' : 'celular';
+  ok(!ORDEM || opener === ORDEM, `ORDEM=${ORDEM}, mas quem abre a conexão é o ${opener}`);
 });
 
 await step('celular: pergunta quais músicas trazer, com quantas são e o tamanho', async () => {
@@ -496,22 +535,50 @@ await step('“Parar” no celular interrompe o envio, e ele não recomeça sozi
   const n = await copies(cel);
   ok(n >= 3 && n < 21, 'recebidas: ' + n);
   await until(pc, () => !V.sync.list()[0].session && document.querySelector('#task').hidden, null, 10000);
+  // O computador fica sabendo que foi uma pausa lá, não uma falha.
+  await toastHas(pc, 'O envio foi pausado no Celular Android', 10000);
   await sleep(4000);
   const after = await js(cel, () => ({ n: [...V.lib.tracks.values()].filter((t) => t.from).length, s: !!V.sync.list()[0].session, st: document.querySelector('#sync-set [data-dev-st]').textContent, task: document.querySelector('#task').hidden }));
   ok(after.n === n && !after.s && after.task, 'recomeçou sozinho: ' + JSON.stringify(after));
   ok(/Pausado aqui/.test(after.st), after.st);
+  const st = await pc.textContent('#sync-set [data-dev-st]');
+  ok(/Pausado no Celular Android/.test(st), 'computador: ' + st);
   await shot(cel, 'celular-pausado');
 });
 
-await step('“Sincronizar agora” continua de onde parou e termina (21 músicas)', async () => {
+await step('“Sincronizar agora” no celular continua de onde parou, na hora', async () => {
   const before = await copies(cel);
   await cel.click('#sync-set [data-act="sync-now"]');
-  await toastHas(cel, `/${21 - before} músicas recebidas do Computador Linux/`, 60000);
+  await until(cel, (b) => [...V.lib.tracks.values()].filter((t) => t.from).length >= b + 3, before, 20000);
+  ok(!(await js(pc, () => V.sync.list()[0].held)), 'o computador continuou achando que o celular estava pausado');
+});
+
+await step('“Parar” no computador pausa o envio; o celular avisa que pausou lá e não insiste', async () => {
+  await pc.click('#task [data-act="sync-stop"]');
+  await toastHas(pc, 'Envio parado');
+  await toastHas(cel, 'O envio foi pausado no Computador Linux', 10000);
+  await until(cel, () => !V.sync.list()[0].session && document.querySelector('#task').hidden, null, 10000);
+  const n = await copies(cel);
+  ok(n < 21, 'o envio terminou antes de parar');
+  await sleep(4000);
+  const after = await js(cel, () => ({ n: [...V.lib.tracks.values()].filter((t) => t.from).length, s: !!V.sync.list()[0].session, st: document.querySelector('#sync-set [data-dev-st]').textContent }));
+  ok(after.n === n && !after.s && !(await js(pc, () => !!V.sync.list()[0].session)), 'recomeçou sozinho: ' + JSON.stringify(after));
+  ok(/Pausado no Computador Linux/.test(after.st), 'celular: ' + after.st);
+  const st = await pc.textContent('#sync-set [data-dev-st]');
+  ok(/Pausado aqui/.test(st), 'computador: ' + st);
+  await shot(pc, 'computador-pausado');
+});
+
+await step('“Sincronizar agora” no computador continua e termina (21 músicas)', async () => {
+  const before = await copies(cel);
+  await pc.click('#sync-set [data-act="sync-now"]');
+  await toastHas(cel, `/${21 - before} músicas recebidas do Computador Linux/`, 30000);
   await toastHas(pc, 'músicas enviadas para o Celular Android', 10000);
   ok((await copies(cel)) === 21, 'faltaram músicas');
   await until(cel, () => document.querySelector('#task').hidden && !V.sync.list()[0].session, null, 10000);
   await js(pc, () => (V.lib.getFile = window.__getFile));
-  // A linha do aparelho em Ajustes acompanha o fim: sem "Recebendo", sem barra, com as 21.
+  // As linhas dos aparelhos em Ajustes acompanham o fim: sem "Recebendo", sem barra, sem "Pausado",
+  // com as 21.
   const row = () =>
     js(cel, () => ({
       st: document.querySelector('#sync-set [data-dev-st]').textContent,
@@ -523,11 +590,16 @@ await step('“Sincronizar agora” continua de onde parou e termina (21 música
     }));
   const t0 = Date.now();
   let r = await row();
-  while (Date.now() - t0 < 5000 && (/Recebendo/.test(r.st) || r.bar || !/^21 músicas vieram de lá$/.test(r.n))) {
+  while (Date.now() - t0 < 5000 && (/Recebendo|Pausado/.test(r.st) || r.bar || !/^21 músicas vieram de lá$/.test(r.n))) {
     await sleep(200);
     r = await row();
   }
-  ok(!/Recebendo/.test(r.st) && /sincronizado/.test(r.st) && !r.bar && /^21 músicas vieram de lá$/.test(r.n), 'a linha do aparelho ficou parada: ' + JSON.stringify(r));
+  ok(!/Recebendo|Pausado/.test(r.st) && /sincronizado/.test(r.st) && !r.bar && /^21 músicas vieram de lá$/.test(r.n), 'a linha do aparelho ficou parada: ' + JSON.stringify(r));
+  // No computador, a conexão fecha um instante depois (o "bye"): espera a linha assentar.
+  const pcRow = () => document.querySelector('#sync-set [data-dev-st]').textContent;
+  await until(pc, () => !V.sync.list()[0].session && /sincronizado/.test(document.querySelector('#sync-set [data-dev-st]').textContent), null, 10000).catch(() => {});
+  const st = await js(pc, pcRow);
+  ok(/sincronizado/.test(st) && !/Pausado|Sincronizando|Enviando/.test(st), 'computador: ' + st);
 });
 
 await step('celular: as mesmas músicas, capas, letras, curtidas, playlist, contagens e Retrospectiva', async () => {
@@ -588,9 +660,40 @@ await step('relay fora do ar por uns segundos: os dois reconectam e a mudança c
   await js(cel, (id) => V.lib.toggleLike(id), ids.segunda);
   await sleep(3000);
   relay.down = false;
+  await sleep(300); // tentativa que estava no meio do caminho termina (recusada)
+  // O celular "acende a tela": reconecta na hora, sem a espera crescente entre tentativas. O
+  // computador fica com a espera normal.
+  const t0 = Date.now();
+  await js(cel, () => document.dispatchEvent(new Event('visibilitychange')));
+  await until(cel, () => V.sync.list()[0].relays > 0, null, 5000);
+  ok(Date.now() - t0 < 2000, `o celular levou ${Date.now() - t0} ms para reconectar`);
   await until(pc, (id) => !!V.lib.tracks.get(id).liked, ids.segunda, 60000);
-  await until(cel, () => V.sync.list()[0].relays > 0, null, 30000);
   outage = false;
+});
+
+await step('oferta e resposta perdidas no relay: a conexão direta abre assim mesmo', async () => {
+  // Os avisos pelo relay não ficam guardados: o relay perde a primeira oferta e a primeira resposta.
+  // A oferta vai de novo a cada 4 s, e a mesma oferta faz o outro repetir a resposta.
+  await until(cel, () => !V.sync.list()[0].session, null, 30000);
+  await until(pc, () => !V.sync.list()[0].session, null, 30000);
+  const other = opener === 'computador' ? 'celular' : 'computador';
+  relay.lose = { [opener]: 1, [other]: 1 };
+  relay.lost = [];
+  const big = () => relay.events.filter((e) => e.kind === 21088 && e.content.length > BIG).length;
+  const n0 = big();
+  const t0 = Date.now();
+  await js(cel, () => V.sync.syncNow(V.sync.pairs[0].id));
+  await until(cel, (t0) => V.sync.list()[0].synced > t0 && !V.sync.list()[0].session, t0, 30000);
+  const secs = (Date.now() - t0) / 1000;
+  ok(relay.lost.length === 2 && relay.lost.includes(opener) && relay.lost.includes(other), 'o relay não perdeu a oferta e a resposta: ' + relay.lost.join(', '));
+  ok(big() - n0 >= 4, `só ${big() - n0} avisos com SDP (oferta e resposta perdidas, e as duas de novo)`);
+  ok(secs < 20, `a conexão levou ${secs.toFixed(1)} s`);
+  await until(pc, (t0) => V.sync.list()[0].synced > t0, t0, 5000);
+  for (const [p, who] of [[pc, 'computador'], [cel, 'celular']]) {
+    const f = await js(p, () => V.sync.list()[0].fail);
+    ok(!f, `${who}: falha ${JSON.stringify(f)}`);
+  }
+  relay.lose = {};
 });
 
 await step('música apagada no computador sai do celular', async () => {
@@ -598,16 +701,39 @@ await step('música apagada no computador sai do celular', async () => {
   await until(cel, (id) => !V.lib.tracks.has(id), ids.take, 40000);
 });
 
-await step('cópia apagada no celular continua no computador e não volta; “Receber de novo” traz', async () => {
+await step('cópia apagada no celular continua no computador e não volta; “Receber de novo” traz, mesmo no meio de um envio', async () => {
   await js(cel, (id) => V.lib.removeTracks([id]), ids.abertura);
   await js(cel, () => V.ui.go('ajustes'));
   await until(cel, () => /1 música apagada aqui/.test(document.querySelector('#sync-set').textContent), null, 5000);
+  const t1 = Date.now();
   await js(cel, () => V.sync.syncNow(V.sync.pairs[0].id)); // uma comparação completa não traz de volta
-  await until(cel, () => V.sync.list()[0].synced > Date.now() - 5000 && !V.sync.list()[0].session, null, 30000);
+  await until(cel, (t1) => V.sync.list()[0].synced > t1 && !V.sync.list()[0].session, t1, 30000);
   ok(!(await js(cel, (id) => V.lib.tracks.has(id), ids.abertura)), 'a cópia apagada voltou');
   ok(await js(pc, (id) => V.lib.tracks.has(id), ids.abertura), 'sumiu do computador');
-  await cel.click('#sync-set [data-act="sync-forget"]');
-  await until(cel, (id) => V.lib.tracks.has(id), ids.abertura, 30000);
+  // Uma música nova no computador vem devagar e, no meio do envio, "Receber de novo". O plano daquela
+  // conexão já estava feito: a cópia apagada tem de vir na seguinte.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trilha-nova-'));
+  const nova = path.join(dir, 'Faixa Nova.mp3');
+  fs.copyFileSync(path.join(FIX, 'biblioteca', 'Maré Alta', 'Faróis (2021)', '02 Canção do Mar.mp3'), nova);
+  try {
+    await js(pc, () => {
+      const get = V.lib.getFile;
+      window.__getFile = get;
+      V.lib.getFile = async (t, ask) => (await new Promise((r) => setTimeout(r, 2500)), get(t, ask));
+    });
+    const known = await js(pc, () => [...V.lib.tracks.keys()]);
+    await pc.setInputFiles('#in-files', nova);
+    await until(pc, (n) => !V.lib.importing && V.lib.tracks.size === n + 1, known.length, 30000);
+    const novaId = await js(pc, (known) => [...V.lib.tracks.keys()].find((id) => !known.includes(id)), known);
+    await js(cel, () => V.sync.syncNow(V.sync.pairs[0].id));
+    await until(cel, () => V.sync.list()[0].session && V.sync.list()[0].session.recv.total === 1, null, 20000);
+    await cel.click('#sync-set [data-act="sync-forget"]');
+    await until(cel, (id) => V.lib.tracks.has(id), ids.abertura, 40000);
+    ok(await js(cel, (id) => V.lib.tracks.has(id), novaId), 'a música nova não veio');
+  } finally {
+    await js(pc, () => window.__getFile && (V.lib.getFile = window.__getFile)).catch(() => {});
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 await step('apagar o histórico no computador apaga no celular também', async () => {
@@ -640,7 +766,7 @@ await step('sem erros no console dos aparelhos', async () => {
   ok(!errors.length, errors.slice(0, 5).join('\n'));
 });
 
-console.log(`\n${failed.length ? '✗' : '✓'} ${passed}/${passed + failed.length} etapas · relay: ${relay.events.length} eventos (${relay.events.filter((e) => e.kind === 30078).length} recados), ${relay.auths} AUTH`);
+console.log(`\n${failed.length ? '✗' : '✓'} ${passed}/${passed + failed.length} etapas · relay: ${relay.events.length} eventos (${relay.events.filter((e) => e.kind === 30078).length} recados), ${relay.auths} AUTH · quem abriu a conexão direta: ${opener || '?'}${ORDEM ? ' (ORDEM)' : ' (sorteado)'}`);
 await browser.close();
 server.close();
 process.exit(failed.length ? 1 : 0);
