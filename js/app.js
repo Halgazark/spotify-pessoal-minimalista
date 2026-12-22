@@ -358,6 +358,9 @@
 
   /* ---------- início ---------- */
   async function boot() {
+    // Uma Trilha ativa por aparelho (copias.js): com outra cópia aberta e ocupada, espera aqui, antes de
+    // ler a biblioteca, até a pessoa escolher "Usar aqui" ou a outra parar.
+    if (V.copia) await V.copia.claim();
     await V.store.init();
     const settings = await V.store.kv('settings', {});
     UI.settings.dynColor = settings.dynColor !== false;

@@ -116,7 +116,7 @@ Para quem prefere um app de verdade no Android, num arquivo `.apk`, a Trilha tem
 1. Passe o `trilha.apk` para o celular: pelo WhatsApp (mandando para você mesmo), pelo Google Drive, por e-mail ou por cabo USB.
 2. Toque no arquivo. Na primeira vez, o Android pede para deixar aquele app (Arquivos, Drive, WhatsApp...) instalar apps. Toque em **Configurações**, ative **Permitir desta fonte** e volte.
 3. Toque em **Instalar**. Se o Play Protect disser que não conhece o app, escolha instalar mesmo assim (o texto muda de um celular para outro).
-4. Abra a **Trilha** pelo ícone novo. Se o app do Chrome também estiver instalado, os dois ícones abrem a mesma Trilha, com as mesmas músicas.
+4. Abra a **Trilha** pelo ícone novo. Se o app do Chrome também estiver instalado, os dois ícones abrem a mesma Trilha, com as mesmas músicas. Só uma delas funciona por vez: veja [Uma Trilha por vez em cada aparelho](#uma-trilha-por-vez-em-cada-aparelho).
 
 **Sem barra de endereço:** o site confirma que o app é dele pelo arquivo `https://halgazark.github.io/.well-known/assetlinks.json`, do repositório [Halgazark.github.io](https://github.com/Halgazark/Halgazark.github.io). Com isso, o Chrome abre o app em tela cheia. Se algum dia aparecer uma barra com o endereço em cima, a confirmação falhou. Os motivos possíveis:
 
@@ -212,10 +212,28 @@ Conectar (o QR code) e passar as músicas usam caminhos diferentes. Curtidas, pl
 
 - **"O Wi-Fi não deixou os dois aparelhos se acharem"**: o caso mais comum, mesmo com os dois no mesmo Wi-Fi. Toque em **Permitir a câmera** no celular e depois em **Permitir** no aviso do Chrome; a Trilha tenta de novo sozinha. O que acontece: para proteger a sua privacidade, o Chrome esconde o endereço do aparelho no Wi-Fi (algo como 192.168.0.12) atrás de um nome que só funciona se o roteador repassar um tipo de mensagem entre os aparelhos (multicast), e muitos roteadores não repassam. Com a permissão da câmera, o Chrome passa a usar o endereço de verdade (ele faz isso com qualquer site que tenha a câmera ou o microfone), e o outro aparelho acha o celular. A câmera só liga para ler códigos, e nada é gravado. Se você tocou em **Ler código** para conectar e permitiu a câmera, isso já está feito. Negou a câmera antes? Libere no Chrome, em **⋮ → Configurações → Configurações do site → Câmera**, e toque em **Sincronizar agora**.
 - **"Os dois parecem estar em redes diferentes"**: um está no 4G ou 5G, ou em outro Wi-Fi. Ponha os dois no mesmo Wi-Fi e toque em **Sincronizar agora**.
-- **"O Wi-Fi não deixa os aparelhos conversarem entre si"**: redes de visitantes, de hotel e de algumas empresas, e roteadores com o "isolamento de clientes" (às vezes chamado de "AP isolation") ligado, separam os aparelhos de propósito. Use a rede principal, com os dois no mesmo roteador, ou desligue o isolamento nas configurações do roteador.
-- **Copiar detalhes** copia um resumo do que aconteceu (os tipos de endereço de cada lado, o estado da conexão, o tipo de rede, o navegador; nenhum endereço de verdade), para mandar a quem estiver ajudando, uma pessoa ou outra IA.
+- **"O Wi-Fi não deixa os aparelhos conversarem entre si"**: redes de visitantes, de hotel e de algumas empresas, e roteadores com o "isolamento de clientes" (às vezes chamado de "AP isolation") ligado, separam os aparelhos de propósito. O mesmo acontece com cada aparelho num roteador, por exemplo o computador no cabo do modem da operadora e o celular no Wi-Fi de um segundo roteador. Use a rede principal, com os dois no mesmo roteador, ou desligue o isolamento nas configurações do roteador.
+- **"Os dois aparelhos chegaram a se conectar, mas a conexão caiu antes de começar"** (desde a 1.6.1): a rede deixou os dois se acharem, mas a conexão caiu antes de as músicas começarem a passar, por exemplo porque a tela do celular apagou ou outro app ficou na frente. Deixe a Trilha aberta e na frente nos dois e toque em **Sincronizar agora**.
+- **Copiar detalhes** copia um resumo do que aconteceu (a versão da Trilha nos dois, os tipos de endereço de cada lado, se a conexão chegou a abrir, o estado final, o tipo de rede, o navegador; nenhum endereço de verdade), para mandar a quem estiver ajudando, uma pessoa ou outra IA. O estado final "disconnected" sozinho não quer dizer que a conexão abriu: o Chrome diz isso também quando os dois nunca se acharam. Quem diz é a linha "chegou a conectar".
 - As músicas só passam com os dois abertos. No Android, com a tela apagada ou com outro app na frente, o Chrome pode pausar a Trilha: deixe-a na frente até terminar.
 - O link do QR code conecta um aparelho só e para de valer quando você fecha a janela do código. Enquanto ele está na tela, não o compartilhe.
+
+### Uma Trilha por vez em cada aparelho
+
+Desde a 1.6.1, só uma Trilha funciona por vez em cada aparelho. Contam como duas:
+
+- no celular, o APK e a Trilha aberta no Chrome (numa aba ou pelo app instalado pelo Chrome);
+- no computador, a janela do app instalado e uma aba do navegador com o mesmo endereço.
+
+Elas dividem as mesmas músicas, curtidas e histórico, e uma desfaria o que a outra muda. Para o outro aparelho, as duas são o mesmo aparelho: antes da 1.6.1, as duas respondiam ao mesmo convite, e a conexão direta caía antes de abrir.
+
+- **Abrir a Trilha de novo:** a nova assume, e a outra mostra **A Trilha foi aberta em outra janela**, com o botão **Usar aqui**. A que espera não grava nada.
+- **Se a outra estiver ocupada** (tocando, sincronizando, adicionando músicas ou conectando um aparelho), a nova espera e diz o que a outra está fazendo. **Usar aqui** assume mesmo assim, e o que a outra fazia para. A nova assume sozinha quando a outra termina ou fecha.
+- **Fechar a que está em uso** devolve a vez à outra, que recarrega.
+- **Voltar para a que espera** (trocar de janela ou de app) faz ela assumir, se a outra não estiver ocupada.
+- **Arquivos abertos com a Trilha** (**Abrir com**, no computador) fazem a janela que os recebeu assumir, e as músicas entram nela.
+
+Dentro do Claude (artefato) e em navegadores sem essa trava (a Web Locks API), cada cópia funciona sozinha, como antes.
 
 ### Como os artistas são separados
 
@@ -387,10 +405,16 @@ node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
 Os aparelhos conectados de ponta a ponta (30 etapas), com dois navegadores de verdade, um no papel do computador e outro no de um celular Android, e um servidor Nostr mínimo, local, no lugar dos públicos (`tests/servidor.mjs`). Confere o QR code e o link (e os avisos de código estragado e de link aberto no próprio computador), a pergunta de quais músicas trazer, o envio com **Parar** e **Sincronizar agora** nos dois aparelhos, as mesmas músicas, capas, letras, curtidas, playlists, contagens e Retrospectiva nos dois, as mudanças nos dois sentidos (com um deles fechado e com o servidor fora do ar por uns segundos), a conexão que abre mesmo quando o servidor perde a oferta e a resposta, apagar músicas e o histórico, **Receber de novo** no meio de um envio, desconectar, conectar de novo pelo **Ler código** (com uma câmera simulada) e **Colar o link** e, do lado do servidor, que só passou texto cifrado, com assinaturas válidas. Qual dos dois abre a conexão direta é sorteado; para fixar, rode com `ORDEM=computador` ou `ORDEM=celular` antes do comando.
 
 ```bash
+node tests/duas-copias.mjs
+```
+
+A Trilha aberta duas vezes no mesmo aparelho (10 etapas; também aceita `ORDEM=computador` ou `ORDEM=celular`). Confere a trava da 1.6.1: a cópia nova assume e a outra para (aviso, sem conexão com os servidores, sem gravar); com o celular e depois com o computador aberto duas vezes, cada **Sincronizar agora** do outro aparelho sincroniza (antes da 1.6.1, com o computador aberto duas vezes, as 4 rodadas falhavam); fechar a cópia parada não desfaz o player da ativa; fechar a ativa devolve a vez à parada, que recarrega; com a ativa tocando, a nova espera e assume quando a música para; **Usar aqui**; a parada que volta à frente assume; e o motivo em **Copiar detalhes** ("caiu" só quando a conexão chegou a abrir).
+
+```bash
 sudo node tests/rede.mjs /tmp/fixtures
 ```
 
-A conexão direta numa rede de verdade (3 cenários; só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, ele avisa e pula). Cada navegador fica numa rede isolada do Linux (network namespace), as duas ligadas por uma ponte, como dois aparelhos no mesmo Wi-Fi, e com o esconderijo de endereços do Chrome (mDNS) ligado, como no celular. Confere que as músicas passam no Wi-Fi comum; que, num roteador que não repassa multicast, a conexão direta não abre, o celular explica e mostra **Permitir a câmera**, o computador diz para tocar no celular e, com a permissão, as músicas passam; e que, com o isolamento de clientes ligado, os dois dizem que o Wi-Fi não deixa os aparelhos conversarem.
+A conexão direta numa rede de verdade (3 cenários; só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, ele avisa e pula). Cada navegador fica numa rede isolada do Linux (network namespace), as duas ligadas por uma ponte, como dois aparelhos no mesmo Wi-Fi, e com o esconderijo de endereços do Chrome (mDNS) ligado, como no celular. Confere que as músicas passam no Wi-Fi comum; que, num roteador que não repassa multicast, a conexão direta não abre, o celular explica e mostra **Permitir a câmera**, o computador diz para tocar no celular e, com a permissão, as músicas passam; e que, com o isolamento de clientes ligado, os dois dizem que o Wi-Fi não deixa os aparelhos conversarem. Foi ele que mostrou, na 1.6.1, que o Chromium diz "disconnected" mesmo quando os aparelhos nunca se acharam (cerca de 15 s depois de começar a tentar): só "connected" prova que a rede deixou.
 
 ```bash
 node tests/estresse.mjs 400 1
@@ -414,8 +438,8 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.6.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto do APK), para quem aceita `.zip`;
-- `trilha-1.6-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 380 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.6.1.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto do APK), para quem aceita `.zip`;
+- `trilha-1.6.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 380 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.7`.
 

@@ -117,7 +117,11 @@
           if (h.kind === 'file') files.push(await h.getFile());
         } catch {}
       }
-      if (files.length) await openFiles(files);
+      if (!files.length) return;
+      // Esta janela estava parada (outra cópia da Trilha tinha a vez, copias.js): toma a vez e abre as
+      // músicas depois de recarregar, guardadas até lá.
+      if (V.copia && V.copia.dormant) return V.copia.take(() => V.store.put('kv', { k: 'abrir', v: files }, true));
+      await openFiles(files);
       return;
     }
     // Atalho do ícone com a janela já aberta: a janela só ganha o foco, então a tela muda aqui.
@@ -127,8 +131,14 @@
     }
   }
   // Chamado pelo app.js depois de abrir a biblioteca: o que chegou antes espera na fila do navegador.
-  function start() {
-    if (usable && 'launchQueue' in window) window.launchQueue.setConsumer((p) => onLaunch(p).catch((e) => console.warn('Trilha: abrir arquivos', e)));
+  async function start() {
+    if (!usable) return;
+    if ('launchQueue' in window) window.launchQueue.setConsumer((p) => onLaunch(p).catch((e) => console.warn('Trilha: abrir arquivos', e)));
+    // Músicas que o sistema mandou enquanto esta janela estava parada (onLaunch, acima).
+    const left = await V.store.kv('abrir', null);
+    if (!Array.isArray(left)) return;
+    await V.store.del('kv', 'abrir');
+    if (left.length) openFiles(left).catch((e) => console.warn('Trilha: abrir arquivos', e));
   }
 
   Object.assign(pwa, { start, install, openFiles, launch: onLaunch, usable, standalone });

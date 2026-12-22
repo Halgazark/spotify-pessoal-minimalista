@@ -488,6 +488,7 @@
   // Ao sair (fechar a aba, recarregar, trocar de app no celular), grava na hora. A página pode
   // sumir antes de o IndexedDB terminar, então vai também uma cópia síncrona no localStorage.
   const flush = () => {
+    if (V.copia && V.copia.mute) return; // outra cópia da Trilha tem a vez (copias.js): o estado daqui está velho
     const s = snapshot();
     store.setKv('player', s);
     savePos();
@@ -587,7 +588,7 @@
 
   Object.assign(P, {
     unlock, load, playContext, next, prev, play, pause, toggle, seek, addToQueue, playNext, removeQueued, clearQueue,
-    playQueued, playUpcoming, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, restore, isPlaying, time, duration, retry,
+    playQueued, playUpcoming, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, restore, isPlaying, time, duration, retry, flush,
     isLoaded: () => loadedId === P.current,
   });
   V.player = P;

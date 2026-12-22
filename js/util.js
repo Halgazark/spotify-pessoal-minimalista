@@ -274,6 +274,8 @@
   // removed, art-set, listening-cleared, cleared-all, backup-restored, sync, synced). Tabela
   // completa no AGENTS.md.
   const bus = new EventTarget();
+  // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
+  V.versao = '1.6.1';
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));
   V.emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
 })();

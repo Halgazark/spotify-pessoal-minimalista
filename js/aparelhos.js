@@ -51,6 +51,10 @@
       })
       .catch(() => {});
   // Motivo provável de "sem conexão direta", pelos endereços que cada lado ofereceu:
+  //   caiu     os dois chegaram a se conectar (o navegador disse "connected") e a conexão caiu antes
+  //            de o canal abrir: a rede deixou. Só "connected" prova isso: o Chromium também diz
+  //            "disconnected" quando nunca conectou (cerca de 15 s depois de começar a tentar). Antes
+  //            da 1.6.1, a Trilha aberta duas vezes no mesmo aparelho fazia a conexão cair (copias.js);
   //   redes    saídas diferentes para a internet (um no 4G ou em outro Wi-Fi);
   //   isolado  havia endereço do Wi-Fi à mostra e mesmo assim não abriu (o roteador não deixa os
   //            aparelhos se falarem: rede de convidados, isolamento de clientes, dois roteadores);
@@ -59,6 +63,7 @@
   function netWhy(f) {
     const n = f && f.why === 'sem conexão direta' && f.net;
     if (!n || !n.gotPeer) return '';
+    if (n.up) return 'caiu';
     if (n.same === false || n.myNet === 'cellular' || n.peerNet === 'cellular') return 'redes';
     if (n.mine.includes('ip') || n.peer.includes('ip')) return 'isolado';
     if (n.mine.includes('mdns') || n.peer.includes('mdns')) return 'nomes';
@@ -124,6 +129,7 @@
     const why = netWhy(p.fail);
     const here = coarse.matches ? 'deste celular' : 'deste aparelho';
     if (why === 'redes') return 'Não deu para conectar direto: os dois parecem estar em redes diferentes (um no 4G, ou em outro Wi-Fi). Coloque os dois no mesmo Wi-Fi e toque em “Sincronizar agora”.';
+    if (why === 'caiu') return 'Os dois aparelhos chegaram a se conectar, mas a conexão caiu antes de começar. Deixe a Trilha aberta e na frente nos dois e toque em “Sincronizar agora”.';
     if (why === 'isolado') return 'Não deu para conectar direto: o Wi-Fi não deixa os aparelhos conversarem entre si. Isso acontece em redes de convidados, com o “isolamento de clientes” ligado no roteador ou com cada aparelho num roteador. Use a rede principal, com os dois no mesmo roteador.';
     if (why === 'nomes') {
       if (camFixes(p)) return `O Wi-Fi não deixou os dois aparelhos se acharem. Toque em “Permitir a câmera”: com essa permissão, o navegador deixa a Trilha usar o endereço ${here} no Wi-Fi, e o ${p.name} consegue achá-lo. A câmera só serve para ler códigos.`;
@@ -535,11 +541,12 @@
     const yes = (v) => (v === true ? 'sim' : v === false ? 'não' : 'não deu para saber');
     const kinds = (a) => (a && a.length ? a.join(', ') : 'nenhum');
     const text = [
-      `Trilha · conexão direta com o ${p.name} · ${new Date(f.at).toLocaleString('pt-BR')}`,
+      `Trilha ${V.versao} · conexão direta com o ${p.name} · ${new Date(f.at).toLocaleString('pt-BR')}`,
       `Resultado: ${f.why}${netWhy(f) ? ` (motivo provável: ${netWhy(f)})` : ''}`,
       `Este aparelho: ${S.me ? S.me.name : '?'} · rede: ${n.myNet || 'não informada'} · câmera: ${camState} · instalado: ${matchMedia('(display-mode: standalone)').matches ? 'sim' : 'não'}`,
-      `Endereços daqui: ${kinds(n.mine)} · de lá: ${kinds(n.peer)} · rede de lá: ${n.peerNet || 'não informada'}`,
-      `Convite chegou ao outro lado: ${yes(n.gotPeer)} · mesma saída para a internet: ${yes(n.same)} · estado final: ${n.ice || '?'}`,
+      `O outro: Trilha ${n.peerVer || 'anterior à 1.6.1'} · rede: ${n.peerNet || 'não informada'}`,
+      `Endereços daqui: ${kinds(n.mine)} · de lá: ${kinds(n.peer)}`,
+      `Convite chegou ao outro lado: ${yes(n.gotPeer)} · chegou a conectar: ${yes(n.up)} · mesma saída para a internet: ${yes(n.same)} · estado final: ${n.ice || '?'}`,
       `Navegador: ${navigator.userAgent}`,
     ].join('\n');
     try {
@@ -566,6 +573,9 @@
   }
   let pending = takeCode();
   addEventListener('hashchange', () => {
+    // Link do QR aberto nesta cópia parada (outra cópia da Trilha tem a vez, copias.js): toma a vez e
+    // recarrega com o código ainda no endereço; ao abrir de novo, ele sai como sempre.
+    if (V.copia && V.copia.dormant && /^#parear=/.test(location.hash)) return void V.copia.take();
     const code = takeCode();
     if (code == null) return;
     if (booted) join(code);
@@ -691,5 +701,5 @@
   // Escutas e tocadas recentemente que vieram de outro aparelho: Início e Retrospectiva mostram.
   V.on('synced', () => UI.route && ['inicio', 'retrospectiva'].includes(UI.route.v) && UI.refreshSoon());
 
-  V.devices = { start, section, invite, join, scan, allowCamera, copyDetails, syncNow, unpair, setRule, stop, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0) };
+  V.devices = { start, section, invite, join, scan, allowCamera, copyDetails, syncNow, unpair, setRule, stop, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0), pairing: () => inviting || joining, hasCode: () => pending != null };
 })();

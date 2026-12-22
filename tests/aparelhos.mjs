@@ -368,15 +368,21 @@ await step('computador: Ajustes → Seus aparelhos → “Conectar um celular”
 });
 
 await step('o link aberto no próprio computador (outra aba) explica que é para o celular', async () => {
-  const tab = await openPage(pcCtx, 'computador, outra aba', link);
-  await tab.waitForSelector('.dlg h2:has-text("Conectar aparelhos?")', { timeout: 10000 });
+  // Uma Trilha ativa por aparelho (js/copias.js): a aba nova espera, porque a outra está conectando,
+  // e o aviso explica que o link é para o outro aparelho. Antes da 1.6.1, a aba abria e o computador
+  // respondia "self" ao convite.
+  const tab = await pcCtx.newPage();
+  watch(tab, 'computador, outra aba');
+  await tab.goto(link);
+  await tab.waitForSelector('.copia:not([hidden])', { timeout: 10000 });
+  await tab.waitForFunction(() => /próprio aparelho que mostra o código/.test(document.querySelector('.copia').textContent), null, { timeout: 10000 });
+  const text = await tab.textContent('.copia');
+  ok(/A Trilha já está aberta em outra janela/.test(text) && /Usar aqui/.test(text), text);
   ok(!/parear/.test(await js(tab, () => location.hash)), 'o código ficou no endereço da aba');
-  await tab.click('.dlg .btn.primary');
-  await tab.waitForSelector('.dlg h2:has-text("Não deu para conectar")', { timeout: 20000 });
-  const text = await tab.textContent('.dlg');
-  ok(/próprio aparelho que mostra o código/.test(text), text);
+  ok(await js(tab, () => !document.documentElement.classList.contains('ready') && !V.copia.active), 'a aba devia esperar, sem abrir a biblioteca');
   await tab.close();
   ok(/Esperando o celular/.test(await pc.textContent('.dlg .pair-st')), 'o código do computador parou de valer');
+  ok(await js(pc, () => V.copia.active && !V.copia.dormant), 'o computador perdeu a vez para a aba');
 });
 
 await step('celular: código estragado no link dá um aviso claro', async () => {

@@ -686,6 +686,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
 
   /* ---------- diálogos ---------- */
+  const openDialogs = new Set(); // o done() de cada diálogo aberto
+  // Fecha todos, como o Esc (copias.js, quando outra cópia toma a vez: cancela um pareamento no meio).
+  const closeDialogs = () => [...openDialogs].forEach((done) => done(null));
   function dialog({ title, body = '', actions = [], wide = false, onOpen }) {
     return new Promise((resolve) => {
       closeMenu();
@@ -698,6 +701,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         .join('')}</div></div>`;
       const box = scrim.firstElementChild;
       const done = (v) => {
+        if (!openDialogs.delete(done)) return; // já fechou
         scrim.remove();
         document.removeEventListener('keydown', key, true);
         if (prev && prev.focus) prev.focus({ preventScroll: true });
@@ -712,6 +716,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
           else if (!e.shiftKey && document.activeElement === f[f.length - 1]) (e.preventDefault(), f[0].focus());
         }
       };
+      openDialogs.add(done);
       document.addEventListener('keydown', key, true);
       scrim.addEventListener('pointerdown', (e) => e.target === scrim && done(null));
       box.addEventListener('click', (e) => {
@@ -1280,7 +1285,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   Object.assign(UI, {
     cover, mosaic, card, albumCard, artistCard, playlistCard, tile, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
     mountList, updateRows, go, step, render, refresh, refreshSoon, menu, closeMenu, trackMenu, ctxMenu, playlistSub, addTo, newPlaylist,
-    renamePlaylist, deletePlaylist, removeTracksAsk, like, dialog, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
+    renamePlaylist, deletePlaylist, removeTracksAsk, like, dialog, closeDialogs, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, paintNp, fromHTML,
     addFolder, addFiles, importFlow, showTask, hideTask, likedIds, artistTracks,
   });

@@ -151,6 +151,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Diálogos (`.scrim`) | 70 | |
 | Avisos (`.toasts`) | 80 | |
 | Soltar arquivos (`#drop`) | 90 | |
+| Outra Trilha aberta (`.copia`) | 100 | Tela cheia, por cima de tudo; deixa os outros filhos do `body` inertes (1.6.1) |
 
 A tela cheia, o Fluxo, o progresso, os avisos, os menus e os diálogos ficam fora do `#app` no `index.html`: assim funcionam por cima da Clássica inerte.
 
@@ -229,10 +230,21 @@ Versão 1.5 (com o leitor de código e os avisos de conexão da 1.6). O celular 
 - **Quando as músicas não passam** (a conexão direta não abriu): o aviso do cartão diz o motivo provável em palavras simples e uma ação, nos dois aparelhos, sem termo técnico (nada de mDNS ou multicast na tela; o README explica para quem quiser):
   - "O Wi-Fi não deixou os dois aparelhos se acharem." No celular, com o botão "Permitir a câmera" e a frase que diz para que serve a permissão ("…o navegador deixa a Trilha usar o endereço deste celular no Wi-Fi… A câmera só serve para ler códigos."). No computador: "No Celular Android, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir a câmera”…": o botão fica só onde a ação resolve, e o outro aparelho diz onde tocar;
   - "…os dois parecem estar em redes diferentes (um no 4G, ou em outro Wi-Fi)…"; "…o Wi-Fi não deixa os aparelhos conversarem entre si…" (rede de convidados, isolamento de clientes);
+  - "Os dois aparelhos chegaram a se conectar, mas a conexão caiu antes de começar. Deixe a Trilha aberta e na frente nos dois e toque em “Sincronizar agora”." (1.6.1; só quando a conexão chegou a abrir);
   - "Copiar detalhes" ao lado, para pedir ajuda, e o aviso some sozinho quando a nova tentativa começa. Ao tocar em "Sincronizar agora" e falhar com motivo conhecido, o aviso do canto diz "Veja em Ajustes → Seus aparelhos o que fazer.".
 - **Erros:** dizem o que fazer com o código ou com a rede, sem termo técnico: "Este código não funciona. No computador, toque em “Conectar um celular” de novo e leia o código novo."; "O outro aparelho não respondeu. Confira se o código ainda aparece na tela dele e leia de novo.".
 - **Transparência:** a nota no fim da seção diz por onde as coisas passam: as músicas vão direto, e curtidas, playlists e escutas passam cifradas por "servidores públicos da rede Nostr, que não conseguem ler nada". É o único lugar em que o nome da rede aparece, para quem quiser saber.
 - **Dentro do Claude** (o artefato) e fora de `https`, a seção explica onde funciona, com o link do site.
+
+## Uma Trilha por vez
+
+Versão 1.6.1. Com a Trilha aberta duas vezes no mesmo aparelho, uma delas mostra este aviso, que cobre a tela toda.
+
+- **Forma:** fundo `--bg`, sem transparência, para não parecer que a Trilha por baixo ainda responde. Uma coluna central de até 440 px, texto centralizado e espaço de 12 px entre as peças. Por cima, o logo da onda com 72 px. Depois, o título (22 px, peso 800), o porquê (15 px, `--mute`), o que a outra está fazendo (15 px, `--ink`, peso 600, só quando há) e o botão principal "Usar aqui".
+- **Títulos:** "A Trilha já está aberta em outra janela" (esta espera a vez) e "A Trilha foi aberta em outra janela" (esta perdeu a vez).
+- **O porquê:** "Só uma Trilha funciona por vez em cada aparelho, para uma não desfazer o que a outra muda." Depois, no celular, "No celular, o app da Trilha e a Trilha aberta no Chrome contam como duas."; no computador, "A janela do app instalado e uma aba do navegador contam como duas.".
+- **O que a outra faz:** uma frase com a consequência de "Usar aqui", para a pessoa decidir sabendo o que perde. Por exemplo: "Ela está tocando música agora. Se você usar aqui, a música de lá para." Há também as frases de sincronizar, adicionar músicas e conectar um aparelho. Com o link do código aberto no próprio aparelho que mostra o código: "Este link é do próprio aparelho que mostra o código. Leia o código com a câmera do celular, ou abra o link no outro aparelho.".
+- **Comportamento:** o foco vai para "Usar aqui" e fica nele; o resto da página fica inerte, e teclas, colar e arrastar não passam. Quando a outra fica livre, o aviso some sozinho, sem toque.
 
 ## Motivo de onda
 

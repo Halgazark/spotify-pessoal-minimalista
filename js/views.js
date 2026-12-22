@@ -908,7 +908,7 @@
         <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador. Os arquivos do seu computador não são tocados.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
       </section>
       <section class="credits"><h2>Sobre</h2>
-        <p class="muted">Trilha 1.6. Toca a sua coleção direto do navegador, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de fotos e capas, se você ligar, e o que vai para os aparelhos que você conectar. Feito com HTML, CSS e JavaScript puros.</p>
+        <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do navegador, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de fotos e capas, se você ligar, e o que vai para os aparelhos que você conectar. Feito com HTML, CSS e JavaScript puros.</p>
         <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
       </section></div>`,
       async mount(el) {

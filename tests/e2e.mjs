@@ -1881,17 +1881,36 @@ await step('Fluxo: o nome do artista abre a tela dele na Clássica; o botão de 
   await page.waitForSelector('#fx:not([hidden])');
 });
 
-await step('Fluxo: aberto numa janela nova, segue a escolha; um atalho para uma tela abre a tela', async () => {
+await step('Fluxo: aberto numa janela nova, segue a escolha; um atalho para uma tela abre a tela (uma Trilha ativa por vez)', async () => {
+  // Uma Trilha ativa por aparelho (copias.js): com esta parada, a janela nova assume, esta mostra o
+  // aviso, e a vez volta para esta quando a nova fecha (ela recarrega).
+  await js(() => V.player.isPlaying() && V.player.pause());
+  const parada = () => until(() => V.copia.dormant && !!document.querySelector('.copia:not([hidden])'), null, 10000);
+  const volta = async () => {
+    const t0 = Date.now();
+    for (;;) {
+      try {
+        if (await js(() => V.copia.active && !V.copia.dormant && document.documentElement.classList.contains('ready'))) return;
+      } catch {} // recarregando
+      ok(Date.now() - t0 < 20000, 'a vez não voltou para a primeira janela');
+      await page.waitForTimeout(150);
+    }
+  };
   const p2 = watch(await page.context().newPage());
   await p2.goto(URL_APP);
   await p2.waitForSelector('html.ready', { timeout: 20000 });
   ok(await p2.evaluate(() => V.fluxo.on), 'numa janela nova, com o Fluxo escolhido, ele devia abrir');
+  await parada();
   await p2.close();
+  await volta();
   const p3 = watch(await page.context().newPage());
   await p3.goto(URL_APP + '#curtidas');
   await p3.waitForSelector('html.ready', { timeout: 20000 });
   ok(await p3.evaluate(() => !V.fluxo.on && V.ui.route.v === 'curtidas'), 'o atalho #curtidas devia abrir a tela Curtidas');
+  await parada();
   await p3.close();
+  await volta();
+  ok(await js(() => V.fluxo.on && !document.querySelector('.copia:not([hidden])')), 'depois de a vez voltar, a primeira janela devia estar no Fluxo, sem o aviso');
 });
 
 await step('Fluxo: tela baixa (1366×640) e tema claro, com letra e com a busca aberta, sem nada sobreposto', async () => {

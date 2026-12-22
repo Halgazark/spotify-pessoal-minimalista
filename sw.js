@@ -34,6 +34,7 @@ const SHELL = [
   "js/platform.js",
   "js/pwa.js",
   "js/aparelhos.js",
+  "js/copias.js",
   "js/app.js",
   "fonts/figtree-latin.woff2",
   "fonts/figtree-latin-ext.woff2",

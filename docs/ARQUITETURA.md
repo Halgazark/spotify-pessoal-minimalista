@@ -19,6 +19,7 @@ index.html  (casca estática)          css/app.css  (todo o visual)
      │
 app.js ─────────── boot, cliques (data-go / data-act), teclado, arrastar e soltar
      │
+copias.js                             uma Trilha ativa por aparelho: trava, aviso, parada (18)
 fluxo.js                              Fluxo: a interface alternativa, por cima da Clássica
 aparelhos.js ── qr.js                 Seus aparelhos: QR code, lista, "Quais músicas trazer?"
      │
@@ -49,15 +50,16 @@ Enquanto os scripts carregam e o boot roda, `#view` mostra o logo da onda pulsan
 
 `app.js` → `boot()`:
 
-1. `V.store.init()` abre o banco `vitrola` (versão 1). Se não abrir em 5 s, passa a usar `Map`s em memória e `V.store.persistent` fica `false`.
-2. Lê os ajustes (`settings`: cor dinâmica, busca de fotos e capas, interface; e `sorts`) do store `kv`.
-3. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`. Na primeira abertura da 1.3.1, também refaz o que tinha vindo do caminho nas músicas lidas antes (seção 4.3). Logo depois, `V.art.init()` diz se as fotos e capas achadas pela busca valem (só com ela ligada), antes da primeira tela (seção 14).
-4. Se a biblioteca está vazia e `demoDone` não existe, `V.demo.install()` cria os 6 álbuns de exemplo.
-5. `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar.
-6. Pinta a barra do player e a lista de playlists da barra lateral.
-7. `UI.go(âncora da URL ou 'inicio')`. Com a interface Fluxo escolhida, o Fluxo abre na frente, a não ser que a âncora peça uma tela; ao recarregar a página, vale o que estava aberto nesta aba (seção 15).
-8. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5). `V.art.start()` marca para 3 s depois a busca de fotos e capas, se ligada, e as cópias que faltam (seção 14). `V.devices.start()` liga a conexão com os aparelhos pareados e, se a página abriu pelo link do QR (`#parear=`), pergunta e conecta (seção 16). O service worker é registrado à parte, no `load` da página.
-9. Se não há armazenamento, um toast avisa. Por fim, a classe `ready` entra no `<html>`; o teste de ponta a ponta espera por ela antes de começar.
+1. `V.copia.claim()` (seção 18): com outra cópia da Trilha aberta e ocupada no mesmo navegador, espera a vez aqui, antes de ler qualquer coisa. Sem a trava (dentro de um iframe ou sem Web Locks), segue na hora.
+2. `V.store.init()` abre o banco `vitrola` (versão 1). Se não abrir em 5 s, passa a usar `Map`s em memória e `V.store.persistent` fica `false`.
+3. Lê os ajustes (`settings`: cor dinâmica, busca de fotos e capas, interface; e `sorts`) do store `kv`.
+4. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`. Na primeira abertura da 1.3.1, também refaz o que tinha vindo do caminho nas músicas lidas antes (seção 4.3). Logo depois, `V.art.init()` diz se as fotos e capas achadas pela busca valem (só com ela ligada), antes da primeira tela (seção 14).
+5. Se a biblioteca está vazia e `demoDone` não existe, `V.demo.install()` cria os 6 álbuns de exemplo.
+6. `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar.
+7. Pinta a barra do player e a lista de playlists da barra lateral.
+8. `UI.go(âncora da URL ou 'inicio')`. Com a interface Fluxo escolhida, o Fluxo abre na frente, a não ser que a âncora peça uma tela; ao recarregar a página, vale o que estava aberto nesta aba (seção 15).
+9. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5) e abre os arquivos que uma cópia parada deixou em `kv` `abrir` ao assumir (seção 18.7). `V.art.start()` marca para 3 s depois a busca de fotos e capas, se ligada, e as cópias que faltam (seção 14). `V.devices.start()` liga a conexão com os aparelhos pareados e, se a página abriu pelo link do QR (`#parear=`), pergunta e conecta (seção 16). O service worker é registrado à parte, no `load` da página.
+10. Se não há armazenamento, um toast avisa. Por fim, a classe `ready` entra no `<html>`; o teste de ponta a ponta espera por ela antes de começar.
 
 Se algo falhar no boot, `#view` mostra uma mensagem com o erro e um botão "Recarregar".
 
@@ -691,14 +693,17 @@ Reproduzido e conferido em `tests/rede.mjs`: dois Chromium, cada um num network 
 **Diagnóstico** (`js/sync.js`, "conexão direta (WebRTC)"):
 
 - `candKind(linha)` classifica uma linha `candidate`: `mdns` (host com nome `.local`), `ip` (host com o endereço de verdade), `stun` (srflx; guarda o IPv4 público), `prflx` ou `relay`. `noteCands(s, sdp, meu)` lê os da oferta ou resposta (`icecandidate` para os daqui; a SDP de lá ao chegar, com `s.net.gotPeer = true`).
-- `s.net = { mine, peer, myPub, peerPub, ice, opened, gotPeer }`: os tipos de cada lado, os IPs públicos (só para comparar; não saem do aparelho), o último `iceConnectionState` e se o canal abriu.
-- `netSummary(s)` → `{ mine, peer, same, ice, gotPeer, myNet, peerNet }`: `same` diz se os IPs públicos são iguais (`null` sem STUN dos dois lados); `myNet` e `peerNet` são `navigator.connection.type` daqui e de lá (o `net` do `hi`). Vai em `lastFail.net` e no resultado da sessão (`res.net`) só quando o canal nunca abriu.
+- `s.net = { mine, peer, myPub, peerPub, ice, up, opened, gotPeer }`: os tipos de cada lado, os IPs públicos (só para comparar; não saem do aparelho), o último `iceConnectionState`, se ele chegou a `connected` ou `completed` (`up`, desde a 1.6.1) e se o canal abriu.
+- `netSummary(s)` → `{ mine, peer, same, ice, up, gotPeer, myNet, peerNet, peerVer }`: `same` diz se os IPs públicos são iguais (`null` sem STUN dos dois lados); `myNet` e `peerNet` são `navigator.connection.type` daqui e de lá (o `net` do `hi`); `peerVer` é a versão da Trilha de lá (o `ver` do `hi`, desde a 1.6.1; vazio antes). Vai em `lastFail.net` e no resultado da sessão (`res.net`) só quando o canal nunca abriu.
+
+**`disconnected` não prova que a conexão abriu** (1.6.1). No `tests/rede.mjs`, com o isolamento de clientes, o Chromium 158 do lado que tinha o endereço de verdade do outro passou de `checking` a `disconnected` em uns 15 s, sem nunca chegar a `connected`, e a conexão de fato nunca abriu (a ponte descarta tudo entre os dois). A norma prevê isso: no [WebRTC do W3C](https://w3c.github.io/webrtc-pc/#rtcicetransportstate), `disconnected` também quer dizer que o transporte verificou todos os pares de candidatos sem achar conexão, mas ainda espera mais candidatos do outro lado. A Trilha manda todos os candidatos de uma vez na oferta e na resposta e nunca avisa que acabaram, então o navegador fica em `disconnected`, e não em `failed`. O que vale: só `connected` ou `completed` (`up`) prova que a rede deixou os dois se acharem. A 1.6.1 chegou a tratar `disconnected` como prova, e o `tests/rede.mjs` pegou o erro antes da entrega.
 
 **Motivo e texto** (`js/aparelhos.js`): `netWhy(falha)` devolve, nesta ordem:
 
 | Motivo | Quando | O que a tela diz (`failText`) |
 | --- | --- | --- |
 | `''` | não é "sem conexão direta", não há `net` ou a SDP de lá nunca chegou (`gotPeer` falso: o outro não respondeu) | o texto antigo: "Da última vez, não deu para conectar direto…" |
+| `caiu` | `up`: a conexão chegou a `connected` e caiu antes de o canal abrir (1.6.1) | os dois chegaram a se conectar, mas a conexão caiu antes de começar; deixar a Trilha aberta e na frente nos dois e tocar em "Sincronizar agora" |
 | `redes` | IPs públicos diferentes (`same === false`) ou um dos dois no 4G/5G | os dois parecem estar em redes diferentes; ponha os dois no mesmo Wi-Fi |
 | `isolado` | um dos lados mandou o endereço de verdade (`ip`) e mesmo assim nada | o Wi-Fi não deixa os aparelhos conversarem entre si (rede de convidados, isolamento de clientes, um roteador para cada) |
 | `nomes` | só nomes `.local` | celular com câmera e sem a permissão (`camFixes`): "Toque em “Permitir a câmera”…"; câmera negada: liberar nas configurações do site; o outro é um celular (`isPhone(nome)`): "No <celular>, abra a Trilha… e toque em “Permitir a câmera”"; senão, conferir o Wi-Fi |
@@ -708,7 +713,7 @@ Reproduzido e conferido em `tests/rede.mjs`: dois Chromium, cada um num network 
 - "Permitir a câmera" (`allowCamera(id)`): `getUserMedia({ video: true })`, desliga a câmera na hora e tenta de novo (`retry(id)`: `S.syncNow`, no máximo uma vez a cada 5 s por par, com o aviso "Tentando conectar direto com o … de novo…"). Negada: `camState = 'denied'`, e o texto passa a mandar liberar nas configurações do site.
 - `navigator.permissions.query({ name: 'camera' })` acompanha a permissão (`camState`): ao virar `granted` por qualquer caminho (o botão, o leitor de código, as configurações do site), `retryAfterCamera()` tenta de novo com os pares cujo motivo é `nomes`. `S.syncNow` manda `go` ao outro, que tenta na hora mesmo logo depois da falha.
 - "Ler código" no celular já pede a câmera: no caso mais comum, o problema some antes da primeira sincronização.
-- "Copiar detalhes" (`copyDetails(id)`): data, resultado, motivo, rede, câmera, app instalado, tipos de endereço de cada lado, se a resposta chegou, se os IPs públicos são iguais, o estado ICE e o navegador (`userAgent`). Nenhum endereço: dá para mandar a quem estiver ajudando.
+- "Copiar detalhes" (`copyDetails(id)`): a versão da Trilha daqui e de lá ("anterior à 1.6.1" quando o outro não diz), data, resultado, motivo, rede, câmera, app instalado, tipos de endereço de cada lado, se a resposta chegou, se a conexão chegou a abrir ("chegou a conectar": sim, não ou "não deu para saber"), se os IPs públicos são iguais, o estado ICE e o navegador (`userAgent`). Nenhum endereço: dá para mandar a quem estiver ajudando.
 
 **Limites:**
 
@@ -795,3 +800,87 @@ O quarto atalho, "Site Settings", é dinâmico: a biblioteca o põe a cada abert
 - Não recebe músicas pelo "Abrir com" do Android. A biblioteca tem o caminho (`FILE_HANDLING_ACTION_URL`, que entrega os arquivos ao `launchQueue` do site, já tratado por `js/pwa.js`), mas ele precisaria de um filtro de intent para áudio e de um teste num aparelho. Fica como ideia.
 - Não tem notificações nem cobrança: não há `DelegationService`.
 - Não foi aberto num Android de verdade nem num emulador antes da entrega. O teste da abertura vai até o pedido ao Chrome. O 1.0 fechou ao abrir no celular da pessoa (17.1, passo 6).
+
+## 18. Uma Trilha por vez em cada aparelho (`js/copias.js`, 1.6.1)
+
+### 18.1 O problema
+
+Cópias da Trilha abertas no mesmo navegador (o mesmo perfil) dividem o IndexedDB e o `localStorage`. No Android, o APK abre o site no Chrome: ele, o app instalado pelo Chrome e as abas são o mesmo site no mesmo perfil. No computador, a janela do app instalado e as abas também.
+
+Para a conexão entre aparelhos, isso quer dizer o mesmo id (`sync:me`) e os mesmos pares: as duas cópias recebem os avisos do outro aparelho, e as duas respondem. O resultado era a sessão de um lado trocada no meio (`trocada`): a conexão caía antes de o canal abrir, com a falha "sem conexão direta" e o estado final `disconnected`. Reproduzido em `tests/duas-copias.mjs`: antes da 1.6.1, com o computador aberto duas vezes, as 4 rodadas falhavam. As duas cópias também gravavam o estado do player e as mudanças da biblioteca, uma por cima da outra.
+
+### 18.2 A trava e o canal
+
+- **Trava:** `navigator.locks.request('trilha:ativa', …)` (Web Locks API). Quem segura a trava é a cópia ativa. O pedido devolve uma promessa que não termina: a trava só sai quando a página fecha, quando outra cópia a toma (`steal`) ou quando um pedido velho a solta (ficha, abaixo).
+- **Canal:** `BroadcastChannel('trilha:copias')`. A cópia nova pergunta `{ t: 'quem', id }`, e só quem segura a trava responde: `{ t: 'eu', id, from, busy, dormant }`.
+  - `busy` diz o que ela está fazendo: `tocando` (`P.isPlaying()`), `sincronizando` (alguma sessão em `S.list()`), `importando` (`V.lib.importing`) ou `conectando` (`V.devices.pairing()`).
+  - Uma parada que voltou a segurar a trava (18.5) responde `dormant: true`, com `busy` vazio.
+  - Sem resposta em 700 ms, a outra conta como livre.
+- **Ficha (`token`):** cada pedido da trava ganha um número. Um pedido que ganha a trava com uma ficha velha (outro pedido veio depois) solta a trava na hora.
+
+### 18.3 Abrir (`claim`, no começo do boot)
+
+1. Pede a trava com `ifAvailable`. Ganhou: é a ativa, desliga `mute`, e o boot segue.
+2. Senão, entra na fila da trava (um pedido comum, com `AbortController`) e pergunta pelo canal:
+   - a outra livre (sem resposta, parada ou sem fazer nada) e esta página à vista, ou a outra parada: toma a trava com `steal` e segue;
+   - a outra ocupada: mostra o aviso "A Trilha já está aberta em outra janela", com o que a outra faz. Pergunta de novo a cada 3 s e assume sozinha, se estiver à vista, quando a mesma cópia ficar livre. Se uma terceira ficar com a vez no meio, espera a pessoa escolher.
+3. "Usar aqui" toma a trava na hora (`take`).
+4. Ganhou a trava pela fila (a outra fechou): o boot segue.
+
+Web Locks recusado (`SecurityError`, numa origem opaca): sem trava, como antes da 1.6.1.
+
+### 18.4 Parar (`lost`)
+
+Quando outra cópia toma a trava, o pedido desta termina com erro, e `lost()` faz, nesta ordem:
+
+1. `active = false` e `dormant = true`;
+2. pausa o player;
+3. grava o estado do player (`P.flush`), se o boot já terminou;
+4. fecha os diálogos (`UI.closeDialogs`), o que para um convite ou uma entrada pelo link;
+5. `V.sync.sleep()`: fecha os relays e as conexões diretas e não abre mais;
+6. cancela a importação;
+7. desliga a busca de fotos e capas (`V.art.on = false`);
+8. limpa a Media Session (ações, metadados e estado);
+9. liga `mute`;
+10. mostra "A Trilha foi aberta em outra janela";
+11. entra na fila da trava.
+
+A parada não recarrega nem fecha: a página fica como estava, inerte, por baixo do aviso.
+
+### 18.5 Voltar
+
+- **A ativa fecha:** a parada ganha a trava pela fila e recarrega 2 s depois, para ler o que a outra gravou. Nesse intervalo, ela responde `dormant: true`: se a ativa só estava recarregando (F5), ela toma a trava na hora, e a parada não recarrega.
+- **"Usar aqui" na parada:** toma a trava e recarrega.
+- **A parada volta à frente** (`visibilitychange` para `visible`): pergunta pelo canal e, se a outra não estiver ocupada, assume e recarrega; ocupada, mostra o aviso com o que ela faz.
+
+### 18.6 Gravações (`mute`)
+
+`mute` começa ligado onde a trava funciona e só desliga quando a cópia ganha a trava sem estar parada. Com ele:
+
+- `V.store` não grava (`readwrite`), a não ser com `force`;
+- `P.flush` sai sem gravar no `localStorage` nem no `kv`.
+
+Isso vale já no carregamento: o `flush` do player escuta `pagehide` e `visibilitychange` desde que o script carrega, antes do boot. Sem o `mute`, uma cópia esperando a vez gravaria o player vazio por cima do da ativa. A única gravação com `force` é a dos arquivos do "Abrir com" (18.7).
+
+### 18.7 Casos especiais
+
+- **"Abrir com" numa parada** (`pwa.js`, `onLaunch`): `V.copia.take(antes)`, e `antes` grava os arquivos em `kv` `abrir` (com `force`). A cópia toma a trava e recarrega; no boot, `V.pwa.start()` lê `abrir`, apaga e abre os arquivos.
+- **Link `#parear=` numa parada** (`aparelhos.js`, `hashchange`): `V.copia.take()` antes de ler o código; a cópia recarrega, e o boot lê o link.
+- **Link aberto no próprio aparelho que mostra o código** (uma aba nova no computador): a aba nova espera, porque a outra está `conectando`. Com `V.devices.hasCode()`, o aviso diz: "Este link é do próprio aparelho que mostra o código. Leia o código com a câmera do celular, ou abra o link no outro aparelho." Antes da 1.6.1, a aba abria e o computador respondia "self" ao convite.
+
+### 18.8 O aviso
+
+`.copia` é um diálogo de tela cheia (`role="dialog"`, `aria-modal`, título e descrição ligados), com o logo, o título, o porquê, o que a outra faz e o botão "Usar aqui". Enquanto ele aparece:
+
+- os outros filhos do `body` ficam `inert` (o valor anterior é guardado e volta depois);
+- teclas, colar e arrastar são barrados na captura;
+- o foco fica preso no botão.
+
+Visual em `docs/DESIGN.md`.
+
+### 18.9 Limites
+
+- Vale só dentro de um navegador (perfil). O Chrome e o Edge no mesmo computador têm bibliotecas separadas e contam como dois aparelhos para a conexão.
+- Dentro de um iframe (o artefato) e sem `navigator.locks`, não há trava: cada cópia funciona sozinha.
+- A parada que assume recarrega a página, em cerca de 1 s.
+- Nos testes, o Chromium sem janela dá `visibilityState === 'visible'` em todas as páginas. O passo da parada que volta à frente troca `visibilityState` na página.

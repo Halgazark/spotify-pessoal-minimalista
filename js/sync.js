@@ -625,8 +625,16 @@
   function rtOf(pair) {
     return live.get(pair.id);
   }
+  // Esta cópia da Trilha perdeu a vez para outra aberta no mesmo aparelho (copias.js): sem relays nem
+  // conexão direta até recarregar. Duas cópias respondendo ao mesmo convite derrubavam a conexão.
+  let asleep = false;
+  S.sleep = () => {
+    asleep = true;
+    for (const id of [...live.keys()]) disconnect(id);
+    tell();
+  };
   async function connect(pair) {
-    if (live.has(pair.id) || !S.available) return;
+    if (asleep || live.has(pair.id) || !S.available) return;
     const k2 = unb64url(pair.k);
     const pk = await pairKeys(k2);
     const rt = {
@@ -767,7 +775,7 @@
   // go: a pessoa tocou em "Sincronizar agora" aqui (o outro tenta na hora, mesmo logo depois de uma falha).
   function hi(rt, re, go) {
     if (!rt.relays) return;
-    sendLive(rt, { t: 'hi', want: wants(rt.pair), lib: libHash(rt.pair), re: re ? 1 : 0, ...(go ? { go: 1 } : {}), name: S.me.name, net: netType() }).catch(() => {});
+    sendLive(rt, { t: 'hi', want: wants(rt.pair), lib: libHash(rt.pair), re: re ? 1 : 0, ...(go ? { go: 1 } : {}), name: S.me.name, net: netType(), ver: V.versao || '' }).catch(() => {});
   }
   async function onLive(rt, ev) {
     const pair = rt.pair;
@@ -786,6 +794,7 @@
       if (typeof m.lib === 'string') pair.peerLib = m.lib;
       if (typeof m.name === 'string' && m.name) pair.peer.name = m.name.slice(0, 60);
       if (typeof m.net === 'string') rt.peerNet = m.net.slice(0, 20);
+      if (typeof m.ver === 'string') rt.peerVer = m.ver.slice(0, 12); // antes da 1.6.1, não vinha
       if (m.want && after) {
         rt.wantAt = Math.max(rt.wantAt || 0, m.at);
         if (rt.heldAt) (rt.heldAt = 0), tell(); // em pausa, o outro não pede nada
@@ -1019,9 +1028,12 @@
       // Mesma saída para a internet (IPv4 público igual): no mesmo Wi-Fi, quase sempre sim.
       same: n.myPub.size && n.peerPub.size ? [...n.myPub].some((a) => n.peerPub.has(a)) : null,
       ice: n.ice,
+      // O ICE chegou a conectar (e caiu antes de o canal abrir): a rede deixou os dois se acharem.
+      up: n.up,
       gotPeer: n.gotPeer,
       myNet: netType(),
       peerNet: s.rt.peerNet || '',
+      peerVer: s.rt.peerVer || '',
     };
   }
   // peerWants: o outro quer sincronizar; asked: ele tocou em "Sincronizar agora" (tenta mesmo logo
@@ -1080,14 +1092,17 @@
       closed: false,
       peerLikes: new Set(),
       // O que cada lado ofereceu de endereço e até onde a conexão chegou (para explicar uma falha).
-      net: { mine: new Set(), peer: new Set(), myPub: new Set(), peerPub: new Set(), ice: 'new', opened: false, gotPeer: false },
+      net: { mine: new Set(), peer: new Set(), myPub: new Set(), peerPub: new Set(), ice: 'new', up: false, opened: false, gotPeer: false },
     };
     rt.session = s;
     // Sem o canal nunca ter aberto, é "sem conexão direta" (os dois não se acharam); depois de aberto,
     // "parou de responder". Quem abre a conexão cria o canal antes de tudo: o canal existir não basta.
     const lost = () => (s.net.opened ? 'parou de responder' : 'sem conexão direta');
     pc.addEventListener('icecandidate', (e) => e.candidate && noteCands(s, e.candidate.candidate, true));
-    pc.addEventListener('iceconnectionstatechange', () => (s.net.ice = pc.iceConnectionState));
+    pc.addEventListener('iceconnectionstatechange', () => {
+      s.net.ice = pc.iceConnectionState;
+      if (s.net.ice === 'connected' || s.net.ice === 'completed') s.net.up = true;
+    });
     pc.addEventListener('connectionstatechange', () => {
       if (pc.connectionState === 'failed') endSession(s, false, lost());
     });

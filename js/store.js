@@ -45,8 +45,13 @@
     });
   }
 
+  // Uma cópia da Trilha sem a vez (copias.js) não grava: a biblioteca dela na memória pode estar velha,
+  // e o que ela gravasse desfaria o que a cópia com a vez mudou. force: o recado que ela deixa para
+  // depois de recarregar (pwa.js, músicas abertas pelo sistema).
+  const muted = () => !!(V.copia && V.copia.mute);
   // Executa fn(objectStore) numa transação e resolve com o resultado do último pedido.
-  function run(store, mode, fn) {
+  function run(store, mode, fn, force) {
+    if (mode === 'readwrite' && !force && muted()) return Promise.resolve();
     return new Promise((resolve, reject) => {
       let t;
       try {
@@ -79,9 +84,9 @@
       if (!db) return Promise.resolve(mem[store].get(key));
       return run(store, 'readonly', (s) => s.get(key));
     },
-    put(store, value) {
+    put(store, value, force) {
       if (!db) return Promise.resolve(void mem[store].set(keyOf(store, value), value));
-      return run(store, 'readwrite', (s) => s.put(value));
+      return run(store, 'readwrite', (s) => s.put(value), force);
     },
     putMany(store, values) {
       if (!values.length) return Promise.resolve();

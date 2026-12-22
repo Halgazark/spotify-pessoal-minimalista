@@ -8,16 +8,17 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 2. **Como é feito:** HTML, CSS e JavaScript puros, **sem build, sem dependências e sem servidor**. Abre direto do `index.html` (inclusive por `file://`). Num endereço `https` (GitHub Pages, por exemplo), vira app instalável (PWA) no celular e no computador, que abre sem internet: `manifest.json`, `sw.js` e `js/pwa.js`.
 3. **Onde ficam os dados:** no IndexedDB `vitrola` do navegador (metadados, capas, letras, playlists e, no modo cópia, o próprio áudio). Nada sai do aparelho, com duas exceções, as duas ligadas só pela pessoa: os nomes usados na busca de fotos e capas (versão 1.4, desligada no começo) e a conexão entre os aparelhos dela (versão 1.5), cifrada de ponta a ponta.
    - O app se chamava **Vitrola** até a versão 1.2 e virou **Trilha** na 1.3 (a primeira publicação da 1.3, por algumas horas, se chamou **Onda**). Os nomes internos `vitrola` ficaram de propósito: o banco IndexedDB, a chave `localStorage` `vitrola:player`, o cache do service worker e o id `vitrola-musica` do seletor de pasta. **Não troque:** a pessoa perderia a biblioteca, o estado do player ou a pasta lembrada. Backups com `app: 'vitrola'` ou `'onda'` continuam aceitos.
-4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`). Os módulos conversam por eventos (`V.on` / `V.emit`).
+4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`, `V.copia`). Os módulos conversam por eventos (`V.on` / `V.emit`).
 5. **Duas interfaces (versão 1.4):** a **Clássica** (barra lateral, telas, player embaixo) e o **Fluxo** (`js/fluxo.js`), em tela cheia por cima dela. A pessoa escolhe em Ajustes, pela tecla V ou pelos botões de onda e "Clássica".
 6. **Aparelhos conectados (versão 1.5):** o celular (Android) com as mesmas músicas do computador, pareado por QR code, e as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva nos dois. Motor em `js/sync.js`, telas em `js/aparelhos.js`. Seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo. Na 1.6: o celular lê o código pela própria Trilha ("Ler código") e, quando a conexão direta não abre, a tela diz por quê e o que fazer (o caso comum, um roteador sem multicast, se resolve com a permissão da câmera).
 7. **App para Android (APK, versão 1.6):** `android/` é um projeto Android sem código no app que abre o site num Trusted Web Activity do Chrome (biblioteca androidbrowserhelper do Google). Divide a biblioteca com o Chrome e se atualiza com o site. O APK atual é o 1.0.1: o 1.0 fechava ao abrir. Seção "App para Android (APK, versão 1.6)", no fim deste arquivo, e `android/LEIA-ME.md`.
-8. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
+8. **Uma Trilha por vez em cada aparelho (versão 1.6.1):** as cópias abertas no mesmo navegador dividem o armazenamento e o id de aparelho conectado. No Android, contam o APK, o app instalado pelo Chrome e as abas; no computador, a janela do app e as abas. Só uma cópia fica ativa (`js/copias.js`, `V.copia`). As outras mostram um aviso com "Usar aqui", não gravam nada e não falam com a rede. Antes, as duas respondiam ao outro aparelho, e a conexão direta caía. Seção "Uma Trilha por vez (versão 1.6.1)", no fim deste arquivo.
+9. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
 1. **Sem build e sem dependências.** Nada de npm, bundler, framework ou `import`/`export` no app: módulos ES não carregam por `file://`. Cada arquivo de `js/` é uma função autoexecutável no formato `(() => { const V = window.V; ... V.algo = {...}; })();`.
-2. **Ordem de carregamento** (no fim do `index.html`): `util → store → tags → library → artwork → retro → qr → nostr → sync → player → demo → ui → views → fluxo → platform → pwa → aparelhos → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
+2. **Ordem de carregamento** (no fim do `index.html`): `util → store → tags → library → artwork → retro → qr → nostr → sync → player → demo → ui → views → fluxo → platform → pwa → aparelhos → copias → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
 3. **Escape de HTML.** Todo texto que vem de arquivo ou da pessoa (título, artista, álbum, nome de arquivo, nome de playlist, letra) passa por `u.esc()` antes de entrar em `innerHTML`, ou vai por `textContent`. O teste de ponta a ponta importa um arquivo com título `<img src=x onerror=...>` e falha se ele executar.
 4. **Sem `alert`, `confirm` e `prompt`** (a plataforma de artefatos bloqueia). Use `UI.dialog`, `UI.confirmDlg`, `UI.promptDlg` e `UI.toast`.
 5. **Texto da interface em pt-BR**, direto e simples, sem jargão técnico (veja "Tom do texto" em `docs/DESIGN.md`).
@@ -53,6 +54,11 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
     - Não use `<link rel="preload">` para a fonte: por `file://` o navegador bloqueia esse pedido e o console mostra erro (o `@font-face` sozinho funciona).
 16. **A chave de assinatura do APK nunca entra no repositório nem no pacote.** `trilha.jks` e `android/keystore.properties` ficam com a pessoa; o `.gitignore` e o `tools/empacotar.py` os deixam de fora. Sem a mesma chave, um APK novo não instala por cima do antigo. O repositório é público.
 17. **Nenhum APK sai sem o teste da abertura** (`cd android && ./gradlew testDebugUnitTest`, em `android/LEIA-ME.md`, "Testar a abertura"). O APK 1.0 compilava, passava no `apksigner` e no `aapt2` e mesmo assim fechava ao abrir: faltava no manifesto uma tela que a biblioteca liga. Toda tela que a biblioteca liga ou abre precisa estar declarada no manifesto.
+18. **Uma cópia parada não grava nem fala com a rede** (versão 1.6.1, `js/copias.js`).
+    - Com `V.copia.mute`, `V.store` recusa as gravações (`readwrite`) e `P.flush` sai sem gravar.
+    - Gravação nova vai por `V.store`. Se precisar de `localStorage` ou de outro armazenamento, confira `V.copia.mute` antes.
+    - Algo novo que fala com a rede, toca som ou segura um recurso do aparelho precisa parar em `lost()`, como já param `V.sync.sleep()`, a pausa do player e `V.art.on = false`.
+    - Nos testes, páginas no mesmo contexto do Playwright dividem o armazenamento: a página nova assume e a anterior para. Veja `tests/duas-copias.mjs` e o passo "Fluxo: aberto numa janela nova" do `tests/e2e.mjs`.
 
 ## Mapa dos arquivos
 
@@ -65,22 +71,23 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `fonts/` | | Figtree variável em dois recortes woff2: `latin` e `latin-ext`. O `@font-face` declara os pesos de 400 a 800; os arquivos vão de 300 a 900, se um dia precisar (amplie a faixa no CSS). Licença em `OFL.txt` | |
 | `icons/` | | Ícones do app: `icon.svg` e `favicon-32.png` (aba), `icon-192/512.png` (normal), `maskable-192/512.png` (com fundo, para recorte do Android), `apple-touch-icon.png` (iPhone). Desenho em `docs/DESIGN.md`, "Ícone do app" | |
 | `js/util.js` | `V.u`, `V.on`, `V.emit` | DOM, escape, formatação, hashes, aleatoriedade com semente, cores, ícones SVG e o barramento de eventos | `$`, `$$`, `esc`, `fmtTime`, `fmtBytes`, `plural`, `norm` (sem acento e minúsculo), `cmp`, `hashId`, `hashBytes`, `debounce`, `throttle`, `rng`, `shuffle`, `daySeed`, `dominantColor`, `accentFrom`, `icon(nome)` |
-| `js/store.js` | `V.store` | IndexedDB com reserva em memória | `init`, `all`, `get`, `put`, `putMany`, `del`, `delMany`, `clear`, `range(store, de, até)`, `delRange`, `kv(k, padrão)`, `setKv`, `estimate`, `persist`, `persisted`, `persistent` |
+| `js/store.js` | `V.store` | IndexedDB com reserva em memória. Com `V.copia.mute` (cópia parada), recusa as gravações, menos as com `force` | `init`, `all`, `get`, `put`, `putMany`, `del`, `delMany`, `clear`, `range(store, de, até)`, `delRange`, `kv(k, padrão)`, `setKv`, `estimate`, `persist`, `persisted`, `persistent` |
 | `js/tags.js` | `V.tags` | Leitor de tags e duração sem dependências (ID3, Vorbis, MP4, RIFF). Com o campo `ARTISTS` (um valor por artista), ele substitui `ARTIST` | `parse(blob) → Meta`, `genreName`, `GENRES` |
 | `js/library.js` | `V.lib` | Importação, capas, letras, separação de artistas (o critério do Spotify), índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `splitNames`, `creditsOf`, `creditNames`, `artistsOf`, `artistName`, `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot`, `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `getFile`, `lyricsOf`, `toggleLike`, `countPlay`, `createPlaylist`..., `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
 | `js/artwork.js` | `V.art` | Fotos de artistas e capas de álbuns pela internet (Deezer), opcional: busca automática, escolha manual ("Trocar foto…", "Trocar capa…"), imagem do computador e as cópias guardadas no aparelho. Os pedidos saem de um `iframe` isolado, em JSONP | `init`, `start`, `setOn`, `run`, `offer`, `statusText`, `pick`, `keep`, `keepAll`, `findArtist`, `findAlbum`, `get`, `fetchBytes`, `available`, `on` |
 | `js/retro.js` | `V.retro` | Diário de escuta (um registro por música ouvida, no store `kv`) e as contas da Retrospectiva, puras e testadas | `start`, `progress`, `end`, `flush`, `live`, `resume`, `load`, `clear`, `forget`, `exportData`, `importData`, `periods`, `defaultPeriod`, `bounds`, `topName`, `summarize` |
 | `js/qr.js` | `V.qr` | Gerador de QR code, código próprio (ISO/IEC 18004): modo byte (UTF-8), níveis L, M, Q e H, versões 1 a 40, máscara escolhida pela pontuação da norma. Desenha em SVG, preto no branco, com `role="img"` e rótulo | `svg(texto, { ecl, border, label })`, `matrix(texto, { ecl, mask, version })` → `{ size, version, ecl, mask, get(linha, coluna) }` |
 | `js/nostr.js` | `V.nostr` | Cliente mínimo da rede Nostr: chaves secp256k1 e assinaturas Schnorr (BIP-340) em `BigInt`, eventos (NIP-01), resposta ao `AUTH` (NIP-42) e um conjunto de relays com reconexão, fila de eventos e confirmação (`OK`) | `keys(semente)` → `{ sk, pub }`, `sign(sk, mensagem)`, `event(chaves, tipo, etiquetas, texto, criado)`, `pool(urls, { key, onEvent, onStatus, onEose })` → `{ sub, unsub, publish, wake, close, open }` |
-| `js/sync.js` | `V.sync` | Aparelhos conectados, sem DOM: pareamento pelo link do QR, diário de saída de operações, recados cifrados nos relays, presença, conexão direta (WebRTC) com o estado completo e as músicas, junção das duas bibliotecas | `start`, `invite(onState)`, `join(código, onState, { signal, wait })`, `list`, `syncNow`, `stop`, `setRule`, `unpair`, `excluded`, `forgetExcluded`, `receiving`, `ui` (ganchos das telas), `_t` (só para os testes) |
-| `js/player.js` | `V.player` | Um único `<audio>`: contexto, fila manual, aleatório, repetir, volume, ReplayGain, contagem de plays (e o diário), pré-carga, Media Session, estado salvo (com a audição em andamento) | `playContext`, `next`, `prev`, `toggle`, `seek`, `addToQueue`, `playNext`, `upcoming`, `setShuffle`, `cycleRepeat`, `setVolume`, `setRG`, `restore`, `retry`, `time`, `duration`, `isPlaying` |
+| `js/sync.js` | `V.sync` | Aparelhos conectados, sem DOM: pareamento pelo link do QR, diário de saída de operações, recados cifrados nos relays, presença, conexão direta (WebRTC) com o estado completo e as músicas, junção das duas bibliotecas | `start`, `invite(onState)`, `join(código, onState, { signal, wait })`, `list`, `syncNow`, `sleep` (cópia parada: fecha as conexões e não abre mais), `stop`, `setRule`, `unpair`, `excluded`, `forgetExcluded`, `receiving`, `ui` (ganchos das telas), `_t` (só para os testes) |
+| `js/player.js` | `V.player` | Um único `<audio>`: contexto, fila manual, aleatório, repetir, volume, ReplayGain, contagem de plays (e o diário), pré-carga, Media Session, estado salvo (com a audição em andamento; numa cópia parada, não grava) | `flush`, `playContext`, `next`, `prev`, `toggle`, `seek`, `addToQueue`, `playNext`, `upcoming`, `setShuffle`, `cycleRepeat`, `setVolume`, `setRG`, `restore`, `retry`, `time`, `duration`, `isPlaying` |
 | `js/demo.js` | `V.demo` | 6 álbuns de exemplo fictícios: capas desenhadas em canvas e áudio sintetizado na hora; letra sincronizada em "Manhã de Domingo" | `install`, `render`, `ALBUMS` |
-| `js/ui.js` | `V.ui` (`UI`) | Navegação e histórico, lista virtual de músicas (`VList`), cartões, menus, diálogos, toasts, barra do player, fila, tela "tocando agora", cor dinâmica, fluxo de importação, erros de reprodução | `go`, `step`, `render`, `refresh`, `resolve`, `playCtx`, `mountList`, `menu`, `trackMenu`, `ctxMenu`, `dialog`, `confirmDlg`, `promptDlg`, `toast`, `details`, `applyAccent`, `openNp`, `closeNp`, `importFlow`, `addFolder` |
+| `js/ui.js` | `V.ui` (`UI`) | Navegação e histórico, lista virtual de músicas (`VList`), cartões, menus, diálogos, toasts, barra do player, fila, tela "tocando agora", cor dinâmica, fluxo de importação, erros de reprodução | `go`, `step`, `render`, `refresh`, `resolve`, `playCtx`, `mountList`, `menu`, `trackMenu`, `ctxMenu`, `dialog`, `confirmDlg`, `promptDlg`, `closeDialogs`, `toast`, `details`, `applyAccent`, `openNp`, `closeNp`, `importFlow`, `addFolder` |
 | `js/views.js` | `V.views` | As telas. Cada uma é `views.nome = (route) => ({ title, html, mount(el) })` | `inicio`, `busca`, `retrospectiva`, `biblioteca`, `albuns`, `album`, `artistas`, `artista`, `musicas`, `curtidas`, `playlists`, `playlist`, `genero`, `decada`, `mix`, `ajustes`; também define `UI.setSort`, `UI.setQuery`, `UI.KEYS`, `UI.keysHTML`, `UI.retroPeriod`, `UI.retroSave`, `UI.retroIds`, `UI.vizTable` |
 | `js/fluxo.js` | `V.fluxo` | O Fluxo, a interface alternativa em tela cheia: campo de cor tirado da capa, a onda da música como barra de progresso (decodificada do arquivo), título e letra sincronizada, e o "rio" do que ouvir. As contas não usam o DOM e têm teste no Node | `show(on, { instant, restore })`, `setLayout(v, { tell })`, `chip(aba, foco)`, `state()`, `on`, `tab`; contas: `peaks`, `calmWave`, `sample`, `lineAt`, `fieldColors`, `titleSize`, `blend` |
 | `js/platform.js` | `V.plat` | Integração opcional com a plataforma de artefatos do Claude (`window.claude`): downloads, app de desktop, exportar, recarga a quente | `exportBackup`, `saveFile`, `initDesktop`, `trayToggle`, `install`, `applyHot` |
-| `js/pwa.js` | `V.pwa` | App instalável: registra o `sw.js`, preenche "Ajustes → Aplicativo" (botão Instalar, caminho no iPhone, "você está no app") e recebe músicas e atalhos vindos do sistema (`launchQueue`) | `start` (chamado no boot), `install`, `openFiles(files)`, `launch(params)`, `usable`, `standalone()` |
-| `js/aparelhos.js` | `V.devices` | As telas dos aparelhos conectados: Ajustes → Seus aparelhos (lista, estado, regra, botões), o diálogo do QR code, o link `#parear=` (o segredo sai do endereço na hora), a confirmação, "Quais músicas trazer?", o andamento no canto (`#task`) e os avisos. Preenche os ganchos `V.sync.ui` | `start` (chamado no boot), `section`, `invite`, `join`, `syncNow`, `unpair`, `setRule`, `stop`, `forget`, `removeNote`, `paired` |
+| `js/pwa.js` | `V.pwa` | App instalável: registra o `sw.js`, preenche "Ajustes → Aplicativo" (botão Instalar, caminho no iPhone, "você está no app") e recebe músicas e atalhos vindos do sistema (`launchQueue`). Numa cópia parada, guarda os arquivos em `kv` `abrir`, assume e os abre depois de recarregar | `start` (chamado no boot), `install`, `openFiles(files)`, `launch(params)`, `usable`, `standalone()` |
+| `js/aparelhos.js` | `V.devices` | As telas dos aparelhos conectados: Ajustes → Seus aparelhos (lista, estado, regra, botões), o diálogo do QR code, o link `#parear=` (o segredo sai do endereço na hora), a confirmação, "Quais músicas trazer?", o andamento no canto (`#task`) e os avisos. Preenche os ganchos `V.sync.ui` | `start` (chamado no boot), `section`, `invite`, `join`, `copyDetails`, `syncNow`, `unpair`, `setRule`, `stop`, `forget`, `removeNote`, `paired`, `pairing` (convite ou entrada em andamento), `hasCode` (link `#parear=` lido) |
+| `js/copias.js` | `V.copia` | Uma Trilha ativa por aparelho (1.6.1): a trava `trilha:ativa` (Web Locks), o canal `trilha:copias` (BroadcastChannel) para perguntar o que a outra cópia faz, o aviso ("A Trilha já está aberta em outra janela" ou "foi aberta", com "Usar aqui") e a parada (`lost`), que pausa, grava o player, fecha os diálogos, chama `V.sync.sleep()`, cancela a importação, desliga a busca de imagens, limpa a Media Session e bloqueia as gravações. Não liga dentro de iframe nem sem Web Locks | `claim` (no começo do boot), `take(antes)`, `active`, `dormant`, `guarded`, `mute` |
 | `js/app.js` | | Boot, cliques (`data-go` e `data-act` → mapa `ACT`), atalhos de teclado, arrastar e soltar. Publica `UI.TOP` (as telas de primeiro nível) | `boot`, `ACT`, `grant` |
 | `tests/library.test.mjs` | | Funções puras: caminho, LRC, qualidade, agrupamento de álbuns, separação de artistas e coletâneas | |
 | `tests/retro.test.mjs` | | Diário e contas da Retrospectiva: totais, rankings, destaques, fusos e horário de verão, backup, apagar e as corridas entre leitura, gravação e retomada | |
@@ -89,6 +96,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/qr.test.mjs` | | O gerador de QR code: matrizes iguais, módulo a módulo, às de outro gerador (segno, em Python), capacidades, alinhamento, Reed-Solomon e o SVG | |
 | `tests/sync.test.mjs` | | A sincronização sem navegador: dois (e três) aparelhos simulados em contextos `vm` separados, trocando operações e o estado completo | |
 | `tests/aparelhos.mjs` | | Ponta a ponta dos aparelhos conectados: dois Chromium (computador e celular Android, com câmera e leitor de QR simulados) e o relay de `tests/servidor.mjs` | |
+| `tests/duas-copias.mjs` | | A Trilha aberta duas vezes no mesmo aparelho (1.6.1): a trava, o aviso, quem assume e quando, a cópia parada que não grava, a sincronização com um dos aparelhos aberto duas vezes e o motivo em "Copiar detalhes" | |
 | `tests/servidor.mjs` | | O site e um relay Nostr mínimo (NIP-01, NIP-42) num servidor só, para os testes dos aparelhos; confere ids e, se pedido, as assinaturas; `/ctl` é um quadro de recados entre processos | `startServer` |
 | `tests/rede.mjs` | | Opcional (Linux, root): a conexão direta numa rede de verdade, com dois Chromium em network namespaces numa ponte, mDNS do Chrome ligado, roteador sem multicast e isolamento de clientes | |
 | `tests/perf.mjs` | | Mede o desempenho com uma biblioteca sintética (padrão: 20 mil músicas) | |
@@ -282,15 +290,16 @@ Os ganchos das telas para o motor dos aparelhos não são eventos: `aparelhos.js
 Os detalhes estão em `docs/ARQUITETURA.md`.
 
 1. **Boot** (`app.js`):
-   1. `store.init()`;
-   2. lê `settings` e `sorts`;
-   3. `L.load()`;
-   4. instala os exemplos se a biblioteca está vazia e `demoDone` não existe;
-   5. `P.restore()`;
-   6. pinta a barra;
-   7. `UI.go(âncora ou 'inicio')`;
-   8. `V.plat.applyHot()` e `initDesktop()`;
-   9. `V.pwa.start()`: passa a receber as músicas e os atalhos que o sistema mandar (app instalado).
+   1. `V.copia.claim()`: espera a vez, se outra cópia da Trilha estiver aberta e ocupada no mesmo aparelho (sem a trava, segue na hora);
+   2. `store.init()`;
+   3. lê `settings` e `sorts`;
+   4. `L.load()`;
+   5. instala os exemplos se a biblioteca está vazia e `demoDone` não existe;
+   6. `P.restore()`;
+   7. pinta a barra;
+   8. `UI.go(âncora ou 'inicio')`;
+   9. `V.plat.applyHot()` e `initDesktop()`;
+   10. `V.pwa.start()`: passa a receber as músicas e os atalhos que o sistema mandar (app instalado) e abre os arquivos deixados em `kv` `abrir` por uma cópia que assumiu.
 2. **Importar.** A entrada pode ser o botão (`<input webkitdirectory>` ou `showDirectoryPicker`) ou arrastar e soltar (`L.fromDrop`). Depois:
    1. `UI.importFlow` escolhe o modo (`copy`, ou `session` se não couber);
    2. `L.importEntries` lê as tags, a capa (embutida ou `cover.jpg` da pasta) e a letra (embutida ou `.lrc`);
@@ -417,7 +426,7 @@ Precisa do Playwright com Chromium. Resultado atual: 106 etapas, sem erros no co
 - artistas separados como no Spotify ("A; B", "A / B", participação no título, "&" de dupla inteiro), o submenu "Ir para o artista", a biblioteca de antes da 1.3 se arrumando ao abrir (e, desde a 1.3.1, a música lida numa pasta "Álbum - Artista" repetida) e o foco sem contorno no título ao trocar de tela pelo teclado;
 - app instalável: a lista `SHELL` contra as pastas, o Chrome considera o app instalável (manifesto e ícones), tudo guardado, abre sem internet (também numa subpasta de um servidor que troca `/index.html` por `/`), rede primeiro com espera de 4 s, convite de instalação, atalhos do ícone, "Abrir com", texto do iPhone, texto dentro do app instalado (a tela cheia comum não conta) e nenhum service worker por `file://` ou dentro de iframe;
 - fotos e capas (1.4), com o Deezer simulado (o Playwright responde aos pedidos da API e das imagens): o aviso da tela Artistas liga a busca; "Trocar foto…" escolhe uma opção, que continua valendo com a busca desligada; as cópias guardadas aparecem sem internet, também depois de recarregar; sem a imagem, a tela volta para a capa dos arquivos; dentro de um iframe, a busca some;
-- Fluxo (1.4): escolher em Ajustes e continuar aberto ao recarregar; tocar pelo rio, com a onda do arquivo e a letra sincronizada; a onda como barra de progresso (teclado, clique e dica); abas e cartões pelo teclado e a busca; o menu do cartão e a tecla Q; Esc, o botão Clássica e a tecla V; o nome do artista; janela nova e atalho para uma tela; tela baixa no tema claro, sem nada sobreposto; a fila aberta numa tela média, coberta pelo Fluxo e pela tela cheia; e o celular.
+- Fluxo (1.4): escolher em Ajustes e continuar aberto ao recarregar; tocar pelo rio, com a onda do arquivo e a letra sincronizada; a onda como barra de progresso (teclado, clique e dica); abas e cartões pelo teclado e a busca; o menu do cartão e a tecla Q; Esc, o botão Clássica e a tecla V; o nome do artista; janela nova e atalho para uma tela (com a trava da 1.6.1: a janela nova assume, a primeira mostra o aviso, e a vez volta quando a nova fecha); tela baixa no tema claro, sem nada sobreposto; a fila aberta numa tela média, coberta pelo Fluxo e pela tela cheia; e o celular.
 
 Sem a pasta de fixtures, ele pula a importação. Se ele não achar o Playwright, aponte a variável `PLAYWRIGHT` para o pacote.
 
@@ -430,7 +439,7 @@ ORDEM=computador node tests/aparelhos.mjs /tmp/fixtures   # ou ORDEM=celular
 
 Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×860 escuro e celular Android "Galaxy S24" claro) e um relay Nostr mínimo (`tests/servidor.mjs`: WebSocket, NIP-01, NIP-42 e conferência das assinaturas BIP-340, que antes confere a si mesma com os vetores da norma). O Chromium sobe com WebRTC liberado para endereços locais (sem os nomes `.local`: isso fica para o `tests/rede.mjs`) e com uma câmera falsa; no celular, um `BarcodeDetector` simulado devolve o que estiver em `window.__qr` (o Chromium do Linux não tem leitor de QR). Quem abre a conexão direta é o aparelho de id menor, e os ids são sorteados: `ORDEM` fixa qual dos dois abre, e o resumo do fim diz qual abriu. Ao mexer na conexão direta, rode com as duas ordens. Resultado atual: 30 etapas nas duas ordens, sem erros no console. Cobre:
 - dentro de um iframe, a seção explica que não funciona;
-- o QR code na tela é o do link copiado; o link aberto no próprio computador e um código estragado dão avisos claros;
+- o QR code na tela é o do link copiado; um código estragado dá aviso claro; o link aberto no próprio computador, numa outra aba, espera com o aviso das cópias (a outra está conectando), que explica que o link é para o outro aparelho, e o código do computador continua valendo;
 - o código sai do endereço do celular, a Trilha pergunta antes de conectar, os dois se veem em Ajustes;
 - "Quais músicas trazer?" com os números certos; o andamento nos dois; "Parar" e "Sincronizar agora" no celular e depois no computador (assim, em toda execução, um deles é o que não abre a conexão direta): interrompe, o outro avisa que pausou lá, não recomeça sozinho, continua na hora e de onde parou, e o "Pausado no …" some;
 - músicas, capas, letras, curtidas, playlist, contagens (inclusive as de antes do diário) e Retrospectiva iguais; a música recebida toca;
@@ -450,13 +459,29 @@ Opcional: a conexão direta numa rede de verdade. Só no Linux, como root, com `
 - roteador sem multicast (UDP 5353 bloqueado nos dois): a conexão não abre; o celular mostra "O Wi-Fi não deixou os dois aparelhos se acharem" com "Permitir a câmera" e "Copiar detalhes", o computador diz para tocar em "Permitir a câmera" no celular; com a permissão, a Trilha tenta de novo sozinha e as 21 músicas chegam;
 - isolamento de clientes (`ebtables` corta o caminho entre os dois na ponte), com a câmera já permitida: nada passa, e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem entre si.
 
-Ao mexer em `candKind`, `netSummary`, `netWhy` ou nos textos de falha, rode este também. Ele apaga a ponte e os namespaces ao sair.
+Ao mexer em `candKind`, `netSummary`, `netWhy` ou nos textos de falha, rode este também. Ele apaga a ponte e os namespaces ao sair. Foi ele que mostrou, na 1.6.1, que o Chromium 158 diz `disconnected` sem nunca ter conectado: no isolamento, o lado que tinha o endereço do outro passou de `checking` a `disconnected` em uns 15 s. Por isso `netWhy` só diz `caiu` com `up`.
+
+```bash
+node tests/duas-copias.mjs
+```
+
+A Trilha aberta duas vezes no mesmo aparelho (versão 1.6.1), com o relay de `tests/servidor.mjs` e dois contextos do Chromium (computador e celular), cada um com até duas páginas que dividem o armazenamento. `ORDEM` como no `tests/aparelhos.mjs`. Resultado atual: 10 etapas nas duas ordens, sem erros no console. Antes da trava, com o computador aberto duas vezes e `ORDEM=computador`, as 4 rodadas falhavam com "sem conexão direta" e estado final `disconnected`. Cobre:
+- a cópia nova assume e a outra para: aviso, `mute`, nenhum relay, foco no botão "Usar aqui", o resto inerte;
+- o celular e depois o computador abertos duas vezes: cada "Sincronizar agora" do outro aparelho sincroniza, e a cópia parada nunca abre sessão;
+- fechar a cópia parada não desfaz o estado do player da ativa (`localStorage` e `kv`);
+- fechar a ativa devolve a vez à parada, que recarrega com a música certa;
+- com a ativa tocando, a nova espera com o aviso e assume sozinha quando a música para;
+- "Usar aqui" na parada: ela recarrega e assume, a música da outra para e a Media Session fica vazia;
+- a parada que volta à frente, com a outra sem fazer nada, assume;
+- "Copiar detalhes": o relatório de 21 de dezembro de 2026 (sem `up`) dá `isolado` e "chegou a conectar: não deu para saber"; com `up: false`, `isolado`; com `up: true`, `caiu`.
+
+Nos testes, todas as páginas contam como à vista: o Chromium sem janela não esconde nenhuma. A etapa da parada que volta à frente troca `visibilityState` na página.
 
 ```bash
 node tests/estresse.mjs 400 1
 ```
 
-Estresse com 400 ações por cenário e semente 1 (troque os números para variar). Resultado atual (1.4): sem problemas com as sementes 1 a 5 e 400 ações. Desde a 1.4 ele também aperta V e clica na onda do Fluxo, e confere a cada ação que o Fluxo e a tela cheia nunca ficam abertos juntos, que a Clássica só fica inerte com um deles na frente e que a fila nunca aparece por cima deles.
+Estresse com 400 ações por cenário e semente 1 (troque os números para variar). Resultado atual (1.4): sem problemas com as sementes 1 a 5 e 400 ações; na 1.6.1, com a semente 1 e 400 ações, também. Desde a 1.4 ele também aperta V e clica na onda do Fluxo, e confere a cada ação que o Fluxo e a tela cheia nunca ficam abertos juntos, que a Clássica só fica inerte com um deles na frente e que a fila nunca aparece por cima deles.
 
 ```bash
 node tests/perf.mjs
@@ -476,10 +501,10 @@ No navegador, com 20 mil músicas, o app abre em menos de 1 s e cada tela desenh
 Com os testes passando:
 
 ```bash
-python3 tools/empacotar.py 1.6
+python3 tools/empacotar.py 1.6.1
 ```
 
-Troque `1.6` pelo número da versão nova; sem número, sai `1.6`. Numa versão nova, troque o número também em "Sobre" (Ajustes, `js/views.js`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
+Troque `1.6.1` pelo número da versão nova; sem número, sai `1.6.1`. Numa versão nova, troque o número também em `V.versao` (`js/util.js`: aparece em "Sobre" e em "Copiar detalhes" e vai para o outro aparelho no `hi`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
 - o `.zip`, com o projeto inteiro;
 - o `-para-ia.md`, com tudo num arquivo de texto, para IAs que não aceitam `.zip`.
 
@@ -516,6 +541,7 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 - **Fotos e capas da internet:** dependem do Deezer (API pública, sem chave e sem contrato). As cópias dependem de o servidor de imagens permitir o download pelo navegador (CORS): hoje ele permite (conferido em 21 de dezembro de 2026, `docs/REFERENCIAS.md`); se mudar, as imagens continuam aparecendo pelo endereço, só que sem cópia. O Deezer não publica um limite de pedidos; a Trilha faz no máximo 4 por segundo. A regra prefere deixar um artista sem foto a mostrar a pessoa errada: nomes curtos ou muito comuns podem ficar sem foto (dá para escolher em "Trocar foto…").
 - **Onda do Fluxo:** só de arquivos que o navegador decodifica, com até 12 minutos e 64 MB (6 minutos e 24 MB no celular e em aparelhos com menos de 4 GB de memória). Fora disso, fica a ondulação regular.
 - **Aparelhos conectados:** veja "Limites" na seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo.
+- **Uma Trilha por vez:** vale só dentro de um navegador (perfil). O Chrome e o Edge no mesmo computador já têm bibliotecas separadas e contam como aparelhos diferentes. Sem a Web Locks API e dentro do artefato, não há trava. A cópia parada que assume recarrega a página, em cerca de 1 s.
 - **APK:** precisa do Chrome no celular. O teste da abertura vai até o pedido ao Chrome, num Android simulado; o APK não foi aberto num Android de verdade nem num emulador antes da entrega. O 1.0 fechou ao abrir no celular da pessoa. Se o `assetlinks.json` sair da raiz do domínio (repositório `Halgazark.github.io`), volta a abrir com uma barra de endereço em cima. Veja a seção "App para Android (APK, versão 1.6)", no fim deste arquivo.
 - **Diário de escuta:** cresce um registro por música ouvida (cerca de 150 bytes; 10 mil audições ocupam uns 1,5 MB) e não é podado sozinho. Dá para apagar em Ajustes.
 
@@ -675,7 +701,11 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - `js/sync.js` anota os tipos de candidato de cada lado (`candKind`, `noteCands`, `s.net`) e, quando o canal nunca abriu, guarda o resumo em `lastFail.net` (`netSummary`); o `hi` leva o tipo de rede (`net`);
   - `js/aparelhos.js` tira o motivo (`netWhy`: `redes`, `isolado`, `nomes`) e o texto (`failText`), mostra "Permitir a câmera" (`allowCamera`) e "Copiar detalhes" (`copyDetails`, sem nenhum endereço), e tenta de novo sozinho quando a permissão vira `granted` (`retryAfterCamera`);
   - por dentro, com a tabela dos motivos, em `docs/ARQUITETURA.md`, seção 16.11.
-- **Testes:** `tests/qr.test.mjs`, `tests/sync.test.mjs`, `tests/aparelhos.mjs` e, para a conexão direta numa rede de verdade, `tests/rede.mjs` (seção "Testes").
+- **O relatório de 21 de dezembro de 2026 (1.6.1):** a pessoa mandou o "Copiar detalhes" do computador (Windows, Edge 159): "sem conexão direta (motivo provável: isolado)", endereços daqui `mdns, stun`, de lá `ip, stun`, convite entregue, mesma saída para a internet, estado final `disconnected`. Duas causas dão exatamente esse relatório, e ele não diz qual foi:
+  - **a Trilha aberta duas vezes no mesmo aparelho** (o APK e o Chrome no celular, ou a janela do app e uma aba no computador): as cópias têm o mesmo id e o mesmo par e respondiam as duas; a sessão de um lado era trocada no meio, e a conexão caía antes de o canal abrir. Reproduzido no `tests/duas-copias.mjs` (4 de 4 rodadas falhavam) e corrigido com a trava (seção "Uma Trilha por vez (versão 1.6.1)");
+  - **um Wi-Fi que não deixa os aparelhos conversarem** (o motivo `isolado`): no `tests/rede.mjs`, o Chromium 158 passou de `checking` a `disconnected` em uns 15 s, sem nunca conectar. A norma do WebRTC prevê isso: `disconnected` também quer dizer "verificou todos os pares e não achou conexão, mas ainda espera candidatos", e a Trilha nunca avisa que os candidatos acabaram.
+  - Por isso, desde a 1.6.1, `s.net.up` anota se o ICE chegou a `connected` ou `completed`, e `netWhy` só diz `caiu` ("chegaram a se conectar, mas a conexão caiu antes de começar") com `up`. "Copiar detalhes" mostra "chegou a conectar" (sim, não, ou "não deu para saber" num relatório sem o campo) e as duas versões da Trilha (o `hi` leva `ver`, guardado em `rt.peerVer`). **`disconnected` sozinho não prova que a conexão abriu.**
+- **Testes:** `tests/qr.test.mjs`, `tests/sync.test.mjs`, `tests/aparelhos.mjs`, `tests/duas-copias.mjs` e, para a conexão direta numa rede de verdade, `tests/rede.mjs` (seção "Testes").
 - **Limites:**
   - As músicas só passam com os dois abertos. O Android pausa a página com a tela apagada ou com a Trilha em segundo plano: a tela fica acesa enquanto recebe, mas a Trilha precisa ficar na frente.
   - Sem servidor TURN: em redes que não deixam conexão direta (algumas operadoras de 4G e 5G, Wi-Fi de empresa, de visitantes ou com isolamento de clientes), as músicas não passam; curtidas, playlists e escutas continuam pelos relays. Daí o "de preferência no mesmo Wi-Fi". Não use um servidor TURN público e gratuito para passar as músicas: seria abusar de um serviço de terceiros com tráfego pesado.
@@ -720,3 +750,25 @@ A pessoa pediu "um app mesmo, tipo um APK no celular", para usar e para mandar a
   - o site em tela cheia;
   - os atalhos com a música tocando;
   - a biblioteca igual à do Chrome.
+
+## Uma Trilha por vez (versão 1.6.1)
+
+**Problema.** Cópias da Trilha abertas no mesmo navegador dividem o IndexedDB, o `localStorage` e, com eles, o id do aparelho (`sync:me`) e os pares. No Android, contam o APK (que abre o site no Chrome), o app instalado pelo Chrome e as abas; no computador, a janela do app e as abas. Para o outro aparelho, as duas cópias são o mesmo aparelho: as duas respondiam ao mesmo convite, e a conexão direta caía antes de abrir. As duas também gravavam o estado do player e as mudanças da biblioteca, uma por cima da outra.
+
+**Solução** (`js/copias.js`, `V.copia`):
+- **A trava.** A cópia ativa segura a trava `trilha:ativa` da Web Locks API. No boot (`claim`), a cópia nova pede a trava com `ifAvailable`. Se outra a tem, pergunta pelo canal `trilha:copias` (BroadcastChannel) o que ela está fazendo: tocando, sincronizando, adicionando músicas ou conectando um aparelho. Se a outra está livre (parada, sem resposta ou sem fazer nada) e a nova está à vista, a nova toma a trava (`steal`). A outra perde a trava e para (`lost`).
+- **A espera.** Com a outra ocupada, a nova mostra "A Trilha já está aberta em outra janela", diz o que a outra está fazendo e espera numa fila da trava (com `AbortController`). A cada 3 s, pergunta de novo e assume sozinha, se estiver à vista, quando a mesma cópia ficar livre. Se uma terceira ficar com a vez no meio, espera a pessoa escolher. "Usar aqui" toma a trava na hora.
+- **A parada** (`lost`), nesta ordem: pausa; grava o player (`P.flush`); fecha os diálogos (`UI.closeDialogs`, o que cancela convite e entrada); `V.sync.sleep()`; cancela a importação; desliga a busca de imagens; limpa a Media Session; liga `mute`; mostra "A Trilha foi aberta em outra janela"; entra na fila da trava.
+- **A volta.** Quando a ativa fecha, a parada ganha a trava pela fila e recarrega depois de 2 s, para ler o que a outra gravou. Nesse intervalo, ela responde `dormant: true`, para uma cópia que esteja recarregando tomar a trava na hora. "Usar aqui" numa parada toma a trava e recarrega. A parada que volta à frente (`visibilitychange`) assume se a outra não estiver ocupada.
+- **`mute`** começa ligado onde a trava funciona e só desliga quando a cópia ganha a trava. Assim, uma cópia que ainda espera não grava nada no carregamento, nem o estado vazio do player (o `flush` de `pagehide` é registrado antes do boot).
+- **Ficha (`token`).** Cada pedido da trava tem uma ficha. Um pedido velho que ganha a trava depois de outro mais novo solta a trava na hora.
+- **"Abrir com" numa cópia parada** (`pwa.js`): os arquivos vão para `kv` `abrir` (gravação com `force`, a única que passa pelo `mute`), a cópia assume e recarrega, e o `V.pwa.start()` do boot abre os arquivos.
+- **O link `#parear=` numa cópia parada** (`aparelhos.js`, `hashchange`): a cópia assume e recarrega, e o boot lê o código.
+- **Link aberto no próprio aparelho que mostra o código:** a aba nova espera, porque a outra está conectando, e o aviso explica que o link é para o outro aparelho. Antes, a aba abria e o computador respondia "self" ao convite.
+- **Sem trava:** dentro de um iframe (o artefato) ou sem `navigator.locks`, `claim` desliga `mute` e segue, como antes da 1.6.1.
+
+**Textos:** os títulos acima; "Só uma Trilha funciona por vez em cada aparelho, para uma não desfazer o que a outra muda." mais, no celular, "No celular, o app da Trilha e a Trilha aberta no Chrome contam como duas." ou, no computador, "A janela do app instalado e uma aba do navegador contam como duas."; o que a outra faz ("Ela está tocando música agora. Se você usar aqui, a música de lá para.", e os de sincronizar, adicionar músicas e conectar um aparelho); o botão "Usar aqui". O aviso é um diálogo de tela cheia, com o resto da página inerte e o foco preso no botão. Visual em `docs/DESIGN.md`.
+
+**Testes:** `tests/duas-copias.mjs` (seção "Testes"); o passo "Fluxo: aberto numa janela nova" do `tests/e2e.mjs`; o passo do link aberto no próprio computador do `tests/aparelhos.mjs`.
+
+**Por dentro:** `docs/ARQUITETURA.md`, seção "Uma Trilha por vez em cada aparelho".
