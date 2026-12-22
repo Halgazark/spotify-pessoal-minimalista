@@ -8,7 +8,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
 - **Duas interfaces:** a **Clássica**, com a barra lateral, as telas da biblioteca e o player embaixo, e o **Fluxo**, em tela cheia: o fundo ganha as cores da capa e se move devagar, a onda da própria música é a barra de progresso, a letra vira o destaque e o que ouvir em seguida fica logo embaixo. Troque em Ajustes ou pela tecla V.
 - **Fotos e capas da internet (opcional):** fotos para os artistas e capas para os álbuns que não têm, buscadas no Deezer e guardadas no aparelho, para aparecer mesmo sem internet. No menu de cada artista ou álbum dá para escolher outra imagem, ou uma do computador.
-- **Celular e computador com as mesmas músicas (1.5):** conecte o celular lendo um QR code na tela do computador. As músicas passam direto de um para o outro pelo Wi-Fi e ficam guardadas no celular, para tocar sem internet. Curtidas, playlists, contagens de plays, tocadas recentemente e a Retrospectiva ficam iguais nos dois, sozinhas, mesmo que um deles esteja desligado na hora. Veja [como conectar](#celular-e-computador-com-as-mesmas-músicas).
+- **Celular e computador com as mesmas músicas (1.5):** conecte o celular lendo, pela própria Trilha, um QR code na tela do computador. As músicas passam direto de um para o outro pelo Wi-Fi e ficam guardadas no celular, para tocar sem internet. Curtidas, playlists, contagens de plays, tocadas recentemente e a Retrospectiva ficam iguais nos dois, sozinhas, mesmo que um deles esteja desligado na hora. Desde a 1.6, quando as músicas não passam, a Trilha diz por quê e o que fazer; no caso mais comum (um roteador que não deixa os aparelhos se acharem), um toque em **Permitir a câmera** resolve. Veja [como conectar](#celular-e-computador-com-as-mesmas-músicas).
 - **Artistas como no Spotify:** "A; B", "A feat. B" e participações no título viram artistas separados, cada um com página; duplas como "Jorge & Mateus" ficam inteiras.
 - **Retrospectiva particular:** a trilha sonora do seu ano, que dá o nome ao app. É como as retrospectivas de fim de ano dos serviços de streaming, só que a qualquer hora e para qualquer período, calculada no seu navegador.
 
@@ -148,7 +148,8 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 **Conectar (uma vez só):**
 
 1. No computador, vá em **Ajustes → Seus aparelhos → Conectar um celular**. Aparece um QR code.
-2. No celular, abra a câmera, aponte para o código e toque no link. A Trilha abre no Chrome e pergunta **Conectar aparelhos?**: toque em **Conectar**.
+2. No celular, abra a Trilha (o app ou o site) em **Ajustes → Seus aparelhos** e toque em **Ler código**. Na primeira vez, o Chrome pede a câmera: toque em **Permitir**. Aponte para o código, e os dois se conectam. Ler pela Trilha, e não pela câmera do celular, também ajuda a conexão direta (veja "Se conectou, mas as músicas não passam", abaixo). Sem câmera, **Colar o link** aceita o link que o computador copia em **Copiar link**.
+   - Ainda sem a Trilha no celular? Aponte a câmera do celular para o código e toque no link que aparecer. A Trilha abre no Chrome e pergunta **Conectar aparelhos?**: toque em **Conectar**.
 3. O celular pergunta **Quais músicas trazer?**: todas, ou só as curtidas e as das playlists. Ele mostra quantas são, o tamanho e o espaço livre.
 4. Deixe a Trilha aberta e na frente nos dois enquanto as músicas passam, de preferência no mesmo Wi-Fi. O andamento aparece no canto da tela e em Ajustes, e a tela do celular fica acesa enquanto recebe. **Parar**, no canto, interrompe o envio.
 5. Depois, instale o app no celular (**⋮ → Instalar app**): no Android, o app instalado e a aba do Chrome no mesmo endereço dividem as músicas.
@@ -162,10 +163,15 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 - Em **Ajustes → Seus aparelhos**: o estado de cada aparelho ("Aberto agora", "Visto há 5 min", "Recebendo 8 de 21 músicas"), **Trazer músicas de lá** (todas, curtidas e playlists ou nenhuma), **Sincronizar agora** (compara tudo e continua um envio parado) e **Desconectar** (os dois param de se acertar; as músicas que já passaram ficam).
 - Também funciona entre dois computadores, ou com um tablet: **Conectar outro aparelho**.
 
-**Se não conectar:**
+**Se conectou, mas as músicas não passam:**
 
+Conectar (o QR code) e passar as músicas usam caminhos diferentes. Curtidas, playlists e escutas vão pelos servidores de conexão, cifradas; as músicas vão direto de um aparelho para o outro, e é essa conexão direta que às vezes não abre. Quando isso acontece, **Ajustes → Seus aparelhos** diz por quê, nos dois aparelhos:
+
+- **"O Wi-Fi não deixou os dois aparelhos se acharem"**: o caso mais comum, mesmo com os dois no mesmo Wi-Fi. Toque em **Permitir a câmera** no celular e depois em **Permitir** no aviso do Chrome; a Trilha tenta de novo sozinha. O que acontece: para proteger a sua privacidade, o Chrome esconde o endereço do aparelho no Wi-Fi (algo como 192.168.0.12) atrás de um nome que só funciona se o roteador repassar um tipo de mensagem entre os aparelhos (multicast), e muitos roteadores não repassam. Com a permissão da câmera, o Chrome passa a usar o endereço de verdade (ele faz isso com qualquer site que tenha a câmera ou o microfone), e o outro aparelho acha o celular. A câmera só liga para ler códigos, e nada é gravado. Se você tocou em **Ler código** para conectar e permitiu a câmera, isso já está feito. Negou a câmera antes? Libere no Chrome, em **⋮ → Configurações → Configurações do site → Câmera**, e toque em **Sincronizar agora**.
+- **"Os dois parecem estar em redes diferentes"**: um está no 4G ou 5G, ou em outro Wi-Fi. Ponha os dois no mesmo Wi-Fi e toque em **Sincronizar agora**.
+- **"O Wi-Fi não deixa os aparelhos conversarem entre si"**: redes de visitantes, de hotel e de algumas empresas, e roteadores com o "isolamento de clientes" (às vezes chamado de "AP isolation") ligado, separam os aparelhos de propósito. Use a rede principal, com os dois no mesmo roteador, ou desligue o isolamento nas configurações do roteador.
+- **Copiar detalhes** copia um resumo do que aconteceu (os tipos de endereço de cada lado, o estado da conexão, o tipo de rede, o navegador; nenhum endereço de verdade), para mandar a quem estiver ajudando, uma pessoa ou outra IA.
 - As músicas só passam com os dois abertos. No Android, com a tela apagada ou com outro app na frente, o Chrome pode pausar a Trilha: deixe-a na frente até terminar.
-- Redes que isolam os aparelhos (Wi-Fi de visitantes, de hotel, de algumas empresas) e aparelhos em redes diferentes podem impedir a conexão direta. A Trilha avisa: "Da última vez, não deu para conectar direto". Curtidas, playlists e escutas passam mesmo assim, porque não dependem da conexão direta.
 - O link do QR code conecta um aparelho só e para de valer quando você fecha a janela do código. Enquanto ele está na tela, não o compartilhe.
 
 ### Como os artistas são separados
@@ -242,7 +248,8 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 - **Aparelhos conectados** (só liga quando você conecta um aparelho):
   - as músicas vão direto de um aparelho para o outro (WebRTC, que o navegador sempre cifra) e não passam por servidor nenhum;
   - para os dois se acharem, e para guardar as mudanças enquanto um deles está fechado, a Trilha usa servidores públicos e gratuitos da rede Nostr (`relay.damus.io`, `nos.lol`, `relay.primal.net` e `nostr.mom`). O que vai para lá é cifrado (AES-GCM) com uma chave que só os seus aparelhos têm: os servidores veem uma chave pública aleatória, a hora e o tamanho dos recados e o endereço IP, nunca nomes de músicas, playlists ou aparelhos;
-  - para achar o caminho da conexão direta, o navegador consulta servidores STUN do Google e da Cloudflare, que veem o endereço IP, como em qualquer chamada de vídeo pelo navegador.
+  - para achar o caminho da conexão direta, o navegador consulta servidores STUN do Google e da Cloudflare, que veem o endereço IP, como em qualquer chamada de vídeo pelo navegador;
+  - a câmera (só no celular, e só se você permitir) liga apenas na janela **Ler código**, para ler o QR code; nada é gravado nem enviado. Com essa permissão, o Chrome deixa a Trilha mandar ao outro aparelho o endereço do celular no Wi-Fi (por exemplo, 192.168.0.12), dentro do convite cifrado da conexão direta.
 - O app instalado guarda uma cópia dos **arquivos do próprio app** (código, fonte e ícones) para abrir sem internet. As músicas não passam por essa cópia.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai do computador.
@@ -333,7 +340,13 @@ Teste de ponta a ponta num Chromium de verdade (106 etapas): tocar, fila, curtid
 node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
 ```
 
-Os aparelhos conectados de ponta a ponta (28 etapas), com dois navegadores de verdade, um no papel do computador e outro no de um celular Android, e um servidor Nostr mínimo, local, no lugar dos públicos. Confere o QR code e o link (e os avisos de código estragado e de link aberto no próprio computador), a pergunta de quais músicas trazer, o envio com **Parar** e **Sincronizar agora** nos dois aparelhos, as mesmas músicas, capas, letras, curtidas, playlists, contagens e Retrospectiva nos dois, as mudanças nos dois sentidos (com um deles fechado e com o servidor fora do ar por uns segundos), a conexão que abre mesmo quando o servidor perde a oferta e a resposta, apagar músicas e o histórico, **Receber de novo** no meio de um envio, desconectar e, do lado do servidor, que só passou texto cifrado, com assinaturas válidas. Qual dos dois abre a conexão direta é sorteado; para fixar, rode com `ORDEM=computador` ou `ORDEM=celular` antes do comando.
+Os aparelhos conectados de ponta a ponta (30 etapas), com dois navegadores de verdade, um no papel do computador e outro no de um celular Android, e um servidor Nostr mínimo, local, no lugar dos públicos (`tests/servidor.mjs`). Confere o QR code e o link (e os avisos de código estragado e de link aberto no próprio computador), a pergunta de quais músicas trazer, o envio com **Parar** e **Sincronizar agora** nos dois aparelhos, as mesmas músicas, capas, letras, curtidas, playlists, contagens e Retrospectiva nos dois, as mudanças nos dois sentidos (com um deles fechado e com o servidor fora do ar por uns segundos), a conexão que abre mesmo quando o servidor perde a oferta e a resposta, apagar músicas e o histórico, **Receber de novo** no meio de um envio, desconectar, conectar de novo pelo **Ler código** (com uma câmera simulada) e **Colar o link** e, do lado do servidor, que só passou texto cifrado, com assinaturas válidas. Qual dos dois abre a conexão direta é sorteado; para fixar, rode com `ORDEM=computador` ou `ORDEM=celular` antes do comando.
+
+```bash
+sudo node tests/rede.mjs /tmp/fixtures
+```
+
+A conexão direta numa rede de verdade (3 cenários; só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, ele avisa e pula). Cada navegador fica numa rede isolada do Linux (network namespace), as duas ligadas por uma ponte, como dois aparelhos no mesmo Wi-Fi, e com o esconderijo de endereços do Chrome (mDNS) ligado, como no celular. Confere que as músicas passam no Wi-Fi comum; que, num roteador que não repassa multicast, a conexão direta não abre, o celular explica e mostra **Permitir a câmera**, o computador diz para tocar no celular e, com a permissão, as músicas passam; e que, com o isolamento de clientes ligado, os dois dizem que o Wi-Fi não deixa os aparelhos conversarem.
 
 ```bash
 node tests/estresse.mjs 400 1

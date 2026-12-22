@@ -213,6 +213,9 @@
     'pwa-install': () => V.pwa.install(),
     // Aparelhos conectados (aparelhos.js).
     'sync-invite': () => V.devices.invite(),
+    'sync-scan': () => V.devices.scan(),
+    'sync-camera': (el) => V.devices.allowCamera(el.dataset.id),
+    'sync-details': (el) => V.devices.copyDetails(el.dataset.id),
     'sync-now': (el) => V.devices.syncNow(el.dataset.id),
     'sync-unpair': (el) => V.devices.unpair(el.dataset.id),
     'sync-rule': (el) => V.devices.setRule(el.dataset.id, el.dataset.val),

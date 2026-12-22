@@ -17,20 +17,23 @@
 // letras, curtidas, playlists, contagens e Retrospectiva iguais nos dois; mudanças nos dois
 // sentidos pelo relay, inclusive com um dos aparelhos fechado e com o relay fora do ar por uns
 // segundos (e a reconexão na hora quando a tela acende); oferta e resposta perdidas no relay;
-// remoção; "Receber de novo" no meio de um envio; apagar histórico; desconectar. E, do lado do
+// remoção; "Receber de novo" no meio de um envio; apagar histórico; desconectar; e conectar de novo
+// pelo "Ler código" do celular (câmera falsa do Chromium; o leitor de QR, que o Chromium do Linux não
+// tem, é trocado por um que devolve o link do código). E, do lado do
 // relay: assinaturas BIP-340 válidas, ids certos, a resposta ao AUTH (NIP-42) e só texto cifrado
 // (nenhum nome de música).
 //
-// O relay e o site rodam num servidor só, numa porta livre. O Chromium sobe com WebRTC liberado para
-// endereços locais (no contêiner não há mDNS) e sem exigir clique para tocar.
+// O relay e o site rodam num servidor só, numa porta livre (tests/servidor.mjs). O Chromium sobe com
+// WebRTC liberado para endereços locais (no contêiner não há mDNS) e sem exigir clique para tocar. A
+// conexão direta com o mDNS de verdade, entre duas redes, fica no teste de rede (tests/rede.mjs).
 
-import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { startServer } from './servidor.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIX = process.argv[2] ? path.resolve(process.argv[2]) : null;
@@ -152,128 +155,8 @@ if (
 }
 
 /* ---------- site e relay ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-const server = http.createServer((req, res) => {
-  const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (rel === '/__iframe.html') {
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-    return res.end('<!DOCTYPE html><title>moldura</title><iframe src="/index.html#ajustes" style="width:1100px;height:760px;border:0"></iframe>');
-  }
-  const file = path.join(ROOT, rel === '/' ? 'index.html' : rel);
-  if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    res.writeHead(404);
-    return res.end('404');
-  }
-  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
-  fs.createReadStream(file).pipe(res);
-});
-
-// Relay Nostr mínimo (NIP-01, NIP-42) sobre um WebSocket escrito aqui (RFC 6455, só o necessário).
-// lose: { computador: n, celular: n } perde os próximos n avisos grandes (oferta ou resposta, os
-// únicos com SDP) daquele aparelho, como quando o outro está sem conexão com o relay.
-const relay = { conns: new Set(), stored: [], events: [], badId: 0, badSig: 0, auths: 0, down: false, lose: {}, lost: [] };
-const BIG = 700; // tamanho do conteúdo cifrado acima do qual um aviso tem SDP (oi, pausa e tchau ficam bem abaixo)
-const eventId = (ev) => crypto.createHash('sha256').update(JSON.stringify([0, ev.pubkey, ev.created_at, ev.kind, ev.tags, ev.content])).digest('hex');
-const dTag = (ev) => (ev.tags.find((t) => t[0] === 'd') || [])[1] || '';
-function frame(op, data) {
-  const head = data.length < 126 ? Buffer.from([0x80 | op, data.length]) : data.length < 65536 ? Buffer.from([0x80 | op, 126, data.length >> 8, data.length & 255]) : Buffer.concat([Buffer.from([0x80 | op, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(data.length)); return b; })()]);
-  return Buffer.concat([head, data]);
-}
-const send = (c, msg) => c.socket.writable && c.socket.write(frame(1, Buffer.from(JSON.stringify(msg))));
-function matches(f, ev) {
-  if (f.ids && !f.ids.includes(ev.id)) return false;
-  if (f.kinds && !f.kinds.includes(ev.kind)) return false;
-  if (f.authors && !f.authors.includes(ev.pubkey)) return false;
-  if (f.since && ev.created_at < f.since) return false;
-  if (f.until && ev.created_at > f.until) return false;
-  for (const k of Object.keys(f)) if (k[0] === '#' && !ev.tags.some((t) => t[0] === k.slice(1) && f[k].includes(t[1]))) return false;
-  return true;
-}
-function onMessage(c, text) {
-  let msg;
-  try {
-    msg = JSON.parse(text);
-  } catch {
-    return;
-  }
-  if (!Array.isArray(msg)) return;
-  if (msg[0] === 'EVENT') {
-    const ev = msg[1];
-    if (!ev || eventId(ev) !== ev.id) return relay.badId++, send(c, ['OK', ev && ev.id, false, 'invalid: id']);
-    if (!verify(ev.pubkey, ev.id, ev.sig)) return relay.badSig++, send(c, ['OK', ev.id, false, 'invalid: sig']);
-    relay.events.push(ev);
-    if (ev.kind < 20000 || ev.kind >= 30000) {
-      // Endereçável (30000–39999): fica só o mais novo de cada chave + tipo + etiqueta d.
-      const i = ev.kind >= 30000 ? relay.stored.findIndex((x) => x.kind === ev.kind && x.pubkey === ev.pubkey && dTag(x) === dTag(ev)) : -1;
-      if (i >= 0 && relay.stored[i].created_at >= ev.created_at) return send(c, ['OK', ev.id, true, 'duplicate: older']);
-      if (i >= 0) relay.stored.splice(i, 1);
-      relay.stored.push(ev);
-    }
-    send(c, ['OK', ev.id, true, '']);
-    if (ev.kind === 21088 && ev.content.length > BIG && relay.lose[c.who] > 0) return relay.lose[c.who]--, relay.lost.push(c.who);
-    for (const o of relay.conns) for (const [sid, filters] of o.subs) if (filters.some((f) => matches(f, ev))) send(o, ['EVENT', sid, ev]);
-  } else if (msg[0] === 'REQ') {
-    const [, sid, ...filters] = msg;
-    c.subs.set(sid, filters);
-    for (const ev of relay.stored) if (filters.some((f) => matches(f, ev))) send(c, ['EVENT', sid, ev]);
-    send(c, ['EOSE', sid]);
-  } else if (msg[0] === 'CLOSE') c.subs.delete(msg[1]);
-  else if (msg[0] === 'AUTH') {
-    const ev = msg[1];
-    const ch = ev && (ev.tags.find((t) => t[0] === 'challenge') || [])[1];
-    if (ev && ev.kind === 22242 && ch === c.challenge && eventId(ev) === ev.id && verify(ev.pubkey, ev.id, ev.sig)) relay.auths++;
-  }
-}
-server.on('upgrade', (req, socket) => {
-  if (relay.down || !/^\/relay/.test(req.url)) return socket.end('HTTP/1.1 503 Service Unavailable\r\n\r\n');
-  const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  const who = /Android/.test(req.headers['user-agent'] || '') ? 'celular' : 'computador';
-  const c = { socket, who, subs: new Map(), buf: Buffer.alloc(0), parts: [], challenge: crypto.randomBytes(8).toString('hex') };
-  relay.conns.add(c);
-  socket.on('close', () => relay.conns.delete(c));
-  socket.on('error', () => {});
-  socket.on('data', (d) => {
-    c.buf = Buffer.concat([c.buf, d]);
-    for (;;) {
-      const b = c.buf;
-      if (b.length < 2) return;
-      const fin = b[0] & 0x80;
-      const op = b[0] & 0x0f;
-      let len = b[1] & 0x7f;
-      let off = 2;
-      if (len === 126) {
-        if (b.length < 4) return;
-        len = b.readUInt16BE(2);
-        off = 4;
-      } else if (len === 127) {
-        if (b.length < 10) return;
-        len = Number(b.readBigUInt64BE(2));
-        off = 10;
-      }
-      const masked = b[1] & 0x80;
-      if (b.length < off + (masked ? 4 : 0) + len) return;
-      const mask = masked ? b.subarray(off, off + 4) : null;
-      off += masked ? 4 : 0;
-      const data = Buffer.from(b.subarray(off, off + len));
-      if (mask) for (let i = 0; i < data.length; i++) data[i] ^= mask[i & 3];
-      c.buf = b.subarray(off + len);
-      if (op === 8) return socket.end(frame(8, Buffer.alloc(0)));
-      if (op === 9) socket.write(frame(10, data));
-      else if (op <= 2) {
-        c.parts.push(data);
-        if (fin) {
-          const text = Buffer.concat(c.parts).toString('utf8');
-          c.parts = [];
-          onMessage(c, text);
-        }
-      }
-    }
-  });
-  send(c, ['AUTH', c.challenge]);
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const PORT = server.address().port;
+// O site e o relay Nostr mínimo ficam em tests/servidor.mjs (o teste de rede usa os mesmos).
+const { server, relay, port: PORT, BIG } = await startServer({ root: ROOT, verify });
 const URL_APP = `http://127.0.0.1:${PORT}/index.html`;
 const CFG = { relays: [`ws://127.0.0.1:${PORT}/relay`], ice: [] };
 
@@ -281,7 +164,7 @@ const CFG = { relays: [`ws://127.0.0.1:${PORT}/relay`], ice: [] };
 const utf8 = /utf-?8/i.test(process.env.LC_ALL || process.env.LANG || '') ? {} : { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' };
 const browser = await pw.chromium.launch({
   env: { ...process.env, ...utf8 },
-  args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection', '--autoplay-policy=no-user-gesture-required'],
+  args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 });
 const errors = [];
 let outage = false; // relay fora do ar de propósito: o navegador registra as tentativas de conexão
@@ -296,6 +179,29 @@ const pcCtx = await browser.newContext({ viewport: { width: 1280, height: 860 },
 await pcCtx.addInitScript(setCfg, CFG);
 const celCtx = await browser.newContext({ ...pw.devices['Galaxy S24'], colorScheme: 'light' });
 await celCtx.addInitScript(setCfg, CFG);
+// Celular: o leitor de QR do Chrome do Android (BarcodeDetector) não existe no Chromium do Linux; este
+// devolve o que estiver em window.__qr. E a conta das câmeras ligadas, para ver que o leitor desliga.
+await celCtx.addInitScript(() => {
+  if (!('BarcodeDetector' in window))
+    window.BarcodeDetector = class {
+      static async getSupportedFormats() {
+        return ['qr_code'];
+      }
+      async detect() {
+        return window.__qr ? [{ rawValue: window.__qr, format: 'qr_code' }] : [];
+      }
+    };
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) return;
+  const streams = [];
+  const get = md.getUserMedia.bind(md);
+  md.getUserMedia = async (c) => {
+    const st = await get(c);
+    streams.push(st);
+    return st;
+  };
+  window.__camLive = () => streams.filter((st) => st.getTracks().some((t) => t.readyState === 'live')).length;
+});
 async function openPage(ctx, who, url = URL_APP) {
   const p = await ctx.newPage();
   watch(p, who);
@@ -750,6 +656,49 @@ await step('“Desconectar” no celular desconecta os dois; as músicas ficam',
   await until(pc, () => V.sync.pairs.length === 0 && document.querySelector('#sync-set [data-act="sync-invite"].primary'), null, 20000);
   ok((await copies(cel)) === n, 'as músicas recebidas sumiram');
   await shot(cel, 'celular-desconectado');
+});
+
+await step('celular: “Ler código” lê o QR pela câmera da própria Trilha e conecta, sem perguntar de novo', async () => {
+  await until(cel, () => !!document.querySelector('#sync-set [data-act="sync-scan"].primary'), null, 10000);
+  await pc.click('#sync-set [data-act="sync-invite"]');
+  await until(pc, () => /Esperando o celular/.test(document.querySelector('.dlg .pair-st').textContent), null, 10000);
+  await pc.click('.dlg [data-copy]');
+  const url = await js(pc, () => navigator.clipboard.readText());
+  await cel.click('#sync-set [data-act="sync-scan"]');
+  // A câmera (falsa) liga e o leitor procura; ainda não há código na frente.
+  await until(cel, () => {
+    const v = document.querySelector('.dlg .scan video');
+    return !!v && !!v.srcObject && v.readyState >= 2 && /Aponte para o código/.test(document.querySelector('.dlg .pair-st').textContent);
+  }, null, 10000);
+  await shot(cel, 'celular-ler-codigo');
+  // Um QR que não é da Trilha: avisa e continua procurando.
+  await js(cel, () => (window.__qr = 'https://exemplo.com/cardapio'));
+  await until(cel, () => /não é da Trilha/.test(document.querySelector('.dlg .pair-st').textContent), null, 5000);
+  await js(cel, (u) => (window.__qr = u), url);
+  await toastHas(cel, 'Conectado com o Computador Linux', 20000);
+  await js(cel, () => (window.__qr = '')); // o código sai da frente da câmera
+  const after = await js(cel, () => ({
+    scan: !!document.querySelector('.dlg .scan'),
+    asked: [...document.querySelectorAll('.dlg h2')].some((h) => /Conectar aparelhos\?/.test(h.textContent)),
+    cam: window.__camLive(),
+  }));
+  ok(!after.scan && !after.asked && after.cam === 0, 'leitor aberto, pergunta repetida ou câmera ligada: ' + JSON.stringify(after));
+  await until(pc, () => V.sync.pairs.length === 1 && !document.querySelector('.dlg .pair-qr'), null, 20000);
+  ok((await js(cel, () => V.sync.pairs.length)) === 1, 'o celular não guardou o par');
+  // Pode vir a pergunta de quais músicas trazer (o par é novo): "Agora não".
+  await sleep(1500);
+  if (await js(cel, () => [...document.querySelectorAll('.dlg h2')].some((h) => /Quais músicas trazer/.test(h.textContent)))) await cel.click('.dlg .acts .btn');
+});
+
+await step('celular: “Colar o link” aceita só um link de código da Trilha', async () => {
+  await cel.click('#sync-set [data-act="sync-scan"]');
+  await cel.waitForSelector('.dlg [data-show-paste]', { timeout: 5000 });
+  await cel.click('.dlg [data-show-paste]');
+  await cel.fill('.dlg .scan-paste input', 'https://exemplo.com/#outra-coisa');
+  await cel.click('.dlg [data-paste]');
+  await until(cel, () => /não é um código da Trilha/.test(document.querySelector('.dlg .pair-st').textContent), null, 5000);
+  await cel.click('.dlg .acts .btn');
+  await until(cel, () => !document.querySelector('.dlg .scan') && window.__camLive() === 0, null, 5000);
 });
 
 await step('o relay só viu texto cifrado, com assinaturas e ids certos, e o AUTH respondido', async () => {

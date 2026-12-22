@@ -2,8 +2,8 @@
 """
 Gera o pacote para compartilhar a Trilha com pessoas ou com outras IAs.
 
-    python3 tools/empacotar.py          (versão 1.5, a atual)
-    python3 tools/empacotar.py 1.6      (outra versão)
+    python3 tools/empacotar.py          (versão 1.6, a atual)
+    python3 tools/empacotar.py 1.7      (outra versão)
 
 Cria em dist/:
   trilha-<versão>.zip          o projeto inteiro (código, documentação, testes e ferramentas) numa pasta trilha/
@@ -19,14 +19,18 @@ import sys
 import zipfile
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FORA = {'dist', '__pycache__', 'node_modules'}
+FORA = {'dist', '__pycache__', 'node_modules', 'build'}
+# Nunca vão no pacote: a chave de assinatura do APK e o que aponta para ela ou para o SDK desta máquina.
+SEGREDOS = {'local.properties', 'keystore.properties'}
+FORA_EXT = ('.pyc', '.jks', '.keystore', '.apk', '.aab')
 # Ordem de leitura do arquivo único: a documentação, a casca (com o manifesto e o service worker do app instalável),
 # o visual e os scripts na ordem em que o navegador carrega.
 # O que não estiver aqui vem depois, em ordem alfabética (testes e ferramentas).
 PRIMEIROS = ['AGENTS.md', 'README.md', 'docs/ARQUITETURA.md', 'docs/DESIGN.md', 'docs/REFERENCIAS.md', 'index.html', 'manifest.json',
              'sw.js', 'css/app.css']
 LINGUAGEM = {'.md': 'markdown', '.html': 'html', '.css': 'css', '.js': 'javascript', '.mjs': 'javascript',
-             '.py': 'python', '.json': 'json', '.svg': 'xml', '.txt': 'text'}
+             '.py': 'python', '.json': 'json', '.svg': 'xml', '.txt': 'text', '.xml': 'xml', '.kts': 'kotlin',
+             '.properties': 'properties', '.bat': 'bat'}
 
 
 def arquivos():
@@ -35,7 +39,7 @@ def arquivos():
     for pasta, subpastas, nomes in os.walk(RAIZ):
         subpastas[:] = sorted(p for p in subpastas if p not in FORA and not p.startswith('.'))
         for nome in sorted(nomes):
-            if nome.startswith('.') or nome.endswith('.pyc'):
+            if nome.startswith('.') or nome in SEGREDOS or nome.endswith(FORA_EXT):
                 continue
             achados.append(os.path.relpath(os.path.join(pasta, nome), RAIZ).replace(os.sep, '/'))
     return achados
@@ -63,7 +67,7 @@ def cerca(texto):
 
 
 def main():
-    versao = sys.argv[1] if len(sys.argv) > 1 else '1.5'
+    versao = sys.argv[1] if len(sys.argv) > 1 else '1.6'
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.\-]*', versao):
         sys.exit('Versão inválida. Use algo como 1.0, 1.1 ou 2.0-beta.')
     lista = ordenar(arquivos())

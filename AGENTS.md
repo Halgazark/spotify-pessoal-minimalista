@@ -10,7 +10,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
    - O app se chamava **Vitrola** até a versão 1.2 e virou **Trilha** na 1.3 (a primeira publicação da 1.3, por algumas horas, se chamou **Onda**). Os nomes internos `vitrola` ficaram de propósito: o banco IndexedDB, a chave `localStorage` `vitrola:player`, o cache do service worker e o id `vitrola-musica` do seletor de pasta. **Não troque:** a pessoa perderia a biblioteca, o estado do player ou a pasta lembrada. Backups com `app: 'vitrola'` ou `'onda'` continuam aceitos.
 4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`). Os módulos conversam por eventos (`V.on` / `V.emit`).
 5. **Duas interfaces (versão 1.4):** a **Clássica** (barra lateral, telas, player embaixo) e o **Fluxo** (`js/fluxo.js`), em tela cheia por cima dela. A pessoa escolhe em Ajustes, pela tecla V ou pelos botões de onda e "Clássica".
-6. **Aparelhos conectados (versão 1.5):** o celular (Android) com as mesmas músicas do computador, pareado por QR code, e as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva nos dois. Motor em `js/sync.js`, telas em `js/aparelhos.js`. Seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo.
+6. **Aparelhos conectados (versão 1.5):** o celular (Android) com as mesmas músicas do computador, pareado por QR code, e as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva nos dois. Motor em `js/sync.js`, telas em `js/aparelhos.js`. Seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo. Na 1.6: o celular lê o código pela própria Trilha ("Ler código") e, quando a conexão direta não abre, a tela diz por quê e o que fazer (o caso comum, um roteador sem multicast, se resolve com a permissão da câmera).
 7. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
@@ -33,7 +33,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
    - Motivo: a plataforma de artefatos só aceita `#nome` simples.
 9. **Local-first e sem rede.** Fora as duas exceções abaixo, nenhuma requisição leva dados da biblioteca, e o app não pede nada de fora para funcionar: a fonte Figtree está em `fonts/` (licença SIL OFL, em `fonts/OFL.txt`). Não acrescente CDN, fonte ou script de outro endereço: além da privacidade, o app instalado precisa abrir sem internet.
    - **A única exceção é a busca de fotos e capas** (`js/artwork.js`, versão 1.4): opcional e desligada no começo. Ela manda ao Deezer só nomes (artista, álbum, título de música), de dentro de um `iframe` com `sandbox="allow-scripts"` (outra origem, sem acesso ao IndexedDB nem ao DOM do app), e só aceita endereços de imagem do servidor de imagens do Deezer (`L.webOk`). Detalhes em "Fotos e capas da internet (versão 1.4)", no fim deste arquivo.
-   - **A segunda exceção são os aparelhos conectados** (`js/sync.js` e `js/nostr.js`, versão 1.5), que só usam a rede quando a pessoa conecta um aparelho (o QR code) e enquanto houver um conectado. As músicas vão direto de um aparelho ao outro (WebRTC). Curtidas, playlists, escutas e os convites da conexão passam por relays públicos da rede Nostr, sempre cifrados com AES-GCM pela chave do par (`seal`): nenhum nome de música, playlist ou aparelho sai em texto aberto. O teste `tests/aparelhos.mjs` confere isso no relay. Os servidores STUN (Google e Cloudflare) só ajudam a achar o caminho da conexão direta. Detalhes em "Aparelhos conectados (versão 1.5)", no fim deste arquivo.
+   - **A segunda exceção são os aparelhos conectados** (`js/sync.js` e `js/nostr.js`, versão 1.5), que só usam a rede quando a pessoa conecta um aparelho (o QR code) e enquanto houver um conectado. As músicas vão direto de um aparelho ao outro (WebRTC). Curtidas, playlists, escutas e os convites da conexão passam por relays públicos da rede Nostr, sempre cifrados com AES-GCM pela chave do par (`seal`): nenhum nome de música, playlist ou aparelho sai em texto aberto. O teste `tests/aparelhos.mjs` confere isso no relay. Os servidores STUN (Google e Cloudflare) só ajudam a achar o caminho da conexão direta. A câmera (1.6) só liga no celular, no leitor de código e, por um instante, no botão "Permitir a câmera": nenhuma imagem é gravada ou enviada; com a permissão, o Chrome põe o endereço do celular no Wi-Fi nos candidatos da conexão direta, que vão cifrados só para o outro aparelho do par. Detalhes em "Aparelhos conectados (versão 1.5)", no fim deste arquivo.
    - Não acrescente outra fonte de imagens ou de dados, nem outro servidor, sem a pessoa pedir.
 10. **Código original.** Os projetos de `docs/REFERENCIAS.md` foram só inspiração, e vários são GPL ou AGPL: **não copie código deles**.
 11. **Testes passando antes e depois.** Mudou leitura de caminho, LRC ou agrupamento de álbuns? Acrescente um caso em `tests/library.test.mjs`. Mudou o leitor de tags? Acrescente um arquivo em `tests/make_fixtures.py`.
@@ -85,7 +85,9 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/fluxo.test.mjs` | | As contas do Fluxo: onda (`peaks`), ondulação regular, `sample`, linha da letra (`lineAt`), cores do fundo e tamanho do título | |
 | `tests/qr.test.mjs` | | O gerador de QR code: matrizes iguais, módulo a módulo, às de outro gerador (segno, em Python), capacidades, alinhamento, Reed-Solomon e o SVG | |
 | `tests/sync.test.mjs` | | A sincronização sem navegador: dois (e três) aparelhos simulados em contextos `vm` separados, trocando operações e o estado completo | |
-| `tests/aparelhos.mjs` | | Ponta a ponta dos aparelhos conectados: dois Chromium (computador e celular Android) e um relay Nostr mínimo, local, que confere ids e assinaturas | |
+| `tests/aparelhos.mjs` | | Ponta a ponta dos aparelhos conectados: dois Chromium (computador e celular Android, com câmera e leitor de QR simulados) e o relay de `tests/servidor.mjs` | |
+| `tests/servidor.mjs` | | O site e um relay Nostr mínimo (NIP-01, NIP-42) num servidor só, para os testes dos aparelhos; confere ids e, se pedido, as assinaturas; `/ctl` é um quadro de recados entre processos | `startServer` |
+| `tests/rede.mjs` | | Opcional (Linux, root): a conexão direta numa rede de verdade, com dois Chromium em network namespaces numa ponte, mDNS do Chrome ligado, roteador sem multicast e isolamento de clientes | |
 | `tests/perf.mjs` | | Mede o desempenho com uma biblioteca sintética (padrão: 20 mil músicas) | |
 | `tests/make_fixtures.py` | | Gera 21 arquivos de áudio de teste e `expected.json` | |
 | `tests/tags.test.mjs` | | Confere `V.tags.parse` contra os arquivos gerados, e o campo `ARTISTS` em MP3, FLAC e M4A montados byte a byte | |
@@ -419,7 +421,7 @@ node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
 ORDEM=computador node tests/aparelhos.mjs /tmp/fixtures   # ou ORDEM=celular
 ```
 
-Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×860 escuro e celular Android "Galaxy S24" claro) e um relay Nostr mínimo escrito no próprio teste (WebSocket, NIP-01, NIP-42 e conferência das assinaturas BIP-340, que antes confere a si mesma com os vetores da norma). O Chromium sobe com WebRTC liberado para endereços locais. Quem abre a conexão direta é o aparelho de id menor, e os ids são sorteados: `ORDEM` fixa qual dos dois abre, e o resumo do fim diz qual abriu. Ao mexer na conexão direta, rode com as duas ordens. Resultado atual: 28 etapas nas duas ordens, sem erros no console. Cobre:
+Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×860 escuro e celular Android "Galaxy S24" claro) e um relay Nostr mínimo (`tests/servidor.mjs`: WebSocket, NIP-01, NIP-42 e conferência das assinaturas BIP-340, que antes confere a si mesma com os vetores da norma). O Chromium sobe com WebRTC liberado para endereços locais (sem os nomes `.local`: isso fica para o `tests/rede.mjs`) e com uma câmera falsa; no celular, um `BarcodeDetector` simulado devolve o que estiver em `window.__qr` (o Chromium do Linux não tem leitor de QR). Quem abre a conexão direta é o aparelho de id menor, e os ids são sorteados: `ORDEM` fixa qual dos dois abre, e o resumo do fim diz qual abriu. Ao mexer na conexão direta, rode com as duas ordens. Resultado atual: 30 etapas nas duas ordens, sem erros no console. Cobre:
 - dentro de um iframe, a seção explica que não funciona;
 - o QR code na tela é o do link copiado; o link aberto no próprio computador e um código estragado dão avisos claros;
 - o código sai do endereço do celular, a Trilha pergunta antes de conectar, os dois se veem em Ajustes;
@@ -429,7 +431,19 @@ Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×86
 - o relay perde a primeira oferta e a primeira resposta (o relay do teste descarta, por aparelho, os avisos com SDP): a conexão direta abre assim mesmo, em menos de 20 s, sem falha registrada;
 - música apagada no computador sai do celular; cópia apagada no celular não volta, e "Receber de novo" traz, mesmo tocado no meio de um envio (o plano daquela conexão já estava feito);
 - apagar o histórico vale para os dois; "Desconectar" desconecta os dois e as músicas ficam;
+- "Ler código" no celular: a câmera liga, um QR que não é da Trilha dá aviso e o leitor continua; o QR do computador conecta sem a pergunta "Conectar aparelhos?" e a câmera desliga ao fechar; "Colar o link" recusa um link que não é de código;
 - o relay só viu texto cifrado (nenhum título, playlist ou nome de aparelho), com ids e assinaturas certos e o `AUTH` respondido.
+
+```bash
+sudo node tests/rede.mjs /tmp/fixtures
+```
+
+Opcional: a conexão direta numa rede de verdade. Só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, avisa e sai com 0. O mesmo arquivo é o maestro e cada aparelho (`--aparelho pc|cel`): ele cria uma ponte (`trbr0`, 10.78.0.1, onde ficam o site e o relay) e dois network namespaces (`trilha-cel` e `trilha-pc`), e roda um Chromium em cada um, com `ip netns exec`, sem proxy, com o mDNS do Chrome ligado (como no celular) e vendo o site em 127.0.0.1 por um encaminhamento local (contexto seguro). Os dois conversam por `/ctl` (o link do convite, o que cada tela mostrou, quantas músicas chegaram). Resultado atual: 3 cenários:
+- mesmo Wi-Fi com multicast: as 21 músicas chegam (uns 3 s);
+- roteador sem multicast (UDP 5353 bloqueado nos dois): a conexão não abre; o celular mostra "O Wi-Fi não deixou os dois aparelhos se acharem" com "Permitir a câmera" e "Copiar detalhes", o computador diz para tocar em "Permitir a câmera" no celular; com a permissão, a Trilha tenta de novo sozinha e as 21 músicas chegam;
+- isolamento de clientes (`ebtables` corta o caminho entre os dois na ponte), com a câmera já permitida: nada passa, e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem entre si.
+
+Ao mexer em `candKind`, `netSummary`, `netWhy` ou nos textos de falha, rode este também. Ele apaga a ponte e os namespaces ao sair.
 
 ```bash
 node tests/estresse.mjs 400 1
@@ -455,10 +469,10 @@ No navegador, com 20 mil músicas, o app abre em menos de 1 s e cada tela desenh
 Com os testes passando:
 
 ```bash
-python3 tools/empacotar.py 1.5
+python3 tools/empacotar.py 1.6
 ```
 
-Troque `1.5` pelo número da versão nova; sem número, sai `1.5`. Numa versão nova, troque o número também em "Sobre" (Ajustes, `js/views.js`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
+Troque `1.6` pelo número da versão nova; sem número, sai `1.6`. Numa versão nova, troque o número também em "Sobre" (Ajustes, `js/views.js`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
 - o `.zip`, com o projeto inteiro;
 - o `-para-ia.md`, com tudo num arquivo de texto, para IAs que não aceitam `.zip`.
 
@@ -646,14 +660,20 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - Confira tudo que chega do outro aparelho (`cleanOp`, `cleanPl`, `cleanSrc`, `takeTrack`, `takeCover`): ele é da mesma pessoa, mas o recado passou pela internet.
   - Formato: `v: 1` no recado, no estado e no `hello`. Se mudar, aceite o antigo: os dois aparelhos podem ficar em versões diferentes por um tempo. Pelo mesmo motivo, ao trocar a lista de relays, mantenha alguns em comum com a anterior.
   - `V.sync._t` é só para os testes.
-- **Testes:** `tests/qr.test.mjs`, `tests/sync.test.mjs` e `tests/aparelhos.mjs` (seção "Testes").
+- **Conexão direta no mesmo Wi-Fi (1.6):** o relato da pessoa foi "consegui conectar, só não sincronizou", com os dois no mesmo Wi-Fi. Causa: o Chrome esconde o endereço do aparelho na rede atrás de um nome `.local` (mDNS), que o outro só acha por multicast; muitos roteadores não repassam multicast entre os aparelhos, e sem TURN a conexão direta não abre. Com permissão de câmera ou microfone, o Chrome põe o endereço de verdade, e basta um lado ter. Por isso:
+  - o celular lê o QR pela Trilha ("Ler código", `scan`: `getUserMedia` + `BarcodeDetector`, com "Colar o link" quando não dá), o que já pede a câmera;
+  - `js/sync.js` anota os tipos de candidato de cada lado (`candKind`, `noteCands`, `s.net`) e, quando o canal nunca abriu, guarda o resumo em `lastFail.net` (`netSummary`); o `hi` leva o tipo de rede (`net`);
+  - `js/aparelhos.js` tira o motivo (`netWhy`: `redes`, `isolado`, `nomes`) e o texto (`failText`), mostra "Permitir a câmera" (`allowCamera`) e "Copiar detalhes" (`copyDetails`, sem nenhum endereço), e tenta de novo sozinho quando a permissão vira `granted` (`retryAfterCamera`);
+  - por dentro, com a tabela dos motivos, em `docs/ARQUITETURA.md`, seção 16.11.
+- **Testes:** `tests/qr.test.mjs`, `tests/sync.test.mjs`, `tests/aparelhos.mjs` e, para a conexão direta numa rede de verdade, `tests/rede.mjs` (seção "Testes").
 - **Limites:**
   - As músicas só passam com os dois abertos. O Android pausa a página com a tela apagada ou com a Trilha em segundo plano: a tela fica acesa enquanto recebe, mas a Trilha precisa ficar na frente.
-  - Sem servidor TURN: em redes que não deixam conexão direta (algumas operadoras de 4G e 5G, Wi-Fi de empresa), as músicas não passam; curtidas, playlists e escutas continuam pelos relays. Daí o "de preferência no mesmo Wi-Fi".
+  - Sem servidor TURN: em redes que não deixam conexão direta (algumas operadoras de 4G e 5G, Wi-Fi de empresa, de visitantes ou com isolamento de clientes), as músicas não passam; curtidas, playlists e escutas continuam pelos relays. Daí o "de preferência no mesmo Wi-Fi". Não use um servidor TURN público e gratuito para passar as músicas: seria abusar de um serviço de terceiros com tráfego pesado.
+  - A saída da câmera (1.6) depende de um comportamento do Chrome (com a permissão, ele não esconde os endereços), conferido no Chromium 158. Se o Chrome mudar, o botão deixa de resolver, e a tela continua explicando o motivo. Dois computadores sem câmera, num roteador sem multicast, não têm o que permitir. A permissão dada com "Só desta vez" vale até fechar a Trilha.
   - Músicas abertas só para esta sessão (`src: 'session'`) não vão.
   - Os relays são serviços de terceiros: podem sair do ar ou recusar recados. Veem a chave pública do par (aleatória), a hora, o tamanho e o IP de quem conecta. Os servidores STUN veem o IP.
   - Quem tiver uma foto do QR code e uma gravação do tráfego dos relays no momento do pareamento consegue calcular a chave do par. Mostre o código só para o seu celular.
   - As decisões usam o relógio de cada aparelho: um relógio muito errado pode fazer uma mudança antiga vencer, ou descartar escutas feitas logo depois de um "apagar histórico" vindo do outro aparelho.
   - Um aparelho que fica muito tempo fechado (mais de 5 mil operações esperando) perde as mais antigas do diário. A comparação completa recupera tudo, menos as músicas apagadas nesse intervalo: as cópias delas ficam nele.
   - A chave do par fica no IndexedDB (`sync:pares`): quem tem acesso ao navegador consegue falar como este aparelho.
-  - Testado com dois Chromium, um deles simulando um Android ("Galaxy S24"); não num celular de verdade. No iPhone, pelo Safari, deve funcionar, mas não foi testado.
+  - Testado com dois Chromium, um deles simulando um Android ("Galaxy S24"), e, no `tests/rede.mjs`, em duas redes do Linux ligadas por uma ponte; não num celular de verdade. A pessoa usou num Android de verdade: o pareamento funcionou e as músicas não passaram, o que levou à 1.6. No iPhone, pelo Safari, deve funcionar, mas não foi testado.

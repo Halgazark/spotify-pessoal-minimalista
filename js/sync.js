@@ -767,7 +767,7 @@
   // go: a pessoa tocou em "Sincronizar agora" aqui (o outro tenta na hora, mesmo logo depois de uma falha).
   function hi(rt, re, go) {
     if (!rt.relays) return;
-    sendLive(rt, { t: 'hi', want: wants(rt.pair), lib: libHash(rt.pair), re: re ? 1 : 0, ...(go ? { go: 1 } : {}), name: S.me.name }).catch(() => {});
+    sendLive(rt, { t: 'hi', want: wants(rt.pair), lib: libHash(rt.pair), re: re ? 1 : 0, ...(go ? { go: 1 } : {}), name: S.me.name, net: netType() }).catch(() => {});
   }
   async function onLive(rt, ev) {
     const pair = rt.pair;
@@ -785,6 +785,7 @@
     if (m.t === 'hi') {
       if (typeof m.lib === 'string') pair.peerLib = m.lib;
       if (typeof m.name === 'string' && m.name) pair.peer.name = m.name.slice(0, 60);
+      if (typeof m.net === 'string') rt.peerNet = m.net.slice(0, 20);
       if (m.want && after) {
         rt.wantAt = Math.max(rt.wantAt || 0, m.at);
         if (rt.heldAt) (rt.heldAt = 0), tell(); // em pausa, o outro não pede nada
@@ -810,7 +811,11 @@
       tell();
     } else if (m.t === 'answer' && typeof m.sdp === 'string') {
       const s = rt.session;
-      if (s && s.sid === m.sid && s.initiator && s.pc.signalingState === 'have-local-offer') await s.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+      if (s && s.sid === m.sid && s.initiator && s.pc.signalingState === 'have-local-offer') {
+        noteCands(s, m.sdp, false);
+        s.net.gotPeer = true;
+        await s.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+      }
     } else if (m.t === 'bye') {
       rt.online = 0;
       if (m.unpair) await unpair(pair.id, true);
@@ -978,7 +983,47 @@
   }
 
   /* ---------- conexão direta (WebRTC) ---------- */
-  const cellular = () => typeof navigator !== 'undefined' && navigator.connection && navigator.connection.type === 'cellular';
+  const netType = () => (typeof navigator !== 'undefined' && navigator.connection && navigator.connection.type) || '';
+  const cellular = () => netType() === 'cellular';
+  // Endereços que cada lado ofereceu para a conexão direta (candidatos ICE), só pelo tipo:
+  //   mdns  endereço do Wi-Fi escondido atrás de um nome .local (o padrão do navegador; o outro
+  //         aparelho precisa achar o nome por multicast, que muitos roteadores não repassam);
+  //   ip    endereço do Wi-Fi à mostra (o navegador mostra quando o site tem permissão de câmera);
+  //   stun  endereço público, visto por um servidor STUN (os dois iguais = mesma saída para a internet);
+  //   prflx, relay  descobertos no caminho / repasse (TURN, que a Trilha não usa).
+  // Nenhum endereço sai do aparelho por aqui: o público fica só na memória, para comparar.
+  function candKind(line) {
+    const p = String(line).replace(/^a=/, '').trim().split(/\s+/);
+    const i = p.indexOf('typ');
+    if (!/^candidate:/.test(p[0] || '') || i < 0) return null;
+    const type = p[i + 1];
+    const addr = p[4] || '';
+    if (type === 'host') return { kind: /\.local$/i.test(addr) ? 'mdns' : 'ip' };
+    if (type === 'srflx') return { kind: 'stun', pub: /^\d{1,3}(\.\d{1,3}){3}$/.test(addr) ? addr : '' };
+    return { kind: type === 'relay' ? 'relay' : 'prflx' };
+  }
+  function noteCands(s, text, mine) {
+    for (const line of String(text || '').split(/\r?\n/)) {
+      const c = candKind(line);
+      if (!c) continue;
+      (mine ? s.net.mine : s.net.peer).add(c.kind);
+      if (c.pub) (mine ? s.net.myPub : s.net.peerPub).add(c.pub);
+    }
+  }
+  // Resumo para as telas, quando a conexão direta não abre (sem endereço nenhum).
+  function netSummary(s) {
+    const n = s.net;
+    return {
+      mine: [...n.mine].sort(),
+      peer: [...n.peer].sort(),
+      // Mesma saída para a internet (IPv4 público igual): no mesmo Wi-Fi, quase sempre sim.
+      same: n.myPub.size && n.peerPub.size ? [...n.myPub].some((a) => n.peerPub.has(a)) : null,
+      ice: n.ice,
+      gotPeer: n.gotPeer,
+      myNet: netType(),
+      peerNet: s.rt.peerNet || '',
+    };
+  }
   // peerWants: o outro quer sincronizar; asked: ele tocou em "Sincronizar agora" (tenta mesmo logo
   // depois de uma falha, como se fosse aqui).
   function maybeSession(rt, peerWants, asked) {
@@ -1034,14 +1079,21 @@
       timer: 0,
       closed: false,
       peerLikes: new Set(),
+      // O que cada lado ofereceu de endereço e até onde a conexão chegou (para explicar uma falha).
+      net: { mine: new Set(), peer: new Set(), myPub: new Set(), peerPub: new Set(), ice: 'new', opened: false, gotPeer: false },
     };
     rt.session = s;
+    // Sem o canal nunca ter aberto, é "sem conexão direta" (os dois não se acharam); depois de aberto,
+    // "parou de responder". Quem abre a conexão cria o canal antes de tudo: o canal existir não basta.
+    const lost = () => (s.net.opened ? 'parou de responder' : 'sem conexão direta');
+    pc.addEventListener('icecandidate', (e) => e.candidate && noteCands(s, e.candidate.candidate, true));
+    pc.addEventListener('iceconnectionstatechange', () => (s.net.ice = pc.iceConnectionState));
     pc.addEventListener('connectionstatechange', () => {
-      if (pc.connectionState === 'failed') endSession(s, false, 'sem conexão direta');
+      if (pc.connectionState === 'failed') endSession(s, false, lost());
     });
     s.timer = setInterval(() => {
       if (s.asking) return sendCtl(s, { t: 'wait' });
-      if (Date.now() - s.last > (s.ch && s.ch.readyState === 'open' ? 60000 : 30000)) endSession(s, false, s.ch ? 'parou de responder' : 'sem conexão direta');
+      if (Date.now() - s.last > (s.ch && s.ch.readyState === 'open' ? 60000 : 30000)) endSession(s, false, lost());
     }, 5000);
     tell();
     return s;
@@ -1080,6 +1132,8 @@
       s.ch = e.channel;
       setupChannel(s);
     });
+    noteCands(s, m.sdp, false);
+    s.net.gotPeer = true;
     await s.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
     await s.pc.setLocalDescription(await s.pc.createAnswer());
     await gathered(s.pc, 3000);
@@ -1092,6 +1146,7 @@
     ch.binaryType = 'arraybuffer';
     ch.bufferedAmountLowThreshold = LOW;
     ch.addEventListener('open', () => {
+      s.net.opened = true;
       s.phase = 'comparando';
       s.last = Date.now();
       sendCtl(s, { t: 'hello', v: 1, id: S.me.id, name: S.me.name, seq, lib: libHash(s.pair) });
@@ -1517,7 +1572,7 @@
     // "Parar" (aqui ou no outro aparelho), convite trocado e par desfeito não são falhas: não fazem
     // esperar antes de tentar de novo.
     const calm = ['parado', 'pausado lá', 'trocada', 'fechado'].includes(why);
-    if (!(ok && s.myDone) && !calm) rt.lastFail = { at: Date.now(), why };
+    if (!(ok && s.myDone) && !calm) rt.lastFail = { at: Date.now(), why, net: s.net.opened ? null : netSummary(s) };
     if (ok && s.myDone) {
       rt.failAt = 0;
       pair.synced = Date.now();
@@ -1535,7 +1590,7 @@
     tell();
     if (s.stale && ok && s.myDone) setTimeout(() => live.get(pair.id) === rt && maybeSession(rt, false), 1000); // o pedido que chegou no meio
     if (!S.ui.done) return;
-    const res = { ok: !!(ok && s.myDone), why, recv: { ...s.recv }, sent: { ...s.sent }, result: { ...s.result } };
+    const res = { ok: !!(ok && s.myDone), why, recv: { ...s.recv }, sent: { ...s.sent }, result: { ...s.result }, net: s.net.opened ? null : netSummary(s) };
     if (why !== 'canal fechado' || res.ok) return S.ui.done(pair, res);
     // Conexão fechada no meio: se foi o "Parar" do outro aparelho, o aviso dele (pelo relay) chega
     // logo depois, e a tela diz que pausou lá em vez de "parou em…".

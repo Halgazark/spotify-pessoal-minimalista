@@ -3,7 +3,9 @@
  *   - Ajustes → Seus aparelhos: "Conectar um celular" (QR code), a lista dos aparelhos pareados com
  *     o estado de cada um, o que trazer de lá, "Sincronizar agora" e "Desconectar";
  *   - o link do QR (#parear=…): o segredo sai do endereço na hora, a Trilha pergunta e conecta;
- *   - a pergunta "Quais músicas trazer?", o progresso no canto (como numa importação) e os avisos.
+ *   - "Ler código" (celular): a câmera da própria Trilha lê o QR, ou a pessoa cola o link;
+ *   - a pergunta "Quais músicas trazer?", o progresso no canto (como numa importação) e os avisos;
+ *   - quando a conexão direta não abre: o motivo provável e o que fazer ("Permitir a câmera").
  * Fora de uma página https (ou dentro do artefato do Claude), a seção explica onde funciona.
  */
 (() => {
@@ -27,6 +29,44 @@
     navegador: 'Este navegador não tem o que a conexão entre aparelhos precisa. Use o Chrome, o Edge, o Firefox ou o Safari atualizados.',
   };
   const isPhone = (name) => /celular|tablet|iphone|ipad/i.test(name || '');
+
+  /* ---------- câmera ---------- */
+  // Os navegadores escondem o endereço do aparelho no Wi-Fi atrás de um nome (mDNS), que o outro
+  // aparelho precisa achar por multicast. Muitos roteadores não repassam multicast, e aí a conexão
+  // direta não abre mesmo no mesmo Wi-Fi. Com a permissão de câmera (a mesma de ler o código), o
+  // Chrome mostra o endereço de verdade, e o outro aparelho acha este. Ver docs/ARQUITETURA.md, 16.11.
+  const hasCam = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  let camState = 'prompt'; // granted | denied | prompt
+  if (navigator.permissions && navigator.permissions.query)
+    navigator.permissions
+      .query({ name: 'camera' })
+      .then((st) => {
+        camState = st.state;
+        st.addEventListener('change', () => {
+          camState = st.state;
+          repaint();
+          if (camState === 'granted') retryAfterCamera();
+        });
+        repaint();
+      })
+      .catch(() => {});
+  // Motivo provável de "sem conexão direta", pelos endereços que cada lado ofereceu:
+  //   redes    saídas diferentes para a internet (um no 4G ou em outro Wi-Fi);
+  //   isolado  havia endereço do Wi-Fi à mostra e mesmo assim não abriu (o roteador não deixa os
+  //            aparelhos se falarem: rede de convidados, isolamento de clientes, dois roteadores);
+  //   nomes    só nomes .local: o roteador não repassou o multicast que acha os nomes;
+  //   ''       sem dados (o convite nem chegou ao outro lado) ou outra causa.
+  function netWhy(f) {
+    const n = f && f.why === 'sem conexão direta' && f.net;
+    if (!n || !n.gotPeer) return '';
+    if (n.same === false || n.myNet === 'cellular' || n.peerNet === 'cellular') return 'redes';
+    if (n.mine.includes('ip') || n.peer.includes('ip')) return 'isolado';
+    if (n.mine.includes('mdns') || n.peer.includes('mdns')) return 'nomes';
+    return '';
+  }
+  // Neste aparelho, a permissão de câmera resolve: é celular/tablet, o motivo é "nomes" e a câmera
+  // ainda não foi permitida (negada: só nas configurações do navegador).
+  const camFixes = (p) => coarse.matches && hasCam() && netWhy(p.fail) === 'nomes' && camState !== 'granted';
 
   /* ---------- textos ---------- */
   const hm = (d) => d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -80,9 +120,22 @@
     for (const t of L.tracks.values()) if (t.from === p.id) n++;
     return n ? `${u.plural(n, 'música veio', 'músicas vieram')} de lá` : '';
   }
+  function failText(p) {
+    const why = netWhy(p.fail);
+    const here = coarse.matches ? 'deste celular' : 'deste aparelho';
+    if (why === 'redes') return 'Não deu para conectar direto: os dois parecem estar em redes diferentes (um no 4G, ou em outro Wi-Fi). Coloque os dois no mesmo Wi-Fi e toque em “Sincronizar agora”.';
+    if (why === 'isolado') return 'Não deu para conectar direto: o Wi-Fi não deixa os aparelhos conversarem entre si. Isso acontece em redes de convidados, com o “isolamento de clientes” ligado no roteador ou com cada aparelho num roteador. Use a rede principal, com os dois no mesmo roteador.';
+    if (why === 'nomes') {
+      if (camFixes(p)) return `O Wi-Fi não deixou os dois aparelhos se acharem. Toque em “Permitir a câmera”: com essa permissão, o navegador deixa a Trilha usar o endereço ${here} no Wi-Fi, e o ${p.name} consegue achá-lo. A câmera só serve para ler códigos.`;
+      if (coarse.matches && camState === 'denied') return 'O Wi-Fi não deixou os dois aparelhos se acharem. Libere a câmera para a Trilha nas configurações do navegador (Configurações do site → Câmera) e toque em “Sincronizar agora”: com essa permissão, o outro aparelho acha este.';
+      if (isPhone(p.name)) return `O Wi-Fi não deixou os dois aparelhos se acharem. No ${p.name}, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir a câmera”: com essa permissão, os dois se acham.`;
+      return 'O Wi-Fi não deixou os dois aparelhos se acharem. Confira se os dois estão no mesmo Wi-Fi.';
+    }
+    return 'Da última vez, não deu para conectar direto. Os dois precisam estar abertos e no mesmo Wi-Fi.';
+  }
   function warnText(p) {
     if (p.session) return '';
-    if (p.fail && p.fail.why === 'sem conexão direta') return 'Da última vez, não deu para conectar direto. Os dois precisam estar abertos, de preferência no mesmo Wi-Fi.';
+    if (p.fail && p.fail.why === 'sem conexão direta') return failText(p);
     const st = p.stats;
     if (!st) return '';
     const out = [];
@@ -93,11 +146,21 @@
   }
 
   /* ---------- Ajustes → Seus aparelhos ---------- */
+  // Botões que resolvem a última falha da conexão direta (vazio quando não há o que fazer).
+  const fixKey = (p) => (p.session || !p.fail || p.fail.why !== 'sem conexão direta' ? '' : `${camFixes(p) ? 'c' : ''}${p.fail.net ? 'd' : ''}`);
+  function fixHtml(p) {
+    if (!fixKey(p)) return '';
+    const id = esc(p.id);
+    let h = '';
+    if (camFixes(p)) h += `<button class="btn sm primary" data-act="sync-camera" data-id="${id}">${icon('camera')}Permitir a câmera</button>`;
+    if (p.fail.net) h += `<button class="btn sm ghost" data-act="sync-details" data-id="${id}">${icon('info')}Copiar detalhes</button>`;
+    return h;
+  }
   function row(p) {
     const id = esc(p.id);
     const f = frac(p.session);
     return `<div class="dev" data-dev="${id}">${icon(isPhone(p.name) ? 'phone' : 'computer')}
-      <div class="dev-t"><b>${esc(p.name)}</b><p class="muted" data-dev-st>${esc(statusText(p))}</p><p class="muted" data-dev-n>${esc(fromText(p))}</p><div class="meter" data-dev-m role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f == null ? 0 : Math.round(f * 100)}"${f == null ? ' hidden' : ''}><i style="width:${f == null ? 0 : (f * 100).toFixed(1)}%"></i></div><p class="dev-warn" data-dev-w>${esc(warnText(p))}</p></div>
+      <div class="dev-t"><b>${esc(p.name)}</b><p class="muted" data-dev-st>${esc(statusText(p))}</p><p class="muted" data-dev-n>${esc(fromText(p))}</p><div class="meter" data-dev-m role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${f == null ? 0 : Math.round(f * 100)}"${f == null ? ' hidden' : ''}><i style="width:${f == null ? 0 : (f * 100).toFixed(1)}%"></i></div><p class="dev-warn" data-dev-w>${esc(warnText(p))}</p><div class="dev-fix" data-dev-f data-k="${fixKey(p)}">${fixHtml(p)}</div></div>
       <div class="dev-acts"><button class="btn sm" data-act="sync-now" data-id="${id}">${icon('refresh')}Sincronizar agora</button><button class="btn sm ghost danger" data-act="sync-unpair" data-id="${id}">Desconectar</button></div>
       <div class="dev-rule" role="group" aria-label="Músicas que vêm do ${esc(p.name)}"><span>Trazer músicas de lá</span>${RULES.map(([v, label]) => `<button class="chip" data-act="sync-rule" data-id="${id}" data-val="${v}" aria-pressed="${p.rule === v}">${label}</button>`).join('')}</div>
     </div>`;
@@ -110,10 +173,10 @@
     if (!list.length) {
       h += `<p class="muted sync-intro">${phone ? 'Tenha neste celular as mesmas músicas do seu computador' : 'Tenha no celular as mesmas músicas daqui'}, com as mesmas curtidas, playlists, contagens de plays e Retrospectiva.</p>`;
       h += phone
-        ? `<div class="note">${icon('computer')}<p><strong>Comece pelo computador</strong>Abra a Trilha nele pelo site, vá em Ajustes → Seus aparelhos e toque em “Conectar um celular”. Depois, aponte a câmera deste celular para o código.</p></div><div class="row sync-more"><button class="btn" data-act="sync-invite">${icon('phone')}Mostrar código daqui</button></div>`
+        ? `<div class="note">${icon('computer')}<p><strong>Comece pelo computador</strong>Abra a Trilha nele pelo site, vá em Ajustes → Seus aparelhos e toque em “Conectar um celular”. Depois, toque em “Ler código” aqui e aponte para o código.</p></div><div class="row sync-more"><button class="btn primary" data-act="sync-scan">${icon('scan')}Ler código</button><button class="btn" data-act="sync-invite">${icon('phone')}Mostrar código daqui</button></div>`
         : `<div class="row"><button class="btn primary" data-act="sync-invite">${icon('phone')}Conectar um celular</button></div>`;
     } else {
-      h += `<div class="devs">${list.map(row).join('')}</div><div class="row sync-more"><button class="btn" data-act="sync-invite">${icon('plus')}Conectar outro aparelho</button></div>`;
+      h += `<div class="devs">${list.map(row).join('')}</div><div class="row sync-more">${phone ? `<button class="btn" data-act="sync-scan">${icon('scan')}Ler código</button><button class="btn" data-act="sync-invite">${icon('phone')}Mostrar código daqui</button>` : `<button class="btn" data-act="sync-invite">${icon('plus')}Conectar outro aparelho</button>`}</div>`;
     }
     const ex = S.ready ? S.excluded() : 0;
     if (ex) h += `<div class="set-row"><div><b>${u.plural(ex, 'música apagada aqui', 'músicas apagadas aqui')}</b><p class="d">Vieram de outro aparelho e você apagou daqui, então não voltam sozinhas.</p></div><button class="btn" data-act="sync-forget">Receber de novo</button></div>`;
@@ -144,6 +207,9 @@
       setText(r.querySelector('[data-dev-st]'), statusText(p));
       setText(r.querySelector('[data-dev-n]'), fromText(p));
       setText(r.querySelector('[data-dev-w]'), warnText(p));
+      const fx = r.querySelector('[data-dev-f]');
+      const k = fixKey(p);
+      if (fx.dataset.k !== k) (fx.innerHTML = fixHtml(p)), (fx.dataset.k = k);
       const f = frac(p.session);
       const m = r.querySelector('[data-dev-m]');
       m.hidden = f == null;
@@ -204,7 +270,7 @@
     if (r.why === 'pausado lá') return UI.toast(`O envio foi pausado no ${name}. Ele continua quando a Trilha abrir de novo lá, ou com “Sincronizar agora” nele.`, { ms: 7000 });
     if (r.recv.total && r.recv.n + r.recv.miss < r.recv.total) return UI.toast(`O envio parou em ${u.num(r.recv.n)} de ${songs(r.recv.total)}. Ele continua quando os dois estiverem abertos.`, { ms: 7000 });
     if (r.sent.total && r.sent.n < r.sent.total) return UI.toast(`O envio para o ${name} parou em ${u.num(r.sent.n)} de ${songs(r.sent.total)}. Ele continua quando os dois estiverem abertos.`, { ms: 7000 });
-    if (asked) UI.toast(r.why === 'sem conexão direta' ? `Não deu para conectar direto com o ${name}. Confira se os dois estão abertos e no mesmo Wi-Fi.` : `Não deu para sincronizar com o ${name} agora.`, { ms: 7000 });
+    if (asked) UI.toast(r.why === 'sem conexão direta' ? `Não deu para conectar direto com o ${name}. ${netWhy(r) ? 'Veja em Ajustes → Seus aparelhos o que fazer.' : 'Confira se os dois estão abertos e no mesmo Wi-Fi.'}` : `Não deu para sincronizar com o ${name} agora.`, { ms: 7000 });
   };
   // O outro aparelho pediu músicas de uma pasta vinculada sem permissão nesta sessão do navegador.
   S.ui.needPerm = (pair) =>
@@ -273,9 +339,9 @@
       wide: true,
       body: `<div class="pair"><div class="pair-qr"><span class="pair-ph" aria-hidden="true"></span></div><div>
         <ol class="pair-steps">
-          <li>${phone ? 'No outro aparelho, abra a câmera e aponte para este código.' : 'No celular, abra a câmera e aponte para o código.'}</li>
-          <li>Toque no link que aparecer. A Trilha abre no navegador e pede para confirmar.</li>
-          <li>Deixe a Trilha aberta nos dois enquanto as músicas passam, de preferência no mesmo Wi-Fi.</li>
+          <li>${phone ? 'No outro aparelho, abra a Trilha em Ajustes → Seus aparelhos e toque em “Ler código”.' : 'No celular, abra a Trilha (o app ou o site) em Ajustes → Seus aparelhos e toque em “Ler código”.'}</li>
+          <li>Aponte para este código. Sem a Trilha ${phone ? 'no outro aparelho' : 'no celular'} ainda? Use a câmera ${phone ? 'dele' : 'do celular'} e toque no link que aparecer.</li>
+          <li>Deixe a Trilha aberta nos dois enquanto as músicas passam, no mesmo Wi-Fi.</li>
         </ol>
         <p class="pair-st" aria-live="polite">Preparando o código…</p>
         <button class="btn sm" data-copy disabled>${icon('link')}Copiar link</button></div></div>`,
@@ -323,6 +389,167 @@
     status();
   }
 
+  /* ---------- ler o código pela própria Trilha (celular) ---------- */
+  // A câmera da Trilha lê o QR (BarcodeDetector, que o Chrome do Android tem), e a conexão fica no
+  // app em que a pessoa está, e não no navegador que a câmera do celular escolher para o link. Sem
+  // câmera ou sem leitor: colar o link (o computador tem "Copiar link").
+  const codeOf = (text) => {
+    const m = /#parear=([A-Za-z0-9_-]{20,30})/.exec(String(text || '')) || /^\s*([A-Za-z0-9_-]{22})\s*$/.exec(String(text || ''));
+    return m ? m[1] : null;
+  };
+  async function qrReader() {
+    try {
+      if (!('BarcodeDetector' in window)) return null;
+      const formats = await BarcodeDetector.getSupportedFormats();
+      return formats.includes('qr_code') ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+    } catch {
+      return null;
+    }
+  }
+  let scanning = false;
+  async function scan() {
+    if (scanning) return;
+    if (!S.available) return join('');
+    scanning = true;
+    let stream = null;
+    let timer = 0;
+    let over = false;
+    const stop = () => {
+      over = true;
+      clearTimeout(timer);
+      if (stream) for (const t of stream.getTracks()) t.stop();
+      stream = null;
+    };
+    const code = await UI.dialog({
+      title: 'Ler código',
+      body: `<div class="scan"><video playsinline muted></video><span class="scan-frame" aria-hidden="true"></span></div>
+        <p class="pair-st" aria-live="polite">Abrindo a câmera…</p>
+        <p class="muted scan-help">No computador, abra a Trilha em Ajustes → Seus aparelhos → “Conectar um celular” e aponte para o código que aparecer.</p>
+        <div class="scan-paste" hidden><input class="field" aria-label="Link do código" placeholder="Cole aqui o link do código" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" data-paste>Conectar</button></div>
+        <button class="btn sm ghost" data-show-paste>${icon('link')}Colar o link</button>`,
+      actions: [{ label: 'Fechar', value: null }],
+      onOpen: async (box, done) => {
+        const say = (text) => setText(box.querySelector('.pair-st'), text);
+        const paste = box.querySelector('.scan-paste');
+        const input = paste.querySelector('input');
+        const showPaste = (why) => {
+          if (why) say(why);
+          paste.hidden = false;
+          box.querySelector('[data-show-paste]').hidden = true;
+        };
+        const tryPaste = () => {
+          const c = codeOf(input.value);
+          if (c) done(c);
+          else say('Este link não é um código da Trilha. No computador, toque em “Copiar link” e cole aqui.');
+        };
+        box.querySelector('[data-show-paste]').addEventListener('click', () => {
+          showPaste('No computador, toque em “Copiar link”, mande para este celular (pelo WhatsApp, por exemplo) e cole aqui.');
+          input.focus();
+        });
+        paste.querySelector('[data-paste]').addEventListener('click', tryPaste);
+        input.addEventListener('keydown', (e) => e.key === 'Enter' && tryPaste());
+        if (!hasCam()) return showPaste('Este navegador não abre a câmera aqui. Cole o link do código.');
+        const video = box.querySelector('video');
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        } catch (e) {
+          const name = e && e.name;
+          box.querySelector('.scan').hidden = true;
+          return showPaste(
+            name === 'NotAllowedError'
+              ? 'A câmera está bloqueada para a Trilha. Libere nas configurações do navegador, ou cole o link do código.'
+              : name === 'NotFoundError' || name === 'OverconstrainedError'
+                ? 'Não achei uma câmera neste aparelho. Cole o link do código.'
+                : 'Não deu para abrir a câmera. Cole o link do código.'
+          );
+        }
+        if (over) return stop();
+        camState = 'granted';
+        video.srcObject = stream;
+        video.play().catch(() => {});
+        const det = await qrReader();
+        if (!det) {
+          stop();
+          box.querySelector('.scan').hidden = true;
+          return showPaste('Este navegador não lê códigos pela câmera. Use a câmera do celular e toque no link, ou cole o link aqui.');
+        }
+        say('Aponte para o código que aparece no computador.');
+        let other = 0;
+        const tick = async () => {
+          if (over) return;
+          try {
+            if (video.readyState >= 2) {
+              for (const r of await det.detect(video)) {
+                const c = codeOf(r.rawValue);
+                if (c) return done(c);
+                if (Date.now() - other > 3000) (other = Date.now()), say('Este código não é da Trilha. Aponte para o código que aparece no computador.');
+              }
+            }
+          } catch {}
+          timer = setTimeout(tick, 180);
+        };
+        tick();
+      },
+    });
+    stop();
+    scanning = false;
+    if (code) join(code, true);
+  }
+
+  /* ---------- quando a conexão direta não abre ---------- */
+  // "Permitir a câmera": pede a permissão (a câmera liga e desliga na hora) e tenta de novo.
+  async function allowCamera(id) {
+    if (!hasCam()) return;
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      for (const t of st.getTracks()) t.stop();
+    } catch (e) {
+      if (e && e.name === 'NotAllowedError') camState = 'denied';
+      repaint();
+      return UI.toast(camState === 'denied' ? 'A câmera ficou bloqueada. Dá para liberar nas configurações do navegador (Configurações do site → Câmera).' : 'Não deu para usar a câmera agora.', { ms: 7000 });
+    }
+    camState = 'granted';
+    retry(id);
+  }
+  const retried = new Map(); // par → quando tentou de novo (o botão e o aviso da permissão chegam juntos)
+  function retry(id) {
+    const p = S.list().find((x) => x.id === id);
+    if (!p || p.session || Date.now() - (retried.get(id) || 0) < 5000) return repaint();
+    retried.set(id, Date.now());
+    S.syncNow(id);
+    manual.add(id);
+    UI.toast(`Tentando conectar direto com o ${p.name} de novo…`);
+  }
+  // A câmera foi permitida por outro caminho (ler o código, configurações): tenta de novo os pares
+  // que falharam por não se acharem.
+  function retryAfterCamera() {
+    if (!S.ready) return;
+    for (const p of S.list()) if (!p.session && netWhy(p.fail) === 'nomes') retry(p.id);
+  }
+  // "Copiar detalhes": o que cada lado ofereceu, sem endereço nenhum (para mandar a quem ajuda).
+  async function copyDetails(id) {
+    const p = S.list().find((x) => x.id === id);
+    const f = p && p.fail;
+    if (!f) return;
+    const n = f.net || {};
+    const yes = (v) => (v === true ? 'sim' : v === false ? 'não' : 'não deu para saber');
+    const kinds = (a) => (a && a.length ? a.join(', ') : 'nenhum');
+    const text = [
+      `Trilha · conexão direta com o ${p.name} · ${new Date(f.at).toLocaleString('pt-BR')}`,
+      `Resultado: ${f.why}${netWhy(f) ? ` (motivo provável: ${netWhy(f)})` : ''}`,
+      `Este aparelho: ${S.me ? S.me.name : '?'} · rede: ${n.myNet || 'não informada'} · câmera: ${camState} · instalado: ${matchMedia('(display-mode: standalone)').matches ? 'sim' : 'não'}`,
+      `Endereços daqui: ${kinds(n.mine)} · de lá: ${kinds(n.peer)} · rede de lá: ${n.peerNet || 'não informada'}`,
+      `Convite chegou ao outro lado: ${yes(n.gotPeer)} · mesma saída para a internet: ${yes(n.same)} · estado final: ${n.ice || '?'}`,
+      `Navegador: ${navigator.userAgent}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      UI.toast('Detalhes copiados. Cole na conversa com quem está ajudando.');
+    } catch {
+      UI.dialog({ title: 'Detalhes da conexão', body: `<pre class="dev-details">${esc(text)}</pre>`, actions: [{ label: 'Fechar', primary: true }] });
+    }
+  }
+
   /* ---------- entrar pelo link do QR ---------- */
   // O segredo sai do endereço logo ao abrir: não fica no histórico nem vai junto se a pessoa
   // copiar o endereço depois.
@@ -350,13 +577,14 @@
     rede: 'Não consegui falar com os servidores de conexão. Confira a internet deste aparelho e leia o código de novo.',
     tempo: 'O outro aparelho não respondeu. Confira se o código ainda aparece na tela dele e leia de novo.',
   };
-  async function join(code) {
+  // direct: a pessoa leu o código pela Trilha (já decidiu conectar; não pergunta de novo).
+  async function join(code, direct) {
     if (joining) return;
     if (!S.available)
       return UI.dialog({ title: 'Não dá para conectar aqui', body: `<p>${WHY[S.why] || WHY.navegador}</p>`, actions: [{ label: 'Fechar', primary: true }] });
     joining = true;
     try {
-      const go = await UI.dialog({
+      const go = direct || await UI.dialog({
         title: 'Conectar aparelhos?',
         body: '<p>Este link conecta este aparelho ao que mostrou o código, como o seu computador. Conectados, os dois passam a ter as mesmas curtidas, playlists e estatísticas, e você escolhe quais músicas trazer de lá.</p>',
         actions: [
@@ -463,5 +691,5 @@
   // Escutas e tocadas recentemente que vieram de outro aparelho: Início e Retrospectiva mostram.
   V.on('synced', () => UI.route && ['inicio', 'retrospectiva'].includes(UI.route.v) && UI.refreshSoon());
 
-  V.devices = { start, section, invite, join, syncNow, unpair, setRule, stop, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0) };
+  V.devices = { start, section, invite, join, scan, allowCamera, copyDetails, syncNow, unpair, setRule, stop, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0) };
 })();

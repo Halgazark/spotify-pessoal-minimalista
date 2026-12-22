@@ -413,6 +413,11 @@ kbd { font: 600 13px/1 var(--font); padding: 5px 8px; border-radius: 6px; border
 .dev-t p:empty { display: none; }
 .dev .meter { height: 6px; margin: 8px 0 2px; background: var(--bg); }
 .dev-warn { margin-top: 4px; }
+.dev-fix { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.dev-fix:empty { display: none; }
+/* O botão sem fundo começa alinhado ao texto do aviso: o recuo é só o do próprio botão (14 px + borda). */
+.dev-fix > .ghost:first-child { margin-left: -15px; }
+.dev-details { white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.5; padding: 12px 14px; border-radius: 10px; background: var(--panel); }
 .dev-acts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .dev-rule { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .dev-rule > span { color: var(--mute); font-size: 14px; margin-right: 2px; }
@@ -432,6 +437,17 @@ kbd { font: 600 13px/1 var(--font); padding: 5px 8px; border-radius: 6px; border
 .pair-steps li::marker { color: var(--ink); font-weight: 800; }
 .dlg .pair-st { margin: 16px 0 12px; color: var(--ink); font-weight: 700; }
 .dlg .pair-note { margin-top: 14px; font-size: 14px; }
+/* "Ler código": a imagem da câmera, quadrada, com o visor por cima (escuro nos dois temas) */
+.scan { position: relative; width: min(100%, 320px); aspect-ratio: 1; margin: 8px auto 0; border-radius: 14px; overflow: hidden; background: #111; }
+.scan[hidden] { display: none; }
+.scan video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scan-frame { position: absolute; inset: 15%; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .28); pointer-events: none; }
+.dlg .scan-help { font-size: 14px; }
+.scan-paste { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.scan-paste[hidden] { display: none; }
+.scan-paste .field { flex: 1 1 auto; min-width: 0; margin-top: 0; }
+[data-show-paste] { margin-top: 12px; margin-left: -15px; }
+[data-show-paste][hidden] { display: none; }
 @media (max-width: 559px) {
   .pair { grid-template-columns: minmax(0, 1fr); justify-items: center; }
   .pair > div { justify-self: stretch; }
@@ -441,6 +457,9 @@ kbd { font: 600 13px/1 var(--font); padding: 5px 8px; border-radius: 6px; border
   .dev-rule { grid-column: 1 / -1; order: 1; margin-top: 12px; }
   .dev-rule > span { flex-basis: 100%; }
   .dev-acts { grid-column: 1 / -1; order: 2; justify-content: space-between; margin-top: 10px; }
+  /* Os botões da falha, um embaixo do outro, alinhados ao texto do aviso. */
+  .dev-fix { flex-direction: column; align-items: flex-start; }
+  .dev-fix > .ghost { margin-left: -15px; }
 }
 
 /* ---------- retrospectiva ---------- */
