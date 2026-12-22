@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A onda do logo (docs/DESIGN.md, "Ícone do app") no quadro de 108 dp do ícone adaptável, do mesmo
+     tamanho do ícone maskable do site: o ícone do APK e o do app instalado pelo Chrome ficam iguais. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M31.05,54 C38.8125,40.5 46.2375,40.5 54,54 S69.1875,67.5 76.95,54"
+        android:strokeColor="@color/branco"
+        android:strokeWidth="7.4250"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

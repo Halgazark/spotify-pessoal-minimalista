@@ -11,3 +11,15 @@ __pycache__/
 .env.*
 .DS_Store
 Thumbs.db
+
+# Android (android/): o que o Gradle gera e a chave de assinatura, que nunca entra no repositório
+# (ver android/LEIA-ME.md)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab

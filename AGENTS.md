@@ -11,7 +11,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`). Os módulos conversam por eventos (`V.on` / `V.emit`).
 5. **Duas interfaces (versão 1.4):** a **Clássica** (barra lateral, telas, player embaixo) e o **Fluxo** (`js/fluxo.js`), em tela cheia por cima dela. A pessoa escolhe em Ajustes, pela tecla V ou pelos botões de onda e "Clássica".
 6. **Aparelhos conectados (versão 1.5):** o celular (Android) com as mesmas músicas do computador, pareado por QR code, e as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva nos dois. Motor em `js/sync.js`, telas em `js/aparelhos.js`. Seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo. Na 1.6: o celular lê o código pela própria Trilha ("Ler código") e, quando a conexão direta não abre, a tela diz por quê e o que fazer (o caso comum, um roteador sem multicast, se resolve com a permissão da câmera).
-7. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
+7. **App para Android (APK, versão 1.6):** `android/` é um projeto Android sem código próprio que abre o site num Trusted Web Activity do Chrome (biblioteca androidbrowserhelper do Google). Divide a biblioteca com o Chrome e se atualiza com o site. Seção "App para Android (APK, versão 1.6)", no fim deste arquivo, e `android/LEIA-ME.md`.
+8. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
@@ -50,6 +51,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
     - O service worker só é registrado em `https` ou `localhost`, na janela principal e fora da plataforma do Claude (`js/pwa.js`). Por `file://` e dentro do artefato, nada disso liga.
     - Numa navegação, a cópia guardada sai por `saved()`, que tira a marca de redirecionamento. Servidores como o Cloudflare Pages trocam `/index.html` por `/`, e o navegador não abre uma página com uma resposta redirecionada. Não devolva `caches.match(...)` direto numa navegação.
     - Não use `<link rel="preload">` para a fonte: por `file://` o navegador bloqueia esse pedido e o console mostra erro (o `@font-face` sozinho funciona).
+16. **A chave de assinatura do APK nunca entra no repositório nem no pacote.** `trilha.jks` e `android/keystore.properties` ficam com a pessoa; o `.gitignore` e o `tools/empacotar.py` os deixam de fora. Sem a mesma chave, um APK novo não instala por cima do antigo. O repositório é público.
 
 ## Mapa dos arquivos
 
@@ -94,6 +96,9 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/e2e.mjs` | | Ponta a ponta no Chromium via Playwright | |
 | `tests/estresse.mjs` | | Estresse: centenas de ações aleatórias, repetíveis pela semente, no computador, no celular e numa tela média clara. Falha com erro no console, dois menus abertos, tela de erro, volume inválido ou player apontando para música que não existe | |
 | `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/trilha-<versão>.zip` e `dist/trilha-<versão>-para-ia.md` (tudo num arquivo de texto). Veja "Entregar uma versão" | |
+| `android/` | | O app para Android (APK): projeto Gradle sem código próprio, só o manifesto, os recursos e a biblioteca androidbrowserhelper. Abre o site num Trusted Web Activity do Chrome. Como gerar, assinar e conferir: `android/LEIA-ME.md` | |
+| `android/app/src/main/AndroidManifest.xml` | | Tudo o que o APK faz, em `meta-data` da `LauncherActivity`: endereço, Chrome fixo, cores das barras, abertura, atalhos e links do site | |
+| `android/assetlinks.json` | | A confirmação do site (Digital Asset Links), pronta para `https://halgazark.github.io/.well-known/assetlinks.json`. Sem ela, o app abre com uma barra de endereço em cima | |
 | `tools/icones.mjs` | | Ferramenta, fora do app: gera `icons/icon.svg` e os PNG a partir de um desenho só (a onda branca sobre o coral). Precisa do Playwright. Veja `docs/DESIGN.md`, "Ícone do app" | |
 
 ## Modelo de dados
@@ -476,7 +481,9 @@ Troque `1.6` pelo número da versão nova; sem número, sai `1.6`. Numa versão 
 - o `.zip`, com o projeto inteiro;
 - o `-para-ia.md`, com tudo num arquivo de texto, para IAs que não aceitam `.zip`.
 
-A pasta `dist/` é gerada e fica fora do git (`.gitignore`): não edite nada nela. O script deixa de fora `dist/`, arquivos e pastas que começam com ponto, `__pycache__` e `node_modules`.
+A pasta `dist/` é gerada e fica fora do git (`.gitignore`): não edite nada nela. O script deixa de fora `dist/`, arquivos e pastas que começam com ponto, `__pycache__`, `node_modules`, as pastas `build` (as do Gradle) e a chave do APK (`*.jks`, `*.keystore`, `keystore.properties`, `local.properties`), além de APKs prontos.
+
+**O APK** não muda a cada versão da Trilha: ele abre o site. Só gere um novo se mudar algo em `android/` (nome, ícone, cores, atalhos, a biblioteca do Google), com a mesma chave e um `versionCode` maior (`android/LEIA-ME.md`). Entregue o `.apk` à parte, fora do pacote.
 
 ## Integração com a plataforma de artefatos
 
@@ -498,7 +505,7 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 - **ALAC** (M4A sem perdas) só toca no Safari. Nos outros navegadores a faixa aparece marcada como "não toca aqui".
 - **Pasta vinculada** só no Chrome e no Edge, com o app aberto como página principal. Dentro do artefato (iframe), cai no modo cópia.
 - **Navegadores testados:** só Chrome/Chromium (computador e celular emulado). Firefox e Safari não foram testados.
-- **A biblioteca é por endereço:** `file://`, `localhost`, o artefato publicado e o endereço `https` do app instalável têm bibliotecas separadas. O backup em JSON leva curtidas, playlists, contagens e o diário de um para outro (sem o áudio). No computador e no Android, o app instalado divide a biblioteca com a aba do mesmo endereço; no iPhone, o app da Tela de Início tem a dele.
+- **A biblioteca é por endereço:** `file://`, `localhost`, o artefato publicado e o endereço `https` do app instalável têm bibliotecas separadas. O backup em JSON leva curtidas, playlists, contagens e o diário de um para outro (sem o áudio). No computador e no Android, o app instalado divide a biblioteca com a aba do mesmo endereço, e no Android o APK também (ele abre o site no Chrome); no iPhone, o app da Tela de Início tem a dele.
 - **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Numa aba do Safari, ela continua. Ajustes avisa.
 - **"Abrir com" e atalhos do ícone** só existem no Chrome e no Edge de computador. O Firefox de computador não instala apps da web.
 - **Músicas "só nesta sessão"** ficam indisponíveis depois de recarregar, até a pasta ser adicionada de novo.
@@ -507,6 +514,7 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 - **Fotos e capas da internet:** dependem do Deezer (API pública, sem chave e sem contrato). As cópias dependem de o servidor de imagens permitir o download pelo navegador (CORS): hoje ele permite (conferido em 21 de dezembro de 2026, `docs/REFERENCIAS.md`); se mudar, as imagens continuam aparecendo pelo endereço, só que sem cópia. O Deezer não publica um limite de pedidos; a Trilha faz no máximo 4 por segundo. A regra prefere deixar um artista sem foto a mostrar a pessoa errada: nomes curtos ou muito comuns podem ficar sem foto (dá para escolher em "Trocar foto…").
 - **Onda do Fluxo:** só de arquivos que o navegador decodifica, com até 12 minutos e 64 MB (6 minutos e 24 MB no celular e em aparelhos com menos de 4 GB de memória). Fora disso, fica a ondulação regular.
 - **Aparelhos conectados:** veja "Limites" na seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo.
+- **APK:** precisa do Chrome no celular. Não foi aberto num Android de verdade nem num emulador antes da entrega. Sem o `assetlinks.json` na raiz do domínio, abre com uma barra de endereço em cima. Veja a seção "App para Android (APK, versão 1.6)", no fim deste arquivo.
 - **Diário de escuta:** cresce um registro por música ouvida (cerca de 150 bytes; 10 mil audições ocupam uns 1,5 MB) e não é podado sozinho. Dá para apagar em Ajustes.
 
 ## Diferencial: Retrospectiva particular (versão 1.1)
@@ -677,3 +685,25 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - Um aparelho que fica muito tempo fechado (mais de 5 mil operações esperando) perde as mais antigas do diário. A comparação completa recupera tudo, menos as músicas apagadas nesse intervalo: as cópias delas ficam nele.
   - A chave do par fica no IndexedDB (`sync:pares`): quem tem acesso ao navegador consegue falar como este aparelho.
   - Testado com dois Chromium, um deles simulando um Android ("Galaxy S24"), e, no `tests/rede.mjs`, em duas redes do Linux ligadas por uma ponte; não num celular de verdade. A pessoa usou num Android de verdade: o pareamento funcionou e as músicas não passaram, o que levou à 1.6. No iPhone, pelo Safari, deve funcionar, mas não foi testado.
+
+## App para Android (APK, versão 1.6)
+
+A pessoa pediu "um app mesmo, tipo um APK no celular", para usar e para mandar a um amigo. A pasta `android/` gera o `trilha.apk`. Tudo sobre ela, por extenso: `android/LEIA-ME.md`. Por dentro: `docs/ARQUITETURA.md`, seção 17.
+
+- **O que é:** um Trusted Web Activity (TWA). O APK não tem a Trilha dentro: a `LauncherActivity` da biblioteca [androidbrowserhelper](https://github.com/GoogleChrome/android-browser-helper) (Google, Apache 2.0, versão 2.8.0) abre o site em tela cheia no Chrome. Não há código Java nem Kotlin no projeto. Tudo está nos `meta-data` do `AndroidManifest.xml` e nos recursos.
+- **Por que assim, e não um WebView:** no TWA, a Trilha roda no próprio Chrome, com tudo que o site já usa e que foi testado nele: IndexedDB, escolher arquivos, WebRTC, câmera e leitor de QR, a Media Session (os controles na tela de bloqueio) e a música tocando em segundo plano. Um WebView teria outra biblioteca, separada da do Chrome, e precisaria de código para cada um desses recursos.
+- **Decisões que não devem mudar sem motivo:**
+  - **Chrome fixo** (`LAUNCHING_BROWSER`): cada navegador guarda as músicas à parte, e as da pessoa estão no Chrome. Sem ele, o app abriria no navegador padrão do celular, com a biblioteca vazia. Com o Chrome ausente ou desativado, a biblioteca mostra "App indisponível".
+  - **Atalhos pela `ShortcutTrampolineActivity`:** com o app aberto, o atalho leva o endereço para a mesma janela, sem parar a música. Apontar direto para a `LauncherActivity` recomeçaria o app.
+  - **Sem `manageSpaceActivity`:** o botão das configurações do Android abriria a tela de dados do site no Chrome, onde a pessoa poderia apagar a biblioteca.
+  - **Sem WebView de reserva** (`FALLBACK_STRATEGY`): ela abriria outra Trilha, com outra biblioteca e sem os recursos acima. Melhor o aviso claro de que falta o Chrome.
+- **A biblioteca é a do Chrome:** o APK, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. Apagar os dados do site no Chrome apaga as dos três.
+- **Atualização:** o site se atualiza sozinho (`sw.js`, rede primeiro), e o APK junto. Um APK novo só é preciso para mudar `android/`. Ele sai com a mesma chave, senão não instala por cima do antigo, e com `versionCode` maior.
+- **Barra de endereço:** sem o `assetlinks.json` na raiz do domínio (`https://halgazark.github.io/.well-known/assetlinks.json`, num repositório `Halgazark.github.io`), o Chrome abre o app com uma barra em cima. O arquivo pronto está em `android/assetlinks.json`, com a impressão digital da chave atual. Se a chave mudar, ele muda junto.
+- **Instalação:** a verificação de desenvolvedor do Google vale no Brasil desde 30 de setembro de 2026 para os apps instalados pelas lojas participantes. A pessoa instalou um APK próprio sem cadastro em dezembro de 2026. O README, seção "App para Android (APK)", tem os caminhos para quando o Android barrar (fluxo avançado e `adb`) e as fontes.
+- **Conferido:** a compilação, a assinatura (`apksigner`), o manifesto final (`aapt2`), as classes depois do R8, e os ícones desenhados ao lado do maskable do site.
+- **Não conferido:** abrir num Android de verdade ou num emulador, porque a máquina não tinha virtualização. Na próxima mudança em `android/`, se houver um emulador com Chrome (imagem `google_apis_playstore`), instale com `adb install` e confira:
+  - a abertura;
+  - o site em tela cheia;
+  - os atalhos com a música tocando;
+  - a biblioteca igual à do Chrome.

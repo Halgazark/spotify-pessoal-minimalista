@@ -255,7 +255,12 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
 - **`favicon-32.png`:** o mesmo, com o traço mais grosso (64), para continuar legível em 32 px.
 - **`maskable`** (`maskable-192.png`, `maskable-512.png`): coral até a borda e a onda a 80%, dentro da zona segura (o círculo central de 80%). O Android recorta em círculo, gota ou "squircle" sem cortar a onda.
 - **Apple** (`apple-touch-icon.png`, 180 px): coral até a borda, onda a 90% (o iOS arredonda os cantos, não recorta em círculo).
-- **Cores da janela:** `theme-color` acompanha o tema, `#ffffff` no claro e `#0b0b0c` no escuro (o `--bg` de cada um). A tela de abertura do Android usa o fundo escuro.
+- **Cores da janela:** `theme-color` acompanha o tema, `#ffffff` no claro e `#0b0b0c` no escuro (o `--bg` de cada um). A tela de abertura do app instalado pelo Chrome usa o fundo escuro; a do APK segue o tema do celular.
+- **APK** (`android/app/src/main/res/`):
+  - **Ícone adaptável:** vetor com o fundo coral e a onda do mesmo tamanho da do `maskable` (o quadro de 512 vira os 108 dp do ícone, com a onda a 80%). Assim, ele sai igual ao do app instalado pelo Chrome. A mesma onda serve de ícone monocromático (Android 13). No Android 7, PNG feito de `icon-512.png`.
+  - **Abertura:** o `icon.svg` a 128 dp sobre o fundo do tema, que some em 300 ms quando o site aparece.
+  - **Atalhos:** os desenhos de Retrospectiva (`stats`), Buscar (`search`) e Curtidas (`heart`), em coral sobre branco.
+  - **Ao mudar o ícone,** mude também os vetores do APK e gere um APK novo (`android/LEIA-ME.md`).
 - **Ícone novo:** mude o desenho em `tools/icones.mjs` e rode de novo; mantenha a onda como única figura, sem nome nem letras dentro do ícone. Teste o `maskable` com recorte em círculo antes de trocar. Se mudar a onda, mude junto o `.logo` do CSS e o `drawIcon` do `platform.js`.
 
 ## Movimento

@@ -715,3 +715,72 @@ Reproduzido e conferido em `tests/rede.mjs`: dois Chromium, cada um num network 
 - Dois computadores sem câmera, ambos com nomes `.local`, num roteador sem multicast: não há o que permitir; a tela pede para conferir o Wi-Fi. Um computador com webcam resolveria pelo mesmo caminho, mas o botão só aparece em tela de toque (`coarse`), onde a câmera é o leitor de código.
 - Se a pessoa escolher "Só desta vez" no aviso de permissão, ela vale até fechar a Trilha; na próxima falha, o botão volta.
 - Isolamento de clientes e redes diferentes continuam sem conexão direta: só um servidor TURN resolveria, e a Trilha não usa servidor de terceiros para passar as músicas.
+
+## 17. App para Android (`android/`, 1.6)
+
+O APK é um Trusted Web Activity (TWA): um app Android que abre um site em tela cheia no Chrome, sem a barra do navegador, quando o site confirma que o app é dele. O projeto não tem código, só o manifesto, os recursos e a biblioteca androidbrowserhelper 2.8.0 do Google. Como gerar, assinar e conferir: `android/LEIA-ME.md`.
+
+### 17.1 Abrir
+
+1. O ícone abre a `LauncherActivity` da biblioteca, com o tema transparente `Theme.Translucent.NoTitleBar`.
+2. Ela lê os `meta-data` do manifesto (`LauncherActivityMetadata.parse`):
+   - o endereço (`DEFAULT_URL`);
+   - o navegador (`LAUNCHING_BROWSER`, `com.android.chrome`);
+   - as cores das barras, no tema claro e no escuro;
+   - a abertura.
+3. Mostra a abertura, o ícone no fundo do tema, e grava a imagem em `files/twa_splash/`. O Chrome a lê pelo `FileProvider` (`${applicationId}.arquivos`, `res/xml/arquivos.xml`).
+4. Liga-se ao serviço de Custom Tabs do Chrome e manda o pedido de TWA com o endereço, as cores e a imagem. O Chrome mostra a mesma abertura até o site desenhar e a tira em 300 ms.
+5. O Chrome confere a confirmação (Digital Asset Links):
+   - o `asset_statements` do APK aponta para `https://halgazark.github.io`;
+   - o site precisa apontar de volta, em `/.well-known/assetlinks.json`, para o pacote `io.github.halgazark.trilha` e a impressão digital SHA-256 do certificado.
+
+   Com a confirmação, a página abre em tela cheia; sem ela, com a barra do Custom Tab em cima: o endereço e um X.
+6. Sem o Chrome, ou com ele desativado, a biblioteca não liga e mostra o diálogo "App indisponível: Este app está indisponível porque Chrome está bloqueado" (`getBlockedDialogFallbackStrategy`, com o nome de `LAUNCHING_BROWSER_NAME`). É o que ela faz quando há um navegador fixado. Sem `LAUNCHING_BROWSER`, ela escolheria o navegador padrão do celular, se ele abrisse TWAs, e só depois o Chrome.
+
+### 17.2 A biblioteca é a do Chrome
+
+O TWA roda no perfil do Chrome. O IndexedDB, o Cache Storage, o service worker e as permissões do site para `https://halgazark.github.io` (a da câmera, por exemplo) são os do Chrome. Este APK não tem o `DelegationService`, que passaria ao app as notificações e a localização. O APK, o app instalado pelo Chrome (WebAPK) e a aba do Chrome dividem tudo. Por isso:
+
+- passar do app do Chrome para o APK não pede nada: as músicas, as curtidas e o histórico já estão lá;
+- os aparelhos conectados (`sync:pares`) são os mesmos: um celular conectado pelo Chrome já está conectado no APK;
+- apagar os dados do site no Chrome apaga a biblioteca dos três.
+
+### 17.3 Atalhos
+
+`res/xml/atalhos.xml` tem três atalhos. O `android:data` de cada um é o endereço com `#retrospectiva`, `#busca` ou `#curtidas`, as rotas do app. Eles apontam para a `ShortcutTrampolineActivity` (exportada, `taskAffinity=""`, `Theme.NoDisplay`):
+
+- **Com uma tarefa do app aberta** (`findRunningTwaTaskId`), ela abre o TWA com o mesmo id de sessão, e o Chrome leva o endereço para a janela aberta. Como só muda o `#`, a navegação deve ser no mesmo documento, sem recarregar, e a música continua. Isso não foi conferido num aparelho.
+- **Sem tarefa aberta,** ela abre a `ColdShortcutActivity` (uma `LauncherActivity`) no endereço.
+
+O motivo: o Android junta `FLAG_ACTIVITY_NEW_TASK` e `FLAG_ACTIVITY_CLEAR_TASK` ao intent de um atalho estático. Apontado direto para a `LauncherActivity`, o atalho limparia a tarefa e recomeçaria o app.
+
+A trampolim só aceita endereços `https` da origem do `DEFAULT_URL` (`Utils.isTrustedOrigin`) e usa o mesmo navegador fixado.
+
+### 17.4 Ícone e cores
+
+- **Ícone adaptável** (`mipmap-anydpi-v26/ic_launcher.xml`): fundo `@color/coral` e a onda em `drawable/ic_launcher_foreground.xml`, um vetor, também usado como `monochrome` (os ícones temáticos do Android 13).
+  - A onda tem o tamanho da do maskable do site: o quadro de 512 do desenho ocupa os 108 dp do ícone, a onda fica a 80% em volta do centro, e o traço tem 7,425 dp.
+  - É assim que o Android usa o maskable no app instalado pelo Chrome, e os dois ícones saem iguais. A conferência lado a lado está em `android/LEIA-ME.md`.
+  - No Android 7, o ícone é o PNG de `icons/icon-512.png` (`mipmap-*dpi`).
+- **Abertura** (`drawable/abertura.xml`): o `icons/icon.svg` (quadrado de cantos arredondados, raio de 112 em 512) a 128 dp, sobre `@color/fundo`, que é claro ou escuro conforme o `values-night`.
+- **Barras do sistema:** `STATUS_BAR_COLOR` e `NAVIGATION_BAR_COLOR` brancas, e as `_DARK` em `#0b0b0c`, o `--bg` de cada tema do site. Elas seguem o tema do celular, não o escolhido em Ajustes da Trilha: o app não tem como saber qual é.
+- **Atalhos:** os desenhos de `js/util.js` (`stats`, `search`, `heart`) a 1,6 vez, em coral sobre branco, num ícone adaptável. No Android 7.1, só o desenho.
+
+### 17.5 Compilação
+
+- Gradle 9.9.4 (o wrapper confere a soma SHA-256), plugin do Android 9.5.3, `compileSdk` e `targetSdk` 37, `minSdk` 24 (o mínimo da biblioteca).
+- `release` com R8 (`isMinifyEnabled`, `isShrinkResources`), que tira o que não é usado da biblioteca e das dependências dela (appcompat, androidx.core, guava, browser). O APK fica com 235 KB. As classes citadas no manifesto mantêm o nome, e as outras são renomeadas.
+- Assinatura pelo `keystore.properties`, fora do git, no esquema v2 (com `minSdk` 24, o v1 não faz falta).
+- Não há teste automático. A conferência é feita com:
+  - `apksigner verify`;
+  - `aapt2 dump badging` e `aapt2 dump xmltree` (o manifesto final e os atalhos);
+  - a lista das classes do manifesto no `classes.dex`.
+
+  Ver `android/LEIA-ME.md`, "O que foi conferido".
+
+### 17.6 O que o APK não faz
+
+- Não abre sem o Chrome e não usa WebView.
+- Não recebe músicas pelo "Abrir com" do Android. A biblioteca tem o caminho (`FILE_HANDLING_ACTION_URL`, que entrega os arquivos ao `launchQueue` do site, já tratado por `js/pwa.js`), mas ele precisaria de um filtro de intent para áudio e de um teste num aparelho. Fica como ideia.
+- Não tem notificações nem cobrança: não há `DelegationService`.
+- Não foi aberto num Android de verdade nem num emulador antes da entrega.

@@ -1,0 +1,170 @@
+# App para Android (APK)
+
+O app da Trilha para Android, num arquivo `.apk`. Ele não traz uma cópia da Trilha: abre o site
+([halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/))
+em tela cheia pelo Chrome, num *Trusted Web Activity* (TWA). Funciona como o app instalado pelo Chrome, só que
+num APK, com nome de pacote e assinatura próprios.
+
+Como instalar, e como mandar para outra pessoa: README, seção "App para Android (APK)".
+
+## Como funciona
+
+- **Sem código próprio.** O projeto é o manifesto (`app/src/main/AndroidManifest.xml`), os recursos
+  (`app/src/main/res/`) e a biblioteca [androidbrowserhelper](https://github.com/GoogleChrome/android-browser-helper)
+  do Google (licença Apache 2.0), versão 2.8.0. A `LauncherActivity` dela lê os `meta-data` do manifesto e abre o
+  endereço no Chrome.
+- **Sempre no Chrome** (`LAUNCHING_BROWSER` = `com.android.chrome`). Cada navegador guarda as músicas da Trilha à
+  parte, e as do celular estão no Chrome. Sem esse meta-data, a biblioteca abriria no navegador padrão do celular
+  (o Samsung Internet, por exemplo), com a biblioteca vazia. Sem o Chrome, ou com ele desativado, a biblioteca
+  mostra "App indisponível" (texto dela, em português) em vez de abrir.
+- **As mesmas músicas que o Chrome.** O TWA usa o armazenamento do Chrome para o endereço do site. O APK, o app
+  instalado pelo Chrome e a aba do Chrome no mesmo endereço dividem a biblioteca.
+  - **Cuidado:** apagar os dados do site no Chrome apaga a biblioteca dos três. O mesmo acontece se o Chrome
+    oferecer apagar os dados do site (ele pode oferecer quando um app como este sai do celular) e a pessoa aceitar.
+- **Atualiza sozinho.** O app abre o site, e o site se atualiza sozinho (o `sw.js` busca a rede primeiro). Só é
+  preciso um APK novo para mudar o nome, o ícone, as cores, os atalhos ou a versão da biblioteca do Google.
+- **Abertura:** enquanto o Chrome carrega, aparece o ícone do app (`res/drawable/abertura.xml`). O fundo segue o
+  tema do celular: branco no claro, `#0b0b0c` no escuro (`res/values-night/colors.xml`). Some em 300 ms quando o
+  site aparece. A imagem chega ao Chrome por um `FileProvider` (`res/xml/arquivos.xml`).
+- **Barras do sistema:** na cor do fundo de cada tema do celular, como as do site.
+- **Atalhos do ícone** (tocar e segurar): Retrospectiva, Buscar e Curtidas, os mesmos do `manifest.json` do site.
+  - Eles passam pela `ShortcutTrampolineActivity` da biblioteca. Com o app aberto, o endereço vai para a mesma
+    janela, e a música não para; com o app fechado, ele abre no endereço.
+  - Um atalho que apontasse direto para a `LauncherActivity` recomeçaria o app, porque o Android limpa a tarefa ao
+    abrir um atalho, e a música pararia.
+- **Links do site:** links do site (`https://halgazark.github.io/spotify-pessoal-minimalista...`) podem abrir no
+  app. No Android 12 ou mais novo, sem a confirmação do site (abaixo), isso só acontece se a pessoa ligar em
+  Informações do app → Abrir por padrão.
+
+## A barra com o endereço (Digital Asset Links)
+
+O Chrome só abre o app em tela cheia, sem barra em cima, quando o site confirma que o app é dele. Sem essa
+confirmação, tudo funciona, mas com uma barra no topo que mostra o endereço do site.
+
+A confirmação é o arquivo [`assetlinks.json`](assetlinks.json): o nome do pacote e a impressão digital SHA-256 do
+certificado que assina o APK. Ele precisa estar neste endereço:
+
+`https://halgazark.github.io/.well-known/assetlinks.json`
+
+É a raiz do domínio, não a pasta do site. No GitHub Pages, isso pede um repositório `Halgazark.github.io`, o site
+de usuário. Ele precisa de:
+
+- `.well-known/assetlinks.json`, uma cópia de `android/assetlinks.json`;
+- `.nojekyll`, vazio. Sem ele, o GitHub Pages esconde as pastas que começam com ponto;
+- opcional: um `index.html` que leve para `/spotify-pessoal-minimalista/`.
+
+O outro lado da confirmação já está no APK: `asset_statements`, em `res/values/strings.xml`. O Chrome confere ao
+abrir o app. Para conferir antes, abra:
+`https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://halgazark.github.io&relation=delegate_permission/common.handle_all_urls`
+Em 22 de dezembro de 2026, a resposta era o erro 404 do `assetlinks.json`, porque o repositório ainda não existia.
+
+## Gerar o APK
+
+Precisa de:
+
+- o JDK 17 ou mais novo;
+- o SDK do Android, com os pacotes `platforms;android-37.0` e `build-tools;37.0.0`. Instale-os pelo `sdkmanager`
+  das [command-line tools](https://developer.android.com/studio#command-line-tools-only) e aceite as licenças com
+  `sdkmanager --licenses`.
+
+O Gradle vem pelo `gradlew`: a versão 9.9.4, conferida pela soma SHA-256 em `gradle/wrapper/gradle-wrapper.properties`.
+O plugin do Android (9.5.3) e as bibliotecas vêm do Maven do Google (`dl.google.com`) e do Maven Central.
+
+```bash
+cd android
+ANDROID_HOME=/caminho/do/sdk ./gradlew assembleRelease
+```
+
+O APK sai em `app/build/outputs/apk/release/app-release.apk`, com uns 235 KB: o R8 tira da biblioteca o que o
+app não usa. Sem a chave (abaixo), sai `app-release-unsigned.apk`, que o Android não instala.
+
+### Assinar
+
+O `app/build.gradle.kts` lê a chave de `android/keystore.properties`:
+
+```properties
+storeFile=/caminho/trilha.jks
+storePassword=a senha
+keyAlias=trilha
+keyPassword=a senha
+```
+
+Nem o `keystore.properties` nem o `trilha.jks` entram no repositório (`.gitignore`) ou no pacote para IAs
+(`tools/empacotar.py`). Guarde os dois e a senha num lugar seguro, fora do repositório.
+
+**A chave é para sempre.** O Android só instala um APK novo por cima do antigo se ele tiver a mesma assinatura.
+Sem a chave, o app instalado não recebe um APK novo, e o `assetlinks.json` também teria que mudar. A chave atual:
+
+- certificado `CN=Trilha`, RSA de 3072 bits, válido até 2076;
+- SHA-256 `9D:8C:F5:9D:06:69:FD:A8:14:01:6D:65:52:53:12:E9:7F:DB:EC:48:19:8A:55:C9:91:C2:B0:6D:28:D9:F7:B9`.
+
+Para conferir um APK:
+
+```bash
+$ANDROID_HOME/build-tools/37.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+$ANDROID_HOME/build-tools/37.0.0/aapt2 dump badging app/build/outputs/apk/release/app-release.apk
+```
+
+### Versão
+
+`versionName` 1.0 e `versionCode` 1, em `app/build.gradle.kts`. É a versão desta casca, não a da Trilha, que
+aparece em Ajustes → Sobre. A cada APK novo, some 1 em `versionCode`: o Android só atualiza para um número maior.
+
+## O que foi conferido
+
+- O APK compila com `assembleRelease`.
+- `apksigner verify` passa, com o esquema v2 e a chave acima. O esquema v1 não faz falta a partir do Android 7.
+- `aapt2 dump badging` e o manifesto final estão certos:
+  - pacote `io.github.halgazark.trilha`, do Android 7 (API 24) ao 17 (API 37);
+  - os meta-data acima;
+  - os três atalhos, apontando para a `ShortcutTrampolineActivity`;
+  - o `FileProvider` e o filtro de links;
+  - nenhuma permissão perigosa.
+- As classes que o manifesto usa continuam no `classes.dex` depois do R8.
+- O ícone adaptável, os atalhos e a abertura foram desenhados lado a lado com o ícone maskable do site, e o ícone
+  saiu igual ao dele.
+
+**Não conferido:** abrir o APK num Android de verdade ou num emulador. A máquina onde ele foi gerado não tem
+virtualização, e sem ela o emulador não roda. O primeiro teste é no celular.
+
+## Arquivos
+
+| Arquivo | O que faz |
+| --- | --- |
+| `settings.gradle.kts`, `build.gradle.kts`, `gradle.properties` | O projeto Gradle: repositórios e plugin do Android |
+| `app/build.gradle.kts` | O app: pacote, Android 7 ou mais novo, versão, assinatura, R8 e a biblioteca do Google |
+| `gradlew`, `gradlew.bat`, `gradle/wrapper/` | O Gradle Wrapper, que baixa o Gradle 9.9.4 e confere a soma |
+| `app/src/main/AndroidManifest.xml` | Tudo o que o app faz: endereço, Chrome, cores, abertura, atalhos e links |
+| `res/values/strings.xml` | Nome, endereço, `asset_statements` e os nomes dos atalhos |
+| `res/values/colors.xml`, `res/values-night/colors.xml` | As cores do site e o fundo da abertura em cada tema |
+| `res/drawable/ic_launcher_foreground.xml`, `res/mipmap-anydpi-v26/ic_launcher.xml` | Ícone adaptável: a onda branca sobre o coral, do tamanho da do maskable do site. Tem versão monocromática, para os ícones temáticos do Android 13 |
+| `res/mipmap-*dpi/ic_launcher.png` | O ícone para o Android 7, feito de `icons/icon-512.png` |
+| `res/drawable/abertura.xml` | A imagem da abertura: o ícone do app (`icons/icon.svg`) |
+| `res/drawable*/atalho_*.xml`, `res/xml/atalhos.xml` | Os atalhos e os ícones deles (os desenhos de `js/util.js`, em coral sobre branco) |
+| `res/xml/arquivos.xml` | A pasta que o `FileProvider` mostra ao Chrome (a da imagem da abertura) |
+| `assetlinks.json` | A confirmação do site, pronta para `https://halgazark.github.io/.well-known/assetlinks.json` |
+
+(`res/` é `app/src/main/res/`.)
+
+## Trocar o endereço do site
+
+Troque o endereço nestes lugares:
+
+- em `res/values/strings.xml`: `endereco`, e o `site` dentro de `asset_statements` (só a origem, sem a pasta);
+- em `app/src/main/AndroidManifest.xml`: o `host` e o `pathPrefix` do filtro de links;
+- em `res/xml/atalhos.xml`: os três endereços.
+
+Depois ponha o `assetlinks.json` na raiz do domínio novo e gere um APK novo, com a mesma chave e um
+`versionCode` maior.
+
+## Referências
+
+- [androidbrowserhelper](https://github.com/GoogleChrome/android-browser-helper): a biblioteca. Os nomes dos
+  meta-data foram conferidos nas classes da versão 2.8.0 (`LauncherActivityMetadata`). Na mesma versão foram
+  conferidos o fallback para o navegador fixado ("App indisponível") e o caminho da `ShortcutTrampolineActivity`.
+- [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap), o gerador de TWA do Google: o
+  `template_project` dele serviu de conferência para o manifesto, a abertura e o `FileProvider`. Nada foi copiado.
+- [Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity) (Chrome para
+  desenvolvedores) e [Digital Asset Links](https://developers.google.com/digital-asset-links/v1/getting-started).
+- [Ícones adaptáveis](https://developer.android.com/develop/ui/views/launch/icon_design_adaptive): o quadro de
+  108 dp com os 72 dp visíveis.

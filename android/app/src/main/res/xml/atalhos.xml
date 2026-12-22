@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os atalhos do ícone (tocar e segurar), os mesmos do manifest.json do site. Passam pela
+     ShortcutTrampolineActivity da biblioteca: com o app aberto, ela leva o endereço para a mesma
+     janela (a música não para); fechado, abre o app nele. targetPackage é o applicationId. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="retrospectiva"
+        android:enabled="true"
+        android:icon="@drawable/atalho_retrospectiva"
+        android:shortcutShortLabel="@string/atalho_retrospectiva"
+        android:shortcutLongLabel="@string/atalho_retrospectiva_longo">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="io.github.halgazark.trilha"
+            android:targetClass="com.google.androidbrowserhelper.trusted.ShortcutTrampolineActivity"
+            android:data="https://halgazark.github.io/spotify-pessoal-minimalista/#retrospectiva" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="busca"
+        android:enabled="true"
+        android:icon="@drawable/atalho_busca"
+        android:shortcutShortLabel="@string/atalho_busca"
+        android:shortcutLongLabel="@string/atalho_busca_longo">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="io.github.halgazark.trilha"
+            android:targetClass="com.google.androidbrowserhelper.trusted.ShortcutTrampolineActivity"
+            android:data="https://halgazark.github.io/spotify-pessoal-minimalista/#busca" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="curtidas"
+        android:enabled="true"
+        android:icon="@drawable/atalho_curtidas"
+        android:shortcutShortLabel="@string/atalho_curtidas"
+        android:shortcutLongLabel="@string/atalho_curtidas_longo">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="io.github.halgazark.trilha"
+            android:targetClass="com.google.androidbrowserhelper.trusted.ShortcutTrampolineActivity"
+            android:data="https://halgazark.github.io/spotify-pessoal-minimalista/#curtidas" />
+    </shortcut>
+</shortcuts>

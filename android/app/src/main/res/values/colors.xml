@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- As mesmas cores do site: o fundo de cada tema (a variável bg de css/app.css) e o coral do ícone. -->
+    <color name="claro">#FFFFFF</color>
+    <color name="escuro">#0B0B0C</color>
+    <color name="coral">#F2555A</color>
+    <color name="branco">#FFFFFF</color>
+    <!-- O fundo da abertura acompanha o tema do celular (values-night/colors.xml). -->
+    <color name="fundo">@color/claro</color>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Trilha</string>
+    <!-- O endereço que o app abre. Trocar o endereço do site: troque aqui, em "site" abaixo e no
+         filtro de links do AndroidManifest.xml. -->
+    <string name="endereco" translatable="false">https://halgazark.github.io/spotify-pessoal-minimalista/</string>
+    <!-- Digital Asset Links, a metade do app: o site confirma a outra metade em
+         https://halgazark.github.io/.well-known/assetlinks.json (sem ela, o Chrome mostra uma barra
+         com o endereço em cima do app). -->
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://halgazark.github.io\"}}]</string>
+    <string name="atalho_retrospectiva">Retrospectiva</string>
+    <string name="atalho_retrospectiva_longo">O que você mais ouviu</string>
+    <string name="atalho_busca">Buscar</string>
+    <string name="atalho_busca_longo">Buscar na sua biblioteca</string>
+    <string name="atalho_curtidas">Curtidas</string>
+    <string name="atalho_curtidas_longo">As músicas que você curtiu</string>
+</resources>

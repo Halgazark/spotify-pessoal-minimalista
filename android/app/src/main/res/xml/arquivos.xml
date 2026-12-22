@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A pasta de onde o Chrome lê a imagem da abertura (a biblioteca a grava em twa_splash/). -->
+<paths>
+    <files-path name="twa_splash" path="twa_splash/" />
+</paths>

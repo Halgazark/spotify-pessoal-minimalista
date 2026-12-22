@@ -3,7 +3,7 @@
 Player de música pessoal que roda no navegador. Você adiciona os seus arquivos (MP3, FLAC, M4A, OGG, Opus, WAV) e ouve por álbuns, artistas, playlists e busca, com a cara de um app de streaming. A diferença: é a **sua** coleção, sem servidor e sem conta, guardada nos seus aparelhos.
 
 - **Sem instalação e sem build:** é HTML, CSS e JavaScript puros. Abra o `index.html` e pronto.
-- **App de celular e de computador:** publicado num endereço `https` (o GitHub Pages é grátis), vira um app instalável no Android, no iPhone e no Windows, com ícone próprio, janela só sua e funcionando sem internet. Veja [Instalar no celular e no Windows](#instalar-no-celular-e-no-windows).
+- **App de celular e de computador:** publicado num endereço `https` (o GitHub Pages é grátis), vira um app instalável no Android, no iPhone e no Windows, com ícone próprio, janela só sua e funcionando sem internet. Veja [Instalar no celular e no Windows](#instalar-no-celular-e-no-windows). No Android, também há um APK (1.6): veja [App para Android (APK)](#app-para-android-apk).
 - **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Até a fonte (Figtree) vem junto. Só duas coisas usam a internet, e as duas só ligam quando você pede: a busca de fotos e capas, que manda só nomes de artistas, álbuns e músicas, e a conexão entre os seus aparelhos, cifrada de ponta a ponta.
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
 - **Duas interfaces:** a **Clássica**, com a barra lateral, as telas da biblioteca e o player embaixo, e o **Fluxo**, em tela cheia: o fundo ganha as cores da capa e se move devagar, a onda da própria música é a barra de progresso, a letra vira o destaque e o que ouvir em seguida fica logo embaixo. Troque em Ajustes ou pela tecla V.
@@ -97,7 +97,42 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 - **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app. É uma limitação antiga do iOS com apps da web ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Para ouvir com a tela bloqueada, use a Trilha numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra a Trilha por lá pelo menos uma vez por semana e mantenha um backup.
 - **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para conectar o celular ao computador, use a Trilha pelo site nos dois. Para levar curtidas, playlists e histórico: **Ajustes → Exportar backup** no antigo e **Restaurar backup** no novo; depois adicione as músicas de novo, e elas são reconhecidas pelo caminho e pelo tamanho do arquivo. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
 - **Firefox no computador** não instala apps da web: use o Chrome ou o Edge.
+- **No Android, o APK** (seção seguinte) divide a biblioteca com o Chrome: o APK, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas.
 - **Alternativa no computador:** aberta como artefato no app do Claude para computador, a Trilha também oferece **Ajustes → Aplicativo → Instalar como app** (com controles na barra de menus). Esse app tem a biblioteca separada da do navegador.
+
+### App para Android (APK)
+
+Para quem prefere um app de verdade no Android, num arquivo `.apk`, a Trilha tem um desde a 1.6: o `trilha.apk`, de uns 235 KB. Ele não traz uma cópia da Trilha. Abre o site em tela cheia pelo Chrome (um *Trusted Web Activity*), sem as abas e a barra do navegador. Por isso:
+
+- tem **as mesmas músicas** da Trilha que você já usa no Chrome do celular: o APK e o app instalado pelo Chrome dividem a biblioteca;
+- **se atualiza sozinho**, junto com o site. Um APK novo só é preciso para mudar o nome, o ícone ou os atalhos;
+- precisa do **Chrome** no celular, que vem em quase todo Android. Sem ele, o app avisa "App indisponível";
+- tem atalhos no ícone (tocar e segurar): Retrospectiva, Buscar e Curtidas.
+
+**Instalar**
+
+1. Passe o `trilha.apk` para o celular: pelo WhatsApp (mandando para você mesmo), pelo Google Drive, por e-mail ou por cabo USB.
+2. Toque no arquivo. Na primeira vez, o Android pede para deixar aquele app (Arquivos, Drive, WhatsApp...) instalar apps. Toque em **Configurações**, ative **Permitir desta fonte** e volte.
+3. Toque em **Instalar**. Se o Play Protect disser que não conhece o app, escolha instalar mesmo assim (o texto muda de um celular para outro).
+4. Abra a **Trilha** pelo ícone novo. Se o app do Chrome também estiver instalado, os dois ícones abrem a mesma Trilha, com as mesmas músicas.
+
+**A barra com o endereço:** por enquanto, o app mostra uma barra em cima, com o endereço do site. Ela some quando o site confirmar que o app é dele. Para isso, o arquivo `android/assetlinks.json` precisa estar em `https://halgazark.github.io/.well-known/assetlinks.json`, o que pede um repositório `Halgazark.github.io`. Os passos estão em [`android/LEIA-ME.md`](android/LEIA-ME.md).
+
+**Instalar APK sem cadastro:** desde 30 de setembro de 2026, no Brasil, o Google exige desenvolvedor verificado para os apps instalados pelas lojas participantes, como a Google Play, a Galaxy Store e a Xiaomi GetApps ([Android Developers](https://developer.android.com/developer-verification)). Em dezembro de 2026, um APK feito pela própria pessoa instalou sem cadastro num Android no Brasil. Se o Android barrar a instalação, o Google descreve dois caminhos para os apps de quem não se cadastrou ([blog do Android](https://android-developers.googleblog.com/2026/06/android-developer-verification.html)):
+
+- o "fluxo avançado": nas configurações, libera a instalação de apps de desenvolvedores não verificados, por 7 dias ou para sempre, depois de uma espera de 24 horas na primeira vez ([Android Authority](https://www.androidauthority.com/how-to-bypass-android-developer-verification-sideloading-rules-3718002/));
+- a instalação pelo cabo, com o `adb install trilha.apk`, que não passa por essa espera.
+
+O Google planeja estender a verificação para o mundo todo em 2027.
+
+**Atualizar o APK:** quase nunca é preciso. Um APK novo precisa ser assinado com a mesma chave (`trilha.jks`), senão o Android não o instala por cima do antigo. A chave e a senha ficam fora do repositório. Como gerar: [`android/LEIA-ME.md`](android/LEIA-ME.md).
+
+**Para um amigo testar**
+
+- **No Android:** mande o `trilha.apk` (instalação acima). Também serve o endereço do site, para instalar pelo Chrome (**⋮ → Instalar app**).
+- **No computador (Windows):** mande o endereço [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/). Ele abre no Edge ou no Chrome e clica no ícone de instalar da barra de endereço. A Trilha entra no menu Iniciar como um app.
+- **A Trilha dele começa vazia**, só com os álbuns de exemplo. As músicas, as curtidas e o histórico dele ficam nos aparelhos dele, e os seus nos seus. Para o celular e o computador dele terem as mesmas músicas, ele conecta os dois em **Ajustes → Seus aparelhos**, como você fez.
+- **No iPhone,** o APK não serve. Pelo Safari, **Compartilhar → Adicionar à Tela de Início** instala o app da web, com os cuidados da seção anterior.
 
 ### Adicionar músicas
 
@@ -285,6 +320,7 @@ js/platform.js      integração opcional com a plataforma de artefatos do Claud
 js/pwa.js           app instalável (V.pwa): registra o sw.js, botão "Instalar", "Abrir com" e atalhos do ícone
 js/aparelhos.js     telas dos aparelhos conectados (V.devices): Ajustes → Seus aparelhos, QR code, avisos
 js/app.js           inicialização, cliques, atalhos de teclado, arrastar e soltar
+android/            app para Android (APK): abre o site pelo Chrome; como gerar e assinar em android/LEIA-ME.md
 tests/              testes (veja abaixo)
 tools/empacotar.py  gera o pacote para compartilhar (veja "Compartilhar com outra IA")
 tools/icones.mjs    gera os ícones de icons/ a partir de um desenho só (precisa do Playwright)
@@ -370,10 +406,12 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.5.zip`: o projeto inteiro (código, documentação, testes, fontes e ícones), para quem aceita `.zip`;
-- `trilha-1.5-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 340 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.6.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto do APK), para quem aceita `.zip`;
+- `trilha-1.6-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 380 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
-Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.6`.
+Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.7`.
+
+O APK (`trilha.apk`) não vai no pacote: é gerado à parte (`android/LEIA-ME.md`). A chave de assinatura (`trilha.jks`, `keystore.properties`) nunca vai: o script a deixa de fora.
 
 Comece a conversa com algo como:
 
