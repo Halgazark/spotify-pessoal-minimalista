@@ -718,7 +718,7 @@ Reproduzido e conferido em `tests/rede.mjs`: dois Chromium, cada um num network 
 
 ## 17. App para Android (`android/`, 1.6)
 
-O APK é um Trusted Web Activity (TWA): um app Android que abre um site em tela cheia no Chrome, sem a barra do navegador, quando o site confirma que o app é dele. O projeto não tem código, só o manifesto, os recursos e a biblioteca androidbrowserhelper 2.8.0 do Google. Como gerar, assinar e conferir: `android/LEIA-ME.md`.
+O APK é um Trusted Web Activity (TWA): um app Android que abre um site em tela cheia no Chrome, sem a barra do navegador, quando o site confirma que o app é dele. O app não tem código, só o manifesto, os recursos e a biblioteca androidbrowserhelper 2.8.0 do Google; o único código Java do projeto é o teste da abertura (17.5). Como gerar, assinar, testar e conferir: `android/LEIA-ME.md`.
 
 ### 17.1 Abrir
 
@@ -735,7 +735,10 @@ O APK é um Trusted Web Activity (TWA): um app Android que abre um site em tela 
    - o site precisa apontar de volta, em `/.well-known/assetlinks.json`, para o pacote `io.github.halgazark.trilha` e a impressão digital SHA-256 do certificado. O arquivo fica no repositório `Halgazark/Halgazark.github.io`, o site de usuário do GitHub Pages, que serve a raiz do domínio. O da Trilha só serve a pasta `/spotify-pessoal-minimalista/`.
 
    Com a confirmação, a página abre em tela cheia. Sem ela, abre com a barra do Custom Tab em cima: o endereço e um X. A API do Digital Asset Links (`assetlinks:check`) respondeu `"linked": true` em 22 de dezembro de 2026.
-6. Sem o Chrome, ou com ele desativado, a biblioteca não liga e mostra o diálogo "App indisponível: Este app está indisponível porque Chrome está bloqueado" (`getBlockedDialogFallbackStrategy`, com o nome de `LAUNCHING_BROWSER_NAME`). É o que ela faz quando há um navegador fixado. Sem `LAUNCHING_BROWSER`, ela escolheria o navegador padrão do celular, se ele abrisse TWAs, e só depois o Chrome.
+6. Ainda dentro do `onCreate`, logo depois de pedir a ligação ao Chrome, o `launchTwa` chama `ManageDataLauncherActivity.addSiteSettingsShortcut` (a partir do Android 7.1): liga a `ManageDataLauncherActivity` (`setComponentEnabledSetting`) e põe no ícone o atalho dinâmico "Site Settings" (nome em inglês, escrito na biblioteca), que abre as configurações do site no Chrome. Com um Chrome que não abre essas configurações (sem a categoria `androidx.browser.trusted.category.LaunchSiteSettings`), a mesma chamada desliga a tela e tira o atalho.
+   - O manifesto precisa declarar essa tela. Para uma tela não declarada, o `PackageManagerService` lança `IllegalArgumentException` ("Component class ... does not exist in ..."), a exceção sai do `onCreate` e o app fecha antes de desenhar qualquer coisa. Foi o erro do APK 1.0; o 1.0.1 a declara.
+   - Ela não é o `android:manageSpaceActivity` do app, de propósito: assim "Limpar armazenamento", nas configurações do Android, apaga só os dados do APK, e não leva a pessoa à tela de dados do site.
+7. Sem o Chrome, ou com ele desativado, a biblioteca não liga e mostra o diálogo "App indisponível: Este app está indisponível porque Chrome está bloqueado" (`getBlockedDialogFallbackStrategy`, com o nome de `LAUNCHING_BROWSER_NAME`). É o que ela faz quando há um navegador fixado. Sem `LAUNCHING_BROWSER`, ela escolheria o navegador padrão do celular, se ele abrisse TWAs, e só depois o Chrome.
 
 ### 17.2 A biblioteca é a do Chrome
 
@@ -750,11 +753,14 @@ O TWA roda no perfil do Chrome. O IndexedDB, o Cache Storage, o service worker e
 `res/xml/atalhos.xml` tem três atalhos. O `android:data` de cada um é o endereço com `#retrospectiva`, `#busca` ou `#curtidas`, as rotas do app. Eles apontam para a `ShortcutTrampolineActivity` (exportada, `taskAffinity=""`, `Theme.NoDisplay`):
 
 - **Com uma tarefa do app aberta** (`findRunningTwaTaskId`), ela abre o TWA com o mesmo id de sessão, e o Chrome leva o endereço para a janela aberta. Como só muda o `#`, a navegação deve ser no mesmo documento, sem recarregar, e a música continua. Isso não foi conferido num aparelho.
-- **Sem tarefa aberta,** ela abre a `ColdShortcutActivity` (uma `LauncherActivity`) no endereço.
+- **Sem tarefa aberta, num celular,** ela mesma pede o TWA ao Chrome no endereço, com o contexto do app e `FLAG_ACTIVITY_NEW_TASK`, sem a abertura. A `ColdShortcutActivity` (uma `LauncherActivity`) só entra no Chrome OS (ARC) e em aparelhos com `android.hardware.type.pc`. O teste da abertura confere esse caminho com o atalho "Buscar".
+- **Sem o Chrome,** o atalho não faz nada: a trampolim só registra um aviso no log e sai, sem o diálogo "App indisponível" do ícone.
 
 O motivo: o Android junta `FLAG_ACTIVITY_NEW_TASK` e `FLAG_ACTIVITY_CLEAR_TASK` ao intent de um atalho estático. Apontado direto para a `LauncherActivity`, o atalho limparia a tarefa e recomeçaria o app.
 
 A trampolim só aceita endereços `https` da origem do `DEFAULT_URL` (`Utils.isTrustedOrigin`) e usa o mesmo navegador fixado.
+
+O quarto atalho, "Site Settings", é dinâmico: a biblioteca o põe a cada abertura pelo ícone (17.1, passo 6) e o tira se o Chrome não abrir as configurações do site.
 
 ### 17.4 Ícone e cores
 
@@ -769,18 +775,23 @@ A trampolim só aceita endereços `https` da origem do `DEFAULT_URL` (`Utils.isT
 ### 17.5 Compilação
 
 - Gradle 9.9.4 (o wrapper confere a soma SHA-256), plugin do Android 9.5.3, `compileSdk` e `targetSdk` 37, `minSdk` 24 (o mínimo da biblioteca).
-- `release` com R8 (`isMinifyEnabled`, `isShrinkResources`), que tira o que não é usado da biblioteca e das dependências dela (appcompat, androidx.core, guava, browser). O APK fica com 235 KB. As classes citadas no manifesto mantêm o nome, e as outras são renomeadas.
+- `release` com R8 (`isMinifyEnabled`, `isShrinkResources`), que tira o que não é usado da biblioteca e das dependências dela (appcompat, androidx.core, guava, browser). O APK fica com uns 250 KB. As classes citadas no manifesto mantêm o nome, e as outras são renomeadas. Isso importa: a biblioteca monta o nome das telas a partir da classe (`new ComponentName(context, ManageDataLauncherActivity.class)`), e ele precisa bater com o do manifesto.
 - Assinatura pelo `keystore.properties`, fora do git, no esquema v2 (com `minSdk` 24, o v1 não faz falta).
-- Não há teste automático. A conferência é feita com:
+- **Teste da abertura** (`app/src/test/java/io/github/halgazark/trilha/`, `./gradlew testDebugUnitTest`): o Robolectric 4.18.1 roda a biblioteca de verdade com o manifesto e os recursos finais do app, no Android 10, 14 e 17.
+  - `ChromeFalso` é um `CustomTabsService` ligado no lugar do Chrome: aceita a sessão e a imagem da abertura.
+  - `PacotesComoNoAndroid` estende o PackageManager do Robolectric com a regra do `PackageManagerService` para telas não declaradas, que o Robolectric não tem. Sem ela, o teste não pegaria o erro do 1.0.
+  - `@GraphicsMode(NATIVE)` desenha a abertura de verdade, e o teste confere os pixels do PNG.
+  - Três casos: o ícone (abertura, imagem, pedido de TWA com o endereço, atalho "Site Settings"), o atalho "Buscar" com o app fechado, e o celular sem Chrome (o diálogo "App indisponível", em português).
+- Depois do teste, a conferência do APK de release:
   - `apksigner verify`;
   - `aapt2 dump badging` e `aapt2 dump xmltree` (o manifesto final e os atalhos);
-  - a lista das classes do manifesto no `classes.dex`.
+  - no `mapping.txt` do R8, os nomes das telas do manifesto, que precisam ficar iguais.
 
-  Ver `android/LEIA-ME.md`, "O que foi conferido".
+  Ver `android/LEIA-ME.md`, "Testar a abertura" e "O que foi conferido".
 
 ### 17.6 O que o APK não faz
 
 - Não abre sem o Chrome e não usa WebView.
 - Não recebe músicas pelo "Abrir com" do Android. A biblioteca tem o caminho (`FILE_HANDLING_ACTION_URL`, que entrega os arquivos ao `launchQueue` do site, já tratado por `js/pwa.js`), mas ele precisaria de um filtro de intent para áudio e de um teste num aparelho. Fica como ideia.
 - Não tem notificações nem cobrança: não há `DelegationService`.
-- Não foi aberto num Android de verdade nem num emulador antes da entrega.
+- Não foi aberto num Android de verdade nem num emulador antes da entrega. O teste da abertura vai até o pedido ao Chrome. O 1.0 fechou ao abrir no celular da pessoa (17.1, passo 6).

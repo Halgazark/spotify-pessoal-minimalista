@@ -80,6 +80,21 @@
         <!-- Usada pela biblioteca para trazer o app de volta para a frente. -->
         <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" />
 
+        <!-- Obrigatória: a cada abertura, a LauncherActivity liga esta tela (setComponentEnabledSetting)
+             e põe no ícone o atalho "Site Settings", que abre as configurações do site no Chrome
+             (permissões, como a da câmera, e os dados). Sem esta declaração, o Android recusa ligar uma
+             tela que o app não tem e o app fecha ao abrir, sem mostrar nada: foi o erro do APK 1.0.
+             Ela não vira o "Gerenciar espaço" das configurações do Android, porque o application não
+             tem android:manageSpaceActivity: lá, "Limpar armazenamento" apaga só os dados do próprio
+             APK, e as músicas, que ficam no Chrome, continuam. -->
+        <activity
+            android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
+            android:exported="false">
+            <meta-data
+                android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL"
+                android:value="@string/endereco" />
+        </activity>
+
         <!-- Entrega ao Chrome a imagem da abertura. -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -102,12 +102,14 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 ### App para Android (APK)
 
-Para quem prefere um app de verdade no Android, num arquivo `.apk`, a Trilha tem um desde a 1.6: o `trilha.apk`, de uns 235 KB. Ele não traz uma cópia da Trilha. Abre o site em tela cheia pelo Chrome (um *Trusted Web Activity*), sem as abas e a barra do navegador. Por isso:
+Para quem prefere um app de verdade no Android, num arquivo `.apk`, a Trilha tem um desde a 1.6: o `trilha.apk`, de uns 250 KB, na versão 1.0.1. Ele não traz uma cópia da Trilha. Abre o site em tela cheia pelo Chrome (um *Trusted Web Activity*), sem as abas e a barra do navegador. Por isso:
 
 - tem **as mesmas músicas** da Trilha que você já usa no Chrome do celular: o APK e o app instalado pelo Chrome dividem a biblioteca;
 - **se atualiza sozinho**, junto com o site. Um APK novo só é preciso para mudar o nome, o ícone ou os atalhos;
 - precisa do **Chrome** no celular, que vem em quase todo Android. Sem ele, o app avisa "App indisponível";
-- tem atalhos no ícone (tocar e segurar): Retrospectiva, Buscar e Curtidas.
+- tem atalhos no ícone (tocar e segurar): Retrospectiva, Buscar e Curtidas. O app também mostra um quarto, **Site Settings** (em inglês: vem da biblioteca do Google), que abre no Chrome as permissões e os dados do site. **Não apague os dados do site ali:** isso apaga a biblioteca.
+
+**O APK 1.0 não abria:** ele fechava ao abrir, sem mostrar nada (faltava uma tela no app). O 1.0.1 corrige. Para trocar, instale o 1.0.1 por cima do 1.0, como na primeira vez, sem desinstalar nada. As músicas ficam no Chrome e continuam lá.
 
 **Instalar**
 
@@ -131,7 +133,7 @@ Detalhes em [`android/LEIA-ME.md`](android/LEIA-ME.md).
 
 O Google planeja estender a verificação para o mundo todo em 2027.
 
-**Atualizar o APK:** quase nunca é preciso. Um APK novo precisa ser assinado com a mesma chave (`trilha.jks`), senão o Android não o instala por cima do antigo. A chave e a senha ficam fora do repositório. Como gerar: [`android/LEIA-ME.md`](android/LEIA-ME.md).
+**Atualizar o APK:** quase nunca é preciso. Para instalar um APK novo, abra o arquivo como na primeira vez: ele entra por cima do antigo, sem desinstalar nada. Um APK novo precisa ser assinado com a mesma chave (`trilha.jks`), senão o Android não o instala por cima do antigo. A chave e a senha ficam fora do repositório. Como gerar: [`android/LEIA-ME.md`](android/LEIA-ME.md).
 
 **Para um amigo testar**
 

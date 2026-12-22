@@ -30,7 +30,7 @@ PRIMEIROS = ['AGENTS.md', 'README.md', 'docs/ARQUITETURA.md', 'docs/DESIGN.md', 
              'sw.js', 'css/app.css']
 LINGUAGEM = {'.md': 'markdown', '.html': 'html', '.css': 'css', '.js': 'javascript', '.mjs': 'javascript',
              '.py': 'python', '.json': 'json', '.svg': 'xml', '.txt': 'text', '.xml': 'xml', '.kts': 'kotlin',
-             '.properties': 'properties', '.bat': 'bat'}
+             '.properties': 'properties', '.bat': 'bat', '.java': 'java', '.gradle': 'groovy'}
 
 
 def arquivos():

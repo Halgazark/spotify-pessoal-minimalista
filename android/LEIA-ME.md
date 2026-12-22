@@ -9,14 +9,25 @@ Como instalar, e como mandar para outra pessoa: README, seção "App para Androi
 
 ## Como funciona
 
-- **Sem código próprio.** O projeto é o manifesto (`app/src/main/AndroidManifest.xml`), os recursos
+- **Sem código no app.** O app é o manifesto (`app/src/main/AndroidManifest.xml`), os recursos
   (`app/src/main/res/`) e a biblioteca [androidbrowserhelper](https://github.com/GoogleChrome/android-browser-helper)
   do Google (licença Apache 2.0), versão 2.8.0. A `LauncherActivity` dela lê os `meta-data` do manifesto e abre o
-  endereço no Chrome.
+  endereço no Chrome. O único código Java do projeto é o teste da abertura (`app/src/test/`), que não entra no APK.
 - **Sempre no Chrome** (`LAUNCHING_BROWSER` = `com.android.chrome`). Cada navegador guarda as músicas da Trilha à
   parte, e as do celular estão no Chrome. Sem esse meta-data, a biblioteca abriria no navegador padrão do celular
   (o Samsung Internet, por exemplo), com a biblioteca vazia. Sem o Chrome, ou com ele desativado, a biblioteca
   mostra "App indisponível" (texto dela, em português) em vez de abrir.
+- **A tela de configurações do site é obrigatória.** A cada abertura, a `LauncherActivity` liga a
+  `ManageDataLauncherActivity` da biblioteca (`setComponentEnabledSetting`) e põe no ícone o atalho dela, "Site
+  Settings". O manifesto precisa declarar essa tela. Sem a declaração, o Android recusa ligar uma tela que o app não
+  tem (`IllegalArgumentException: Component class ... does not exist in ...`), e o app fecha ao abrir, sem mostrar
+  nada.
+  - Foi o que aconteceu com o APK 1.0, no celular da pessoa, em 22 de dezembro de 2026. O 1.0.1 declara a tela, e o
+    teste da abertura (abaixo) pega esse erro.
+  - Antes de usar outra versão da biblioteca, confira se ela liga ou abre outras telas, e rode o teste.
+  - A tela é declarada, mas **não** é o `android:manageSpaceActivity` do app. Assim, em Configurações do Android →
+    Apps → Trilha → Armazenamento, "Limpar armazenamento" apaga só os dados do próprio APK (a imagem da abertura e
+    as preferências da biblioteca). As músicas, que ficam no Chrome, continuam.
 - **As mesmas músicas que o Chrome.** O TWA usa o armazenamento do Chrome para o endereço do site. O APK, o app
   instalado pelo Chrome e a aba do Chrome no mesmo endereço dividem a biblioteca.
   - **Cuidado:** apagar os dados do site no Chrome apaga a biblioteca dos três. O mesmo acontece se o Chrome
@@ -28,6 +39,9 @@ Como instalar, e como mandar para outra pessoa: README, seção "App para Androi
   site aparece. A imagem chega ao Chrome por um `FileProvider` (`res/xml/arquivos.xml`).
 - **Barras do sistema:** na cor do fundo de cada tema do celular, como as do site.
 - **Atalhos do ícone** (tocar e segurar): Retrospectiva, Buscar e Curtidas, os mesmos do `manifest.json` do site.
+  - A biblioteca acrescenta um quarto, "Site Settings". O nome em inglês vem escrito no código dela, e o app não o
+    troca. Ele abre as configurações do site no Chrome: as permissões, como a da câmera, e os dados. **Excluir os
+    dados ali apaga a biblioteca** (o Chrome pede confirmação antes).
   - Eles passam pela `ShortcutTrampolineActivity` da biblioteca. Com o app aberto, o endereço vai para a mesma
     janela, e a música não para; com o app fechado, ele abre no endereço.
   - Um atalho que apontasse direto para a `LauncherActivity` recomeçaria o app, porque o Android limpa a tarefa ao
@@ -83,7 +97,7 @@ cd android
 ANDROID_HOME=/caminho/do/sdk ./gradlew assembleRelease
 ```
 
-O APK sai em `app/build/outputs/apk/release/app-release.apk`, com uns 235 KB: o R8 tira da biblioteca o que o
+O APK sai em `app/build/outputs/apk/release/app-release.apk`, com uns 250 KB: o R8 tira da biblioteca o que o
 app não usa. Sem a chave (abaixo), sai `app-release-unsigned.apk`, que o Android não instala.
 
 ### Assinar
@@ -115,25 +129,81 @@ $ANDROID_HOME/build-tools/37.0.0/aapt2 dump badging app/build/outputs/apk/releas
 
 ### Versão
 
-`versionName` 1.0 e `versionCode` 1, em `app/build.gradle.kts`. É a versão desta casca, não a da Trilha, que
-aparece em Ajustes → Sobre. A cada APK novo, some 1 em `versionCode`: o Android só atualiza para um número maior.
+`versionName` 1.0.1 e `versionCode` 2, em `app/build.gradle.kts`. É a versão desta casca, não a da Trilha, que
+aparece em Ajustes → Sobre. A cada APK novo, some 1 em `versionCode`: o Android recusa instalar por cima um número
+menor.
+
+| Versão | O que mudou |
+| --- | --- |
+| 1.0 (`versionCode` 1) | A primeira. Fechava ao abrir: faltava a `ManageDataLauncherActivity` no manifesto |
+| 1.0.1 (`versionCode` 2) | Declara a `ManageDataLauncherActivity`. Mesma chave: instala por cima do 1.0 |
+
+## Testar a abertura
+
+O teste `app/src/test/java/io/github/halgazark/trilha/AberturaTest.java` abre o app num Android simulado
+([Robolectric](https://robolectric.org) 4.18.1, licença MIT), com o manifesto e os recursos finais do app e um
+Chrome de mentira (`ChromeFalso.java`). Roda no Android 10, 14 e 17 (APIs 29, 34 e 37):
+
+- **o ícone:** a `LauncherActivity` desenha a abertura, entrega a imagem ao Chrome pelo `FileProvider`, pede ao
+  Chrome o Trusted Web Activity com o endereço do site e sai. O teste confere o pedido, a imagem (um PNG com o
+  quadrado coral, a onda branca e os cantos transparentes) e o atalho "Site Settings";
+- **um atalho** ("Buscar", com o app fechado): abre o Chrome direto em `#busca`;
+- **sem o Chrome:** o app mostra "Este app está indisponível porque Chrome está bloqueado" e espera, em vez de
+  fechar.
+
+`PacotesComoNoAndroid.java` dá ao PackageManager do Robolectric a regra do Android de verdade: ligar uma tela que o
+app não declara lança `IllegalArgumentException`. Sem ela, o Robolectric aceitaria qualquer nome, e o teste não
+pegaria o erro do 1.0. Com a declaração da `ManageDataLauncherActivity` retirada do manifesto, o teste do ícone
+falha com a mesma mensagem que fechou o app no celular; com ela, os nove casos passam.
+
+```bash
+cd android
+ANDROID_HOME=/caminho/do/sdk ./gradlew testDebugUnitTest
+```
+
+O AGP 9 só roda testes de unidade no debug, que tem o mesmo manifesto e os mesmos recursos do release. Na primeira
+vez, o Gradle e o Robolectric baixam do Maven Central uns 650 MB (o Android de cada versão, de 110 a 240 MB, e
+as bibliotecas gráficas). O Maven Central entrega esses arquivos grandes por `gcp.mirrors.maven.org`. Numa rede que bloqueia esse
+endereço, use o espelho do Google, com um init script fora do repositório:
+
+```groovy
+// espelho-maven.gradle: ./gradlew --init-script /caminho/espelho-maven.gradle testDebugUnitTest
+def ESPELHO = 'https://maven-central.storage-download.googleapis.com/maven2/'
+settingsEvaluated { s ->
+    s.dependencyResolutionManagement.repositories.withType(MavenArtifactRepository).configureEach { r ->
+        if (r.url.toString().startsWith('https://repo.maven.apache.org/maven2')) r.url = ESPELHO
+    }
+}
+allprojects {
+    tasks.withType(Test).configureEach { systemProperty 'robolectric.dependency.repo.url', ESPELHO }
+}
+```
+
+**O que o teste não cobre:** o Chrome de verdade, a confirmação do site e o R8, que só age no APK de release. Por
+isso, depois de compilar, confira no `app/build/outputs/mapping/release/mapping.txt` que as telas do manifesto
+mantiveram o nome (`com.google.androidbrowserhelper.trusted.LauncherActivity -> ...LauncherActivity`, e o mesmo
+para `ManageDataLauncherActivity`, `FocusActivity`, `ShortcutTrampolineActivity` e `ColdShortcutActivity`).
 
 ## O que foi conferido
 
+- O APK 1.0 fechou ao abrir no celular da pessoa (acima). Daí o teste da abertura, que passa nos nove casos com o
+  1.0.1 e falha sem a correção.
 - O APK compila com `assembleRelease`.
 - `apksigner verify` passa, com o esquema v2 e a chave acima. O esquema v1 não faz falta a partir do Android 7.
 - `aapt2 dump badging` e o manifesto final estão certos:
   - pacote `io.github.halgazark.trilha`, do Android 7 (API 24) ao 17 (API 37);
   - os meta-data acima;
   - os três atalhos, apontando para a `ShortcutTrampolineActivity`;
+  - a `ManageDataLauncherActivity`, com o `MANAGE_SPACE_URL`;
   - o `FileProvider` e o filtro de links;
   - nenhuma permissão perigosa.
-- As classes que o manifesto usa continuam no `classes.dex` depois do R8.
+- As classes que o manifesto usa continuam no `classes.dex` depois do R8, com o nome original (`mapping.txt`).
 - O ícone adaptável, os atalhos e a abertura foram desenhados lado a lado com o ícone maskable do site, e o ícone
   saiu igual ao dele.
 
 **Não conferido:** abrir o APK num Android de verdade ou num emulador. A máquina onde ele foi gerado não tem
-virtualização, e sem ela o emulador não roda. O primeiro teste é no celular.
+virtualização, e sem ela o emulador não roda. O teste da abertura chega até o pedido ao Chrome; o resto (o Chrome
+abrir o site, sem a barra de endereço) só se vê no celular.
 
 ## Arquivos
 
@@ -150,6 +220,7 @@ virtualização, e sem ela o emulador não roda. O primeiro teste é no celular.
 | `res/drawable/abertura.xml` | A imagem da abertura: o ícone do app (`icons/icon.svg`) |
 | `res/drawable*/atalho_*.xml`, `res/xml/atalhos.xml` | Os atalhos e os ícones deles (os desenhos de `js/util.js`, em coral sobre branco) |
 | `res/xml/arquivos.xml` | A pasta que o `FileProvider` mostra ao Chrome (a da imagem da abertura) |
+| `app/src/test/java/io/github/halgazark/trilha/` | O teste da abertura: `AberturaTest.java`, o Chrome de mentira (`ChromeFalso.java`) e o PackageManager com a regra do Android (`PacotesComoNoAndroid.java`). Não entram no APK |
 | `assetlinks.json` | A confirmação do site. A cópia no ar fica em `https://halgazark.github.io/.well-known/assetlinks.json`, no repositório `Halgazark.github.io` |
 
 (`res/` é `app/src/main/res/`.)
@@ -176,3 +247,8 @@ Depois ponha o `assetlinks.json` na raiz do domínio novo e gere um APK novo, co
   desenvolvedores) e [Digital Asset Links](https://developers.google.com/digital-asset-links/v1/getting-started).
 - [Ícones adaptáveis](https://developer.android.com/develop/ui/views/launch/icon_design_adaptive): o quadro de
   108 dp com os 72 dp visíveis.
+- O erro do 1.0: `ManageDataLauncherActivity.addSiteSettingsShortcut`, chamado no fim de
+  `LauncherActivity.launchTwa`, nas classes da versão 2.8.0; e a regra do Android, em
+  [`PackageManagerService.java`](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/services/core/java/com/android/server/pm/PackageManagerService.java)
+  ("Component class ... does not exist in ...", para apps com `targetSdkVersion` 16 ou mais).
+- [Robolectric](https://robolectric.org): o Android simulado do teste da abertura.
