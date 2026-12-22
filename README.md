@@ -102,7 +102,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 ### App para Android (APK)
 
-Para quem prefere um app de verdade no Android, num arquivo `.apk`, a Trilha tem um desde a 1.6: o `trilha.apk`, de uns 235 KB. Ele não traz uma cópia da Trilha. Abre o site em tela cheia pelo Chrome (um *Trusted Web Activity*), sem as abas e a barra do navegador. Por isso:
+Para quem prefere um app de verdade no Android, num arquivo `.apk`, a Trilha tem um desde a 1.6: o `trilha.apk`, de uns 235 KB. Ele não traz uma cópia da Trilha. Abre o site em tela cheia pelo Chrome (um *Trusted Web Activity*), sem as abas do navegador (sobre a barra com o endereço, veja abaixo). Por isso:
 
 - tem **as mesmas músicas** da Trilha que você já usa no Chrome do celular: o APK e o app instalado pelo Chrome dividem a biblioteca;
 - **se atualiza sozinho**, junto com o site. Um APK novo só é preciso para mudar o nome, o ícone ou os atalhos;
