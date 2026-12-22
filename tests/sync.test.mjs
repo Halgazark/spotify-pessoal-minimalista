@@ -333,6 +333,85 @@ eq([pc.retro.log.length, cel.retro.log.length], [cel.retro.log.length, pc.retro.
   eq(H.log.length >= 1, true, 'diário de saída guarda o que ainda não foi confirmado');
 }
 
+/* ---------- playlist montada música por música: um recado só ---------- */
+{
+  const pc = await device('computador');
+  const cel = await device('celular');
+  const P = pc.sync._t;
+  const C = cel.sync._t;
+  const a = pairOf('p1', 'bbbb000000000002');
+  const b = pairOf('p1', 'aaaa000000000001');
+  P.setPairs([a]);
+  C.setPairs([b]);
+  for (let i = 0; i < 5; i++) for (const V of [pc, cel]) T(V, { id: 'm' + i, title: 'M' + i, path: `m${i}.mp3`, size: 10 + i });
+  const p = pc.lib.createPlaylist('Montada', []);
+  const outra = pc.lib.createPlaylist('Outra', ['m0']);
+  for (let i = 0; i < 5; i++) pc.lib.addToPlaylist(p.id, ['m' + i]);
+  pc.lib.movePlaylistItems(p.id, ['m4', 'm3'], 0);
+  const vivos = P.log.filter((e) => e.op.k === 'pl');
+  eq(vivos.map((e) => e.op.p.name).sort(), ['Montada', 'Outra'], 'cada playlist leva um recado só, o mais novo');
+  eq(P.log.map((e) => e.seq), P.log.map((_, i) => P.log[0].seq + i), 'os números dos recados continuam seguidos');
+  eq(P.log.filter((e) => e.op.k !== 'pl').every((e) => JSON.stringify(e.op) === '{"k":"x"}'), true, 'os anteriores ficam vazios');
+  await deliver(pc, cel, b, a);
+  const names = [...cel.lib.playlists.values()].map((x) => [x.name, x.ids]).sort();
+  eq(names, [['Montada', ['m3', 'm4', 'm0', 'm1', 'm2']], ['Outra', ['m0']]], 'e o outro aparelho recebe as playlists prontas');
+  eq(a.ack, P.log[P.log.length - 1].seq, 'tudo confirmado, inclusive os vazios');
+  eq(outra.ids, ['m0'], 'a outra playlist não muda');
+}
+
+/* ---------- fotos e capas: a mesma imagem nos dois, e a da busca nunca passa por cima da escolhida ---------- */
+{
+  const pc = await device('computador');
+  const cel = await device('celular');
+  const P = pc.sync._t;
+  const C = cel.sync._t;
+  const a = pairOf('p1', 'bbbb000000000002');
+  const b = pairOf('p1', 'aaaa000000000001');
+  P.setPairs([a]);
+  C.setPairs([b]);
+  const web = (n) => `https://e-cdns-images.dzcdn.net/images/artist/${String(n).padStart(32, '0')}/500x500-000000-80-0-0.jpg`;
+  const achou = (n, at) => ({ s: web(n), by: 'auto', how: 'musica', at });
+  const escolheu = (n, at) => ({ s: web(n), by: 'manual', how: 'escolha', at });
+  const put = async (V, key, v) => V.lib.setArt('r', key, v);
+  // [chave, no computador, no celular, a que deve ficar nos dois]
+  const casos = [
+    ['escolhida lá, busca mais nova aqui', escolheu(1, 1000), achou(2, 9000), 1],
+    ['escolhida aqui, busca mais nova lá', achou(3, 9000), escolheu(4, 1000), 4],
+    ['duas escolhidas: a mais nova', escolheu(5, 1000), escolheu(6, 2000), 6],
+    ['duas da busca: a que já existia', achou(7, 1000), achou(8, 2000), 7],
+    ['duas da busca, ao contrário', achou(9, 2000), achou(10, 1000), 10],
+    ['achou lá, não achou aqui', achou(11, 1000), { none: 1, at: 9000 }, 11],
+    ['só no computador', achou(12, 1000), null, 12],
+    ['só no celular', null, achou(13, 1000), 13],
+    ['voltou ao padrão lá, busca mais nova aqui', { off: 1, at: 1000 }, achou(14, 9000), 0],
+  ];
+  for (const [key, x, y] of casos) {
+    if (x) await put(pc, key, x);
+    if (y) await put(cel, key, y);
+  }
+  for (let i = 0; i < 2; i++) {
+    await C.mergeState(b, await P.buildState(a));
+    await P.mergeState(a, await C.buildState(b));
+  }
+  const qual = (V, key) => {
+    const v = V.lib.art.r.get(key);
+    return !v ? null : v.off ? 0 : v.none ? 'nada' : +v.s.match(/([0-9]{32})/)[1];
+  };
+  for (const [key, , , want] of casos) eq([qual(pc, key), qual(cel, key)], [want, want], 'imagem: ' + key);
+  // Imagem escolhida de um arquivo do computador: chega ao celular depois, pela conexão direta. Enquanto
+  // isso, a busca do celular acha outra; quando a do arquivo chega, vale ela.
+  const capa = { id: 'cabc', thumb: new Blob([new Uint8Array(80)]), full: null, color: [1, 2, 3] };
+  pc.lib.covers.set('cabc', capa);
+  await put(pc, 'do arquivo', { cover: 'cabc', by: 'manual', src: 'arquivo', at: 1000 });
+  b.need = false;
+  await C.mergeState(b, await P.buildState(a));
+  eq([cel.lib.art.r.has('do arquivo'), b.need], [false, true], 'imagem do computador: espera chegar, e o par continua pedindo');
+  await put(cel, 'do arquivo', achou(15, 9000));
+  await C.takeCover({ id: 'cabc', tn: 80, fn: 0, tt: 'image/jpeg' }, new Uint8Array(80));
+  await C.flushPendArt();
+  eq(cel.lib.art.r.get('do arquivo').cover, 'cabc', 'imagem do computador: quando chega, vale mais que a que a busca achou no meio');
+}
+
 /* ---------- desconectar e conectar de novo ---------- */
 {
   const cel = await device('celular');
@@ -352,6 +431,8 @@ eq([pc.retro.log.length, cel.retro.log.length], [cel.retro.log.length, pc.retro.
 /* ---------- par guardado ---------- */
 eq(PC.cleanPair({ id: 'x', k: 'y', peer: { id: 'z' }, rule: 'esquisita' }).rule, undefined, 'regra desconhecida vira "perguntar"');
 eq(PC.cleanPair({ id: 'x' }), null, 'par sem chave é descartado');
+const via = { at: 1766388060000, mine: 'host', peer: 'srflx', ip: 4, fails: 2 };
+eq(PC.cleanPair({ id: 'x', k: 'y', peer: { id: 'z' }, via }).via, via, 'por onde a última conexão direta abriu fica guardado no par');
 
 console.log(fails ? `\n${fails} de ${checks} verificações falharam` : `sincronização: ${checks} verificações ok`);
 process.exit(fails ? 1 : 0);

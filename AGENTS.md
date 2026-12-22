@@ -8,18 +8,19 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 2. **Como é feito:** HTML, CSS e JavaScript puros, **sem build, sem dependências e sem servidor**. Abre direto do `index.html` (inclusive por `file://`). Num endereço `https` (GitHub Pages, por exemplo), vira app instalável (PWA) no celular e no computador, que abre sem internet: `manifest.json`, `sw.js` e `js/pwa.js`.
 3. **Onde ficam os dados:** no IndexedDB `vitrola` do navegador (metadados, capas, letras, playlists e, no modo cópia, o próprio áudio). Nada sai do aparelho, com duas exceções, as duas ligadas só pela pessoa: os nomes usados na busca de fotos e capas (versão 1.4, desligada no começo) e a conexão entre os aparelhos dela (versão 1.5), cifrada de ponta a ponta.
    - O app se chamava **Vitrola** até a versão 1.2 e virou **Trilha** na 1.3 (a primeira publicação da 1.3, por algumas horas, se chamou **Onda**). Os nomes internos `vitrola` ficaram de propósito: o banco IndexedDB, a chave `localStorage` `vitrola:player`, o cache do service worker e o id `vitrola-musica` do seletor de pasta. **Não troque:** a pessoa perderia a biblioteca, o estado do player ou a pasta lembrada. Backups com `app: 'vitrola'` ou `'onda'` continuam aceitos.
-4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.rede`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`, `V.copia`). Os módulos conversam por eventos (`V.on` / `V.emit`).
-5. **Duas interfaces (versão 1.4):** a **Clássica** (barra lateral, telas, player embaixo) e o **Fluxo** (`js/fluxo.js`), em tela cheia por cima dela. A pessoa escolhe em Ajustes, pela tecla V ou pelos botões de onda e "Clássica".
+4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.rede`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.montar`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`, `V.copia`; `js/rio.js` completa `V.fluxo`). Os módulos conversam por eventos (`V.on` / `V.emit`).
+5. **Duas interfaces (versão 1.4):** a **Clássica** (barra lateral, telas, player embaixo) e o **Fluxo** (`js/fluxo.js` e `js/rio.js`), em tela cheia por cima dela. A pessoa escolhe em Ajustes, pela tecla V ou pelos botões de onda e "Clássica".
 6. **Aparelhos conectados (versão 1.5):** o celular (Android) com as mesmas músicas do computador, pareado por QR code, e as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva nos dois. Motor em `js/sync.js`, telas em `js/aparelhos.js`. Seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo. Na 1.6: o celular lê o código pela própria Trilha ("Ler código") e, quando a conexão direta não abre, a tela diz por quê e o que fazer (o caso comum, um roteador sem multicast, se resolve com a permissão da câmera).
 7. **App para Android (APK, versão 1.6):** `android/` é um projeto Android sem código no app que abre o site num Trusted Web Activity do Chrome (biblioteca androidbrowserhelper do Google). Divide a biblioteca com o Chrome e se atualiza com o site. O APK atual é o 1.0.1: o 1.0 fechava ao abrir. Seção "App para Android (APK, versão 1.6)", no fim deste arquivo, e `android/LEIA-ME.md`.
 8. **Uma Trilha por vez em cada aparelho (versão 1.6.1):** as cópias abertas no mesmo navegador dividem o armazenamento e o id de aparelho conectado. No Android, contam o APK, o app instalado pelo Chrome e as abas; no computador, a janela do app e as abas. Só uma cópia fica ativa (`js/copias.js`, `V.copia`). As outras mostram um aviso com "Usar aqui", não gravam nada e não falam com a rede. Antes, as duas respondiam ao outro aparelho, e a conexão direta caía. Seção "Uma Trilha por vez (versão 1.6.1)", no fim deste arquivo.
 9. **A permissão de rede local do Android (versão 1.6.2):** desde o Android 17, um app só fala com os aparelhos do mesmo Wi-Fi se a pessoa permitir "Dispositivos por perto". A Trilha roda no Chrome, então quem precisa da permissão é o Chrome. Sem ela, a conexão direta não abre, e nem o navegador nem o Android avisam. `js/rede.js` (`V.rede`) descobre se a permissão falta e a pede (botão "Permitir no Android"), e `js/aparelhos.js` explica nos dois aparelhos. Seção "Permissão de rede local do Android (versão 1.6.2)", no fim deste arquivo.
-10. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
+10. **Versão 1.7:** uma tela para montar playlists (`js/montar.js`), com sugestões da própria biblioteca, seleção de várias músicas e arrastar até a barra lateral; o rio do Fluxo, que abre álbuns, artistas e playlists sem sair dele (`js/rio.js`), a letra inteira e o descanso; o aleatório que só liga o modo; o Início refeito; o Voltar do Android; as capas que sumiam ao receber músicas; e a conexão direta que tenta de novo sozinha. Seção "Versão 1.7", no fim deste arquivo.
+11. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
 1. **Sem build e sem dependências.** Nada de npm, bundler, framework ou `import`/`export` no app: módulos ES não carregam por `file://`. Cada arquivo de `js/` é uma função autoexecutável no formato `(() => { const V = window.V; ... V.algo = {...}; })();`.
-2. **Ordem de carregamento** (no fim do `index.html`): `util → store → tags → library → artwork → retro → qr → nostr → rede → sync → player → demo → ui → views → fluxo → platform → pwa → aparelhos → copias → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
+2. **Ordem de carregamento** (no fim do `index.html`): `util → store → tags → library → artwork → retro → qr → nostr → rede → sync → player → demo → ui → views → montar → fluxo → rio → platform → pwa → aparelhos → copias → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
 3. **Escape de HTML.** Todo texto que vem de arquivo ou da pessoa (título, artista, álbum, nome de arquivo, nome de playlist, letra) passa por `u.esc()` antes de entrar em `innerHTML`, ou vai por `textContent`. O teste de ponta a ponta importa um arquivo com título `<img src=x onerror=...>` e falha se ele executar.
 4. **Sem `alert`, `confirm` e `prompt`** (a plataforma de artefatos bloqueia). Use `UI.dialog`, `UI.confirmDlg`, `UI.promptDlg` e `UI.toast`.
 5. **Texto da interface em pt-BR**, direto e simples, sem jargão técnico (veja "Tom do texto" em `docs/DESIGN.md`).
@@ -33,6 +34,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 7. **Cores só por tokens CSS** (`--bg`, `--ink`, `--accent`...), definidos com `light-dark()` em `css/app.css`. Não crie cor solta. Não use nada que lembre a marca de um serviço real (nome, logo, o verde do Spotify).
 8. **Navegação só com âncoras simples.** As únicas URLs com `#` são as telas de primeiro nível: `#inicio`, `#busca`, `#retrospectiva`, `#biblioteca`, `#albuns`, `#artistas`, `#musicas`, `#curtidas`, `#playlists`, `#ajustes`.
    - Telas de detalhe (álbum, artista, playlist, gênero, década, mix) **não** ganham âncora própria: ficam no histórico interno `UI.hist`.
+   - Numa tela de detalhe, a âncora é a da seção dela (um álbum: `#albuns`). Quem sabe é `UI.hashName()`, e o ouvinte de `hashchange` só navega quando a âncora é outra. Não compare com "a última que o app escreveu": o aviso chega atrasado, e dois Voltar seguidos paravam na tela errada (até a 1.6.2).
    - Motivo: a plataforma de artefatos só aceita `#nome` simples.
 9. **Local-first e sem rede.** Fora as duas exceções abaixo, nenhuma requisição leva dados da biblioteca, e o app não pede nada de fora para funcionar: a fonte Figtree está em `fonts/` (licença SIL OFL, em `fonts/OFL.txt`). Não acrescente CDN, fonte ou script de outro endereço: além da privacidade, o app instalado precisa abrir sem internet.
    - **A única exceção é a busca de fotos e capas** (`js/artwork.js`, versão 1.4): opcional e desligada no começo. Ela manda ao Deezer só nomes (artista, álbum, título de música), de dentro de um `iframe` com `sandbox="allow-scripts"` (outra origem, sem acesso ao IndexedDB nem ao DOM do app), e só aceita endereços de imagem do servidor de imagens do Deezer (`L.webOk`). Detalhes em "Fotos e capas da internet (versão 1.4)", no fim deste arquivo.
@@ -76,18 +78,20 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `js/util.js` | `V.u`, `V.on`, `V.emit` | DOM, escape, formatação, hashes, aleatoriedade com semente, cores, ícones SVG e o barramento de eventos | `$`, `$$`, `esc`, `fmtTime`, `fmtBytes`, `plural`, `norm` (sem acento e minúsculo), `cmp`, `hashId`, `hashBytes`, `debounce`, `throttle`, `rng`, `shuffle`, `daySeed`, `dominantColor`, `accentFrom`, `icon(nome)` |
 | `js/store.js` | `V.store` | IndexedDB com reserva em memória. Com `V.copia.mute` (cópia parada), recusa as gravações, menos as com `force` | `init`, `all`, `get`, `put`, `putMany`, `del`, `delMany`, `clear`, `range(store, de, até)`, `delRange`, `kv(k, padrão)`, `setKv`, `estimate`, `persist`, `persisted`, `persistent` |
 | `js/tags.js` | `V.tags` | Leitor de tags e duração sem dependências (ID3, Vorbis, MP4, RIFF). Com o campo `ARTISTS` (um valor por artista), ele substitui `ARTIST` | `parse(blob) → Meta`, `genreName`, `GENRES` |
-| `js/library.js` | `V.lib` | Importação, capas, letras, separação de artistas (o critério do Spotify), índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `splitNames`, `creditsOf`, `creditNames`, `artistsOf`, `artistName`, `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot`, `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `getFile`, `lyricsOf`, `toggleLike`, `countPlay`, `createPlaylist`..., `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
+| `js/library.js` | `V.lib` | Importação, capas, letras, separação de artistas (o critério do Spotify), índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `splitNames`, `creditsOf`, `creditNames`, `artistsOf`, `artistName`, `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot`, `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `suggest` (sugestões para uma playlist), `getFile`, `lyricsOf`, `toggleLike`, `countPlay`, `createPlaylist`, `addToPlaylist`, `removeFromPlaylist`, `movePlaylistItems`, `setPlaylistIds`..., `held` e `sweepCovers` (limpeza de capas), `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
 | `js/artwork.js` | `V.art` | Fotos de artistas e capas de álbuns pela internet (Deezer), opcional: busca automática, escolha manual ("Trocar foto…", "Trocar capa…"), imagem do computador e as cópias guardadas no aparelho. Os pedidos saem de um `iframe` isolado, em JSONP | `init`, `start`, `setOn`, `run`, `offer`, `statusText`, `pick`, `keep`, `keepAll`, `findArtist`, `findAlbum`, `get`, `fetchBytes`, `available`, `on` |
 | `js/retro.js` | `V.retro` | Diário de escuta (um registro por música ouvida, no store `kv`) e as contas da Retrospectiva, puras e testadas | `start`, `progress`, `end`, `flush`, `live`, `resume`, `load`, `clear`, `forget`, `exportData`, `importData`, `periods`, `defaultPeriod`, `bounds`, `topName`, `summarize` |
 | `js/qr.js` | `V.qr` | Gerador de QR code, código próprio (ISO/IEC 18004): modo byte (UTF-8), níveis L, M, Q e H, versões 1 a 40, máscara escolhida pela pontuação da norma. Desenha em SVG, preto no branco, com `role="img"` e rótulo | `svg(texto, { ecl, border, label })`, `matrix(texto, { ecl, mask, version })` → `{ size, version, ecl, mask, get(linha, coluna) }` |
 | `js/nostr.js` | `V.nostr` | Cliente mínimo da rede Nostr: chaves secp256k1 e assinaturas Schnorr (BIP-340) em `BigInt`, eventos (NIP-01), resposta ao `AUTH` (NIP-42) e um conjunto de relays com reconexão, fila de eventos e confirmação (`OK`) | `keys(semente)` → `{ sk, pub }`, `sign(sk, mensagem)`, `event(chaves, tipo, etiquetas, texto, criado)`, `pool(urls, { key, onEvent, onStatus, onEose })` → `{ sub, unsub, publish, wake, close, open }` |
 | `js/rede.js` | `V.rede` | A permissão "Dispositivos por perto" do Android 17 (1.6.2): descobre se falta, sem mostrar aviso (pelo `sw.js`), e pede. Também sabe o sistema, o navegador e a permissão "Rede local" que o navegador dá ao site | `check()`, `ask()`, `works()` (uma conexão direta abriu), `saw(endereço)`, `report()`, `suspect()`; estado em `state` (`'falta'`, `'ok'` ou `''`), `site`, `ms`, `os`, `ver`, `browser`, `android`, `asked`, `asking` |
 | `js/sync.js` | `V.sync` | Aparelhos conectados, sem DOM: pareamento pelo link do QR, diário de saída de operações, recados cifrados nos relays, presença, conexão direta (WebRTC) com o estado completo e as músicas, junção das duas bibliotecas | `start`, `invite(onState)`, `join(código, onState, { signal, wait })`, `list`, `syncNow(id, fresh)` (com `fresh`, larga uma tentativa que ainda não abriu e recomeça), `sleep` (cópia parada: fecha as conexões e não abre mais), `stop`, `setRule`, `unpair`, `excluded`, `forgetExcluded`, `receiving`, `ui` (ganchos das telas), `_t` (só para os testes) |
-| `js/player.js` | `V.player` | Um único `<audio>`: contexto, fila manual, aleatório, repetir, volume, ReplayGain, contagem de plays (e o diário), pré-carga, Media Session, estado salvo (com a audição em andamento; numa cópia parada, não grava) | `flush`, `playContext`, `next`, `prev`, `toggle`, `seek`, `addToQueue`, `playNext`, `upcoming`, `setShuffle`, `cycleRepeat`, `setVolume`, `setRG`, `restore`, `retry`, `time`, `duration`, `isPlaying` |
+| `js/player.js` | `V.player` | Um único `<audio>`: contexto, fila manual, aleatório, repetir, volume, ReplayGain, contagem de plays (e o diário), pré-carga, Media Session, estado salvo (com a audição em andamento; numa cópia parada, não grava) | `flush`, `playContext`, `next`, `prev(mesmo depois de 3 s)`, `peek(dir)`, `toggle`, `seek`, `addToQueue`, `playNext`, `upcoming`, `setShuffle`, `cycleRepeat`, `setVolume`, `setRG`, `restore`, `retry`, `time`, `duration`, `isPlaying` |
 | `js/demo.js` | `V.demo` | 6 álbuns de exemplo fictícios: capas desenhadas em canvas e áudio sintetizado na hora; letra sincronizada em "Manhã de Domingo" | `install`, `render`, `ALBUMS` |
-| `js/ui.js` | `V.ui` (`UI`) | Navegação e histórico, lista virtual de músicas (`VList`), cartões, menus, diálogos, toasts, barra do player, fila, tela "tocando agora", cor dinâmica, fluxo de importação, erros de reprodução | `go`, `step`, `render`, `refresh`, `resolve`, `playCtx`, `mountList`, `menu`, `trackMenu`, `ctxMenu`, `dialog`, `confirmDlg`, `promptDlg`, `closeDialogs`, `toast`, `details`, `applyAccent`, `openNp`, `closeNp`, `importFlow`, `addFolder` |
+| `js/ui.js` | `V.ui` (`UI`) | Navegação e histórico, o Voltar do Android, lista virtual de músicas (`VList`), seleção de várias, arrastar, cartões e prateleiras, menus, diálogos, toasts, barra do player, fila, tela "tocando agora", cor dinâmica, fluxo de importação, erros de reprodução | `go`, `step`, `hashName`, `onBack`, `render`, `refresh`, `resolve`, `playCtx`, `mountList`, `sel`, `selIds`, `shelf`, `sourceCard`, `menu`, `trackMenu`, `ctxMenu`, `playlistSub`, `newPlaylist`, `addTo`, `dialog`, `confirmDlg`, `promptDlg`, `closeDialogs`, `toast`, `details`, `applyAccent`, `openNp`, `closeNp`, `importFlow`, `addFolder` |
 | `js/views.js` | `V.views` | As telas. Cada uma é `views.nome = (route) => ({ title, html, mount(el) })` | `inicio`, `busca`, `retrospectiva`, `biblioteca`, `albuns`, `album`, `artistas`, `artista`, `musicas`, `curtidas`, `playlists`, `playlist`, `genero`, `decada`, `mix`, `ajustes`; também define `UI.setSort`, `UI.setQuery`, `UI.KEYS`, `UI.keysHTML`, `UI.retroPeriod`, `UI.retroSave`, `UI.retroIds`, `UI.vizTable` |
-| `js/fluxo.js` | `V.fluxo` | O Fluxo, a interface alternativa em tela cheia: campo de cor tirado da capa, a onda da música como barra de progresso (decodificada do arquivo), título e letra sincronizada, e o "rio" do que ouvir. As contas não usam o DOM e têm teste no Node | `show(on, { instant, restore })`, `setLayout(v, { tell })`, `chip(aba, foco)`, `state()`, `on`, `tab`; contas: `peaks`, `calmWave`, `sample`, `lineAt`, `fieldColors`, `titleSize`, `blend` |
+| `js/montar.js` | `V.montar` | A tela de montar uma playlist (1.7), um diálogo que abre também por cima do Fluxo: nome, de onde tirar músicas (sugestões, recentes, novas, curtidas, álbuns, artistas, busca), a ordem, ouvir um trecho e desfazer. Também desenha as sugestões da tela de uma playlist | `open(pid, aba)`, `sugHTML(playlist, rota)`, `hear`, `hearStop` |
+| `js/fluxo.js` | `V.fluxo` | O palco do Fluxo, a interface alternativa em tela cheia: campo de cor tirado da capa, a capa que se arrasta para trocar de música, a onda da música como barra de progresso (decodificada do arquivo), título, letra em linhas ou inteira, o descanso e a tela inteira. As contas não usam o DOM e têm teste no Node | `show(on, { instant, restore })`, `setLayout(v, { tell })`, `back()`, `setWhole(on)`, `screen()`, `sleep()`, `flip(mudança)`, `state()`, `on`, `tab`; contas: `peaks`, `calmWave`, `sample`, `lineAt`, `fieldColors`, `titleSize`, `blend` |
+| `js/rio.js` | (em `V.fluxo`) | O rio do Fluxo (1.7), o que ouvir em seguida: as abas, os cartões, a lista aberta, um álbum, artista ou playlist aberto ali mesmo, a busca e o teclado | `chip(aba, foco)`, `openInto('album:<id>')`, `goTo(rota)`, `rio` (`start`, `reset`, `rise`, `back`, `state`) |
 | `js/platform.js` | `V.plat` | Integração opcional com a plataforma de artefatos do Claude (`window.claude`): downloads, app de desktop, exportar, recarga a quente | `exportBackup`, `saveFile`, `initDesktop`, `trayToggle`, `install`, `applyHot` |
 | `js/pwa.js` | `V.pwa` | App instalável: registra o `sw.js`, preenche "Ajustes → Aplicativo" (botão Instalar, caminho no iPhone, "você está no app") e recebe músicas e atalhos vindos do sistema (`launchQueue`). Numa cópia parada, guarda os arquivos em `kv` `abrir`, assume e os abre depois de recarregar | `start` (chamado no boot), `install`, `openFiles(files)`, `launch(params)`, `usable`, `standalone()` |
 | `js/aparelhos.js` | `V.devices` | As telas dos aparelhos conectados: Ajustes → Seus aparelhos (lista, estado, regra, botões), o diálogo do QR code, o link `#parear=` (o segredo sai do endereço na hora), a confirmação, "Quais músicas trazer?", o andamento no canto (`#task`) e os avisos. Preenche os ganchos `V.sync.ui` | `start` (chamado no boot), `section`, `invite`, `join`, `scan`, `allowLan`, `allowCamera`, `copyDetails`, `syncNow`, `unpair`, `setRule`, `stop`, `forget`, `removeNote`, `paired`, `pairing` (convite ou entrada em andamento), `hasCode` (link `#parear=` lido) |
@@ -103,11 +107,16 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/aparelhos.mjs` | | Ponta a ponta dos aparelhos conectados: dois Chromium (computador e celular Android, com câmera e leitor de QR simulados) e o relay de `tests/servidor.mjs` | |
 | `tests/duas-copias.mjs` | | A Trilha aberta duas vezes no mesmo aparelho (1.6.1): a trava, o aviso, quem assume e quando, a cópia parada que não grava, a sincronização com um dos aparelhos aberto duas vezes e o motivo em "Copiar detalhes" | |
 | `tests/servidor.mjs` | | O site e um relay Nostr mínimo (NIP-01, NIP-42) num servidor só, para os testes dos aparelhos; confere ids e, se pedido, as assinaturas; `/ctl` é um quadro de recados entre processos | `startServer` |
-| `tests/rede.mjs` | | Opcional (Linux, root): a conexão direta numa rede de verdade, com dois Chromium em network namespaces numa ponte e o mDNS do Chrome ligado: Wi-Fi comum, roteador sem multicast, isolamento de clientes e o Android 17 sem a permissão de rede local (imitado com `iptables`) | |
+| `tests/rede.mjs` | | Opcional (Linux, root): a conexão direta numa rede de verdade, com dois Chromium em network namespaces numa ponte e o mDNS do Chrome ligado: Wi-Fi comum, roteador sem multicast, dois roteadores, rede que volta, isolamento de clientes e o Android 17 sem a permissão de rede local (imitado com `iptables`) | |
 | `tests/perf.mjs` | | Mede o desempenho com uma biblioteca sintética (padrão: 20 mil músicas) | |
 | `tests/make_fixtures.py` | | Gera 21 arquivos de áudio de teste e `expected.json` | |
 | `tests/tags.test.mjs` | | Confere `V.tags.parse` contra os arquivos gerados, e o campo `ARTISTS` em MP3, FLAC e M4A montados byte a byte | |
 | `tests/e2e.mjs` | | Ponta a ponta no Chromium via Playwright | |
+| `tests/navegador.mjs` | | A base dos quatro testes abaixo: acha o Playwright, entrega o app, abre um computador e um Android emulado (toques de verdade e o botão Voltar) e conta as etapas | `start`, `ok`, `PC`, `PHONE` |
+| `tests/playlists.mjs` | | Criar e montar playlists: a tela de montar, a seleção, arrastar, o menu com ✓, as sugestões, a fila que vira playlist | |
+| `tests/fluxo.mjs` | | O Fluxo no navegador: o rio, a capa que se arrasta, a letra inteira, o descanso, o Voltar, e 7 estados em muitas formas de tela | |
+| `tests/imagens.mjs` | | Fotos e capas entre dois aparelhos: a mesma imagem nos dois, e a busca que nunca troca uma que já existia | |
+| `tests/inicio.mjs` | | O Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura, as setas, a prateleira que fica no lugar | |
 | `tests/estresse.mjs` | | Estresse: centenas de ações aleatórias, repetíveis pela semente, no computador, no celular e numa tela média clara. Falha com erro no console, dois menus abertos, tela de erro, volume inválido ou player apontando para música que não existe | |
 | `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/trilha-<versão>.zip` e `dist/trilha-<versão>-para-ia.md` (tudo num arquivo de texto). Veja "Entregar uma versão" | |
 | `android/` | | O app para Android (APK): projeto Gradle sem código no app, só o manifesto, os recursos e a biblioteca androidbrowserhelper. Abre o site num Trusted Web Activity do Chrome. Como gerar, assinar, testar e conferir: `android/LEIA-ME.md` | |
@@ -228,13 +237,13 @@ Se o IndexedDB não abrir em 5 segundos (modo privado, frame sem armazenamento),
 | `pathRules` | Versão das regras de caminho (`PATH_RULES`, hoje 2) com que as músicas gravadas já foram conferidas. Abaixo dela, `L.load()` refaz uma vez o que tinha vindo do caminho (seção "Arquivos sem tags: o caminho") |
 | `tray` | Se os controles na barra de menus estão ligados (app de desktop) |
 | `sync:me` | `{ id, name }`: este aparelho para os pares (id aleatório de 16 hexadecimais; nome como "Celular Android") |
-| `sync:pares` | Os pares: `[{ id, k, peer: { id, name }, rule, created, seen, synced, syncedLib, peerLib, need, more, ack, got, boxAt, lastCreated, stats, sent }]`. `k` é o segredo do par (base64url): quem lê o banco consegue falar como este aparelho com o par |
+| `sync:pares` | Os pares: `[{ id, k, peer: { id, name }, rule, created, seen, synced, syncedLib, peerLib, need, more, ack, got, boxAt, lastCreated, stats, sent, bare, via }]`. `k` é o segredo do par (base64url): quem lê o banco consegue falar como este aparelho com o par. `bare` (1.7): músicas vindas de lá que ficaram sem a capa na última comparação completa. `via` (1.7): como a última conexão direta abriu, só os tipos de endereço |
 | `sync:seq`, `sync:o:<número>` | O número da última operação daqui e o diário de saída: `{ seq, op, skip? }`, cada operação até todos os pares confirmarem (no máximo 5 mil) |
 | `sync:excl` | Ids das cópias apagadas aqui, que não voltam sozinhas ("Receber de novo" esvazia) |
 | `sync:pd` | Playlists apagadas: `{ id: momento }` (a remoção vence edições mais antigas, vindas de qualquer aparelho) |
 | `sync:zera` | Momento do último "apagar histórico de escuta", daqui ou de um par: escutas até ele não voltam |
 | `sync:antigos` | Pares desconectados: `{ id do par: id do aparelho }`, os 20 mais recentes. Conectar de novo o mesmo aparelho devolve a ele as cópias que vieram dele |
-| `arte:r:<chave do artista>`, `arte:a:<id do álbum>` | Uma imagem escolhida (`js/library.js`, bloco "imagens escolhidas"). Imagem da internet: `{ s, b, by, src: 'deezer', ref, name, how, at, cover? }`, com os endereços de 500 e 1000 px e, depois de baixada, `cover`, o id da cópia no store `covers`. Imagem do computador: `{ cover, by: 'manual', src: 'arquivo', at }`. Volta ao padrão: `{ off: 1, by: 'manual', at }`. A busca não achou: `{ none: 1, by: 'auto', at }` (procura de novo depois de 30 dias). `by: 'manual'` é escolha da pessoa e vale mais que tudo; `'auto'` só preenche o que falta. Todo valor passa por `L.cleanArt` |
+| `arte:r:<chave do artista>`, `arte:a:<id do álbum>` | Uma imagem escolhida (`js/library.js`, bloco "imagens escolhidas"). Imagem da internet: `{ s, b, by, src: 'deezer', ref, name, how, at, cover? }`, com os endereços de 500 e 1000 px e, depois de baixada, `cover`, o id da cópia no store `covers`. Imagem do computador: `{ cover, by: 'manual', src: 'arquivo', at }`. Volta ao padrão: `{ off: 1, by: 'manual', at }`. A busca não achou: `{ none: 1, by: 'auto', at }` (procura de novo depois de 30 dias). `by: 'manual'` é escolha da pessoa e vale mais que tudo; `'auto'` só preenche o que falta. Entre dois aparelhos, veja "Imagens" nas regras da junção. Todo valor passa por `L.cleanArt` |
 
 **sessionStorage `trilha:fluxo`** (versão 1.4): `'1'` ou `'0'`, se o Fluxo estava aberto nesta aba. Ao recarregar a página (F5), o boot abre o Fluxo de novo se ele estava aberto (e a escolha em Ajustes continua sendo o Fluxo). Numa janela nova, sem o valor, vale a escolha: o Fluxo abre se a âncora for vazia ou `#inicio`.
 
@@ -244,10 +253,10 @@ Se o IndexedDB não abrir em 5 segundos (modo privado, frame sem armazenamento),
 
 | Evento | Dados | Emitido por | Ouvido por |
 | --- | --- | --- | --- |
-| `library` | | `library.js` (`changed`, agrupado em 60 ms) | `ui.js` (redesenha a tela), `player.js` (some a música atual se foi removida) |
+| `library` | | `library.js` (`changed`, agrupado em 60 ms) | `ui.js` (redesenha a tela), `player.js` (some a música atual se foi removida), `fluxo.js`, `rio.js` e `montar.js` (se redesenham), `artwork.js` (procura o que falta), `sync.js` (conta ao outro que há músicas novas) |
 | `import` | `job` = `{ total, done, added, updated, failed, removed?, cancel, quota, mode, rootId, finished? }` | `library.js` (`importEntries`) | `ui.js` (barra de progresso `#task`) |
-| `like` | `id` | `library.js` (`toggleLike`), `sync.js` (curtida vinda de outro aparelho) | `ui.js`, `fluxo.js`, `sync.js` (vira operação) |
-| `playlists` | `{ id, del? }` ou nada | `library.js` (qualquer mudança em playlist), `sync.js` | `ui.js` (barra lateral e telas de playlist), `fluxo.js`, `sync.js` (vira operação) |
+| `like` | `id` | `library.js` (`toggleLike`), `sync.js` (curtida vinda de outro aparelho) | `ui.js`, `rio.js`, `sync.js` (vira operação) |
+| `playlists` | `{ id, del? }` ou nada | `library.js` (qualquer mudança em playlist), `sync.js` | `ui.js` (barra lateral e telas de playlist), `montar.js`, `rio.js`, `sync.js` (vira operação) |
 | `removed` | tracks removidas | `library.js` (`removeTracks`, antes de apagar) | `sync.js` (operação `rm`, ou a cópia entra em `sync:excl`) |
 | `listen` | registro do diário `{ id, at, s, ti, ar, al }` | `retro.js` (ao contar e, se o tempo ouvido cresceu 5 s ou mais, ao terminar) | `sync.js` (operação `l`) |
 | `art-set` | `{ kind, key, v, old }` | `library.js` (`setArt`) | `sync.js` (operação `art`, só escolhas da pessoa) |
@@ -257,16 +266,16 @@ Se o IndexedDB não abrir em 5 segundos (modo privado, frame sem armazenamento),
 | `sync` | | `sync.js` (estado de um par mudou, agrupado em 80 ms) | `aparelhos.js` (redesenha a seção) |
 | `synced` | `{ pair }` | `sync.js` (chegou algo de outro aparelho: músicas, curtidas, playlists, escutas) | `aparelhos.js` (redesenha Início e Retrospectiva) |
 | `rede` | `{ was, now }`: o `V.rede.state` de antes e o de agora | `rede.js` (mudou o estado, ou a permissão "Rede local" do site) | `sync.js` (conta ao outro aparelho, no `hi`), `aparelhos.js` (redesenha, oferece a permissão e tenta de novo quando ela chega) |
-| `track` | track ou `null` | `player.js` (ao carregar e ao restaurar) | `ui.js` (barra, cartões, fila), `platform.js` (bandeja) |
+| `track` | track ou `null` | `player.js` (ao carregar e ao restaurar) | `ui.js` (barra, cartões, fila), `fluxo.js`, `rio.js`, `platform.js` (bandeja) |
 | `state` | | `player.js` (tocar, pausar, carregando) | `ui.js`, `platform.js` |
 | `time` | | `player.js` (`seek`, `timeupdate`) | `ui.js` |
 | `volume` | | `player.js` | `ui.js` |
-| `queue` | | `player.js` (fila ou contexto mudou) | `ui.js` |
-| `mode` | | `player.js` (aleatório ou repetir) | `ui.js` |
+| `queue` | | `player.js` (fila ou contexto mudou) | `ui.js`, `rio.js` |
+| `mode` | | `player.js` (aleatório ou repetir) | `ui.js` (o mesmo estado em todos os botões), `rio.js` |
 | `play-error` | `{ track, code, auto? }`, com `code` = `permission`, `session`, `codec`, `missing` ou `error` | `player.js`, `ui.js` | `ui.js` (toast com a ação certa) |
 | `permission` | | `ui.js` (acesso à pasta concedido pelo toast), `aparelhos.js` (o mesmo, pedido pelo outro aparelho) | ninguém por enquanto (gancho livre) |
 | `view` | route | `ui.js` (`render`) | `fluxo.js` (marca a interface escolhida nos botões de Ajustes) |
-| `art` | | `library.js` (`setArt`, agrupado em 120 ms; `importBackup`), `artwork.js` (`setOn`) | `ui.js` (redesenha a tela e a barra), `player.js` (capa da notificação do sistema), `fluxo.js` (palco e cartões) |
+| `art` | | `library.js` (`setArt`, agrupado em 120 ms; `importBackup`), `artwork.js` (`setOn`) | `ui.js` (redesenha a tela e a barra), `player.js` (capa da notificação do sistema), `fluxo.js` (palco), `rio.js` (cartões) |
 | `art-progress` | `V.art` | `artwork.js` (andamento da busca automática) | ninguém por enquanto (o texto de Ajustes, `#art-status`, é trocado direto) |
 | `fluxo` | `true` ou `false` | `fluxo.js` (`F.show`) | ninguém por enquanto (gancho livre) |
 | `settings-mounted` | elemento da tela | `views.js` (Ajustes) | `platform.js` (app de desktop do Claude) e `pwa.js` (app instalável), os dois na seção `#desk-set` |
@@ -276,7 +285,7 @@ Os ganchos das telas para o motor dos aparelhos não são eventos: `aparelhos.js
 
 ## Rotas e contextos tocáveis
 
-- **Rota:** `{ v: 'album', id: 'a12ab' }`. `UI.go(rota)` navega, `UI.step(-1 | 1)` volta ou avança, `UI.refresh()` redesenha mantendo a rolagem.
+- **Rota:** `{ v: 'album', id: 'a12ab' }`. `UI.go(rota)` navega, `UI.step(-1 | 1)` volta ou avança, `UI.refresh()` redesenha mantendo a rolagem, as prateleiras e o foco. Com o Fluxo na frente, `UI.go` para um álbum, artista ou playlist abre dentro dele.
 - **Links no HTML:** `data-go="album" data-id="..."`. O clique é tratado em `app.js`.
 - **Contexto tocável:** uma string `tipo:id` que `UI.resolve(ctx)` transforma em `{ ids[], src }`. Tipos:
   - `album:<id>`
@@ -289,7 +298,7 @@ Os ganchos das telas para o motor dos aparelhos não são eventos: `aparelhos.js
   - `songs`
   - `search`
   - `retro:<período>` (as mais ouvidas de `2026`, `30d` ou `all`, na ordem desenhada na tela: `UI.retroIds`)
-- **Tocar:** `UI.playCtx(ctx, { shuffle, index })` toca um contexto. O `src` vai para o histórico e aparece como "Tocando de..." na tela cheia.
+- **Tocar:** `UI.playCtx(ctx, { shuffle, index })` toca um contexto. Sem `index`, começa pela primeira ou, com o aleatório ligado, por qualquer uma. Um botão com o ícone do aleatório nunca toca: `data-act="shuffle-toggle"` só troca o modo. O `src` vai para o histórico e aparece como "Tocando de..." na tela cheia.
 
 ## Fluxos principais (resumo)
 
@@ -346,6 +355,17 @@ Os detalhes estão em `docs/ARQUITETURA.md`.
 
 Não adicione `addEventListener` por botão: um único ouvinte de clique em `document` despacha tudo.
 
+### Abrir algo por cima da tela
+1. Um diálogo sai de `UI.dialog` e já fecha com Esc, com um toque fora e com o Voltar do Android.
+2. Uma camada própria (como a letra inteira do Fluxo) chama `const solta = UI.onBack(fechar)` ao abrir e `solta()` quando fecha por outro caminho. Sem isso, o Voltar do Android sai da Trilha.
+3. Escolha o `z-index` na tabela "Camadas" de `docs/DESIGN.md`.
+
+### Mostrar um aviso
+`UI.toast('Texto', { key, action, run, ms })`. Dê a mesma `key` aos avisos do mesmo assunto: o novo toma o lugar do anterior, em vez de empilhar e cobrir os botões. O que muda uma playlist ou a fila oferece "Desfazer", que devolve só o que saiu, sem apagar o que mudou depois.
+
+### Adicionar uma prateleira
+`UI.shelf('Título', cartões, 'rota do "Mostrar tudo"')`, com cartões de `UI.albumCard`, `UI.artistCard`, `UI.playlistCard` ou `UI.sourceCard` (que diz o tipo embaixo do nome). Uma prateleira tem um tipo de coisa só, a não ser que o título diga a mistura ("Continue ouvindo").
+
 ### Adicionar um ajuste
 1. Valor padrão em `UI.settings` (`js/ui.js`).
 2. Leitura no `boot()` e gravação em `saveSettings()` (`js/app.js`, também em `UI.saveSettings`). Hoje `saveSettings` grava `dynColor`, `webArt` e `layout`: inclua o campo novo.
@@ -373,7 +393,7 @@ Não adicione `addEventListener` por botão: um único ouvinte de clique em `doc
 node tests/library.test.mjs
 ```
 
-Precisa do Node 18 ou mais novo. Resultado atual: 105 de 105.
+Precisa do Node 18 ou mais novo. Resultado atual: 127 de 127. Desde a 1.7, também: as sugestões (`L.suggest`), as mudanças de ordem numa playlist e a limpeza das capas.
 
 ```bash
 node tests/retro.test.mjs
@@ -403,7 +423,7 @@ O gerador de QR code: matrizes iguais às de referência (feitas pelo segno, em 
 node tests/sync.test.mjs
 ```
 
-A sincronização sem navegador: cifra e chaves do par, as assinaturas de `js/nostr.js` contra os 8 vetores de assinatura do BIP-340 e o id dos eventos (NIP-01), operações locais, a primeira conexão (estado completo), os recados, a junção que conserta diferenças, o repasse com três aparelhos, desconectar e conectar de novo e o par guardado. Resultado atual: 83 verificações.
+A sincronização sem navegador: cifra e chaves do par, as assinaturas de `js/nostr.js` contra os 8 vetores de assinatura do BIP-340 e o id dos eventos (NIP-01), operações locais, a primeira conexão (estado completo), os recados, a junção que conserta diferenças, o repasse com três aparelhos, desconectar e conectar de novo, o par guardado e, desde a 1.7, qual imagem vale entre dois aparelhos, as capas que não podem sumir e a playlist montada música por música. Resultado atual: 101 verificações.
 
 ```bash
 node tests/permissao.test.mjs
@@ -429,7 +449,7 @@ Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Result
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
 ```
 
-Precisa do Playwright com Chromium. Resultado atual: 106 etapas, sem erros no console. O teste sobe um servidor próprio numa porta livre e cobre:
+Precisa do Playwright com Chromium. Resultado atual: 107 etapas, sem erros no console. O teste sobe um servidor próprio numa porta livre e cobre:
 - computador, tema escuro: tocar, fila, curtir, playlists, busca, letra, backup;
 - importação dos arquivos de teste;
 - recarregar a página e continuar de onde parou;
@@ -449,11 +469,24 @@ Sem a pasta de fixtures, ele pula a importação. Se ele não achar o Playwright
 Depois de mudar algo visual, olhe as capturas da segunda pasta.
 
 ```bash
+node tests/playlists.mjs
+node tests/fluxo.mjs            # ou "uso" (computador e celular) e "telas" (formas de tela), separados
+node tests/inicio.mjs
+node tests/imagens.mjs /tmp/fixtures        # ou "vazio" e "cheio" no fim, separados
+```
+
+Os testes da 1.7, todos sobre `tests/navegador.mjs`: um computador (mouse e teclado) e um Android emulado ("Galaxy S24": toques de verdade e o botão Voltar), ao mesmo tempo. `CAPTURAS=pasta` guarda uma foto de cada etapa que falhar. Resultado atual, sem erros no console:
+- `playlists.mjs`, 17 etapas: montar uma playlist (sugestões, busca, álbum inteiro, ouvir um trecho, mudar a ordem com o mouse, o dedo e o teclado, desfazer, fechar sem escolher nada), selecionar várias, arrastar até a barra lateral, o menu com ✓, as sugestões na tela da playlist, a fila que vira playlist e o Voltar;
+- `fluxo.mjs`, 27 etapas: 19 de uso (o rio, a fila, a busca, o teclado, arrastar a capa, a letra inteira, o descanso, a tela inteira, o Voltar, uma camada por vez) e 8 de telas (muitas formas de tela em 7 estados cada, sem nada sobreposto, cortado ou fora; "reduzir movimento"; letra sem os tempos; biblioteca vazia);
+- `inicio.mjs`, 12 etapas: com uma coleção montada no teste, o que cada cartão diz, os atalhos, nenhuma capa cortada de 760 a 2000 px, as setas, a prateleira que fica no lugar, o toque e o Voltar;
+- `imagens.mjs`, 11 etapas: 5 com o celular vazio e 6 com o celular que já tinha as músicas. Um Deezer de mentira dá a cada aparelho imagens diferentes para o mesmo nome, para se ver de quem é cada uma. Com o código da 1.6.2, passam 2 das 5 e 4 das 6.
+
+```bash
 node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
 ORDEM=computador node tests/aparelhos.mjs /tmp/fixtures   # ou ORDEM=celular
 ```
 
-Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×860 escuro e celular Android "Galaxy S24" claro) e um relay Nostr mínimo (`tests/servidor.mjs`: WebSocket, NIP-01, NIP-42 e conferência das assinaturas BIP-340, que antes confere a si mesma com os vetores da norma). O Chromium sobe com WebRTC liberado para endereços locais (sem os nomes `.local`: isso fica para o `tests/rede.mjs`) e com uma câmera falsa; no celular, um `BarcodeDetector` simulado devolve o que estiver em `window.__qr` (o Chromium do Linux não tem leitor de QR). Quem abre a conexão direta é o aparelho de id menor, e os ids são sorteados: `ORDEM` fixa qual dos dois abre, e o resumo do fim diz qual abriu. Ao mexer na conexão direta, rode com as duas ordens. Resultado atual: 30 etapas nas duas ordens, sem erros no console. Cobre:
+Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×860 escuro e celular Android "Galaxy S24" claro) e um relay Nostr mínimo (`tests/servidor.mjs`: WebSocket, NIP-01, NIP-42 e conferência das assinaturas BIP-340, que antes confere a si mesma com os vetores da norma). O Chromium sobe com WebRTC liberado para endereços locais (sem os nomes `.local`: isso fica para o `tests/rede.mjs`) e com uma câmera falsa; no celular, um `BarcodeDetector` simulado devolve o que estiver em `window.__qr` (o Chromium do Linux não tem leitor de QR). Quem abre a conexão direta é o aparelho de id menor, e os ids são sorteados: `ORDEM` fixa qual dos dois abre, e o resumo do fim diz qual abriu. Ao mexer na conexão direta, rode com as duas ordens. Resultado atual: 31 etapas nas duas ordens, sem erros no console. Cobre:
 - dentro de um iframe, a seção explica que não funciona;
 - o QR code na tela é o do link copiado; um código estragado dá aviso claro; o link aberto no próprio computador, numa outra aba, espera com o aviso das cópias (a outra está conectando), que explica que o link é para o outro aparelho, e o código do computador continua valendo;
 - o código sai do endereço do celular, a Trilha pergunta antes de conectar, os dois se veem em Ajustes;
@@ -461,7 +494,7 @@ Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×86
 - músicas, capas, letras, curtidas, playlist, contagens (inclusive as de antes do diário) e Retrospectiva iguais; a música recebida toca;
 - curtida, escuta e playlist nos dois sentidos pelo relay; com o celular fechado, o recado espera no relay; relay fora do ar por uns segundos (o celular "acende a tela" e reconecta na hora; o computador espera a próxima tentativa);
 - o relay perde a primeira oferta e a primeira resposta (o relay do teste descarta, por aparelho, os avisos com SDP): a conexão direta abre assim mesmo, em menos de 20 s, sem falha registrada;
-- em todas as sessões, o que o lado que recebe a conexão mandar antes de ouvir o outro se perde e vira erro no console (`surdo`): é o que o Chromium faz de vez em quando (1.6.2). Com o código da 1.6.1, só 9 das 30 etapas passam;
+- em todas as sessões, o que o lado que recebe a conexão mandar antes de ouvir o outro se perde e vira erro no console (`surdo`): é o que o Chromium faz de vez em quando (1.6.2). Com o código da 1.6.1, só 9 das 30 etapas de então passavam;
 - música apagada no computador sai do celular; cópia apagada no celular não volta, e "Receber de novo" traz, mesmo tocado no meio de um envio (o plano daquela conexão já estava feito);
 - apagar o histórico vale para os dois; "Desconectar" desconecta os dois e as músicas ficam;
 - "Ler código" no celular: a câmera liga, um QR que não é da Trilha dá aviso e o leitor continua; o QR do computador conecta sem a pergunta "Conectar aparelhos?" e a câmera desliga ao fechar; "Colar o link" recusa um link que não é de código;
@@ -476,10 +509,12 @@ Opcional: a conexão direta numa rede de verdade. Só no Linux, como root, com `
 - um Chromium em cada um, com `ip netns exec`, sem proxy, com o mDNS do Chrome ligado (como no celular) e vendo o site em 127.0.0.1 por um encaminhamento local (contexto seguro);
 - os dois conversam por `/ctl` (o link do convite, o que cada tela mostrou, quantas músicas chegaram).
 
-Com uma pasta de capturas no segundo argumento, cada aparelho guarda uma imagem da tela a cada aviso novo. O terceiro argumento escolhe um cenário só. Resultado atual: 5 cenários:
+Com uma pasta de capturas no segundo argumento, cada aparelho guarda uma imagem da tela a cada aviso novo e tudo o que aconteceu, com a hora. O terceiro argumento escolhe um cenário, ou vários separados por vírgula. `ORDEM=computador` ou `ORDEM=celular` fixa quem abre a conexão: rode com as duas. Resultado atual: 7 cenários, nas duas ordens:
 - `livre`, mesmo Wi-Fi com multicast: as 21 músicas chegam (uns 4 s);
 - `sem-multicast`, roteador sem multicast (UDP 5353 bloqueado nos dois): a conexão não abre; o celular mostra "O Wi-Fi não deixou os dois aparelhos se acharem" com "Permitir a câmera" e "Copiar detalhes", o computador diz para tocar em "Permitir a câmera" no celular; com a permissão, a Trilha tenta de novo sozinha e as 21 músicas chegam;
-- `isolado`, isolamento de clientes (`ebtables` corta o caminho entre os dois na ponte), com a câmera já permitida: nada passa, e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem entre si;
+- `dois-roteadores` (1.7), o celular num segundo roteador da casa, com a câmera já permitida: o computador não alcança o endereço dele, e ele só vê um nome `.local` do computador, que não passa de um roteador para o outro. Os números são os do relato da pessoa. O computador oferece "Permitir a câmera", e, com ela, as 21 músicas chegam; os dois desistem da tentativa perdida juntos;
+- `volta` (1.7), a rede segura tudo e depois volta: sem ninguém tocar em nada, a Trilha tenta de novo em poucos segundos e as músicas chegam;
+- `isolado`, isolamento de clientes (`ebtables` corta o caminho entre os dois na ponte), com a câmera já permitida no celular: a pessoa permite também no computador, não adianta, e os dois dizem por quê;
 - `android17`, celular com Android 17 sem a permissão "Dispositivos por perto", na tela Início: um aviso oferece "Permitir", o computador aponta para o celular, e as 21 músicas chegam em seguida;
 - `android17-recusa`, o mesmo em Ajustes, com o botão "Permitir no Android": a pessoa recusa, lê o caminho pelas configurações do celular e permite por lá; a Trilha percebe sozinha e traz as músicas.
 
@@ -520,17 +555,17 @@ Mede, com 20 mil músicas sintéticas (ou o número passado), quanto levam `L.re
 - Retrospectiva do ano, com 10 mil audições: uns 35 ms;
 - a correção única de `L.load()` para bibliotecas gravadas antes da 1.3.1: uns 75 ms com 20 mil músicas cheias de " - " (`repath`, uma vez só).
 
-No navegador, com 20 mil músicas, o app abre em menos de 1 s e cada tela desenha em até 60 ms.
+No navegador, com 20 mil músicas, o app abre em menos de 1 s, e cada tela desenha em até uns 75 ms (1.7: Início 20 ms, Músicas 72 ms, uma playlist com sugestões 28 ms, abrir o Fluxo 13 ms).
 
 ## Entregar uma versão
 
 Com os testes passando:
 
 ```bash
-python3 tools/empacotar.py 1.6.2
+python3 tools/empacotar.py 1.7
 ```
 
-Troque `1.6.2` pelo número da versão nova; sem número, sai `1.6.2`. Numa versão nova, troque o número também em `V.versao` (`js/util.js`: aparece em "Sobre" e em "Copiar detalhes" e vai para o outro aparelho no `hi`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
+Troque `1.7` pelo número da versão nova; sem número, sai `1.7`. Numa versão nova, troque o número também em `V.versao` (`js/util.js`: aparece em "Sobre" e em "Copiar detalhes" e vai para o outro aparelho no `hi`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
 - o `.zip`, com o projeto inteiro;
 - o `-para-ia.md`, com tudo num arquivo de texto, para IAs que não aceitam `.zip`.
 
@@ -575,7 +610,7 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 
 A pessoa escolheu a **Retrospectiva particular**: estatísticas de escuta calculadas no próprio navegador, no estilo "o seu ano em música", sem nada sair do computador.
 
-- **Onde fica:** tela `#retrospectiva` (menu lateral; no celular, dentro da Biblioteca). A tela inicial ganha o atalho "Retrospectiva <ano>" quando já há músicas ouvidas.
+- **Onde fica:** tela `#retrospectiva` (menu lateral; no celular, dentro da Biblioteca). No celular, o Início ganha o atalho "Retrospectiva" quando já há músicas ouvidas.
 - **Períodos:** cada ano com músicas, "Últimos 30 dias" e "Sempre" (quando há mais de um ano). Em janeiro, abre no ano que acabou.
 - **Conteúdo:**
   - o tempo ouvido em destaque e 4 números (músicas tocadas, músicas diferentes, artistas, dias com música);
@@ -635,7 +670,7 @@ A pessoa pediu: "queria que o app tivesse a possibilidade de pesquisar na intern
   - álbum sem capa nos arquivos: título e artista iguais. Com vários álbuns de título parecido (no Deezer, os discos "Tim Maia" de 1970 a 1973 aparecem como "Tim Maia 1973", "Tim Maia 1970"...), vale o álbum que tem uma música da pessoa; sem ela, o de título igual;
   - o que não achou fica marcado e é procurado de novo depois de 30 dias, ou na hora em "Procurar de novo";
   - ritmo: um pedido a cada 250 ms, no máximo 10 s cada; se o Deezer pede uma pausa (erro 4), espera 6 s e depois 12 s, e então para por 2 minutos.
-- **Quem manda:** a escolha da pessoa (`by: 'manual'`: uma opção da busca, uma imagem do computador ou a volta ao padrão) vale mais que tudo e continua valendo com a busca desligada. O que a busca achou (`by: 'auto'`) só preenche o que falta, e só aparece com a busca ligada (`L.artAuto`).
+- **Quem manda:** a escolha da pessoa (`by: 'manual'`: uma opção da busca, uma imagem do computador ou a volta ao padrão) vale mais que tudo e continua valendo com a busca desligada. O que a busca achou (`by: 'auto'`) só preenche o que falta, e só aparece com a busca ligada (`L.artAuto`). Ela nunca troca uma imagem que já existe, nem neste aparelho nem no outro (regras da junção, em "Aparelhos conectados").
 - **Cópias no aparelho:** a FAQ de desenvolvedores do Deezer diz "No, images are not allowed to be stored for legal reasons" ([Deezer FAQs For Developers](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers)). A primeira versão da busca seguia essa regra e mostrava as imagens só pelo endereço. A pessoa pediu a cópia para usar sem internet, e como o app é pessoal, a Trilha guarda as imagens que aparecem na tela, escolhidas ou achadas pela busca. Se o app for usado de outro jeito, reveja isso; para voltar atrás, basta não chamar `V.art.keep` e `V.art.keepAll`.
   - Como baixa: `fetch` com `mode: 'cors'`, sem cookies e sem referrer; confere os primeiros bytes (JPEG, PNG ou WebP, até 8 MB) e guarda pelo mesmo caminho das capas dos arquivos (`L.keepArt` → `L.coverFromBytes`). Álbum: a imagem de 1000 px; artista: a de 500 px.
   - Quando: logo depois de uma escolha, 3 s depois de abrir o app, quando a internet volta e em "Procurar de novo". Duas por vez; três falhas seguidas pausam até a próxima dessas ocasiões.
@@ -648,22 +683,28 @@ A pessoa pediu: "queria que o app tivesse a possibilidade de pesquisar na intern
 
 A pessoa pediu: "faça também um layout/interface alternativa mais criativa para escutar músicas (mantenha a opção original e a mais disruptiva)". A Clássica continua igual; o Fluxo é uma tela cheia por cima dela, para deixar tocando.
 
-- **Onde fica:** `js/fluxo.js` (`V.fluxo`), a seção `#fx` do `index.html` e o bloco "Fluxo" do `css/app.css`. Visual em `docs/DESIGN.md`, seção "Fluxo"; por dentro em `docs/ARQUITETURA.md`, seção 15.
-- **O que tem:**
+- **Onde fica:** `js/fluxo.js` (o palco) e `js/rio.js` (o rio, 1.7), os dois em `V.fluxo`; a seção `#fx` do `index.html` e o bloco "Fluxo" do `css/app.css`. Visual em `docs/DESIGN.md`, seção "Fluxo"; por dentro em `docs/ARQUITETURA.md`, seção 15.
+- **O palco:**
   - fundo: um campo de cor com três manchas tiradas da capa (`--c1`, `--c2`, `--c3`, registradas com `@property` para a troca de cor ser suave), que se move devagar e respira com o volume do trecho que toca (`--amp`);
-  - a onda da música como barra de progresso (`role="slider"`): clique ou arraste; setas ±5 s, PageUp/PageDown ±30 s, Home e End;
-  - o título entra palavra por palavra; com letra sincronizada, três linhas, e a cantada em destaque;
-  - o "rio" embaixo, com as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar. Cada cartão toca sem sair do Fluxo; o botão direito ou a tecla de menu abre o menu dele.
-- **Camadas:** `#fx` tem `z-index` 44 e deixa a Clássica (`#app`) inerte. Menus, diálogos e avisos ficam fora do `#app` (`#layer`, `#toasts`) e aparecem por cima. A ordem toda está em `docs/DESIGN.md`, "Camadas". O Fluxo e a tela cheia nunca ficam abertos juntos: abrir o Fluxo fecha a tela cheia, e `UI.openNp` não abre com o Fluxo na frente. A fila flutuante (até 1199 px) fica por baixo dos dois e continua aberta quando eles fecham; antes da correção ela aparecia por cima, sem responder.
-- **Mostrar ou escolher:** `V.fluxo.show(on)` só mostra ou esconde: Esc, ou ir para uma tela da Clássica pelo nome de um artista, de um álbum ou por "Ver todos". `V.fluxo.setLayout('fluxo' | 'classica')` grava a escolha em `UI.settings.layout`: Ajustes → Interface, tecla V, o botão de onda do player (no celular, no Tocando agora) e o botão "Clássica" do Fluxo. Pelo botão "Clássica", um aviso diz como voltar ao Fluxo.
+  - a capa se arrasta para o lado, como uma carta de baralho, para trocar de música (1.7);
+  - a onda da música como barra de progresso (`role="slider"`): clique ou arraste; setas ±5 s, PageUp/PageDown ±30 s, Home e End. A dica mostra o tempo e o verso cantado ali;
+  - o título entra palavra por palavra; com letra sincronizada, três linhas, e a cantada em destaque. Tocar nelas abre a letra inteira (1.7): um verso leva a música até ele, e a tela não apaga;
+  - descanso (1.7): depois de 5 s sem ninguém mexer (10 s no toque), ou com um toque na capa, ficam só a capa, o título, a letra e a onda (e, no toque, os três botões do meio).
+- **O rio** (1.7), o que ouvir em seguida: as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar. Baixo, é uma fileira em que tocar num cartão toca. Aberto, é uma lista, e tocar num álbum, artista ou playlist abre as músicas dele ali mesmo. A fila, a busca, uma playlist nova e "Adicionar músicas" também funcionam sem sair do Fluxo.
+- **Camadas:** `#fx` tem `z-index` 44 e deixa a Clássica (`#app`) inerte. Menus, diálogos e avisos ficam fora do `#app` (`#layer`, `#toasts`) e aparecem por cima. A ordem toda está em `docs/DESIGN.md`, "Camadas". O Fluxo e a tela cheia nunca ficam abertos juntos: abrir o Fluxo fecha a tela cheia, e `UI.openNp` não abre com o Fluxo na frente. A fila flutuante (até 1199 px) fica por baixo dos dois e continua aberta quando eles fecham.
+- **Mostrar ou escolher:** `V.fluxo.show(on)` só mostra ou esconde: Esc com nada aberto dentro dele, ou ir para uma tela da Clássica que não cabe no rio ("Mostrar tudo", Ajustes). `V.fluxo.setLayout('fluxo' | 'classica')` grava a escolha em `UI.settings.layout`: Ajustes → Interface, tecla V, o botão de onda do player (no celular, no Tocando agora) e o botão "Clássica" do Fluxo. Pelo botão "Clássica", um aviso diz como voltar ao Fluxo.
+- **Uma coisa por vez:** Esc e o Voltar do Android passam por `V.fluxo.back()`: letra inteira, depois o que está aberto no rio, depois o rio, e só então sai do Fluxo.
 - **Ao abrir o app:** com a escolha `fluxo`, o Fluxo abre na frente, a não ser que o endereço peça uma tela (`#curtidas`, `#busca`...). Ao recarregar a página, vale o que estava aberto nesta aba (`sessionStorage`, chave `trilha:fluxo`, gravada em `F.show`). Na recarga a quente do artefato, o snapshot leva `fx`.
-- **Teclas com o Fluxo aberto:** V volta à Clássica e grava; Esc esconde; Q vai para a aba A seguir; / e Ctrl+K vão para Buscar; F e Alt+setas não fazem nada; espaço, setas, M, S, R e L funcionam como na Clássica. Nas abas e nos cartões, as setas andam, e Home e End vão às pontas.
+- **Teclas com o Fluxo aberto:** V volta à Clássica e grava; Q vai para a aba A seguir; F ocupa a tela inteira; / e Ctrl+K vão para Buscar; A põe a música numa playlist; Alt+setas não fazem nada; espaço, setas, M, S, R e L funcionam como na Clássica. Nas abas e nos cartões, as setas andam, e Home e End vão às pontas.
 - **Desempenho:**
   - um só `requestAnimationFrame` enquanto o Fluxo está aberto, e o da Clássica para;
+  - o descanso e as mudanças grandes (abrir o rio, a letra inteira) só animam `opacity` e `transform`;
+  - os cartões do rio são montados de 40 em 40, conforme a rolagem;
   - a onda é decodificada uma por vez, 350 ms depois de a música começar e só com o Fluxo aberto, a 8 kHz (`OfflineAudioContext`); as últimas 30 ficam em memória;
   - limites: 12 minutos e 64 MB, ou 6 minutos e 24 MB no celular e com menos de 4 GB de memória. Até a onda ficar pronta, ou fora dos limites, aparece uma ondulação regular, que não finge ser a música;
   - com "reduzir movimento" ligado no sistema, nada se mexe e as palavras do título aparecem inteiras.
-- **Testes:** `tests/fluxo.test.mjs` (as contas), a seção "Fluxo" do teste de ponta a ponta e as verificações de camadas do estresse.
+- **Ao mexer no visual:** rode `node tests/fluxo.mjs telas`. Ele abre 7 estados em muitas formas de tela e aponta o que ficou sobreposto, cortado ou fora.
+- **Testes:** `tests/fluxo.test.mjs` (as contas), `tests/fluxo.mjs` (o palco e o rio), a seção "Fluxo" do teste de ponta a ponta e as verificações de camadas do estresse.
 
 ## Aparelhos conectados (versão 1.5)
 
@@ -689,17 +730,17 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - Ritmo (`schedule`): no mínimo 15 s entre recados do mesmo par; 4 s depois de uma mudança, 10 s para confirmar o que chegou e 20 s para avisar músicas novas. Ao fechar ou esconder a página, publica na hora o que falta.
   - `onBox` aceita só recado do aparelho do par e mais novo que o último. Uma operação sai do diário quando todos os pares confirmaram (`prune`). Se faltou algo no meio (`from0` maior que o esperado), o par marca `need` e compara tudo na próxima conexão direta.
   - Com três ou mais aparelhos, o que chegou de um par é repassado aos outros (`forward`, com `skip` = de onde veio).
-- **Avisos ao vivo** (efêmeros, dados associados `'live'`): `hi` ("estou aqui": ao ligar, a cada 2 minutos com a página visível, ao voltar para ela e quando a permissão de rede local muda; com `go: 1` quando a pessoa pede algo que precisa da conexão direta: "Sincronizar agora", "Receber de novo" ou outra escolha em "Trazer músicas de lá"; leva também a versão, a rede, o sistema e a permissão de rede local daqui, para o outro explicar uma falha), `hold` ("Parar"), `offer` e `answer` (a conexão WebRTC, com todos os candidatos de rede juntos) e `bye` (ao fechar; com `unpair: 1` em "Desconectar"). Aviso com mais de 5 minutos, ou repetido, é ignorado. O `at` de cada aviso (relógio de quem mandou) põe em ordem "Parar" e pedidos que chegam trocados por relays diferentes.
+- **Avisos ao vivo** (efêmeros, dados associados `'live'`): `hi` ("estou aqui": ao ligar, a cada 2 minutos com a página visível, ao voltar para ela e quando a permissão de rede local muda; com `go: 1` quando a pessoa pede algo que precisa da conexão direta: "Sincronizar agora", "Receber de novo" ou outra escolha em "Trazer músicas de lá"; leva também a versão, a rede, o sistema e a permissão de rede local daqui, para o outro explicar uma falha, e, desde a 1.7, `fim`, a tentativa que acabou de falhar aqui, e `show`, a permissão que falta para este navegador mostrar o endereço dele), `hold` ("Parar"), `offer` e `answer` (a conexão WebRTC, com todos os candidatos de rede juntos) e `bye` (ao fechar; com `unpair: 1` em "Desconectar"). Aviso com mais de 5 minutos, ou repetido, é ignorado. O `at` de cada aviso (relógio de quem mandou) põe em ordem "Parar" e pedidos que chegam trocados por relays diferentes.
 - **Avisos perdidos:** os relays não guardam os avisos ao vivo. O que sai enquanto o outro está sem conexão com todos eles (reconectando, a tela do celular acabou de acender) se perde. Por isso:
   - a oferta vai de novo a cada 4 s enquanto a resposta não chega (`signalingState === 'have-local-offer'`, no máximo os 30 s da sessão), e a mesma oferta (`sid`) faz o outro repetir a resposta (`s.reply`);
   - uma cópia atrasada de uma oferta velha não abre nada: `sid` de uma conexão que já terminou aqui (`rt.ended`) ou `at` mais velho que o da última oferta aceita (`rt.offerAt`);
   - tela acesa (`visibilitychange`) e internet de volta (`online`) chamam `pool.wake()`, que reconecta aos relays na hora, sem a espera crescente entre tentativas (até 1 minuto).
 - **Conexão direta** (a sessão):
   - Começa (`maybeSession`) quando os dois estão abertos (o outro deu sinal há menos de 3 minutos) e um deles quer: comparação pendente (`need`), músicas novas lá (`lib` diferente do da última sincronização), mais músicas pela regra (`more`) ou uma imagem esperando. Quem tem o id menor abre a conexão.
-  - Não insiste: espera 60 s depois de uma falha (a espera some com uma sessão completa ou com um pedido da pessoa, aqui ou lá) e 30 minutos depois de um "Parar" do outro lado (a não ser que o outro peça). Depois de um "Parar" aqui, só volta com "Sincronizar agora" ou ao abrir a Trilha de novo.
-  - "Parar", aqui ou lá, não é falha. A conexão direta costuma fechar antes de o `hold` chegar pelo relay: quando ele chega, a espera de 60 s some, e a tela diz "pausado lá" em vez de "parou em…". O outro voltar a pedir (`hi` com `want`, ou uma oferta, mais novos que o `hold`) tira o "Pausado no …". "Sincronizar agora", "Receber de novo" e outra escolha em "Trazer músicas de lá" mandam `go` (`nudge`), e o outro tenta na hora, mesmo logo depois de uma falha. Isso importa porque quem abre a conexão é o de id menor, que pode ser qualquer um dos dois: sem isso, o pedido feito no outro ficava parado até 2 minutos.
+  - Depois de uma falha, tenta de novo sozinha, com a página à vista: em 5, 15, 30, 60 e, daí em diante, 120 s (`AGAIN`, `later`, 1.7). A contagem volta ao começo se algo passou ou se a situação mudou (`renew`: a pessoa pediu, o relay ou a página voltou, o outro reapareceu). Se o outro nem respondeu ao convite, espera o próximo `hi` dele. Quem falha avisa (`fim`), e os dois recomeçam juntos. Depois de um "Parar" do outro lado, espera 30 minutos (a não ser que o outro peça). Depois de um "Parar" aqui, só volta com "Sincronizar agora" ou ao abrir a Trilha de novo.
+  - "Parar", aqui ou lá, não é falha. A conexão direta costuma fechar antes de o `hold` chegar pelo relay: quando ele chega, a falha some, e a tela diz "pausado lá" em vez de "parou em…". O outro voltar a pedir (`hi` com `want`, ou uma oferta, mais novos que o `hold`) tira o "Pausado no …". "Sincronizar agora", "Receber de novo" e outra escolha em "Trazer músicas de lá" mandam `go` (`nudge`), e o outro tenta na hora, mesmo logo depois de uma falha. Isso importa porque quem abre a conexão é o de id menor, que pode ser qualquer um dos dois: sem isso, o pedido feito no outro ficava parado até 2 minutos.
   - No canal: `hello` (quem abriu a conexão, no `open`; o outro, só ao receber o dele), e cada um manda o estado completo (`state`) e a lista do que oferece (`man`: id, `tkey`, tamanho e capa). Arquivos e JSON grandes vão como `big`: um cabeçalho e pedaços de 64 KB, esperando o canal esvaziar acima de 4 MB.
-  - `plan`: a regra deste aparelho decide (`'tudo'`; `'curtidas'` = curtidas ou numa playlist; `'nada'`; sem regra, pergunta). Fica de fora o que já está aqui (pelo id ou pela `tkey`) e o que a pessoa apagou daqui (`sync:excl`). No 4G ou 5G (`navigator.connection.type === 'cellular'`), não traz músicas. Traz só o que cabe em 95% do espaço livre. Pede primeiro as capas (40 por vez), depois as músicas, 3 por vez.
+  - `plan`: a regra deste aparelho decide (`'tudo'`; `'curtidas'` = curtidas ou numa playlist; `'nada'`; sem regra, pergunta). Fica de fora o que já está aqui (pelo id ou pela `tkey`) e o que a pessoa apagou daqui (`sync:excl`). No 4G ou 5G (`navigator.connection.type === 'cellular'`), não traz músicas. Traz só o que cabe em 95% do espaço livre. Pede primeiro as capas (40 por vez), depois as músicas, 3 por vez. As capas que esperam a música delas ficam em `L.held`, para nenhuma limpeza levar (1.7).
   - Quem envia (`provideTrack`) manda o arquivo, a letra e a música sem `src`, `rootId`, `from` e `plays`, com `extra` = os plays de antes do diário. Música de pasta sem permissão nesta sessão do navegador: responde `miss` com `perm`, e o aviso "Permitir" aparece no aparelho que envia.
   - Quem recebe (`takeTrack`) confere cada campo e o tamanho (`size === meta.bytes`) e grava áudio, letra e a música com `src: 'blob'` e `from` = o par. Plays = `extra` + as escutas dela no diário daqui, que já é a junção dos dois. A primeira música recebida tira os exemplos.
   - No fim, `done` dos dois lados e `bye`. `endSession` grava `synced`, as estatísticas da sessão e, se faltou algo, `more`. A tela fica acesa enquanto recebe (Wake Lock), e a Trilha pede armazenamento persistente.
@@ -708,7 +749,7 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - **Escutas:** juntam-se os registros do diário (`R.upsert`: o mesmo momento com a mesma música, pelo id ou pelo título, é um registro só; o que cresceu fica com o tempo maior). Cada registro novo soma um play na música e entra em "tocadas recentemente" (na comparação completa, a lista de recentes vem pronta do outro aparelho).
   - **Curtidas:** vale a mudança de `likedAt` maior, inclusive a de descurtir.
   - **Playlists:** vale a de `updated` maior, inteira. Apagar (`pd`) vence edições mais antigas que a remoção.
-  - **Imagens:** a escolha da pessoa vence a busca automática; entre escolhas, a mais recente. Imagem do computador vem pela conexão direta; das imagens da internet vai só o endereço, e cada aparelho baixa a sua cópia.
+  - **Imagens** (`beats`, 1.7): a escolha da pessoa vence a busca automática, seja qual for a mais nova; entre duas escolhas da pessoa, a mais recente; entre duas da busca, a mais antiga, para a que já aparecia não ser trocada. Imagem do computador vem pela conexão direta; das imagens da internet vai só o endereço, e cada aparelho baixa a sua cópia.
   - **Apagar histórico:** vale para os dois (`sync:zera`); escutas até aquele momento não voltam.
   - **Música apagada:** apagar no computador apaga no celular só as cópias que vieram do computador (`rm`, conferido por `from`). Apagar uma cópia no celular não mexe no computador, e ela não volta sozinha (`sync:excl`); "Receber de novo" (`forgetExcluded`) traz de volta.
   - **Fotos e capas pela internet:** ligadas lá e nunca respondidas aqui, ligam aqui também.
@@ -726,8 +767,8 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
 - **Conexão direta no mesmo Wi-Fi (1.6):** o relato da pessoa foi "consegui conectar, só não sincronizou", com os dois no mesmo Wi-Fi. Causa: o Chrome esconde o endereço do aparelho na rede atrás de um nome `.local` (mDNS), que o outro só acha por multicast; muitos roteadores não repassam multicast entre os aparelhos, e sem TURN a conexão direta não abre. Com permissão de câmera ou microfone, o Chrome põe o endereço de verdade, e basta um lado ter. Por isso:
   - o celular lê o QR pela Trilha ("Ler código", `scan`: `getUserMedia` + `BarcodeDetector`, com "Colar o link" quando não dá), o que já pede a câmera;
   - `js/sync.js` anota os tipos de candidato de cada lado (`candKind`, `noteCands`, `s.net`) e, quando o canal nunca abriu, guarda o resumo em `lastFail.net` (`netSummary`); o `hi` leva o tipo de rede (`net`);
-  - `js/aparelhos.js` tira o motivo (`netWhy`, e `whyNow` para o que vale agora) e o texto (`failText`), mostra "Permitir a câmera" (`allowCamera`) e "Copiar detalhes" (`copyDetails`, sem nenhum endereço), e tenta de novo sozinho quando a permissão vira `granted` (`retryAfterCamera`);
-  - por dentro, com a tabela dos motivos, em `docs/ARQUITETURA.md`, seções 16.11 e 16.12.
+  - `js/aparelhos.js` tira o motivo (`netWhy`, e `whyNow` para o que vale agora) e o texto (`failText`), mostra "Permitir a câmera" (`allowCamera`) e "Copiar detalhes" (`copyDetails`, sem nenhum endereço), e tenta de novo sozinho quando a permissão vira `granted` (`retryAfterCamera`). Desde a 1.7, o botão aparece do lado cujo endereço está escondido, também no computador ("Permitir o microfone", se ele não tem câmera);
+  - por dentro, com a tabela dos motivos, em `docs/ARQUITETURA.md`, seções 16.11 a 16.13.
 - **O relatório de 21 de dezembro de 2026 (1.6.1):** a pessoa mandou o "Copiar detalhes" do computador (Windows, Edge 159): "sem conexão direta (motivo provável: isolado)", endereços daqui `mdns, stun`, de lá `ip, stun`, convite entregue, mesma saída para a internet, estado final `disconnected`. Três causas dão exatamente esse relatório, e ele não diz qual foi:
   - **a Trilha aberta duas vezes no mesmo aparelho** (o APK e o Chrome no celular, ou a janela do app e uma aba no computador): as cópias têm o mesmo id e o mesmo par e respondiam as duas; a sessão de um lado era trocada no meio, e a conexão caía antes de o canal abrir. Reproduzido no `tests/duas-copias.mjs` (4 de 4 rodadas falhavam) e corrigido com a trava (seção "Uma Trilha por vez (versão 1.6.1)");
   - **o Android 17 sem a permissão de rede local**, que a 1.6.1 não conhecia. É a causa mais provável no caso da pessoa: com a 1.6.1 nos dois aparelhos, a falha continuou. Seção "Permissão de rede local do Android (versão 1.6.2)";
@@ -737,14 +778,16 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
 - **Limites:**
   - As músicas só passam com os dois abertos. O Android pausa a página com a tela apagada ou com a Trilha em segundo plano: a tela fica acesa enquanto recebe, mas a Trilha precisa ficar na frente.
   - Sem servidor TURN: em redes que não deixam conexão direta (algumas operadoras de 4G e 5G, Wi-Fi de empresa, de visitantes ou com isolamento de clientes), as músicas não passam; curtidas, playlists e escutas continuam pelos relays. Daí o "de preferência no mesmo Wi-Fi". Não use um servidor TURN público e gratuito para passar as músicas: seria abusar de um serviço de terceiros com tráfego pesado.
-  - A saída da câmera (1.6) depende de um comportamento do Chrome (com a permissão, ele não esconde os endereços), conferido no Chromium 158. Se o Chrome mudar, o botão deixa de resolver, e a tela continua explicando o motivo. Dois computadores sem câmera, num roteador sem multicast, não têm o que permitir. A permissão dada com "Só desta vez" vale até fechar a Trilha.
+  - A saída da câmera (1.6) depende de um comportamento do Chrome (com a permissão, ele não esconde os endereços), conferido no Chromium 158. Se o Chrome mudar, o botão deixa de resolver, e a tela continua explicando o motivo. Dois computadores sem câmera nem microfone, num roteador sem multicast, não têm o que permitir.
+  - Dois roteadores em casa (1.7, ARQUITETURA 16.13): resolvido no laboratório, com Linux e sem firewall. Que era esse o caso da pessoa é uma hipótese, e o firewall do Windows ainda pode barrar o primeiro pacote.
+  - A permissão dada com "Só desta vez" vale até fechar a Trilha.
   - Músicas abertas só para esta sessão (`src: 'session'`) não vão.
   - Os relays são serviços de terceiros: podem sair do ar ou recusar recados. Veem a chave pública do par (aleatória), a hora, o tamanho e o IP de quem conecta. Os servidores STUN veem o IP.
   - Quem tiver uma foto do QR code e uma gravação do tráfego dos relays no momento do pareamento consegue calcular a chave do par. Mostre o código só para o seu celular.
   - As decisões usam o relógio de cada aparelho: um relógio muito errado pode fazer uma mudança antiga vencer, ou descartar escutas feitas logo depois de um "apagar histórico" vindo do outro aparelho.
   - Um aparelho que fica muito tempo fechado (mais de 5 mil operações esperando) perde as mais antigas do diário. A comparação completa recupera tudo, menos as músicas apagadas nesse intervalo: as cópias delas ficam nele.
   - A chave do par fica no IndexedDB (`sync:pares`): quem tem acesso ao navegador consegue falar como este aparelho.
-  - Testado com dois Chromium, um deles simulando um Android ("Galaxy S24"), e, no `tests/rede.mjs`, em duas redes do Linux ligadas por uma ponte; não num celular de verdade. A pessoa usou num Android de verdade: o pareamento funcionou e as músicas não passaram, o que levou à 1.6, à 1.6.1 e à 1.6.2. No iPhone, pelo Safari, deve funcionar, mas não foi testado.
+  - Testado com dois Chromium, um deles simulando um Android ("Galaxy S24"), e, no `tests/rede.mjs`, em duas redes do Linux ligadas por uma ponte; não num celular de verdade. A pessoa usou num Android de verdade: o pareamento funcionou e as músicas não passaram, o que levou à 1.6, à 1.6.1 e à 1.6.2. Com a 1.6.2, em 22 de dezembro de 2026, depois de falhar por um tempo, a conexão abriu e as músicas começaram a passar, sem ninguém saber dizer o que mudou: daí as novas tentativas sozinhas da 1.7. No iPhone, pelo Safari, deve funcionar, mas não foi testado.
   - Quando a conexão direta não tem jeito (Wi-Fi com isolamento, por exemplo), sobra o caminho do cabo, no README ("Passar as músicas sem a conexão direta"): a pessoa copia os arquivos para o celular e os adiciona na Trilha de lá. A `tkey` reconhece os arquivos iguais, e as mudanças novas passam pelos relays. O que já existia antes (curtidas, playlists, contagens) só viaja pela conexão direta ou pelo backup, que desde a 1.6.2 também acha a música pelo nome do arquivo e o tamanho.
 
 ## App para Android (APK, versão 1.6)
@@ -830,9 +873,54 @@ A pessoa pediu "um app mesmo, tipo um APK no celular", para usar e para mandar a
 
 - A conferência tem de sair do `sw.js`. O mesmo pedido pela página faz o Chrome perguntar, e a pessoa veria um aviso sem ter tocado em nada.
 - Só diga que falta com `state === 'falta'`. A conferência exige todos os endereços recusados, duas vezes, com a internet funcionando: um roteador que recusa endereços que não conhece pareceria a falta da permissão.
-- `state === 'ok'` não prova a permissão num navegador que não descobre o motivo da recusa (o pedido só ficaria esperando). Por isso o texto de `isolado`, com um Android 17 no par, também manda conferir a permissão.
+- `state === 'ok'` não prova a permissão num navegador que não descobre o motivo da recusa (o pedido só ficaria esperando). Por isso, com um Android 17 no par e sem prova de que a permissão está lá (o `lan` dele não é `ok`), o texto de `isolado` também manda conferi-la.
 - A falta da permissão não impede a tentativa: a conferência pode errar, e uma conexão que abre (`V.rede.works()`) vale mais que ela.
 - O endereço do aparelho no Wi-Fi (`V.rede.saw`) só serve para a conferência. Não o ponha no `hi`, no "Copiar detalhes" nem em outro lugar.
 - "Copiar detalhes" agora diz o sistema dos dois, a permissão dos dois e as tentativas da conexão de cada lado. Muitas enviadas e nenhuma recebida, dos dois lados, é o retrato de algo segurando tudo no caminho.
 
 **Por dentro:** `docs/ARQUITETURA.md`, seção 16.12, com o que cada versão do Chromium faz. **Fontes:** `docs/REFERENCIAS.md`, "Permissão de rede local do Android (versão 1.6.2)". **Testes:** `tests/permissao.test.mjs` e os cenários `android17` e `android17-recusa` do `tests/rede.mjs`.
+
+## Versão 1.7
+
+A pessoa pediu: "Preciso que melhore a dinâmica de criar playlists e aprimore o modo fluxo". Durante o trabalho, acrescentou quatro coisas: o aleatório que começava a tocar sozinho, a conexão entre os aparelhos que falhava, imagens que pareciam trocadas pela busca e o Início ("esse "bom dia" ta bem desorganizado e feio"). Tudo saiu junto. O Fluxo está na seção dele, mais acima; a conexão, em "Aparelhos conectados".
+
+### Playlists
+
+**Antes:** criar uma playlist era dar um nome a uma lista vazia e procurar música por música no menu "Adicionar à playlist".
+
+**Agora:**
+- **A tela de montar** (`V.montar.open`, `js/montar.js`): "Nova playlist" (tecla N), "Adicionar músicas" e "Editar playlist" abrem a mesma tela, com o de onde tirar de um lado e a playlist do outro. No celular, são duas abas. Tudo é gravado na hora, com "Desfazer" para cada passo.
+- **Sugestões** (`L.suggest`): músicas da própria biblioteca que combinam com as que já estão lá e com o nome da playlist ("Anos 90", "Samba"). Só contas locais, sem internet e sem IA. Também aparecem embaixo de cada playlist, com um + ao lado.
+- **Várias de uma vez:** Ctrl ou Shift + clique no computador, "Selecionar" no menu ⋯ no celular. A barra `#selbar` diz o que dá para fazer com elas.
+- **Arrastar** (mouse): uma música, a seleção, um álbum, um artista ou uma playlist até uma playlist da barra lateral, "Nova playlist" ou a fila.
+- **O menu "Adicionar à playlist"** marca com ✓ as que já têm a música; escolher uma marcada tira de lá. A tecla A e o + do player abrem o menu para a música que toca.
+- **Também novos:** ordenar, embaralhar e duplicar uma playlist, e salvar a fila como playlist.
+
+**Ao mexer:**
+- Toda mudança numa playlist passa pelas funções de `library.js` (uma gravação e um evento `playlists` com `{ id }`), senão o outro aparelho não fica sabendo.
+- Uma playlist nova só passa a existir com a primeira música: fechar a tela sem escolher nada não pode deixar uma vazia.
+- Quem está montando toca no mesmo lugar várias vezes seguidas. As sugestões já vistas não mudam de lugar, e os avisos trocam em vez de empilhar.
+
+### Aleatório
+
+O botão com o ícone do aleatório, em qualquer tela, só liga e desliga o modo (`shuffle-toggle`), e todos mostram o mesmo estado. A música só começa quando a pessoa toca em algo que diz "Tocar": o ▶, "Tocar tudo no aleatório" (Início) ou "Tocar no aleatório" (menu ⋯). Não faça um botão de modo tocar.
+
+### Início
+
+A tela tinha uma grade de atalhos em que playlists, álbuns, gêneros e "Curtidas" pareciam a mesma coisa, com capas pequenas, e as prateleiras cortavam a última capa. Agora: a saudação com os atalhos em botões, na mesma linha, e uma prateleira por tipo de coisa. "Continue ouvindo" junta o que foi ouvido por último, e cada cartão diz o que é ("Playlist · 23 músicas"). No computador, cabe sempre um número inteiro de capas; no celular, a saudação fica na barra do alto e não se repete. Medidas em `docs/DESIGN.md` ("Prateleira", "Atalhos do Início").
+
+### Imagens
+
+Dois defeitos, achados ao investigar "aparentemente o buscar fotos e capas está sobrepujando os que já tinham imagem" (depois, a pessoa disse que não tinha certeza de que alguma tinha mudado):
+- **Capas que sumiam ao receber músicas:** as capas chegam antes das músicas, e a limpeza das que ninguém usa (`gcCovers`) as levava antes de as músicas chegarem. No celular, os álbuns ficavam sem a capa dos arquivos, e a da busca aparecia no lugar. Agora a limpeza só olha as capas que perderam o dono, e as esperadas ficam reservadas (`L.held`). As que já se perderam voltam na primeira conexão com a 1.7 (`pair.bare`).
+- **Foto trocada no outro aparelho:** a mais nova sempre vencia, então uma achada depois pela busca tomava o lugar da escolhida à mão. Agora vale `beats` (regras da junção, em "Aparelhos conectados").
+
+No mesmo aparelho, a busca nunca trocou uma capa que veio nos arquivos. Teste: `tests/imagens.mjs`.
+
+### Voltar do Android
+
+O botão ou o gesto de voltar fecha o que está por cima e, sem nada aberto, volta uma tela (`UI.onBack`). Antes, saía da Trilha. Usa o `CloseWatcher` (Chrome 126 em diante). O que abrir por cima precisa se registrar: veja a receita "Abrir algo por cima da tela".
+
+### Não conferido
+
+Tudo foi testado no Chromium, com um Android emulado: toques de verdade e o botão Voltar simulado pelo navegador. Não num celular de verdade, nem no Windows. No artefato do Claude, a aparência não foi conferida.

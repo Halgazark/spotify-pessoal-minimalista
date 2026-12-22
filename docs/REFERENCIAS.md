@@ -208,6 +208,10 @@ Lido no código em 22 de dezembro de 2026, depois de uma sincronização parar p
 - [`sctp_data_channel.cc`](https://github.com/webrtc-sdk/webrtc/blob/m144_release/pc/sctp_data_channel.cc), do WebRTC (cópia no GitHub, versão m144): `SendImpl` recusa a mensagem (`INVALID_STATE`) se o canal ainda não abriu de fato, e guarda as que chegam até ele abrir. Quem já recebeu algo do outro, portanto, já pode mandar.
 - [`rtc_data_channel.cc`](https://github.com/chromium/chromium/blob/159.0.8154.82/third_party/blink/renderer/modules/peerconnection/rtc_data_channel.cc), do Chromium 159: a recusa vira só um evento `error` no canal; o `send()` da página não falha.
 
+### Playlists, Fluxo e Início (versão 1.7)
+
+Nenhuma fonte nova. A tela única de montar uma playlist, as sugestões embaixo dela, o "Continue ouvindo" e a letra em que se toca num verso são ideias comuns em apps de streaming; o desenho, as contas das sugestões (`L.suggest`) e o código são da Trilha. As capas da busca continuam vindo só do Deezer (acima).
+
 ### App para Android (versão 1.6)
 
 - **O pedido:** "um app mesmo, tipo um APK no celular", para usar e para mandar a um amigo. A primeira resposta, que um APK de desenvolvedor sem cadastro não instalaria no Brasil, estava errada. A pessoa tinha instalado um APK próprio sem cadastro. A correção, com as fontes, está no item da verificação, abaixo.

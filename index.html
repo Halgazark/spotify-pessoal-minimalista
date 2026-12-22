@@ -39,6 +39,7 @@
     </nav>
     <div class="side-pl">
       <div class="side-row"><p class="side-h label">Suas playlists</p><button class="ib sm label" data-act="new-playlist" aria-label="Nova playlist" title="Nova playlist"><i data-ic="plus"></i></button></div>
+      <div class="side-new" id="side-new" aria-hidden="true"><i data-ic="plus"></i><span class="label">Nova playlist</span></div>
       <nav class="nav pls" id="side-pls" aria-label="Suas playlists"></nav>
     </div>
     <nav class="nav foot" aria-label="Ajustes">
@@ -71,6 +72,15 @@
     <div class="queue-b" id="queue-b"></div>
   </aside>
 
+  <div class="selbar" id="selbar" role="toolbar" aria-label="Músicas selecionadas" hidden>
+    <b id="sel-n" role="status"></b>
+    <button class="btn sm primary" data-act="sel-add" data-need aria-label="Adicionar à playlist" aria-haspopup="menu"><i data-ic="plus"></i><span class="wide">Adicionar à playlist</span><span class="slim">Playlist</span></button>
+    <button class="btn sm" id="sel-remove" data-act="sel-remove" data-need title="Remover desta playlist (Delete)">Remover</button>
+    <button class="ib" data-act="sel-queue" data-need aria-label="Adicionar à fila" title="Adicionar à fila"><i data-ic="queue"></i></button>
+    <button class="ib" data-act="sel-menu" aria-label="Mais opções para as selecionadas" aria-haspopup="menu"><i data-ic="more"></i></button>
+    <button class="ib" data-act="sel-clear" aria-label="Cancelar seleção" title="Cancelar seleção (Esc)"><i data-ic="x"></i></button>
+  </div>
+
   <footer class="bar" id="bar" aria-label="Player">
     <div class="bar-line" aria-hidden="true"><i id="bar-line"></i></div>
     <div class="bar-now">
@@ -80,6 +90,7 @@
         <div class="bar-sub" id="bar-sub">Escolha uma música</div>
       </div>
       <button class="ib like" id="bar-like" data-act="like-current" aria-label="Curtir" aria-pressed="false" hidden><i data-ic="heart"></i></button>
+      <button class="ib" id="bar-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu" title="Adicionar à playlist (A)" hidden><i data-ic="plus"></i></button>
     </div>
     <div class="bar-ctl">
       <div class="btns">
@@ -133,6 +144,7 @@
           <p id="np-artist"></p>
         </div>
         <button class="ib like" id="np-like" data-act="like-current" aria-label="Curtir" aria-pressed="false"><i data-ic="heart"></i></button>
+        <button class="ib" id="np-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu"><i data-ic="plus"></i></button>
       </div>
       <div class="prog np-prog">
         <input class="range" type="range" id="np-seek" min="0" max="1000" step="1" value="0" aria-label="Posição na música">
@@ -157,23 +169,25 @@
   </div>
 </section>
 
-<!-- Fluxo (js/fluxo.js): a interface alternativa, em tela cheia por cima da Clássica. -->
+<!-- Fluxo (js/fluxo.js; o rio de baixo, js/rio.js): a interface alternativa, em tela cheia por cima da Clássica. -->
 <section class="fx" id="fx" aria-label="Fluxo" hidden>
   <div class="fx-field" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="fx-top">
     <p class="fx-brand"><span class="logo" aria-hidden="true"></span><span>Trilha</span><span class="fx-badge">Fluxo</span></p>
     <p class="fx-from" id="fx-from"></p>
     <div class="fx-acts">
-      <button class="ib" id="fx-menu" data-act="np-menu" aria-label="Mais opções da música"><i data-ic="more"></i></button>
+      <button class="ib" id="fx-menu" data-act="np-menu" aria-label="Mais opções da música" aria-haspopup="menu"><i data-ic="more"></i></button>
+      <button class="ib" id="fx-screen" aria-label="Tela inteira" aria-pressed="false" title="Tela inteira (F)" hidden><i data-ic="expand"></i></button>
       <button class="btn sm fx-classic" data-act="layout-classic" title="Voltar para a interface Clássica (V)"><i data-ic="layout"></i><span>Clássica</span></button>
     </div>
   </header>
-  <div class="fx-stage">
-    <div class="fx-art"><span class="cover ph" id="fx-art"></span></div>
+  <div class="fx-stage" id="fx-stage">
+    <div class="fx-art" id="fx-deck"><span class="cover ph" id="fx-art"></span></div>
     <div class="fx-type">
       <h2 class="fx-title" id="fx-title">Nada tocando</h2>
       <p class="fx-sub" id="fx-sub"></p>
       <div class="fx-lyr" id="fx-lyr" hidden><p></p><p></p><p></p></div>
+      <div class="fx-all" id="fx-all" role="group" aria-label="Letra" hidden></div>
     </div>
   </div>
   <div class="fx-wave" id="fx-wave" role="slider" tabindex="0" aria-label="Posição na música" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00 de 0:00">
@@ -182,28 +196,44 @@
   </div>
   <div class="fx-times">
     <span class="t" id="fx-cur">0:00</span>
-    <button class="fx-pill" id="fx-lyr-btn" aria-pressed="true" hidden><i data-ic="mic"></i>Letra</button>
+    <div class="fx-pills">
+      <button class="fx-pill" id="fx-lyr-btn" aria-pressed="true" hidden><i data-ic="mic"></i>Letra</button>
+      <button class="fx-pill" id="fx-lyr-all" aria-pressed="false" aria-label="Letra inteira" title="Letra inteira" hidden><i data-ic="lines"></i></button>
+    </div>
     <span class="t" id="fx-dur">0:00</span>
   </div>
   <div class="fx-ctl">
-    <button class="ib like" id="fx-like" data-act="like-current" aria-label="Curtir" aria-pressed="false"><i data-ic="heart"></i></button>
-    <button class="ib mode" id="fx-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false"><i data-ic="shuffle"></i></button>
-    <button class="ib" data-act="prev" aria-label="Anterior"><i data-ic="prev"></i></button>
-    <button class="play" id="fx-play" data-act="toggle" aria-label="Tocar"><i data-ic="play"></i></button>
-    <button class="ib" data-act="next" aria-label="Próxima"><i data-ic="next"></i></button>
-    <button class="ib mode" id="fx-repeat" data-act="repeat-cycle" aria-label="Repetir: desligado"><i data-ic="repeat"></i></button>
-    <button class="ib" id="fx-mute" data-act="mute" aria-label="Silenciar"><i data-ic="vol"></i></button>
+    <div class="fx-save">
+      <button class="ib like" id="fx-like" data-act="like-current" aria-label="Curtir" aria-pressed="false" title="Curtir (L)"><i data-ic="heart"></i></button>
+      <button class="ib" id="fx-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu" title="Adicionar à playlist (A)"><i data-ic="plus"></i></button>
+    </div>
+    <div class="fx-main">
+      <button class="ib mode" id="fx-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false" title="Aleatório (S)"><i data-ic="shuffle"></i></button>
+      <button class="ib" id="fx-prev" data-act="prev" aria-label="Anterior" title="Anterior (Shift+←)"><i data-ic="prev"></i></button>
+      <button class="play" id="fx-play" data-act="toggle" aria-label="Tocar"><i data-ic="play"></i></button>
+      <button class="ib" id="fx-next" data-act="next" aria-label="Próxima" title="Próxima (Shift+→)"><i data-ic="next"></i></button>
+      <button class="ib mode" id="fx-repeat" data-act="repeat-cycle" aria-label="Repetir: desligado" title="Repetir (R)"><i data-ic="repeat"></i></button>
+    </div>
+    <div class="fx-loud">
+      <button class="ib" id="fx-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
+      <input class="range vol" type="range" id="fx-vol" min="0" max="100" step="1" value="80" aria-label="Volume">
+    </div>
   </div>
-  <div class="fx-river">
-    <div class="fx-chips" id="fx-chips" role="tablist" aria-label="O que ouvir">
-      <button role="tab" id="fx-chip-next" data-chip="next" aria-controls="fx-panel" aria-selected="false" tabindex="-1">A seguir</button>
-      <button role="tab" id="fx-chip-mix" data-chip="mix" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Mix do dia</button>
-      <button role="tab" id="fx-chip-recent" data-chip="recent" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Recentes</button>
-      <button role="tab" id="fx-chip-albums" data-chip="albums" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Álbuns</button>
-      <button role="tab" id="fx-chip-artists" data-chip="artists" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Artistas</button>
-      <button role="tab" id="fx-chip-playlists" data-chip="playlists" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Playlists</button>
-      <button role="tab" id="fx-chip-liked" data-chip="liked" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Curtidas</button>
-      <button role="tab" id="fx-chip-search" data-chip="search" aria-controls="fx-panel" aria-selected="false" tabindex="-1"><i data-ic="search"></i>Buscar</button>
+  <div class="fx-river" id="fx-river">
+    <div class="fx-head">
+      <div class="fx-chips" id="fx-chips" role="tablist" aria-label="O que ouvir">
+        <button role="tab" id="fx-chip-next" data-chip="next" aria-controls="fx-panel" aria-selected="false" tabindex="-1">A seguir</button>
+        <button role="tab" id="fx-chip-mix" data-chip="mix" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Mix do dia</button>
+        <button role="tab" id="fx-chip-recent" data-chip="recent" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Recentes</button>
+        <button role="tab" id="fx-chip-albums" data-chip="albums" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Álbuns</button>
+        <button role="tab" id="fx-chip-artists" data-chip="artists" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Artistas</button>
+        <button role="tab" id="fx-chip-playlists" data-chip="playlists" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Playlists</button>
+        <button role="tab" id="fx-chip-liked" data-chip="liked" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Curtidas</button>
+        <button role="tab" id="fx-chip-search" data-chip="search" aria-controls="fx-panel" aria-selected="false" tabindex="-1"><i data-ic="search"></i>Buscar</button>
+      </div>
+      <div class="fx-into" id="fx-into" hidden></div>
+      <div class="fx-tools" id="fx-tools"></div>
+      <button class="ib fx-rise" id="fx-rise" aria-label="Abrir a lista" aria-expanded="false" aria-controls="fx-panel" title="Abrir a lista"><i data-ic="down"></i></button>
     </div>
     <div class="fx-panel" id="fx-panel" role="tabpanel">
       <div class="fx-find" id="fx-find" hidden><label class="fx-q"><i data-ic="search"></i><input id="fx-q" type="search" placeholder="Música, artista ou álbum" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca"></label></div>
@@ -239,7 +269,9 @@
 <script src="js/demo.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/views.js"></script>
+<script src="js/montar.js"></script>
 <script src="js/fluxo.js"></script>
+<script src="js/rio.js"></script>
 <script src="js/platform.js"></script>
 <script src="js/pwa.js"></script>
 <script src="js/aparelhos.js"></script>

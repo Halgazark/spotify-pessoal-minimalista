@@ -6,9 +6,10 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 - **App de celular e de computador:** publicado num endereço `https` (o GitHub Pages é grátis), vira um app instalável no Android, no iPhone e no Windows, com ícone próprio, janela só sua e funcionando sem internet. Veja [Instalar no celular e no Windows](#instalar-no-celular-e-no-windows). No Android, também há um APK (1.6): veja [App para Android (APK)](#app-para-android-apk).
 - **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Até a fonte (Figtree) vem junto. Só duas coisas usam a internet, e as duas só ligam quando você pede: a busca de fotos e capas, que manda só nomes de artistas, álbuns e músicas, e a conexão entre os seus aparelhos, cifrada de ponta a ponta.
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
-- **Duas interfaces:** a **Clássica**, com a barra lateral, as telas da biblioteca e o player embaixo, e o **Fluxo**, em tela cheia: o fundo ganha as cores da capa e se move devagar, a onda da própria música é a barra de progresso, a letra vira o destaque e o que ouvir em seguida fica logo embaixo. Troque em Ajustes ou pela tecla V.
+- **Duas interfaces:** a **Clássica**, com a barra lateral, as telas da biblioteca e o player embaixo, e o **Fluxo**, em tela cheia: o fundo ganha as cores da capa e se move devagar, a onda da própria música é a barra de progresso, a letra vira o destaque, a capa se arrasta para trocar de música e o que ouvir em seguida fica logo embaixo. Troque em Ajustes ou pela tecla V.
+- **Playlists fáceis de montar (1.7):** uma tela só, com de onde tirar as músicas de um lado e a playlist do outro, sugestões da sua própria biblioteca que combinam com o que você já pôs e um trecho para ouvir antes de escolher. Também dá para selecionar várias músicas de uma vez ou arrastá-las para a barra lateral. Veja [Montar playlists](#montar-playlists).
 - **Fotos e capas da internet (opcional):** fotos para os artistas e capas para os álbuns que não têm, buscadas no Deezer e guardadas no aparelho, para aparecer mesmo sem internet. No menu de cada artista ou álbum dá para escolher outra imagem, ou uma do computador.
-- **Celular e computador com as mesmas músicas (1.5):** conecte o celular lendo, pela própria Trilha, um QR code na tela do computador. As músicas passam direto de um para o outro pelo Wi-Fi e ficam guardadas no celular, para tocar sem internet. Curtidas, playlists, contagens de plays, tocadas recentemente e a Retrospectiva ficam iguais nos dois, sozinhas, mesmo que um deles esteja desligado na hora. Desde a 1.6, quando as músicas não passam, a Trilha diz por quê e o que fazer; no caso mais comum (um roteador que não deixa os aparelhos se acharem), um toque em **Permitir a câmera** resolve. Veja [como conectar](#celular-e-computador-com-as-mesmas-músicas).
+- **Celular e computador com as mesmas músicas (1.5):** conecte o celular lendo, pela própria Trilha, um QR code na tela do computador. As músicas passam direto de um para o outro pelo Wi-Fi e ficam guardadas no celular, para tocar sem internet. Curtidas, playlists, contagens de plays, tocadas recentemente e a Retrospectiva ficam iguais nos dois, sozinhas, mesmo que um deles esteja desligado na hora. Desde a 1.6, quando as músicas não passam, a Trilha diz por quê e o que fazer; no caso mais comum (um roteador que não deixa os aparelhos se acharem), um toque em **Permitir a câmera** resolve. Desde a 1.7, ela tenta de novo sozinha. Veja [como conectar](#celular-e-computador-com-as-mesmas-músicas).
 - **Artistas como no Spotify:** "A; B", "A feat. B" e participações no título viram artistas separados, cada um com página; duplas como "Jorge & Mateus" ficam inteiras.
 - **Retrospectiva particular:** a trilha sonora do seu ano, que dá o nome ao app. É como as retrospectivas de fim de ano dos serviços de streaming, só que a qualquer hora e para qualquer período, calculada no seu navegador.
 
@@ -26,15 +27,16 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Importação | Pasta inteira ou arquivos soltos, arrastar e soltar, leitura das tags (ID3, Vorbis, MP4, RIFF), capa embutida ou `cover.jpg`/`folder.jpg` da pasta, letras embutidas ou `.lrc` ao lado |
 | Sem tags? | Título, faixa, disco, álbum, ano e artista tirados do caminho (`Artista/Álbum (2003)/CD2/03 - Título.mp3`), inclusive pastas "Artista - Álbum" e "Álbum - Artista" |
 | Reprodução | Fila "a seguir", aleatório, repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
+| Playlists | Uma tela para montar, com sugestões, busca, álbuns e artistas inteiros, um trecho de cada música e "Desfazer"; seleção de várias músicas; arrastar até uma playlist da barra lateral; ordenar, embaralhar, duplicar; salvar a fila como playlist; sugestões embaixo de cada playlist |
 | Tocando agora | Tela cheia com capa grande, letra sincronizada (clique num verso para pular), fila e detalhes do arquivo |
-| Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a letra sincronizada em destaque; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam sem sair do Fluxo |
-| Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do computador |
+| Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a capa que se arrasta para trocar de música; a letra sincronizada em destaque, ou inteira, e um verso leva a música até ele; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam e abrem álbuns, artistas e playlists sem sair do Fluxo. Parado, some tudo menos a música |
+| Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do computador. A busca só preenche o que falta: nunca troca uma imagem que você escolheu nem a capa que veio no arquivo |
 | Aparelhos | O celular (ou outro computador) conectado por QR code: as músicas passam direto pelo Wi-Fi e ficam guardadas nele; curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva e imagens escolhidas iguais nos dois, também quando um deles está fechado. Pergunta quais músicas trazer (todas, ou só as curtidas e as das playlists), mostra o andamento e dá para parar e continuar |
-| Início | Saudação, atalhos para o que você ouviu, "Mix do dia" (muda a cada dia), novos na coleção, mais tocados, redescubra, seus artistas |
+| Início | Saudação, com "Mix do dia" (muda a cada dia) e "Tocar tudo no aleatório" ao lado; "Continue ouvindo", com o que você ouviu por último; novos na coleção, mais tocados, redescubra, seus artistas |
 | Retrospectiva | Tempo ouvindo, músicas, artistas e álbuns mais tocados, horário e dia da semana preferidos, linha do tempo e destaques (maior sequência de dias, dia recorde, a música repetida no mesmo dia, a descoberta do período, seu gênero). Por ano, últimos 30 dias ou desde o começo. As mais ouvidas tocam com um clique ou viram a playlist "Trilha sonora de 2026" (ou do período escolhido). Gráficos com dica pelo mouse, toque e teclado, e versão em tabela |
 | Busca | Ignora acentos ("cancao" acha "Canção"), melhor resultado, músicas, artistas e álbuns |
 | Backup | Exporta e restaura curtidas, playlists, contagem de plays, histórico, o diário da Retrospectiva e as fotos e capas escolhidas da internet em JSON (sem o áudio e sem as imagens) |
-| Desempenho | Feito para coleções grandes: com 20 mil músicas, abre em menos de 1 s, cada tela desenha em até 60 ms e a busca responde enquanto você digita |
+| Desempenho | Feito para coleções grandes: com 20 mil músicas, abre em menos de 1 s, cada tela desenha em menos de um décimo de segundo e a busca responde enquanto você digita |
 | Acessibilidade | Tudo funciona pelo teclado, alvos de toque de 44 px, rótulos para leitores de tela, respeita "reduzir movimento" |
 
 Na primeira visita aparecem **6 álbuns de exemplo** com capas desenhadas e músicas sintetizadas pelo próprio navegador (nada é baixado). Eles saem sozinhos quando você adiciona suas músicas e podem voltar em Ajustes.
@@ -87,6 +89,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
   - no celular, **Escolher arquivos** copia as músicas para o app.
 - **Abrir pelo Windows:** clique com o botão direito numa música → **Abrir com → Trilha**. Na primeira vez, o navegador pede permissão. A música entra na biblioteca (copiada) e começa a tocar, na janela que já estiver aberta.
 - **Atalhos do ícone:** com o botão direito no ícone da barra de tarefas (ou tocando e segurando no Android), há atalhos para Retrospectiva, Buscar e Curtidas.
+- **Voltar, no Android** (1.7): o botão ou o gesto de voltar fecha o que está aberto por cima (um menu, a letra, o Fluxo) e, sem nada aberto, volta uma tela. Só sai da Trilha quando não há mais para onde voltar.
 - **Sem internet:** depois da primeira abertura, o app abre e toca sem internet.
 - **Atualizar:** quando os arquivos do endereço mudam, o app pega a versão nova na próxima vez que abrir com internet (no GitHub Pages, pode levar até uns 10 minutos). Não precisa reinstalar. A versão aparece em **Ajustes → Sobre**.
 - **Nome e ícone novos no Windows** (como na troca de Vitrola para Trilha): o navegador pede a sua confirmação. A janela da Trilha mostra **Atualização de aplicativo disponível** no canto de cima; clique, confira o nome e o ícone novos e aceite. Até lá, o menu Iniciar e a barra de tarefas mostram os antigos. Não desinstale para trocar o nome: a desinstalação pode apagar a biblioteca e o histórico.
@@ -154,6 +157,27 @@ Use o botão **Adicionar** (pasta ou arquivos) ou arraste arquivos e pastas para
 
 Se a importação passar de 2 GB, ou do espaço livre, o app pergunta qual modo usar.
 
+### Montar playlists
+
+**Nova playlist** (na barra lateral, em **Playlists** ou pela tecla **N**) abre a tela de montar. Ela também abre dentro do Fluxo.
+
+- **De onde tirar:** as abas Sugestões, Recentes, Novas, Curtidas, Álbuns e Artistas, ou a busca. O **+** põe a música na playlist; num álbum ou artista, põe todas. Tocar nele de novo tira.
+- **Sugestões:** saem da sua própria biblioteca, sem internet: músicas dos mesmos artistas, gêneros e épocas das que já estão lá, as que você costuma ouvir junto com elas e o que combina com o nome da playlist ("Anos 90", "Samba"). Elas mudam conforme você escolhe.
+- **Ouvir antes:** tocar na capa (ou, no computador, clicar nela) toca um trecho. A música que estava tocando pausa e volta depois.
+- **Ordem:** arraste a música pela alça, com o mouse ou o dedo, ou use Alt + ↑ ↓.
+- **Desfazer:** cada passo tem volta. Tudo é salvo na hora; fechar sem escolher nada não cria uma playlist vazia.
+
+Para mudar uma playlist que já existe, abra-a e use **Adicionar músicas** ou o lápis (**Editar playlist**: nome, ordem e o que sai). Embaixo dela há sugestões, com um **+** ao lado de cada uma.
+
+Outros jeitos de pôr músicas numa playlist:
+
+- **Várias de uma vez:** no computador, Ctrl ou Shift + clique; no celular, **Selecionar**, no menu **⋯** de uma música. A barra que aparece tem **Adicionar à playlist**.
+- **Arrastar** (computador): leve uma música, as selecionadas, um álbum ou um artista até uma playlist da barra lateral, até **Nova playlist** ou até a fila.
+- **A música que está tocando:** o **+** ao lado do coração, no player e no Fluxo, ou a tecla **A**.
+- **A fila:** com ela aberta, **Salvar como playlist**.
+
+No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escolher uma delas tira de lá. O menu **⋯** de uma playlist também embaralha, duplica e ordena.
+
 ### Clássica ou Fluxo
 
 A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
@@ -162,10 +186,12 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
 - **Fluxo:** tela cheia, para deixar tocando.
   - O fundo é um campo de cor tirado da capa, que se move devagar e acompanha o volume da música.
   - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
-  - Com letra sincronizada, a linha cantada vira o destaque. O botão "Letra" esconde a letra.
-  - Embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar tocam sem sair do Fluxo. O botão direito (ou a tecla de menu) num cartão abre o menu dele.
+  - Arraste a capa para o lado, com o mouse ou o dedo, para trocar de música: a próxima já aparece por baixo.
+  - Com letra sincronizada, a linha cantada vira o destaque. O botão "Letra" esconde a letra; tocar nela abre a letra inteira, e tocar num verso leva a música até ele. Enquanto você lê, a tela não apaga.
+  - Embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar tocam sem sair do Fluxo. O **⌃** no canto (no celular, puxar para cima) abre a lista toda; ali, tocar num álbum, artista ou playlist mostra as músicas dele. O botão direito (ou a tecla de menu) num cartão abre o menu dele.
+  - Sem ninguém mexer por alguns segundos, ficam só a capa, o título, a letra e a onda. Tocar na capa faz o mesmo na hora. No computador, **F** ocupa a tela inteira.
 
-Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de onda no player (no celular, no Tocando agora) ou o botão **Clássica** no canto do Fluxo. A escolha vale também para as próximas vezes que você abrir o app. **Esc** só esconde o Fluxo, sem mudar a escolha; o nome de um artista, o de um álbum ou "Ver todos" também levam à tela dele na Clássica.
+Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de onda no player (no celular, no Tocando agora) ou o botão **Clássica** no canto do Fluxo. A escolha vale também para as próximas vezes que você abrir o app. **Esc** (no Android, o Voltar) fecha uma coisa por vez: a letra inteira, o álbum aberto, a lista e, por último, o Fluxo, sem mudar a escolha. "Mostrar tudo" e Ajustes levam à Clássica.
 
 A onda é lida do próprio arquivo, só da música que está tocando e só com o Fluxo aberto. Até ela ficar pronta aparece uma ondulação regular, que não finge ser a música. A ondulação também fica quando o arquivo é grande demais para ler rápido: músicas de mais de 12 minutos (6 no celular).
 
@@ -177,6 +203,7 @@ Sem foto, cada artista aparece com a capa de um álbum dele. A Trilha pode busca
 - **O que sai do aparelho:** só os nomes de artistas, álbuns e músicas usados na busca. Nenhum arquivo, nenhum áudio, nenhuma conta.
 - **Como confere:** para cada artista, a Trilha procura no Deezer uma música ou um álbum dele com o mesmo nome de artista. O nome sozinho só vale quando há um único artista com ele, de pelo menos 4 letras. Para um álbum, título e artista têm de bater; se vários álbuns do artista tiverem título parecido, vale o que tem uma música sua. O que não achou é procurado de novo depois de 30 dias, ou na hora em **Procurar de novo**.
 - **Trocar:** no menu de um artista ou de um álbum (botão ⋯ ou botão direito), **Trocar foto…** ou **Trocar capa…** mostra outras opções da busca, aceita uma imagem do computador e tem a volta ao padrão. A sua escolha vale mais que a busca automática e continua valendo com a busca desligada.
+- **O que já existe fica:** a busca nunca troca a capa que veio no arquivo nem uma imagem que você escolheu, nem neste aparelho nem no outro. Até a 1.6.2, havia dois defeitos nisso entre aparelhos conectados: uma foto achada pela busca podia tomar o lugar de uma escolhida à mão no outro, e capas dos arquivos podiam sumir de um aparelho que recebia músicas. A 1.7 corrige os dois, e as capas que sumiram voltam sozinhas quando os dois aparelhos se conectam com ela.
 - **Sem internet:** as imagens da internet que aparecem na tela (as que você escolheu e as que a busca achou) são baixadas e guardadas no aparelho. Depois disso, aparecem sem internet. Até a cópia ficar pronta, a imagem vem da internet; sem conexão, a tela volta para a capa dos arquivos.
 - **Dentro do Claude** (aberta como artefato), o navegador bloqueia imagens de fora: a busca some, e fica a troca por uma imagem do computador.
 
@@ -195,7 +222,7 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
    - Ainda sem a Trilha no celular? Aponte a câmera do celular para o código e toque no link que aparecer. A Trilha abre no Chrome e pergunta **Conectar aparelhos?**: toque em **Conectar**.
 3. O celular pergunta **Quais músicas trazer?**: todas, ou só as curtidas e as das playlists. Ele mostra quantas são, o tamanho e o espaço livre.
 4. No Android 17 ou mais novo, a Trilha avisa que falta uma permissão: toque em **Permitir** e aceite os avisos do Chrome e do Android. Sem ela, as músicas não passam (veja abaixo).
-5. Deixe a Trilha aberta e na frente nos dois enquanto as músicas passam, de preferência no mesmo Wi-Fi. O andamento aparece no canto da tela e em Ajustes, e a tela do celular fica acesa enquanto recebe. **Parar**, no canto, interrompe o envio.
+5. Deixe a Trilha aberta e na frente nos dois enquanto as músicas passam, de preferência no mesmo Wi-Fi. O andamento aparece no canto da tela (em Ajustes, no cartão do aparelho), e a tela do celular fica acesa enquanto recebe. **Parar**, ao lado dele, interrompe o envio.
 6. Depois, instale o app no celular (**⋮ → Instalar app**): no Android, o app instalado e a aba do Chrome no mesmo endereço dividem as músicas.
 
 **No dia a dia:**
@@ -209,7 +236,7 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 
 **Se conectou, mas as músicas não passam:**
 
-Conectar (o QR code) e passar as músicas usam caminhos diferentes. Curtidas, playlists e escutas vão pelos servidores de conexão, cifradas; as músicas vão direto de um aparelho para o outro, e é essa conexão direta que às vezes não abre. Quando isso acontece, **Ajustes → Seus aparelhos** diz por quê, nos dois aparelhos:
+Conectar (o QR code) e passar as músicas usam caminhos diferentes. Curtidas, playlists e escutas vão pelos servidores de conexão, cifradas; as músicas vão direto de um aparelho para o outro, e é essa conexão direta que às vezes não abre. Desde a 1.7, com a Trilha aberta e na frente nos dois, ela tenta de novo sozinha: depois de 5, 15, 30 e 60 segundos e, daí em diante, a cada 2 minutos. Enquanto não dá, **Ajustes → Seus aparelhos** diz por quê, nos dois aparelhos:
 
 - **"Falta uma permissão: sem ela, o Android não deixa o Chrome falar com o computador"** (Android 17 ou mais novo; desde a 1.6.2): toque em **Permitir no Android** e aceite os avisos. Podem ser dois ou três seguidos, do Chrome e do Android. As músicas vêm em seguida. Desde o Android 17, um app só fala com os outros aparelhos do mesmo Wi-Fi com a permissão **Dispositivos por perto**. A Trilha roda no Chrome, então é o **Chrome**, e não a Trilha, que precisa dela.
   - **Recusou, ou o aviso não aparece?** No celular, abra **Configurações → Apps → Chrome → Permissões → Dispositivos por perto**, escolha **Permitir** e volte para a Trilha.
@@ -217,7 +244,7 @@ Conectar (o QR code) e passar as músicas usam caminhos diferentes. Curtidas, pl
   - **No computador**, a mensagem é "Falta uma permissão no Celular Android": o botão fica no celular.
 - **"O Wi-Fi não deixou os dois aparelhos se acharem"**: um caso comum, mesmo com os dois no mesmo Wi-Fi. Toque em **Permitir a câmera** no celular e depois em **Permitir** no aviso do Chrome; a Trilha tenta de novo sozinha. O que acontece: para proteger a sua privacidade, o Chrome esconde o endereço do aparelho no Wi-Fi (algo como 192.168.0.12) atrás de um nome que só funciona se o roteador repassar um tipo de mensagem entre os aparelhos (multicast), e muitos roteadores não repassam. Com a permissão da câmera, o Chrome passa a usar o endereço de verdade (ele faz isso com qualquer site que tenha a câmera ou o microfone), e o outro aparelho acha o celular. A câmera só liga para ler códigos, e nada é gravado. Se você tocou em **Ler código** para conectar e permitiu a câmera, isso já está feito. Negou a câmera antes? Libere no Chrome, em **⋮ → Configurações → Configurações do site → Câmera**, e toque em **Sincronizar agora**.
 - **"Os dois parecem estar em redes diferentes"**: um está no 4G ou 5G, ou em outro Wi-Fi. Ponha os dois no mesmo Wi-Fi e toque em **Sincronizar agora**.
-- **"O Wi-Fi não deixa os aparelhos conversarem entre si"**: redes de visitantes, de hotel e de algumas empresas, e roteadores com o "isolamento de clientes" (às vezes chamado de "AP isolation") ligado, separam os aparelhos de propósito. O mesmo acontece com cada aparelho num roteador, por exemplo o computador no cabo do modem da operadora e o celular no Wi-Fi de um segundo roteador. Uma VPN ligada num dos dois também separa. Use a rede principal, com os dois no mesmo roteador e sem VPN, ou desligue o isolamento nas configurações do roteador. No Android 17 ou mais novo, confira também a permissão do item acima.
+- **"O Celular Android não respondeu pelo Wi-Fi"** (ou o computador): confira se os dois estão no mesmo Wi-Fi, com o mesmo nome. Se a tela oferecer **Permitir a câmera** (num computador sem câmera, **Permitir o microfone**), aceite: só com essa permissão o navegador mostra o endereço daquele aparelho na rede, e os dois ganham outro caminho para se achar. É o que resolve quando cada um está num roteador da casa, por exemplo o computador no cabo do modem da operadora e o celular no Wi-Fi de um segundo roteador (conferido num laboratório, com Linux; no Windows, o firewall ainda pode atrapalhar). Nada é filmado nem gravado. Se não resolver, a rede separa os aparelhos de propósito: redes de visitantes, de hotel e de algumas empresas, e roteadores com o "isolamento de clientes" (às vezes chamado de "AP isolation") ligado, fazem isso. Uma VPN ligada num dos dois também separa. Use a rede principal, com os dois no mesmo roteador e sem VPN, ou desligue o isolamento nas configurações do roteador. No Android 17 ou mais novo, confira também a permissão do item acima.
 - **"Os dois aparelhos chegaram a se conectar, mas a conexão caiu antes de começar"** (desde a 1.6.1): a rede deixou os dois se acharem, mas a conexão caiu antes de as músicas começarem a passar, por exemplo porque a tela do celular apagou ou outro app ficou na frente. Deixe a Trilha aberta e na frente nos dois e toque em **Sincronizar agora**.
 - **Copiar detalhes** copia um resumo do que aconteceu (a versão da Trilha nos dois, os tipos de endereço de cada lado, se a conexão chegou a abrir, o estado final, o tipo de rede, o sistema, a permissão do Android e as tentativas de cada lado, o navegador; nenhum endereço de verdade), para mandar a quem estiver ajudando, uma pessoa ou outra IA. O estado final "disconnected" sozinho não quer dizer que a conexão abriu: o Chrome diz isso também quando os dois nunca se acharam. Quem diz é a linha "chegou a conectar".
 - As músicas só passam com os dois abertos. No Android, com a tela apagada ou com outro app na frente, o Chrome pode pausar a Trilha: deixe-a na frente até terminar.
@@ -294,16 +321,26 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | ← → | Voltar ou avançar 5 segundos |
 | Shift + ← → | Música anterior ou próxima |
 | Shift + ↑ ↓ | Volume |
-| M / S / R / L / Q / F | Silenciar / aleatório / repetir / curtir / fila / tela cheia |
+| M | Silenciar |
+| S | Ligar ou desligar o aleatório (não começa a tocar) |
+| R | Repetir: tudo, uma, desligado |
+| L | Curtir a música que está tocando |
+| A | Pôr a música que está tocando numa playlist |
+| N | Nova playlist |
+| Q | Mostrar ou esconder a fila |
+| F | Tocando agora em tela cheia (no Fluxo, ocupar a tela inteira) |
 | V | Trocar entre a interface Clássica e o Fluxo |
 | / ou Ctrl + K | Buscar |
 | Alt + ← → | Voltar ou avançar entre telas |
 | ↑ ↓ e Enter | Escolher e tocar numa lista |
-| Shift + F10 | Menu da música selecionada (Delete tira da playlist, Alt + ↑ ↓ reordena) |
-| Esc | Fechar menus, painéis, a tela cheia e o Fluxo |
+| Ctrl ou Shift + clique | Selecionar várias músicas |
+| Shift + ↑ ↓ ou Ctrl + A | Selecionar várias (ou todas) numa lista |
+| Shift + F10 | Menu da música em foco, ou das selecionadas |
+| Alt + ↑ ↓ | Mudar a ordem numa playlist (Delete tira dela) |
+| Esc | Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Fluxo |
 | ? | Ver todos os atalhos |
 
-No Fluxo e na tela cheia, Q vai para a aba "A seguir". No Fluxo, ← → andam entre as abas e entre os cartões, ↓ e ↑ passam das abas para os cartões e de volta, e na onda ← → voltam ou avançam 5 segundos (Page Up e Page Down, 30).
+No Fluxo e na tela cheia, Q vai para a aba "A seguir". No Fluxo, ← → andam entre as abas e entre os cartões, ↓ e ↑ passam das abas para os cartões e de volta (↓ num álbum abre as músicas dele), e na onda ← → voltam ou avançam 5 segundos (Page Up e Page Down, 30).
 
 ## Formatos
 
@@ -325,7 +362,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
   - as músicas vão direto de um aparelho para o outro (WebRTC, que o navegador sempre cifra) e não passam por servidor nenhum;
   - para os dois se acharem, e para guardar as mudanças enquanto um deles está fechado, a Trilha usa servidores públicos e gratuitos da rede Nostr (`relay.damus.io`, `nos.lol`, `relay.primal.net` e `nostr.mom`). O que vai para lá é cifrado (AES-GCM) com uma chave que só os seus aparelhos têm: os servidores veem uma chave pública aleatória, a hora e o tamanho dos recados e o endereço IP, nunca nomes de músicas, playlists ou aparelhos;
   - para achar o caminho da conexão direta, o navegador consulta servidores STUN do Google e da Cloudflare, que veem o endereço IP, como em qualquer chamada de vídeo pelo navegador;
-  - a câmera (só no celular, e só se você permitir) liga apenas na janela **Ler código**, para ler o QR code; nada é gravado nem enviado. Com essa permissão, o Chrome deixa a Trilha mandar ao outro aparelho o endereço do celular no Wi-Fi (por exemplo, 192.168.0.12), dentro do convite cifrado da conexão direta.
+  - a câmera, só se você permitir, liga na janela **Ler código**, para ler o QR code, e, por um instante, em **Permitir a câmera** (ou o microfone, em **Permitir o microfone**); nada é gravado nem enviado. Com essa permissão, o navegador deixa a Trilha mandar ao outro aparelho o endereço deste no Wi-Fi (por exemplo, 192.168.0.12), dentro do convite cifrado da conexão direta;
   - no Android 17 ou mais novo, a Trilha confere se o sistema deixa o navegador falar com a rede do Wi-Fi: tenta abrir uma conexão com alguns endereços vazios da rede de casa. Nenhum dado vai junto, e isso não sai para a internet.
 - O app instalado guarda uma cópia dos **arquivos do próprio app** (código, fonte e ícones) para abrir sem internet. As músicas não passam por essa cópia.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
@@ -358,7 +395,9 @@ js/player.js        player (V.player): um <audio>, contexto, fila, modos, Media 
 js/demo.js          álbuns de exemplo (V.demo): capas em canvas e áudio sintetizado
 js/ui.js            peças de interface (V.ui): navegação, lista virtual, menus, diálogos, barra, fila
 js/views.js         as telas (V.views): início, busca, álbuns, artista, playlists, Retrospectiva, ajustes...
-js/fluxo.js         a interface Fluxo (V.fluxo): campo de cor, onda da música, letra e o que ouvir embaixo
+js/montar.js        a tela de montar uma playlist (V.montar) e as sugestões embaixo de cada uma
+js/fluxo.js         a interface Fluxo (V.fluxo): campo de cor, capa, onda da música, letra, descanso
+js/rio.js           o rio do Fluxo: o que ouvir em seguida, em abas, e os álbuns abertos dentro dele
 js/platform.js      integração opcional com a plataforma de artefatos do Claude (V.plat)
 js/pwa.js           app instalável (V.pwa): registra o sw.js, botão "Instalar", "Abrir com" e atalhos do ícone
 js/aparelhos.js     telas dos aparelhos conectados (V.devices): Ajustes → Seus aparelhos, QR code, avisos
@@ -401,7 +440,7 @@ node tests/sync.test.mjs
 node tests/permissao.test.mjs
 ```
 
-O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags e a correção das músicas lidas antes da 1.3.1 (105 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos e o restaurado em outro aparelho) e as corridas entre carregar, apagar e ouvir (62 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). O quinto confere o gerador de QR code contra códigos de referência (32 verificações). O sexto simula dois aparelhos e confere a sincronização: cifra e chaves, as assinaturas contra os vetores oficiais do BIP-340, as operações, a primeira conexão, os recados, a junção do estado completo, o repasse com três aparelhos e desconectar e conectar de novo (83 verificações). O sétimo confere a permissão de rede local do Android 17: como a Trilha descobre que ela falta e como a pede (51 verificações, uns 7 s). Precisam só do Node 18+ (o do QR code, do Node 20+).
+O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags, a correção das músicas lidas antes da 1.3.1, as sugestões e as mudanças de ordem numa playlist e a limpeza das capas (127 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos e o restaurado em outro aparelho) e as corridas entre carregar, apagar e ouvir (62 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). O quinto confere o gerador de QR code contra códigos de referência (32 verificações). O sexto simula dois aparelhos e confere a sincronização: cifra e chaves, as assinaturas contra os vetores oficiais do BIP-340, as operações, a primeira conexão, os recados, a junção do estado completo, o repasse com três aparelhos, desconectar e conectar de novo e qual imagem vale entre dois aparelhos (101 verificações). O sétimo confere a permissão de rede local do Android 17: como a Trilha descobre que ela falta e como a pede (51 verificações, uns 7 s). Precisam só do Node 18+ (o do QR code, do Node 20+).
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -417,13 +456,31 @@ O primeiro comando gera 21 arquivos de áudio de teste; o segundo confere o leit
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
 ```
 
-Teste de ponta a ponta num Chromium de verdade (106 etapas): tocar, fila, curtidas, playlists, busca, letra, backup, importação dos arquivos de teste, recarregar no meio da música, pasta vinculada, Retrospectiva com um ano de escuta, celular, tema claro, tela média, teclado, as correções da revisão e os artistas separados (com o submenu "Ir para o artista" e a biblioteca antiga se arrumando ao abrir, inclusive uma música numa pasta "Álbum - Artista" repetida). Testa as fotos e capas com o Deezer simulado (ligar pelo aviso, trocar pelo menu, a cópia que aparece sem internet e depois de recarregar, a volta para a capa dos arquivos e a Trilha dentro de outra página) e o Fluxo (escolha em Ajustes, recarregar a página, a onda tirada do arquivo, letra, teclado, busca, fila, Esc, V, o botão Clássica, celular, uma tela baixa sem nada sobreposto e a fila aberta numa tela média, que o Fluxo e a tela cheia cobrem). Também testa o app instalável: o Chrome o considera instalável; ele abre sem internet (inclusive numa subpasta de um servidor que troca `/index.html` por `/`), pega a versão nova do servidor, recebe músicas pelo "Abrir com" e os atalhos do ícone, explica a instalação no iPhone, reconhece quando está aberto como app e não liga o service worker como arquivo local ou dentro de um iframe. Precisa do Playwright (`npm i -D playwright && npx playwright install chromium`). As capturas de tela vão para a segunda pasta.
+Teste de ponta a ponta num Chromium de verdade (107 etapas): tocar, fila, curtidas, playlists, busca, letra, backup, importação dos arquivos de teste, recarregar no meio da música, pasta vinculada, Retrospectiva com um ano de escuta, celular, tema claro, tela média, teclado, as correções da revisão e os artistas separados (com o submenu "Ir para o artista" e a biblioteca antiga se arrumando ao abrir, inclusive uma música numa pasta "Álbum - Artista" repetida). Testa as fotos e capas com o Deezer simulado (ligar pelo aviso, trocar pelo menu, a cópia que aparece sem internet e depois de recarregar, a volta para a capa dos arquivos e a Trilha dentro de outra página) e o Fluxo (escolha em Ajustes, recarregar a página, a onda tirada do arquivo, letra, teclado, busca, fila, Esc, V, o botão Clássica, celular, uma tela baixa sem nada sobreposto e a fila aberta numa tela média, que o Fluxo e a tela cheia cobrem). Também testa o app instalável: o Chrome o considera instalável; ele abre sem internet (inclusive numa subpasta de um servidor que troca `/index.html` por `/`), pega a versão nova do servidor, recebe músicas pelo "Abrir com" e os atalhos do ícone, explica a instalação no iPhone, reconhece quando está aberto como app e não liga o service worker como arquivo local ou dentro de um iframe. Precisa do Playwright (`npm i -D playwright && npx playwright install chromium`). As capturas de tela vão para a segunda pasta.
+
+```bash
+node tests/playlists.mjs
+```
+
+```bash
+node tests/fluxo.mjs
+```
+
+```bash
+node tests/inicio.mjs
+```
+
+```bash
+node tests/imagens.mjs /tmp/fixtures
+```
+
+Os testes da 1.7, no computador e num celular Android emulado ao mesmo tempo (toques de verdade e o botão Voltar). O primeiro monta playlists de todos os jeitos (17 etapas). O segundo usa o Fluxo inteiro (19 etapas) e depois o abre em muitas formas de tela, à procura de algo sobreposto, cortado ou fora (8 etapas). O terceiro confere o Início: o que cada cartão diz e nenhuma capa cortada em nenhuma largura (12 etapas). O quarto conecta dois aparelhos com um Deezer de mentira, que dá imagens diferentes a cada um, e confere que a busca nunca troca uma imagem que já existia (11 etapas; com o código da 1.6.2, 4 delas falham).
 
 ```bash
 node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
 ```
 
-Os aparelhos conectados de ponta a ponta (30 etapas), com dois navegadores de verdade, um no papel do computador e outro no de um celular Android, e um servidor Nostr mínimo, local, no lugar dos públicos (`tests/servidor.mjs`). Confere o QR code e o link (e os avisos de código estragado e de link aberto no próprio computador), a pergunta de quais músicas trazer, o envio com **Parar** e **Sincronizar agora** nos dois aparelhos, as mesmas músicas, capas, letras, curtidas, playlists, contagens e Retrospectiva nos dois, as mudanças nos dois sentidos (com um deles fechado e com o servidor fora do ar por uns segundos), a conexão que abre mesmo quando o servidor perde a oferta e a resposta, apagar músicas e o histórico, **Receber de novo** no meio de um envio, desconectar, conectar de novo pelo **Ler código** (com uma câmera simulada) e **Colar o link** e, do lado do servidor, que só passou texto cifrado, com assinaturas válidas. Qual dos dois abre a conexão direta é sorteado; para fixar, rode com `ORDEM=computador` ou `ORDEM=celular` antes do comando.
+Os aparelhos conectados de ponta a ponta (31 etapas), com dois navegadores de verdade, um no papel do computador e outro no de um celular Android, e um servidor Nostr mínimo, local, no lugar dos públicos (`tests/servidor.mjs`). Confere o QR code e o link (e os avisos de código estragado e de link aberto no próprio computador), a pergunta de quais músicas trazer, o envio com **Parar** e **Sincronizar agora** nos dois aparelhos, as mesmas músicas, capas, letras, curtidas, playlists, contagens e Retrospectiva nos dois, as mudanças nos dois sentidos (com um deles fechado e com o servidor fora do ar por uns segundos), a conexão que abre mesmo quando o servidor perde a oferta e a resposta, apagar músicas e o histórico, **Receber de novo** no meio de um envio, desconectar, conectar de novo pelo **Ler código** (com uma câmera simulada) e **Colar o link** e, do lado do servidor, que só passou texto cifrado, com assinaturas válidas. Qual dos dois abre a conexão direta é sorteado; para fixar, rode com `ORDEM=computador` ou `ORDEM=celular` antes do comando.
 
 ```bash
 node tests/duas-copias.mjs
@@ -435,7 +492,7 @@ A Trilha aberta duas vezes no mesmo aparelho (10 etapas; também aceita `ORDEM=c
 sudo node tests/rede.mjs /tmp/fixtures
 ```
 
-A conexão direta numa rede de verdade (5 cenários, ao mesmo tempo; só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, ele avisa e pula). Cada navegador fica numa rede isolada do Linux (network namespace), as duas ligadas por uma ponte, como dois aparelhos no mesmo Wi-Fi, e com o esconderijo de endereços do Chrome (mDNS) ligado, como no celular. Confere que as músicas passam no Wi-Fi comum; que, num roteador que não repassa multicast, a conexão direta não abre, o celular explica e mostra **Permitir a câmera**, o computador diz para tocar no celular e, com a permissão, as músicas passam; e que, com o isolamento de clientes ligado, os dois dizem que o Wi-Fi não deixa os aparelhos conversarem. Confere também um celular com Android 17 sem a permissão **Dispositivos por perto** (imitado): a Trilha explica nos dois, pede, e as músicas chegam quando a pessoa permite, pelo aviso ou pelas configurações do celular. Foi ele que mostrou, na 1.6.1, que o Chromium diz "disconnected" mesmo quando os aparelhos nunca se acharam (cerca de 15 s depois de começar a tentar): só "connected" prova que a rede deixou.
+A conexão direta numa rede de verdade (7 cenários, ao mesmo tempo; só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, ele avisa e pula). Cada navegador fica numa rede isolada do Linux (network namespace), as duas ligadas por uma ponte, como dois aparelhos no mesmo Wi-Fi, e com o esconderijo de endereços do Chrome (mDNS) ligado, como no celular. Confere que as músicas passam no Wi-Fi comum; que, num roteador que não repassa multicast, a conexão direta não abre, o celular explica e mostra **Permitir a câmera**, o computador diz para tocar no celular e, com a permissão, as músicas passam; que, com cada aparelho num roteador, a permissão dada no computador abre o caminho; que, quando a rede para e volta, a Trilha tenta de novo sozinha; e que, com o isolamento de clientes ligado, os dois dizem o que pode ser. Confere também um celular com Android 17 sem a permissão **Dispositivos por perto** (imitado): a Trilha explica nos dois, pede, e as músicas chegam quando a pessoa permite, pelo aviso ou pelas configurações do celular. Foi ele que mostrou, na 1.6.1, que o Chromium diz "disconnected" mesmo quando os aparelhos nunca se acharam (cerca de 15 s depois de começar a tentar): só "connected" prova que a rede deixou.
 
 ```bash
 node tests/estresse.mjs 400 1
@@ -459,10 +516,10 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.6.2.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto do APK), para quem aceita `.zip`;
-- `trilha-1.6.2-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 427 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.7.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto do APK), para quem aceita `.zip`;
+- `trilha-1.7-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 515 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
-Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.7`.
+Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.8`.
 
 O APK (`trilha.apk`) não vai no pacote: é gerado à parte (`android/LEIA-ME.md`). A chave de assinatura (`trilha.jks`, `keystore.properties`) nunca vai: o script a deixa de fora.
 

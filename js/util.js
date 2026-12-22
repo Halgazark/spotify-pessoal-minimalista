@@ -259,6 +259,9 @@
     stats: '<path d="M4 20h16"/><path d="M7 16.5v-5M12 16.5v-10M17 16.5V13"/>',
     calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m4 17.5 5-5 4 4 2.5-2.5 4.5 4.5"/>',
+    grip: '<path d="M5 9h14M5 15h14"/>', // alça de arrastar
+    lines: '<path d="M4 6.5h16M4 12h16M4 17.5h9"/>', // a letra inteira
+    copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 5.5v-.5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h.5"/>',
     spark: '<path d="M12 3.5c.6 4.4 2.1 5.9 6.5 6.5-4.4.6-5.9 2.1-6.5 6.5-.6-4.4-2.1-5.9-6.5-6.5 4.4-.6 5.9-2.1 6.5-6.5z"/><path d="M18.5 15.5c.3 1.9.9 2.5 2.8 2.8-1.9.3-2.5.9-2.8 2.8-.3-1.9-.9-2.5-2.8-2.8 1.9-.3 2.5-.9 2.8-2.8z"/>',
   };
   const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -275,7 +278,7 @@
   // completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.6.2';
+  V.versao = '1.7';
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));
   V.emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
 })();

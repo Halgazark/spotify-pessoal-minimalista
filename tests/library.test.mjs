@@ -264,6 +264,88 @@ eq([...L.albums.values()].find((a) => a.title === 'Avulsa').artist, 'Vários art
 eq(names4().filter((n) => /^v(a|ari|ári)/i.test(n)).sort(), ['Vanessa'], 'nenhum artista chamado "Various Artists", "VA" ou "Vários Artistas"');
 eq([...L.albums.values()].find((a) => a.title === 'Nome Parecido').artists, ['Vanessa'], 'nome que só começa parecido continua artista');
 
+/* montar playlists: mover várias de uma vez, trocar a lista inteira e as sugestões */
+L.tracks.clear();
+for (let a = 0; a < 6; a++)
+  for (let i = 0; i < 8; i++)
+    S({ id: `a${a}m${i}`, title: `Música ${a}-${i}`, artists: `Artista ${a}`, album: `Disco ${a}`, genre: a < 3 ? 'Samba' : 'Rock', year: a < 3 ? 1985 : 2015, track: i + 1, path: `P/Artista ${a}/Disco ${a}/${i}.mp3` });
+L.rebuild();
+let avisos = 0;
+globalThis.V.on('playlists', () => avisos++);
+const pl = L.createPlaylist('Teste', ['a0m0', 'a0m1', 'a0m2', 'a0m3', 'a0m4']);
+avisos = 0;
+L.movePlaylistItems(pl.id, ['a0m3', 'a0m1'], 0);
+eq([pl.ids, avisos], [['a0m1', 'a0m3', 'a0m0', 'a0m2', 'a0m4'], 1], 'mover duas para o começo: entram juntas, na ordem em que estavam, com um aviso só');
+L.movePlaylistItems(pl.id, ['a0m1', 'a0m3'], 5);
+eq(pl.ids, ['a0m0', 'a0m2', 'a0m4', 'a0m1', 'a0m3'], 'mover duas para o fim');
+avisos = 0;
+L.movePlaylistItems(pl.id, ['a0m2', 'a0m4'], 2);
+L.movePlaylistItems(pl.id, ['não existe'], 0);
+eq([pl.ids, avisos], [['a0m0', 'a0m2', 'a0m4', 'a0m1', 'a0m3'], 0], 'soltar onde já estavam (ou o que não está na playlist) não muda nem grava');
+L.movePlaylistItems(pl.id, ['a0m0', 'a0m4'], 4);
+eq(pl.ids, ['a0m2', 'a0m1', 'a0m0', 'a0m4', 'a0m3'], 'a posição vale para a lista de antes de mover');
+L.setPlaylistIds(pl.id, ['a0m1', 'a0m0', 'a0m1']);
+eq(pl.ids, ['a0m1', 'a0m0'], 'trocar a lista inteira, sem repetir música');
+const sug = (ids, o) => L.suggest(ids, { seed: 7, limit: 12, ...o });
+const artistaDe = (id) => id.slice(0, 2);
+const base = ['a0m0', 'a0m1', 'a0m2'];
+const s1 = sug(base);
+eq([s1.length, new Set(s1).size, s1.some((id) => base.includes(id))], [12, 12, false], 'sugestões: a quantidade pedida, sem repetir e sem as que já estão');
+eq(s1, sug(base), 'a mesma semente dá as mesmas sugestões');
+eq(s1.every((id) => ['a0', 'a1', 'a2'].includes(artistaDe(id))), true, 'primeiro as que têm a ver (mesmo artista, gênero ou década)');
+eq(s1.filter((id) => artistaDe(id) === 'a0').length < s1.length, true, 'sem uma fileira de um artista só');
+eq(sug(base, { skip: s1 }).some((id) => s1.includes(id)), false, 'as dispensadas não voltam');
+eq(sug(base, { limit: 100 }).length, 45, 'quando faltam músicas parecidas, as outras completam');
+eq([sug([], { name: 'Rock de sábado' }), sug([], { name: 'Anos 80' })].map((l) => new Set(l.map((id) => L.tracks.get(id).genre)).size === 1 && L.tracks.get(l[0]).genre), ['Rock', 'Samba'], 'vazia, o nome dá a pista: gênero e década');
+eq(sug([], { name: 'Artista 4' }).slice(0, 8).every((id) => artistaDe(id) === 'a4'), true, 'e o nome de um artista');
+eq(sug([], { name: '' }).length, 12, 'vazia e sem nome: vêm as que a pessoa mais ouve, sem erro');
+const juntas = L.createPlaylist('Outra', ['a0m0', 'a5m7']);
+eq(sug(base).includes('a5m7'), true, 'o que anda junto em outra playlist entra, mesmo de outro gênero');
+eq(sug(['a0m0'], { pid: juntas.id }).includes('a5m7'), false, 'a própria playlist não conta como pista');
+L.tracks.get('a1m0').src = 'session'; // arquivo que não está mais aqui
+eq(sug(base, { limit: 100 }).includes('a1m0'), false, 'música que não toca agora não é sugerida');
+for (const p of [...L.playlists.keys()]) L.deletePlaylist(p);
+
+/* limpeza de capas: só a que saiu, nunca as que esperam a música delas (a capa chega antes, de outro aparelho) */
+L.tracks.clear();
+L.covers.clear();
+for (const id of ['cusada', 'cdela', 'cespera', 'csegura', 'cescolha']) L.covers.set(id, { id });
+S({ id: 'um', title: 'Um', artists: 'A', album: 'X', path: 'X/1.mp3', cover: 'cusada' });
+S({ id: 'dois', title: 'Dois', artists: 'A', album: 'Y', path: 'Y/1.mp3', cover: 'cdela' });
+S({ id: 'tres', title: 'Três', artists: 'A', album: 'Z', path: 'Z/1.mp3', cover: 'csegura' });
+L.rebuild();
+const segura = new Set(['csegura']);
+L.held.add(segura);
+await L.removeTracks(['dois', 'tres']);
+eq([...L.covers.keys()], ['cusada', 'cespera', 'csegura', 'cescolha'], 'remover músicas só leva as capas delas; a que espera a música (cespera) e a segurada por sync.js (csegura) ficam');
+await L.setArt('r', 'a', { cover: 'cescolha', by: 'manual', src: 'arquivo', at: 1000 });
+await L.setArt('r', 'a', { off: 1, at: 2000 });
+eq([...L.covers.keys()], ['cusada', 'cespera', 'csegura'], 'trocar uma foto só leva a imagem que saiu');
+L.held.delete(segura);
+await L.setArt('r', 'a', null);
+/* ao abrir: as que sobraram sem música saem (sync.js chama quando não há nada para receber), mas nunca se
+   alguma leitura do banco falhou, porque aí uma capa em uso pareceria sobra */
+{
+  const { all, range } = V.store;
+  const banco = { tracks: [{ id: 'um', title: 'Um', artists: ['A'], album: 'X', path: 'X/1.mp3', cover: 'cusada', src: 'blob' }], covers: ['cusada', 'cfoto', 'csobra'].map((id) => ({ id })) };
+  const arte = [{ k: 'arte:r:a', v: { cover: 'cfoto', by: 'manual', src: 'arquivo', at: 1000 } }];
+  let quebra = '';
+  V.store.all = (s) => (s === quebra ? Promise.reject(new Error('banco')) : Promise.resolve(structuredClone(banco[s] || [])));
+  V.store.range = (s) => (quebra === 'kv' ? Promise.reject(new Error('banco')) : Promise.resolve(s === 'kv' ? structuredClone(arte) : []));
+  const abre = async (q) => {
+    quebra = q;
+    for (const m of [L.tracks, L.covers, L.art.r, L.art.a]) m.clear();
+    await L.load();
+    await L.sweepCovers();
+    return [...L.covers.keys()];
+  };
+  eq(await abre(''), ['cusada', 'cfoto'], 'ao abrir, só a capa que sobrou sem música sai');
+  eq(await abre('tracks'), ['cusada', 'cfoto', 'csobra'], 'com a leitura das músicas falhando, nenhuma capa sai');
+  eq(await abre('kv'), ['cusada', 'cfoto', 'csobra'], 'com a leitura das escolhas falhando, nenhuma capa sai');
+  Object.assign(V.store, { all, range });
+  for (const m of [L.tracks, L.covers, L.art.r, L.art.a]) m.clear();
+}
+
 /* biblioteca enorme sem tags: um "Faixas avulsas" com mais de 120 mil músicas não pode estourar a pilha */
 L.tracks.clear();
 for (let i = 0; i < 130000; i++) L.tracks.set('h' + i, { id: 'h' + i, src: 'blob', title: 'x', artists: [], album: '', path: `Música/${i}.mp3`, added: i + 1, lastPlayed: 0, duration: 1 });

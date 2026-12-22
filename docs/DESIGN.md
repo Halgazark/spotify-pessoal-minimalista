@@ -67,7 +67,8 @@ O cabeçalho das telas de detalhe (`.hero`) usa a mesma cor como `--tint`: um de
 | Elemento | Tamanho | Peso | Outros |
 | --- | --- | --- | --- |
 | Título de álbum, artista ou playlist (`.hero h1`) | `clamp(32px, 5.2vw, 52px)` | 800 | Altura de linha 1,05; espaçamento −0,03em; até 3 linhas |
-| Título de tela (`.page-h h1`, `.home-h h1`) | `clamp(32px, 4vw, 48px)` | 800 | Espaçamento −0,025em |
+| Título de tela (`.page-h h1`) | `clamp(32px, 4vw, 48px)` | 800 | Espaçamento −0,025em |
+| Saudação do Início (`.home-h h1`) | `clamp(32px, 4vw, 44px)` | 800 | Espaçamento −0,025em. No celular, fica só na barra do alto |
 | Título de seção (`.sec-h h2`) | 22 px | 800 | |
 | Título na tela cheia | `clamp(22px, 3vw, 32px)` | 800 | |
 | Letra sincronizada | `clamp(20px, 2.2vw, 26px)` | 800 | Verso atual em `--ink`, os outros esmaecidos |
@@ -83,9 +84,9 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | --- | --- |
 | Margem lateral (`--gut`) | `clamp(16px, 3vw, 32px)`; 16 px no celular |
 | Largura máxima do conteúdo | 1600 px (`.view`); tela cheia com 1400 px |
-| Ritmo vertical entre blocos | 28 px (22 px no celular) |
+| Ritmo vertical entre blocos | 28 px (22 px no celular); no Início, 36 px (26 px no celular) |
 | Grade de cartões | `auto-fill` com mínimo de 172 px (140 px no celular), espaço de 26 × 20 px |
-| Prateleira | colunas de 150 a 190 px (136 px a 42vw no celular), rolagem lateral com encaixe |
+| Prateleira | no computador, um número inteiro de capas: 3, e 4, 5, 6, 7 ou 8 a partir de 680, 905, 1090, 1275 e 1460 px de largura da seção, com 20 px entre elas. No celular, capas de 136 px a 40vw, com 14 px entre elas, até a borda da tela |
 | Cantos | 6 px nas capas, 8 px nos itens de menu lateral, 10 px (`--r`) em painéis, 12 px em cartões, pílula (999 px) em botões, chips e busca |
 | Barra do player (`--bar-h`) | 88 px; 64 px no celular |
 | Linha de música | 56 px |
@@ -97,10 +98,10 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | A partir de 1200 px | Barra lateral completa (248 px) e conteúdo; a fila, quando aberta, vira uma terceira coluna de 340 px |
 | 1000 a 1199 px | Barra lateral completa; a fila abre por cima, à direita (abaixo da tela cheia e do Fluxo) |
 | 760 a 999 px | Barra lateral vira trilho de ícones (76 px); o atalho da letra some da barra do player |
+| 760 a 899 px | O + (pôr a música numa playlist) também some da barra do player; continua no menu ⋯ e na tecla A |
 | Até 1100 px | A coluna "Álbum" das listas some |
 | Até 1239 px | O botão "tela cheia" some da barra do player (a capa e o título também abrem a tela cheia) |
-| Abaixo de 760 px | Celular: abas embaixo (Início, Buscar, Biblioteca, Ajustes); mini player de 64 px com uma linha de progresso de 2 px no topo; cabeçalhos centralizados; atalhos em 2 colunas |
-| Até 340 px | Atalhos em 1 coluna |
+| Abaixo de 760 px | Celular: abas embaixo (Início, Buscar, Biblioteca, Ajustes); mini player de 64 px com uma linha de progresso de 2 px no topo; cabeçalhos centralizados; atalhos do Início em 2 colunas; a tela de montar uma playlist ocupa tudo, com duas abas |
 
 No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(safe-area-inset-bottom)`.
 
@@ -113,17 +114,22 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Tocar (`.play`) | Barra, cabeçalhos | Círculo `--ink` com ícone `--bg`; `.big` tem 64 px e `.accent` usa o destaque. Pulsa enquanto carrega |
 | Botão flutuante (`.fab`) | Sobre capas | 48 px, aparece ao passar o mouse; escondido em telas de toque |
 | Cartão (`.card`) | Grades e prateleiras | Capa quadrada, nome (1 linha), apoio (até 2 linhas). O cartão todo é clicável (`.c-link::after`) |
-| Atalho (`.tile`) | Topo do Início | 64 px de altura, capa à esquerda, nome em negrito, fundo `--panel` |
+| Atalho (`.start`) | Topo do Início | Botão de 44 px em pílula, sem borda, fundo `--panel`, ícone em `--mute`. Fica na linha da saudação, à direita. No celular, grade de 2 colunas, 48 px de altura e cantos de 10 px, com Curtidas e Retrospectiva junto (no computador, elas estão na barra lateral); se sobrar um sozinho, ele ocupa a linha |
+| Capa com ícone (`.src-art`) | Prateleira "Continue ouvindo" | Curtidas e Mix do dia, que não têm capa própria: as capas das músicas deles, escurecidas em 46%, com um ícone branco de 32% no meio. Um gênero ou uma década é um quadrado na cor do nome, com o ícone de nota |
 | Cabeçalho (`.hero`) | Telas de detalhe | Capa grande com sombra, tipo ("Álbum"), título enorme, metadados separados por "·" |
-| Lista de músicas (`.tl`) | Álbuns, playlists, busca | Colunas: número (vira ▶ ao passar o mouse, vira barrinhas de equalizador na música tocando), título e artista, álbum, curtir, duração, mais. Linha tocando com título no destaque |
-| Prateleira (`.shelf`) | Início, artista | Rolagem lateral com `scroll-snap`, setas ‹ › no cabeçalho, setas do teclado entre cartões |
+| Lista de músicas (`.tl`) | Álbuns, playlists, busca | Colunas: número (vira ▶ ao passar o mouse, vira barrinhas de equalizador na música tocando), título e artista, álbum, curtir, duração, mais. Linha tocando com título no destaque. Linha selecionada com 14% do destaque no fundo e um ✓ depois do nome |
+| Seleção (`.selbar`) | Listas de músicas, com uma ou mais selecionadas | Pílula flutuante em `--raise`, 16 px acima da barra do player: quantas são, "Adicionar à playlist" (principal; no celular, "Playlist"), "Remover" (só dentro de uma playlist, no computador; Delete faz o mesmo) e, só com o ícone, adicionar à fila, ⋯ e × |
+| Arrastar músicas (`.drag-tip`) | Só com o mouse | Uma pílula `--ink` ao lado do mouse diz o que vai ("3 músicas"). A playlist embaixo dele ganha um contorno de 2 px no destaque, e "Nova playlist", tracejada, cobre o título "Suas playlists", sem empurrar a lista |
+| Montar uma playlist (`.dlg.montar`) | "Nova playlist", "Adicionar músicas", "Editar playlist" | Diálogo de até 980 × 780 px em duas colunas: à esquerda, de onde tirar (busca, chips e a lista); à direita, a playlist (até 400 px, com 3% de `--ink` no fundo). O nome, com 26 px, se edita no lugar. Linhas de 60 px com capa de 44 px; tocar na capa ouve um trecho. O + é um círculo de 28 px (alvo de 44 px), que vira ✓ no destaque quando a música entra. No celular, tela cheia com duas abas ("Adicionar" e "Na playlist 12"), e o × no lugar do voltar |
+| Sugestões (`.mt-sug`) | Embaixo de cada playlist | As mesmas linhas, em colunas de pelo menos 340 px, com o + e "Mostrar outras" no cabeçalho |
+| Prateleira (`.shelf`) | Início, artista | Nenhuma capa cortada no computador: a coluna cresce para caber um número inteiro. Setas ‹ › no cabeçalho, que somem quando cabe tudo, e setas do teclado entre cartões. Cada uma tem um tipo de coisa só; "Continue ouvindo" mistura, e por isso o apoio diz o que cada cartão é ("Playlist · 23 músicas", "Álbum · Artista"). A que a pessoa rolou fica no lugar quando a tela se refaz |
 | Chips (`.chip`) | Ordenação | Pílula de 36 px (alvo de 44 px); escolhido = fundo `--ink` |
 | Chave (`.sw`) | Ajustes | 52 × 30 px (alvo de 44 px de altura), `role="switch"` |
 | Abas (`.seg`) | Tela cheia | Segmentos em pílula: Letra, A seguir, Detalhes |
 | Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu (com "Voltar"). "Ir para o artista" de uma música com vários artistas abre um submenu com cada um |
 | Diálogo (`.dlg`) | Confirmações, nomes | Até 460 px, título 22 px, botões alinhados à direita, destrutivo em coral |
-| Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada, até 3 ao mesmo tempo, sobe acima da barra do player. No celular, com um diálogo aberto, vai para o topo: embaixo, cobriria os botões do diálogo |
-| Progresso (`#task`) | Importação, envio entre aparelhos | Canto inferior direito, com título, "12 de 340" e barra fina no destaque. No envio entre aparelhos, "Recebendo do Computador Windows" ou "Enviando para o Celular Android", o tamanho que já passou e o botão "Parar". A importação tem a vez |
+| Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada ("Desfazer", "Abrir"), até 2 ao mesmo tempo, sobe acima da barra do player. Um aviso novo do mesmo assunto toma o lugar do anterior: tocar várias vezes seguidas no mesmo botão não pode cobrir a tela. No celular, com um diálogo aberto, vai para o topo: embaixo, cobriria os botões do diálogo |
+| Progresso (`#task`) | Importação, envio entre aparelhos | Canto inferior direito, com título, "12 de 340" e barra fina no destaque. No envio entre aparelhos, "Recebendo do Computador Windows" ou "Enviando para o Celular Android", o tamanho que já passou e o botão "Parar". A importação tem a vez. Em Ajustes, o envio não aparece aqui: o cartão do aparelho já mostra o mesmo |
 | Arrastar arquivos (`#drop`) | Janela inteira | Véu translúcido com desfoque e a mensagem para soltar |
 | Faixas (`.range`) | Progresso e volume | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia). Alvo de 44 px de altura |
 | Resumo (`.r-hero`) | Retrospectiva | Painel tingido com o destaque (segue a cor da capa), frase curta, o tempo ouvido em número enorme e quatro ondas finas saindo pela direita (`::after`), na cor do destaque. No celular, as ondas ficam menores, no canto de cima |
@@ -133,7 +139,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Destaque (`.r-fact`) | Retrospectiva | Ícone, frase em negrito ("12 dias seguidos") e uma linha de contexto. No máximo 4 |
 | Gráfico de colunas (`.viz`) | Retrospectiva | Veja "Gráficos" |
 | Escolha de interface (`.choice.lay`) | Ajustes → Interface | Dois cartões lado a lado, cada um com um desenho pequeno da interface (`.lay-pv`, 92 × 64 px): a Clássica com barra lateral e player, o Fluxo com o campo de cor e a onda. O escolhido (`aria-pressed`) tem borda e um fundo leve no destaque |
-| Aparelho (`.dev`) | Ajustes → Seus aparelhos | Cartão `--panel`, cantos de 12 px: o ícone (`computer` ou `phone`, em `--mute`), o nome em negrito, o estado e "N músicas vieram de lá" em `--mute`, a barra de progresso (`.meter`, 6 px, trilho `--bg`) durante o envio e, se houver, um aviso, com os botões que resolvem a falha logo embaixo (`.dev-fix`: "Permitir a câmera", principal e pequeno, com o ícone `camera`, e "Copiar detalhes", fantasma e pequeno; o fantasma que começa a linha recua 15 px, para o ícone ficar alinhado ao texto do aviso, e no celular os dois ficam um embaixo do outro). "Trazer músicas de lá" (`.dev-rule`) são chips com fundo `--bg`; o escolhido, fundo `--ink`. À direita, "Sincronizar agora" e "Desconectar" (fantasma, em coral). No celular (até 559 px), a regra e os botões descem para a largura toda, o rótulo da regra fica numa linha só dele e os dois botões vão para as pontas |
+| Aparelho (`.dev`) | Ajustes → Seus aparelhos | Cartão `--panel`, cantos de 12 px: o ícone (`computer` ou `phone`, em `--mute`), o nome em negrito, o estado e "N músicas vieram de lá" em `--mute`, a barra de progresso (`.meter`, 6 px, trilho `--bg`) durante o envio e, se houver, um aviso, com os botões que resolvem a falha logo embaixo (`.dev-fix`: "Permitir a câmera", principal e pequeno, com o ícone `camera`, e "Copiar detalhes", fantasma e pequeno; o fantasma que começa a linha recua 15 px, para o ícone ficar alinhado ao texto do aviso, e no celular os dois ficam um embaixo do outro). Num computador sem câmera, "Permitir o microfone", com o ícone `mic`. "Trazer músicas de lá" (`.dev-rule`) são chips com fundo `--bg`; o escolhido, fundo `--ink`. À direita, "Sincronizar agora", que vira "Parar" enquanto as músicas passam, e "Desconectar" (fantasma, em coral). No celular (até 559 px), a regra e os botões descem para a largura toda, o rótulo da regra fica numa linha só dele e os dois botões vão para as pontas |
 | QR code do pareamento (`.pair`) | Diálogo "Conectar um celular" | Diálogo largo: o QR à esquerda (`.pair-qr`) e, à direita, três passos numerados (`.pair-steps`, números em `--ink`), o estado em negrito (`.pair-st`, `aria-live`) e "Copiar link". O QR é preto sobre branco nos dois temas (as câmeras leem escuro sobre claro), com a margem de 4 módulos da norma e módulos de 5 px inteiros (`--qr` = módulos com a margem; o link dá 49, ou 245 px). Enquanto o código não fica pronto, um quadrado `--panel` pulsa no lugar (`.pair-ph`). No celular, o QR fica centralizado em cima e o texto embaixo |
 | Leitor de código (`.scan`) | Diálogo "Ler código" (celular) | O vídeo da câmera traseira num quadrado (até 320 px, cantos de 14 px, fundo `#111` enquanto a câmera abre), com uma moldura branca de 3 px no meio (`.scan-frame`, a 15% das bordas) e o resto escurecido em 28%. Embaixo, o estado em negrito (`.pair-st`, `aria-live`), a ajuda em `--mute` (`.scan-help`) e "Colar o link" (fantasma, pequeno, ícone `link`, alinhado ao texto como o "Copiar detalhes"), que abre um campo com "Conectar" (`.scan-paste`). Sem câmera, o quadrado some e o campo aparece direto |
 | Detalhes da conexão (`.dev-details`) | Diálogo, quando a área de transferência não aceita "Copiar detalhes" | O texto em 13 px, quebrando linha, num bloco `--panel` com cantos de 10 px, para selecionar e copiar à mão |
@@ -144,6 +150,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Camada | `z-index` | Notas |
 | --- | --- | --- |
 | Fila flutuante (até 1199 px) | 30 | Abaixo da tela cheia e do Fluxo, que a cobrem; continua aberta quando eles fecham |
+| Seleção (`.selbar`) | 35 | Acima da fila, abaixo do que ocupa a tela toda |
 | Tela cheia (`#np`) | 40 | Deixa o `#app` inerte |
 | Fluxo (`#fx`) | 44 | Deixa o `#app` inerte; nunca fica aberto junto com a tela cheia |
 | Progresso da importação (`#task`) | 50 | |
@@ -151,6 +158,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Diálogos (`.scrim`) | 70 | |
 | Avisos (`.toasts`) | 80 | |
 | Soltar arquivos (`#drop`) | 90 | |
+| O que se arrasta (`.drag-tip`) | 95 | Só com o mouse |
 | Outra Trilha aberta (`.copia`) | 100 | Tela cheia, por cima de tudo; deixa os outros filhos do `body` inertes (1.6.1) |
 
 A tela cheia, o Fluxo, o progresso, os avisos, os menus e os diálogos ficam fora do `#app` no `index.html`: assim funcionam por cima da Clássica inerte.
@@ -159,13 +167,13 @@ A tela cheia, o Fluxo, o progresso, os avisos, os menus e os diálogos ficam for
 
 - **Formato:** SVG inline desenhado à mão para a Trilha, sem biblioteca externa. `u.icon(nome)` devolve `<svg class="ic" viewBox="0 0 24 24">`.
 - **Traço:** 1,8 px com pontas e junções arredondadas, cor `currentColor`, tamanho padrão de 22 px.
-- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `layout`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `phone`, `list`, `link`, `stats`, `calendar`, `image`, `spark`.
+- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `layout`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `phone`, `list`, `link`, `scan`, `camera`, `stats`, `calendar`, `image`, `grip`, `lines`, `copy`, `spark`.
 - **Ícone novo:** acrescente o `<path>` no mapa `ICONS` de `js/util.js`, no mesmo estilo: grade de 24, só traço. As exceções preenchidas (com a constante `F`) são:
   - os de transporte: `play`, `pause`, `next`, `prev`;
   - `heartf` e `more`;
   - o alto-falante de `vol` e `mute`.
 - **No HTML estático:** use `<i data-ic="nome"></i>`. O `ui.js` troca pelo SVG no carregamento.
-- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo, Mix do dia e o botão que abre o Fluxo). **`layout`** desenha a Clássica (barra lateral e player) e volta do Fluxo para ela; **`image`** é "Trocar foto…" e "Trocar capa…". **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco. **`computer`** e **`phone`** são os aparelhos em "Seus aparelhos" (o do cartão segue o nome: "Celular Android", "Tablet Android", "iPhone" e "iPad" ganham `phone`).
+- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo, Mix do dia e o botão que abre o Fluxo). **`layout`** desenha a Clássica (barra lateral e player) e volta do Fluxo para ela; **`image`** é "Trocar foto…" e "Trocar capa…". **`grip`** é a alça de mudar a ordem, **`lines`** abre a letra inteira no Fluxo, e **`copy`** é "Duplicar". **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco. **`computer`** e **`phone`** são os aparelhos em "Seus aparelhos" (o do cartão segue o nome: "Celular Android", "Tablet Android", "iPhone" e "iPad" ganham `phone`).
 
 ## Gráficos
 
@@ -199,33 +207,39 @@ Só a Retrospectiva tem gráficos. As regras valem para qualquer gráfico novo:
 
 ## Fluxo
 
-A interface alternativa (versão 1.4): tela cheia, para deixar tocando. Na Clássica, a capa colore a moldura; no Fluxo, a capa vira o ambiente.
+A interface alternativa (versão 1.4, refeita na 1.7): tela cheia, para deixar tocando. Na Clássica, a capa colore a moldura; no Fluxo, a capa vira o ambiente. Ele tem duas partes: o **palco**, com a música, e o **rio**, com o que ouvir em seguida.
 
 - **Fundo:** um campo de cor com três manchas radiais (78, 66 e 48 vmax), nas cores `--c1`, `--c2` e `--c3`. Elas saem da cor da capa e de duas vizinhas no círculo das cores (`fieldColors`); capa cinza dá campo cinza, música sem cor de capa usa o tom do nome do álbum, e sem música fica o coral do logo. As manchas andam devagar (34, 41 e 47 s, ida e volta), e o campo cresce até 6% com o volume do trecho que toca (`--amp`). Ao trocar de música, as cores mudam em 1,2 s.
 - **Texto sobre a cor:** a tinta com transparência (`--fx-soft`, 68% de `--ink`), e não `--mute`, para o contraste valer sobre qualquer cor do campo. O destaque continua sendo a cor da capa.
 - **De cima para baixo:**
-  1. barra do topo: a marca com o selo "Fluxo", o "Tocando de" no meio e, à direita, o menu da música e o botão "Clássica";
+  1. barra do topo: a marca com o selo "Fluxo", o "Tocando de" no meio (leva ao álbum ou à playlist) e, à direita, a tela inteira, o menu da música e o botão "Clássica";
   2. palco: a capa (até 480 px, cantos de 20 px, sombra tingida com a cor da capa) e, ao lado, o título, o artista e a letra;
   3. a onda, que é a barra de progresso;
-  4. os tempos, com o botão "Letra" entre eles;
-  5. os controles (curtir, aleatório, anterior, tocar, próxima, repetir e som), com o tocar de 68 px no destaque;
+  4. os tempos, com os botões "Letra" e letra inteira entre eles (30 px de desenho, 44 px de alvo);
+  5. os controles, com o tocar de 68 px no destaque: curtir e pôr numa playlist à esquerda; aleatório, anterior, tocar, próxima e repetir no meio; o som à direita, com a faixa de volume a partir de 1000 px;
   6. o rio: as abas e os cartões.
+- **A capa se arrasta** para o lado, como uma carta: a próxima aparece por baixo, e, solta depois de 28% da largura, ela sai da tela. Para a direita, volta a anterior. Sem música daquele lado, a capa resiste e volta.
 - **Título:** peso 800, `letter-spacing` -0,035em, no máximo 3 linhas, em três tamanhos pelo comprimento (até 108, 76 ou 54 px; menor com a letra na tela). As palavras entram uma a uma: sobem 0,42em saindo de um desfoque, em 0,8 s, com 60 ms entre elas.
 - **Letra:** três linhas. A anterior e a próxima pequenas, em 45% da tinta; a cantada grande (até 48 px). Quando a linha muda, as três sobem uma logo depois da outra (50 ms). Em telas baixas (até 760 px de altura) e no celular, sai a linha que já passou.
-- **A onda:** barras de 3 px com 3 px de espaço e pontas redondas, altura pelo volume do trecho. O que já tocou fica no destaque; o resto, em 24% da tinta (12% sem música). Com o mouse em cima, uma linha fina e uma dica com o tempo. Quando a onda do arquivo fica pronta, a ondulação regular se transforma nela em 0,52 s. A ondulação regular é igual para toda música: não finge ser a onda dela.
-- **O rio:** abas em pílula de 34 px (a escolhida com fundo `--ink`) e uma fileira de cartões de 244 × 68 px, translúcidos sobre o campo, com capa de 50 px, título e apoio, e `scroll-snap`. Artistas com capa redonda; a música tocando com o título no destaque; a posta na fila com a marca "NA FILA". Na aba Buscar, um campo em pílula fica à esquerda dos cartões.
-- **Celular:** a capa em cima e o texto centralizado embaixo, sem o "Tocando de"; a onda com 54 px; cartões de 220 px; com a busca aberta, a letra sai.
-- **Avisos:** sobem para o topo, longe dos cartões. A partir de 1000 px de largura, ficam no meio da barra do topo, sem cobrir o título.
+- **Letra inteira:** o rio sai, e a letra ocupa o palco, ao lado de uma capa menor (até 420 px; no celular, sem capa). Linhas de até 38 px, peso 800, em 50% da tinta; 34% nas que já passaram; a cantada em `--ink`, sempre no alto. Cada linha é um botão que leva a música até ela. As pontas da letra somem num degradê.
+- **A onda:** barras de 3 px com 3 px de espaço e pontas redondas, altura pelo volume do trecho. O que já tocou fica no destaque; o resto, em 24% da tinta (12% sem música). Com o mouse em cima, uma linha fina e uma dica com o tempo e, se houver letra, o verso cantado ali. Quando a onda do arquivo fica pronta, a ondulação regular se transforma nela em 0,52 s. A ondulação regular é igual para toda música: não finge ser a onda dela.
+- **O rio, baixo:** abas em pílula de 34 px (a escolhida com fundo `--ink`) e uma fileira de cartões de 262 × 68 px, translúcidos sobre o campo, com capa de 50 px, título e apoio, e `scroll-snap`. Artistas com capa redonda; a música tocando com o título no destaque; a posta na fila com a marca "Na fila". Tocar no cartão toca; o botão do canto (44 px) faz a outra coisa: › abre, ⋯ é o menu, × tira da fila. No fim das abas, o ⌃ abre o rio. No toque, um traço de 40 × 4 px mostra que ele se puxa para cima.
+- **O rio, aberto:** o palco vira uma faixa em cima (capa de 72 px, título numa linha, controles à direita, onda de 44 px), e os cartões, uma lista em colunas de pelo menos 270 px. Um álbum, artista ou playlist aberto troca as abas por um cabeçalho: voltar, capa de 56 px, nome com 20 px, tocar de 48 px, aleatório, + e ⋯. Tocar na faixa recolhe o rio.
+- **Descanso:** sem ninguém mexer, a barra do topo, o rio e os botões somem em 0,9 s; a onda desce para o lugar deles, e a capa e o título crescem 5%, em 1,4 s. O cursor some. Ao mexer, tudo volta em 0,3 s. No toque, os três botões do meio ficam.
+- **Celular:** a capa em cima e o texto centralizado embaixo, sem o "Tocando de"; a onda com 54 px; sete botões numa linha, com o tocar de 62 px; cartões de 246 px. Com o rio aberto, a faixa tem capa de 52 px, tocar e próxima, e a lista tem linhas de 64 px sem borda. Numa tela pequena (até 620 px de altura), do rio baixo ficam só as abas.
+- **Deitado** (até 560 px de altura): a capa de cima a baixo à esquerda, e o resto ao lado. Do rio, só as abas; tocar numa delas abre a lista.
+- **Avisos:** sobem para o topo, longe dos cartões. A partir de 1000 px de largura, ficam no meio da barra do topo, sem cobrir o título. Com o rio aberto, vão para baixo: em cima, cobririam a música e as abas.
+- **Ao mudar uma medida:** rode `node tests/fluxo.mjs telas` e olhe as capturas (`CAPTURAS=pasta`). O palco não rola: o que não cabe fica cortado, e o teste aponta.
 
 ## Aparelhos conectados
 
-Versão 1.5 (com o leitor de código e os avisos de conexão da 1.6). O celular com as mesmas músicas do computador. Tudo acontece em Ajustes → Seus aparelhos, em diálogos e no canto do progresso: nenhuma tela nova na barra lateral.
+Versão 1.5 (com o leitor de código e os avisos de conexão da 1.6, e as novas tentativas da 1.7). O celular com as mesmas músicas do computador. Tudo acontece em Ajustes → Seus aparelhos, em diálogos e no canto do progresso: nenhuma tela nova na barra lateral.
 
 - **Sem aparelho:** uma frase ("Tenha no celular as mesmas músicas daqui, com as mesmas curtidas, playlists, contagens de plays e Retrospectiva") e o botão principal "Conectar um celular". No celular, a nota "Comece pelo computador" vem antes (abrir a Trilha nele, tocar em "Conectar um celular" e depois em "Ler código" aqui); os botões são "Ler código" (principal, ícone `scan`) e "Mostrar código daqui" (secundário). Com um aparelho conectado, o celular mostra os dois lado a lado, embaixo dos cartões.
 - **Conectar:** o diálogo do QR (componente "QR code do pareamento") diz o que fazer em três passos curtos (no celular, abrir a Trilha em Ajustes → Seus aparelhos e tocar em "Ler código"; apontar para o código, ou, sem a Trilha no celular ainda, usar a câmera do celular e tocar no link; deixar a Trilha aberta nos dois) e mostra o estado numa linha só: "Preparando o código…", "Esperando o celular…", "Celular encontrado. Terminando a conexão…", "Pronto: conectado com o Celular Android." Pronto, o diálogo fecha sozinho em 1,5 s, e os dois aparelhos mostram o aviso "Conectado com o …".
 - **Ler código** (celular): "Abrindo a câmera…" e, com a câmera aberta, "Aponte para o código que aparece no computador.". Um QR de outro lugar diz "Este código não é da Trilha…" (no máximo a cada 3 s) e o leitor continua. Com o código certo, o diálogo fecha e a conexão segue direto em "Conectando…", sem a pergunta "Conectar aparelhos?": apontar a câmera para o código já foi a escolha. Sem câmera, com a câmera bloqueada ou sem leitor de QR no navegador, uma frase diz o motivo e o campo de colar aparece.
 - **No celular, pelo link:** o link abre a Trilha e pergunta antes ("Conectar aparelhos?", com "Cancelar" e "Conectar"); depois, "Conectando…" com o que está fazendo. Na primeira vez, "Quais músicas trazer?": "Todas as músicas" e, se fizer diferença, "Só as curtidas e as das playlists", cada uma com quantas são e o tamanho, e "Agora não". A frase de baixo lembra que curtidas, playlists e estatísticas ficam iguais de qualquer jeito.
-- **Enquanto passa:** o canto do progresso (`#task`) com "Parar", e a barra no cartão do aparelho. Ao terminar, um aviso só ("18 músicas recebidas do Computador Linux"). Com "Parar" num aparelho, o outro diz onde foi ("O envio foi pausado no Celular Android. Ele continua quando a Trilha abrir de novo lá, ou com “Sincronizar agora” nele.") em vez de dar o envio como interrompido.
+- **Enquanto passa:** o canto do progresso (`#task`) com "Parar". Em Ajustes, o canto não aparece: a barra e o "Parar" ficam no cartão do aparelho (1.7), porque no celular o painel cobria os botões da seção. Ao terminar, um aviso só ("18 músicas recebidas do Computador Linux"). Com "Parar" num aparelho, o outro diz onde foi ("O envio foi pausado no Celular Android. Ele continua quando a Trilha abrir de novo lá, ou com “Sincronizar agora” nele.") em vez de dar o envio como interrompido.
 - **Estado do aparelho:** uma linha curta, do mais importante para o menos: o que está acontecendo agora ("Recebendo 3 de 21 músicas · 12 MB de 80 MB"), uma pausa ("Pausado aqui até você tocar em “Sincronizar agora”", ou "Pausado no Celular Android" até ele voltar), se o outro está aberto ("Aberto agora", "Visto há 5 min") e, depois de um "·", "sincronizado hoje às 14:05". Avisos que pedem ação ficam numa segunda linha (`.dev-warn`), em frase completa.
 - **Quando falta a permissão do Android** (1.6.2): o cartão mostra o estado de sempre ("Aberto agora"), o motivo e o que fazer, sem esperar uma tentativa falhar:
   - no celular: "Falta uma permissão: sem ela, o Android não deixa o Chrome falar com o Computador Windows pelo Wi-Fi. Toque em “Permitir no Android” e aceite os avisos. As músicas vêm em seguida.", com o botão principal "Permitir no Android" (ícone `phone`). Enquanto a pessoa responde, o botão fica desligado, com "Esperando a permissão…", e o texto vira "Aceite os avisos do Chrome e do Android. As músicas vêm em seguida.";
@@ -233,10 +247,10 @@ Versão 1.5 (com o leitor de código e os avisos de conexão da 1.6). O celular 
   - no computador: "Falta uma permissão no Celular Android…" e onde tocar nele. O botão fica só onde resolve;
   - fora de Ajustes, um aviso com ação: "Para trocar músicas com o Computador Windows, falta uma permissão do Android.", "Permitir", por 20 s e uma vez por abertura. Em Ajustes, o botão já está na tela, e o aviso não aparece.
 - **Quando as músicas não passam** (a conexão direta não abriu): o aviso do cartão diz o motivo provável em palavras simples e uma ação, nos dois aparelhos, sem termo técnico (nada de mDNS ou multicast na tela; o README explica para quem quiser):
-  - "O Wi-Fi não deixou os dois aparelhos se acharem." No celular, com o botão "Permitir a câmera" e a frase que diz para que serve a permissão ("…o navegador deixa a Trilha usar o endereço deste celular no Wi-Fi… A câmera só serve para ler códigos."). No computador: "No Celular Android, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir a câmera”…": o botão fica só onde a ação resolve, e o outro aparelho diz onde tocar;
-  - "…os dois parecem estar em redes diferentes (um no 4G, ou em outro Wi-Fi)…"; "…o Wi-Fi não deixa os aparelhos conversarem entre si…" (rede de convidados, isolamento de clientes, um roteador para cada, VPN);
+  - "O Wi-Fi não deixou os dois aparelhos se acharem." No celular, com o botão "Permitir a câmera" e a frase que diz para que serve a permissão ("…o navegador deixa a Trilha usar o endereço deste celular no Wi-Fi… A câmera só serve para ler códigos."). No computador: "No Celular Android, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir a câmera”…": o botão fica só onde a ação resolve, e o outro aparelho diz onde tocar. Desde a 1.7, o computador também ganha o botão ("Permitir a câmera", ou "Permitir o microfone", se ele não tem câmera) quando é o endereço dele que falta;
+  - "…os dois parecem estar em redes diferentes (um no 4G, ou em outro Wi-Fi)…"; "O Celular Android não respondeu pelo Wi-Fi. Confira se os dois estão no mesmo Wi-Fi, com o mesmo nome…" e, depois, o botão que ajuda ou as causas da rede (convidados, VPN, um roteador para cada, "isolamento de clientes");
   - "Os dois aparelhos chegaram a se conectar, mas a conexão caiu antes de começar. Deixe a Trilha aberta e na frente nos dois e toque em “Sincronizar agora”." (1.6.1; só quando a conexão chegou a abrir);
-  - "Copiar detalhes" ao lado, para pedir ajuda, e o aviso some sozinho quando a nova tentativa começa. Ao tocar em "Sincronizar agora" e falhar com motivo conhecido, o aviso do canto diz "Veja em Ajustes → Seus aparelhos o que fazer.".
+  - "Copiar detalhes" ao lado, para pedir ajuda, e o aviso continua na tela enquanto a Trilha tenta de novo sozinha (1.7): as tentativas vêm uma atrás da outra, e o que fazer não pode piscar. Sem mais o que a pessoa possa fazer, o texto termina em "A Trilha continua tentando sozinha.". Ao tocar em "Sincronizar agora" e falhar com motivo conhecido, o aviso do canto diz "Veja em Ajustes → Seus aparelhos o que fazer.".
 - **Erros:** dizem o que fazer com o código ou com a rede, sem termo técnico: "Este código não funciona. No computador, toque em “Conectar um celular” de novo e leia o código novo."; "O outro aparelho não respondeu. Confira se o código ainda aparece na tela dele e leia de novo.".
 - **Transparência:** a nota no fim da seção diz por onde as coisas passam: as músicas vão direto, e curtidas, playlists e escutas passam cifradas por "servidores públicos da rede Nostr, que não conseguem ler nada". É o único lugar em que o nome da rede aparece, para quem quiser saber.
 - **Dentro do Claude** (o artefato) e fora de `https`, a seção explica onde funciona, com o link do site.
@@ -287,14 +301,17 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - 0,15 s no surgimento de menus e diálogos (`pop`, `fade`);
   - 0,2 s nos toasts;
   - 0,28 s na entrada da tela cheia, que sobe 24 px;
-  - 0,45 s na entrada do Fluxo, que aparece com um leve zoom (de 101,5%).
+  - 0,45 s na entrada do Fluxo, que aparece com um leve zoom (de 101,5%);
+  - 0,44 s nas mudanças grandes dentro dele (abrir o rio, a letra inteira): cada peça vai do lugar antigo ao novo, só com `transform`;
+  - 0,15 s nas linhas que abrem espaço para a que se arrasta, ao mudar a ordem de uma playlist, e 1 s no fundo da linha que acabou de entrar.
 - **Animações contínuas** só com significado:
   - barrinhas de equalizador na música que está tocando (param quando pausa);
   - pulso no botão de tocar enquanto carrega;
   - o logo respirando (diminui e volta, 1,4 s) no lugar do conteúdo enquanto o app abre. Ele só aparece se a abertura passar de 0,4 s (`.booting`);
-  - no Fluxo: as manchas do campo de cor (34 a 47 s por ida), o campo que respira com o volume, as palavras do título e a troca de linha da letra. Pausado, o campo para de respirar.
+  - no Fluxo: as manchas do campo de cor (34 a 47 s por ida), o campo que respira com o volume, as palavras do título e a troca de linha da letra. Pausado, o campo para de respirar;
+  - o ícone sobre a capa pulsando enquanto o trecho de uma música carrega, ao montar uma playlist.
 - **Rolagens suaves** (prateleiras, letra) viram instantâneas com "reduzir movimento".
-- **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas. No Fluxo, as palavras do título já aparecem inteiras e o campo fica parado.
+- **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas. No Fluxo, as palavras do título já aparecem inteiras, o campo fica parado e o rio abre de uma vez.
 
 ## Acessibilidade
 
@@ -308,6 +325,7 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - cada linha da lista anuncia "título, artista, tocando agora".
 - **Tela cheia:** é um `role="dialog"` com `aria-modal`. O resto do app fica `inert` enquanto ela está aberta, e o foco volta ao botão que a abriu.
 - **Fluxo:** a Clássica fica `inert` por baixo. A onda é um `role="slider"` com `aria-valuetext`; as abas são um `tablist`; cada cartão diz o que toca. Ao esconder, o foco volta a quem abriu o Fluxo.
+- **Nada só com o mouse:** o que se arrasta também se faz de outro jeito. A ordem de uma playlist muda com Alt + ↑ ↓; músicas entram numa playlist pelo menu ou pela tecla A; a capa do Fluxo tem os botões de anterior e próxima ao lado; várias músicas se selecionam com Shift + ↑ ↓ e Ctrl + A.
 - **Contraste:** texto e destaque com pelo menos 4,5:1 (veja "Cores").
 - **Campos de texto** têm 16 px, para o iPhone não aproximar a tela.
 

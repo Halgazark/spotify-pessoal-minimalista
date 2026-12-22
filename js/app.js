@@ -63,8 +63,8 @@
   }
 
   const ACT = {
-    play: (el) => UI.playCtx(el.dataset.ctx, { index: +el.dataset.i || 0 }),
-    shuffle: (el) => UI.playCtx(el.dataset.ctx, { shuffle: true }),
+    // data-i: a música escolhida (na Retrospectiva). Sem ele, quem decide por onde começar é o player.
+    play: (el) => UI.playCtx(el.dataset.ctx, { index: el.dataset.i ? +el.dataset.i : null }),
     'shuffle-all': () => UI.playCtx('songs', { shuffle: true }),
     'play-track': (el) => {
       const ids = UI.searchIds && UI.searchIds.includes(el.dataset.id) ? UI.searchIds : [el.dataset.id];
@@ -76,7 +76,7 @@
     },
     'row-menu': (el) => {
       const h = listOf(el);
-      if (h) UI.trackMenu(el, h.id, h.list, h.k);
+      if (h) UI.rowMenu(el, h.id, h.list, h.k);
     },
     like: (el) => UI.like(el.dataset.id),
     'like-current': () => P.current && UI.like(P.current),
@@ -84,6 +84,7 @@
     toggle: () => P.toggle(),
     next: () => P.next(),
     prev: () => P.prev(),
+    // Só liga e desliga o modo: quem começa a tocar é o botão de tocar.
     'shuffle-toggle': () => P.setShuffle(!P.shuffle),
     'repeat-cycle': () => P.cycleRepeat(),
     mute: () => P.toggleMute(),
@@ -106,6 +107,17 @@
     'q-next': (el) => P.playUpcoming(+el.dataset.i),
     'q-remove': (el) => P.removeQueued(+el.dataset.i),
     'q-clear': () => P.clearQueue(),
+    'q-save': () => UI.saveQueue(),
+    'add-current': (el) => UI.addCurrent(el),
+    // Várias músicas selecionadas (a barra #selbar).
+    'sel-add': (el) => UI.menu(el, UI.playlistSub(UI.selIds(), UI.selClear)(), 'Adicionar à playlist'),
+    'sel-queue': () => (UI.queueMany(UI.selIds()), UI.selClear()),
+    'sel-remove': () => {
+      const pl = UI.route.v === 'playlist' && UI.route.id;
+      if (pl) UI.removeMany(pl, UI.selIds());
+    },
+    'sel-menu': (el) => UI.selMenu(el),
+    'sel-clear': () => UI.selClear(),
     'add-menu': (el) =>
       UI.menu(el, [
         { label: 'Adicionar pasta…', icon: 'folder', run: () => void UI.addFolder() },
@@ -116,10 +128,15 @@
     'add-folder': () => UI.addFolder(),
     'add-files': () => UI.addFiles(),
     'new-playlist': () => UI.newPlaylist(),
+    'pl-add': (el) => V.montar.open(el.dataset.id),
+    'pl-edit': (el) => V.montar.open(el.dataset.id, 'list'),
     sort: (el) => UI.setSort(el.dataset.key, el.dataset.val),
     shelf: (el) => {
       const sh = el.closest('section').querySelector('.shelf');
-      if (sh) sh.scrollBy({ left: +el.dataset.dir * sh.clientWidth * 0.85, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (!sh) return;
+      const css = getComputedStyle(sh);
+      const page = sh.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + parseFloat(css.columnGap); // as capas que cabem, inteiras
+      sh.scrollBy({ left: +el.dataset.dir * page, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     },
     'artist-all': () => {
       UI.route.all = !UI.route.all;
@@ -251,12 +268,14 @@
   q.addEventListener('input', () => UI.setQuery(q.value));
   q.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && UI.route.v !== 'busca') UI.setQuery(q.value);
-    if (e.key === 'Escape' && q.value) (e.stopPropagation(), UI.setQuery(''));
+    if (e.key === 'Escape' && q.value) (e.preventDefault(), e.stopPropagation(), UI.setQuery(''));
   });
   addEventListener('hashchange', () => {
+    // O aviso chega depois da troca. Com duas telas abertas quase juntas (dois Voltar seguidos), o primeiro
+    // já encontra o endereço da segunda: por isso vale comparar com o que a tela atual pede, e não lembrar
+    // qual foi a última troca feita pelo próprio app.
     const h = location.hash.slice(1);
-    if (h === UI.ownHash) return (UI.ownHash = null);
-    if (TOP.includes(h) && (!UI.route || UI.route.v !== h)) UI.go(h);
+    if (TOP.includes(h) && (!UI.route || h !== UI.hashName())) UI.go(h);
   });
 
   /* ---------- teclado ---------- */
@@ -266,9 +285,10 @@
     const k = e.key;
     if (k === 'Escape') {
       if (document.querySelector('.menu, .scrim')) return;
-      if (V.fluxo.on) return V.fluxo.show(false);
-      if (!$('#np').hidden) return UI.closeNp();
-      if (!$('#queue').hidden) return UI.toggleQueue(false);
+      const shut = V.fluxo.on ? () => V.fluxo.back() || V.fluxo.show(false) : !$('#np').hidden ? UI.closeNp : !$('#selbar').hidden ? UI.selClear : !$('#queue').hidden ? () => UI.toggleQueue(false) : null;
+      if (!shut) return;
+      e.preventDefault(); // no Android, o Esc de um teclado também vale como Voltar: aqui já foi tratado
+      shut();
       return;
     }
     if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'k') return e.preventDefault(), focusSearch();
@@ -312,16 +332,24 @@
       default:
         switch (k.toLowerCase()) {
           case 'm': P.toggleMute(); break;
-          case 's': P.setShuffle(!P.shuffle); UI.toast(P.shuffle ? 'Aleatório ligado' : 'Aleatório desligado'); break;
-          case 'r': P.cycleRepeat(); UI.toast({ off: 'Repetir desligado', all: 'Repetindo tudo', one: 'Repetindo esta música' }[P.repeat]); break;
+          case 's': P.setShuffle(!P.shuffle); UI.toast(P.shuffle ? 'Aleatório ligado' : 'Aleatório desligado', { key: 'aleatorio' }); break;
+          case 'r': P.cycleRepeat(); UI.toast({ off: 'Repetir desligado', all: 'Repetindo tudo', one: 'Repetindo esta música' }[P.repeat], { key: 'repetir' }); break;
           case 'l': if (P.current) UI.like(P.current); break;
+          case 'a': {
+            // O menu abre junto do + da música que toca: o da tela que está na frente.
+            const b = [V.fluxo.on ? '#fx-add' : $('#np').hidden ? '#bar-add' : '#np-add', '#bar-title', '#bar'].map((s) => $(s)).find((x) => x && x.offsetParent);
+            e.preventDefault();
+            UI.addCurrent(b || { x: innerWidth / 2, y: innerHeight / 2 });
+            break;
+          }
+          case 'n': e.preventDefault(); UI.newPlaylist(); break;
           case 'q':
             // Com o Fluxo ou a tela cheia na frente, a fila aparece dentro deles (o painel da Clássica fica por baixo).
             if (V.fluxo.on) V.fluxo.chip('next', true);
             else if (!$('#np').hidden) (UI.npTab = 'queue'), UI.paintNp(), $('#tab-queue').focus();
             else UI.toggleQueue();
             break;
-          case 'f': if (!V.fluxo.on) $('#np').hidden ? UI.openNp() : UI.closeNp(); break;
+          case 'f': V.fluxo.on ? V.fluxo.screen() : $('#np').hidden ? UI.openNp() : UI.closeNp(); break;
           case 'v': V.fluxo.setLayout(V.fluxo.on ? 'classica' : 'fluxo'); break;
           case '/': e.preventDefault(); focusSearch(); break;
           case '?': showKeys(); break;

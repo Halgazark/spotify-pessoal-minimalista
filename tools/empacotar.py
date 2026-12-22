@@ -2,8 +2,8 @@
 """
 Gera o pacote para compartilhar a Trilha com pessoas ou com outras IAs.
 
-    python3 tools/empacotar.py          (versão 1.6.2, a atual)
-    python3 tools/empacotar.py 1.7      (outra versão)
+    python3 tools/empacotar.py          (versão 1.7, a atual)
+    python3 tools/empacotar.py 1.8      (outra versão)
 
 Cria em dist/:
   trilha-<versão>.zip          o projeto inteiro (código, documentação, testes e ferramentas) numa pasta trilha/
@@ -67,7 +67,7 @@ def cerca(texto):
 
 
 def main():
-    versao = sys.argv[1] if len(sys.argv) > 1 else '1.6.2'
+    versao = sys.argv[1] if len(sys.argv) > 1 else '1.7'
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.\-]*', versao):
         sys.exit('Versão inválida. Use algo como 1.0, 1.1 ou 2.0-beta.')
     lista = ordenar(arquivos())

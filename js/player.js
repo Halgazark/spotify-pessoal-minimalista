@@ -174,7 +174,9 @@
     return load(P.ctx.ids[P.ctx.order[pos]], autoplay);
   }
 
-  function playContext(ids, index = 0, src = null, opts = {}) {
+  // index: a música escolhida na lista. Sem uma (null: o botão de tocar de um álbum, por exemplo), começa
+  // pela primeira ou, com o aleatório ligado, por qualquer uma.
+  function playContext(ids, index = null, src = null, opts = {}) {
     unlock();
     // O índice aponta para a lista recebida: desconta as músicas que já saíram da biblioteca antes
     // dele (uma lista na tela ainda sem redesenhar), senão toca a música errada.
@@ -185,6 +187,7 @@
     if (index >= ids.length) index = ids.length - 1; // a clicada era a última e saiu
     const before = { ctx: P.ctx, shuffle: P.shuffle };
     if (opts.shuffle !== undefined) P.shuffle = opts.shuffle;
+    if (index == null) index = P.shuffle ? -1 : 0;
     let start = index >= 0 && index < ids.length ? index : Math.floor(Math.random() * ids.length);
     let order = [...ids.keys()];
     let pos = start;
@@ -250,9 +253,10 @@
     if (pos >= 0) go(pos, false);
   }
 
-  function prev() {
+  // force: vai para a anterior mesmo com a música andando (arrastar a capa no Fluxo).
+  function prev(force) {
     unlock();
-    if (audio.currentTime > 3 || !P.ctx) return seek(0);
+    if ((audio.currentTime > 3 && force !== true) || !P.ctx) return seek(0);
     if (P.fromQueue) {
       P.fromQueue = false;
       V.emit('queue');
@@ -263,11 +267,22 @@
     return go(pos, true);
   }
 
+  // A música que viria com "próxima" (1) ou com "anterior" (-1), sem mudar nada: a capa que aparece por
+  // baixo ao arrastar a do Fluxo. null: não há, ou só se sabe na hora (o aleatório que vai recomeçar).
+  function peek(dir) {
+    const c = P.ctx;
+    if (dir > 0 && P.queue.length) return P.queue[0];
+    if (!c) return null;
+    let pos = dir > 0 ? findFrom(c.pos + 1, 1) : P.fromQueue ? c.pos : findFrom(c.pos - 1, -1);
+    if (dir > 0 && pos < 0 && P.repeat === 'all' && !P.shuffle) pos = findFrom(0, 1);
+    return pos < 0 ? null : c.ids[c.order[pos]];
+  }
+
   function play() {
     unlock();
     if (!P.current) {
       const all = L.sorted([...L.tracks.keys()], 'artist');
-      if (all.length) playContext(all, 0, { type: 'songs', id: 'songs', name: 'Músicas' });
+      if (all.length) playContext(all, null, { type: 'songs', id: 'songs', name: 'Músicas' });
       return;
     }
     if (loadedId !== P.current) return load(P.current, true, P.pendingTime);
@@ -587,7 +602,7 @@
   const retry = () => P.current && load(P.current, true, time());
 
   Object.assign(P, {
-    unlock, load, playContext, next, prev, play, pause, toggle, seek, addToQueue, playNext, removeQueued, clearQueue,
+    unlock, load, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, removeQueued, clearQueue,
     playQueued, playUpcoming, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, restore, isPlaying, time, duration, retry, flush,
     isLoaded: () => loadedId === P.current,
   });

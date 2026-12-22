@@ -1,0 +1,612 @@
+// O Fluxo num Chromium de verdade: no computador (mouse e teclado) e num Android emulado (toques de verdade
+// e o botão Voltar), ao mesmo tempo; depois, muitas formas de tela, a letra sem os tempos e a biblioteca vazia.
+//
+// Uso: node tests/fluxo.mjs [uso|telas]
+//   uso    só o computador e o celular; telas, só as formas de tela (dá para rodar as duas partes ao mesmo
+//          tempo). Sem nada, roda tudo.
+// CAPTURAS=pasta guarda fotos; precisa do Playwright, como o e2e.mjs.
+//
+// Confere o palco (js/fluxo.js): arrastar a capa, letra inteira, descanso, tela inteira. E o rio (js/rio.js):
+// abas, subir e recolher, abrir álbum, artista ou playlist ali mesmo, a fila, o teclado e o Voltar, uma camada
+// por vez. Abrir e sair do Fluxo, a onda e a busca ficam no e2e.mjs; as contas da onda, no fluxo.test.mjs.
+
+import { start, ok, PC, PHONE } from './navegador.mjs';
+
+const part = process.argv[2] || '';
+if (part && !['uso', 'telas'].includes(part)) {
+  console.error('Uso: node tests/fluxo.mjs [uso|telas]');
+  process.exit(2);
+}
+const t = await start();
+const state = (g) => g.js(() => V.fluxo.state());
+const title = (g) => g.js(() => document.querySelector('#fx-title').dataset.text);
+const turns = (g, name, msg) => g.until((n) => document.querySelector('#fx-title').dataset.text === n, name, msg, 3000);
+// Um movimento do rio ou da letra leva até 420 ms.
+const calm = (g) => g.p.waitForTimeout(520);
+
+async function computador() {
+  const g = await t.open('computador', PC);
+  const { p, js, until, step } = g;
+  const cell = (text) => p.locator('.fx-cell', { hasText: text });
+  const focus = () => js(() => { const a = document.activeElement; return a.id || a.className + ':' + (a.dataset.i ?? a.dataset.rio ?? a.dataset.act ?? ''); });
+  const open = async (key) => (await js((k) => V.fluxo.openInto(k), key), await calm(g));
+  const pl = await js(() => V.lib.createPlaylist('Pra dirigir', [...V.lib.tracks.keys()].slice(0, 9)).id);
+
+  await step('› abre o álbum no rio; a música toca dentro dele; Esc fecha uma coisa por vez', async () => {
+    await p.keyboard.press('v');
+    await until(() => V.fluxo.on, null, 'o Fluxo abrir');
+    await p.click('#fx-chip-albums');
+    await cell('Janela Aberta').locator('.fx-side').click();
+    await calm(g);
+    let s = await state(g);
+    ok(s.open && s.into.startsWith('album:') && s.cards === 3, '› devia abrir o álbum: ' + JSON.stringify(s));
+    await p.locator('.fx-card', { hasText: 'Café na Varanda' }).click();
+    await g.playing('Café na Varanda');
+    ok(await js(() => V.player.ctx.src.type === 'album' && V.player.ctx.pos === 1), 'devia tocar no contexto do álbum');
+    ok(await js(() => document.querySelector('.fx-card.on b').textContent === 'Café na Varanda'), 'a que toca devia ficar marcada');
+    await cell('Bicicleta').locator('.fx-side').click();
+    await p.waitForSelector('#layer .menu');
+    const items = await p.locator('#layer .menu button').allInnerTexts();
+    ok(!items.some((x) => /Selecionar/.test(x)), 'o menu não devia oferecer Selecionar: ' + items.join('|'));
+    await p.keyboard.press('Escape');
+    ok((await state(g)).into && !(await p.locator('#layer .menu').count()), 'Esc no menu devia fechar só o menu');
+    await p.keyboard.press('Escape');
+    await calm(g);
+    s = await state(g);
+    ok(!s.into && !s.open && s.on && s.tab === 'albums', 'Esc devia fechar o álbum e o rio que ele subiu: ' + JSON.stringify(s));
+  });
+
+  await step('o rio sobe pelo botão; aberto, clicar no álbum abre, Voltar devolve a lista e ▶ toca', async () => {
+    await p.click('#fx-rise');
+    await calm(g);
+    ok((await state(g)).open && (await p.getAttribute('#fx-rise', 'aria-expanded')) === 'true', 'o botão devia subir o rio');
+    await p.locator('.fx-card', { hasText: 'Maré Mansa' }).click();
+    await until(() => (V.fluxo.state().into || '').startsWith('album:'), null, 'o álbum abrir');
+    await g.shot('fluxo rio aberto');
+    await p.click('[data-rio="back"]');
+    const s = await state(g);
+    ok(s.open && !s.into && s.cards === 6, 'Voltar devia devolver a lista: ' + JSON.stringify(s));
+    await cell('Órbita Baixa').locator('.fx-side').click();
+    await until(() => V.player.ctx && V.player.ctx.src.name === 'Órbita Baixa', null, '▶ tocar o álbum');
+  });
+
+  await step('teclado no rio: setas, Tab para o botão do cartão, Enter abre e Esc volta de onde veio', async () => {
+    await p.focus('#fx-chip-albums');
+    await p.keyboard.press('ArrowDown');
+    await p.keyboard.press('ArrowDown');
+    ok(/fx-card.*:[45]$/.test(await focus()), '↓ devia ir para a linha de baixo: ' + (await focus()));
+    await p.keyboard.press('Tab');
+    ok(/fx-side/.test(await focus()), 'Tab devia ir para o botão do cartão: ' + (await focus()));
+    await p.keyboard.press('Shift+Tab');
+    await p.keyboard.press('ArrowUp');
+    await p.keyboard.press('ArrowUp');
+    ok((await focus()) === 'fx-chip-albums', '↑ na primeira linha devia voltar à aba: ' + (await focus()));
+    await p.keyboard.press('ArrowDown');
+    await p.keyboard.press('Enter');
+    await until(() => V.fluxo.state().into && document.activeElement.matches('.fx-card[data-i="0"]'), null, 'Enter abrir o álbum com o foco na primeira música');
+    await p.keyboard.press('Escape');
+    ok(/fx-card.*:1$/.test(await focus()) && !(await state(g)).into, 'Esc devia voltar ao cartão de onde veio: ' + (await focus()));
+    await p.keyboard.press('Escape');
+    await calm(g);
+    const s = await state(g);
+    ok(s.on && !s.open, 'Esc de novo devia recolher o rio: ' + JSON.stringify(s));
+    // com o foco no ⋯, as setas andam pelos cartões, e não na música
+    await open('playlist:' + pl);
+    const at = await js(() => (document.querySelectorAll('.fx-cell')[2].querySelector('.fx-side').focus(), V.player.time()));
+    await p.keyboard.press('ArrowRight');
+    ok((await focus()).endsWith(':3') && (await js(() => V.player.time())) - at < 3, 'seta no ⋯ devia ir ao próximo cartão: ' + (await focus()));
+    await js(() => { V.fluxo.back(); V.fluxo.back(); });
+    await calm(g);
+  });
+
+  await step('o artista e “Tocando de” abrem no rio, sem sair do Fluxo; clicar no alto recolhe', async () => {
+    await p.locator('#fx-sub a[data-go="artista"]').first().click();
+    await calm(g);
+    let s = await state(g);
+    ok(s.on && s.into && s.into.startsWith('artist:'), 'o artista devia abrir no rio: ' + JSON.stringify(s));
+    await p.keyboard.press('Escape');
+    await calm(g);
+    await p.click('.fx-src');
+    await calm(g);
+    ok(((await state(g)).into || '').startsWith('album:'), '“Tocando de” devia abrir o álbum');
+    await p.locator('#fx-stage').click({ position: { x: 300, y: 20 } });
+    await calm(g);
+    s = await state(g);
+    ok(s.on && !s.open, 'clicar no alto devia recolher o rio: ' + JSON.stringify(s));
+  });
+
+  await step('a fila no rio: tirar uma, limpar e salvar como playlist', async () => {
+    await js(() => V.player.addToQueue([...V.lib.tracks.keys()].slice(0, 2)));
+    await p.click('#fx-chip-next');
+    await until(() => document.querySelectorAll('.fx-tag').length === 2, null, 'as duas aparecerem com a marca');
+    await p.locator('.fx-cell .fx-side[data-side="drop"]').first().click();
+    await until(() => V.player.queue.length === 1 && document.querySelectorAll('.fx-tag').length === 1, null, '✕ tirar da fila');
+    await p.click('#fx-rise');
+    await calm(g);
+    await p.locator('#fx-tools [data-act="q-clear"]').click();
+    await until(() => !V.player.queue.length && !document.querySelector('#fx-tools [data-act="q-clear"]'), null, '“Limpar” esvaziar a fila');
+    await p.locator('#fx-tools [data-act="q-save"]').click();
+    await p.waitForSelector('#dlg-input');
+    await p.keyboard.press('Escape');
+    await until(() => !document.querySelector('.dlg'), null, 'Esc fechar só o diálogo');
+    ok((await state(g)).open, 'o rio devia continuar aberto');
+    await p.click('#fx-rise');
+    await calm(g);
+  });
+
+  await step('+ da música, volume nos dois controles e uma playlist feita sem sair do Fluxo', async () => {
+    await p.click('#fx-add');
+    await p.waitForSelector('#layer .menu');
+    ok((await p.locator('#layer .menu button', { hasText: 'Pra dirigir' }).count()) === 1, '+ devia listar as playlists');
+    await p.keyboard.press('Escape');
+    await js(() => { const v = document.querySelector('#fx-vol'); v.value = 40; v.dispatchEvent(new Event('input', { bubbles: true })); });
+    ok(await js(() => Math.abs(V.player.volume - 0.4) < 0.01 && document.querySelector('#vol').value === '40'), 'o volume devia valer nos dois controles');
+    await p.click('#fx-chip-playlists');
+    await p.locator('.fx-card', { hasText: 'Nova playlist' }).click();
+    await p.waitForSelector('.dlg.montar');
+    await p.fill('#mt-name', 'Feita no Fluxo');
+    await p.locator('#mt-a [data-mt="add"]').first().click();
+    await p.click('[data-mt="done"]');
+    await until(() => (V.fluxo.state().into || '').startsWith('playlist:'), null, 'a playlist nova abrir no rio');
+    const s = await state(g);
+    ok(s.on && s.open && s.cards === 1, 'depois de criar: ' + JSON.stringify(s));
+    await js(() => { V.fluxo.back(); V.fluxo.back(); });
+    await calm(g);
+  });
+
+  await step('no rio, o aleatório só liga o modo (com o foco nele); ▶ começa por qualquer uma', async () => {
+    await open('playlist:' + pl);
+    const was = await js(() => ({ id: V.player.current, on: V.player.isPlaying() }));
+    await p.locator('.fx-in-acts [data-act="shuffle-toggle"]').focus();
+    await p.keyboard.press('Enter');
+    await p.waitForTimeout(350);
+    const r = await js(() => ({ id: V.player.current, on: V.player.isPlaying(), sh: V.player.shuffle, all: [...document.querySelectorAll('[data-act="shuffle-toggle"]')].every((b) => b.getAttribute('aria-pressed') === 'true') }));
+    ok(r.sh && r.all && r.id === was.id && r.on === was.on, 'ligar o modo mexeu no que tocava: ' + JSON.stringify([was, r]));
+    ok((await focus()).endsWith(':shuffle-toggle'), 'o foco devia continuar no botão: ' + (await focus()));
+    // a playlist muda (outro aparelho, por exemplo) e o cabeçalho é redesenhado: o foco fica
+    await js((id) => V.emit('playlists', { id }), pl);
+    await p.waitForTimeout(200);
+    ok((await focus()).endsWith(':shuffle-toggle'), 'ao redesenhar, o foco saiu do botão: ' + (await focus()));
+    const first = new Set();
+    for (let i = 0; i < 10; i++) {
+      await p.click('.fx-in-acts [data-rio="play"]');
+      first.add(await js(() => V.player.current));
+    }
+    ok(first.size > 1, 'com o aleatório ligado, ▶ sempre começou pela mesma');
+    await js(() => { V.player.setShuffle(false); V.fluxo.back(); V.fluxo.back(); });
+    await calm(g);
+  });
+
+  await step('“Curtidas” aberta no rio acompanha o que muda; subir e descer rápido não tira nada do lugar', async () => {
+    await js(() => { for (const id of [...V.lib.tracks.keys()].slice(0, 3)) V.lib.toggleLike(id, true); });
+    await open('liked');
+    ok((await state(g)).cards === 3, 'deviam ser 3 curtidas: ' + JSON.stringify(await state(g)));
+    await js(() => V.ui.like([...V.lib.tracks.keys()][0]));
+    await until(() => V.fluxo.state().cards === 2, null, 'a descurtida sair da lista aberta');
+    await js(() => { V.fluxo.back(); V.fluxo.back(); });
+    await calm(g);
+    const place = () => js(() => ['#fx-deck', '.fx-type', '#fx-wave', '.fx-ctl', '#fx-river'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); }).join(' '));
+    const was = await place();
+    await js(async () => { for (let i = 0; i < 6; i++) { V.fluxo.rio.rise(i % 2 === 0); await new Promise((r) => setTimeout(r, 90)); } });
+    await p.waitForTimeout(650);
+    ok((await place()) === was, 'algo ficou fora do lugar: ' + was + ' → ' + (await place()));
+  });
+
+  await step('a lista rola até a que começa a tocar, e só ela: o Fluxo não escorrega de lado', async () => {
+    const where = () => js(() => { const c = document.querySelector('#fx-cards'); const on = document.activeElement.getBoundingClientRect(); const b = c.getBoundingClientRect(); return { fx: document.querySelector('#fx').scrollLeft, across: c.scrollLeft, down: c.scrollTop, seen: on.left >= b.left - 1 && on.right <= b.right + 1 && on.top >= b.top - 1 && on.bottom <= b.bottom + 1 }; });
+    // vai ao último cartão e espera a lista, que rola devagar, chegar lá e parar
+    const last = async () => {
+      await p.locator('.fx-card').first().focus();
+      await p.keyboard.press('End');
+      let was = '';
+      for (let i = 0; i < 30; i++) {
+        await p.waitForTimeout(150);
+        const s = await where();
+        if (s.seen && JSON.stringify(s) === was) return;
+        was = JSON.stringify(s);
+      }
+    };
+    // embaixo, os cartões ficam em fila e a lista rola para o lado
+    await js(() => V.fluxo.chip('mix'));
+    await calm(g);
+    await last();
+    let s = await where();
+    ok(s.fx === 0 && s.across > 0 && s.seen, 'com o rio embaixo: ' + JSON.stringify(s));
+    // aberto, ela rola para baixo (15 músicas numa janela pequena, para não caber inteira)
+    await p.setViewportSize({ width: 800, height: 600 });
+    await open('playlist:' + (await js(() => V.lib.createPlaylist('Tudo', [...V.lib.tracks.keys()]).id)));
+    for (let i = 0; i < 3; i++) {
+      await p.click('[data-rio="play"]');
+      await p.waitForTimeout(120);
+      await last();
+    }
+    s = await where();
+    ok(s.fx === 0 && s.down > 0 && s.seen, 'com o rio aberto: ' + JSON.stringify(s));
+    await js(() => { V.fluxo.back(); V.fluxo.back(); });
+    await p.setViewportSize(PC.viewport);
+    await calm(g);
+  });
+
+  const box = async () => { const c = await p.locator('#fx-deck').boundingBox(); return { x: c.x + c.width / 2, y: c.y + c.height / 2, w: c.width, c }; };
+  await step('arrastar a capa troca de música (longe ou num peteleco); na primeira, ela resiste e volta', async () => {
+    await g.album('Janela Aberta');
+    await g.playing('Manhã de Domingo');
+    const { x, y, w, c } = await box();
+    // solta parado, sem velocidade
+    const drag = async (dx) => {
+      await p.mouse.move(x, y);
+      await p.mouse.down();
+      for (let i = 1; i <= 8; i++) (await p.mouse.move(x + (dx * i) / 8, y + 3), await p.waitForTimeout(16));
+      await p.waitForTimeout(120);
+      await p.mouse.up();
+      await p.waitForTimeout(80);
+    };
+    await drag(-60);
+    ok((await title(g)) === 'Manhã de Domingo', 'arrastar pouco não devia trocar');
+    await drag(-w * 0.6);
+    await turns(g, 'Café na Varanda', 'para a esquerda, a próxima');
+    await p.waitForTimeout(700);
+    ok(await js(() => !document.querySelector('.fx-under, .fx-fly') && !document.querySelector('#fx-art').style.transform), 'sobraram capas da troca');
+    await g.playing('Café na Varanda');
+    await js(() => V.player.seek(6));
+    await drag(w * 0.6);
+    await turns(g, 'Manhã de Domingo', 'para a direita, a anterior, mesmo depois de 3 s');
+    await p.waitForTimeout(450);
+    await drag(w * 0.8);
+    ok(await js(() => V.player.ctx.pos === 0 && !document.querySelector('#fx-art').style.transform), 'na primeira, a capa devia voltar');
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    for (const d of [-14, -34, -58, -80]) await p.mouse.move(x + d, y);
+    await p.mouse.up();
+    await p.waitForTimeout(150);
+    await turns(g, 'Café na Varanda', 'um peteleco devia trocar');
+    await p.waitForTimeout(500);
+    // um clique que começa na borda da capa e solta fora não deixa o arraste preso
+    await p.mouse.move(c.x + c.width - 3, y);
+    await p.mouse.down();
+    await p.mouse.move(c.x + c.width + 3, y);
+    await p.mouse.up();
+    await drag(-w * 0.6);
+    await turns(g, 'Bicicleta', 'depois do clique solto fora, arrastar parou de funcionar');
+    await p.waitForTimeout(400);
+  });
+
+  await step('letra inteira: abre pelas linhas, um verso leva até ele, rolar pausa o acompanhamento', async () => {
+    await g.album('Janela Aberta');
+    await g.playing('Manhã de Domingo');
+    await until(() => V.fluxo.state().lyrics, null, 'a letra aparecer');
+    await p.click('#fx-lyr');
+    await calm(g);
+    let s = await state(g);
+    ok(s.whole && !s.lyrics && (await js(() => document.querySelector('#fx-river').offsetHeight === 0)), 'clicar nas linhas devia abrir a letra, sem o rio: ' + JSON.stringify(s));
+    await p.locator('.fx-line').nth(5).click();
+    await until(() => document.querySelector('.fx-line.on')?.dataset.i === '5', null, 'o verso clicado ser o cantado', 3000);
+    await p.waitForTimeout(650);
+    const pos = await js(() => { const a = document.querySelector('#fx-all').getBoundingClientRect(); return (document.querySelector('.fx-line.on').getBoundingClientRect().top - a.top) / a.height; });
+    ok(pos > 0.2 && pos < 0.5, 'a linha cantada devia ficar no terço de cima: ' + pos.toFixed(2));
+    await g.shot('fluxo letra inteira');
+    const all = await p.locator('#fx-all').boundingBox();
+    await p.mouse.move(all.x + all.width / 2, all.y + all.height / 2);
+    await p.mouse.wheel(0, 300);
+    await p.waitForTimeout(400);
+    const top = () => js(() => document.querySelector('#fx-all').scrollTop);
+    const was = await top();
+    await js(() => V.player.seek(V.player.time() + 6));
+    await p.waitForTimeout(600);
+    ok(Math.abs((await top()) - was) < 3, 'depois de rolar, a letra devia esperar antes de voltar a acompanhar');
+    await p.keyboard.press('Escape');
+    await calm(g);
+    s = await state(g);
+    ok(s.on && !s.whole && s.lyrics, 'Esc devia fechar só a letra inteira: ' + JSON.stringify(s));
+  });
+
+  await step('descanso: 5 s parado fica só a música; mexer traz os controles; pausado, eles ficam', async () => {
+    const { x, y } = await box();
+    const idle = (msg) => until(() => V.fluxo.state().idle, null, msg, 6500);
+    await p.mouse.move(x, y);
+    await idle('os controles saírem');
+    await p.waitForTimeout(900);
+    await g.shot('fluxo descanso');
+    await p.mouse.move(x + 40, y + 40);
+    ok(!(await state(g)).idle, 'mexer o mouse devia trazer os controles');
+    await idle('os controles saírem de novo');
+    // uma música que demora a abrir não traz os controles; uma pausa traz
+    await js(() => { const get = V.lib.getFile; window.fast = () => (V.lib.getFile = get); V.lib.getFile = async (...a) => (await new Promise((r) => setTimeout(r, 1500)), get(...a)); });
+    await g.album('Café Lunar');
+    await p.waitForTimeout(1000);
+    ok((await state(g)).idle, 'uma música que demora a abrir não devia trazer os controles');
+    await js(() => fast());
+    await g.playing();
+    await js(() => V.player.pause());
+    await until(() => !V.fluxo.state().idle, null, 'a pausa trazer os controles', 2500);
+    await p.waitForTimeout(5600);
+    ok(!(await state(g)).idle, 'pausado, os controles deviam ficar');
+    await js(() => V.player.play());
+    await g.playing();
+    await idle('tocando de novo, os controles saírem');
+    await p.keyboard.press('Shift');
+    ok(!(await state(g)).idle, 'uma tecla devia trazer os controles');
+  });
+
+  await step('F ocupa a tela inteira; sair do Fluxo sai dela', async () => {
+    await p.keyboard.press('f');
+    await until(() => !!document.fullscreenElement && document.querySelector('#fx-screen').getAttribute('aria-pressed') === 'true', null, 'F pôr em tela inteira');
+    await p.keyboard.press('v');
+    await until(() => !document.fullscreenElement && !V.fluxo.on, null, 'sair do Fluxo sair da tela inteira');
+  });
+
+  await step('a biblioteca esvazia com uma playlist aberta: o rio desce e convida a adicionar músicas', async () => {
+    await js(() => (V.player.pause(), V.fluxo.show(true)));
+    await open('playlist:' + pl);
+    await js(() => V.lib.clearAll());
+    await until(() => { const s = V.fluxo.state(); return !s.open && !s.into && document.querySelector('.fx-start'); }, null, 'o rio descer com os botões de adicionar');
+  });
+  await g.close();
+}
+
+async function celular() {
+  const g = await t.open('celular', PHONE);
+  const { p, js, until, step } = g;
+  const { width, height } = p.viewportSize();
+  const cover = async () => { const c = await p.locator('#fx-deck').boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; };
+
+  await step('arrastar a capa com o dedo vai à próxima e à anterior', async () => {
+    await js(() => V.lib.createPlaylist('Pra dirigir', [...V.lib.tracks.keys()].slice(0, 9)));
+    await g.album('Janela Aberta');
+    await g.playing('Manhã de Domingo');
+    await p.locator('#bar-title').tap();
+    await p.locator('#np [data-act="fluxo"]').tap();
+    await until(() => V.fluxo.on && V.fluxo.state().lyrics, null, 'o Fluxo abrir com a letra');
+    await p.waitForTimeout(400);
+    const [x, y] = await cover();
+    await g.swipe(x + 60, y, x - 110, y + 8, { hold: 120 });
+    await p.waitForTimeout(400);
+    await turns(g, 'Café na Varanda', 'para a esquerda, a próxima');
+    await g.swipe(x - 60, y, x + 110, y, { hold: 120 });
+    await p.waitForTimeout(400);
+    await turns(g, 'Manhã de Domingo', 'para a direita, a anterior');
+  });
+
+  await step('puxar o rio abre; Voltar fecha uma camada por vez; no começo da lista, puxar recolhe', async () => {
+    const r = await p.locator('#fx-river').boundingBox();
+    await g.swipe(200, r.y + 40, 205, r.y - 60);
+    await calm(g);
+    ok((await state(g)).open, 'puxar para cima devia abrir o rio');
+    await js(() => V.fluxo.chip('playlists'));
+    await p.locator('.fx-card', { hasText: 'Pra dirigir' }).tap();
+    await until(() => (V.fluxo.state().into || '').startsWith('playlist:'), null, 'tocar na playlist abrir as músicas');
+    await g.shot('fluxo celular playlist');
+    await g.back();
+    let s = await state(g);
+    ok(s.on && s.open && !s.into, 'Voltar devia fechar só a playlist: ' + JSON.stringify(s));
+    await g.back();
+    s = await state(g);
+    ok(s.on && !s.open, 'Voltar de novo devia recolher o rio: ' + JSON.stringify(s));
+    await p.locator('#fx-rise').tap();
+    await calm(g);
+    const k = await p.locator('#fx-cards').boundingBox();
+    await g.swipe(200, k.y + 40, 200, k.y + 180);
+    await calm(g);
+    ok(!(await state(g)).open, 'com a lista no começo, puxar para baixo devia recolher');
+    // com um teclado no Android, a tecla e o Voltar chegam juntos: só uma coisa fecha
+    await p.locator('#fx-rise').tap();
+    await calm(g);
+    await js(() => V.fluxo.openInto('playlist:' + [...V.lib.playlists.keys()][0]));
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(400);
+    s = await state(g);
+    ok(s.open && !s.into, 'Esc devia fechar só a playlist: ' + JSON.stringify(s));
+    await p.keyboard.press('Escape');
+    await calm(g);
+    s = await state(g);
+    ok(s.on && !s.open, 'Esc de novo devia só recolher o rio: ' + JSON.stringify(s));
+  });
+
+  await step('letra inteira: a tela não apaga enquanto toca; Voltar fecha só a letra', async () => {
+    await p.locator('#fx-lyr-all').tap();
+    await calm(g);
+    ok((await state(g)).whole, 'o botão devia abrir a letra inteira');
+    const can = await js(() => ('wakeLock' in navigator ? navigator.wakeLock.request('screen').then((l) => (l.release(), true), () => false) : false));
+    ok(!can || (await state(g)).awake, 'com a letra inteira e tocando, a tela não devia apagar');
+    await g.back();
+    const s = await state(g);
+    ok(s.on && !s.whole && !s.awake, 'Voltar devia fechar a letra e soltar a tela: ' + JSON.stringify(s));
+  });
+
+  await step('tocar na capa deixa só a música; no descanso, os três botões funcionam e nada escondido responde', async () => {
+    await js(() => V.fluxo.chip('next')); // com cartões de músicas
+    const [x, y] = await cover();
+    await p.touchscreen.tap(x, y);
+    await p.waitForTimeout(300);
+    ok((await state(g)).idle, 'tocar na capa devia deixar só a música');
+    await p.waitForTimeout(900);
+    await g.shot('fluxo celular descanso');
+    await p.touchscreen.tap(x, y);
+    await p.waitForTimeout(300);
+    ok(!(await state(g)).idle, 'tocar de novo devia trazer os controles');
+    await until(() => V.fluxo.state().idle, null, 'os controles saírem depois de 10 s', 12500);
+    const was = await title(g);
+    await p.locator('#fx-next').tap();
+    await until((x) => document.querySelector('#fx-title').dataset.text !== x, was, '“Próxima” funcionar no descanso', 2000);
+    await p.waitForTimeout(200);
+    ok((await state(g)).idle, 'usar os botões que ficam à vista não devia trazer o resto');
+    const now = await title(g);
+    const at = await js(() => { const r = document.querySelector('#fx-cards').getBoundingClientRect(); return [r.left + 80, r.top + 30]; });
+    await p.touchscreen.tap(...at);
+    await p.waitForTimeout(400);
+    ok(!(await state(g)).idle && (await title(g)) === now, 'o toque que acorda tocou um cartão escondido: ' + (await title(g)));
+    // o clique atrasado desse toque também não vale; o próximo toque, sim
+    const late = await js(async () => {
+      const card = document.querySelector('.fx-card');
+      const was = V.player.current;
+      const ev = (el, n) => el.dispatchEvent(new PointerEvent(n, { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0, detail: n === 'click' ? 1 : 0 }));
+      document.querySelector('#fx').classList.add('idle');
+      ev(document.querySelector('#fx-stage'), 'pointerdown');
+      ev(document.querySelector('#fx-stage'), 'pointerup');
+      await new Promise((r) => setTimeout(r, 120));
+      const woke = !document.querySelector('#fx').classList.contains('idle');
+      ev(card, 'click');
+      const same = V.player.current === was;
+      for (const n of ['pointerdown', 'pointerup', 'click']) ev(card, n);
+      return { woke, same, then: V.player.current !== was };
+    });
+    ok(late.woke && late.same && late.then, 'clique atrasado: ' + JSON.stringify(late));
+  });
+
+  await step('uma playlist nova pelo rio, com o dedo; deitado, uma aba abre a lista; Voltar sai de tudo', async () => {
+    await js(() => (V.player.pause(), V.fluxo.chip('playlists')));
+    await p.locator('.fx-card', { hasText: 'Nova playlist' }).tap();
+    await p.waitForSelector('.dlg.montar');
+    await until(() => document.querySelectorAll('#mt-a .mt-r').length > 3, null, 'as sugestões aparecerem');
+    for (const i of [0, 1]) await p.locator('#mt-a .mt-r').nth(i).tap();
+    await p.locator('[data-mt="done"]').tap();
+    await until(() => (V.fluxo.state().into || '').startsWith('playlist:') && V.fluxo.state().cards === 2, null, 'a playlist nova abrir no rio');
+    await g.back(); // de onde veio: o rio embaixo, na aba Playlists
+    await calm(g);
+    let s = await state(g);
+    ok(s.on && !s.open && !s.into && s.tab === 'playlists', 'o Voltar devia devolver ao ponto de onde a pessoa saiu: ' + JSON.stringify(s));
+    await p.setViewportSize({ width: height, height: width });
+    await p.waitForTimeout(400);
+    await p.locator('#fx-chip-albums').tap();
+    await calm(g);
+    s = await state(g);
+    ok(s.open && s.tab === 'albums', 'deitado, tocar numa aba devia abrir a lista: ' + JSON.stringify(s));
+    await g.shot('fluxo celular deitado');
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(400);
+    await g.back();
+    await g.back();
+    s = await state(g);
+    ok(!s.on && (await js(() => !document.querySelector('#app').inert)), 'com tudo fechado, Voltar devia sair do Fluxo: ' + JSON.stringify(s));
+  });
+  await g.close();
+}
+
+// Os blocos visíveis do Fluxo não se sobrepõem nem saem da tela; a capa é quadrada e não some.
+const measure = () => {
+  const fx = document.querySelector('#fx');
+  const bad = [];
+  const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5;
+  const out = (r) => r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1;
+  const seen = (els) => els.map(([n, e]) => [n, e && e.getBoundingClientRect(), e]).filter(([, r, e]) => r && r.width && r.height && getComputedStyle(e).visibility !== 'hidden');
+  const check = (list) =>
+    list.forEach(([n, r], i) => {
+      if (out(r)) bad.push(`${n} fora da tela`);
+      for (const [m, q] of list.slice(i + 1)) if (cross(r, q)) bad.push(`${n} × ${m}`);
+    });
+  const parts = seen(['.fx-top', '#fx-deck', '.fx-type', '#fx-wave', '.fx-times', '.fx-ctl', '.fx-head', '#fx-find', '#fx-cards'].map((s) => [s, fx.querySelector(s)]));
+  check(parts);
+  check(seen([...fx.querySelectorAll('.fx-top button, .fx-ctl button, .fx-pills button, #fx-rise, .fx-into button, .fx-start button')].map((b) => ['botão ' + (b.id || b.dataset.rio || b.dataset.act || b.textContent), b])));
+  const deck = parts.find(([n]) => n === '#fx-deck');
+  if (deck && Math.abs(deck[1].width - deck[1].height) > 2) bad.push('a capa não está quadrada');
+  if (deck && !fx.classList.contains('open') && deck[1].height < 90) bad.push(`capa pequena demais (${Math.round(deck[1].height)}px)`);
+  if (document.documentElement.scrollWidth > innerWidth) bad.push('rolagem lateral');
+  return bad;
+};
+
+// Com "reduzir movimento" ligado: nada se anima e cada estado já nasce no lugar.
+async function telas(label, touch, sizes) {
+  const g = await t.open(label, { viewport: { width: sizes[0][0], height: sizes[0][1] }, reducedMotion: 'reduce', ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+  const { p, js, until, step } = g;
+  const tap = (sel) => (touch ? p.locator(sel).tap() : p.locator(sel).click());
+
+  await step('com “reduzir movimento”, nada se anima ao abrir, subir o rio, ver a letra ou trocar de música', async () => {
+    await js(() => V.lib.createPlaylist('Uma playlist com um nome bem comprido para caber', [...V.lib.tracks.keys()].slice(0, 9)));
+    await g.album('Janela Aberta');
+    await g.playing('Manhã de Domingo');
+    const moving = () => js(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().duration > 50 && a.effect.target?.closest?.('#fx')).map((a) => a.effect.target.id || a.effect.target.className).join());
+    const calm = async (what) => { const m = await moving(); ok(!m, `anima ao ${what}: ${m}`); };
+    await js(() => V.fluxo.show(true));
+    await calm('abrir');
+    await js(() => V.fluxo.rio.rise(true));
+    await calm('subir o rio');
+    await js(() => V.fluxo.rio.rise(false));
+    await until(() => V.fluxo.state().lyrics, null, 'a letra aparecer');
+    await js(() => V.fluxo.setWhole(true));
+    await calm('abrir a letra');
+    await js(() => (V.fluxo.setWhole(false), V.player.next()));
+    await until(() => document.querySelector('#fx-title').dataset.text === 'Café na Varanda', null, 'a próxima entrar');
+    await calm('trocar de música');
+    ok(await js(() => !document.querySelector('.fx-fly, .fx-under')), 'sobrou uma capa voando');
+  });
+
+  await step(`${sizes.length} formas de tela, em 7 estados cada: nada sobreposto, cortado ou fora`, async () => {
+    await g.album('Janela Aberta');
+    await until(() => V.fluxo.state().lyrics, null, 'a letra aparecer', 15000);
+    await js(() => (V.player.pause(), V.player.seek(13)));
+    const bad = [];
+    for (const [width, height] of sizes) {
+      await p.setViewportSize({ width, height });
+      await p.emulateMedia({ colorScheme: width % 20 ? 'light' : 'dark' });
+      for (const [name, fn] of [
+        ['letra', () => {}],
+        ['sem letra', () => document.querySelector('#fx-lyr-btn').click()],
+        ['letra inteira', () => V.fluxo.setWhole(true)],
+        ['rio aberto', () => (V.fluxo.setWhole(false), V.fluxo.rio.rise(true))],
+        ['dentro da playlist', () => V.fluxo.openInto('playlist:' + [...V.lib.playlists.keys()][0])],
+        ['busca', () => { V.fluxo.back(); V.fluxo.chip('search'); const q = document.querySelector('#fx-q'); q.value = 'ana'; q.dispatchEvent(new Event('input', { bubbles: true })); }],
+        ['busca, rio recolhido', () => V.fluxo.rio.rise(false)],
+      ]) {
+        await js(fn);
+        await p.waitForTimeout(name.startsWith('busca') ? 260 : 90);
+        const m = await js(measure);
+        if (m.length) bad.push(`${width}×${height} ${name}: ${m.join(', ')}`);
+        if (process.env.CAPTURAS) await g.shot(`tela ${width}x${height} ${name}`);
+      }
+      // de volta ao começo
+      await js(() => { const q = document.querySelector('#fx-q'); q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); V.fluxo.chip('next'); V.fluxo.rio.rise(false); document.querySelector('#fx-lyr-btn').click(); });
+      await until(() => V.fluxo.state().lyrics && !V.fluxo.state().open, null, 'voltar ao começo');
+    }
+    ok(!bad.length, bad.join(' | '));
+  });
+
+  await step('letra sem os tempos: “Letra” abre o texto, que rola; Esc fecha só ele', async () => {
+    await p.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
+    await js(async () => {
+      const x = [...V.lib.tracks.values()].find((x) => x.title === 'Bicicleta');
+      await V.store.put('lyrics', { id: x.id, text: 'Primeira linha\nSegunda linha, um pouco mais comprida\n\nRefrão\n\n' + 'Mais uma linha\n'.repeat(40) });
+      x.lyr = 1;
+    });
+    await g.album('Janela Aberta', 2);
+    await until(() => !document.querySelector('#fx-lyr-btn').hidden && document.querySelector('#fx-title').dataset.text === 'Bicicleta', null, 'o botão “Letra” aparecer');
+    ok(await js(() => document.querySelector('#fx-lyr').hidden && document.querySelector('#fx-lyr-all').hidden), 'sem os tempos, não devia haver linha do momento');
+    await tap('#fx-lyr-btn');
+    await until(() => V.fluxo.state().whole && document.querySelector('.fx-plain')?.textContent.includes('Refrão'), null, 'o texto da letra abrir');
+    ok(await js(() => { const a = document.querySelector('#fx-all'); return a.scrollHeight > a.clientHeight + 50; }), 'a letra comprida devia rolar');
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(200);
+    const s = await state(g);
+    ok(s.on && !s.whole, 'Esc devia fechar só a letra: ' + JSON.stringify(s));
+  });
+
+  await step('biblioteca vazia: cada aba explica o que falta, e os botões de adicionar cabem em toda tela', async () => {
+    await js(() => (V.player.pause(), V.lib.clearAll()));
+    await until(() => document.querySelector('.fx-start'), null, 'os botões de adicionar aparecerem');
+    const bad = [];
+    for (const [width, height] of sizes) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(90);
+      const m = await js(measure);
+      if (m.length || !(await p.locator('.fx-start button').first().isVisible())) bad.push(`${width}×${height}: ${m.join(', ') || 'sem os botões'}`);
+    }
+    for (const tab of ['next', 'mix', 'recent', 'albums', 'artists', 'playlists', 'liked', 'search']) {
+      await js((x) => V.fluxo.chip(x), tab);
+      if (await js(() => document.querySelector('#fx-cards').textContent.trim().length < 6)) bad.push('aba ' + tab + ' vazia sem explicação');
+    }
+    ok(!bad.length, bad.join(' | '));
+  });
+  await g.close();
+}
+
+if (part !== 'telas') {
+  console.log('\nFluxo: a capa, o rio, a letra inteira e o descanso');
+  await Promise.all([computador(), celular()]);
+}
+if (part !== 'uso') {
+  console.log('\nFluxo em muitas formas de tela');
+  await Promise.all([
+    telas('mouse', false, [[1366, 640], [1366, 560], [1366, 565], [800, 600], [1024, 768], [1920, 1080], [2560, 1080]]),
+    telas('toque', true, [[390, 844], [340, 600], [360, 640], [412, 915], [600, 960], [820, 1180], [1180, 820], [640, 360], [740, 360], [915, 412]]),
+  ]);
+}
+await t.done();

@@ -226,6 +226,9 @@
         ms.playbackState = 'none';
       }
     } catch {}
+    try {
+      if (V.fluxo && V.fluxo.sleep) V.fluxo.sleep(); // solta a tela, que ficava acesa com a letra aberta
+    } catch {}
     C.mute = true;
     show('', 'perdeu');
     queue();

@@ -26,6 +26,52 @@
   // Ícones do HTML estático: <i data-ic="nome"> vira SVG.
   for (const el of $$('i[data-ic]')) el.outerHTML = icon(el.dataset.ic);
 
+  // Arrastar músicas e cartões é do mouse: no toque, um elemento "draggable" disputa o toque longo com o menu.
+  const FINE = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  /* Botão (ou gesto) Voltar do Android: fecha o que está por cima (menu, diálogo, seleção, Fluxo, tela
+     cheia) e, sem nada por cima, volta uma tela, como em qualquer app. Sem isto, voltar fechava a Trilha
+     inteira, porque a navegação daqui não passa pelo histórico do navegador. É o CloseWatcher do Chrome
+     (126 em diante): um de cada vez, com a pilha guardada aqui. Só no Android: no computador ele responde
+     ao Esc, que o app já trata. */
+  const ANDROID = /Android/i.test(navigator.userAgent) && typeof window.CloseWatcher === 'function';
+  const backs = []; // o que fechar, do mais antigo para o mais novo
+  let watcher = null;
+  function armBack() {
+    if (!ANDROID) return;
+    const need = backs.length > 0 || UI.hi > 0;
+    if (need === !!watcher) return;
+    if (!need) {
+      const w = watcher;
+      watcher = null;
+      return w.destroy();
+    }
+    try {
+      watcher = new window.CloseWatcher();
+    } catch {
+      return;
+    }
+    watcher.onclose = () => {
+      if (!watcher) return; // desligado aqui mesmo, sem ninguém voltar
+      watcher = null;
+      const top = backs.pop();
+      if (top) top.fn();
+      else step(-1);
+      armBack();
+    };
+  }
+  // Quem abre alguma coisa por cima da tela chama onBack(fechar) e guarda a função devolvida, que tira
+  // da pilha: precisa ser chamada ao fechar por qualquer outro caminho.
+  function onBack(fn) {
+    const me = { fn };
+    backs.push(me);
+    armBack();
+    return () => {
+      const i = backs.indexOf(me);
+      if (i >= 0) backs.splice(i, 1);
+      armBack();
+    };
+  }
+
   /* ---------- pedaços de HTML ---------- */
   // Capa ou foto. Uma imagem da internet (id 'w…', veja artwork.js) leva a reserva o.fb, o id da capa
   // dos arquivos: sem internet, ou se a imagem não carregar, a tela troca por ela (e, sem reserva,
@@ -67,26 +113,60 @@
   }
   const eq = (playing) => `<span class="eq${playing ? '' : ' paused'}" aria-hidden="true"><i></i><i></i><i></i></span>`;
   function card(o) {
-    return `<div class="card${o.round ? ' round' : ''}${o.on ? ' on' : ''}" data-menu="${esc(o.menu || '')}">
+    return `<div class="card${o.round ? ' round' : ''}${o.on ? ' on' : ''}" data-menu="${esc(o.menu || '')}"${FINE && o.menu ? ' draggable="true"' : ''}>
       <div class="art">${o.art}${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}${o.ctx ? `<button class="fab" data-act="play" data-ctx="${esc(o.ctx)}" aria-label="Tocar ${esc(o.title)}">${icon('play')}</button>` : ''}</div>
       <button class="c-link c-t" data-go="${o.go}"${o.id != null ? ` data-id="${esc(o.id)}"` : ''}>${esc(o.title)}</button>
       <p class="c-s">${o.sub || ''}</p>
     </div>`;
   }
-  const albumCard = (a) =>
-    card({ go: 'album', id: a.id, title: a.title, sub: esc([a.artist, a.year || ''].filter(Boolean).join(' · ')), art: cover(a.cover, { hue: u.hueOf(a.title), fb: a.cover0 }), ctx: 'album:' + a.id, menu: 'album:' + a.id, on: P.current && L.albumOf.get(P.current) === a.id });
+  // sub: outro texto embaixo do nome (num .map, o segundo argumento é o índice, e não vale).
+  const under = (sub, usual) => esc(typeof sub === 'string' ? sub : usual);
+  const albumCard = (a, sub) =>
+    card({ go: 'album', id: a.id, title: a.title, sub: under(sub, [a.artist, a.year || ''].filter(Boolean).join(' · ')), art: cover(a.cover, { hue: u.hueOf(a.title), fb: a.cover0 }), ctx: 'album:' + a.id, menu: 'album:' + a.id, on: P.current && L.albumOf.get(P.current) === a.id });
   const artistCard = (r) =>
     card({ go: 'artista', id: r.id, title: r.name, sub: 'Artista', art: cover(r.cover, { cls: 'round', hue: u.hueOf(r.name), fb: r.cover0 }), ctx: 'artist:' + r.id, menu: 'artist:' + r.id, round: true });
-  const playlistCard = (p) =>
-    card({ go: 'playlist', id: p.id, title: p.name, sub: esc(u.plural(L.playlistTracks(p).length, 'música', 'músicas')), art: mosaic(L.playlistCovers(p), u.hueOf(p.name)), ctx: 'playlist:' + p.id, menu: 'playlist:' + p.id });
-  function tile(o) {
-    return `<div class="tile" data-menu="${esc(o.menu || '')}"><div class="art">${o.art}</div><button class="nm c-link stretch" data-go="${o.go}"${o.id != null ? ` data-id="${esc(o.id)}"` : ''}>${esc(o.title)}</button>${o.ctx ? `<button class="fab" data-act="play" data-ctx="${esc(o.ctx)}" aria-label="Tocar ${esc(o.title)}">${icon('play')}</button>` : ''}</div>`;
+  const playlistCard = (p, sub) =>
+    card({ go: 'playlist', id: p.id, title: p.name, sub: under(sub, songsIn(L.playlistTracks(p))), art: mosaic(L.playlistCovers(p), u.hueOf(p.name)), ctx: 'playlist:' + p.id, menu: 'playlist:' + p.id });
+  const songsIn = (ids) => u.plural(ids.length, 'música', 'músicas');
+  // Cartão do que a pessoa ouviu (L.recentSources). Aqui os tipos se misturam, então o texto embaixo do nome
+  // começa dizendo o que é. Curtidas e Mix do dia mostram as capas das músicas deles, com o ícone por cima.
+  function sourceCard(s) {
+    const kind = SRC_NAMES[s.type];
+    if (s.type === 'liked' || s.type === 'mix') {
+      const ids = s.type === 'liked' ? likedIds() : L.dailyMix();
+      if (!ids.length) return '';
+      const art = `<div class="src-art">${mosaic(L.playlistCovers({ ids }))}${icon(s.type === 'liked' ? 'heartf' : 'wave')}</div>`;
+      return card({ go: s.type === 'liked' ? 'curtidas' : 'mix', title: kind, sub: songsIn(ids), art, ctx: s.type });
+    }
+    const it = { album: L.albums, artist: L.artists, playlist: L.playlists, genre: L.genres, decade: L.decades }[s.type]?.get(s.type === 'decade' ? +s.id : s.id);
+    if (!it) return '';
+    if (s.type === 'album') return albumCard(it, it.loose ? it.artist : `${kind} · ${it.artist}`);
+    if (s.type === 'artist') return artistCard(it);
+    if (s.type === 'playlist') return playlistCard(it, `${kind} · ${songsIn(L.playlistTracks(it))}`);
+    return card({ go: s.type === 'genre' ? 'genero' : 'decada', id: it.id, title: it.name, sub: `${kind} · ${songsIn(it.tracks)}`, art: `<div class="mix-art" style="--h:${u.hueOf(it.name)}">${icon('note')}</div>`, ctx: `${s.type}:${it.id}` });
   }
-  // Seção com prateleira horizontal (setas no desktop, rolagem com o dedo no celular).
-  function shelf(title, items, more) {
+  // Seção com prateleira horizontal: no computador, um número inteiro de capas por vez (app.css) e setas, que
+  // somem quando cabe tudo; no celular, rolagem com o dedo, com as capas saindo pela borda da tela.
+  function shelf(title, items, more, cls = '') {
+    items = items.filter(Boolean);
     if (!items.length) return '';
-    return `<section><div class="sec-h"><h2>${esc(title)}</h2>${more ? `<button class="more" data-go="${more}">Mostrar tudo</button>` : ''}<span class="scroll-btns row"><button class="ib sm" data-act="shelf" data-dir="-1" aria-label="Rolar para a esquerda">${icon('left')}</button><button class="ib sm" data-act="shelf" data-dir="1" aria-label="Rolar para a direita">${icon('right')}</button></span></div><div class="shelf" tabindex="-1">${items.join('')}</div></section>`;
+    return `<section class="shelf-s ${cls}"><div class="sec-h"><h2>${esc(title)}</h2>${more ? `<button class="more" data-go="${more}">Mostrar tudo</button>` : ''}<span class="scroll-btns row"><button class="ib sm" data-act="shelf" data-dir="-1" aria-label="Rolar para a esquerda" aria-disabled="true">${icon('left')}</button><button class="ib sm" data-act="shelf" data-dir="1" aria-label="Rolar para a direita">${icon('right')}</button></span></div><div class="shelf" tabindex="-1">${items.join('')}</div></section>`;
   }
+  const shelves = () => [...view.querySelectorAll('.shelf')];
+  const shelfName = (sh) => sh.previousElementSibling.querySelector('h2').textContent;
+  // A seta apaga no fim da prateleira, mas continua recebendo o foco: quem rola pelo teclado não se perde.
+  function shelfEnds(sh) {
+    const end = sh.scrollWidth - sh.clientWidth - 2;
+    for (const b of sh.previousElementSibling.querySelectorAll('[data-dir]')) {
+      const off = String(b.dataset.dir < 0 ? sh.scrollLeft <= 2 : sh.scrollLeft >= end);
+      if (b.getAttribute('aria-disabled') !== off) b.setAttribute('aria-disabled', off);
+    }
+  }
+  view.addEventListener('scroll', (e) => e.target.classList.contains('shelf') && shelfEnds(e.target), { capture: true, passive: true });
+  new ResizeObserver(() => shelves().forEach(shelfEnds)).observe(view);
+  // Onde cada prateleira da tela está, pelo título. Ela volta para lá quando a tela é refeita (a cada poucos
+  // segundos, com músicas chegando de outro aparelho) e quando a pessoa abre um álbum e volta.
+  const shelfPos = () => new Map(shelves().filter((sh) => sh.scrollLeft > 0).map((sh) => [shelfName(sh), sh.scrollLeft]));
 
   /* ---------- contextos tocáveis ---------- */
   const SRC_NAMES = { album: 'Álbum', artist: 'Artista', playlist: 'Playlist', liked: 'Curtidas', mix: 'Mix do dia', genre: 'Gênero', decade: 'Década', songs: 'Músicas', search: 'Busca', retro: 'Retrospectiva' };
@@ -140,8 +220,183 @@
   function playCtx(ctx, opts = {}) {
     const r = resolve(ctx);
     if (!r || !r.ids.length) return toast('Nada para tocar aqui.');
-    P.playContext(r.ids, opts.shuffle ? -1 : opts.index || 0, r.src, { shuffle: opts.shuffle ? true : opts.keepShuffle ? undefined : P.shuffle });
+    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle });
   }
+
+  /* ---------- seleção de várias músicas ---------- */
+  // Vale para as listas de músicas da tela atual. No computador: Ctrl (⌘) ou Shift + clique, Shift + setas,
+  // Ctrl + A e Ctrl + espaço. No toque: "Selecionar" no menu ⋯ de uma música e, daí em diante (mode), tocar
+  // numa linha marca e desmarca. Com duas ou mais (ou em mode), a barra #selbar traz o que fazer com elas.
+  const sel = { ids: new Set(), anchor: null, mode: false, route: null, off: null };
+  const listWith = (id) => [...UI.lists].find((l) => l.kOf(id) >= 0);
+  // Na ordem em que aparecem na tela, e não na ordem dos cliques.
+  function selIds() {
+    const out = new Set();
+    for (const l of UI.lists) for (const it of l.items) if (it.id && sel.ids.has(it.id)) out.add(it.id);
+    return [...out];
+  }
+  function selPaint() {
+    for (const l of UI.lists) l.paintSel();
+    const bar = $('#selbar');
+    const open = sel.mode || sel.ids.size > 1;
+    const inside = !open && bar.contains(document.activeElement);
+    bar.hidden = !open;
+    document.body.classList.toggle('selecting', open);
+    if (open && !sel.off) sel.off = onBack(selClear);
+    if (!open && sel.off) sel.off = void sel.off();
+    if (inside) {
+      // O foco estava num botão da barra que sumiu: volta para a lista.
+      const l = [...UI.lists][0];
+      const r = l && l.rows.get(l.focusK);
+      if (r) r.focus({ preventScroll: true });
+    }
+    if (!open) return;
+    const n = sel.ids.size;
+    const l = listWith(sel.anchor) || [...UI.lists][0];
+    $('#sel-n').innerHTML = n ? `${u.num(n)}<span class="wide"> ${n === 1 ? 'música' : 'músicas'}</span>` : 'Toque nas músicas';
+    $('#sel-remove').hidden = !(l && l.o.playlist);
+    for (const b of $$('#selbar [data-need]')) b.disabled = !n;
+  }
+  function selSet(ids, o = {}) {
+    if (!o.add) sel.ids.clear();
+    for (const id of ids) sel.ids.add(id);
+    sel.anchor = o.anchor !== undefined ? o.anchor : ids.length ? ids[0] : null;
+    sel.route = UI.route;
+    selPaint();
+  }
+  function selToggle(id) {
+    if (!sel.ids.delete(id)) sel.ids.add(id);
+    sel.anchor = id;
+    sel.route = UI.route;
+    selPaint();
+  }
+  // Liga o modo em que tocar numa linha marca e desmarca, já com uma música marcada.
+  function selStart(id) {
+    sel.mode = true;
+    selSet([id]);
+  }
+  function selClear() {
+    if (!sel.ids.size && !sel.mode) return;
+    sel.ids.clear();
+    sel.anchor = null;
+    sel.mode = false;
+    selPaint();
+  }
+  // Depois de redesenhar: numa tela nova a seleção acaba; na mesma, sai dela o que não está mais lá.
+  function selPrune() {
+    if (!sel.ids.size && !sel.mode) return;
+    if (sel.route !== UI.route || !UI.lists.size) return selClear();
+    const here = new Set();
+    for (const l of UI.lists) for (const it of l.items) here.add(it.id);
+    for (const id of sel.ids) if (!here.has(id)) sel.ids.delete(id);
+    selPaint();
+  }
+  function selMenu(anchor) {
+    const ids = selIds();
+    const l = listWith(ids[0]) || [...UI.lists][0];
+    if (!l) return;
+    const pl = l.o.playlist;
+    const n = ids.length;
+    const all = l.between(0, l.items.length - 1);
+    const liked = n > 0 && ids.every((id) => L.tracks.get(id).liked);
+    const end = (fn) => () => {
+      fn();
+      selClear();
+    };
+    menu(
+      anchor,
+      [
+        ...(n
+          ? [
+              { label: 'Tocar', icon: 'play', run: end(() => P.playContext(ids, null, l.o.src)) },
+              { label: 'Tocar a seguir', icon: 'queue', run: end(() => (P.playNext(ids), toast('Vão tocar a seguir', { key: 'fila' }))) },
+              { label: 'Adicionar à fila', icon: 'list', run: end(() => queueMany(ids)) },
+              { label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub(ids, selClear) },
+              { label: liked ? 'Descurtir' : 'Curtir', icon: liked ? 'heartf' : 'heart', run: end(() => likeMany(ids, !liked)) },
+              '-',
+            ]
+          : []),
+        ...(n < all.length ? [{ label: 'Selecionar todas', icon: 'check', key: FINE ? 'Ctrl + A' : '', run: () => selSet(all) }] : []),
+        ...(n && pl ? [{ label: 'Remover desta playlist', icon: 'x', key: FINE ? 'Delete' : '', run: () => removeMany(pl, ids) }] : []),
+        ...(n ? [{ label: 'Remover da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk(ids) }] : []),
+      ],
+      n ? u.plural(n, 'música selecionada', 'músicas selecionadas') : 'Seleção'
+    );
+  }
+  function likeMany(ids, on) {
+    let n = 0;
+    for (const id of ids) if (!!L.tracks.get(id).liked !== on) (L.toggleLike(id, on), n++);
+    toast(on ? `${u.plural(n, 'música adicionada', 'músicas adicionadas')} às Curtidas` : `${u.plural(n, 'música removida', 'músicas removidas')} das Curtidas`, { key: 'curtir' });
+  }
+  function queueMany(ids) {
+    P.addToQueue(ids);
+    toast(ids.length > 1 ? `${u.plural(ids.length, 'música adicionada', 'músicas adicionadas')} à fila` : 'Adicionada à fila', { key: 'fila' });
+  }
+
+  /* ---------- arrastar com o mouse ---------- */
+  // Uma música, a seleção inteira, um álbum, um artista ou uma playlist vão para uma playlist da barra
+  // lateral, para "Nova playlist" (que só aparece ali durante o arrasto) ou para a fila aberta. Dentro de
+  // uma playlist, arrastar muda a ordem (VList.bindDrag).
+  let drag = null; // { ids, list, name } enquanto dura
+  let dropEl = null;
+  function dropMark(el) {
+    if (el === dropEl) return;
+    if (dropEl) dropEl.classList.remove('aim');
+    dropEl = el;
+    if (el) el.classList.add('aim');
+  }
+  function startDrag(e, d, label) {
+    drag = d;
+    e.dataTransfer.effectAllowed = 'copyMove';
+    e.dataTransfer.setData('text/plain', label);
+    const g = document.createElement('div');
+    g.className = 'drag-tip';
+    g.textContent = label;
+    document.body.append(g);
+    e.dataTransfer.setDragImage(g, -12, -8);
+    // Mudar a página no próprio dragstart cancela o arrasto no Chrome: fica para logo depois.
+    setTimeout(() => {
+      g.remove();
+      if (drag) document.documentElement.classList.add('carrying');
+    });
+  }
+  function endDrag() {
+    const late = drag && drag.late;
+    drag = null;
+    dropMark(null);
+    document.documentElement.classList.remove('carrying');
+    if (late) refreshFast();
+  }
+  document.addEventListener('dragstart', (e) => {
+    const m = e.target instanceof Element && e.target.closest('[data-menu][draggable="true"]');
+    if (!m || drag) return;
+    const r = resolve(m.dataset.menu);
+    if (!r || !r.ids.length) return e.preventDefault();
+    startDrag(e, { ids: r.ids, name: r.src.name }, `${r.src.name}, ${u.plural(r.ids.length, 'música', 'músicas')}`);
+  });
+  const dropZone = (e) => (drag && e.target instanceof Element ? e.target.closest('#side-pls a[data-id], #side-new, #queue') : null);
+  document.addEventListener('dragover', (e) => {
+    const z = dropZone(e);
+    dropMark(z);
+    if (!z) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  document.addEventListener('drop', (e) => {
+    const z = dropZone(e);
+    if (!z) return;
+    e.preventDefault();
+    const d = drag;
+    endDrag();
+    if (z.id === 'queue') queueMany(d.ids);
+    else if (z.id === 'side-new') void newPlaylist(d.ids, d.name);
+    else addTo(z.dataset.id, d.ids);
+    if (d.list) selClear();
+  });
+  document.addEventListener('dragend', endDrag);
+  // Se a linha arrastada saiu da página no meio do arrasto, o dragend não chega: o mouse andando de novo
+  // (durante um arrasto ele não manda pointermove) mostra que acabou.
+  addEventListener('pointermove', () => drag && endDrag(), { passive: true, capture: true });
 
   /* ---------- lista virtual de músicas ---------- */
   const ROW = 56;
@@ -217,15 +472,37 @@
       if (!t) return `<div class="tr off" ${pos}></div>`;
       const on = t.id === P.current;
       const ok = L.available(t) && L.playable(t);
+      const s = sel.ids.has(t.id);
       const num = this.o.numbers === 'track' ? t.track || it.i + 1 : it.i + 1;
       const flag = !L.playable(t) ? `<span class="flag">${esc(t.codec)} não toca aqui</span>` : !L.available(t) ? '<span class="flag">indisponível</span>' : '';
-      return `<div class="tr${on ? ' on' : ''}${ok ? '' : ' off'}" role="listitem" ${pos} data-id="${t.id}" tabindex="${k === this.focusK ? 0 : -1}"${this.o.playlist ? ' draggable="true"' : ''} aria-label="${esc(t.title)}, ${esc(L.artistName(t))}${on ? ', tocando agora' : ''}">
+      return `<div class="tr${on ? ' on' : ''}${ok ? '' : ' off'}${s ? ' sel' : ''}" role="listitem" ${pos} data-id="${t.id}" tabindex="${k === this.focusK ? 0 : -1}"${FINE ? ' draggable="true"' : ''} aria-label="${this.label(t, s)}">
 <div class="n"><span class="num">${on ? eq(P.isPlaying()) : num}</span><button class="pb" data-act="row-play" tabindex="-1" aria-label="Tocar ${esc(t.title)}">${icon('play')}</button></div>
 <div class="ti">${this.o.thumbs ? cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }) : ''}<div class="tt"><span class="tn">${esc(t.title)}${flag}</span><span class="ta">${artistLinks(t)}</span></div></div>
 ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.albumOf.get(t.id)}" tabindex="-1" role="link">${esc(t.album)}</a>` : ''}</div>` : ''}
 <button class="ib like" data-act="like" data-id="${t.id}" tabindex="-1" aria-pressed="${!!t.liked}" aria-label="${t.liked ? 'Descurtir' : 'Curtir'} ${esc(t.title)}">${icon(t.liked ? 'heartf' : 'heart')}</button>
 <div class="dur">${u.fmtTime(t.duration)}</div>
 <button class="ib mo" data-act="row-menu" tabindex="-1" aria-label="Mais opções para ${esc(t.title)}">${icon('more')}</button></div>`;
+    }
+    label(t, s) {
+      return `${esc(t.title)}, ${esc(L.artistName(t))}${t.id === P.current ? ', tocando agora' : ''}${s ? ', selecionada' : ''}`;
+    }
+    // A seleção mudou: marca as linhas da tela sem trocá-las (trocar no primeiro clique engoliria o duplo).
+    paintSel() {
+      for (const r of this.rows.values()) {
+        const t = r.dataset.id && L.tracks.get(r.dataset.id);
+        if (!t) continue;
+        const s = sel.ids.has(t.id);
+        if (r.classList.contains('sel') === s) continue;
+        r.classList.toggle('sel', s);
+        r.setAttribute('aria-label', `${t.title}, ${L.artistName(t)}${t.id === P.current ? ', tocando agora' : ''}${s ? ', selecionada' : ''}`);
+      }
+    }
+    // Os ids entre duas linhas da lista (as duas incluídas), de cima para baixo.
+    between(a, b) {
+      return this.items.slice(Math.min(a, b), Math.max(a, b) + 1).filter((it) => !it.disc).map((it) => it.id);
+    }
+    kOf(id) {
+      return id == null ? -1 : this.items.findIndex((it) => it.id === id);
     }
     itemOf(el) {
       const r = el.closest('[data-k]');
@@ -262,16 +539,27 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       const el = this.el;
       el.addEventListener('pointerdown', (e) => (pointer = e.pointerType));
       el.addEventListener('click', (e) => {
-        if (e.target.closest('[data-act],[data-go],a,button')) return;
         const hit = this.itemOf(e.target);
         if (!hit || hit.it.disc) return;
+        const ctrl = e.ctrlKey || e.metaKey;
+        const marking = sel.mode || (pointer === 'mouse' && (ctrl || e.shiftKey));
+        if (marking && !e.target.closest('button:not(.pb)')) {
+          // Marcando: o clique vale para a linha inteira, inclusive por cima do nome do artista.
+          e.preventDefault();
+          e.stopPropagation();
+          this.focusK = hit.k;
+          const from = e.shiftKey ? this.kOf(sel.anchor) : -1;
+          if (from >= 0) selSet(this.between(from, hit.k), { add: ctrl || sel.mode, anchor: sel.anchor });
+          else selToggle(hit.it.id);
+          return;
+        }
+        if (e.target.closest('[data-act],[data-go],a,button')) return;
         if (pointer !== 'mouse') return this.play(hit.k);
-        for (const r of this.body.querySelectorAll('.tr.sel')) r.classList.remove('sel');
-        hit.el.classList.add('sel');
+        selSet([hit.it.id]);
         this.focusK = hit.k;
       });
       el.addEventListener('dblclick', (e) => {
-        if (e.target.closest('[data-act],[data-go],a,button')) return;
+        if (sel.mode || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest('[data-act],[data-go],a,button')) return;
         const hit = this.itemOf(e.target);
         if (hit) this.play(hit.k);
       });
@@ -286,13 +574,34 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         const hit = this.itemOf(e.target);
         if (!hit || hit.it.disc || e.target.closest('a')) return;
         e.preventDefault();
-        trackMenu({ x: e.clientX, y: e.clientY }, hit.it.id, this, hit.k);
+        rowMenu({ x: e.clientX, y: e.clientY }, hit.it.id, this, hit.k);
       });
       el.addEventListener('keydown', (e) => {
         const hit = this.itemOf(e.target);
         if (!hit || e.target !== hit.el) return;
         const pl = this.o.playlist;
-        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.altKey && pl) {
+        const ctrl = e.ctrlKey || e.metaKey;
+        // Andar sem Shift: a única marcada (por um clique) deixa de estar, e a seleção seguinte parte daqui.
+        const move = (k) => {
+          e.preventDefault();
+          if (!sel.mode && sel.ids.size === 1) selClear();
+          this.focusRow(k);
+        };
+        if (ctrl && e.key.toLowerCase() === 'a') {
+          e.preventDefault();
+          selSet(this.between(0, this.items.length - 1), { anchor: hit.it.id });
+        } else if (ctrl && e.key === ' ') {
+          e.preventDefault();
+          selToggle(hit.it.id);
+        } else if (ctrl) return;
+        else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.shiftKey && !e.altKey) {
+          // Shift + setas: a seleção vai da âncora até a música em foco.
+          e.preventDefault();
+          const from = this.kOf(sel.anchor);
+          const base = from < 0 ? hit.k : from;
+          this.focusRow(hit.k + (e.key === 'ArrowDown' ? 1 : -1));
+          selSet(this.between(base, this.focusK), { anchor: this.items[base].id });
+        } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.altKey && pl) {
           e.preventDefault();
           const to = hit.k + (e.key === 'ArrowDown' ? 1 : -1);
           if (this.items[to]) {
@@ -302,30 +611,38 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
             UI.pendingFocus = to;
             refresh();
           }
-        } else if (e.key === 'ArrowDown') (e.preventDefault(), this.focusRow(hit.k + 1));
-        else if (e.key === 'ArrowUp') (e.preventDefault(), this.focusRow(hit.k - 1));
-        else if (e.key === 'Home') (e.preventDefault(), this.focusRow(0));
-        else if (e.key === 'End') (e.preventDefault(), this.focusRow(this.items.length - 1));
-        else if (e.key === 'PageDown') (e.preventDefault(), this.focusRow(hit.k + 10));
-        else if (e.key === 'PageUp') (e.preventDefault(), this.focusRow(hit.k - 10));
-        else if (e.key === 'Enter') (e.preventDefault(), this.play(hit.k));
+        } else if (e.key === 'ArrowDown') move(hit.k + 1);
+        else if (e.key === 'ArrowUp') move(hit.k - 1);
+        else if (e.key === 'Home') move(0);
+        else if (e.key === 'End') move(this.items.length - 1);
+        else if (e.key === 'PageDown') move(hit.k + 10);
+        else if (e.key === 'PageUp') move(hit.k - 10);
+        else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (sel.mode) selToggle(hit.it.id);
+          else this.play(hit.k);
+        }
         else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
           e.preventDefault();
-          trackMenu(hit.el.querySelector('.mo'), hit.it.id, this, hit.k);
+          rowMenu(hit.el.querySelector('.mo'), hit.it.id, this, hit.k);
         } else if ((e.key === 'Delete' || e.key === 'Backspace') && pl) {
           e.preventDefault();
-          removeFromPlaylist(pl, hit.it);
+          if (sel.ids.size > 1 && sel.ids.has(hit.it.id)) removeMany(pl, [...sel.ids]);
+          else removeFromPlaylist(pl, hit.it);
           // O foco vai para a música que tomou o lugar da removida (sem isso, caía no <body>).
           UI.pendingFocus = hit.k;
           refresh();
         }
       });
-      if (this.o.playlist) this.bindDrag();
+      if (FINE) this.bindDrag();
     }
+    // Arrastar com o mouse: leva a música (ou a seleção inteira) para uma playlist da barra lateral ou para a
+    // fila e, dentro de uma playlist, muda a ordem.
     bindDrag() {
-      let from = -1;
+      const pl = this.o.playlist;
       let mark = null;
       const clear = () => mark && (mark.classList.remove('drop-before', 'drop-after'), (mark = null));
+      const here = () => !!drag && drag.list === this;
       const target = (e) => {
         const y = e.clientY - this.body.getBoundingClientRect().top;
         const k = u.clamp(Math.floor(y / ROW), 0, this.items.length - 1);
@@ -333,14 +650,16 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       };
       this.body.addEventListener('dragstart', (e) => {
         const hit = this.itemOf(e.target);
-        if (!hit) return;
-        from = hit.k;
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', hit.it.id);
+        if (!hit || hit.it.disc) return;
+        const many = sel.ids.size > 1 && sel.ids.has(hit.it.id);
+        const ids = many ? [...sel.ids] : [hit.it.id];
+        startDrag(e, { ids, list: this }, many ? u.plural(ids.length, 'música', 'músicas') : (L.tracks.get(hit.it.id) || {}).title || '');
       });
+      if (!pl) return;
       this.body.addEventListener('dragover', (e) => {
-        if (from < 0) return;
+        if (!here()) return;
         e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
         const { k, after } = target(e);
         clear();
         mark = this.rows.get(k);
@@ -348,18 +667,18 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       });
       this.body.addEventListener('dragleave', (e) => !this.body.contains(e.relatedTarget) && clear());
       this.body.addEventListener('drop', (e) => {
-        if (from < 0) return;
+        if (!here()) return;
         e.preventDefault();
         clear();
         const { k, after } = target(e);
-        let to = after ? k + 1 : k;
-        if (to > from) to--;
-        const moved = to !== from;
-        if (moved) L.movePlaylistItem(this.o.playlist, this.items[from].pi, this.items[Math.min(to, this.items.length - 1)].pi);
-        from = -1;
-        if (moved) refresh(); // a lista na tela precisa refletir a ordem nova antes do próximo arrasto
+        const p = L.playlists.get(pl);
+        const next = this.items[k + 1];
+        const before = after ? (next ? next.pi : p ? p.ids.length : 0) : this.items[k].pi;
+        L.movePlaylistItems(pl, drag.ids, before);
+        endDrag();
+        refresh(); // a lista na tela precisa refletir a ordem nova antes do próximo arrasto
       });
-      this.body.addEventListener('dragend', () => (clear(), (from = -1)));
+      this.body.addEventListener('dragend', clear);
     }
     exportRows() {
       return this.items
@@ -370,7 +689,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     }
   }
   function mountList(el, o) {
-    return new VList(el, o);
+    const l = new VList(el, o);
+    // Uma busca refaz a lista sem trocar de tela: a seleção fica só com o que continua nela.
+    if (sel.ids.size || sel.mode) queueMicrotask(selPrune);
+    return l;
   }
   function updateRows(fn) {
     for (const l of UI.lists) l.refresh();
@@ -384,20 +706,25 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const TAB = { albuns: 'biblioteca', artistas: 'biblioteca', musicas: 'biblioteca', curtidas: 'biblioteca', playlists: 'biblioteca', retrospectiva: 'biblioteca', album: 'biblioteca', artista: 'biblioteca', playlist: 'biblioteca', genero: 'busca', decada: 'busca', mix: 'inicio' };
   const sameRoute = (a, b) => a && b && a.v === b.v && String(a.id ?? '') === String(b.id ?? '');
 
+  const keepPlace = () => UI.route && Object.assign(UI.route, { scroll: main.scrollTop, shelves: shelfPos() });
   function go(route, opts = {}) {
     if (typeof route === 'string') route = { v: route };
     if (!V.views[route.v]) route = { v: 'inicio' };
     closeMenu();
-    // Ir para uma tela da Clássica (um artista, "Ver todos") esconde o Fluxo até a próxima vez. Trocas
-    // feitas pelo próprio app (replace: a tela sumiu; silent: ao abrir) não o tiram da frente.
-    if (V.fluxo && V.fluxo.on && !opts.replace && !opts.silent) V.fluxo.show(false, { restore: false });
+    // Com o Fluxo na frente, um álbum, artista ou playlist abre dentro dele (rio.js). Outra tela é da
+    // Clássica: esconde o Fluxo até a próxima vez. Trocas feitas pelo próprio app (replace: a tela sumiu;
+    // silent: ao abrir) não o tiram da frente.
+    if (V.fluxo && V.fluxo.on && !opts.replace && !opts.silent) {
+      if (V.fluxo.goTo(route)) return;
+      V.fluxo.show(false, { restore: false });
+    }
     if (!$('#np').hidden && !opts.keepNp) closeNp();
     if (UI.mobile.matches && !$('#queue').hidden) toggleQueue(false);
     if (sameRoute(route, UI.route) && !opts.force) {
       main.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (UI.route) UI.route.scroll = main.scrollTop;
+    keepPlace();
     if (opts.replace && UI.hi >= 0) UI.hist[UI.hi] = route;
     else {
       UI.hist = UI.hist.slice(0, UI.hi + 1);
@@ -410,16 +737,16 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   function step(d) {
     const i = UI.hi + d;
     if (i < 0 || i >= UI.hist.length) return;
-    if (UI.route) UI.route.scroll = main.scrollTop;
+    keepPlace();
     UI.hi = i;
     UI.route = UI.hist[i];
-    render({ scroll: UI.route.scroll || 0 });
+    render({ scroll: UI.route.scroll || 0, shelves: UI.route.shelves });
   }
+  // O endereço que a tela atual pede: o dela, ou o da seção de que ela faz parte (um álbum: #albuns).
+  const hashName = () => (TOP.includes(UI.route.v) ? UI.route.v : SECTION[UI.route.v] || 'inicio');
   function syncHash() {
-    const r = UI.route;
-    const name = TOP.includes(r.v) ? r.v : SECTION[r.v] || 'inicio';
+    const name = hashName();
     if (location.hash.slice(1) === name) return;
-    UI.ownHash = name;
     try {
       location.replace('#' + name);
     } catch {}
@@ -429,12 +756,14 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     for (const l of [...UI.lists]) l.destroy();
     UI.exportFn = null;
     const out = (V.views[r.v] || V.views.inicio)(r) || {};
+    const pos = o.keep ? shelfPos() : o.shelves;
     view.innerHTML = out.html || '';
-    $('#top-title').textContent = out.title || '';
+    $('#top-title').textContent = out.bar || out.title || '';
     $('.top').classList.toggle('sub', !TOP.includes(r.v));
     if (out.mount) out.mount(view);
     if (o.keep) main.scrollTop = o.keep;
     else main.scrollTop = o.scroll || 0;
+    if (pos && pos.size) for (const sh of shelves()) if (pos.has(shelfName(sh))) sh.scrollLeft = pos.get(shelfName(sh));
     for (const l of UI.lists) l.draw();
     const nav = TOP.includes(r.v) ? r.v : SECTION[r.v] || '';
     const tab = TAB[r.v] || r.v;
@@ -460,6 +789,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       if (l) l.focusRow(UI.pendingFocus);
       UI.pendingFocus = null;
     }
+    selPrune();
+    armBack();
     V.emit('view', r);
   }
   // Redesenha a tela atual mantendo a rolagem e o foco (depois de importar, curtir, etc.).
@@ -474,9 +805,13 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   const refresh = () => {
     if (!UI.route) return;
+    if (drag) return void (drag.late = true); // trocar as linhas no meio de um arrasto o cancelaria
     const key = UI.pendingFocus == null && focusKey(document.activeElement);
+    // O mesmo álbum pode estar em duas prateleiras, e as setas de todas são iguais: vale a ordem na tela.
+    const nth = key ? [...view.querySelectorAll(key)].indexOf(document.activeElement) : 0;
     render({ keep: main.scrollTop || 0.01 });
-    const el = key && view.querySelector(key);
+    const els = key ? view.querySelectorAll(key) : [];
+    const el = els[nth] || els[0];
     if (el && el.matches('h1')) el.tabIndex = -1;
     if (el) el.focus({ preventScroll: true });
   };
@@ -486,11 +821,14 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const busy = () => (busyAt = Date.now());
   for (const ev of ['wheel', 'touchmove', 'pointerdown', 'keydown']) addEventListener(ev, busy, { passive: true, capture: true });
   main.addEventListener('scroll', busy, { passive: true });
+  // Com o dedo na tela, nada é refeito: trocar o que está embaixo dele interromperia a rolagem.
+  let finger = false;
+  for (const ev of ['touchstart', 'touchend', 'touchcancel']) addEventListener(ev, (e) => (finger = e.touches.length > 0), { passive: true, capture: true });
   const whenIdle = (fn) => {
-    const d = u.debounce(() => (Date.now() - busyAt < 1500 ? d() : fn()), 1500);
+    const d = u.debounce(() => (finger || Date.now() - busyAt < 1500 ? d() : fn()), 1500);
     return d;
   };
-  const refreshFast = u.debounce(refresh, 250);
+  const refreshFast = u.debounce(() => (finger ? refreshFast() : refresh()), 250);
   const refreshSlow = whenIdle(refresh);
   // Músicas chegando aos montes (importação, ou vindo de outro aparelho): a tela espera a pessoa parar.
   const bulk = () => !!(L.importing || (V.sync && V.sync.receiving));
@@ -501,17 +839,20 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   /* ---------- menus ---------- */
   let menuEl = null;
   let menuOpener = null;
+  let menuBack = null;
   function closeMenu(restore) {
     if (!menuEl) return;
     menuEl.remove();
     menuEl = null;
+    menuBack();
     document.removeEventListener('pointerdown', outside, true);
     if (restore && menuOpener && menuOpener.focus) menuOpener.focus({ preventScroll: true });
   }
   function outside(e) {
     if (menuEl && !menuEl.contains(e.target)) closeMenu();
   }
-  // items: [{ label, icon, run, danger, key, sub: () => items }, '-', { head: 'texto' }]
+  // items: [{ label, icon, run, danger, key, on, sub: () => items }, '-', { head: 'texto' }]
+  // on (true ou false): item que liga e desliga, com um ✓ quando ligado.
   function menu(anchor, items, title) {
     closeMenu();
     menuOpener = anchor instanceof Element ? anchor : document.activeElement;
@@ -526,9 +867,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         if (it === '-') return el.insertAdjacentHTML('beforeend', '<hr>');
         if (it.head) return el.insertAdjacentHTML('beforeend', `<div class="mh">${esc(it.head)}</div>`);
         const b = document.createElement('button');
-        b.setAttribute('role', 'menuitem');
+        b.setAttribute('role', it.on === undefined ? 'menuitem' : 'menuitemcheckbox');
+        if (it.on !== undefined) b.setAttribute('aria-checked', String(it.on));
         if (it.danger) b.className = 'danger';
-        b.innerHTML = `${icon(it.icon || 'note')}<span>${esc(it.label)}</span>${it.sub ? `<span class="k">${icon('right')}</span>` : it.key ? `<span class="k">${esc(it.key)}</span>` : ''}`;
+        b.innerHTML = `${icon(it.icon || 'note')}<span>${esc(it.label)}</span>${it.sub ? `<span class="k">${icon('right')}</span>` : it.on ? `<span class="k on">${icon('check')}</span>` : it.key ? `<span class="k">${esc(it.key)}</span>` : ''}`;
         b.onclick = () => {
           if (it.sub) return fill(it.sub(), { list, back });
           const keep = it.run && it.run() === false;
@@ -542,6 +884,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     // entra na página antes de preencher: foco num botão fora do documento não pega
     $('#layer').append(el);
     menuEl = el;
+    menuBack = onBack(() => closeMenu(true));
     fill(items);
     // posição
     const r = anchor instanceof Element ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
@@ -567,36 +910,112 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     setTimeout(() => document.addEventListener('pointerdown', outside, true));
   }
 
-  function playlistSub(ids) {
-    return () => [
-      { label: 'Nova playlist…', icon: 'plus', run: () => void newPlaylist(ids) },
-      ...(L.playlists.size ? ['-'] : []),
-      ...[...L.playlists.values()]
-        .sort((a, b) => b.updated - a.updated)
-        .map((p) => ({ label: p.name, icon: 'list', run: () => void addTo(p.id, ids) })),
-    ];
+  // O menu "Adicionar à playlist". O ✓ marca as playlists que já têm a música (ou todas as escolhidas), e
+  // escolher uma delas tira de lá: o mesmo menu serve para conferir, pôr e tirar. after: roda depois da
+  // escolha; name: sugestão de nome para "Nova playlist…" (o do álbum, por exemplo).
+  function playlistSub(ids, after, name) {
+    const done = () => after && after();
+    return () => {
+      const list = [...L.playlists.values()].sort((a, b) => b.updated - a.updated);
+      const has = (p) => {
+        const set = new Set(p.ids);
+        return ids.length > 0 && ids.every((id) => set.has(id));
+      };
+      return [
+        { label: 'Nova playlist…', icon: 'plus', run: () => void newPlaylist(ids, name).then((p) => p && done()) },
+        ...(list.length ? ['-'] : []),
+        ...list.map((p) => ({
+          label: p.name,
+          icon: 'list',
+          on: has(p),
+          run: () => {
+            if (has(p)) removeMany(p.id, ids);
+            else addTo(p.id, ids);
+            done();
+          },
+        })),
+      ];
+    };
   }
+  const openPlaylist = (p) => ({ key: 'playlist', action: 'Abrir', run: () => go({ v: 'playlist', id: p.id }) });
   function addTo(pid, ids) {
     const p = L.playlists.get(pid);
-    const n = L.addToPlaylist(pid, ids);
-    toast(n ? `${ids.length > 1 ? u.plural(n, 'música adicionada', 'músicas adicionadas') : 'Adicionada'} a “${p.name}”` : `Já estava em “${p.name}”`);
+    if (!p) return;
+    const had = new Set(p.ids);
+    const fresh = new Set(ids.filter((id) => !had.has(id)));
+    if (!fresh.size) return toast(`Já ${ids.length > 1 ? 'estavam' : 'estava'} em “${p.name}”`, openPlaylist(p));
+    L.addToPlaylist(pid, [...fresh]);
+    const old = ids.length - fresh.size;
+    toast(`${ids.length > 1 ? u.plural(fresh.size, 'música adicionada', 'músicas adicionadas') : 'Adicionada'} a “${p.name}”${old > 0 ? ` (${old === 1 ? 'uma já estava' : `${u.num(old)} já estavam`})` : ''}`, {
+      key: 'playlist',
+      action: 'Desfazer',
+      run: () => L.setPlaylistIds(pid, p.ids.filter((id) => !fresh.has(id))),
+    });
   }
-  async function newPlaylist(ids = []) {
-    const name = await promptDlg('Nova playlist', 'Nome da playlist', `Minha playlist nº ${L.playlists.size + 1}`, 'Criar');
-    if (!name) return;
-    const p = L.createPlaylist(name.trim(), ids);
-    toast(ids.length ? `Playlist “${p.name}” criada com ${u.plural(ids.length, 'música', 'músicas')}` : `Playlist “${p.name}” criada`);
-    if (!ids.length) go({ v: 'playlist', id: p.id });
+  // O nome que uma playlist nova recebe antes de a pessoa escolher: o primeiro número ainda livre.
+  function nextName() {
+    const names = new Set([...L.playlists.values()].map((p) => p.name));
+    let n = L.playlists.size + 1;
+    while (names.has(`Minha playlist nº ${n}`)) n++;
+    return `Minha playlist nº ${n}`;
   }
-  function removeFromPlaylist(pid, it) {
+  // Com as músicas já escolhidas só falta o nome; sem nenhuma, abre a tela de montar (montar.js).
+  async function newPlaylist(ids = [], suggested = '') {
+    if (!ids.length) return void V.montar.open();
+    const name = await promptDlg('Nova playlist', 'Nome da playlist', suggested || nextName(), 'Criar');
+    if (!name) return null;
+    const p = L.createPlaylist(name, ids);
+    toast(`Playlist “${p.name}” criada com ${u.plural(p.ids.length, 'música', 'músicas')}`, openPlaylist(p));
+    return p;
+  }
+  // Devolve à playlist o que saiu, no lugar de antes, sem perder o que mudou nela desde então.
+  function putBack(pid, before, gone) {
     const p = L.playlists.get(pid);
     if (!p) return;
-    const id = p.ids[it.pi];
-    L.removeFromPlaylist(pid, it.pi);
-    toast('Removida da playlist', {
-      action: 'Desfazer',
-      run: () => L.insertIntoPlaylist(pid, it.pi, id),
-    });
+    const now = new Set(p.ids);
+    const was = new Set(before);
+    L.setPlaylistIds(pid, [...before.filter((id) => now.has(id) || gone.has(id)), ...p.ids.filter((id) => !was.has(id))]);
+  }
+  function removeMany(pid, ids) {
+    const p = L.playlists.get(pid);
+    if (!p) return;
+    const before = p.ids.slice();
+    const gone = new Set(ids);
+    L.setPlaylistIds(pid, before.filter((id) => !gone.has(id)));
+    const n = before.length - p.ids.length;
+    toast(`${n > 1 ? u.plural(n, 'música removida', 'músicas removidas') : 'Removida'} de “${p.name}”`, { key: 'playlist', action: 'Desfazer', run: () => putBack(pid, before, gone) });
+  }
+  const removeFromPlaylist = (pid, it) => removeMany(pid, [it.id]);
+  // Arruma a playlist de uma vez (não é um filtro de exibição): a ordem nova fica guardada, e dá para
+  // desfazer. As que não estão neste aparelho continuam na playlist, no fim.
+  const ORDERS = [['artist', 'Por artista', 'por artista'], ['title', 'Por título', 'por título'], ['album', 'Por álbum', 'por álbum'], ['plays', 'Mais ouvidas primeiro', 'das mais ouvidas para as menos'], ['added', 'Recém-chegadas primeiro', 'das mais novas na biblioteca para as mais antigas']];
+  function sortPlaylist(pid, key) {
+    const p = L.playlists.get(pid);
+    if (!p) return;
+    const before = p.ids.slice();
+    const here = L.playlistTracks(p);
+    const next = key === 'shuffle' ? u.shuffle(here.slice()) : L.sorted(here, key);
+    L.setPlaylistIds(pid, [...next, ...before.filter((id) => !L.tracks.has(id))]);
+    const o = ORDERS.find((x) => x[0] === key);
+    toast(o ? `“${p.name}” em ordem ${o[2]}` : `“${p.name}” embaralhada`, { key: 'playlist', action: 'Desfazer', run: () => putBack(pid, before, new Set()) });
+  }
+  function duplicatePlaylist(pid) {
+    const p = L.playlists.get(pid);
+    if (!p) return;
+    const c = L.createPlaylist(`${p.name} (cópia)`, p.ids);
+    toast(`“${c.name}” criada`, openPlaylist(c));
+  }
+  // A música que toca, a fila manual e o resto do que está tocando, na ordem em que vêm.
+  function saveQueue() {
+    const up = P.upcoming(Infinity);
+    const ids = [...new Set([P.current, ...up.queue, ...up.next])].filter((id) => L.tracks.has(id));
+    if (!ids.length) return toast('Nada na fila para salvar.');
+    void newPlaylist(ids);
+  }
+  // O "+" da música que toca: em qual playlist ela entra (ou de qual sai).
+  function addCurrent(anchor) {
+    if (!P.current) return toast('Nada tocando.');
+    menu(anchor, playlistSub([P.current])(), 'Adicionar à playlist');
   }
 
   // "Ir para o artista": com mais de um artista, abre a lista deles (como no Spotify).
@@ -616,10 +1035,11 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       anchor,
       [
         { label: 'Tocar', icon: 'play', run: () => (list ? list.play(k) : P.playContext([id], 0, null)) },
-        { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext([id]), toast('Vai tocar a seguir')) },
-        { label: 'Adicionar à fila', icon: 'list', run: () => (P.addToQueue([id]), toast('Adicionada à fila')) },
+        { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext([id]), toast('Vai tocar a seguir', { key: 'fila' })) },
+        { label: 'Adicionar à fila', icon: 'list', run: () => queueMany([id]) },
         { label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub([id]) },
         { label: t.liked ? 'Descurtir' : 'Curtir', icon: t.liked ? 'heartf' : 'heart', run: () => like(id) },
+        ...(list && list.paintSel && list.items.length > 1 ? [{ label: 'Selecionar', icon: 'check', key: FINE ? 'Ctrl + clique' : '', run: () => selStart(id) }] : []),
         '-',
         ...(albumId && t.album ? [{ label: 'Ir para o álbum', icon: 'album', run: () => go({ v: 'album', id: albumId }) }] : []),
         ...artistItems(L.artistsOf(t)),
@@ -631,6 +1051,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       t.title
     );
   }
+  // O menu ⋯ (ou o botão direito) de uma linha: com várias marcadas e esta entre elas, vale para todas.
+  function rowMenu(anchor, id, list, k) {
+    if (sel.ids.size > 1 && sel.ids.has(id)) return selMenu(anchor);
+    if (sel.ids.size > 1 && !sel.mode) selSet([id]);
+    trackMenu(anchor, id, list, k);
+  }
   function ctxMenu(anchor, ctx) {
     const [type, ...rest] = ctx.split(':');
     const id = rest.join(':');
@@ -639,10 +1065,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const items = [
       { label: 'Tocar', icon: 'play', run: () => playCtx(ctx) },
       { label: 'Tocar no aleatório', icon: 'shuffle', run: () => playCtx(ctx, { shuffle: true }) },
-      { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext(r.ids), toast('Vai tocar a seguir')) },
-      { label: 'Adicionar à fila', icon: 'list', run: () => (P.addToQueue(r.ids), toast(u.plural(r.ids.length, 'música adicionada', 'músicas adicionadas') + ' à fila')) },
+      { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext(r.ids), toast('Vai tocar a seguir', { key: 'fila' })) },
+      { label: 'Adicionar à fila', icon: 'list', run: () => queueMany(r.ids) },
     ];
-    if (type !== 'playlist') items.push({ label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub(r.ids) });
+    if (type !== 'playlist') items.push({ label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub(r.ids, null, ['album', 'artist', 'genre', 'decade'].includes(type) ? r.src.name : '') });
     if (type === 'album') {
       const a = L.albums.get(id);
       const to = artistItems(a ? a.artists : []);
@@ -652,7 +1078,16 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     }
     if (type === 'artist') items.push('-', { label: 'Trocar foto…', icon: 'image', run: () => void V.art.pick('r', id) });
     if (type === 'playlist') {
-      items.push('-', { label: 'Renomear', icon: 'edit', run: () => void renamePlaylist(id) }, { label: 'Excluir playlist', icon: 'trash', danger: true, run: () => void deletePlaylist(id) });
+      const some = r.ids.length > 1;
+      items.push(
+        '-',
+        { label: 'Adicionar músicas…', icon: 'plus', run: () => void V.montar.open(id) },
+        ...(some ? [{ label: 'Editar…', icon: 'grip', run: () => void V.montar.open(id, 'list') }, { label: 'Ordenar', icon: 'sliders', sub: () => [...ORDERS.map(([key, label]) => ({ label, icon: 'sliders', run: () => sortPlaylist(id, key) })), { label: 'Embaralhar', icon: 'shuffle', run: () => sortPlaylist(id, 'shuffle') }] }] : []),
+        { label: 'Renomear', icon: 'edit', run: () => void renamePlaylist(id) },
+        ...(r.ids.length ? [{ label: 'Duplicar', icon: 'copy', run: () => duplicatePlaylist(id) }] : []),
+        '-',
+        { label: 'Excluir playlist', icon: 'trash', danger: true, run: () => void deletePlaylist(id) }
+      );
     }
     menu(anchor, items, r.src.name);
   }
@@ -667,7 +1102,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!p) return;
     if (!(await confirmDlg('Excluir playlist?', `“${p.name}” será excluída. As músicas continuam na sua biblioteca.`, 'Excluir', true))) return;
     L.deletePlaylist(id);
-    toast('Playlist excluída');
+    toast('Playlist excluída', { key: 'playlist' });
     if (UI.route && UI.route.v === 'playlist' && UI.route.id === id) go('playlists', { replace: true });
   }
   async function removeTracksAsk(ids, name) {
@@ -682,35 +1117,46 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function like(id) {
     const on = L.toggleLike(id);
-    toast(on ? 'Adicionada às Curtidas' : 'Removida das Curtidas');
+    toast(on ? 'Adicionada às Curtidas' : 'Removida das Curtidas', { key: 'curtir' });
   }
 
   /* ---------- diálogos ---------- */
   const openDialogs = new Set(); // o done() de cada diálogo aberto
   // Fecha todos, como o Esc (copias.js, quando outra cópia toma a vez: cancela um pareamento no meio).
   const closeDialogs = () => [...openDialogs].forEach((done) => done(null));
-  function dialog({ title, body = '', actions = [], wide = false, onOpen }) {
+  // cls: classe da caixa, para um diálogo com desenho próprio (montar.js). focus: quem recebe o foco ao
+  // abrir (sem ele, o primeiro campo ou o botão principal). onEsc: devolve true quando o Esc (ou o Voltar do
+  // Android) já fez alguma coisa ali dentro e o diálogo deve continuar aberto.
+  function dialog({ title, body = '', actions = [], wide = false, cls = '', focus = '', onOpen, onEsc }) {
     return new Promise((resolve) => {
       closeMenu();
       const prev = document.activeElement;
       const scrim = document.createElement('div');
       scrim.className = 'scrim';
       const id = 'dlg' + Date.now();
-      scrim.innerHTML = `<div class="dlg${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="${id}"><h2 id="${id}">${esc(title)}</h2>${body}<div class="acts">${actions
+      scrim.innerHTML = `<div class="dlg${wide ? ' wide' : ''}${cls ? ' ' + cls : ''}" role="dialog" aria-modal="true" aria-labelledby="${id}"><h2 id="${id}">${esc(title)}</h2>${body}<div class="acts">${actions
         .map((a, i) => `<button class="btn${a.primary ? ' primary' : ''}${a.danger ? ' danger' : ''}" data-i="${i}">${esc(a.label)}</button>`)
         .join('')}</div></div>`;
       const box = scrim.firstElementChild;
       const done = (v) => {
         if (!openDialogs.delete(done)) return; // já fechou
+        back();
         scrim.remove();
         document.removeEventListener('keydown', key, true);
         if (prev && prev.focus) prev.focus({ preventScroll: true });
         resolve(v);
       };
+      const esc1 = () => (onEsc && onEsc() ? (back = onBack(esc1)) : done(null));
+      let back = onBack(esc1);
       const key = (e) => {
-        if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), done(null));
+        if (menuEl) return; // um menu aberto por cima do diálogo cuida das próprias teclas
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!(onEsc && onEsc())) done(null);
+        }
         if (e.key === 'Tab') {
-          const f = [...box.querySelectorAll('button, input, select, textarea, [tabindex="0"]')].filter((x) => !x.disabled);
+          const f = [...box.querySelectorAll('button, input, select, textarea, [tabindex="0"]')].filter((x) => !x.disabled && x.tabIndex >= 0 && x.offsetParent);
           if (!f.length) return;
           if (e.shiftKey && document.activeElement === f[0]) (e.preventDefault(), f[f.length - 1].focus());
           else if (!e.shiftKey && document.activeElement === f[f.length - 1]) (e.preventDefault(), f[0].focus());
@@ -729,7 +1175,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         if (c) done(c.dataset.choice);
       });
       $('#layer').append(scrim);
-      const auto = box.querySelector('input') || box.querySelector('.btn.primary') || box.querySelector('button');
+      const auto = (focus && box.querySelector(focus)) || box.querySelector('input') || box.querySelector('.btn.primary') || box.querySelector('button');
       if (auto) auto.focus();
       if (onOpen) onOpen(box, done);
     });
@@ -771,10 +1217,14 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
 
   /* ---------- avisos ---------- */
+  // key: um aviso novo do mesmo assunto (playlist, fila, curtir…) toma o lugar do anterior. Numa série de ações
+  // parecidas só o último interessa, e a pilha cobriria os botões da lista. No máximo dois à vista.
   function toast(msg, o = {}) {
     const box = $('#toasts');
+    if (o.key) for (const x of [...box.children]) if (x.dataset.key === o.key) x.remove();
     const el = document.createElement('div');
     el.className = 'toast';
+    if (o.key) el.dataset.key = o.key;
     el.innerHTML = `<span>${esc(msg)}</span>`;
     if (o.action) {
       const b = document.createElement('button');
@@ -785,7 +1235,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       };
       el.append(b);
     }
-    while (box.children.length >= 3) box.firstElementChild.remove();
+    while (box.children.length >= 2) box.firstElementChild.remove();
     box.append(el);
     setTimeout(() => el.remove(), o.ms || (o.action ? 6000 : 3200));
   }
@@ -811,7 +1261,6 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   /* ---------- barra do player ---------- */
   const bar = {
     seek: $('#seek'),
-    vol: $('#vol'),
     dragging: false,
   };
   function setRange(el, frac) {
@@ -867,7 +1316,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       }
     });
   }
-  bar.vol.addEventListener('input', () => P.setVolume(bar.vol.value / 100));
+  for (const el of [$('#vol'), $('#fx-vol')]) if (el) el.addEventListener('input', () => P.setVolume(el.value / 100));
 
   let painted = null; // a música desenhada na barra
   function paintTrack(t) {
@@ -877,7 +1326,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#bar-art').outerHTML = art.replace('class="cover', 'id="bar-art" class="cover');
     $('#bar-title').textContent = t ? t.title : 'Nada tocando';
     $('#bar-sub').innerHTML = t ? artistLinks(t, 0) : 'Escolha uma música';
-    $('#bar-like').hidden = !has;
+    $('#bar-like').hidden = $('#bar-add').hidden = !has;
     paintLike();
     applyAccent(t);
     paintNp();
@@ -906,7 +1355,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function paintMode() {
     const labels = { off: 'Repetir: desligado', all: 'Repetir: tudo', one: 'Repetir: esta música' };
-    for (const b of els('b-shuffle', 'np-shuffle', 'fx-shuffle')) b.setAttribute('aria-pressed', String(P.shuffle));
+    // O aleatório é um modo só: o botão do player, o das telas e o do Fluxo mostram e mudam o mesmo.
+    for (const b of $$('[data-act="shuffle-toggle"]')) b.setAttribute('aria-pressed', String(P.shuffle));
     for (const b of els('b-repeat', 'np-repeat', 'fx-repeat')) {
       b.classList.toggle('on', P.repeat !== 'off');
       b.setAttribute('aria-label', labels[P.repeat]);
@@ -916,9 +1366,11 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function paintVolume() {
     const v = P.muted ? 0 : P.volume;
-    bar.vol.value = Math.round(v * 100);
-    setRange(bar.vol, v);
-    bar.vol.setAttribute('aria-valuetext', Math.round(v * 100) + '%');
+    for (const el of els('vol', 'fx-vol')) {
+      el.value = Math.round(v * 100);
+      setRange(el, v);
+      el.setAttribute('aria-valuetext', Math.round(v * 100) + '%');
+    }
     for (const b of els('b-mute', 'fx-mute')) {
       b.innerHTML = icon(v === 0 ? 'mute' : v < 0.5 ? 'vol1' : 'vol');
       b.setAttribute('aria-label', P.muted ? 'Ativar som' : 'Silenciar');
@@ -936,7 +1388,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   function queueHTML() {
     const up = P.upcoming(60);
     let h = '';
-    if (P.current) h += `<div class="q-sec"><span>Tocando agora</span></div>${queueItem(P.current, null, 0, true)}`;
+    if (P.current) h += `<div class="q-sec"><span>Tocando agora</span>${up.queue.length + up.next.length ? '<button data-act="q-save">Salvar como playlist</button>' : ''}</div>${queueItem(P.current, null, 0, true)}`;
     if (up.queue.length) h += `<div class="q-sec"><span>A seguir na fila</span><button data-act="q-clear">Limpar fila</button></div>${up.queue.map((id, i) => queueItem(id, 'q-play', i)).join('')}`;
     if (up.next.length) h += `<div class="q-sec"><span>A seguir de ${esc(up.src ? up.src.name || SRC_NAMES[up.src.type] : 'Músicas')}</span></div>${up.next.map((id, k) => queueItem(id, 'q-next', k)).join('')}`;
     if (!h) h = `<div class="empty">${icon('queue')}<h2>A fila está vazia</h2><p>Toque um álbum ou adicione músicas à fila pelo menu ⋯ de cada uma.</p></div>`;
@@ -946,12 +1398,15 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!$('#queue').hidden) $('#queue-b').innerHTML = queueHTML();
     if (!$('#np').hidden && UI.npTab === 'queue') $('#np-panel').innerHTML = queueHTML();
   }
+  let queueBack = null;
   function toggleQueue(force) {
     const q = $('#queue');
     const open = force === undefined ? q.hidden : force;
     const inside = q.contains(document.activeElement);
     q.hidden = !open;
     $('#b-queue').setAttribute('aria-pressed', String(open));
+    if (queueBack) queueBack = void queueBack();
+    if (open && UI.mobile.matches) queueBack = onBack(() => toggleQueue(false));
     if (open) {
       paintQueue();
       if (UI.mobile.matches || innerWidth < 1200) q.querySelector('.ib').focus();
@@ -976,9 +1431,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     UI.npOpener = document.activeElement;
     paintNp();
     np.querySelector('[data-act="close-np"]').focus();
+    if (!npBack) npBack = onBack(closeNp);
     startLoop();
   }
+  let npBack = null;
   function closeNp() {
+    if (npBack) npBack = void npBack();
     $('#np').hidden = true;
     $('#app').inert = fluxoOn();
     if (UI.npOpener && UI.npOpener.isConnected) UI.npOpener.focus({ preventScroll: true });
@@ -1081,7 +1539,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       ? list
           .map((p) => `<a data-go="playlist" data-id="${esc(p.id)}" tabindex="0" role="link" title="${esc(p.name)}" data-menu="playlist:${esc(p.id)}"><span class="pl-art">${mosaic(L.playlistCovers(p), u.hueOf(p.name))}</span><span class="label">${esc(p.name)}</span></a>`)
           .join('')
-      : `<p class="side-h label" style="font-weight:500">Crie playlists pelo botão +</p>`;
+      : `<p class="side-h label" style="font-weight:500">${FINE ? 'Arraste músicas para cá ou use o botão +' : 'Crie playlists pelo botão +'}</p>`;
     for (const a of $$('#side-pls a')) a.classList.toggle('on', UI.route && UI.route.v === 'playlist' && UI.route.id === a.dataset.id);
   }
 
@@ -1228,7 +1686,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   V.on('like', (id) => {
     if (id === P.current) paintLike();
     if (UI.route && UI.route.v === 'curtidas') return refreshSoon();
-    for (const l of UI.lists) if (l.rows.size) l.refresh();
+    for (const l of UI.lists) if ([...l.rows.values()].some((r) => r.dataset.id === id)) l.refresh();
   });
   V.on('playlists', () => {
     paintSidePlaylists();
@@ -1283,9 +1741,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   UI.mobile.addEventListener('change', () => UI.route && refresh());
 
   Object.assign(UI, {
-    cover, mosaic, card, albumCard, artistCard, playlistCard, tile, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
-    mountList, updateRows, go, step, render, refresh, refreshSoon, menu, closeMenu, trackMenu, ctxMenu, playlistSub, addTo, newPlaylist,
-    renamePlaylist, deletePlaylist, removeTracksAsk, like, dialog, closeDialogs, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
+    cover, mosaic, card, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
+    mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, menu, closeMenu, trackMenu, rowMenu, ctxMenu, playlistSub, addTo, newPlaylist, nextName,
+    renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, paintNp, fromHTML,
     addFolder, addFiles, importFlow, showTask, hideTask, likedIds, artistTracks,
   });

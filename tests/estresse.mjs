@@ -74,7 +74,7 @@ const WORDS = ['a', 'ana', 'café', 'cancao', 'zzz', '<b>x</b>', 'lua', ' ', 'Ó
 
 // Escolhe, dentro da página, um elemento clicável visível e devolve o ponto central dele.
 function candidate(r) {
-  const sel = 'button, a[data-go], a[href^="#"], [data-act], .tr, .tile, .card, .chip, .r-song, [role="img"][tabindex], [role="slider"], input[type=range], .range';
+  const sel = 'button, a[data-go], a[href^="#"], [data-act], .tr, .card, .chip, .r-song, [role="img"][tabindex], [role="slider"], input[type=range], .range';
   const els = [...document.querySelectorAll(sel)].filter((el) => {
     if (el.closest('[hidden], [inert]') || el.disabled) return false;
     const b = el.getBoundingClientRect();

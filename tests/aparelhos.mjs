@@ -250,7 +250,7 @@ async function step(name, fn) {
     console.log('  ✓ ' + name);
   } catch (e) {
     failed.push(name);
-    console.log('  ✗ ' + name + '\n      ' + String((e && e.message) || e).split('\n')[0]);
+    console.log('  ✗ ' + name + '\n      ' + String((e && e.message) || e).split('\n').slice(0, 3).join('\n      '));
     // O estado da sincronização nos dois, para entender a falha sem rodar de novo.
     for (const [p, who] of [[pc, 'computador'], [cel, 'celular']]) {
       if (!p || p.isClosed()) continue;
@@ -456,18 +456,33 @@ await step('celular: pergunta quais músicas trazer, com quantas são e o tamanh
   await cel.click('.dlg [data-choice="tudo"]');
 });
 
-await step('andamento: no canto e em Ajustes, no celular (recebendo) e no computador (enviando)', async () => {
-  await until(cel, () => !document.querySelector('#task').hidden && /Recebendo do Computador Linux/.test(document.querySelector('#task-title').textContent), null, 20000);
-  await until(pc, () => !document.querySelector('#task').hidden && /Enviando para o Celular Android/.test(document.querySelector('#task-title').textContent), null, 20000);
-  await until(cel, () => /Recebendo \d+ de 21 músicas/.test(document.querySelector('#sync-set [data-dev-st]').textContent) && !document.querySelector('#sync-set [data-dev-m]').hidden, null, 10000);
+await step('andamento: em Ajustes, na linha do aparelho, com “Parar”; nas outras telas, no canto', async () => {
+  const line = (p, what) =>
+    until(
+      p,
+      (what) => {
+        const q = (s) => document.querySelector('#sync-set ' + s);
+        return new RegExp(`^${what} \\d+ de 21 músicas`).test(q('[data-dev-st]').textContent) && !q('[data-dev-m]').hidden && q('[data-dev-go]').textContent === 'Parar' && document.querySelector('#task').hidden;
+      },
+      what,
+      20000
+    );
+  await Promise.all([line(cel, 'Recebendo'), line(pc, 'Enviando')]);
   await shot(cel, 'celular-recebendo');
   await shot(pc, 'computador-enviando');
+  for (const p of [cel, pc]) await js(p, () => V.ui.go('inicio'));
+  const corner = (p, title) => until(p, (t) => !document.querySelector('#task').hidden && document.querySelector('#task-title').textContent === t, title, 10000);
+  await Promise.all([corner(cel, 'Recebendo do Computador Linux'), corner(pc, 'Enviando para o Celular Android')]);
+  await shot(cel, 'celular-recebendo-inicio');
+  await js(pc, () => V.ui.go('ajustes'));
+  await line(pc, 'Enviando');
 });
 
 await step('“Parar” no celular interrompe o envio, e ele não recomeça sozinho', async () => {
   await until(cel, () => V.sync.list()[0].session && V.sync.list()[0].session.recv.n >= 3, null, 30000);
   await cel.click('#task [data-act="sync-stop"]');
   await toastHas(cel, 'Envio parado');
+  await js(cel, () => V.ui.go('ajustes'));
   const n = await copies(cel);
   ok(n >= 3 && n < 21, 'recebidas: ' + n);
   await until(pc, () => !V.sync.list()[0].session && document.querySelector('#task').hidden, null, 10000);
@@ -490,8 +505,9 @@ await step('“Sincronizar agora” no celular continua de onde parou, na hora',
 });
 
 await step('“Parar” no computador pausa o envio; o celular avisa que pausou lá e não insiste', async () => {
-  await pc.click('#task [data-act="sync-stop"]');
+  await pc.click('#sync-set [data-act="sync-stop"]');
   await toastHas(pc, 'Envio parado');
+  await until(pc, () => document.querySelector('#sync-set [data-dev-go]').textContent === 'Sincronizar agora', null, 3000);
   await toastHas(cel, 'O envio foi pausado no Computador Linux', 10000);
   await until(cel, () => !V.sync.list()[0].session && document.querySelector('#task').hidden, null, 10000);
   const n = await copies(cel);
@@ -524,13 +540,14 @@ await step('“Sincronizar agora” no computador continua e termina (21 música
       vis: document.visibilityState,
       list: JSON.stringify({ ...V.sync.list()[0], stats: undefined }),
     }));
+  const done = (r) => !/Recebendo|Pausado/.test(r.st) && /sincronizado/.test(r.st) && !r.bar && /^21 músicas vieram de lá$/.test(r.n);
   const t0 = Date.now();
   let r = await row();
-  while (Date.now() - t0 < 5000 && (/Recebendo|Pausado/.test(r.st) || r.bar || !/^21 músicas vieram de lá$/.test(r.n))) {
+  while (Date.now() - t0 < 5000 && !done(r)) {
     await sleep(200);
     r = await row();
   }
-  ok(!/Recebendo|Pausado/.test(r.st) && /sincronizado/.test(r.st) && !r.bar && /^21 músicas vieram de lá$/.test(r.n), 'a linha do aparelho ficou parada: ' + JSON.stringify(r));
+  ok(done(r), 'a linha do aparelho ficou parada: ' + JSON.stringify(r));
   // No computador, a conexão fecha um instante depois (o "bye"): espera a linha assentar.
   const pcRow = () => document.querySelector('#sync-set [data-dev-st]').textContent;
   await until(pc, () => !V.sync.list()[0].session && /sincronizado/.test(document.querySelector('#sync-set [data-dev-st]').textContent), null, 10000).catch(() => {});
@@ -547,6 +564,24 @@ await step('celular: as mesmas músicas, capas, letras, curtidas, playlist, cont
   ok(!(await js(cel, () => [...V.lib.tracks.values()].some((t) => t.src === 'demo'))), 'as músicas de exemplo continuaram');
   ok(!(await js(cel, () => window.__xss)), 'o título com HTML virou código');
   await shot(cel, 'celular-pronto');
+});
+
+// Até a 1.6.2, a limpeza das músicas de exemplo, na primeira música recebida, levava as capas que esperavam
+// a música delas. Aqui elas somem de propósito, e a Trilha é aberta de novo, como depois de atualizar.
+await step('celular: capas que faltam em músicas que já estão lá voltam sozinhas quando a Trilha abre de novo', async () => {
+  const withCover = (p) => js(p, () => [...V.lib.tracks.values()].filter((t) => t.cover && V.lib.covers.has(t.cover)).length);
+  const want = await withCover(cel);
+  await js(cel, async () => {
+    for (const id of [...V.lib.covers.keys()]) await V.store.del('covers', id);
+  });
+  await cel.close();
+  cel = await openPage(celCtx, 'celular');
+  ok(want > 0 && (await withCover(cel)) < want, 'as capas deviam ter sumido antes de voltar');
+  await until(cel, (n) => [...V.lib.tracks.values()].filter((t) => t.cover && V.lib.covers.has(t.cover)).length === n, want, 40000);
+  await until(cel, () => !V.sync.list()[0].session && !V.sync.pairs[0].need, null, 10000);
+  await js(cel, () => V.ui.go('albuns'));
+  await until(cel, () => document.querySelectorAll('#view img.cover[src^="blob:"]').length > 0, null, 5000);
+  await js(cel, () => V.ui.go('ajustes'));
 });
 
 await step('celular: toca uma música recebida', async () => {

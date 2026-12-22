@@ -32,6 +32,7 @@
   const L = {
     tracks: new Map(), // id → track (persistido)
     covers: new Map(), // id → { id, thumb, full, color }
+    held: new Set(), // conjuntos de capas que a limpeza não leva: as de músicas que ainda vêm de outro aparelho (sync.js)
     playlists: new Map(),
     roots: new Map(), // pastas vinculadas
     session: new Map(), // id → File, para músicas "só nesta sessão"
@@ -1104,16 +1105,18 @@
     await gcCovers(covers);
     changed();
   }
-  // Apaga as capas que nenhuma música usa. Com uma importação em andamento, a capa recém-gravada de
-  // uma música que ainda está sendo lida não tem dona em L.tracks: aí só as capas das músicas
-  // removidas (cand) podem sair, e nunca uma que a importação já entregou (claimed), senão ela
-  // sumiria e a música ficaria sem capa.
+  // Apaga, das capas indicadas (cand), as que ninguém usa mais. Só as indicadas: as outras sem dona podem
+  // estar esperando a dela, como a capa que chegou de outro aparelho antes da música ou a imagem que acabou
+  // de ser baixada. Até a 1.6.2 a limpeza varria todas, e quem recebia músicas ficava sem as capas dos
+  // arquivos. Uma indicada também fica se a importação já a entregou a uma música que ainda está lendo
+  // (claimed) ou se ela é de uma música que ainda vem de outro aparelho (held).
   async function gcCovers(cand) {
     const used = new Set([...L.tracks.values()].map((t) => t.cover));
     for (const c of claimed) used.add(c);
+    for (const set of L.held) for (const c of set) used.add(c);
     for (const m of [L.art.r, L.art.a]) for (const e of m.values()) if (e.cover) used.add(e.cover); // imagens escolhidas do computador
-    const pool = running.size && cand ? cand : L.covers.keys();
-    const dead = [...pool].filter((id) => L.covers.has(id) && !used.has(id));
+    const dead = [...new Set(cand)].filter((id) => L.covers.has(id) && !used.has(id));
+    if (!dead.length) return;
     for (const id of dead) {
       L.covers.delete(id);
       for (const k of [id, id + ':f']) {
@@ -1123,6 +1126,12 @@
     }
     await store.delMany('covers', dead).catch(() => {});
   }
+  // As que sobraram sem dona de uma importação ou de um envio interrompido. Quem chama é sync.js, uma vez,
+  // ao abrir, e só quando não há músicas para receber: as capas chegam antes delas, e o próximo envio
+  // continua com as que já estão aqui. Se alguma leitura do banco falhou, não apaga nada: sem a lista
+  // de músicas inteira, uma capa em uso pareceria sobra.
+  let whole = false;
+  const sweepCovers = () => (whole ? gcCovers(L.covers.keys()) : Promise.resolve());
   async function removeDemo() {
     const ids = [...L.tracks.values()].filter((t) => t.src === 'demo').map((t) => t.id);
     await removeTracks(ids);
@@ -1237,6 +1246,28 @@
     savePl(p);
     V.emit('playlists', { id: p.id });
   }
+  // Várias músicas de uma vez (arrastar uma seleção): saem de onde estão e entram juntas, na ordem em que
+  // estavam na playlist, antes da que está na posição before (p.ids.length: no fim).
+  function movePlaylistItems(pid, ids, before) {
+    const p = L.playlists.get(pid);
+    if (!p) return;
+    const set = new Set(ids);
+    const moving = p.ids.filter((id) => set.has(id));
+    if (!moving.length) return;
+    before = u.clamp(before, 0, p.ids.length);
+    const next = [...p.ids.slice(0, before).filter((id) => !set.has(id)), ...moving, ...p.ids.slice(before).filter((id) => !set.has(id))];
+    if (next.every((id, i) => id === p.ids[i])) return; // já estavam ali
+    setPlaylistIds(pid, next);
+  }
+  // Troca a lista inteira de uma vez: ordenar, tirar várias, desfazer. Uma mudança só, uma gravação só.
+  function setPlaylistIds(pid, ids) {
+    const p = L.playlists.get(pid);
+    if (!p) return;
+    p.ids = [...new Set(ids)];
+    bump(p);
+    savePl(p);
+    V.emit('playlists', { id: p.id });
+  }
   function insertIntoPlaylist(pid, index, id) {
     const p = L.playlists.get(pid);
     if (!p) return;
@@ -1334,6 +1365,146 @@
     const month = Date.now() - 30 * 864e5;
     const list = [...L.albums.values()].filter((a) => !a.loose && (a.lastPlayed || 0) < month);
     return u.shuffle(list, u.rng(u.daySeed() + 7)).slice(0, limit).map((a) => a.id);
+  }
+
+  /* ---------- sugestões para uma playlist ---------- */
+  const decadeOf = (t) => (t.year >= 1900 && t.year <= 2100 ? Math.floor(t.year / 10) * 10 : 0);
+  // Os gêneros se repetem muito: cada texto ("Rock; Pop") é dividido uma vez só.
+  const genreMemo = new Map();
+  const genresOf = (t) => {
+    if (!t.genre) return [];
+    let g = genreMemo.get(t.genre);
+    if (!g) {
+      if (genreMemo.size > 5000) genreMemo.clear();
+      genreMemo.set(t.genre, (g = String(t.genre).split(/\s*;\s*/).filter(Boolean).map(u.norm)));
+    }
+    return g;
+  };
+  const spaced = (s) => ` ${u.norm(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+  // Num texto que passou por spaced(): "anos 90", "década de 1990" e "90s" são décadas; "2019" é um ano.
+  function yearsIn(text) {
+    const decades = new Set();
+    const years = new Set();
+    const full = (x) => (x.length === 4 ? +x : +x + (+x >= 30 ? 1900 : 2000));
+    const rest = text.replace(/ (?:anos|decada(?: de)?) (\d{4}|\d0)(?= )| (\d0)s(?= )/g, (_, a, b) => {
+      decades.add(Math.floor(full(a || b) / 10) * 10);
+      return '';
+    });
+    for (const m of rest.matchAll(/ ((?:19|20)\d\d)(?= )/g)) years.add(+m[1]);
+    return { decades, years };
+  }
+  // O que o nome de uma playlist diz sobre ela: "Anos 90", "Verão 2019", "Rock para a estrada", o nome de um
+  // artista daqui, ou uma palavra que aparece nos títulos. Devolve música → de 0 a 1, ou null sem pista.
+  function nameHint(name) {
+    const text = spaced(name);
+    const words = text.split(' ').filter(Boolean);
+    if (!words.length || /^ (?:minha|nova) playlist /.test(text)) return null;
+    const { decades, years } = yearsIn(text);
+    const has = (key) => key.length > 2 && text.includes(spaced(key));
+    const genres = new Set();
+    for (const k of L.genres.keys()) {
+      const gw = spaced(k).split(' ');
+      if (has(k) || words.some((w) => w.length > 2 && gw.includes(w))) genres.add(k);
+    }
+    const ids = new Set();
+    const used = new Set(); // palavras de um artista achado pelo nome inteiro: “Maria Rita” não traz toda música com “Maria”
+    for (const r of L.artists.values()) {
+      if (!has(r.key)) continue;
+      for (const id of r.tracks) ids.add(id);
+      for (const w of spaced(r.key).split(' ')) used.add(w);
+    }
+    const long = words.filter((w) => w.length > 3 && !used.has(w) && !/^(?:anos?|decada|para|musicas?|playlist|minhas?|meus?|melhores?|favorit[ao]s?)$/.test(w));
+    if (!decades.size && !years.size && !genres.size && !ids.size && !long.length) return null;
+    return (t) => {
+      if (ids.has(t.id) || years.has(t.year) || decades.has(decadeOf(t)) || (genres.size && genresOf(t).some((k) => genres.has(k)))) return 1;
+      if (!long.length) return 0;
+      const s = L.text.get(t.id) || '';
+      return long.some((w) => s.includes(w)) ? 0.5 : 0;
+    };
+  }
+  // Músicas daqui que combinam com as de uma playlist (ids). A nota soma o que têm em comum (artista, gênero,
+  // década), o que anda junto em outras playlists e o que foi ouvido na mesma hora; curtidas, mais ouvidas e
+  // recém-chegadas desempatam. O nome da playlist pesa mais no começo e menos conforme ela cresce. Com a
+  // playlist vazia e um nome sem pista, vêm as que a pessoa mais ouve. Tudo com o que está no aparelho.
+  // o: { name, limit, skip (ids que não devem aparecer), pid (a própria playlist), seed }
+  function suggest(ids, o = {}) {
+    const limit = o.limit || 30;
+    const have = ids.map((id) => L.tracks.get(id)).filter(Boolean);
+    const n = have.length;
+    const out = new Set(ids);
+    for (const id of o.skip || []) out.add(id);
+    const count = (keys) => {
+      const m = new Map();
+      for (const t of have) for (const k of new Set(keys(t))) m.set(k, (m.get(k) || 0) + 1);
+      return m;
+    };
+    const byArtist = (t) => artistsOf(t).map(u.norm);
+    const A = count(byArtist);
+    const G = count(genresOf);
+    const D = count((t) => [decadeOf(t)]);
+    const near = new Map(); // ouvidas perto (até 3 posições e 40 min) de uma que está na playlist
+    const inPl = new Set(ids);
+    if (n) {
+      const h = L.history;
+      for (let i = 0; i < h.length; i++) {
+        if (!inPl.has(h[i].id)) continue;
+        for (let j = Math.max(0, i - 3); j <= Math.min(h.length - 1, i + 3); j++) {
+          if (!inPl.has(h[j].id) && Math.abs(h[j].at - h[i].at) < 24e5) near.set(h[j].id, (near.get(h[j].id) || 0) + 1);
+        }
+      }
+      for (const p of L.playlists.values()) {
+        if (p.id === o.pid) continue;
+        let k = 0;
+        for (const id of p.ids) if (inPl.has(id)) k++;
+        if (!k) continue;
+        const w = 2 * Math.min(1, k / Math.min(n, 6));
+        for (const id of p.ids) if (!inPl.has(id)) near.set(id, (near.get(id) || 0) + w);
+      }
+    }
+    const hint = nameHint(o.name || '');
+    const hw = 4 / (1 + n / 4);
+    const rnd = u.rng(o.seed || u.daySeed());
+    const month = Date.now() - 30 * 864e5;
+    const best = (m, keys) => keys.reduce((x, k) => Math.max(x, m.get(k) || 0), 0);
+    const all = [];
+    for (const t of L.tracks.values()) {
+      const r = rnd(); // um por música, sempre na mesma ordem: a mesma semente dá as mesmas sugestões
+      if (out.has(t.id) || !available(t) || !playable(t)) continue;
+      const keys = byArtist(t);
+      let s = 0;
+      if (n) {
+        const d = decadeOf(t);
+        s = 3 * Math.sqrt(best(A, keys) / n) + 2 * Math.sqrt(best(G, genresOf(t)) / n) + (d ? 0.8 * ((D.get(d) || 0) / n) : 0) + Math.min(3, 0.6 * (near.get(t.id) || 0));
+      }
+      if (hint) s += hw * hint(t);
+      if (s > 0) s += 10; // as que têm algo a ver vêm antes de qualquer outra
+      s += (t.liked ? 0.5 : 0) + Math.min(0.8, Math.log2(1 + (t.plays || 0)) / 7) + ((t.added || 0) > month ? 0.2 : 0) + r * 0.3;
+      all.push({ id: t.id, s, k: keys[0] || '', al: L.albumOf.get(t.id) });
+    }
+    // Só as melhores entram na escolha final, que evita uma fileira do mesmo artista ou do mesmo álbum.
+    const K = Math.max(200, limit * 6);
+    if (all.length > K) {
+      const cut = Float64Array.from(all, (x) => x.s).sort()[all.length - K];
+      for (let i = all.length - 1; i >= 0; i--) if (all[i].s < cut) (all[i] = all[all.length - 1]), all.pop();
+    }
+    all.sort((a, b) => b.s - a.s || (a.id < b.id ? -1 : 1));
+    const seen = new Map();
+    const pen = (x) => 0.55 * (seen.get(x.k) || 0) + 0.35 * (seen.get(x.al) || 0);
+    const res = [];
+    while (res.length < limit && all.length) {
+      let bi = 0;
+      let bs = -Infinity;
+      for (let i = 0; i < all.length; i++) {
+        const v = all[i].s - pen(all[i]);
+        if (v > bs) (bs = v), (bi = i);
+        else if (all[i].s < bs) break; // daqui em diante nenhuma passa, mesmo sem desconto
+      }
+      const [x] = all.splice(bi, 1);
+      seen.set(x.k, (seen.get(x.k) || 0) + 1);
+      seen.set(x.al, (seen.get(x.al) || 0) + 1);
+      res.push(x.id);
+    }
+    return res;
   }
 
   /* ---------- backup (sem áudio) ---------- */
@@ -1455,15 +1626,18 @@
     return JSON.stringify([t.title, t.album, t.artists]) !== before;
   }
   async function load() {
+    let fine = true;
+    const must = (p) => p.catch(() => ((fine = false), []));
     const [tracks, covers, playlists, roots, history, rules, art] = await Promise.all([
-      store.all('tracks').catch(() => []),
+      must(store.all('tracks')),
       store.all('covers').catch(() => []),
       store.all('playlists').catch(() => []),
       store.all('roots').catch(() => []),
       store.kv('history', []),
       store.kv('pathRules', 0),
-      store.range('kv', ART_KV, ART_KV + '\uffff').catch(() => []),
+      must(store.range('kv', ART_KV, ART_KV + '\uffff')),
     ]);
+    whole = fine;
     for (const rec of art) {
       const m = rec && /^arte:([ra]):(.+)$/.exec(rec.k);
       const v = m && cleanArt(rec.v);
@@ -1503,9 +1677,9 @@
     coverOf, setArt, keepArt, applyArt, cleanArt, webOk, artSaved,
     rebuild, changed, sorted, playable, available, getFile, lyricsOf, rootPermission, needsPermission,
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
-    saveTrack, removeTracks, removeDemo, clearAll, clearListening, toggleLike, countPlay,
-    createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,
-    search, recentSources, dailyMix, rediscover, exportBackup, importBackup, load, stats, trackId,
+    saveTrack, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
+    createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,
+    suggest, search, recentSources, dailyMix, rediscover, exportBackup, importBackup, load, stats, trackId,
   });
   V.lib = L;
 })();

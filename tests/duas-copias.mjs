@@ -338,11 +338,13 @@ await step('“Copiar detalhes”: o relatório de 21 de dezembro continua “is
   ok(/motivo provável: isolado/.test(old.copied) && !/caiu/.test(old.copied), old.copied);
   const versao = await js(pc, () => V.versao);
   ok(/chegou a conectar: não deu para saber/.test(old.copied) && /O outro: Trilha anterior à 1\.6\.1/.test(old.copied) && old.copied.startsWith(`Trilha ${versao} · `), old.copied);
-  ok(/não deixa os aparelhos conversarem entre si/.test(old.screen), 'texto na tela: ' + old.screen.slice(0, 300));
-  // Num celular que exige a permissão de rede local (Android 17), a conferência pode não ter visto a falta.
+  ok(/O Celular Android não respondeu pelo Wi-Fi\. Confira se os dois estão no mesmo Wi-Fi/.test(old.screen), 'texto na tela: ' + old.screen.slice(0, 300));
+  // Num celular que exige a permissão de rede local (Android 17), lembra dela só quando não se sabe se está lá.
   ok(!/Dispositivos por perto/.test(old.screen), 'Android 14: não fala da permissão que ele não tem');
+  const naoSei = await report({}, { os: 'Android 17', lan: '' });
+  ok(/com o mesmo nome\. No Celular Android, confira também se o navegador tem a permissão “Dispositivos por perto”\./.test(naoSei.screen), 'Android 17 sem conferir: lembra da permissão: ' + naoSei.screen.slice(0, 500));
   const a17 = await report({}, { os: 'Android 17', lan: 'ok' });
-  ok(/não deixa os aparelhos conversarem entre si/.test(a17.screen) && /confira também se o navegador tem a permissão “Dispositivos por perto”/.test(a17.screen), 'Android 17: lembra da permissão: ' + a17.screen.slice(0, 500));
+  ok(/não respondeu pelo Wi-Fi/.test(a17.screen) && !/Dispositivos por perto/.test(a17.screen), 'Android 17 com a permissão: não manda conferir de novo: ' + a17.screen.slice(0, 500));
   ok(/· Android 17 · rede: wifi · rede local: liberada/.test(a17.copied), a17.copied);
   const semPermissao = await report({ peerLan: 'falta' }, { os: 'Android 17', lan: 'falta' });
   ok(/motivo provável: android-la/.test(semPermissao.copied) && /Falta uma permissão no .*toque em “Permitir no Android”/.test(semPermissao.screen), 'a falta no celular, vista do computador: ' + semPermissao.screen.slice(0, 500));

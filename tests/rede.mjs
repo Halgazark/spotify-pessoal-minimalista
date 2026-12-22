@@ -13,8 +13,12 @@
 //
 // Uso (como root; precisa de iproute2, iptables e ebtables):
 //   node tests/rede.mjs <pasta_fixtures> [pasta_capturas] [cenário]
-// Com a pasta de capturas, cada aparelho guarda uma imagem da tela a cada aviso novo. Com um cenário
-// (livre, sem-multicast, isolado, android17, android17-recusa), roda só ele.
+// Com a pasta de capturas, cada aparelho guarda uma imagem da tela a cada aviso novo e tudo o que
+// aconteceu, com a hora (<cenário>-pc.txt e <cenário>-cel.txt). Com um cenário
+// (livre, sem-multicast, dois-roteadores, volta, isolado, android17, android17-recusa), roda só ele; com
+// vários, separados por vírgula, só esses.
+// ORDEM=computador ou ORDEM=celular fixa quem abre a conexão direta (o aparelho de id menor); sem ela, cada
+// cenário sorteia, e o resultado diz quem foi.
 // Sem root ou sem as ferramentas, diz por que pulou e sai com 0.
 //
 // Cenários (cada um na sua rede, todos ao mesmo tempo):
@@ -22,8 +26,13 @@
 //   sem-multicast     roteador que não repassa multicast: a conexão não abre; o celular explica e mostra
 //                     "Permitir a câmera", o computador manda tocar nele; com a permissão, a Trilha tenta
 //                     de novo sozinha e as músicas chegam;
-//   isolado           isolamento de clientes (rede de convidados), com a câmera já permitida: a conexão
-//                     não abre e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem entre si;
+//   dois-roteadores   o celular num segundo roteador da casa, com a câmera já permitida: o computador não
+//                     alcança o endereço dele, e ele só vê um nome .local, que não passa de um roteador
+//                     para o outro. O computador oferece "Permitir a câmera", e as músicas chegam;
+//   volta             a rede segura tudo e depois volta: sem ninguém tocar em nada, a Trilha tenta de novo
+//                     em poucos segundos e as músicas chegam;
+//   isolado           isolamento de clientes (rede de convidados), com a câmera já permitida no celular: a
+//                     pessoa permite também no computador, não adianta, e os dois dizem por quê;
 //   android17         celular com Android 17 sem a permissão, na tela Início: um aviso oferece
 //                     "Permitir", o computador aponta para o celular, e as músicas chegam em seguida;
 //   android17-recusa  o mesmo em Ajustes, com o botão "Permitir no Android"; a pessoa recusa, lê o
@@ -83,7 +92,7 @@ async function conductor(fixArg, shotsArg, only) {
   function wifi(n) {
     const br = 'trbr' + n;
     const site = `10.78.${n}.1`;
-    const ns = { cel: 'trilha-cel' + n, pc: 'trilha-pc' + n };
+    const ns = { cel: 'trilha-cel' + n, pc: 'trilha-pc' + n, rot: 'trilha-rot' + n };
     const veth = { cel: 'trv-cel' + n, pc: 'trv-pc' + n };
     const ip = { cel: `10.78.${n}.2`, pc: `10.78.${n}.3` };
     const inside = (who, ...a) => sh('ip', 'netns', 'exec', ns[who], ...a);
@@ -123,9 +132,33 @@ async function conductor(fixArg, shotsArg, only) {
           inside(who, 'ip', 'link', 'set', 'eth0', 'up');
           inside(who, 'ip', 'route', 'add', 'default', 'via', site);
         }
+        if (kind === 'dois-roteadores') {
+          // Um segundo roteador entre o celular e a ponte, com a rede dele (192.168.50.x) e o NAT de sempre:
+          // de dentro para fora passa; de fora, ninguém alcança o celular.
+          const peer = 'trp-lan' + n;
+          sh('ip', 'netns', 'add', ns.rot);
+          sh('ip', 'netns', 'exec', ns.cel, 'ip', 'link', 'set', 'eth0', 'down');
+          inside('cel', 'ip', 'addr', 'flush', 'dev', 'eth0');
+          inside('cel', 'ip', 'link', 'set', 'eth0', 'name', 'wan');
+          inside('cel', 'ip', 'link', 'set', 'wan', 'netns', ns.rot);
+          inside('rot', 'ip', 'link', 'set', 'lo', 'up');
+          inside('rot', 'ip', 'addr', 'add', ip.cel + '/24', 'dev', 'wan');
+          inside('rot', 'ip', 'link', 'set', 'wan', 'up');
+          inside('rot', 'ip', 'route', 'add', 'default', 'via', site);
+          inside('rot', 'ip', 'link', 'add', 'lan', 'type', 'veth', 'peer', 'name', peer);
+          inside('rot', 'ip', 'link', 'set', peer, 'netns', ns.cel);
+          inside('rot', 'ip', 'addr', 'add', '192.168.50.1/24', 'dev', 'lan');
+          inside('rot', 'ip', 'link', 'set', 'lan', 'up');
+          inside('rot', 'sh', '-c', 'echo 1 > /proc/sys/net/ipv4/ip_forward');
+          inside('rot', 'iptables', '-t', 'nat', '-A', 'POSTROUTING', '-o', 'wan', '-j', 'MASQUERADE');
+          inside('cel', 'ip', 'link', 'set', peer, 'name', 'eth0');
+          inside('cel', 'ip', 'addr', 'add', '192.168.50.2/24', 'dev', 'eth0');
+          inside('cel', 'ip', 'link', 'set', 'eth0', 'up');
+          inside('cel', 'ip', 'route', 'add', 'default', 'via', '192.168.50.1');
+        }
         nobody();
         if (kind === 'sem-multicast') for (const who of ['cel', 'pc']) for (const chain of ['INPUT', 'OUTPUT']) inside(who, 'iptables', '-I', chain, '-p', 'udp', '--dport', '5353', '-j', 'DROP');
-        if (kind === 'isolado') apart('-A');
+        if (kind === 'isolado' || kind === 'volta') apart('-A');
         if (/^android17/.test(kind)) {
           inside('cel', 'iptables', '-F');
           for (const [chain, side] of [['OUTPUT', '-d'], ['INPUT', '-s']]) {
@@ -138,6 +171,7 @@ async function conductor(fixArg, shotsArg, only) {
         }
       },
       allow: nobody, // a permissão "Dispositivos por perto" chegou
+      open: () => apart('-D'), // a rede deixou de separar os dois
     };
   }
   const nets = [];
@@ -150,32 +184,37 @@ async function conductor(fixArg, shotsArg, only) {
   for (const k of ['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy', 'GLOBAL_AGENT_HTTP_PROXY']) delete env[k];
   // Um cenário: rede, os dois aparelhos (opções de cada um) e o que conferir no fim.
   async function scenario(name, kind, opts, check, limit) {
-    if (only && kind !== only) return;
+    if (only && !only.split(',').includes(kind)) return;
     const shot = SHOTS ? ['fotos=' + path.join(SHOTS, kind)] : [];
     const w = wifi(nets.length);
     nets.push(w);
     w.up(kind);
     const { server, port, board } = await startServer({ root: ROOT, host: '0.0.0.0', board: true });
     const base = `http://${w.site}:${port}`;
+    const first = process.env.ORDEM === 'computador' ? 'pc' : process.env.ORDEM === 'celular' ? 'cel' : Math.random() < 0.5 ? 'pc' : 'cel';
     const logs = { pc: [], cel: [] };
     const kids = ['pc', 'cel'].map((who) => {
-      const k = spawn('ip', ['netns', 'exec', w.ns[who], process.execPath, SELF, '--aparelho', who, base, FIX, String(limit), ...(opts[who] || []), ...shot], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+      const k = spawn('ip', ['netns', 'exec', w.ns[who], process.execPath, SELF, '--aparelho', who, base, FIX, String(limit), ...(opts[who] || []), who === first ? 'abre' : 'espera', ...shot], { env, stdio: ['ignore', 'pipe', 'pipe'] });
       for (const s of [k.stdout, k.stderr]) s.on('data', (d) => logs[who].push(String(d)));
       return new Promise((r) => k.on('exit', r));
     });
     // O celular avisa quando a pessoa permite: o sistema deixa de barrar.
-    const watch = setInterval(() => board.get('permitir') && (clearInterval(watch), w.allow()), 100);
+    const watch = setInterval(() => {
+      if (board.get('permitir')) clearInterval(watch), w.allow();
+      if (board.get('abrir')) clearInterval(watch), w.open(); // a rede volta (cenário volta)
+    }, 100);
     await Promise.all(kids);
+    if (SHOTS) for (const who of ['pc', 'cel']) fs.writeFileSync(path.join(SHOTS, `${kind}-${who}.txt`), logs[who].join(''));
     clearInterval(watch);
     server.close();
     const get = (k) => board.get(k) || '';
     try {
-      check({ telas: { cel: get('telas-cel'), pc: get('telas-pc') }, detalhes: { cel: get('detalhes-cel'), pc: get('detalhes-pc') }, recebidas: +get('recebidas') || 0, tempo: +get('tempo') || 0 });
+      check({ telas: { cel: get('telas-cel'), pc: get('telas-pc') }, detalhes: { cel: get('detalhes-cel'), pc: get('detalhes-pc') }, recebidas: +get('recebidas') || 0, tempo: +get('tempo') || 0, via: get('via'), capas: get('capas'), desistiu: { cel: +get('desistiu-cel'), pc: +get('desistiu-pc') } });
       passed++;
-      console.log(`  ✓ ${name}${get('tempo') ? ` (${(+get('tempo') / 1000).toFixed(1)} s)` : ''}`);
+      console.log(`  ✓ ${name} (${get('tempo') ? `${(+get('tempo') / 1000).toFixed(1)} s; ` : ''}abriu: ${first === 'pc' ? 'computador' : 'celular'})`);
     } catch (e) {
       failed.push(name);
-      console.log(`  ✗ ${name}\n      ${e.message}`);
+      console.log(`  ✗ ${name} (abre: ${first === 'pc' ? 'computador' : 'celular'})\n      ${e.message}`);
       for (const who of ['cel', 'pc']) console.log(`      [${who}] ${logs[who].join('').split('\n').filter(Boolean).slice(-8).join('\n      ')}`);
     }
   }
@@ -185,7 +224,16 @@ async function conductor(fixArg, shotsArg, only) {
   console.log('\nRede: celular e computador, cada um na sua rede, numa ponte (como no mesmo Wi-Fi)');
   const last = (telas) => telas.split('\n').pop();
   await Promise.all([
-    scenario('mesmo Wi-Fi com multicast: a conexão direta abre e as 21 músicas chegam', 'livre', {}, (r) => ok(r.recebidas === 21, `recebidas: ${r.recebidas}`), 60),
+    scenario(
+      'mesmo Wi-Fi com multicast: a conexão direta abre e as 21 músicas chegam, com as capas',
+      'livre',
+      {},
+      (r) => {
+        ok(r.recebidas === 21, `recebidas: ${r.recebidas}`);
+        ok(r.capas === '14 de 14', `músicas com a imagem da capa: ${r.capas}`);
+      },
+      60
+    ),
     scenario(
       'roteador sem multicast: não abre; o celular explica e pede a câmera, o computador manda tocar nele; com a permissão, as músicas chegam',
       'sem-multicast',
@@ -198,20 +246,50 @@ async function conductor(fixArg, shotsArg, only) {
       120
     ),
     scenario(
-      'isolamento de clientes (câmera já permitida): não abre, e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem',
-      'isolado',
-      { cel: ['camera', 'explicar'] },
+      'dois roteadores em casa: o computador não alcança o celular; ele oferece “Permitir a câmera”, o celular manda tocar nele, e as músicas chegam',
+      'dois-roteadores',
+      { cel: ['camera'], pc: ['consertar'] },
       (r) => {
-        ok(r.recebidas === 0, `recebidas: ${r.recebidas}`);
-        ok(/não deixa os aparelhos conversarem entre si/.test(r.telas.cel), 'celular: ' + r.telas.cel.slice(-400));
-        ok(/não deixa os aparelhos conversarem entre si/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-400));
-        ok(!/Permitir a câmera/.test(last(r.telas.cel)), 'pediu a câmera, que já estava permitida');
-        ok(!/Permitir no Android/.test(r.telas.cel + r.telas.pc), 'pediu a permissão do Android, que não falta');
+        ok(/aviso: O Celular Android não respondeu pelo Wi-Fi\. .*mesmo nome\. Se estiver tudo certo, toque em “Permitir a câmera”.* · botões: Permitir a câmera, Copiar detalhes/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-600));
+        ok(/aviso: O Computador Linux não respondeu pelo Wi-Fi\. .* abra a Trilha no Computador Linux, em Ajustes → Seus aparelhos, e toque em “Permitir a câmera”.* · botões: Copiar detalhes/.test(r.telas.cel), 'celular: ' + r.telas.cel.slice(-600));
+        // O retrato do relatório de 22 de dezembro de 2026: o computador tenta o endereço do celular e nada
+        // chega lá; o celular nem tem um endereço para tentar.
         const d = r.detalhes.pc;
         ok(/motivo provável: isolado/.test(d) && /Endereços daqui: mdns · de lá: ip$/m.test(d), 'detalhes: ' + d);
         ok(/^Tentativas daqui: [1-9]\d* enviadas, 0 respondidas, 0 recebidas, 1 pelo Wi-Fi$/m.test(d), 'detalhes: ' + d);
+        ok(/^Tentativas daqui: 0 enviadas, 0 respondidas, 0 recebidas, 0 pelo Wi-Fi$/m.test(r.detalhes.cel), 'detalhes do celular: ' + r.detalhes.cel);
+        // Quem desiste avisa o outro: os dois explicam juntos, e um sabe quanto o outro tentou.
+        ok(Math.abs(r.desistiu.pc - r.desistiu.cel) < 4000, `desistiram com ${r.desistiu.cel - r.desistiu.pc} ms de diferença`);
+        ok(/^Tentativas de lá: [1-9]\d* enviadas, 0 respondidas, 0 recebidas, 1 pelo Wi-Fi/m.test(r.detalhes.cel), 'detalhes do celular: ' + r.detalhes.cel);
+        ok(r.recebidas === 21, `recebidas depois da permissão: ${r.recebidas}`);
       },
-      75
+      90
+    ),
+    scenario(
+      'a rede volta sozinha: a Trilha tenta de novo em poucos segundos, sem ninguém tocar em nada',
+      'volta',
+      { cel: ['camera', 'esperar'], pc: ['camera'] },
+      (r) => {
+        ok(r.recebidas === 21, `recebidas: ${r.recebidas}`);
+        ok(r.tempo > 0 && r.tempo < 20000, `demorou ${r.tempo} ms depois de a rede voltar`);
+        ok(/^via: host/.test(r.via), 'por onde abriu: ' + r.via);
+      },
+      90
+    ),
+    scenario(
+      'isolamento de clientes: a pessoa permite a câmera também no computador, não adianta, e os dois dizem por quê',
+      'isolado',
+      { cel: ['camera', 'explicar'], pc: ['consertar'] },
+      (r) => {
+        ok(r.recebidas === 0, `recebidas: ${r.recebidas}`);
+        for (const [quem, tela] of [['celular', r.telas.cel], ['computador', r.telas.pc]]) ok(/não respondeu pelo Wi-Fi\. .*Um aparelho não alcança o outro numa rede de convidados.*A Trilha continua tentando sozinha\. · botões: Copiar detalhes$/.test(last(tela)), `${quem}: ${tela.slice(-900)}`);
+        ok(!/Permitir no Android|Dispositivos por perto/.test(r.telas.cel + r.telas.pc), 'falou da permissão do Android, que não falta');
+        const d = r.detalhes.pc;
+        ok(/motivo provável: isolado/.test(d) && /Endereços daqui: ip · de lá: ip$/m.test(d), 'detalhes: ' + d);
+        ok(/^Tentativas daqui: [1-9]\d* enviadas, 0 respondidas, 0 recebidas, 1 pelo Wi-Fi$/m.test(d), 'detalhes: ' + d);
+        ok(/^Falhas seguidas: [1-9]\d* · última conexão que abriu: nenhuma ainda$/m.test(d), 'detalhes: ' + d);
+      },
+      130
     ),
     scenario(
       'Android 17 sem a permissão, no Início: um aviso oferece “Permitir”, o computador aponta para o celular, e as músicas chegam em seguida',
@@ -287,6 +365,16 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
   if (opts.includes('android17')) phone.userAgent = phone.userAgent.replace(/Android \d+/, 'Android 17');
   const ctx = await browser.newContext({ ...(role === 'cel' ? phone : { viewport: { width: 1280, height: 860 } }), permissions: opts.includes('camera') ? ['camera'] : [] });
   await ctx.addInitScript((cfg) => (window.__trilhaSync = cfg), { relays: [LOCAL.replace(/^http/, 'ws') + '/relay'], ice: [] });
+  // Sem tela, o Chromium diz "denied" para uma permissão em que ninguém mexeu. Para uma pessoa, seria "prompt".
+  await ctx.addInitScript(() => {
+    const query = navigator.permissions.query.bind(navigator.permissions);
+    const real = Object.getOwnPropertyDescriptor(PermissionStatus.prototype, 'state').get;
+    navigator.permissions.query = async (what) => {
+      const st = await query(what);
+      if (['camera', 'microphone'].includes(what.name)) Object.defineProperty(st, 'state', { get: () => (real.call(st) === 'granted' ? 'granted' : 'prompt') });
+      return st;
+    };
+  });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => say('erro na página:', e.message));
   // Os avisos do Chrome e do Android: aparecem quando a página pede algo a um endereço da rede local.
@@ -299,6 +387,13 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
   });
   await page.goto(LOCAL + '/index.html');
   await page.waitForSelector('html.ready', { timeout: 30000 });
+  // Quem tem o id menor abre a conexão direta.
+  await page.evaluate(async (id) => {
+    await V.sync.start();
+    const me = { ...V.sync.me, id };
+    await V.store.setKv('sync:me', me);
+    V.sync._t.setMe(me);
+  }, (opts.includes('abre') ? '0000' : 'ffff') + Math.random().toString(16).slice(2).padEnd(12, '0').slice(0, 12));
   if (role === 'pc') {
     await page.setInputFiles('#in-folder', path.join(FIX, 'biblioteca'));
     await page.waitForFunction(() => !V.lib.importing && [...V.lib.tracks.values()].filter((t) => t.src === 'blob').length >= 21, null, { timeout: 90000 });
@@ -322,10 +417,11 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
       return (w ? 'aviso: ' + w : 'sem aviso') + (b.length ? ' · botões: ' + b.join(', ') : '');
     });
   let seen = '';
+  let told = 0; // a falha que os detalhes contam
   let fixed = false;
   const fotos = (opts.find((o) => o.startsWith('fotos=')) || '').slice(6);
   let nShot = 0;
-  const tStart = Date.now();
+  let tStart = Date.now();
   while (Date.now() - t0 < LIMIT) {
     const sc = await screen();
     if (sc && sc !== seen.split('\n').pop()) {
@@ -336,29 +432,39 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
         await page.evaluate(() => document.querySelector('.dev')?.scrollIntoView({ block: 'center' }));
         await page.screenshot({ path: `${fotos}-${role}-${++nShot}.png` }).catch(() => {});
       }
-      // O texto de "Copiar detalhes", sem passar pela área de transferência.
-      if (/Copiar detalhes/.test(sc)) {
-        const text = await page.evaluate(async () => {
-          let got = '';
-          navigator.clipboard.writeText = async (t) => void (got = t);
-          await V.devices.copyDetails(V.sync.list()[0].id);
-          return got;
-        });
-        await ctl('detalhes-' + role, text);
-        say(text.replace(/\n/g, '\n      '));
-      }
+    }
+    // O texto de "Copiar detalhes" de cada falha, sem passar pela área de transferência.
+    const failed = /Copiar detalhes/.test(sc) ? await page.evaluate(() => (V.sync.list()[0].fail || { at: 0 }).at) : 0;
+    if (failed > told) {
+      if (!told) await ctl('desistiu-' + role, failed);
+      told = failed;
+      const text = await page.evaluate(async () => {
+        let got = '';
+        navigator.clipboard.writeText = async (t) => void (got = t);
+        await V.devices.copyDetails(V.sync.list()[0].id);
+        return got;
+      });
+      await ctl('detalhes-' + role, text);
+      say(text.replace(/\n/g, '\n      '));
+    }
+    if (opts.includes('consertar') && !fixed && /botões: Permitir a câmera/.test(sc)) {
+      // A pessoa olha as duas telas e toca no botão. Os dois desistem com 1 ou 2 s de diferença: espera o
+      // aviso do outro aparelho aparecer (até 15 s), com os detalhes anotados, antes da permissão.
+      const t1 = Date.now();
+      const other = role === 'cel' ? 'pc' : 'cel';
+      while (!(/Permitir a câmera/.test(await ctl('telas-' + other)) && (await ctl('detalhes-' + other))) && Date.now() - t1 < 15000) await sleep(400);
+      // Toca em "Permitir a câmera" e em "Permitir" no aviso do navegador. Aqui a permissão vem
+      // primeiro: o aviso de permissão mudada já faz a Trilha tentar de novo (e o botão some).
+      fixed = true;
+      await ctx.grantPermissions(['camera']);
+      await page.evaluate(() => document.querySelector('[data-act="sync-camera"]')?.click());
     }
     if (role === 'cel') {
-      if (opts.includes('consertar') && !fixed && /Permitir a câmera/.test(sc)) {
-        // A pessoa olha as duas telas e toca no botão do celular. Os dois desistem com 1 ou 2 s de
-        // diferença: espera o aviso do computador aparecer (até 15 s) antes da permissão.
-        const t1 = Date.now();
-        while (!/Permitir a câmera/.test(await ctl('telas-pc')) && Date.now() - t1 < 15000) await sleep(400);
-        // Toca em "Permitir a câmera" e em "Permitir" no aviso do navegador. Aqui a permissão vem
-        // primeiro: o aviso de permissão mudada já faz a Trilha tentar de novo (e o botão some).
+      // A rede volta quando os dois já desistiram uma vez; daí em diante, ninguém toca em nada.
+      if (opts.includes('esperar') && !fixed && (await ctl('detalhes-cel')) && (await ctl('detalhes-pc'))) {
         fixed = true;
-        await ctx.grantPermissions(['camera']);
-        await page.evaluate(() => document.querySelector('[data-act="sync-camera"]')?.click());
+        await ctl('abrir', 1);
+        tStart = Date.now();
       }
       // A permissão do Android: a pessoa vê o que o computador diz e toca no botão (do aviso ou de
       // Ajustes). Se recusar, lê o que aparece e permite pelas configurações do celular.
@@ -369,12 +475,17 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
         await page.click(opts.includes('inicio') ? '#toasts .toast button' : '[data-act="sync-lan"]');
         continue;
       }
-      if (opts.includes('explicar') && (await ctl('detalhes-cel')) && (await ctl('detalhes-pc'))) break; // os dois já desistiram e explicaram
+      if (opts.includes('explicar') && /continua tentando sozinha/.test(sc) && /continua tentando sozinha/.test(await ctl('telas-pc'))) break; // os dois já desistiram e explicaram
       if (opts.includes('recusar') && /O Android ainda não deixa/.test(sc) && !(await ctl('permitir'))) await ctl('permitir', 1);
       const n = await page.evaluate(() => [...V.lib.tracks.values()].filter((t) => t.from).length);
       if (n >= 21) {
         await ctl('recebidas', n);
+        await ctl('capas', await page.evaluate(() => {
+          const a = [...V.lib.tracks.values()].filter((t) => t.from && t.cover);
+          return `${a.filter((t) => V.lib.covers.has(t.cover)).length} de ${a.length}`;
+        }));
         await ctl('tempo', Date.now() - tStart);
+        await ctl('via', await page.evaluate(() => ((v) => (v ? `via: ${v.mine} → ${v.peer}` : ''))(V.sync.list()[0].via)));
         await ctl('parar', 1);
         break;
       }

@@ -13,8 +13,9 @@
  *             A permissão "Rede local" do site (site, abaixo) não atrapalha: o Chrome só olha para ela
  *             depois de a conexão abrir, e nos endereços tentados ninguém atende.
  *             O Android só segura o pedido, e ele acabaria em "tempo esgotado"; quem descobre o motivo na
- *             hora é o Chrome, que pergunta ao sistema. Num navegador que não pergunta, a falta passa por
- *             'ok': por isso o texto do Wi-Fi que não deixa também lembra da permissão (aparelhos.js).
+ *             hora é o Chrome, que pergunta ao sistema. Num navegador de outra família (o Firefox), a falta
+ *             passaria por 'ok': para o outro aparelho e para as telas, esse 'ok' conta como "não sei"
+ *             (report), e o texto do Wi-Fi que não deixa lembra da permissão (aparelhos.js).
  *   ask()     pede: o mesmo pedido, feito pela página, faz o Chrome perguntar "Conectar a dispositivos
  *             por perto?" e, em seguida, o próprio Android.
  *   works()   uma conexão direta abriu: não falta nada.
@@ -58,7 +59,8 @@
   const gated = () => N.android && (!N.ver || N.ver >= NEED);
   // Não deu para conferir (sem service worker, por exemplo) num Android que exige: vale pedir uma vez.
   N.suspect = () => N.state === '' && N.android && N.ver >= NEED && !N.asked;
-  N.report = () => N.state || (N.suspect() ? 'talvez' : '');
+  const asks = names.includes('Chromium');
+  N.report = () => (N.state === 'ok' && !asks && !proven ? '' : N.state || (N.suspect() ? 'talvez' : ''));
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const netType = () => (nav.connection && nav.connection.type) || '';
