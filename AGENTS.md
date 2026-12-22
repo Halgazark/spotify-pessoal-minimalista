@@ -8,17 +8,18 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 2. **Como é feito:** HTML, CSS e JavaScript puros, **sem build, sem dependências e sem servidor**. Abre direto do `index.html` (inclusive por `file://`). Num endereço `https` (GitHub Pages, por exemplo), vira app instalável (PWA) no celular e no computador, que abre sem internet: `manifest.json`, `sw.js` e `js/pwa.js`.
 3. **Onde ficam os dados:** no IndexedDB `vitrola` do navegador (metadados, capas, letras, playlists e, no modo cópia, o próprio áudio). Nada sai do aparelho, com duas exceções, as duas ligadas só pela pessoa: os nomes usados na busca de fotos e capas (versão 1.4, desligada no começo) e a conexão entre os aparelhos dela (versão 1.5), cifrada de ponta a ponta.
    - O app se chamava **Vitrola** até a versão 1.2 e virou **Trilha** na 1.3 (a primeira publicação da 1.3, por algumas horas, se chamou **Onda**). Os nomes internos `vitrola` ficaram de propósito: o banco IndexedDB, a chave `localStorage` `vitrola:player`, o cache do service worker e o id `vitrola-musica` do seletor de pasta. **Não troque:** a pessoa perderia a biblioteca, o estado do player ou a pasta lembrada. Backups com `app: 'vitrola'` ou `'onda'` continuam aceitos.
-4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`, `V.copia`). Os módulos conversam por eventos (`V.on` / `V.emit`).
+4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.rede`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`, `V.copia`). Os módulos conversam por eventos (`V.on` / `V.emit`).
 5. **Duas interfaces (versão 1.4):** a **Clássica** (barra lateral, telas, player embaixo) e o **Fluxo** (`js/fluxo.js`), em tela cheia por cima dela. A pessoa escolhe em Ajustes, pela tecla V ou pelos botões de onda e "Clássica".
 6. **Aparelhos conectados (versão 1.5):** o celular (Android) com as mesmas músicas do computador, pareado por QR code, e as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva nos dois. Motor em `js/sync.js`, telas em `js/aparelhos.js`. Seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo. Na 1.6: o celular lê o código pela própria Trilha ("Ler código") e, quando a conexão direta não abre, a tela diz por quê e o que fazer (o caso comum, um roteador sem multicast, se resolve com a permissão da câmera).
 7. **App para Android (APK, versão 1.6):** `android/` é um projeto Android sem código no app que abre o site num Trusted Web Activity do Chrome (biblioteca androidbrowserhelper do Google). Divide a biblioteca com o Chrome e se atualiza com o site. O APK atual é o 1.0.1: o 1.0 fechava ao abrir. Seção "App para Android (APK, versão 1.6)", no fim deste arquivo, e `android/LEIA-ME.md`.
 8. **Uma Trilha por vez em cada aparelho (versão 1.6.1):** as cópias abertas no mesmo navegador dividem o armazenamento e o id de aparelho conectado. No Android, contam o APK, o app instalado pelo Chrome e as abas; no computador, a janela do app e as abas. Só uma cópia fica ativa (`js/copias.js`, `V.copia`). As outras mostram um aviso com "Usar aqui", não gravam nada e não falam com a rede. Antes, as duas respondiam ao outro aparelho, e a conexão direta caía. Seção "Uma Trilha por vez (versão 1.6.1)", no fim deste arquivo.
-9. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
+9. **A permissão de rede local do Android (versão 1.6.2):** desde o Android 17, um app só fala com os aparelhos do mesmo Wi-Fi se a pessoa permitir "Dispositivos por perto". A Trilha roda no Chrome, então quem precisa da permissão é o Chrome. Sem ela, a conexão direta não abre, e nem o navegador nem o Android avisam. `js/rede.js` (`V.rede`) descobre se a permissão falta e a pede (botão "Permitir no Android"), e `js/aparelhos.js` explica nos dois aparelhos. Seção "Permissão de rede local do Android (versão 1.6.2)", no fim deste arquivo.
+10. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
 1. **Sem build e sem dependências.** Nada de npm, bundler, framework ou `import`/`export` no app: módulos ES não carregam por `file://`. Cada arquivo de `js/` é uma função autoexecutável no formato `(() => { const V = window.V; ... V.algo = {...}; })();`.
-2. **Ordem de carregamento** (no fim do `index.html`): `util → store → tags → library → artwork → retro → qr → nostr → sync → player → demo → ui → views → fluxo → platform → pwa → aparelhos → copias → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
+2. **Ordem de carregamento** (no fim do `index.html`): `util → store → tags → library → artwork → retro → qr → nostr → rede → sync → player → demo → ui → views → fluxo → platform → pwa → aparelhos → copias → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
 3. **Escape de HTML.** Todo texto que vem de arquivo ou da pessoa (título, artista, álbum, nome de arquivo, nome de playlist, letra) passa por `u.esc()` antes de entrar em `innerHTML`, ou vai por `textContent`. O teste de ponta a ponta importa um arquivo com título `<img src=x onerror=...>` e falha se ele executar.
 4. **Sem `alert`, `confirm` e `prompt`** (a plataforma de artefatos bloqueia). Use `UI.dialog`, `UI.confirmDlg`, `UI.promptDlg` e `UI.toast`.
 5. **Texto da interface em pt-BR**, direto e simples, sem jargão técnico (veja "Tom do texto" em `docs/DESIGN.md`).
@@ -36,6 +37,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 9. **Local-first e sem rede.** Fora as duas exceções abaixo, nenhuma requisição leva dados da biblioteca, e o app não pede nada de fora para funcionar: a fonte Figtree está em `fonts/` (licença SIL OFL, em `fonts/OFL.txt`). Não acrescente CDN, fonte ou script de outro endereço: além da privacidade, o app instalado precisa abrir sem internet.
    - **A única exceção é a busca de fotos e capas** (`js/artwork.js`, versão 1.4): opcional e desligada no começo. Ela manda ao Deezer só nomes (artista, álbum, título de música), de dentro de um `iframe` com `sandbox="allow-scripts"` (outra origem, sem acesso ao IndexedDB nem ao DOM do app), e só aceita endereços de imagem do servidor de imagens do Deezer (`L.webOk`). Detalhes em "Fotos e capas da internet (versão 1.4)", no fim deste arquivo.
    - **A segunda exceção são os aparelhos conectados** (`js/sync.js` e `js/nostr.js`, versão 1.5), que só usam a rede quando a pessoa conecta um aparelho (o QR code) e enquanto houver um conectado. As músicas vão direto de um aparelho ao outro (WebRTC). Curtidas, playlists, escutas e os convites da conexão passam por relays públicos da rede Nostr, sempre cifrados com AES-GCM pela chave do par (`seal`): nenhum nome de música, playlist ou aparelho sai em texto aberto. O teste `tests/aparelhos.mjs` confere isso no relay. Os servidores STUN (Google e Cloudflare) só ajudam a achar o caminho da conexão direta. A câmera (1.6) só liga no celular, no leitor de código e, por um instante, no botão "Permitir a câmera": nenhuma imagem é gravada ou enviada; com a permissão, o Chrome põe o endereço do celular no Wi-Fi nos candidatos da conexão direta, que vão cifrados só para o outro aparelho do par. Detalhes em "Aparelhos conectados (versão 1.5)", no fim deste arquivo.
+   - **A conferência da permissão de rede local** (`js/rede.js` e `sw.js`, versão 1.6.2) faz parte dessa segunda exceção: com um aparelho conectado, num Android que pode exigir a permissão, o `sw.js` tenta abrir uma conexão com 9 endereços de rede de casa onde quase nunca há um aparelho. Nenhum dado vai junto, e nada disso sai para a internet.
    - Não acrescente outra fonte de imagens ou de dados, nem outro servidor, sem a pessoa pedir.
 10. **Código original.** Os projetos de `docs/REFERENCIAS.md` foram só inspiração, e vários são GPL ou AGPL: **não copie código deles**.
 11. **Testes passando antes e depois.** Mudou leitura de caminho, LRC ou agrupamento de álbuns? Acrescente um caso em `tests/library.test.mjs`. Mudou o leitor de tags? Acrescente um arquivo em `tests/make_fixtures.py`.
@@ -51,6 +53,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
     - **Arquivo novo no app** (script, folha de estilo, ícone, fonte) entra na lista `SHELL` do `sw.js`, e script novo também no `index.html`. O teste de ponta a ponta confere `SHELL` contra as pastas.
     - O service worker só é registrado em `https` ou `localhost`, na janela principal e fora da plataforma do Claude (`js/pwa.js`). Por `file://` e dentro do artefato, nada disso liga.
     - Numa navegação, a cópia guardada sai por `saved()`, que tira a marca de redirecionamento. Servidores como o Cloudflare Pages trocam `/index.html` por `/`, e o navegador não abre uma página com uma resposta redirecionada. Não devolva `caches.match(...)` direto numa navegação.
+    - O `sw.js` também responde à pergunta `rede-local` de `js/rede.js` (1.6.2). Os pedidos dessa conferência saem do próprio service worker e não passam pelo `fetch` dele.
     - Não use `<link rel="preload">` para a fonte: por `file://` o navegador bloqueia esse pedido e o console mostra erro (o `@font-face` sozinho funciona).
 16. **A chave de assinatura do APK nunca entra no repositório nem no pacote.** `trilha.jks` e `android/keystore.properties` ficam com a pessoa; o `.gitignore` e o `tools/empacotar.py` os deixam de fora. Sem a mesma chave, um APK novo não instala por cima do antigo. O repositório é público.
 17. **Nenhum APK sai sem o teste da abertura** (`cd android && ./gradlew testDebugUnitTest`, em `android/LEIA-ME.md`, "Testar a abertura"). O APK 1.0 compilava, passava no `apksigner` e no `aapt2` e mesmo assim fechava ao abrir: faltava no manifesto uma tela que a biblioteca liga. Toda tela que a biblioteca liga ou abre precisa estar declarada no manifesto.
@@ -66,7 +69,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | --- | --- | --- | --- |
 | `index.html` | | Casca estática: barra lateral, topo, `#view`, fila, barra do player, abas do celular, tela "tocando agora" (`#np`), o Fluxo (`#fx`), `#task`, `#toasts`, `#layer`, `#drop` e os `<input type=file>` escondidos. No `<head>`: manifesto do app, ícones, `theme-color` claro e escuro e as metas do iPhone | Manifesto da plataforma em `#claude-artifacts-manifest` |
 | `manifest.json` | | Manifesto do app instalável: nome, ícones (normal e *maskable*), cores, atalhos do ícone (Retrospectiva, Buscar, Curtidas), `file_handlers` (abre MP3, FLAC, M4A, AAC, OGG, Opus e WAV pelo sistema) e `launch_handler` `focus-existing` (uma janela só, um player só). Sem `id` de propósito: a identidade do app é o `start_url` | |
-| `sw.js` | | Service worker: na instalação guarda os arquivos de `SHELL`; depois responde rede primeiro, com a cópia de reserva (nas navegações, sem a marca de redirecionamento) | `SHELL`, `WAIT` (4 s), `answer`, `saved` |
+| `sw.js` | | Service worker: na instalação guarda os arquivos de `SHELL`; depois responde rede primeiro, com a cópia de reserva (nas navegações, sem a marca de redirecionamento). A pedido de `js/rede.js`, confere em silêncio se o sistema deixa este navegador falar com a rede local (1.6.2) | `SHELL`, `WAIT` (4 s), `answer`, `saved`; `lanState`, `lets`, `DOORS`, `PATIENCE` (1,5 s) |
 | `css/app.css` | | Todo o visual: tokens, layout, componentes, quebras de tela. No topo, o `@font-face` da Figtree | |
 | `fonts/` | | Figtree variável em dois recortes woff2: `latin` e `latin-ext`. O `@font-face` declara os pesos de 400 a 800; os arquivos vão de 300 a 900, se um dia precisar (amplie a faixa no CSS). Licença em `OFL.txt` | |
 | `icons/` | | Ícones do app: `icon.svg` e `favicon-32.png` (aba), `icon-192/512.png` (normal), `maskable-192/512.png` (com fundo, para recorte do Android), `apple-touch-icon.png` (iPhone). Desenho em `docs/DESIGN.md`, "Ícone do app" | |
@@ -78,7 +81,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `js/retro.js` | `V.retro` | Diário de escuta (um registro por música ouvida, no store `kv`) e as contas da Retrospectiva, puras e testadas | `start`, `progress`, `end`, `flush`, `live`, `resume`, `load`, `clear`, `forget`, `exportData`, `importData`, `periods`, `defaultPeriod`, `bounds`, `topName`, `summarize` |
 | `js/qr.js` | `V.qr` | Gerador de QR code, código próprio (ISO/IEC 18004): modo byte (UTF-8), níveis L, M, Q e H, versões 1 a 40, máscara escolhida pela pontuação da norma. Desenha em SVG, preto no branco, com `role="img"` e rótulo | `svg(texto, { ecl, border, label })`, `matrix(texto, { ecl, mask, version })` → `{ size, version, ecl, mask, get(linha, coluna) }` |
 | `js/nostr.js` | `V.nostr` | Cliente mínimo da rede Nostr: chaves secp256k1 e assinaturas Schnorr (BIP-340) em `BigInt`, eventos (NIP-01), resposta ao `AUTH` (NIP-42) e um conjunto de relays com reconexão, fila de eventos e confirmação (`OK`) | `keys(semente)` → `{ sk, pub }`, `sign(sk, mensagem)`, `event(chaves, tipo, etiquetas, texto, criado)`, `pool(urls, { key, onEvent, onStatus, onEose })` → `{ sub, unsub, publish, wake, close, open }` |
-| `js/sync.js` | `V.sync` | Aparelhos conectados, sem DOM: pareamento pelo link do QR, diário de saída de operações, recados cifrados nos relays, presença, conexão direta (WebRTC) com o estado completo e as músicas, junção das duas bibliotecas | `start`, `invite(onState)`, `join(código, onState, { signal, wait })`, `list`, `syncNow`, `sleep` (cópia parada: fecha as conexões e não abre mais), `stop`, `setRule`, `unpair`, `excluded`, `forgetExcluded`, `receiving`, `ui` (ganchos das telas), `_t` (só para os testes) |
+| `js/rede.js` | `V.rede` | A permissão "Dispositivos por perto" do Android 17 (1.6.2): descobre se falta, sem mostrar aviso (pelo `sw.js`), e pede. Também sabe o sistema, o navegador e a permissão "Rede local" que o navegador dá ao site | `check()`, `ask()`, `works()` (uma conexão direta abriu), `saw(endereço)`, `report()`, `suspect()`; estado em `state` (`'falta'`, `'ok'` ou `''`), `site`, `ms`, `os`, `ver`, `browser`, `android`, `asked`, `asking` |
+| `js/sync.js` | `V.sync` | Aparelhos conectados, sem DOM: pareamento pelo link do QR, diário de saída de operações, recados cifrados nos relays, presença, conexão direta (WebRTC) com o estado completo e as músicas, junção das duas bibliotecas | `start`, `invite(onState)`, `join(código, onState, { signal, wait })`, `list`, `syncNow(id, fresh)` (com `fresh`, larga uma tentativa que ainda não abriu e recomeça), `sleep` (cópia parada: fecha as conexões e não abre mais), `stop`, `setRule`, `unpair`, `excluded`, `forgetExcluded`, `receiving`, `ui` (ganchos das telas), `_t` (só para os testes) |
 | `js/player.js` | `V.player` | Um único `<audio>`: contexto, fila manual, aleatório, repetir, volume, ReplayGain, contagem de plays (e o diário), pré-carga, Media Session, estado salvo (com a audição em andamento; numa cópia parada, não grava) | `flush`, `playContext`, `next`, `prev`, `toggle`, `seek`, `addToQueue`, `playNext`, `upcoming`, `setShuffle`, `cycleRepeat`, `setVolume`, `setRG`, `restore`, `retry`, `time`, `duration`, `isPlaying` |
 | `js/demo.js` | `V.demo` | 6 álbuns de exemplo fictícios: capas desenhadas em canvas e áudio sintetizado na hora; letra sincronizada em "Manhã de Domingo" | `install`, `render`, `ALBUMS` |
 | `js/ui.js` | `V.ui` (`UI`) | Navegação e histórico, lista virtual de músicas (`VList`), cartões, menus, diálogos, toasts, barra do player, fila, tela "tocando agora", cor dinâmica, fluxo de importação, erros de reprodução | `go`, `step`, `render`, `refresh`, `resolve`, `playCtx`, `mountList`, `menu`, `trackMenu`, `ctxMenu`, `dialog`, `confirmDlg`, `promptDlg`, `closeDialogs`, `toast`, `details`, `applyAccent`, `openNp`, `closeNp`, `importFlow`, `addFolder` |
@@ -86,19 +90,20 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `js/fluxo.js` | `V.fluxo` | O Fluxo, a interface alternativa em tela cheia: campo de cor tirado da capa, a onda da música como barra de progresso (decodificada do arquivo), título e letra sincronizada, e o "rio" do que ouvir. As contas não usam o DOM e têm teste no Node | `show(on, { instant, restore })`, `setLayout(v, { tell })`, `chip(aba, foco)`, `state()`, `on`, `tab`; contas: `peaks`, `calmWave`, `sample`, `lineAt`, `fieldColors`, `titleSize`, `blend` |
 | `js/platform.js` | `V.plat` | Integração opcional com a plataforma de artefatos do Claude (`window.claude`): downloads, app de desktop, exportar, recarga a quente | `exportBackup`, `saveFile`, `initDesktop`, `trayToggle`, `install`, `applyHot` |
 | `js/pwa.js` | `V.pwa` | App instalável: registra o `sw.js`, preenche "Ajustes → Aplicativo" (botão Instalar, caminho no iPhone, "você está no app") e recebe músicas e atalhos vindos do sistema (`launchQueue`). Numa cópia parada, guarda os arquivos em `kv` `abrir`, assume e os abre depois de recarregar | `start` (chamado no boot), `install`, `openFiles(files)`, `launch(params)`, `usable`, `standalone()` |
-| `js/aparelhos.js` | `V.devices` | As telas dos aparelhos conectados: Ajustes → Seus aparelhos (lista, estado, regra, botões), o diálogo do QR code, o link `#parear=` (o segredo sai do endereço na hora), a confirmação, "Quais músicas trazer?", o andamento no canto (`#task`) e os avisos. Preenche os ganchos `V.sync.ui` | `start` (chamado no boot), `section`, `invite`, `join`, `copyDetails`, `syncNow`, `unpair`, `setRule`, `stop`, `forget`, `removeNote`, `paired`, `pairing` (convite ou entrada em andamento), `hasCode` (link `#parear=` lido) |
+| `js/aparelhos.js` | `V.devices` | As telas dos aparelhos conectados: Ajustes → Seus aparelhos (lista, estado, regra, botões), o diálogo do QR code, o link `#parear=` (o segredo sai do endereço na hora), a confirmação, "Quais músicas trazer?", o andamento no canto (`#task`) e os avisos. Preenche os ganchos `V.sync.ui` | `start` (chamado no boot), `section`, `invite`, `join`, `scan`, `allowLan`, `allowCamera`, `copyDetails`, `syncNow`, `unpair`, `setRule`, `stop`, `forget`, `removeNote`, `paired`, `pairing` (convite ou entrada em andamento), `hasCode` (link `#parear=` lido) |
 | `js/copias.js` | `V.copia` | Uma Trilha ativa por aparelho (1.6.1): a trava `trilha:ativa` (Web Locks), o canal `trilha:copias` (BroadcastChannel) para perguntar o que a outra cópia faz, o aviso ("A Trilha já está aberta em outra janela" ou "foi aberta", com "Usar aqui") e a parada (`lost`), que pausa, grava o player, fecha os diálogos, chama `V.sync.sleep()`, cancela a importação, desliga a busca de imagens, limpa a Media Session e bloqueia as gravações. Não liga dentro de iframe nem sem Web Locks | `claim` (no começo do boot), `take(antes)`, `active`, `dormant`, `guarded`, `mute` |
 | `js/app.js` | | Boot, cliques (`data-go` e `data-act` → mapa `ACT`), atalhos de teclado, arrastar e soltar. Publica `UI.TOP` (as telas de primeiro nível) | `boot`, `ACT`, `grant` |
 | `tests/library.test.mjs` | | Funções puras: caminho, LRC, qualidade, agrupamento de álbuns, separação de artistas e coletâneas | |
-| `tests/retro.test.mjs` | | Diário e contas da Retrospectiva: totais, rankings, destaques, fusos e horário de verão, backup, apagar e as corridas entre leitura, gravação e retomada | |
+| `tests/retro.test.mjs` | | Diário e contas da Retrospectiva: totais, rankings, destaques, fusos e horário de verão, backup (também restaurado em outro aparelho), apagar e as corridas entre leitura, gravação e retomada | |
 | `tests/artwork.test.mjs` | | Fotos e capas com respostas do Deezer simuladas: como confere artista e álbum, fila de pedidos, escolhas, cópias no aparelho (fila, falhas, pausa) e backup | |
 | `tests/fluxo.test.mjs` | | As contas do Fluxo: onda (`peaks`), ondulação regular, `sample`, linha da letra (`lineAt`), cores do fundo e tamanho do título | |
 | `tests/qr.test.mjs` | | O gerador de QR code: matrizes iguais, módulo a módulo, às de outro gerador (segno, em Python), capacidades, alinhamento, Reed-Solomon e o SVG | |
 | `tests/sync.test.mjs` | | A sincronização sem navegador: dois (e três) aparelhos simulados em contextos `vm` separados, trocando operações e o estado completo | |
+| `tests/permissao.test.mjs` | | A permissão de rede local do Android, sem navegador: a conferência do `sw.js` com respostas, esperas e recusas simuladas, e o `V.rede` | |
 | `tests/aparelhos.mjs` | | Ponta a ponta dos aparelhos conectados: dois Chromium (computador e celular Android, com câmera e leitor de QR simulados) e o relay de `tests/servidor.mjs` | |
 | `tests/duas-copias.mjs` | | A Trilha aberta duas vezes no mesmo aparelho (1.6.1): a trava, o aviso, quem assume e quando, a cópia parada que não grava, a sincronização com um dos aparelhos aberto duas vezes e o motivo em "Copiar detalhes" | |
 | `tests/servidor.mjs` | | O site e um relay Nostr mínimo (NIP-01, NIP-42) num servidor só, para os testes dos aparelhos; confere ids e, se pedido, as assinaturas; `/ctl` é um quadro de recados entre processos | `startServer` |
-| `tests/rede.mjs` | | Opcional (Linux, root): a conexão direta numa rede de verdade, com dois Chromium em network namespaces numa ponte, mDNS do Chrome ligado, roteador sem multicast e isolamento de clientes | |
+| `tests/rede.mjs` | | Opcional (Linux, root): a conexão direta numa rede de verdade, com dois Chromium em network namespaces numa ponte e o mDNS do Chrome ligado: Wi-Fi comum, roteador sem multicast, isolamento de clientes e o Android 17 sem a permissão de rede local (imitado com `iptables`) | |
 | `tests/perf.mjs` | | Mede o desempenho com uma biblioteca sintética (padrão: 20 mil músicas) | |
 | `tests/make_fixtures.py` | | Gera 21 arquivos de áudio de teste e `expected.json` | |
 | `tests/tags.test.mjs` | | Confere `V.tags.parse` contra os arquivos gerados, e o campo `ARTISTS` em MP3, FLAC e M4A montados byte a byte | |
@@ -251,6 +256,7 @@ Se o IndexedDB não abrir em 5 segundos (modo privado, frame sem armazenamento),
 | `backup-restored` | | `library.js` (`importBackup`) | `sync.js` (compara tudo na próxima conexão) |
 | `sync` | | `sync.js` (estado de um par mudou, agrupado em 80 ms) | `aparelhos.js` (redesenha a seção) |
 | `synced` | `{ pair }` | `sync.js` (chegou algo de outro aparelho: músicas, curtidas, playlists, escutas) | `aparelhos.js` (redesenha Início e Retrospectiva) |
+| `rede` | `{ was, now }`: o `V.rede.state` de antes e o de agora | `rede.js` (mudou o estado, ou a permissão "Rede local" do site) | `sync.js` (conta ao outro aparelho, no `hi`), `aparelhos.js` (redesenha, oferece a permissão e tenta de novo quando ela chega) |
 | `track` | track ou `null` | `player.js` (ao carregar e ao restaurar) | `ui.js` (barra, cartões, fila), `platform.js` (bandeja) |
 | `state` | | `player.js` (tocar, pausar, carregando) | `ui.js`, `platform.js` |
 | `time` | | `player.js` (`seek`, `timeupdate`) | `ui.js` |
@@ -373,7 +379,7 @@ Precisa do Node 18 ou mais novo. Resultado atual: 105 de 105.
 node tests/retro.test.mjs
 ```
 
-Diário de escuta e contas da Retrospectiva, sem navegador (Node 18 ou mais novo). Resultado atual: 59 de 59.
+Diário de escuta e contas da Retrospectiva, sem navegador (Node 18 ou mais novo), e o backup, inclusive restaurado em outro aparelho com os mesmos arquivos fora das pastas. Resultado atual: 62 de 62.
 
 ```bash
 node tests/artwork.test.mjs
@@ -398,6 +404,16 @@ node tests/sync.test.mjs
 ```
 
 A sincronização sem navegador: cifra e chaves do par, as assinaturas de `js/nostr.js` contra os 8 vetores de assinatura do BIP-340 e o id dos eventos (NIP-01), operações locais, a primeira conexão (estado completo), os recados, a junção que conserta diferenças, o repasse com três aparelhos, desconectar e conectar de novo e o par guardado. Resultado atual: 83 verificações.
+
+```bash
+node tests/permissao.test.mjs
+```
+
+A permissão de rede local do Android (1.6.2), sem navegador e em uns 7 s (as esperas são de verdade):
+- a conferência do `sw.js`, com endereços que respondem, ficam mudos ou recusam na hora, com e sem internet;
+- o `V.rede`: a versão do Android e o navegador (também no Firefox), quando não precisa conferir, o pedido aceito, recusado e aceito depois, a troca do 4G pelo Wi-Fi, o service worker antigo que não conhece a pergunta e a cópia parada, que não fala com a rede.
+
+Resultado atual: 51 verificações.
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -445,6 +461,7 @@ Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×86
 - músicas, capas, letras, curtidas, playlist, contagens (inclusive as de antes do diário) e Retrospectiva iguais; a música recebida toca;
 - curtida, escuta e playlist nos dois sentidos pelo relay; com o celular fechado, o recado espera no relay; relay fora do ar por uns segundos (o celular "acende a tela" e reconecta na hora; o computador espera a próxima tentativa);
 - o relay perde a primeira oferta e a primeira resposta (o relay do teste descarta, por aparelho, os avisos com SDP): a conexão direta abre assim mesmo, em menos de 20 s, sem falha registrada;
+- em todas as sessões, o que o lado que recebe a conexão mandar antes de ouvir o outro se perde e vira erro no console (`surdo`): é o que o Chromium faz de vez em quando (1.6.2). Com o código da 1.6.1, só 9 das 30 etapas passam;
 - música apagada no computador sai do celular; cópia apagada no celular não volta, e "Receber de novo" traz, mesmo tocado no meio de um envio (o plano daquela conexão já estava feito);
 - apagar o histórico vale para os dois; "Desconectar" desconecta os dois e as músicas ficam;
 - "Ler código" no celular: a câmera liga, um QR que não é da Trilha dá aviso e o leitor continua; o QR do computador conecta sem a pergunta "Conectar aparelhos?" e a câmera desliga ao fechar; "Colar o link" recusa um link que não é de código;
@@ -454,12 +471,21 @@ Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×86
 sudo node tests/rede.mjs /tmp/fixtures
 ```
 
-Opcional: a conexão direta numa rede de verdade. Só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, avisa e sai com 0. O mesmo arquivo é o maestro e cada aparelho (`--aparelho pc|cel`): ele cria uma ponte (`trbr0`, 10.78.0.1, onde ficam o site e o relay) e dois network namespaces (`trilha-cel` e `trilha-pc`), e roda um Chromium em cada um, com `ip netns exec`, sem proxy, com o mDNS do Chrome ligado (como no celular) e vendo o site em 127.0.0.1 por um encaminhamento local (contexto seguro). Os dois conversam por `/ctl` (o link do convite, o que cada tela mostrou, quantas músicas chegaram). Resultado atual: 3 cenários:
-- mesmo Wi-Fi com multicast: as 21 músicas chegam (uns 3 s);
-- roteador sem multicast (UDP 5353 bloqueado nos dois): a conexão não abre; o celular mostra "O Wi-Fi não deixou os dois aparelhos se acharem" com "Permitir a câmera" e "Copiar detalhes", o computador diz para tocar em "Permitir a câmera" no celular; com a permissão, a Trilha tenta de novo sozinha e as 21 músicas chegam;
-- isolamento de clientes (`ebtables` corta o caminho entre os dois na ponte), com a câmera já permitida: nada passa, e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem entre si.
+Opcional: a conexão direta numa rede de verdade. Só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, avisa e sai com 0. O mesmo arquivo é o maestro e cada aparelho (`--aparelho pc|cel`). Cada cenário tem a sua rede, e todos rodam ao mesmo tempo (uns 50 s no total):
+- uma ponte (`trbr<n>`, 10.78.<n>.1, onde ficam o site e o relay) e dois network namespaces (`trilha-cel<n>` e `trilha-pc<n>`);
+- um Chromium em cada um, com `ip netns exec`, sem proxy, com o mDNS do Chrome ligado (como no celular) e vendo o site em 127.0.0.1 por um encaminhamento local (contexto seguro);
+- os dois conversam por `/ctl` (o link do convite, o que cada tela mostrou, quantas músicas chegaram).
 
-Ao mexer em `candKind`, `netSummary`, `netWhy` ou nos textos de falha, rode este também. Ele apaga a ponte e os namespaces ao sair. Foi ele que mostrou, na 1.6.1, que o Chromium 158 diz `disconnected` sem nunca ter conectado: no isolamento, o lado que tinha o endereço do outro passou de `checking` a `disconnected` em uns 15 s. Por isso `netWhy` só diz `caiu` com `up`.
+Com uma pasta de capturas no segundo argumento, cada aparelho guarda uma imagem da tela a cada aviso novo. O terceiro argumento escolhe um cenário só. Resultado atual: 5 cenários:
+- `livre`, mesmo Wi-Fi com multicast: as 21 músicas chegam (uns 4 s);
+- `sem-multicast`, roteador sem multicast (UDP 5353 bloqueado nos dois): a conexão não abre; o celular mostra "O Wi-Fi não deixou os dois aparelhos se acharem" com "Permitir a câmera" e "Copiar detalhes", o computador diz para tocar em "Permitir a câmera" no celular; com a permissão, a Trilha tenta de novo sozinha e as 21 músicas chegam;
+- `isolado`, isolamento de clientes (`ebtables` corta o caminho entre os dois na ponte), com a câmera já permitida: nada passa, e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem entre si;
+- `android17`, celular com Android 17 sem a permissão "Dispositivos por perto", na tela Início: um aviso oferece "Permitir", o computador aponta para o celular, e as 21 músicas chegam em seguida;
+- `android17-recusa`, o mesmo em Ajustes, com o botão "Permitir no Android": a pessoa recusa, lê o caminho pelas configurações do celular e permite por lá; a Trilha percebe sozinha e traz as músicas.
+
+**A imitação do Android 17** é feita com `iptables` na rede do celular: conexões TCP para endereços de rede local são recusadas na hora, e UDP não entra nem sai; o site e o relay fazem as vezes da internet e continuam passando. O pedido da página que faria o Chrome perguntar (`V.rede.ask`) é visto pelo teste (`page.route`), que responde como a pessoa e tira o bloqueio. O que isso não prova: os avisos de verdade do Chrome e do Android.
+
+Ao mexer em `candKind`, `netSummary`, `netWhy`, `whyNow`, `V.rede`, `lanState` ou nos textos de falha, rode este também. Ele apaga as pontes e os namespaces ao sair. Foi ele que mostrou, na 1.6.1, que o Chromium 158 diz `disconnected` sem nunca ter conectado: no isolamento, o lado que tinha o endereço do outro passou de `checking` a `disconnected` em uns 15 s. Por isso `netWhy` só diz `caiu` com `up`.
 
 ```bash
 node tests/duas-copias.mjs
@@ -473,7 +499,7 @@ A Trilha aberta duas vezes no mesmo aparelho (versão 1.6.1), com o relay de `te
 - com a ativa tocando, a nova espera com o aviso e assume sozinha quando a música para;
 - "Usar aqui" na parada: ela recarrega e assume, a música da outra para e a Media Session fica vazia;
 - a parada que volta à frente, com a outra sem fazer nada, assume;
-- "Copiar detalhes": o relatório de 21 de dezembro de 2026 (sem `up`) dá `isolado` e "chegou a conectar: não deu para saber"; com `up: false`, `isolado`; com `up: true`, `caiu`.
+- "Copiar detalhes": o relatório de 21 de dezembro de 2026 (sem `up`) dá `isolado` e "chegou a conectar: não deu para saber"; com `up: false`, `isolado`; com `up: true`, `caiu`. Desde a 1.6.2, também: com um Android 17 do outro lado, o texto de `isolado` lembra da permissão "Dispositivos por perto", e a falta dela lá dá `android-la`.
 
 Nos testes, todas as páginas contam como à vista: o Chromium sem janela não esconde nenhuma. A etapa da parada que volta à frente troca `visibilityState` na página.
 
@@ -501,10 +527,10 @@ No navegador, com 20 mil músicas, o app abre em menos de 1 s e cada tela desenh
 Com os testes passando:
 
 ```bash
-python3 tools/empacotar.py 1.6.1
+python3 tools/empacotar.py 1.6.2
 ```
 
-Troque `1.6.1` pelo número da versão nova; sem número, sai `1.6.1`. Numa versão nova, troque o número também em `V.versao` (`js/util.js`: aparece em "Sobre" e em "Copiar detalhes" e vai para o outro aparelho no `hi`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
+Troque `1.6.2` pelo número da versão nova; sem número, sai `1.6.2`. Numa versão nova, troque o número também em `V.versao` (`js/util.js`: aparece em "Sobre" e em "Copiar detalhes" e vai para o outro aparelho no `hi`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
 - o `.zip`, com o projeto inteiro;
 - o `-para-ia.md`, com tudo num arquivo de texto, para IAs que não aceitam `.zip`.
 
@@ -540,7 +566,7 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 - **Transições:** sem transição sem pausa (gapless) nem crossfade, porque o player usa um único `<audio>`.
 - **Fotos e capas da internet:** dependem do Deezer (API pública, sem chave e sem contrato). As cópias dependem de o servidor de imagens permitir o download pelo navegador (CORS): hoje ele permite (conferido em 21 de dezembro de 2026, `docs/REFERENCIAS.md`); se mudar, as imagens continuam aparecendo pelo endereço, só que sem cópia. O Deezer não publica um limite de pedidos; a Trilha faz no máximo 4 por segundo. A regra prefere deixar um artista sem foto a mostrar a pessoa errada: nomes curtos ou muito comuns podem ficar sem foto (dá para escolher em "Trocar foto…").
 - **Onda do Fluxo:** só de arquivos que o navegador decodifica, com até 12 minutos e 64 MB (6 minutos e 24 MB no celular e em aparelhos com menos de 4 GB de memória). Fora disso, fica a ondulação regular.
-- **Aparelhos conectados:** veja "Limites" na seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo.
+- **Aparelhos conectados:** veja "Limites" na seção "Aparelhos conectados (versão 1.5)" e a seção "Permissão de rede local do Android (versão 1.6.2)", no fim deste arquivo.
 - **Uma Trilha por vez:** vale só dentro de um navegador (perfil). O Chrome e o Edge no mesmo computador já têm bibliotecas separadas e contam como aparelhos diferentes. Sem a Web Locks API e dentro do artefato, não há trava. A cópia parada que assume recarrega a página, em cerca de 1 s.
 - **APK:** precisa do Chrome no celular. O teste da abertura vai até o pedido ao Chrome, num Android simulado; o APK não foi aberto num Android de verdade nem num emulador antes da entrega. O 1.0 fechou ao abrir no celular da pessoa. Se o `assetlinks.json` sair da raiz do domínio (repositório `Halgazark.github.io`), volta a abrir com uma barra de endereço em cima. Veja a seção "App para Android (APK, versão 1.6)", no fim deste arquivo.
 - **Diário de escuta:** cresce um registro por música ouvida (cerca de 150 bytes; 10 mil audições ocupam uns 1,5 MB) e não é podado sozinho. Dá para apagar em Ajustes.
@@ -663,7 +689,7 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - Ritmo (`schedule`): no mínimo 15 s entre recados do mesmo par; 4 s depois de uma mudança, 10 s para confirmar o que chegou e 20 s para avisar músicas novas. Ao fechar ou esconder a página, publica na hora o que falta.
   - `onBox` aceita só recado do aparelho do par e mais novo que o último. Uma operação sai do diário quando todos os pares confirmaram (`prune`). Se faltou algo no meio (`from0` maior que o esperado), o par marca `need` e compara tudo na próxima conexão direta.
   - Com três ou mais aparelhos, o que chegou de um par é repassado aos outros (`forward`, com `skip` = de onde veio).
-- **Avisos ao vivo** (efêmeros, dados associados `'live'`): `hi` ("estou aqui": ao ligar, a cada 2 minutos com a página visível e ao voltar para ela; com `go: 1` quando a pessoa pede algo que precisa da conexão direta: "Sincronizar agora", "Receber de novo" ou outra escolha em "Trazer músicas de lá"), `hold` ("Parar"), `offer` e `answer` (a conexão WebRTC, com todos os candidatos de rede juntos) e `bye` (ao fechar; com `unpair: 1` em "Desconectar"). Aviso com mais de 5 minutos, ou repetido, é ignorado. O `at` de cada aviso (relógio de quem mandou) põe em ordem "Parar" e pedidos que chegam trocados por relays diferentes.
+- **Avisos ao vivo** (efêmeros, dados associados `'live'`): `hi` ("estou aqui": ao ligar, a cada 2 minutos com a página visível, ao voltar para ela e quando a permissão de rede local muda; com `go: 1` quando a pessoa pede algo que precisa da conexão direta: "Sincronizar agora", "Receber de novo" ou outra escolha em "Trazer músicas de lá"; leva também a versão, a rede, o sistema e a permissão de rede local daqui, para o outro explicar uma falha), `hold` ("Parar"), `offer` e `answer` (a conexão WebRTC, com todos os candidatos de rede juntos) e `bye` (ao fechar; com `unpair: 1` em "Desconectar"). Aviso com mais de 5 minutos, ou repetido, é ignorado. O `at` de cada aviso (relógio de quem mandou) põe em ordem "Parar" e pedidos que chegam trocados por relays diferentes.
 - **Avisos perdidos:** os relays não guardam os avisos ao vivo. O que sai enquanto o outro está sem conexão com todos eles (reconectando, a tela do celular acabou de acender) se perde. Por isso:
   - a oferta vai de novo a cada 4 s enquanto a resposta não chega (`signalingState === 'have-local-offer'`, no máximo os 30 s da sessão), e a mesma oferta (`sid`) faz o outro repetir a resposta (`s.reply`);
   - uma cópia atrasada de uma oferta velha não abre nada: `sid` de uma conexão que já terminou aqui (`rt.ended`) ou `at` mais velho que o da última oferta aceita (`rt.offerAt`);
@@ -672,7 +698,7 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - Começa (`maybeSession`) quando os dois estão abertos (o outro deu sinal há menos de 3 minutos) e um deles quer: comparação pendente (`need`), músicas novas lá (`lib` diferente do da última sincronização), mais músicas pela regra (`more`) ou uma imagem esperando. Quem tem o id menor abre a conexão.
   - Não insiste: espera 60 s depois de uma falha (a espera some com uma sessão completa ou com um pedido da pessoa, aqui ou lá) e 30 minutos depois de um "Parar" do outro lado (a não ser que o outro peça). Depois de um "Parar" aqui, só volta com "Sincronizar agora" ou ao abrir a Trilha de novo.
   - "Parar", aqui ou lá, não é falha. A conexão direta costuma fechar antes de o `hold` chegar pelo relay: quando ele chega, a espera de 60 s some, e a tela diz "pausado lá" em vez de "parou em…". O outro voltar a pedir (`hi` com `want`, ou uma oferta, mais novos que o `hold`) tira o "Pausado no …". "Sincronizar agora", "Receber de novo" e outra escolha em "Trazer músicas de lá" mandam `go` (`nudge`), e o outro tenta na hora, mesmo logo depois de uma falha. Isso importa porque quem abre a conexão é o de id menor, que pode ser qualquer um dos dois: sem isso, o pedido feito no outro ficava parado até 2 minutos.
-  - No canal: `hello`, e cada um manda o estado completo (`state`) e a lista do que oferece (`man`: id, `tkey`, tamanho e capa). Arquivos e JSON grandes vão como `big`: um cabeçalho e pedaços de 64 KB, esperando o canal esvaziar acima de 4 MB.
+  - No canal: `hello` (quem abriu a conexão, no `open`; o outro, só ao receber o dele), e cada um manda o estado completo (`state`) e a lista do que oferece (`man`: id, `tkey`, tamanho e capa). Arquivos e JSON grandes vão como `big`: um cabeçalho e pedaços de 64 KB, esperando o canal esvaziar acima de 4 MB.
   - `plan`: a regra deste aparelho decide (`'tudo'`; `'curtidas'` = curtidas ou numa playlist; `'nada'`; sem regra, pergunta). Fica de fora o que já está aqui (pelo id ou pela `tkey`) e o que a pessoa apagou daqui (`sync:excl`). No 4G ou 5G (`navigator.connection.type === 'cellular'`), não traz músicas. Traz só o que cabe em 95% do espaço livre. Pede primeiro as capas (40 por vez), depois as músicas, 3 por vez.
   - Quem envia (`provideTrack`) manda o arquivo, a letra e a música sem `src`, `rootId`, `from` e `plays`, com `extra` = os plays de antes do diário. Música de pasta sem permissão nesta sessão do navegador: responde `miss` com `perm`, e o aviso "Permitir" aparece no aparelho que envia.
   - Quem recebe (`takeTrack`) confere cada campo e o tamanho (`size === meta.bytes`) e grava áudio, letra e a música com `src: 'blob'` e `from` = o par. Plays = `extra` + as escutas dela no diário daqui, que já é a junção dos dois. A primeira música recebida tira os exemplos.
@@ -695,17 +721,19 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - Tudo que sai do aparelho passa por `seal`, com a chave do par. Nunca ponha nada legível nas etiquetas dos eventos, nem fora do texto cifrado. Os dados associados (`'box'`, `'live'`, `'parear'`) impedem que um recado seja reaproveitado como outro.
   - Confira tudo que chega do outro aparelho (`cleanOp`, `cleanPl`, `cleanSrc`, `takeTrack`, `takeCover`): ele é da mesma pessoa, mas o recado passou pela internet.
   - Formato: `v: 1` no recado, no estado e no `hello`. Se mudar, aceite o antigo: os dois aparelhos podem ficar em versões diferentes por um tempo. Pelo mesmo motivo, ao trocar a lista de relays, mantenha alguns em comum com a anterior.
+  - **Quem recebe a conexão não manda nada antes de ouvir o outro** (`greet`, 1.6.2). No Chromium, o `open` desse lado vem um instante antes de o canal poder mandar, e a mensagem some sem erro: a sincronização parava por 60 s, de vez em quando (2 em cerca de 420 no laboratório). O `tests/aparelhos.mjs` perde sempre o que sair cedo demais.
   - `V.sync._t` é só para os testes.
 - **Conexão direta no mesmo Wi-Fi (1.6):** o relato da pessoa foi "consegui conectar, só não sincronizou", com os dois no mesmo Wi-Fi. Causa: o Chrome esconde o endereço do aparelho na rede atrás de um nome `.local` (mDNS), que o outro só acha por multicast; muitos roteadores não repassam multicast entre os aparelhos, e sem TURN a conexão direta não abre. Com permissão de câmera ou microfone, o Chrome põe o endereço de verdade, e basta um lado ter. Por isso:
   - o celular lê o QR pela Trilha ("Ler código", `scan`: `getUserMedia` + `BarcodeDetector`, com "Colar o link" quando não dá), o que já pede a câmera;
   - `js/sync.js` anota os tipos de candidato de cada lado (`candKind`, `noteCands`, `s.net`) e, quando o canal nunca abriu, guarda o resumo em `lastFail.net` (`netSummary`); o `hi` leva o tipo de rede (`net`);
-  - `js/aparelhos.js` tira o motivo (`netWhy`: `redes`, `isolado`, `nomes`) e o texto (`failText`), mostra "Permitir a câmera" (`allowCamera`) e "Copiar detalhes" (`copyDetails`, sem nenhum endereço), e tenta de novo sozinho quando a permissão vira `granted` (`retryAfterCamera`);
-  - por dentro, com a tabela dos motivos, em `docs/ARQUITETURA.md`, seção 16.11.
-- **O relatório de 21 de dezembro de 2026 (1.6.1):** a pessoa mandou o "Copiar detalhes" do computador (Windows, Edge 159): "sem conexão direta (motivo provável: isolado)", endereços daqui `mdns, stun`, de lá `ip, stun`, convite entregue, mesma saída para a internet, estado final `disconnected`. Duas causas dão exatamente esse relatório, e ele não diz qual foi:
+  - `js/aparelhos.js` tira o motivo (`netWhy`, e `whyNow` para o que vale agora) e o texto (`failText`), mostra "Permitir a câmera" (`allowCamera`) e "Copiar detalhes" (`copyDetails`, sem nenhum endereço), e tenta de novo sozinho quando a permissão vira `granted` (`retryAfterCamera`);
+  - por dentro, com a tabela dos motivos, em `docs/ARQUITETURA.md`, seções 16.11 e 16.12.
+- **O relatório de 21 de dezembro de 2026 (1.6.1):** a pessoa mandou o "Copiar detalhes" do computador (Windows, Edge 159): "sem conexão direta (motivo provável: isolado)", endereços daqui `mdns, stun`, de lá `ip, stun`, convite entregue, mesma saída para a internet, estado final `disconnected`. Três causas dão exatamente esse relatório, e ele não diz qual foi:
   - **a Trilha aberta duas vezes no mesmo aparelho** (o APK e o Chrome no celular, ou a janela do app e uma aba no computador): as cópias têm o mesmo id e o mesmo par e respondiam as duas; a sessão de um lado era trocada no meio, e a conexão caía antes de o canal abrir. Reproduzido no `tests/duas-copias.mjs` (4 de 4 rodadas falhavam) e corrigido com a trava (seção "Uma Trilha por vez (versão 1.6.1)");
+  - **o Android 17 sem a permissão de rede local**, que a 1.6.1 não conhecia. É a causa mais provável no caso da pessoa: com a 1.6.1 nos dois aparelhos, a falha continuou. Seção "Permissão de rede local do Android (versão 1.6.2)";
   - **um Wi-Fi que não deixa os aparelhos conversarem** (o motivo `isolado`): no `tests/rede.mjs`, o Chromium 158 passou de `checking` a `disconnected` em uns 15 s, sem nunca conectar. A norma do WebRTC prevê isso: `disconnected` também quer dizer "verificou todos os pares e não achou conexão, mas ainda espera candidatos", e a Trilha nunca avisa que os candidatos acabaram.
   - Por isso, desde a 1.6.1, `s.net.up` anota se o ICE chegou a `connected` ou `completed`, e `netWhy` só diz `caiu` ("chegaram a se conectar, mas a conexão caiu antes de começar") com `up`. "Copiar detalhes" mostra "chegou a conectar" (sim, não, ou "não deu para saber" num relatório sem o campo) e as duas versões da Trilha (o `hi` leva `ver`, guardado em `rt.peerVer`). **`disconnected` sozinho não prova que a conexão abriu.**
-- **Testes:** `tests/qr.test.mjs`, `tests/sync.test.mjs`, `tests/aparelhos.mjs`, `tests/duas-copias.mjs` e, para a conexão direta numa rede de verdade, `tests/rede.mjs` (seção "Testes").
+- **Testes:** `tests/qr.test.mjs`, `tests/sync.test.mjs`, `tests/permissao.test.mjs`, `tests/aparelhos.mjs`, `tests/duas-copias.mjs` e, para a conexão direta numa rede de verdade, `tests/rede.mjs` (seção "Testes").
 - **Limites:**
   - As músicas só passam com os dois abertos. O Android pausa a página com a tela apagada ou com a Trilha em segundo plano: a tela fica acesa enquanto recebe, mas a Trilha precisa ficar na frente.
   - Sem servidor TURN: em redes que não deixam conexão direta (algumas operadoras de 4G e 5G, Wi-Fi de empresa, de visitantes ou com isolamento de clientes), as músicas não passam; curtidas, playlists e escutas continuam pelos relays. Daí o "de preferência no mesmo Wi-Fi". Não use um servidor TURN público e gratuito para passar as músicas: seria abusar de um serviço de terceiros com tráfego pesado.
@@ -716,7 +744,8 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - As decisões usam o relógio de cada aparelho: um relógio muito errado pode fazer uma mudança antiga vencer, ou descartar escutas feitas logo depois de um "apagar histórico" vindo do outro aparelho.
   - Um aparelho que fica muito tempo fechado (mais de 5 mil operações esperando) perde as mais antigas do diário. A comparação completa recupera tudo, menos as músicas apagadas nesse intervalo: as cópias delas ficam nele.
   - A chave do par fica no IndexedDB (`sync:pares`): quem tem acesso ao navegador consegue falar como este aparelho.
-  - Testado com dois Chromium, um deles simulando um Android ("Galaxy S24"), e, no `tests/rede.mjs`, em duas redes do Linux ligadas por uma ponte; não num celular de verdade. A pessoa usou num Android de verdade: o pareamento funcionou e as músicas não passaram, o que levou à 1.6. No iPhone, pelo Safari, deve funcionar, mas não foi testado.
+  - Testado com dois Chromium, um deles simulando um Android ("Galaxy S24"), e, no `tests/rede.mjs`, em duas redes do Linux ligadas por uma ponte; não num celular de verdade. A pessoa usou num Android de verdade: o pareamento funcionou e as músicas não passaram, o que levou à 1.6, à 1.6.1 e à 1.6.2. No iPhone, pelo Safari, deve funcionar, mas não foi testado.
+  - Quando a conexão direta não tem jeito (Wi-Fi com isolamento, por exemplo), sobra o caminho do cabo, no README ("Passar as músicas sem a conexão direta"): a pessoa copia os arquivos para o celular e os adiciona na Trilha de lá. A `tkey` reconhece os arquivos iguais, e as mudanças novas passam pelos relays. O que já existia antes (curtidas, playlists, contagens) só viaja pela conexão direta ou pelo backup, que desde a 1.6.2 também acha a música pelo nome do arquivo e o tamanho.
 
 ## App para Android (APK, versão 1.6)
 
@@ -772,3 +801,38 @@ A pessoa pediu "um app mesmo, tipo um APK no celular", para usar e para mandar a
 **Testes:** `tests/duas-copias.mjs` (seção "Testes"); o passo "Fluxo: aberto numa janela nova" do `tests/e2e.mjs`; o passo do link aberto no próprio computador do `tests/aparelhos.mjs`.
 
 **Por dentro:** `docs/ARQUITETURA.md`, seção "Uma Trilha por vez em cada aparelho".
+
+## Permissão de rede local do Android (versão 1.6.2)
+
+**O problema.** Com a 1.6.1 nos dois aparelhos, a pessoa mandou a tela do celular (22 de dezembro de 2026): "Computador Windows · Aberto agora", o celular no Wi-Fi e "Não deu para conectar direto: o Wi-Fi não deixa os aparelhos conversarem entre si".
+
+- **A causa mais provável:** o Android 17 exige a permissão "Dispositivos por perto" (`ACCESS_LOCAL_NETWORK`) de todo app feito para ele (`targetSdk` 37) que fale com a rede local. O Chrome 159 é um deles. Sem a permissão, o sistema segura o UDP e o TCP com qualquer endereço da rede local, de ida e de volta, e a busca dos nomes `.local`.
+- **Por que ninguém avisa:** o WebRTC não pede a permissão nem diz que ela faltou. O resultado é idêntico ao de um roteador com isolamento de clientes: `disconnected`, motivo `isolado`. Basta faltar num dos dois aparelhos.
+- **O que está provado:** com esse bloqueio imitado no `tests/rede.mjs`, a 1.6.1 mostrava a mesma tela e o mesmo relatório da pessoa. **O que não está:** que foi isso no celular dela. A versão do Android não era conhecida, e não havia um Android 17 de verdade para testar.
+
+**São duas permissões, com nomes parecidos:**
+
+| Permissão | Quem dá | Para quem | A conexão direta precisa? |
+| --- | --- | --- | --- |
+| "Dispositivos por perto" | o Android 17 ou mais novo | o **Chrome** (o APK da Trilha só abre o site nele: não adianta declarar nada em `android/`) | sim |
+| "Rede local" | o Chrome | o **site** | hoje, não: no código do Chromium 159, a verificação para o WebRTC existe e vem desligada |
+
+**A solução:**
+
+- **Descobrir sem incomodar** (`V.rede.check()`): o `sw.js` tenta conectar com 9 endereços de rede de casa onde quase nunca há um aparelho. Sem a permissão, o Chrome recusa todos na hora; com ela, os pedidos ficam esperando uma resposta que não vem. Um pedido do service worker não tem página onde mostrar a pergunta, então nada aparece na tela. Só confere no Android 17 ou mais novo (ou de versão desconhecida), fora do 4G, numa cópia ativa e com um aparelho conectado.
+- **Pedir** (`V.rede.ask()`): o mesmo tipo de pedido, feito pela página, faz o Chrome mostrar o aviso dele e o do Android. Podem ser dois ou três avisos seguidos.
+- **Contar ao outro:** o `hi` leva `os` e `lan` (`'falta'`, `'talvez'`, `'ok'` ou `''`), e o computador passa a dizer que falta uma permissão no celular e onde tocar.
+- **Explicar** (`js/aparelhos.js`): o motivo `android` aparece neste aparelho com o botão "Permitir no Android"; `android-la`, no outro. `whyNow` mostra a falta sem esperar uma tentativa falhar. Fora de Ajustes, um aviso oferece "Permitir", uma vez por abertura (`offerLan`).
+- **Recomeçar:** uma tentativa que começou sem a permissão está perdida, porque o navegador já fechou o caminho dela. Quando a permissão chega (`falta` → `ok`), `S.syncNow(id, true)` larga essa tentativa e avisa o outro no `hi` (`novo: 1`), que larga a dele. O fim `'trocada'` não é falha: não mostra aviso.
+- **Recusou?** O texto passa a ensinar o caminho pelas configurações do celular (Apps → Chrome → Permissões → Dispositivos por perto), e a Trilha confere de novo quando a pessoa volta. Há relatos em que só negar e permitir de novo resolveu, e o texto diz isso.
+
+**Ao mexer:**
+
+- A conferência tem de sair do `sw.js`. O mesmo pedido pela página faz o Chrome perguntar, e a pessoa veria um aviso sem ter tocado em nada.
+- Só diga que falta com `state === 'falta'`. A conferência exige todos os endereços recusados, duas vezes, com a internet funcionando: um roteador que recusa endereços que não conhece pareceria a falta da permissão.
+- `state === 'ok'` não prova a permissão num navegador que não descobre o motivo da recusa (o pedido só ficaria esperando). Por isso o texto de `isolado`, com um Android 17 no par, também manda conferir a permissão.
+- A falta da permissão não impede a tentativa: a conferência pode errar, e uma conexão que abre (`V.rede.works()`) vale mais que ela.
+- O endereço do aparelho no Wi-Fi (`V.rede.saw`) só serve para a conferência. Não o ponha no `hi`, no "Copiar detalhes" nem em outro lugar.
+- "Copiar detalhes" agora diz o sistema dos dois, a permissão dos dois e as tentativas da conexão de cada lado. Muitas enviadas e nenhuma recebida, dos dois lados, é o retrato de algo segurando tudo no caminho.
+
+**Por dentro:** `docs/ARQUITETURA.md`, seção 16.12, com o que cada versão do Chromium faz. **Fontes:** `docs/REFERENCIAS.md`, "Permissão de rede local do Android (versão 1.6.2)". **Testes:** `tests/permissao.test.mjs` e os cenários `android17` e `android17-recusa` do `tests/rede.mjs`.

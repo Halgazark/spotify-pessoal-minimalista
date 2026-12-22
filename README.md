@@ -194,8 +194,9 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 2. No celular, abra a Trilha (o app ou o site) em **Ajustes → Seus aparelhos** e toque em **Ler código**. Na primeira vez, o Chrome pede a câmera: toque em **Permitir**. Aponte para o código, e os dois se conectam. Ler pela Trilha, e não pela câmera do celular, também ajuda a conexão direta (veja "Se conectou, mas as músicas não passam", abaixo). Sem câmera, **Colar o link** aceita o link que o computador copia em **Copiar link**.
    - Ainda sem a Trilha no celular? Aponte a câmera do celular para o código e toque no link que aparecer. A Trilha abre no Chrome e pergunta **Conectar aparelhos?**: toque em **Conectar**.
 3. O celular pergunta **Quais músicas trazer?**: todas, ou só as curtidas e as das playlists. Ele mostra quantas são, o tamanho e o espaço livre.
-4. Deixe a Trilha aberta e na frente nos dois enquanto as músicas passam, de preferência no mesmo Wi-Fi. O andamento aparece no canto da tela e em Ajustes, e a tela do celular fica acesa enquanto recebe. **Parar**, no canto, interrompe o envio.
-5. Depois, instale o app no celular (**⋮ → Instalar app**): no Android, o app instalado e a aba do Chrome no mesmo endereço dividem as músicas.
+4. No Android 17 ou mais novo, a Trilha avisa que falta uma permissão: toque em **Permitir** e aceite os avisos do Chrome e do Android. Sem ela, as músicas não passam (veja abaixo).
+5. Deixe a Trilha aberta e na frente nos dois enquanto as músicas passam, de preferência no mesmo Wi-Fi. O andamento aparece no canto da tela e em Ajustes, e a tela do celular fica acesa enquanto recebe. **Parar**, no canto, interrompe o envio.
+6. Depois, instale o app no celular (**⋮ → Instalar app**): no Android, o app instalado e a aba do Chrome no mesmo endereço dividem as músicas.
 
 **No dia a dia:**
 
@@ -210,13 +211,27 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 
 Conectar (o QR code) e passar as músicas usam caminhos diferentes. Curtidas, playlists e escutas vão pelos servidores de conexão, cifradas; as músicas vão direto de um aparelho para o outro, e é essa conexão direta que às vezes não abre. Quando isso acontece, **Ajustes → Seus aparelhos** diz por quê, nos dois aparelhos:
 
-- **"O Wi-Fi não deixou os dois aparelhos se acharem"**: o caso mais comum, mesmo com os dois no mesmo Wi-Fi. Toque em **Permitir a câmera** no celular e depois em **Permitir** no aviso do Chrome; a Trilha tenta de novo sozinha. O que acontece: para proteger a sua privacidade, o Chrome esconde o endereço do aparelho no Wi-Fi (algo como 192.168.0.12) atrás de um nome que só funciona se o roteador repassar um tipo de mensagem entre os aparelhos (multicast), e muitos roteadores não repassam. Com a permissão da câmera, o Chrome passa a usar o endereço de verdade (ele faz isso com qualquer site que tenha a câmera ou o microfone), e o outro aparelho acha o celular. A câmera só liga para ler códigos, e nada é gravado. Se você tocou em **Ler código** para conectar e permitiu a câmera, isso já está feito. Negou a câmera antes? Libere no Chrome, em **⋮ → Configurações → Configurações do site → Câmera**, e toque em **Sincronizar agora**.
+- **"Falta uma permissão: sem ela, o Android não deixa o Chrome falar com o computador"** (Android 17 ou mais novo; desde a 1.6.2): toque em **Permitir no Android** e aceite os avisos. Podem ser dois ou três seguidos, do Chrome e do Android. As músicas vêm em seguida. Desde o Android 17, um app só fala com os outros aparelhos do mesmo Wi-Fi com a permissão **Dispositivos por perto**. A Trilha roda no Chrome, então é o **Chrome**, e não a Trilha, que precisa dela.
+  - **Recusou, ou o aviso não aparece?** No celular, abra **Configurações → Apps → Chrome → Permissões → Dispositivos por perto**, escolha **Permitir** e volte para a Trilha.
+  - **Já estava permitida?** Negue, permita de novo e reabra a Trilha. Há relatos em que só isso resolveu.
+  - **No computador**, a mensagem é "Falta uma permissão no Celular Android": o botão fica no celular.
+- **"O Wi-Fi não deixou os dois aparelhos se acharem"**: um caso comum, mesmo com os dois no mesmo Wi-Fi. Toque em **Permitir a câmera** no celular e depois em **Permitir** no aviso do Chrome; a Trilha tenta de novo sozinha. O que acontece: para proteger a sua privacidade, o Chrome esconde o endereço do aparelho no Wi-Fi (algo como 192.168.0.12) atrás de um nome que só funciona se o roteador repassar um tipo de mensagem entre os aparelhos (multicast), e muitos roteadores não repassam. Com a permissão da câmera, o Chrome passa a usar o endereço de verdade (ele faz isso com qualquer site que tenha a câmera ou o microfone), e o outro aparelho acha o celular. A câmera só liga para ler códigos, e nada é gravado. Se você tocou em **Ler código** para conectar e permitiu a câmera, isso já está feito. Negou a câmera antes? Libere no Chrome, em **⋮ → Configurações → Configurações do site → Câmera**, e toque em **Sincronizar agora**.
 - **"Os dois parecem estar em redes diferentes"**: um está no 4G ou 5G, ou em outro Wi-Fi. Ponha os dois no mesmo Wi-Fi e toque em **Sincronizar agora**.
-- **"O Wi-Fi não deixa os aparelhos conversarem entre si"**: redes de visitantes, de hotel e de algumas empresas, e roteadores com o "isolamento de clientes" (às vezes chamado de "AP isolation") ligado, separam os aparelhos de propósito. O mesmo acontece com cada aparelho num roteador, por exemplo o computador no cabo do modem da operadora e o celular no Wi-Fi de um segundo roteador. Use a rede principal, com os dois no mesmo roteador, ou desligue o isolamento nas configurações do roteador.
+- **"O Wi-Fi não deixa os aparelhos conversarem entre si"**: redes de visitantes, de hotel e de algumas empresas, e roteadores com o "isolamento de clientes" (às vezes chamado de "AP isolation") ligado, separam os aparelhos de propósito. O mesmo acontece com cada aparelho num roteador, por exemplo o computador no cabo do modem da operadora e o celular no Wi-Fi de um segundo roteador. Uma VPN ligada num dos dois também separa. Use a rede principal, com os dois no mesmo roteador e sem VPN, ou desligue o isolamento nas configurações do roteador. No Android 17 ou mais novo, confira também a permissão do item acima.
 - **"Os dois aparelhos chegaram a se conectar, mas a conexão caiu antes de começar"** (desde a 1.6.1): a rede deixou os dois se acharem, mas a conexão caiu antes de as músicas começarem a passar, por exemplo porque a tela do celular apagou ou outro app ficou na frente. Deixe a Trilha aberta e na frente nos dois e toque em **Sincronizar agora**.
-- **Copiar detalhes** copia um resumo do que aconteceu (a versão da Trilha nos dois, os tipos de endereço de cada lado, se a conexão chegou a abrir, o estado final, o tipo de rede, o navegador; nenhum endereço de verdade), para mandar a quem estiver ajudando, uma pessoa ou outra IA. O estado final "disconnected" sozinho não quer dizer que a conexão abriu: o Chrome diz isso também quando os dois nunca se acharam. Quem diz é a linha "chegou a conectar".
+- **Copiar detalhes** copia um resumo do que aconteceu (a versão da Trilha nos dois, os tipos de endereço de cada lado, se a conexão chegou a abrir, o estado final, o tipo de rede, o sistema, a permissão do Android e as tentativas de cada lado, o navegador; nenhum endereço de verdade), para mandar a quem estiver ajudando, uma pessoa ou outra IA. O estado final "disconnected" sozinho não quer dizer que a conexão abriu: o Chrome diz isso também quando os dois nunca se acharam. Quem diz é a linha "chegou a conectar".
 - As músicas só passam com os dois abertos. No Android, com a tela apagada ou com outro app na frente, o Chrome pode pausar a Trilha: deixe-a na frente até terminar.
 - O link do QR code conecta um aparelho só e para de valer quando você fecha a janela do código. Enquanto ele está na tela, não o compartilhe.
+
+**Passar as músicas sem a conexão direta:**
+
+Se ela não abrir de jeito nenhum (num Wi-Fi que separa os aparelhos, por exemplo), leve os arquivos por outro caminho. O resto continua igual nos dois.
+
+1. Copie as músicas do computador para o celular, pelo cabo USB ou pelo Google Drive.
+2. No celular, abra a Trilha em **Biblioteca → Adicionar → Escolher arquivos…** e escolha as músicas. Para marcar todas, segure o dedo numa delas e procure **Selecionar tudo** no menu **⋮**. A Trilha guarda uma cópia.
+3. Para levar também as curtidas, playlists, contagens e a Retrospectiva que já existem: no computador, **Ajustes → Exportar backup**; mande o arquivo para o celular e, nele, **Ajustes → Restaurar backup**.
+
+A Trilha reconhece os arquivos iguais pelo nome e pelo tamanho: não troque o nome deles no caminho. Daí em diante, com os aparelhos conectados, curtidas, playlists e escutas novas passam sozinhas. Se a conexão direta abrir um dia, nada vem em dobro.
 
 ### Uma Trilha por vez em cada aparelho
 
@@ -311,10 +326,11 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
   - para os dois se acharem, e para guardar as mudanças enquanto um deles está fechado, a Trilha usa servidores públicos e gratuitos da rede Nostr (`relay.damus.io`, `nos.lol`, `relay.primal.net` e `nostr.mom`). O que vai para lá é cifrado (AES-GCM) com uma chave que só os seus aparelhos têm: os servidores veem uma chave pública aleatória, a hora e o tamanho dos recados e o endereço IP, nunca nomes de músicas, playlists ou aparelhos;
   - para achar o caminho da conexão direta, o navegador consulta servidores STUN do Google e da Cloudflare, que veem o endereço IP, como em qualquer chamada de vídeo pelo navegador;
   - a câmera (só no celular, e só se você permitir) liga apenas na janela **Ler código**, para ler o QR code; nada é gravado nem enviado. Com essa permissão, o Chrome deixa a Trilha mandar ao outro aparelho o endereço do celular no Wi-Fi (por exemplo, 192.168.0.12), dentro do convite cifrado da conexão direta.
+  - no Android 17 ou mais novo, a Trilha confere se o sistema deixa o navegador falar com a rede do Wi-Fi: tenta abrir uma conexão com alguns endereços vazios da rede de casa. Nenhum dado vai junto, e isso não sai para a internet.
 - O app instalado guarda uma cópia dos **arquivos do próprio app** (código, fonte e ícones) para abrir sem internet. As músicas não passam por essa cópia.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai do computador.
-- O backup em JSON não leva o áudio. Ao restaurar, as músicas são reconhecidas pelo id ou pelo caminho e tamanho do arquivo.
+- O backup em JSON não leva o áudio. Ao restaurar, as músicas são reconhecidas pelo id, pelo caminho e tamanho do arquivo ou, em outro aparelho, pelo nome e tamanho.
 - Títulos e nomes vindos dos arquivos são sempre tratados como texto (escapados). Um título como `<script>` aparece escrito, sem executar.
 
 ## Estrutura do projeto
@@ -336,6 +352,7 @@ js/artwork.js       fotos e capas pela internet (V.art): busca no Deezer, escolh
 js/retro.js         Retrospectiva (V.retro): diário de escuta, períodos e as contas do resumo
 js/qr.js            gerador de QR code (V.qr), código próprio, sem dependências
 js/nostr.js         cliente mínimo da rede Nostr (V.nostr): chaves e assinaturas BIP-340, eventos, relays
+js/rede.js          permissão de rede local do Android 17 (V.rede): descobre se falta e pede
 js/sync.js          aparelhos conectados (V.sync): pareamento, recados cifrados, conexão direta, junção
 js/player.js        player (V.player): um <audio>, contexto, fila, modos, Media Session, estado salvo
 js/demo.js          álbuns de exemplo (V.demo): capas em canvas e áudio sintetizado
@@ -380,7 +397,11 @@ node tests/qr.test.mjs
 node tests/sync.test.mjs
 ```
 
-O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags e a correção das músicas lidas antes da 1.3.1 (105 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos) e as corridas entre carregar, apagar e ouvir (59 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). O quinto confere o gerador de QR code contra códigos de referência (32 verificações). O sexto simula dois aparelhos e confere a sincronização: cifra e chaves, as assinaturas contra os vetores oficiais do BIP-340, as operações, a primeira conexão, os recados, a junção do estado completo, o repasse com três aparelhos e desconectar e conectar de novo (83 verificações). Precisam só do Node 18+ (o do QR code, do Node 20+).
+```bash
+node tests/permissao.test.mjs
+```
+
+O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags e a correção das músicas lidas antes da 1.3.1 (105 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos e o restaurado em outro aparelho) e as corridas entre carregar, apagar e ouvir (62 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). O quinto confere o gerador de QR code contra códigos de referência (32 verificações). O sexto simula dois aparelhos e confere a sincronização: cifra e chaves, as assinaturas contra os vetores oficiais do BIP-340, as operações, a primeira conexão, os recados, a junção do estado completo, o repasse com três aparelhos e desconectar e conectar de novo (83 verificações). O sétimo confere a permissão de rede local do Android 17: como a Trilha descobre que ela falta e como a pede (51 verificações, uns 7 s). Precisam só do Node 18+ (o do QR code, do Node 20+).
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -414,7 +435,7 @@ A Trilha aberta duas vezes no mesmo aparelho (10 etapas; também aceita `ORDEM=c
 sudo node tests/rede.mjs /tmp/fixtures
 ```
 
-A conexão direta numa rede de verdade (3 cenários; só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, ele avisa e pula). Cada navegador fica numa rede isolada do Linux (network namespace), as duas ligadas por uma ponte, como dois aparelhos no mesmo Wi-Fi, e com o esconderijo de endereços do Chrome (mDNS) ligado, como no celular. Confere que as músicas passam no Wi-Fi comum; que, num roteador que não repassa multicast, a conexão direta não abre, o celular explica e mostra **Permitir a câmera**, o computador diz para tocar no celular e, com a permissão, as músicas passam; e que, com o isolamento de clientes ligado, os dois dizem que o Wi-Fi não deixa os aparelhos conversarem. Foi ele que mostrou, na 1.6.1, que o Chromium diz "disconnected" mesmo quando os aparelhos nunca se acharam (cerca de 15 s depois de começar a tentar): só "connected" prova que a rede deixou.
+A conexão direta numa rede de verdade (5 cenários, ao mesmo tempo; só no Linux, como root, com `iproute2`, `iptables` e `ebtables`; sem isso, ele avisa e pula). Cada navegador fica numa rede isolada do Linux (network namespace), as duas ligadas por uma ponte, como dois aparelhos no mesmo Wi-Fi, e com o esconderijo de endereços do Chrome (mDNS) ligado, como no celular. Confere que as músicas passam no Wi-Fi comum; que, num roteador que não repassa multicast, a conexão direta não abre, o celular explica e mostra **Permitir a câmera**, o computador diz para tocar no celular e, com a permissão, as músicas passam; e que, com o isolamento de clientes ligado, os dois dizem que o Wi-Fi não deixa os aparelhos conversarem. Confere também um celular com Android 17 sem a permissão **Dispositivos por perto** (imitado): a Trilha explica nos dois, pede, e as músicas chegam quando a pessoa permite, pelo aviso ou pelas configurações do celular. Foi ele que mostrou, na 1.6.1, que o Chromium diz "disconnected" mesmo quando os aparelhos nunca se acharam (cerca de 15 s depois de começar a tentar): só "connected" prova que a rede deixou.
 
 ```bash
 node tests/estresse.mjs 400 1
@@ -438,8 +459,8 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.6.1.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto do APK), para quem aceita `.zip`;
-- `trilha-1.6.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 405 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.6.2.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto do APK), para quem aceita `.zip`;
+- `trilha-1.6.2-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 427 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 Para uma versão nova, passe o número: `python3 tools/empacotar.py 1.7`.
 

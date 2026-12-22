@@ -184,6 +184,13 @@ isso, depois de compilar, confira no `app/build/outputs/mapping/release/mapping.
 mantiveram o nome (`com.google.androidbrowserhelper.trusted.LauncherActivity -> ...LauncherActivity`, e o mesmo
 para `ManageDataLauncherActivity`, `FocusActivity`, `ShortcutTrampolineActivity` e `ColdShortcutActivity`).
 
+## Permissão de rede local (Android 17)
+
+O Android 17 só deixa um app falar com os outros aparelhos do Wi-Fi com a permissão "Dispositivos por perto". Quem
+abre as conexões da Trilha é o Chrome, então a permissão é a do **Chrome**: declarar `ACCESS_LOCAL_NETWORK` neste
+manifesto não mudaria nada, e nenhum APK novo é preciso. O site pede a permissão quando ela falta (`js/rede.js`;
+`docs/ARQUITETURA.md`, 16.12).
+
 ## O que foi conferido
 
 - O APK 1.0 fechou ao abrir no celular da pessoa (acima). Daí o teste da abertura, que passa nos nove casos com o

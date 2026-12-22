@@ -319,11 +319,11 @@ await step('computador aberto duas vezes (janela do app e uma aba): cada “Sinc
 await step('“Copiar detalhes”: o relatório de 21 de dezembro continua “isolado”; “caiu” só com a conexão aberta', async () => {
   // "disconnected" sozinho não prova que os dois se acharam: no Chromium, ele também vem quando a
   // conexão nunca abriu (rede.mjs, isolamento). Só "connected" (net.up, desde a 1.6.1) prova.
-  const report = (extra) =>
-    js(pc, async (extra) => {
+  const report = (extra, par = {}) =>
+    js(pc, async ([extra, par]) => {
       const orig = V.sync.list;
       const net = { mine: ['mdns', 'stun'], peer: ['ip', 'stun'], ice: 'disconnected', gotPeer: true, same: true, myNet: '', peerNet: 'wifi', ...extra };
-      V.sync.list = () => orig().map((x) => ({ ...x, fail: { at: Date.now(), why: 'sem conexão direta', net } }));
+      V.sync.list = () => orig().map((x) => ({ ...x, ...par, fail: { at: Date.now(), why: 'sem conexão direta', net } }));
       try {
         await V.devices.copyDetails(V.sync.pairs[0].id);
         V.ui.go('ajustes', { force: true }); // desenha de novo, mesmo já em Ajustes
@@ -333,11 +333,19 @@ await step('“Copiar detalhes”: o relatório de 21 de dezembro continua “is
         V.sync.list = orig;
         V.ui.go('ajustes', { force: true });
       }
-    }, extra);
+    }, [extra, par]);
   const old = await report({}); // como veio da 1.6: sem "up" nem versão do outro
   ok(/motivo provável: isolado/.test(old.copied) && !/caiu/.test(old.copied), old.copied);
-  ok(/chegou a conectar: não deu para saber/.test(old.copied) && /O outro: Trilha anterior à 1\.6\.1/.test(old.copied) && /^Trilha 1\.6\.1 · /.test(old.copied), old.copied);
+  const versao = await js(pc, () => V.versao);
+  ok(/chegou a conectar: não deu para saber/.test(old.copied) && /O outro: Trilha anterior à 1\.6\.1/.test(old.copied) && old.copied.startsWith(`Trilha ${versao} · `), old.copied);
   ok(/não deixa os aparelhos conversarem entre si/.test(old.screen), 'texto na tela: ' + old.screen.slice(0, 300));
+  // Num celular que exige a permissão de rede local (Android 17), a conferência pode não ter visto a falta.
+  ok(!/Dispositivos por perto/.test(old.screen), 'Android 14: não fala da permissão que ele não tem');
+  const a17 = await report({}, { os: 'Android 17', lan: 'ok' });
+  ok(/não deixa os aparelhos conversarem entre si/.test(a17.screen) && /confira também se o navegador tem a permissão “Dispositivos por perto”/.test(a17.screen), 'Android 17: lembra da permissão: ' + a17.screen.slice(0, 500));
+  ok(/· Android 17 · rede: wifi · rede local: liberada/.test(a17.copied), a17.copied);
+  const semPermissao = await report({ peerLan: 'falta' }, { os: 'Android 17', lan: 'falta' });
+  ok(/motivo provável: android-la/.test(semPermissao.copied) && /Falta uma permissão no .*toque em “Permitir no Android”/.test(semPermissao.screen), 'a falta no celular, vista do computador: ' + semPermissao.screen.slice(0, 500));
   const never = await report({ up: false, peerVer: '1.6.1' });
   ok(/motivo provável: isolado/.test(never.copied) && /chegou a conectar: não/.test(never.copied) && /O outro: Trilha 1\.6\.1 /.test(never.copied), never.copied);
   const up = await report({ up: true, peerVer: '1.6.1' });

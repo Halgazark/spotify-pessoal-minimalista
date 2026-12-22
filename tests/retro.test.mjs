@@ -227,5 +227,21 @@ await L.importBackup(JSON.stringify({ app: 'outro', version: 2, tracks: [] })).c
 eq(recusa, 'Este arquivo não é um backup da Trilha.', 'arquivo de outro app recusado');
 eq(R.topName('2026'), 'Trilha sonora de 2026', 'nome da seleção das mais ouvidas');
 
+// Backup do computador num celular com os mesmos arquivos escolhidos sem pasta: acha pelo nome e tamanho.
+T({ id: 'c1', title: 'Vento', artists: ['Solo'], path: '07 Vento.mp3', size: 700 });
+T({ id: 'c2', title: 'Areia', artists: ['Solo'], path: 'A/01.mp3', size: 800 });
+T({ id: 'c3', title: 'Areia de novo', artists: ['Solo'], path: 'B/01.mp3', size: 800 });
+L.rebuild();
+const tE = at(2026, 6, 5, 10);
+const doPc = [
+  { id: 'p1', path: 'Música/Solo/Praia/07 Vento.mp3', size: 700, plays: 9, lastPlayed: tE, liked: tE },
+  { id: 'p2', path: 'Música/Solo/Praia/01.mp3', size: 800, plays: 5 },
+  { id: 'p3', path: 'Música/Solo/Praia/08 Vento.mp3', size: 700, plays: 3 },
+];
+const lido = await L.importBackup(JSON.stringify({ app: 'trilha', version: 2, tracks: doPc, playlists: [{ id: 'pp', name: 'Praia', ids: ['p1'] }], history: [], listens: [{ id: 'p1', at: tE, s: 61, ti: 'Vento', ar: ['Solo'], al: 'Praia' }] }));
+eq([lido.matched, L.tracks.get('c1').plays, L.tracks.get('c1').liked === tE, L.playlists.get('pp').ids], [1, 9, true, ['c1']], 'backup em outro aparelho: o mesmo arquivo, mesmo fora da pasta, recebe contagem, curtida e playlist');
+eq((await R.load()).filter((e) => e.at === tE).map((e) => [e.id, e.s]), [['c1', 61]], 'e o diário dele também');
+eq([L.tracks.get('c2').plays, L.tracks.get('c3').plays], [0, 0], 'duas músicas daqui com o mesmo nome de arquivo e tamanho: na dúvida, nenhuma recebe');
+
 console.log(`${fails ? '✗' : '✓'} ${checks - fails}/${checks} verificações da retrospectiva`);
 process.exit(fails ? 1 : 0);

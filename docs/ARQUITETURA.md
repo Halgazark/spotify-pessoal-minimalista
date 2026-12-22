@@ -361,7 +361,7 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 ## 9. Backup
 
 - **`L.exportBackup()`:** JSON `{ app: 'trilha', version: 2, exported, tracks[], playlists[], history[], listens[], art[] }` (até a 1.2, `app: 'vitrola'`; na primeira publicação da 1.3, `'onda'`; os três são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo). `art` (1.4) leva as fotos e capas da internet, só os endereços, e as voltas ao padrão; imagens escolhidas do computador ficam de fora, como o áudio.
-- **`L.importBackup(text)`:** reconhece cada música pelo id ou por caminho + tamanho.
+- **`L.importBackup(text)`:** reconhece cada música pelo id, por caminho + tamanho ou, desde a 1.6.2, por nome do arquivo + tamanho, se só uma música daqui os tiver. É o caso do mesmo arquivo em outra pasta, ou escolhido sem pasta nenhuma no celular ("Escolher arquivos").
   - **Plays:** fica o maior valor entre o backup e a biblioteca.
   - **Curtidas:** só são acrescentadas, nunca removidas.
   - **Playlists:** entram com os ids traduzidos. Uma playlist com o mesmo id é substituída.
@@ -393,7 +393,7 @@ Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro.
 
 - Não há telemetria, e a fonte vem junto, em `fonts/`. O service worker só guarda e serve os arquivos do próprio app; as músicas e as imagens da internet nunca passam por ele. Só duas coisas saem do navegador, as duas por escolha da pessoa:
   - a busca de fotos e capas, desligada até a pessoa ligar: saem só nomes de artistas, álbuns e músicas (seção 14);
-  - a conexão entre os aparelhos dela (seção 16): as músicas vão direto de um aparelho ao outro (WebRTC, cifrado pelo próprio navegador com DTLS), e os recados e convites passam pelos relays Nostr cifrados com AES-GCM, pela chave do par. Os relays veem só uma chave pública aleatória, a hora, o tamanho e o IP; os servidores STUN, o IP.
+  - a conexão entre os aparelhos dela (seção 16): as músicas vão direto de um aparelho ao outro (WebRTC, cifrado pelo próprio navegador com DTLS), e os recados e convites passam pelos relays Nostr cifrados com AES-GCM, pela chave do par. Os relays veem só uma chave pública aleatória, a hora, o tamanho e o IP; os servidores STUN, o IP. Na rede de casa, num Android que pode exigir a permissão de rede local, a Trilha também tenta abrir conexões com alguns endereços vazios, só para saber se o sistema deixa (16.12): nenhum dado vai junto.
 - **Scripts de fora:** a resposta JSONP do Deezer roda num iframe `sandbox="allow-scripts"`, sem `allow-same-origin`, longe do IndexedDB e do DOM do app; só os dados voltam, por `postMessage`, e cada campo é conferido. Endereço de imagem só entra se passar em `L.webOk`.
 - **Texto dos arquivos:** sempre escapado (`esc`). Os nomes de playlist também. O teste de ponta a ponta cobre um título com `<img onerror>`.
 - **Capas:** viram `blob:` URLs de imagens redimensionadas em canvas; o arquivo original nunca é inserido como HTML. As cópias das imagens da internet seguem o mesmo caminho, depois de conferidos os primeiros bytes (JPEG, PNG ou WebP, até 8 MB).
@@ -420,6 +420,7 @@ Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macO
 - **Por que rede primeiro:** com internet, cada arquivo vem do servidor (respeitando o cache HTTP: no GitHub Pages, até 10 minutos), então uma versão nova publicada aparece na próxima abertura, sem número de versão para lembrar de trocar (as outras IAs que mexerem no projeto também não precisam lembrar). Sem internet, o app abre com os arquivos da última visita.
 - **Pedidos de fora** (outro endereço) e o que não é `GET` passam direto, sem cópia.
 - **Servidor que troca `/index.html` por `/`** (o Cloudflare Pages, por exemplo, troca `/about/index.html` por `/about/`): a primeira visita não passa pelo service worker, então o endereço do app ainda não tem cópia própria. Sem internet, entra a cópia do `index.html`, que veio de um redirecionamento e fica marcada assim no cache. O navegador recusa uma resposta redirecionada ao abrir uma página, e o app não abria (`net::ERR_FAILED`). Por isso `saved()` entrega essas cópias, nas navegações, como uma resposta nova com o mesmo conteúdo. O teste de ponta a ponta simula esse servidor, com o app numa subpasta (`/__redir/`).
+- **A pergunta `rede-local`** (1.6.2): a página manda `{ t: 'rede-local', near }` com uma porta de `MessageChannel`, e o `sw.js` responde por ela se o sistema deixa falar com a rede local (`lanState`, 16.12). Um service worker mais antigo não conhece a mensagem e não responde: quando o novo assume (`controllerchange`), a página pergunta de novo.
 - **Lista `SHELL`:** todo arquivo do app. O teste de ponta a ponta compara a lista com `index.html`, `manifest.json`, `css/`, `js/`, `fonts/` e `icons/` e falha se faltar ou sobrar algo.
 
 ### 13.3 Manifesto (`manifest.json`)
@@ -594,6 +595,8 @@ computador (invite)                                       celular (join)
 ### 16.5 Avisos ao vivo e presença
 
 - `hi { want, lib, re, go, name, net }`: ao ligar o primeiro relay, ao voltar para a página e a cada 2 minutos com ela visível. Quem recebe um `hi` sem `re` responde com outro (`re: 1`), para os dois saberem que o outro está aberto (`rt.online`; "aberto agora" = sinal há menos de 3 minutos). `go: 1`: a pessoa pediu lá algo que precisa da conexão direta ("Sincronizar agora", "Receber de novo" ou outra escolha em "Trazer músicas de lá": `nudge`); quem recebe tenta na hora, mesmo logo depois de uma falha (`maybeSession(rt, want, asked)`).
+- **Para explicar uma falha**, o `hi` leva também `ver` (a versão da Trilha, 1.6.1) e, desde a 1.6.2, `os` (o sistema, como "Android 17"), `lan` (a permissão de rede local daqui, `V.rede.report()`) e `last` (como a última conexão que não abriu terminou deste lado, até 15 minutos depois: o estado do ICE e as tentativas, sem endereço). Quem recebe confere cada campo (`cleanLast`). Vai um `hi` também quando a permissão muda (evento `rede`) e depois de uma sessão que não abriu.
+- `novo: 1` (1.6.2): a tentativa que estava em andamento foi abandonada lá. Quem recebe larga a dele, se ainda não abriu e se o aviso não é mais velho que a oferta dela, e as duas recomeçam (16.12).
 - `net` (1.6): o tipo de rede deste aparelho (`navigator.connection.type`: `wifi`, `cellular`…; vazio onde o navegador não diz), guardado lá em `rt.peerNet` para explicar uma falha da conexão direta (16.11).
 - `hold`: o outro tocou em "Parar". Encerra a sessão, se ainda houver, e não insiste por 30 minutos, a não ser que o outro peça (`want`). Não é falha: apaga `failAt` e um `lastFail` recente, porque a conexão direta costuma fechar ("canal fechado") antes de o aviso chegar.
 - Ordem pelo `at` (relógio de quem mandou): um `hi` com `want` ou uma oferta mais novos que o último `hold` (`holdAt`) tiram a pausa (`heldAt = 0`); uma oferta mais velha é ignorada; um `hold` mais velho que o último pedido de lá (`wantAt`) chegou atrasado por outro relay e é ignorado.
@@ -616,7 +619,7 @@ Mensagens no canal (texto JSON; arquivos em binário):
 
 | Mensagem | Quem manda | O que faz |
 | --- | --- | --- |
-| `hello { v, id, name, seq, lib }` | os dois, ao abrir o canal | confere o aparelho; quem recebe manda `state` e `man` |
+| `hello { v, id, name, seq, lib }` | quem abriu a conexão, ao abrir o canal; o outro, ao receber o dele | confere o aparelho; quem recebe manda `state` e `man` |
 | `big { kind, size, meta }` + pedaços | quem tem o dado | `kind`: `state` (`buildState`, comprimido), `man` (`manifest`: `[id, tkey, tamanho, capa]`), `cover` (miniatura + grande) ou `track` (o arquivo, com `rec`, `lyr`, `mime`, `bytes`) |
 | `plan { n, bytes }` | quem vai receber | quantas músicas vai pedir: a barra de quem envia e o pedido de permissão das pastas |
 | `covers { ids }` / `nocover { id }` | quem recebe / quem envia | capas que faltam, 40 por vez |
@@ -625,6 +628,7 @@ Mensagens no canal (texto JSON; arquivos em binário):
 | `done { got }` | os dois | terminou de pedir; `got` confirma as operações |
 | `bye` | quem viu os dois `done` | fecha |
 
+- **Quem recebe a conexão só fala depois de ouvir** (1.6.2). No lado que recebe, o Chromium anuncia o canal como aberto (`SetStateToOpenWithoutEvent` e o evento `open`, em `rtc_peer_connection.cc`) sem conferir se a camada de baixo já pode mandar. Uma mensagem mandada nesse instante é recusada pelo WebRTC (`SctpDataChannel::SendImpl`: `state_ != kOpen`) e some, sem exceção na página. Até a 1.6.1, os dois mandavam o `hello` no `open`. Quando o de quem recebeu a conexão se perdia, o outro nunca mandava o estado, e os dois esperavam os 60 s sem nada no canal: "parou de responder" de um lado, "canal fechado" do outro, e mais 60 s até a tentativa seguinte. No laboratório, aconteceu em 2 de cerca de 420 sincronizações; depende de qual parte do navegador chega primeiro. Se algo chegou do outro lado, o canal daqui já manda: por isso a ordem.
 - **Envio** (`pump`): um item por vez da fila `outQ`; pedaços de 64 KB lidos com `blob.slice`; acima de 4 MB no buffer do canal, espera `bufferedamountlow` (1 MB).
 - **Tempo:** sem nada no canal por 60 s (30 s antes de abrir), a sessão acaba. `connectionState === 'failed'` também acaba. O motivo (`lost()`) depende de o canal ter aberto alguma vez (`s.net.opened`): "parou de responder" se abriu, "sem conexão direta" se nunca abriu. Antes da 1.6, quem abre a conexão dizia sempre "parou de responder", porque cria o canal antes de ele abrir.
 - **Plano** (`plan`): espera o estado e o manifesto. Sem regra: se não há nada a trazer, a regra vira `'tudo'` sem perguntar; senão, `S.ui.ask` (só uma pergunta por par). Depois: `wanted(regra)` (sem o que está aqui pelo id ou pela `tkey` e sem `sync:excl`; as curtidas lá e as das playlists vêm primeiro) → nada no 4G/5G → só o que cabe em 95% do espaço livre (`navigator.storage.estimate`) → `navigator.storage.persist()` e Wake Lock.
@@ -668,12 +672,13 @@ As mudanças vindas do par passam por `quiet()`: os eventos que elas disparam (`
 - **Ajustes → Seus aparelhos** (`section`):
   - sem par: no computador, a explicação e "Conectar um celular"; no celular, a nota "Comece pelo computador" e "Mostrar código daqui";
   - no celular (`coarse`: tela de toque), o botão principal é "Ler código" (`scan`), com "Mostrar código daqui" ao lado; a nota sem par diz para começar pelo computador e tocar em "Ler código";
-  - com par: um cartão por aparelho (`row`), com o estado (`statusText`: esperando a escolha, recebendo, enviando, conectando direto, pausado aqui ou lá, aberto agora, servidores sem resposta, visto há…, mais "sincronizado há…"), quantas músicas vieram de lá (`fromText`), os avisos (`warnText`: sem conexão direta, com o motivo de `failText`, 16.11; 4G, espaço, permissão), os botões que resolvem a falha (`fixHtml`: "Permitir a câmera" e "Copiar detalhes", em `[data-dev-f]`), "Trazer músicas de lá" (Todas, Curtidas e playlists, Nenhuma), "Sincronizar agora" e "Desconectar"; embaixo, "Conectar outro aparelho";
+  - com par: um cartão por aparelho (`row`), com o estado (`statusText`: esperando a escolha, recebendo, enviando, conectando direto, pausado aqui ou lá, aberto agora, servidores sem resposta, visto há…, mais "sincronizado há…"), quantas músicas vieram de lá (`fromText`), os avisos (`warnText`: sem conexão direta, com o motivo de `failText`, 16.11; 4G, espaço, permissão), os botões que resolvem a falha (`fixHtml`: "Permitir no Android", "Permitir a câmera" e "Copiar detalhes", em `[data-dev-f]`), "Trazer músicas de lá" (Todas, Curtidas e playlists, Nenhuma), "Sincronizar agora" e "Desconectar"; embaixo, "Conectar outro aparelho";
   - "Receber de novo", quando há cópias apagadas aqui.
 - **Redesenho** (`repaint`, só com Ajustes aberto): o motor avisa por `sync` (agrupado em 80 ms) e pelo gancho `progress` (no máximo 4 vezes por segundo, `tick`); também a cada 30 s ("visto há 5 min") e quando a internet cai ou volta. A seção só é refeita quando muda a estrutura (`sig`: os pares, a disponibilidade, as cópias apagadas), devolvendo o foco ao mesmo botão; o resto (estado, barra, regra) muda no lugar, e os botões da falha só quando muda o que eles oferecem (`fixKey`).
 - **Andamento no canto:** o mesmo `#task` da importação, com o botão "Parar" (`sync-stop`); a importação tem a vez.
 - **Diálogos:** o do QR (`invite`: "Conectar um celular", ou "Conectar outro aparelho" no celular), com "Copiar link" e o estado ("Esperando o celular…", "Celular encontrado…", "Os servidores de conexão não respondem…" depois de 8 s sem nenhum relay); "Ler código" (`scan`, abaixo); "Conectar aparelhos?" e "Conectando…" (`join`; `join(código, true)`, vindo do leitor, não pergunta: a pessoa acabou de apontar a câmera para o código); "Quais músicas trazer?" (`askRule`); os erros do `join` (`JOIN_ERR`); "Detalhes da conexão" (`copyDetails`, quando a área de transferência não aceita).
 - **Ler código** (`scan`, 1.6): o vídeo da câmera traseira (`getUserMedia({ video: { facingMode: 'environment' } })`) num quadrado (`.scan`, com a moldura `.scan-frame`) e o leitor de QR do próprio navegador (`BarcodeDetector`, formato `qr_code`; o Chrome do Android tem), procurando a cada 180 ms. `codeOf(texto)` aceita o link com `#parear=` (20 a 30 caracteres base64url) ou o código sozinho (22); outro QR mostra "Esse código não é da Trilha…" e continua procurando. Sem câmera, sem leitor ou com a câmera negada, o diálogo explica e abre "Colar o link" (`.scan-paste`). Fechar o diálogo desliga a câmera (`track.stop()`). Ligar a câmera também grava `camState = 'granted'`: é a mesma permissão que resolve a conexão direta (16.11).
+- **Falta a permissão do Android** (1.6.2): o cartão mostra o estado normal ("Aberto agora") e o motivo, mesmo com uma tentativa em andamento, que não vai dar. Fora de Ajustes, `offerLan` mostra uma vez por abertura o aviso "Para trocar músicas com o …, falta uma permissão do Android.", com o botão "Permitir", por 20 s.
 - **Avisos ao terminar** (`S.ui.done`): uma falha de "Sincronizar agora" com motivo conhecido (`netWhy`) diz "Veja em Ajustes → Seus aparelhos o que fazer."
 - **Ganchos em outras telas:** a confirmação de "Remover da biblioteca" diz o que acontece nos aparelhos (`removeNote`); "Apagar histórico de escuta" e "Limpar a biblioteca" avisam que valem para os aparelhos conectados (`app.js`); Início e Retrospectiva se refazem no evento `synced`.
 
@@ -693,8 +698,8 @@ Reproduzido e conferido em `tests/rede.mjs`: dois Chromium, cada um num network 
 **Diagnóstico** (`js/sync.js`, "conexão direta (WebRTC)"):
 
 - `candKind(linha)` classifica uma linha `candidate`: `mdns` (host com nome `.local`), `ip` (host com o endereço de verdade), `stun` (srflx; guarda o IPv4 público), `prflx` ou `relay`. `noteCands(s, sdp, meu)` lê os da oferta ou resposta (`icecandidate` para os daqui; a SDP de lá ao chegar, com `s.net.gotPeer = true`).
-- `s.net = { mine, peer, myPub, peerPub, ice, up, opened, gotPeer }`: os tipos de cada lado, os IPs públicos (só para comparar; não saem do aparelho), o último `iceConnectionState`, se ele chegou a `connected` ou `completed` (`up`, desde a 1.6.1) e se o canal abriu.
-- `netSummary(s)` → `{ mine, peer, same, ice, up, gotPeer, myNet, peerNet, peerVer }`: `same` diz se os IPs públicos são iguais (`null` sem STUN dos dois lados); `myNet` e `peerNet` são `navigator.connection.type` daqui e de lá (o `net` do `hi`); `peerVer` é a versão da Trilha de lá (o `ver` do `hi`, desde a 1.6.1; vazio antes). Vai em `lastFail.net` e no resultado da sessão (`res.net`) só quando o canal nunca abriu.
+- `s.net = { mine, peer, myPub, peerPub, ice, up, opened, gotPeer, tries }`: os tipos de cada lado, os IPs públicos (só para comparar; não saem do aparelho), o último `iceConnectionState`, se ele chegou a `connected` ou `completed` (`up`, desde a 1.6.1), se o canal abriu e as tentativas contadas pelo navegador (`tries`, 16.12).
+- `netSummary(s)` → `{ mine, peer, same, ice, up, gotPeer, myNet, peerNet, peerVer, tries, held, lan, peerLan, site }` (os cinco últimos na 16.12): `same` diz se os IPs públicos são iguais (`null` sem STUN dos dois lados); `myNet` e `peerNet` são `navigator.connection.type` daqui e de lá (o `net` do `hi`); `peerVer` é a versão da Trilha de lá (o `ver` do `hi`, desde a 1.6.1; vazio antes). Vai em `lastFail.net` e no resultado da sessão (`res.net`) só quando o canal nunca abriu.
 
 **`disconnected` não prova que a conexão abriu** (1.6.1). No `tests/rede.mjs`, com o isolamento de clientes, o Chromium 158 do lado que tinha o endereço de verdade do outro passou de `checking` a `disconnected` em uns 15 s, sem nunca chegar a `connected`, e a conexão de fato nunca abriu (a ponte descarta tudo entre os dois). A norma prevê isso: no [WebRTC do W3C](https://w3c.github.io/webrtc-pc/#rtcicetransportstate), `disconnected` também quer dizer que o transporte verificou todos os pares de candidatos sem achar conexão, mas ainda espera mais candidatos do outro lado. A Trilha manda todos os candidatos de uma vez na oferta e na resposta e nunca avisa que acabaram, então o navegador fica em `disconnected`, e não em `failed`. O que vale: só `connected` ou `completed` (`up`) prova que a rede deixou os dois se acharem. A 1.6.1 chegou a tratar `disconnected` como prova, e o `tests/rede.mjs` pegou o erro antes da entrega.
 
@@ -705,7 +710,9 @@ Reproduzido e conferido em `tests/rede.mjs`: dois Chromium, cada um num network 
 | `''` | não é "sem conexão direta", não há `net` ou a SDP de lá nunca chegou (`gotPeer` falso: o outro não respondeu) | o texto antigo: "Da última vez, não deu para conectar direto…" |
 | `caiu` | `up`: a conexão chegou a `connected` e caiu antes de o canal abrir (1.6.1) | os dois chegaram a se conectar, mas a conexão caiu antes de começar; deixar a Trilha aberta e na frente nos dois e tocar em "Sincronizar agora" |
 | `redes` | IPs públicos diferentes (`same === false`) ou um dos dois no 4G/5G | os dois parecem estar em redes diferentes; ponha os dois no mesmo Wi-Fi |
-| `isolado` | um dos lados mandou o endereço de verdade (`ip`) e mesmo assim nada | o Wi-Fi não deixa os aparelhos conversarem entre si (rede de convidados, isolamento de clientes, um roteador para cada) |
+| `android`, `android-la` | falta a permissão de rede local do Android, aqui ou lá (1.6.2) | 16.12 |
+| `navegador` | o navegador daqui segurou a conexão (1.6.2) | 16.12 |
+| `isolado` | um dos lados mandou o endereço de verdade (`ip`) e mesmo assim nada | o Wi-Fi não deixa os aparelhos conversarem entre si (rede de convidados, isolamento de clientes, um roteador para cada, uma VPN ligada); com um Android 17 no par, conferir também a permissão "Dispositivos por perto" |
 | `nomes` | só nomes `.local` | celular com câmera e sem a permissão (`camFixes`): "Toque em “Permitir a câmera”…"; câmera negada: liberar nas configurações do site; o outro é um celular (`isPhone(nome)`): "No <celular>, abra a Trilha… e toque em “Permitir a câmera”"; senão, conferir o Wi-Fi |
 
 **Consertar:**
@@ -713,13 +720,79 @@ Reproduzido e conferido em `tests/rede.mjs`: dois Chromium, cada um num network 
 - "Permitir a câmera" (`allowCamera(id)`): `getUserMedia({ video: true })`, desliga a câmera na hora e tenta de novo (`retry(id)`: `S.syncNow`, no máximo uma vez a cada 5 s por par, com o aviso "Tentando conectar direto com o … de novo…"). Negada: `camState = 'denied'`, e o texto passa a mandar liberar nas configurações do site.
 - `navigator.permissions.query({ name: 'camera' })` acompanha a permissão (`camState`): ao virar `granted` por qualquer caminho (o botão, o leitor de código, as configurações do site), `retryAfterCamera()` tenta de novo com os pares cujo motivo é `nomes`. `S.syncNow` manda `go` ao outro, que tenta na hora mesmo logo depois da falha.
 - "Ler código" no celular já pede a câmera: no caso mais comum, o problema some antes da primeira sincronização.
-- "Copiar detalhes" (`copyDetails(id)`): a versão da Trilha daqui e de lá ("anterior à 1.6.1" quando o outro não diz), data, resultado, motivo, rede, câmera, app instalado, tipos de endereço de cada lado, se a resposta chegou, se a conexão chegou a abrir ("chegou a conectar": sim, não ou "não deu para saber"), se os IPs públicos são iguais, o estado ICE e o navegador (`userAgent`). Nenhum endereço: dá para mandar a quem estiver ajudando.
+- "Copiar detalhes" (`copyDetails(id)`): a versão da Trilha daqui e de lá ("anterior à 1.6.1" quando o outro não diz), data, resultado, motivo, rede, câmera, app instalado, tipos de endereço de cada lado, se a resposta chegou, se a conexão chegou a abrir ("chegou a conectar": sim, não ou "não deu para saber"), se os IPs públicos são iguais, o estado ICE e o navegador (`userAgent`). Desde a 1.6.2, também o sistema e a permissão de rede local dos dois e as tentativas de cada lado (16.12). Nenhum endereço: dá para mandar a quem estiver ajudando.
 
 **Limites:**
 
 - Dois computadores sem câmera, ambos com nomes `.local`, num roteador sem multicast: não há o que permitir; a tela pede para conferir o Wi-Fi. Um computador com webcam resolveria pelo mesmo caminho, mas o botão só aparece em tela de toque (`coarse`), onde a câmera é o leitor de código.
 - Se a pessoa escolher "Só desta vez" no aviso de permissão, ela vale até fechar a Trilha; na próxima falha, o botão volta.
 - Isolamento de clientes e redes diferentes continuam sem conexão direta: só um servidor TURN resolveria, e a Trilha não usa servidor de terceiros para passar as músicas.
+
+### 16.12 A permissão de rede local do Android 17 (1.6.2)
+
+**O problema.** Com a 1.6.1 nos dois aparelhos, a conexão direta da pessoa continuou sem abrir, com o motivo `isolado`. O Android 17 passou a exigir a permissão "Dispositivos por perto" (`ACCESS_LOCAL_NETWORK`) dos apps feitos para ele, e o navegador é um app como os outros. Sem ela, o sistema segura:
+
+- o UDP e o TCP com qualquer endereço da rede local, de ida e de volta;
+- a busca dos nomes `.local`.
+
+O resto da internet funciona: por isso os recados e as curtidas passavam. O WebRTC não pede a permissão e não diz que ela faltou, então os dois lados tentam sem resposta até o ICE chegar a `disconnected`, como num roteador com isolamento de clientes. Basta faltar num dos dois.
+
+**O que cada Chromium faz.** Lido no código, em 22 de dezembro de 2026. São os valores de fábrica do código aberto: o Chrome entregue pode mudar algum deles à distância.
+
+| Chromium | `targetSdk` | Declara a permissão no manifesto | O Android 17 exige? |
+| --- | --- | --- | --- |
+| 145 a 153 | 36 | não | não |
+| 154 | 36 | sim | não |
+| 155 e 156 | 37 | sim | sim |
+| 157 e 158 | 36 | sim | não |
+| 159 | 37 | sim | sim |
+
+- **TCP:** a conexão bloqueada acabaria em "tempo esgotado". O Chrome pergunta o motivo ao sistema (`android_getnetworkblockedreason`, em `net/android/network_library.cc`) e termina na hora, com `ERR_LOCAL_NETWORK_PERMISSION_MISSING` (`net/socket/socket_posix.cc`).
+- **Quem fez o pedido decide o resto** (`StoragePartitionImpl::OnPlatformLocalNetworkPermissionRequired`): sem página (um service worker), a resposta é "não", na hora e sem aviso; com página, o Chrome mostra o aviso dele e chama o do Android.
+- **WebRTC:** o UDP bloqueado fecha o socket daquela conexão, em silêncio. Permitir depois não a conserta: é preciso outra.
+- **A permissão "Rede local" do site** (Local Network Access, desde o Chrome 142) é outra coisa. Vale para `fetch` a endereços da rede local. Para o WebRTC, a verificação existe no código (`kLocalNetworkAccessChecksWebRTC`) e vem desligada. No service worker, ela só acontece depois que a conexão abre.
+
+**A conferência** (`lanState`, no `sw.js`; `V.rede.check()`, em `js/rede.js`):
+
+1. `lets(hosts)` pede `https://<endereço>/` a 9 endereços terminados em `.250`, nas faixas mais comuns das redes de casa (`DOORS`), e mais 2 na rede do próprio aparelho, quando a página a conhece (`near`: com a câmera permitida, o endereço aparece nos candidatos da conexão).
+2. Algum respondeu, ou ainda esperava depois de 1,5 s (`PATIENCE`): `ok`. Com a permissão, a conexão com um endereço vazio fica esperando alguns segundos.
+3. Todos recusados antes disso: confere a internet, com um pedido do `manifest.json` ao próprio site. Sem internet, `''` (não dá para saber).
+4. Com internet, repete o passo 1. Recusados de novo: `falta`, com o tempo da recusa em `ms`.
+
+`V.rede.check()` só pergunta num Android 17 ou mais novo, ou de versão que o navegador não diz (`gated`), fora do 4G, numa cópia ativa e enquanto nenhuma conexão direta abriu nesta rede (`proven`). Quem a chama: `S.start` (com um aparelho conectado), `addPair`, o fim de uma sessão que não abriu, a volta à página e a troca de rede. A versão vem de `navigator.userAgentData.getHighEntropyValues(['platformVersion'])`, porque o texto do Chrome diz "Android 10" em todos os aparelhos; no Firefox, vem do texto.
+
+**O pedido** (`V.rede.ask()`): a página pede `https://192.168.254.254/`. O Chrome mostra os avisos (o da "Rede local" para o site, o dele para os "dispositivos por perto" e o do Android: dois ou três), e a Trilha confere a cada 0,7 s, por até 60 s:
+
+- **permitiu:** `state` vira `ok`, e a conexão direta recomeça;
+- **recusou, ou o navegador não perguntou:** o pedido termina, `asked` fica ligado e o texto passa a ensinar o caminho pelas configurações do celular. A Trilha confere a cada 3 s por mais 2 minutos (`follow`), e sempre que a pessoa volta para ela.
+
+**Recomeçar.** Quando `state` passa de `falta` a `ok`, `js/aparelhos.js` chama `S.syncNow(id, true)`:
+
+1. a sessão daqui que ainda não abriu termina com `'trocada'`, que não é falha e não mostra aviso;
+2. o `hi` sai com `go: 1` e `novo: 1`; o outro larga a dele, também com `'trocada'`, e tenta na hora;
+3. uma sessão nova cria outro `RTCPeerConnection`, já com a permissão.
+
+**As tentativas** (`count(s)`): enquanto a conexão não abre, a Trilha soma os pares de candidatos do `getStats()`: `out` (verificações enviadas), `back` (respondidas), `seen` (recebidas do outro) e `lan` (com quantos endereços do Wi-Fi do outro o navegador tentou). O navegador apaga pares velhos: fica o maior valor visto. `held` é verdadeiro quando o outro mostrou o endereço dele e o navegador daqui nem tentou.
+
+**Motivos** (`netWhy` para a última falha; `whyNow` para o que vale agora):
+
+| Motivo | Quando | O que a tela diz |
+| --- | --- | --- |
+| `android` | `V.rede.state` é `falta`; ou não deu para conferir (`talvez`) e a rede parecia boa | "Falta uma permissão: sem ela, o Android não deixa o Chrome falar com o … pelo Wi-Fi", com o botão "Permitir no Android" |
+| `android-la` | o mesmo no outro aparelho (`lan` do `hi`) | "Falta uma permissão no …", e onde tocar nele |
+| `liberada` | a última falha foi por falta da permissão, que já chegou | tocar em "Sincronizar agora" |
+| `navegador` | `held` e a permissão "Rede local" do site não está dada | permitir no aviso do navegador, ou "Rede local" nas configurações do site |
+
+`whyNow` mostra a falta da permissão sem esperar uma tentativa falhar, enquanto a conexão com aquele aparelho nunca abriu, ou abriu e depois falhou. `redes` e `caiu` vêm antes.
+
+**Reproduzido** no `tests/rede.mjs`: com o UDP e o TCP da rede local barrados na rede do celular, a 1.6.1 mostrava a tela e o relatório que a pessoa mandou. Com a 1.6.2, o aviso aparece, e as músicas chegam segundos depois de permitir.
+
+**Limites:**
+
+- Não foi testado num Android 17 de verdade. O teste imita o bloqueio e a resposta da pessoa, não os avisos do Chrome e do Android.
+- Um roteador que recuse na hora todos os endereços que não conhece passaria por falta da permissão, se a Trilha não souber a rede do aparelho. A conexão direta é tentada mesmo assim, e se abrir (`V.rede.works()`) o estado vira `ok`.
+- Um navegador que não pergunte ao sistema o motivo do bloqueio deixaria os pedidos esperando, e a falta passaria por `ok`. Por isso o texto de `isolado`, com um Android 17 no par, também manda conferir a permissão.
+- Num Android antigo (16 ou antes), nada disso roda: a permissão não é exigida.
 
 ## 17. App para Android (`android/`, 1.6)
 
@@ -799,6 +872,7 @@ O quarto atalho, "Site Settings", é dinâmico: a biblioteca o põe a cada abert
 - Não abre sem o Chrome e não usa WebView.
 - Não recebe músicas pelo "Abrir com" do Android. A biblioteca tem o caminho (`FILE_HANDLING_ACTION_URL`, que entrega os arquivos ao `launchQueue` do site, já tratado por `js/pwa.js`), mas ele precisaria de um filtro de intent para áudio e de um teste num aparelho. Fica como ideia.
 - Não tem notificações nem cobrança: não há `DelegationService`.
+- Não pede a permissão de rede local do Android 17. Quem fala com a rede é o Chrome: declarar `ACCESS_LOCAL_NETWORK` aqui não mudaria nada (16.12).
 - Não foi aberto num Android de verdade nem num emulador antes da entrega. O teste da abertura vai até o pedido ao Chrome. O 1.0 fechou ao abrir no celular da pessoa (17.1, passo 6).
 
 ## 18. Uma Trilha por vez em cada aparelho (`js/copias.js`, 1.6.1)

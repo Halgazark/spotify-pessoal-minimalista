@@ -271,11 +271,11 @@
   // Barramento de eventos entre módulos: V.on('track', fn) / V.emit('track', dados).
   // Eventos: library, track, state, time, volume, queue, mode, like, playlists, import,
   // play-error, permission, view, settings-mounted, e os da sincronização entre aparelhos (listen,
-  // removed, art-set, listening-cleared, cleared-all, backup-restored, sync, synced). Tabela
+  // removed, art-set, listening-cleared, cleared-all, backup-restored, sync, synced, rede). Tabela
   // completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.6.1';
+  V.versao = '1.6.2';
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));
   V.emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
 })();

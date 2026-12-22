@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 
 process.env.TZ = 'America/Sao_Paulo';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['js/util.js', 'js/store.js', 'js/library.js', 'js/retro.js', 'js/nostr.js', 'js/sync.js'];
+const FILES = ['js/util.js', 'js/store.js', 'js/library.js', 'js/retro.js', 'js/nostr.js', 'js/rede.js', 'js/sync.js'];
 const code = FILES.map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8')]);
 
 let fails = 0;

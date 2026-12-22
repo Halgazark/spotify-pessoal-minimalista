@@ -179,6 +179,35 @@ Antes de propor nomes, em 20 de dezembro de 2026, buscamos apps e serviços de m
 - **`inert`:** [MDN](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/inert). Tira a página de baixo do aviso do foco, dos cliques e dos leitores de tela.
 - **Estados do ICE:** o [WebRTC do W3C](https://w3c.github.io/webrtc-pc/#rtcicetransportstate) define `disconnected` como conexão perdida ou, também, como "verificou todos os pares de candidatos, não achou conexão e ainda espera candidatos" (conferido no texto da norma em 22 de dezembro de 2026). Por isso `disconnected` não prova que a conexão abriu: o `tests/rede.mjs` viu o Chromium 158 ir de `checking` a `disconnected` em uns 15 s, sem nunca conectar. A 1.6.1 só diz que a conexão caiu com `connected` ou `completed` registrado.
 
+### Permissão de rede local do Android (versão 1.6.2)
+
+Tudo conferido em 22 de dezembro de 2026.
+
+- **O caso:** com a 1.6.1 nos dois aparelhos, as músicas da pessoa continuaram sem passar, com o motivo "o Wi-Fi não deixa os aparelhos conversarem entre si".
+- **A regra do Android:** [Local network permission](https://developer.android.com/privacy-and-security/local-network-permission), na documentação do Android.
+  - "Starting in Android 17, local network protections are mandatory and enforced for apps targeting Android 17 or higher." Apps feitos para o Android 16 ou antes continuam com a rede local liberada.
+  - A permissão é `ACCESS_LOCAL_NETWORK`, do grupo `NEARBY_DEVICES` ("Dispositivos por perto"). Precisam dela o TCP e o UDP com a rede local, de ida e de volta, e os nomes `.local`.
+  - Quem já deu outra permissão do mesmo grupo ao app, como a de Bluetooth, não recebe a pergunta de novo.
+  - A página recomenda aos navegadores a função `android_getnetworkblockedreason` para saber se foi a permissão que barrou uma conexão TCP, que sem isso termina em tempo esgotado.
+- **O Chrome:** lido no código do Chromium, versões 145 a 159 ([espelho no GitHub](https://github.com/chromium/chromium)). A tabela por versão está em `docs/ARQUITETURA.md`, 16.12. Os arquivos, na 159:
+  - [`build/config/android/config.gni`](https://github.com/chromium/chromium/blob/159.0.8154.82/build/config/android/config.gni): `default_target_sdk_version` é 37;
+  - [`net/socket/socket_posix.cc`](https://github.com/chromium/chromium/blob/159.0.8154.82/net/socket/socket_posix.cc) e [`net/android/network_library.cc`](https://github.com/chromium/chromium/blob/159.0.8154.82/net/android/network_library.cc): a conexão TCP barrada termina na hora, com `ERR_LOCAL_NETWORK_PERMISSION_MISSING`;
+  - [`content/browser/storage_partition_impl.cc`](https://github.com/chromium/chromium/blob/159.0.8154.82/content/browser/storage_partition_impl.cc): um pedido de service worker, sem página, recebe "não" sem mostrar pergunta. É nisso que a conferência silenciosa da Trilha se apoia;
+  - [`services/network/public/cpp/features.cc`](https://github.com/chromium/chromium/blob/159.0.8154.82/services/network/public/cpp/features.cc): `kLocalNetworkAccessChecksWebRTC`, a verificação da permissão do site para o WebRTC, vem desligada.
+- **A permissão do site ("Rede local"):** o [aviso do Chrome](https://developer.chrome.com/blog/local-network-access?hl=pt-br). A página não abriu daqui; segundo os trechos que uma busca mostrou, o pedido chegou no Chrome 142, e o Android, o iOS e o macOS têm uma permissão de rede local própria, à parte.
+- **O mesmo problema em outro projeto com WebRTC:** o [issue 80](https://github.com/gunnargehtab/RoGuPong/issues/80) e o [PR 81](https://github.com/gunnargehtab/RoGuPong/pull/81) do RoGuPong. Dois celulares no mesmo Wi-Fi não se conectavam: "Android 17 keeps Chrome off the local network until Chrome is allowed under Nearby devices." Com a permissão, conectaram na primeira tentativa. Serviu só de confirmação: nada foi copiado.
+- **Negar e permitir de novo:** um [relato na comunidade da Samsung](https://community.samsung.com/us/conversations/samsung-apps-and-services/Local-Connection-fails-in-Android-17/us_3690172) sobre o Android 17, em que só isso, com o Chrome reaberto, resolveu para algumas pessoas.
+- **Reproduzido no laboratório** (`tests/rede.mjs`): com o UDP e o TCP da rede local barrados na rede do celular, a 1.6.1 deu a mesma tela e o mesmo relatório da pessoa. Não foi testado num Android 17 de verdade, e a versão do Android da pessoa não era conhecida.
+- **O nome do arquivo no seletor do Android:** o [`MediaDocumentsProvider`](https://github.com/aosp-mirror/platform_packages_providers_mediaprovider/blob/master/src/com/android/providers/media/MediaDocumentsProvider.java) entrega o nome do arquivo (`DISPLAY_NAME`), e não o título da música, também quando a pessoa escolhe pela lista de áudios. Por isso as músicas levadas pelo cabo casam com as do computador pelo nome e pelo tamanho.
+
+### A mensagem que se perdia ao abrir o canal (versão 1.6.2)
+
+Lido no código em 22 de dezembro de 2026, depois de uma sincronização parar por 60 s num teste.
+
+- [`rtc_peer_connection.cc`](https://github.com/chromium/chromium/blob/159.0.8154.82/third_party/blink/renderer/modules/peerconnection/rtc_peer_connection.cc), do Chromium 159: `DidAddRemoteDataChannel` marca o canal que chegou do outro lado como aberto e dispara `datachannel` e `open`, sem conferir a camada de baixo.
+- [`sctp_data_channel.cc`](https://github.com/webrtc-sdk/webrtc/blob/m144_release/pc/sctp_data_channel.cc), do WebRTC (cópia no GitHub, versão m144): `SendImpl` recusa a mensagem (`INVALID_STATE`) se o canal ainda não abriu de fato, e guarda as que chegam até ele abrir. Quem já recebeu algo do outro, portanto, já pode mandar.
+- [`rtc_data_channel.cc`](https://github.com/chromium/chromium/blob/159.0.8154.82/third_party/blink/renderer/modules/peerconnection/rtc_data_channel.cc), do Chromium 159: a recusa vira só um evento `error` no canal; o `send()` da página não falha.
+
 ### App para Android (versão 1.6)
 
 - **O pedido:** "um app mesmo, tipo um APK no celular", para usar e para mandar a um amigo. A primeira resposta, que um APK de desenvolvedor sem cadastro não instalaria no Brasil, estava errada. A pessoa tinha instalado um APK próprio sem cadastro. A correção, com as fontes, está no item da verificação, abaixo.

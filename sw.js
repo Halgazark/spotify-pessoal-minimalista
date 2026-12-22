@@ -9,6 +9,9 @@
  *   - ao instalar, guarda logo todos os arquivos de SHELL, para o app abrir sem internet mesmo
  *     antes de passar por todas as telas.
  * As músicas nunca passam por aqui: ficam no IndexedDB do navegador ou nas pastas do aparelho.
+ *
+ * Também responde a js/rede.js se este navegador consegue falar com os aparelhos do mesmo Wi-Fi
+ * (o Android 17 exige uma permissão para isso). Veja lanState, no fim.
  * Arquivo novo no app? Ponha também em SHELL (o teste de ponta a ponta confere a lista).
  */
 const CACHE = 'vitrola'; // nome antigo do app; trocar só faria o aparelho baixar tudo de novo
@@ -25,6 +28,7 @@ const SHELL = [
   "js/retro.js",
   "js/qr.js",
   "js/nostr.js",
+  "js/rede.js",
   "js/sync.js",
   "js/player.js",
   "js/demo.js",
@@ -104,4 +108,56 @@ async function answer(req, net) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/* ---------- a rede local está liberada? (js/rede.js) ---------- */
+// Tenta uns endereços de rede de casa em que quase nunca há um aparelho. Sem a permissão "Dispositivos
+// por perto", o Android 17 recusa a conexão na hora; com ela, o pedido fica esperando uma resposta que
+// não vem. Daqui de dentro o Chrome não tem página onde perguntar nada: só recusa, em silêncio (a
+// pergunta aparece quando quem pede é a página, em V.rede.ask).
+// A resposta, { st, ms }:
+//   'ok'     algum endereço respondeu, ou ainda esperava resposta depois de PATIENCE;
+//   'falta'  todos recusados na hora, duas vezes, com a internet funcionando (em ms milissegundos);
+//   ''       sem internet, não dá para saber.
+// Um roteador que recuse na hora endereços que não conhece poderia parecer a falta da permissão. Por
+// isso a lista passa pelas faixas mais comuns, e a página manda o começo do endereço dela quando sabe
+// (near): num endereço vazio da própria rede, ninguém recusa, e a espera passa de PATIENCE.
+const DOORS = ['192.168.0', '192.168.1', '192.168.3', '192.168.15', '192.168.18', '192.168.68', '192.168.100', '10.0.0', '172.16.255'].map((net) => net + '.250');
+const PATIENCE = 1500;
+
+self.addEventListener('message', (e) => {
+  if (!e.data || e.data.t !== 'rede-local' || !e.ports[0]) return;
+  e.waitUntil(
+    lanState(e.data.near).then(
+      (r) => e.ports[0].postMessage(r),
+      () => e.ports[0].postMessage({ st: '' })
+    )
+  );
+});
+
+async function lanState(near) {
+  const hosts = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(near || '') ? [near + '.250', near + '.251', ...DOORS] : DOORS;
+  if (navigator.onLine === false) return { st: '' };
+  if (await lets(hosts)) return { st: 'ok' };
+  try {
+    await fetch('manifest.json', { cache: 'no-store' });
+  } catch {
+    return { st: '' };
+  }
+  const t0 = performance.now();
+  return (await lets(hosts)) ? { st: 'ok' } : { st: 'falta', ms: Math.round(performance.now() - t0) };
+}
+
+// Falso só quando todos os pedidos foram recusados antes de PATIENCE.
+function lets(hosts) {
+  const ac = new AbortController();
+  return new Promise((done) => {
+    let left = hosts.length;
+    const timer = setTimeout(done, PATIENCE, true);
+    for (const h of hosts)
+      fetch(`https://${h}/`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ac.signal }).then(
+        () => done(true),
+        () => --left || (clearTimeout(timer), done(false))
+      );
+  }).finally(() => ac.abort());
 }

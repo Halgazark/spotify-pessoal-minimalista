@@ -773,9 +773,33 @@
     return pair.need || pair.more || (pair.rule !== 'nada' && !!pair.peerLib && pair.peerLib !== pair.syncedLib) || pendArt.size > 0;
   }
   // go: a pessoa tocou em "Sincronizar agora" aqui (o outro tenta na hora, mesmo logo depois de uma falha).
-  function hi(rt, re, go) {
+  // novo: a tentativa que estava em andamento foi abandonada aqui (o outro larga a dele e recomeça).
+  // os, lan e last: o sistema, a permissão de rede local (js/rede.js) e como a última falha terminou deste
+  // lado, para a tela do outro explicar melhor. Nenhum endereço.
+  function hi(rt, re, go, novo) {
     if (!rt.relays) return;
-    sendLive(rt, { t: 'hi', want: wants(rt.pair), lib: libHash(rt.pair), re: re ? 1 : 0, ...(go ? { go: 1 } : {}), name: S.me.name, net: netType(), ver: V.versao || '' }).catch(() => {});
+    const f = rt.lastFail && Date.now() - rt.lastFail.at < 15 * 60000 ? rt.lastFail.net : null;
+    const last = f && { ice: f.ice, held: f.held ? 1 : 0, ...f.tries };
+    sendLive(rt, {
+      t: 'hi',
+      want: wants(rt.pair),
+      lib: libHash(rt.pair),
+      re: re ? 1 : 0,
+      ...(go ? { go: 1 } : {}),
+      ...(novo ? { novo: 1 } : {}),
+      name: S.me.name,
+      net: netType(),
+      ver: V.versao || '',
+      os: V.rede.os,
+      lan: V.rede.report(),
+      ...(last ? { last } : {}),
+    }).catch(() => {});
+  }
+  // O fim da última tentativa do outro lado (last), conferido: só números e um estado do ICE.
+  function cleanLast(l) {
+    if (!l || typeof l !== 'object') return null;
+    const n = (x) => (x >= 0 && x < 1e6 ? Math.floor(x) : 0);
+    return { ice: String(l.ice || '').slice(0, 14), held: !!l.held, tries: 'out' in l ? { out: n(l.out), back: n(l.back), seen: n(l.seen), lan: n(l.lan) } : null };
   }
   async function onLive(rt, ev) {
     const pair = rt.pair;
@@ -795,12 +819,18 @@
       if (typeof m.name === 'string' && m.name) pair.peer.name = m.name.slice(0, 60);
       if (typeof m.net === 'string') rt.peerNet = m.net.slice(0, 20);
       if (typeof m.ver === 'string') rt.peerVer = m.ver.slice(0, 12); // antes da 1.6.1, não vinha
+      if (typeof m.os === 'string') rt.peerOs = m.os.slice(0, 20); // os, lan e last: desde a 1.6.2
+      rt.peerLan = ['falta', 'talvez', 'ok'].includes(m.lan) ? m.lan : '';
+      rt.peerLast = cleanLast(m.last);
       if (m.want && after) {
         rt.wantAt = Math.max(rt.wantAt || 0, m.at);
         if (rt.heldAt) (rt.heldAt = 0), tell(); // em pausa, o outro não pede nada
       }
       if (!m.re) hi(rt, true);
       if (m.want && rt.paused && !pair.manual) return void sendLive(rt, { t: 'hold' }).catch(() => {});
+      // O outro largou a tentativa que estava em andamento (a permissão que faltava chegou lá). Um aviso
+      // mais velho que a oferta que abriu a daqui fala de outra tentativa.
+      if (m.novo && rt.session && !rt.session.net.opened && m.at >= rt.offerAt) endSession(rt.session, false, 'trocada');
       maybeSession(rt, !!m.want, m.go === 1);
     } else if (m.t === 'offer' && typeof m.sdp === 'string') {
       if (!after) return; // convite de antes do "Parar" dele
@@ -862,6 +892,7 @@
     S.pairs.push(p);
     await store.setKv('sync:pares', S.pairs).catch(() => {});
     await connect(p);
+    V.rede.check();
     tell();
   }
   const fail = (code, msg) => Object.assign(new Error(msg), { code });
@@ -1000,14 +1031,15 @@
   //   ip    endereço do Wi-Fi à mostra (o navegador mostra quando o site tem permissão de câmera);
   //   stun  endereço público, visto por um servidor STUN (os dois iguais = mesma saída para a internet);
   //   prflx, relay  descobertos no caminho / repasse (TURN, que a Trilha não usa).
-  // Nenhum endereço sai do aparelho por aqui: o público fica só na memória, para comparar.
+  // Nenhum endereço sai do aparelho por aqui: ficam só na memória, o público para comparar e o do Wi-Fi
+  // para a conferência da permissão de rede local (V.rede.saw).
   function candKind(line) {
     const p = String(line).replace(/^a=/, '').trim().split(/\s+/);
     const i = p.indexOf('typ');
     if (!/^candidate:/.test(p[0] || '') || i < 0) return null;
     const type = p[i + 1];
     const addr = p[4] || '';
-    if (type === 'host') return { kind: /\.local$/i.test(addr) ? 'mdns' : 'ip' };
+    if (type === 'host') return /\.local$/i.test(addr) ? { kind: 'mdns' } : { kind: 'ip', addr };
     if (type === 'srflx') return { kind: 'stun', pub: /^\d{1,3}(\.\d{1,3}){3}$/.test(addr) ? addr : '' };
     return { kind: type === 'relay' ? 'relay' : 'prflx' };
   }
@@ -1017,7 +1049,36 @@
       if (!c) continue;
       (mine ? s.net.mine : s.net.peer).add(c.kind);
       if (c.pub) (mine ? s.net.myPub : s.net.peerPub).add(c.pub);
+      if (mine && c.addr) V.rede.saw(c.addr);
     }
+  }
+  // As tentativas da conexão direta (as verificações do ICE), contadas pelo navegador: out saíram daqui,
+  // back tiveram resposta, seen chegaram do outro, e lan é com quantos endereços do Wi-Fi do outro o
+  // navegador chegou a tentar. Muitas saídas e nenhuma resposta: algo no caminho, ou o sistema de um dos
+  // dois, segura tudo. O navegador apaga tentativas velhas: fica o maior valor visto.
+  async function count(s) {
+    if (s.closed) return;
+    const now = { out: 0, back: 0, seen: 0, lan: 0 };
+    let pairs = 0;
+    let counted = 0;
+    try {
+      const st = await s.pc.getStats();
+      st.forEach((r) => {
+        if (r.type !== 'candidate-pair') return;
+        pairs++;
+        if ('requestsSent' in r) counted++;
+        now.out += r.requestsSent || 0;
+        now.back += r.responsesReceived || 0;
+        now.seen += r.requestsReceived || 0;
+        const c = st.get(r.remoteCandidateId);
+        if (c && c.candidateType === 'host') now.lan++;
+      });
+    } catch {
+      return;
+    }
+    if (pairs && !counted) return; // este navegador não conta
+    const t = s.net.tries || (s.net.tries = now);
+    for (const k of Object.keys(now)) t[k] = Math.max(t[k], now[k]);
   }
   // Resumo para as telas, quando a conexão direta não abre (sem endereço nenhum).
   function netSummary(s) {
@@ -1034,6 +1095,12 @@
       myNet: netType(),
       peerNet: s.rt.peerNet || '',
       peerVer: s.rt.peerVer || '',
+      tries: n.tries && { ...n.tries },
+      // O outro mostrou o endereço dele no Wi-Fi e o navegador daqui nem tentou falar com ele.
+      held: !!n.tries && n.peer.has('ip') && !n.tries.lan,
+      lan: V.rede.report(),
+      peerLan: s.rt.peerLan || '',
+      site: V.rede.site,
     };
   }
   // peerWants: o outro quer sincronizar; asked: ele tocou em "Sincronizar agora" (tenta mesmo logo
@@ -1092,7 +1159,7 @@
       closed: false,
       peerLikes: new Set(),
       // O que cada lado ofereceu de endereço e até onde a conexão chegou (para explicar uma falha).
-      net: { mine: new Set(), peer: new Set(), myPub: new Set(), peerPub: new Set(), ice: 'new', up: false, opened: false, gotPeer: false },
+      net: { mine: new Set(), peer: new Set(), myPub: new Set(), peerPub: new Set(), ice: 'new', up: false, opened: false, gotPeer: false, tries: null },
     };
     rt.session = s;
     // Sem o canal nunca ter aberto, é "sem conexão direta" (os dois não se acharam); depois de aberto,
@@ -1101,13 +1168,17 @@
     pc.addEventListener('icecandidate', (e) => e.candidate && noteCands(s, e.candidate.candidate, true));
     pc.addEventListener('iceconnectionstatechange', () => {
       s.net.ice = pc.iceConnectionState;
-      if (s.net.ice === 'connected' || s.net.ice === 'completed') s.net.up = true;
+      if (s.net.ice === 'connected' || s.net.ice === 'completed') {
+        s.net.up = true;
+        if (!cellular()) V.rede.works();
+      } else if (!s.net.up) count(s);
     });
     pc.addEventListener('connectionstatechange', () => {
-      if (pc.connectionState === 'failed') endSession(s, false, lost());
+      if (pc.connectionState === 'failed') count(s).then(() => endSession(s, false, lost()));
     });
     s.timer = setInterval(() => {
       if (s.asking) return sendCtl(s, { t: 'wait' });
+      if (!s.net.up) count(s);
       if (Date.now() - s.last > (s.ch && s.ch.readyState === 'open' ? 60000 : 30000)) endSession(s, false, lost());
     }, 5000);
     tell();
@@ -1156,6 +1227,13 @@
     s.reply = { t: 'answer', to: rt.pair.peer.id, sid: s.sid, sdp: s.pc.localDescription.sdp };
     await sendLive(rt, s.reply);
   }
+  // O hello: quem abriu a conexão manda assim que o canal abre; o outro, só quando o dele chega. No
+  // aparelho que recebe a conexão, o Chromium anuncia o canal como aberto um instante antes de conseguir
+  // mandar, e o que sai nessa hora some, sem erro. Sem o hello, o outro não mandava o estado, e os dois
+  // esperavam 60 s à toa. Se algo já chegou de lá, o canal daqui manda.
+  function greet(s) {
+    sendCtl(s, { t: 'hello', v: 1, id: S.me.id, name: S.me.name, seq, lib: libHash(s.pair) });
+  }
   function setupChannel(s) {
     const ch = s.ch;
     ch.binaryType = 'arraybuffer';
@@ -1164,7 +1242,7 @@
       s.net.opened = true;
       s.phase = 'comparando';
       s.last = Date.now();
-      sendCtl(s, { t: 'hello', v: 1, id: S.me.id, name: S.me.name, seq, lib: libHash(s.pair) });
+      if (s.initiator) greet(s);
       tell();
     });
     ch.addEventListener('close', () => endSession(s, s.myDone && s.peerDone, 'canal fechado'));
@@ -1243,6 +1321,7 @@
       case 'hello': {
         if (m.id !== pair.peer.id) return endSession(s, false, 'aparelho diferente');
         s.hello = m;
+        if (!s.initiator) greet(s);
         if (typeof m.lib === 'string') pair.peerLib = m.lib;
         const st = await pack(await buildState(pair));
         sendBig(s, 'state', { z: st.z }, new Blob([st.bytes]));
@@ -1599,6 +1678,8 @@
       } else if (s.recv.perm || s.result.full || s.result.cellular) pair.more = true;
       pair.stats = { at: Date.now(), got: s.recv.n, sent: s.sent.n, bytes: s.recv.bytes, perm: s.recv.perm, full: s.result.full || 0, cellular: !!s.result.cellular };
     } else if (!calm) rt.failAt = Date.now();
+    // Não abriu: falta a permissão de rede local? O outro aparelho fica sabendo disso e de como terminou aqui.
+    if (!calm && !s.net.opened && !asleep) V.rede.check().then(() => live.get(pair.id) === rt && hi(rt, true));
     if (s.recv.n) L.changed();
     savePairs();
     schedule(pair, 3000); // o recado com a confirmação e a biblioteca nova
@@ -1656,6 +1737,7 @@
         gone = g && typeof g === 'object' && !Array.isArray(g) ? g : {};
         S.ready = true;
         for (const p of S.pairs) await connect(p);
+        if (S.pairs.length) V.rede.check();
         addEventListener('pagehide', () => {
           for (const rt of live.values()) {
             if (dirty(rt)) publishBox(rt).catch(() => {});
@@ -1708,22 +1790,30 @@
         paused: !!(rt && rt.paused), // "Parar" aqui
         held: !!rt && Date.now() - (rt.heldAt || 0) < HOLD, // "Parar" lá
         fail: rt && rt.lastFail && rt.lastFail.at > p.synced ? { ...rt.lastFail } : null,
+        // Do último "estou aqui" do outro: sistema, permissão de rede local e como a última falha acabou lá.
+        os: (rt && rt.peerOs) || '',
+        lan: (rt && rt.peerLan) || '',
+        last: (rt && rt.peerLast) || null,
       };
     });
   // Recebendo músicas agora (as telas se redesenham com calma, como numa importação).
   Object.defineProperty(S, 'receiving', {
     get: () => [...live.values()].some((rt) => rt.session && rt.session.recv.total > 0 && !rt.session.myDone && !rt.session.closed),
   });
-  S.syncNow = (id) => {
+  // fresh: larga uma tentativa que ainda não abriu e começa outra. A permissão que faltava chegou no
+  // meio: o navegador já fechou o caminho daquela, e ela só terminaria em falha.
+  S.syncNow = (id, fresh) => {
     const pair = S.pairs.find((p) => p.id === id);
     const rt = pair && live.get(id);
     if (!rt) return false;
+    if (fresh && rt.session && !rt.session.net.opened) endSession(rt.session, false, 'trocada');
+    else fresh = false;
     rt.paused = false;
     rt.heldAt = 0;
     rt.failAt = 0;
     pair.manual = true;
     publishBox(rt).catch(() => {});
-    hi(rt, false, true);
+    hi(rt, false, true, fresh);
     maybeSession(rt, false);
     tell();
     return true;
@@ -1788,6 +1878,11 @@
     for (const k of ['sync:excl', 'sync:pd', 'sync:zera', 'sync:antigos']) await store.del('kv', k).catch(() => {});
     tell();
   }
+  // A permissão de rede local mudou aqui: conta ao outro, que pode estar explicando a falta dela.
+  V.on('rede', () => {
+    for (const rt of live.values()) hi(rt, true);
+    tell();
+  });
   S.invite = invite;
   S.join = join;
   S.excluded = () => excl.size;

@@ -175,10 +175,34 @@ const watch = (p, who) => {
 const setCfg = (cfg) => {
   window.__trilhaSync = cfg;
 };
+// No aparelho que recebe a conexão, o Chromium anuncia o canal como aberto um instante antes de conseguir
+// mandar, e o que sai nessa hora some, sem erro. No navegador é raro e depende de qual parte dele chega
+// primeiro (2 em cerca de 420 sincronizações paravam por 60 s); aqui acontece sempre: o que sair antes de
+// chegar algo do outro se perde.
+const surdo = () => {
+  const cedo = new WeakSet();
+  const PC = window.RTCPeerConnection;
+  window.RTCPeerConnection = class extends PC {
+    constructor(...a) {
+      super(...a);
+      this.addEventListener('datachannel', ({ channel }) => {
+        cedo.add(channel);
+        channel.addEventListener('message', () => cedo.delete(channel), { once: true });
+      });
+    }
+  };
+  const send = RTCDataChannel.prototype.send;
+  RTCDataChannel.prototype.send = function (data) {
+    if (!cedo.has(this)) return send.call(this, data);
+    console.error('mensagem perdida: saiu antes de o canal poder mandar: ' + String(data).slice(0, 80));
+  };
+};
 const pcCtx = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: 'dark', deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write'] });
 await pcCtx.addInitScript(setCfg, CFG);
+await pcCtx.addInitScript(surdo);
 const celCtx = await browser.newContext({ ...pw.devices['Galaxy S24'], colorScheme: 'light' });
 await celCtx.addInitScript(setCfg, CFG);
+await celCtx.addInitScript(surdo);
 // Celular: o leitor de QR do Chrome do Android (BarcodeDetector) não existe no Chromium do Linux; este
 // devolve o que estiver em window.__qr. E a conta das câmeras ligadas, para ver que o leitor desliga.
 await celCtx.addInitScript(() => {

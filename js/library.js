@@ -1363,11 +1363,16 @@
     // 1.3) continuam valendo.
     if (!data || !['trilha', 'onda', 'vitrola'].includes(data.app) || !Array.isArray(data.tracks)) throw new Error('Este arquivo não é um backup da Trilha.');
     const byPath = new Map([...L.tracks.values()].map((t) => [t.path.toLowerCase() + '|' + t.size, t]));
+    // O mesmo arquivo em outra pasta, ou escolhido sem pasta nenhuma (no celular, "Escolher arquivos"):
+    // nome e tamanho iguais, quando só uma música daqui os tem.
+    const fileKey = (x) => String(x.path || '').split('/').pop().toLowerCase() + '|' + x.size;
+    const byFile = new Map();
+    for (const t of L.tracks.values()) if (t.size) byFile.set(fileKey(t), byFile.has(fileKey(t)) ? null : t);
     const map = new Map();
     let matched = 0;
     const touched = [];
     for (const b of data.tracks) {
-      const t = L.tracks.get(b.id) || byPath.get(String(b.path || '').toLowerCase() + '|' + b.size);
+      const t = L.tracks.get(b.id) || byPath.get(String(b.path || '').toLowerCase() + '|' + b.size) || byFile.get(fileKey(b));
       if (!t) continue;
       map.set(b.id, t.id);
       matched++;

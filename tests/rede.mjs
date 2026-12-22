@@ -8,22 +8,34 @@
 // aparelhos; aí a conexão direta não abre, mesmo no mesmo Wi-Fi. Com a permissão de câmera (a do "Ler
 // código"), o Chrome mostra o endereço de verdade e a conexão abre. Ver docs/ARQUITETURA.md, 16.11.
 //
+// O outro problema: o Android 17 só deixa um app falar com a rede local com a permissão "Dispositivos
+// por perto", e o navegador também é um app (js/rede.js e docs/ARQUITETURA.md, 16.12).
+//
 // Uso (como root; precisa de iproute2, iptables e ebtables):
-//   node tests/rede.mjs <pasta_fixtures> [pasta_capturas]
-// Com a pasta de capturas, cada aparelho guarda uma imagem da tela a cada aviso novo.
+//   node tests/rede.mjs <pasta_fixtures> [pasta_capturas] [cenário]
+// Com a pasta de capturas, cada aparelho guarda uma imagem da tela a cada aviso novo. Com um cenário
+// (livre, sem-multicast, isolado, android17, android17-recusa), roda só ele.
 // Sem root ou sem as ferramentas, diz por que pulou e sai com 0.
 //
-// Cenários:
-//   1. mesmo Wi-Fi, multicast passando: as 21 músicas chegam;
-//   2. roteador que não repassa multicast: a conexão não abre; o celular explica e mostra
-//      "Permitir a câmera", o computador manda tocar nele; com a permissão, a Trilha tenta de novo
-//      sozinha e as músicas chegam;
-//   3. isolamento de clientes (rede de convidados), com a câmera já permitida: a conexão não abre e os
-//      dois dizem que o Wi-Fi não deixa os aparelhos conversarem entre si.
+// Cenários (cada um na sua rede, todos ao mesmo tempo):
+//   livre             mesmo Wi-Fi, multicast passando: as 21 músicas chegam;
+//   sem-multicast     roteador que não repassa multicast: a conexão não abre; o celular explica e mostra
+//                     "Permitir a câmera", o computador manda tocar nele; com a permissão, a Trilha tenta
+//                     de novo sozinha e as músicas chegam;
+//   isolado           isolamento de clientes (rede de convidados), com a câmera já permitida: a conexão
+//                     não abre e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem entre si;
+//   android17         celular com Android 17 sem a permissão, na tela Início: um aviso oferece
+//                     "Permitir", o computador aponta para o celular, e as músicas chegam em seguida;
+//   android17-recusa  o mesmo em Ajustes, com o botão "Permitir no Android"; a pessoa recusa, lê o
+//                     caminho pelas configurações do celular e permite por lá: a Trilha percebe sozinha.
 //
 // Por dentro: este arquivo é o maestro e também cada aparelho (--aparelho pc|cel, rodando dentro da
 // rede dele com `ip netns exec`). O site e o relay (tests/servidor.mjs) ficam na rede principal, e
 // cada aparelho os vê em 127.0.0.1 (contexto seguro) por um encaminhamento local.
+// O Android 17 é imitado com iptables na rede do celular: conexões para endereços de rede local são
+// recusadas na hora e pacotes UDP são barrados (o envio dá erro, como lá); o site e o relay fazem as
+// vezes da internet e continuam passando. O pedido que faria o Chrome perguntar é visto pelo teste, que
+// responde como a pessoa e tira o bloqueio.
 
 import fs from 'node:fs';
 import net from 'node:net';
@@ -38,15 +50,15 @@ const SELF = fileURLToPath(import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 if (process.argv[2] === '--aparelho') await device(process.argv.slice(3));
-else await conductor(process.argv[2], process.argv[3]);
+else await conductor(process.argv[2], process.argv[3], process.argv[4]);
 
 /* ---------- maestro ---------- */
-async function conductor(fixArg, shotsArg) {
+async function conductor(fixArg, shotsArg, only) {
   const FIX = fixArg ? path.resolve(fixArg) : null;
   const SHOTS = shotsArg ? path.resolve(shotsArg) : '';
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   if (!FIX || !fs.existsSync(path.join(FIX, 'biblioteca'))) {
-    console.error('Uso: node tests/rede.mjs <pasta_fixtures> [pasta_capturas]\n(a pasta vem de: python3 tests/make_fixtures.py <pasta>)');
+    console.error('Uso: node tests/rede.mjs <pasta_fixtures> [pasta_capturas] [cenário]\n(a pasta vem de: python3 tests/make_fixtures.py <pasta>)');
     process.exit(2);
   }
   const missing = ['ip', 'iptables', 'ebtables'].filter((t) => {
@@ -67,50 +79,70 @@ async function conductor(fixArg, shotsArg) {
       sh(...a);
     } catch {}
   };
-  // Rede: a ponte trbr0 (10.78.0.1, onde ficam o site e o relay) e dois aparelhos, cada um na sua.
-  const NS = { cel: 'trilha-cel', pc: 'trilha-pc' };
-  const VETH = { cel: 'trv-cel', pc: 'trv-pc' };
-  const IP = { cel: '10.78.0.2', pc: '10.78.0.3' };
-  function down() {
-    for (const n of Object.values(NS)) quiet('ip', 'netns', 'del', n);
-    quiet('ip', 'link', 'del', 'trbr0');
-    quiet('ebtables', '-D', 'FORWARD', '-i', VETH.cel, '-o', VETH.pc, '-j', 'DROP');
-    quiet('ebtables', '-D', 'FORWARD', '-i', VETH.pc, '-o', VETH.cel, '-j', 'DROP');
-  }
-  function up() {
-    down();
-    sh('ip', 'link', 'add', 'trbr0', 'type', 'bridge');
-    sh('ip', 'addr', 'add', '10.78.0.1/24', 'dev', 'trbr0');
-    sh('ip', 'link', 'set', 'trbr0', 'up');
-    for (const who of ['cel', 'pc']) {
-      const ns = NS[who];
-      sh('ip', 'netns', 'add', ns);
-      sh('ip', 'link', 'add', VETH[who], 'type', 'veth', 'peer', 'name', 'trp-' + who);
-      sh('ip', 'link', 'set', 'trp-' + who, 'netns', ns);
-      sh('ip', 'link', 'set', VETH[who], 'master', 'trbr0');
-      sh('ip', 'link', 'set', VETH[who], 'up');
-      sh('ip', 'netns', 'exec', ns, 'ip', 'link', 'set', 'lo', 'up');
-      sh('ip', 'netns', 'exec', ns, 'ip', 'link', 'set', 'trp-' + who, 'name', 'eth0');
-      sh('ip', 'netns', 'exec', ns, 'ip', 'addr', 'add', IP[who] + '/24', 'dev', 'eth0');
-      sh('ip', 'netns', 'exec', ns, 'ip', 'link', 'set', 'eth0', 'up');
-      sh('ip', 'netns', 'exec', ns, 'ip', 'route', 'add', 'default', 'via', '10.78.0.1');
+  // A rede de um cenário: a ponte trbr<n> (10.78.<n>.1, onde ficam o site e o relay) e os dois aparelhos.
+  function wifi(n) {
+    const br = 'trbr' + n;
+    const site = `10.78.${n}.1`;
+    const ns = { cel: 'trilha-cel' + n, pc: 'trilha-pc' + n };
+    const veth = { cel: 'trv-cel' + n, pc: 'trv-pc' + n };
+    const ip = { cel: `10.78.${n}.2`, pc: `10.78.${n}.3` };
+    const inside = (who, ...a) => sh('ip', 'netns', 'exec', ns[who], ...a);
+    const apart = (op) => {
+      for (const [x, y] of [['cel', 'pc'], ['pc', 'cel']]) (op === '-A' ? sh : quiet)('ebtables', op, 'FORWARD', '-i', veth[x], '-o', veth[y], '-j', 'DROP');
+    };
+    const LOCAL = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
+    // No celular, quase todo endereço de rede de casa não tem ninguém: a conexão fica sem resposta.
+    function nobody() {
+      inside('cel', 'iptables', '-F');
+      inside('cel', 'iptables', '-A', 'OUTPUT', '-d', `10.78.${n}.0/24`, '-j', 'ACCEPT');
+      for (const range of LOCAL) inside('cel', 'iptables', '-A', 'OUTPUT', '-p', 'tcp', '-d', range, '-j', 'DROP');
     }
+    return {
+      site,
+      ns,
+      down() {
+        for (const x of Object.values(ns)) quiet('ip', 'netns', 'del', x);
+        for (const x of [...Object.values(veth), br]) quiet('ip', 'link', 'del', x);
+        apart('-D');
+      },
+      up(kind) {
+        this.down();
+        sh('ip', 'link', 'add', br, 'type', 'bridge');
+        sh('ip', 'addr', 'add', site + '/24', 'dev', br);
+        sh('ip', 'link', 'set', br, 'up');
+        for (const who of ['cel', 'pc']) {
+          const peer = `trp-${who}${n}`;
+          sh('ip', 'netns', 'add', ns[who]);
+          sh('ip', 'link', 'add', veth[who], 'type', 'veth', 'peer', 'name', peer);
+          sh('ip', 'link', 'set', peer, 'netns', ns[who]);
+          sh('ip', 'link', 'set', veth[who], 'master', br);
+          sh('ip', 'link', 'set', veth[who], 'up');
+          inside(who, 'ip', 'link', 'set', 'lo', 'up');
+          inside(who, 'ip', 'link', 'set', peer, 'name', 'eth0');
+          inside(who, 'ip', 'addr', 'add', ip[who] + '/24', 'dev', 'eth0');
+          inside(who, 'ip', 'link', 'set', 'eth0', 'up');
+          inside(who, 'ip', 'route', 'add', 'default', 'via', site);
+        }
+        nobody();
+        if (kind === 'sem-multicast') for (const who of ['cel', 'pc']) for (const chain of ['INPUT', 'OUTPUT']) inside(who, 'iptables', '-I', chain, '-p', 'udp', '--dport', '5353', '-j', 'DROP');
+        if (kind === 'isolado') apart('-A');
+        if (/^android17/.test(kind)) {
+          inside('cel', 'iptables', '-F');
+          for (const [chain, side] of [['OUTPUT', '-d'], ['INPUT', '-s']]) {
+            inside('cel', 'iptables', '-A', chain, side, site, '-j', 'ACCEPT');
+            for (const range of [...LOCAL, '224.0.0.0/4']) {
+              inside('cel', 'iptables', '-A', chain, '-p', 'udp', side, range, '-j', 'DROP');
+              if (chain === 'OUTPUT') inside('cel', 'iptables', '-A', chain, '-p', 'tcp', side, range, '-j', 'REJECT');
+            }
+          }
+        }
+      },
+      allow: nobody, // a permissão "Dispositivos por perto" chegou
+    };
   }
-  function setNet(kind) {
-    for (const ns of Object.values(NS)) quiet('ip', 'netns', 'exec', ns, 'iptables', '-F');
-    quiet('ebtables', '-D', 'FORWARD', '-i', VETH.cel, '-o', VETH.pc, '-j', 'DROP');
-    quiet('ebtables', '-D', 'FORWARD', '-i', VETH.pc, '-o', VETH.cel, '-j', 'DROP');
-    if (kind === 'sem-multicast')
-      for (const ns of Object.values(NS))
-        for (const chain of ['INPUT', 'OUTPUT']) sh('ip', 'netns', 'exec', ns, 'iptables', '-A', chain, '-p', 'udp', '--dport', '5353', '-j', 'DROP');
-    if (kind === 'isolado') {
-      sh('ebtables', '-A', 'FORWARD', '-i', VETH.cel, '-o', VETH.pc, '-j', 'DROP');
-      sh('ebtables', '-A', 'FORWARD', '-i', VETH.pc, '-o', VETH.cel, '-j', 'DROP');
-    }
-  }
-  process.on('exit', down);
+  const nets = [];
+  process.on('exit', () => nets.forEach((w) => w.down()));
   process.on('SIGINT', () => process.exit(130));
-  up();
 
   let passed = 0;
   const failed = [];
@@ -118,21 +150,27 @@ async function conductor(fixArg, shotsArg) {
   for (const k of ['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy', 'GLOBAL_AGENT_HTTP_PROXY']) delete env[k];
   // Um cenário: rede, os dois aparelhos (opções de cada um) e o que conferir no fim.
   async function scenario(name, kind, opts, check, limit) {
+    if (only && kind !== only) return;
     const shot = SHOTS ? ['fotos=' + path.join(SHOTS, kind)] : [];
-    setNet(kind);
+    const w = wifi(nets.length);
+    nets.push(w);
+    w.up(kind);
     const { server, port, board } = await startServer({ root: ROOT, host: '0.0.0.0', board: true });
-    const base = `http://10.78.0.1:${port}`;
+    const base = `http://${w.site}:${port}`;
     const logs = { pc: [], cel: [] };
     const kids = ['pc', 'cel'].map((who) => {
-      const k = spawn('ip', ['netns', 'exec', NS[who], process.execPath, SELF, '--aparelho', who, base, FIX, String(limit), ...(opts[who] || []), ...shot], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+      const k = spawn('ip', ['netns', 'exec', w.ns[who], process.execPath, SELF, '--aparelho', who, base, FIX, String(limit), ...(opts[who] || []), ...shot], { env, stdio: ['ignore', 'pipe', 'pipe'] });
       for (const s of [k.stdout, k.stderr]) s.on('data', (d) => logs[who].push(String(d)));
       return new Promise((r) => k.on('exit', r));
     });
+    // O celular avisa quando a pessoa permite: o sistema deixa de barrar.
+    const watch = setInterval(() => board.get('permitir') && (clearInterval(watch), w.allow()), 100);
     await Promise.all(kids);
+    clearInterval(watch);
     server.close();
     const get = (k) => board.get(k) || '';
     try {
-      check({ telas: { cel: get('telas-cel'), pc: get('telas-pc') }, recebidas: +get('recebidas') || 0, tempo: +get('tempo') || 0 });
+      check({ telas: { cel: get('telas-cel'), pc: get('telas-pc') }, detalhes: { cel: get('detalhes-cel'), pc: get('detalhes-pc') }, recebidas: +get('recebidas') || 0, tempo: +get('tempo') || 0 });
       passed++;
       console.log(`  ✓ ${name}${get('tempo') ? ` (${(+get('tempo') / 1000).toFixed(1)} s)` : ''}`);
     } catch (e) {
@@ -145,30 +183,63 @@ async function conductor(fixArg, shotsArg) {
     if (!cond) throw new Error(msg);
   };
   console.log('\nRede: celular e computador, cada um na sua rede, numa ponte (como no mesmo Wi-Fi)');
-  await scenario('mesmo Wi-Fi com multicast: a conexão direta abre e as 21 músicas chegam', 'livre', {}, (r) => ok(r.recebidas === 21, `recebidas: ${r.recebidas}`), 60);
-  await scenario(
-    'roteador sem multicast: não abre; o celular explica e pede a câmera, o computador manda tocar nele; com a permissão, as músicas chegam',
-    'sem-multicast',
-    { cel: ['consertar'] },
-    (r) => {
-      ok(/não deixou os dois aparelhos se acharem/.test(r.telas.cel) && /botões: Permitir a câmera/.test(r.telas.cel), 'celular: ' + r.telas.cel.slice(-400));
-      ok(/No Celular Android, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir a câmera”/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-400));
-      ok(r.recebidas === 21, `recebidas depois da permissão: ${r.recebidas}`);
-    },
-    120
-  );
-  await scenario(
-    'isolamento de clientes (câmera já permitida): não abre, e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem',
-    'isolado',
-    { cel: ['camera'] },
-    (r) => {
-      ok(r.recebidas === 0, `recebidas: ${r.recebidas}`);
-      ok(/não deixa os aparelhos conversarem entre si/.test(r.telas.cel), 'celular: ' + r.telas.cel.slice(-400));
-      ok(/não deixa os aparelhos conversarem entre si/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-400));
-      ok(!/Permitir a câmera/.test(r.telas.cel.split('\n').pop()), 'pediu a câmera, que já estava permitida');
-    },
-    75
-  );
+  const last = (telas) => telas.split('\n').pop();
+  await Promise.all([
+    scenario('mesmo Wi-Fi com multicast: a conexão direta abre e as 21 músicas chegam', 'livre', {}, (r) => ok(r.recebidas === 21, `recebidas: ${r.recebidas}`), 60),
+    scenario(
+      'roteador sem multicast: não abre; o celular explica e pede a câmera, o computador manda tocar nele; com a permissão, as músicas chegam',
+      'sem-multicast',
+      { cel: ['consertar'] },
+      (r) => {
+        ok(/não deixou os dois aparelhos se acharem/.test(r.telas.cel) && /botões: Permitir a câmera/.test(r.telas.cel), 'celular: ' + r.telas.cel.slice(-400));
+        ok(/No Celular Android, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir a câmera”/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-400));
+        ok(r.recebidas === 21, `recebidas depois da permissão: ${r.recebidas}`);
+      },
+      120
+    ),
+    scenario(
+      'isolamento de clientes (câmera já permitida): não abre, e os dois dizem que o Wi-Fi não deixa os aparelhos conversarem',
+      'isolado',
+      { cel: ['camera', 'explicar'] },
+      (r) => {
+        ok(r.recebidas === 0, `recebidas: ${r.recebidas}`);
+        ok(/não deixa os aparelhos conversarem entre si/.test(r.telas.cel), 'celular: ' + r.telas.cel.slice(-400));
+        ok(/não deixa os aparelhos conversarem entre si/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-400));
+        ok(!/Permitir a câmera/.test(last(r.telas.cel)), 'pediu a câmera, que já estava permitida');
+        ok(!/Permitir no Android/.test(r.telas.cel + r.telas.pc), 'pediu a permissão do Android, que não falta');
+        const d = r.detalhes.pc;
+        ok(/motivo provável: isolado/.test(d) && /Endereços daqui: mdns · de lá: ip$/m.test(d), 'detalhes: ' + d);
+        ok(/^Tentativas daqui: [1-9]\d* enviadas, 0 respondidas, 0 recebidas, 1 pelo Wi-Fi$/m.test(d), 'detalhes: ' + d);
+      },
+      75
+    ),
+    scenario(
+      'Android 17 sem a permissão, no Início: um aviso oferece “Permitir”, o computador aponta para o celular, e as músicas chegam em seguida',
+      'android17',
+      { cel: ['camera', 'android17', 'inicio'] },
+      (r) => {
+        ok(/toast: Para trocar músicas com o Computador \S+, falta uma permissão do Android\. · botões: Permitir$/m.test(r.telas.cel), 'celular: ' + r.telas.cel.slice(-600));
+        ok(/Falta uma permissão no Celular Android: .* Nele, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir no Android”/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-600));
+        ok(!/não deixa os aparelhos conversarem entre si/.test(r.telas.cel + r.telas.pc), 'culpou o Wi-Fi: ' + r.telas.pc.slice(-600));
+        ok(r.recebidas === 21, `recebidas depois da permissão: ${r.recebidas}`);
+      },
+      90
+    ),
+    scenario(
+      'Android 17 sem a permissão, em Ajustes: o botão pede; a pessoa recusa, permite pelas configurações do celular, e a Trilha continua sozinha',
+      'android17-recusa',
+      { cel: ['camera', 'android17', 'recusar'] },
+      (r) => {
+        ok(/aviso: Falta uma permissão: sem ela, o Android não deixa o \S+ falar com o Computador .* · botões: Permitir no Android/.test(r.telas.cel), 'antes: ' + r.telas.cel.slice(-900));
+        ok(/aviso: Aceite os avisos do \S+ e do Android\..* · botões: Esperando a permissão…/.test(r.telas.cel), 'pedindo: ' + r.telas.cel.slice(-900));
+        ok(/aviso: O Android ainda não deixa .* Apps → .* → Permissões → Dispositivos por perto e escolha Permitir .* · botões: Permitir no Android/.test(r.telas.cel), 'recusada: ' + r.telas.cel.slice(-900));
+        ok(/Falta uma permissão no Celular Android/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-600));
+        ok(r.recebidas === 21, `recebidas depois da permissão: ${r.recebidas}`);
+      },
+      120
+    ),
+  ]);
+  if (only && !passed && !failed.length) (console.log(`Não há o cenário "${only}".`), failed.push(only));
   console.log(`\n${failed.length ? '✗' : '✓'} ${passed}/${passed + failed.length} cenários de rede`);
   process.exit(failed.length ? 1 : 0);
 }
@@ -212,10 +283,20 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
     env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }, // nomes de arquivo com acento
     args: ['--no-proxy-server', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream'],
   });
-  const ctx = await browser.newContext({ ...(role === 'cel' ? pw.devices['Galaxy S24'] : { viewport: { width: 1280, height: 860 } }), permissions: opts.includes('camera') ? ['camera'] : [] });
+  const phone = pw.devices['Galaxy S24'];
+  if (opts.includes('android17')) phone.userAgent = phone.userAgent.replace(/Android \d+/, 'Android 17');
+  const ctx = await browser.newContext({ ...(role === 'cel' ? phone : { viewport: { width: 1280, height: 860 } }), permissions: opts.includes('camera') ? ['camera'] : [] });
   await ctx.addInitScript((cfg) => (window.__trilhaSync = cfg), { relays: [LOCAL.replace(/^http/, 'ws') + '/relay'], ice: [] });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => say('erro na página:', e.message));
+  // Os avisos do Chrome e do Android: aparecem quando a página pede algo a um endereço da rede local.
+  // Quem aceita não recebe resposta nenhuma (não há ninguém ali); quem recusa recebe um erro.
+  await page.route(/^https:\/\/192\.168\./, async (route) => {
+    say('aviso do Android na tela');
+    await sleep(1500);
+    if (opts.includes('recusar')) return route.abort('accessdenied');
+    await ctl('permitir', 1);
+  });
   await page.goto(LOCAL + '/index.html');
   await page.waitForSelector('html.ready', { timeout: 30000 });
   if (role === 'pc') {
@@ -228,10 +309,13 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
     while (!url) (url = await ctl('url')) || (await sleep(300));
     await page.evaluate((c) => V.sync.join(c), url.split('#parear=')[1]);
   }
-  await page.evaluate(() => V.ui.go('ajustes'));
+  await page.evaluate((v) => V.ui.go(v), opts.includes('inicio') ? 'inicio' : 'ajustes');
+  // O que a tela diz: a linha do outro aparelho em Ajustes ou, fora de lá, um aviso com botão.
   const screen = () =>
     page.evaluate(() => {
       const r = document.querySelector('.dev');
+      const t = !r && document.querySelector('#toasts .toast:has(button)');
+      if (t) return `toast: ${t.querySelector('span').textContent} · botões: ${t.querySelector('button').textContent}`;
       if (!r) return '';
       const w = r.querySelector('[data-dev-w]').textContent;
       const b = [...r.querySelectorAll('[data-dev-f] button')].map((x) => x.textContent.trim());
@@ -248,9 +332,20 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
       seen += (seen ? '\n' : '') + sc;
       await ctl('telas-' + role, seen);
       say(sc);
-      if (fotos && /^aviso/.test(sc)) {
+      if (fotos && /^(aviso|toast)/.test(sc)) {
         await page.evaluate(() => document.querySelector('.dev')?.scrollIntoView({ block: 'center' }));
         await page.screenshot({ path: `${fotos}-${role}-${++nShot}.png` }).catch(() => {});
+      }
+      // O texto de "Copiar detalhes", sem passar pela área de transferência.
+      if (/Copiar detalhes/.test(sc)) {
+        const text = await page.evaluate(async () => {
+          let got = '';
+          navigator.clipboard.writeText = async (t) => void (got = t);
+          await V.devices.copyDetails(V.sync.list()[0].id);
+          return got;
+        });
+        await ctl('detalhes-' + role, text);
+        say(text.replace(/\n/g, '\n      '));
       }
     }
     if (role === 'cel') {
@@ -265,6 +360,17 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
         await ctx.grantPermissions(['camera']);
         await page.evaluate(() => document.querySelector('[data-act="sync-camera"]')?.click());
       }
+      // A permissão do Android: a pessoa vê o que o computador diz e toca no botão (do aviso ou de
+      // Ajustes). Se recusar, lê o que aparece e permite pelas configurações do celular.
+      if (opts.includes('android17') && !fixed && /botões: Permitir/.test(sc)) {
+        const t1 = Date.now();
+        while (!/Permitir no Android/.test(await ctl('telas-pc')) && Date.now() - t1 < 15000) await sleep(400);
+        fixed = true;
+        await page.click(opts.includes('inicio') ? '#toasts .toast button' : '[data-act="sync-lan"]');
+        continue;
+      }
+      if (opts.includes('explicar') && (await ctl('detalhes-cel')) && (await ctl('detalhes-pc'))) break; // os dois já desistiram e explicaram
+      if (opts.includes('recusar') && /O Android ainda não deixa/.test(sc) && !(await ctl('permitir'))) await ctl('permitir', 1);
       const n = await page.evaluate(() => [...V.lib.tracks.values()].filter((t) => t.from).length);
       if (n >= 21) {
         await ctl('recebidas', n);

@@ -214,6 +214,7 @@
     // Aparelhos conectados (aparelhos.js).
     'sync-invite': () => V.devices.invite(),
     'sync-scan': () => V.devices.scan(),
+    'sync-lan': (el) => V.devices.allowLan(el.dataset.id),
     'sync-camera': (el) => V.devices.allowCamera(el.dataset.id),
     'sync-details': (el) => V.devices.copyDetails(el.dataset.id),
     'sync-now': (el) => V.devices.syncNow(el.dataset.id),
