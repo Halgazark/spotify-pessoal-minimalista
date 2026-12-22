@@ -182,7 +182,7 @@ Antes de propor nomes, em 20 de dezembro de 2026, buscamos apps e serviços de m
   - o caminho da `ShortcutTrampolineActivity` (tarefa aberta ou não);
   - que a `FocusActivity` precisa estar no manifesto do app.
 - **Bubblewrap** ([GitHub](https://github.com/GoogleChromeLabs/bubblewrap)), o gerador de TWA do Google. O `template_project` dele serviu de conferência para o tema transparente, a abertura com `FileProvider` e o `alwaysRetainTaskState`. Nada foi copiado. O template usa Gradle 8.11 e AGP 8.9; a Trilha usa o Gradle 9.9.4 e o AGP 9.5.3, os mais novos na época.
-- **Digital Asset Links:** [primeiros passos](https://developers.google.com/digital-asset-links/v1/getting-started). A API de conferência (`digitalassetlinks.googleapis.com/v1/statements:list`) respondeu em 22 de dezembro de 2026 com o 404 do `https://halgazark.github.io/.well-known/assetlinks.json`: falta o repositório `Halgazark.github.io`.
+- **Digital Asset Links:** [primeiros passos](https://developers.google.com/digital-asset-links/v1/getting-started). Em 22 de dezembro de 2026, a API de conferência (`digitalassetlinks.googleapis.com/v1/statements:list`) respondeu primeiro com o 404 do `https://halgazark.github.io/.well-known/assetlinks.json`, porque faltava o repositório `Halgazark.github.io`. Minutos depois de o repositório ir ao ar, o `assetlinks:check` respondeu `"linked": true`. O arquivo sai com `content-type: application/json`, sem redirecionamento.
 - **Ícone adaptável:** [Android Developers](https://developer.android.com/develop/ui/views/launch/icon_design_adaptive). São 108 dp por camada, com 72 dp visíveis.
 - **Verificação de desenvolvedor do Android:**
   - Vale desde 30 de setembro de 2026 no Brasil, na Indonésia, em Singapura e na Tailândia.

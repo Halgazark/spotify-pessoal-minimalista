@@ -102,7 +102,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 ### App para Android (APK)
 
-Para quem prefere um app de verdade no Android, num arquivo `.apk`, a Trilha tem um desde a 1.6: o `trilha.apk`, de uns 235 KB. Ele não traz uma cópia da Trilha. Abre o site em tela cheia pelo Chrome (um *Trusted Web Activity*), sem as abas do navegador (sobre a barra com o endereço, veja abaixo). Por isso:
+Para quem prefere um app de verdade no Android, num arquivo `.apk`, a Trilha tem um desde a 1.6: o `trilha.apk`, de uns 235 KB. Ele não traz uma cópia da Trilha. Abre o site em tela cheia pelo Chrome (um *Trusted Web Activity*), sem as abas e a barra do navegador. Por isso:
 
 - tem **as mesmas músicas** da Trilha que você já usa no Chrome do celular: o APK e o app instalado pelo Chrome dividem a biblioteca;
 - **se atualiza sozinho**, junto com o site. Um APK novo só é preciso para mudar o nome, o ícone ou os atalhos;
@@ -116,7 +116,13 @@ Para quem prefere um app de verdade no Android, num arquivo `.apk`, a Trilha tem
 3. Toque em **Instalar**. Se o Play Protect disser que não conhece o app, escolha instalar mesmo assim (o texto muda de um celular para outro).
 4. Abra a **Trilha** pelo ícone novo. Se o app do Chrome também estiver instalado, os dois ícones abrem a mesma Trilha, com as mesmas músicas.
 
-**A barra com o endereço:** por enquanto, o app mostra uma barra em cima, com o endereço do site. Ela some quando o site confirmar que o app é dele. Para isso, o arquivo `android/assetlinks.json` precisa estar em `https://halgazark.github.io/.well-known/assetlinks.json`, o que pede um repositório `Halgazark.github.io`. Os passos estão em [`android/LEIA-ME.md`](android/LEIA-ME.md).
+**Sem barra de endereço:** o site confirma que o app é dele pelo arquivo `https://halgazark.github.io/.well-known/assetlinks.json`, do repositório [Halgazark.github.io](https://github.com/Halgazark/Halgazark.github.io). Com isso, o Chrome abre o app em tela cheia. Se algum dia aparecer uma barra com o endereço em cima, a confirmação falhou. Os motivos possíveis:
+
+- o arquivo saiu do ar;
+- o APK foi assinado com outra chave;
+- o Chrome ainda não conferiu de novo. Neste caso, feche o app, tirando-o da lista de apps recentes, e abra de novo.
+
+Detalhes em [`android/LEIA-ME.md`](android/LEIA-ME.md).
 
 **Instalar APK sem cadastro:** desde 30 de setembro de 2026, no Brasil, o Google exige desenvolvedor verificado para os apps instalados pelas lojas participantes, como a Google Play, a Galaxy Store e a Xiaomi GetApps ([Android Developers](https://developer.android.com/developer-verification)). Em dezembro de 2026, um APK feito pela própria pessoa instalou sem cadastro num Android no Brasil. Se o Android barrar a instalação, o Google descreve dois caminhos para os apps de quem não se cadastrou ([blog do Android](https://android-developers.googleblog.com/2026/06/android-developer-verification.html)):
 

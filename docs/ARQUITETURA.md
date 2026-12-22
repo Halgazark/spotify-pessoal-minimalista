@@ -732,9 +732,9 @@ O APK é um Trusted Web Activity (TWA): um app Android que abre um site em tela 
 4. Liga-se ao serviço de Custom Tabs do Chrome e manda o pedido de TWA com o endereço, as cores e a imagem. O Chrome mostra a mesma abertura até o site desenhar e a tira em 300 ms.
 5. O Chrome confere a confirmação (Digital Asset Links):
    - o `asset_statements` do APK aponta para `https://halgazark.github.io`;
-   - o site precisa apontar de volta, em `/.well-known/assetlinks.json`, para o pacote `io.github.halgazark.trilha` e a impressão digital SHA-256 do certificado.
+   - o site precisa apontar de volta, em `/.well-known/assetlinks.json`, para o pacote `io.github.halgazark.trilha` e a impressão digital SHA-256 do certificado. O arquivo fica no repositório `Halgazark/Halgazark.github.io`, o site de usuário do GitHub Pages, que serve a raiz do domínio. O da Trilha só serve a pasta `/spotify-pessoal-minimalista/`.
 
-   Com a confirmação, a página abre em tela cheia; sem ela, com a barra do Custom Tab em cima: o endereço e um X.
+   Com a confirmação, a página abre em tela cheia. Sem ela, abre com a barra do Custom Tab em cima: o endereço e um X. A API do Digital Asset Links (`assetlinks:check`) respondeu `"linked": true` em 22 de dezembro de 2026.
 6. Sem o Chrome, ou com ele desativado, a biblioteca não liga e mostra o diálogo "App indisponível: Este app está indisponível porque Chrome está bloqueado" (`getBlockedDialogFallbackStrategy`, com o nome de `LAUNCHING_BROWSER_NAME`). É o que ela faz quando há um navegador fixado. Sem `LAUNCHING_BROWSER`, ela escolheria o navegador padrão do celular, se ele abrisse TWAs, e só depois o Chrome.
 
 ### 17.2 A biblioteca é a do Chrome

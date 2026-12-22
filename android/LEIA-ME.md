@@ -39,24 +39,32 @@ Como instalar, e como mandar para outra pessoa: README, seção "App para Androi
 ## A barra com o endereço (Digital Asset Links)
 
 O Chrome só abre o app em tela cheia, sem barra em cima, quando o site confirma que o app é dele. Sem essa
-confirmação, tudo funciona, mas com uma barra no topo que mostra o endereço do site.
+confirmação, tudo funciona, mas com uma barra no topo que mostra o endereço do site. **A confirmação está no ar
+desde 22 de dezembro de 2026**, no repositório [Halgazark/Halgazark.github.io](https://github.com/Halgazark/Halgazark.github.io).
 
 A confirmação é o arquivo [`assetlinks.json`](assetlinks.json): o nome do pacote e a impressão digital SHA-256 do
 certificado que assina o APK. Ele precisa estar neste endereço:
 
 `https://halgazark.github.io/.well-known/assetlinks.json`
 
-É a raiz do domínio, não a pasta do site. No GitHub Pages, isso pede um repositório `Halgazark.github.io`, o site
-de usuário. Ele precisa de:
+É a raiz do domínio, não a pasta do site. No GitHub Pages, isso pede o repositório `Halgazark.github.io`, o site de
+usuário, que precisa ser público no plano grátis. Ele tem:
 
-- `.well-known/assetlinks.json`, uma cópia de `android/assetlinks.json`;
+- `.well-known/assetlinks.json`, uma cópia de `android/assetlinks.json`. Se este mudar, copie de novo para lá;
 - `.nojekyll`, vazio. Sem ele, o GitHub Pages esconde as pastas que começam com ponto;
-- opcional: um `index.html` que leve para `/spotify-pessoal-minimalista/`.
+- um `index.html` que leva para `/spotify-pessoal-minimalista/` (a raiz do domínio antes dava 404);
+- um README que explica cada arquivo.
 
-O outro lado da confirmação já está no APK: `asset_statements`, em `res/values/strings.xml`. O Chrome confere ao
-abrir o app. Para conferir antes, abra:
-`https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://halgazark.github.io&relation=delegate_permission/common.handle_all_urls`
-Em 22 de dezembro de 2026, a resposta era o erro 404 do `assetlinks.json`, porque o repositório ainda não existia.
+O site de usuário não muda o da Trilha: cada repositório de projeto continua na própria pasta.
+
+O outro lado da confirmação está no APK: `asset_statements`, em `res/values/strings.xml`. O Chrome confere ao
+abrir o app. Para conferir sem o celular, use a API do Digital Asset Links, que faz a mesma conta:
+
+`https://digitalassetlinks.googleapis.com/v1/assetlinks:check?source.web.site=https://halgazark.github.io&relation=delegate_permission/common.handle_all_urls&target.android_app.package_name=io.github.halgazark.trilha&target.android_app.certificate.sha256_fingerprint=9D:8C:F5:9D:06:69:FD:A8:14:01:6D:65:52:53:12:E9:7F:DB:EC:48:19:8A:55:C9:91:C2:B0:6D:28:D9:F7:B9`
+
+A resposta precisa ter `"linked": true`. Em 22 de dezembro de 2026, antes do repositório, ela dava o erro 404 do
+`assetlinks.json`; minutos depois de ele ir ao ar, deu `"linked": true`. O arquivo sai com `content-type:
+application/json`, sem redirecionamento, como o Android exige.
 
 ## Gerar o APK
 
@@ -142,7 +150,7 @@ virtualização, e sem ela o emulador não roda. O primeiro teste é no celular.
 | `res/drawable/abertura.xml` | A imagem da abertura: o ícone do app (`icons/icon.svg`) |
 | `res/drawable*/atalho_*.xml`, `res/xml/atalhos.xml` | Os atalhos e os ícones deles (os desenhos de `js/util.js`, em coral sobre branco) |
 | `res/xml/arquivos.xml` | A pasta que o `FileProvider` mostra ao Chrome (a da imagem da abertura) |
-| `assetlinks.json` | A confirmação do site, pronta para `https://halgazark.github.io/.well-known/assetlinks.json` |
+| `assetlinks.json` | A confirmação do site. A cópia no ar fica em `https://halgazark.github.io/.well-known/assetlinks.json`, no repositório `Halgazark.github.io` |
 
 (`res/` é `app/src/main/res/`.)
 

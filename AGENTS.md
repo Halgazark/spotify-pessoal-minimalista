@@ -98,7 +98,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/trilha-<versão>.zip` e `dist/trilha-<versão>-para-ia.md` (tudo num arquivo de texto). Veja "Entregar uma versão" | |
 | `android/` | | O app para Android (APK): projeto Gradle sem código próprio, só o manifesto, os recursos e a biblioteca androidbrowserhelper. Abre o site num Trusted Web Activity do Chrome. Como gerar, assinar e conferir: `android/LEIA-ME.md` | |
 | `android/app/src/main/AndroidManifest.xml` | | Tudo o que o APK faz, em `meta-data` da `LauncherActivity`: endereço, Chrome fixo, cores das barras, abertura, atalhos e links do site | |
-| `android/assetlinks.json` | | A confirmação do site (Digital Asset Links), pronta para `https://halgazark.github.io/.well-known/assetlinks.json`. Sem ela, o app abre com uma barra de endereço em cima | |
+| `android/assetlinks.json` | | A confirmação do site (Digital Asset Links). A cópia no ar fica em `https://halgazark.github.io/.well-known/assetlinks.json`, no repositório `Halgazark/Halgazark.github.io`. Sem ela, o app abre com uma barra de endereço em cima | |
 | `tools/icones.mjs` | | Ferramenta, fora do app: gera `icons/icon.svg` e os PNG a partir de um desenho só (a onda branca sobre o coral). Precisa do Playwright. Veja `docs/DESIGN.md`, "Ícone do app" | |
 
 ## Modelo de dados
@@ -514,7 +514,7 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 - **Fotos e capas da internet:** dependem do Deezer (API pública, sem chave e sem contrato). As cópias dependem de o servidor de imagens permitir o download pelo navegador (CORS): hoje ele permite (conferido em 21 de dezembro de 2026, `docs/REFERENCIAS.md`); se mudar, as imagens continuam aparecendo pelo endereço, só que sem cópia. O Deezer não publica um limite de pedidos; a Trilha faz no máximo 4 por segundo. A regra prefere deixar um artista sem foto a mostrar a pessoa errada: nomes curtos ou muito comuns podem ficar sem foto (dá para escolher em "Trocar foto…").
 - **Onda do Fluxo:** só de arquivos que o navegador decodifica, com até 12 minutos e 64 MB (6 minutos e 24 MB no celular e em aparelhos com menos de 4 GB de memória). Fora disso, fica a ondulação regular.
 - **Aparelhos conectados:** veja "Limites" na seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo.
-- **APK:** precisa do Chrome no celular. Não foi aberto num Android de verdade nem num emulador antes da entrega. Sem o `assetlinks.json` na raiz do domínio, abre com uma barra de endereço em cima. Veja a seção "App para Android (APK, versão 1.6)", no fim deste arquivo.
+- **APK:** precisa do Chrome no celular. Não foi aberto num Android de verdade nem num emulador antes da entrega. Se o `assetlinks.json` sair da raiz do domínio (repositório `Halgazark.github.io`), volta a abrir com uma barra de endereço em cima. Veja a seção "App para Android (APK, versão 1.6)", no fim deste arquivo.
 - **Diário de escuta:** cresce um registro por música ouvida (cerca de 150 bytes; 10 mil audições ocupam uns 1,5 MB) e não é podado sozinho. Dá para apagar em Ajustes.
 
 ## Diferencial: Retrospectiva particular (versão 1.1)
@@ -699,7 +699,10 @@ A pessoa pediu "um app mesmo, tipo um APK no celular", para usar e para mandar a
   - **Sem WebView de reserva** (`FALLBACK_STRATEGY`): ela abriria outra Trilha, com outra biblioteca e sem os recursos acima. Melhor o aviso claro de que falta o Chrome.
 - **A biblioteca é a do Chrome:** o APK, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. Apagar os dados do site no Chrome apaga as dos três.
 - **Atualização:** o site se atualiza sozinho (`sw.js`, rede primeiro), e o APK junto. Um APK novo só é preciso para mudar `android/`. Ele sai com a mesma chave, senão não instala por cima do antigo, e com `versionCode` maior.
-- **Barra de endereço:** sem o `assetlinks.json` na raiz do domínio (`https://halgazark.github.io/.well-known/assetlinks.json`, num repositório `Halgazark.github.io`), o Chrome abre o app com uma barra em cima. O arquivo pronto está em `android/assetlinks.json`, com a impressão digital da chave atual. Se a chave mudar, ele muda junto.
+- **Barra de endereço:** o Chrome só abre o app sem a barra em cima se o site confirmar que o app é dele.
+  - A confirmação é o `https://halgazark.github.io/.well-known/assetlinks.json`, que fica no repositório [Halgazark/Halgazark.github.io](https://github.com/Halgazark/Halgazark.github.io), o site de usuário, público, com `.nojekyll`. Está no ar desde 22 de dezembro de 2026, e a API do Digital Asset Links respondeu `"linked": true`.
+  - O original fica em `android/assetlinks.json`, com a impressão digital da chave atual. Se a chave mudar, ele muda junto, nos dois repositórios.
+  - Não apague a pasta `.well-known` nem o `.nojekyll` daquele repositório.
 - **Instalação:** a verificação de desenvolvedor do Google vale no Brasil desde 30 de setembro de 2026 para os apps instalados pelas lojas participantes. A pessoa instalou um APK próprio sem cadastro em dezembro de 2026. O README, seção "App para Android (APK)", tem os caminhos para quando o Android barrar (fluxo avançado e `adb`) e as fontes.
 - **Conferido:** a compilação, a assinatura (`apksigner`), o manifesto final (`aapt2`), as classes depois do R8, e os ícones desenhados ao lado do maskable do site.
 - **Não conferido:** abrir num Android de verdade ou num emulador, porque a máquina não tinha virtualização. Na próxima mudança em `android/`, se houver um emulador com Chrome (imagem `google_apis_playstore`), instale com `adb install` e confira:
