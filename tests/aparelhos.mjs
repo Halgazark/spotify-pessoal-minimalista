@@ -267,6 +267,8 @@ const shot = async (p, name) => {
   await sleep(450); // o fim das animações de entrada (diálogo, aviso)
   await p.screenshot({ path: path.join(SHOTS, name + '.png') });
 };
+// Cola um texto no equalizador, como a pessoa faria (js/equalizador-tela.js).
+const paste = (p, text) => js(p, (text) => V.eq.commit(V.curvas.paste(V.eq.lines, text).lines, 'colar'), text);
 const until = (p, fn, arg, timeout = 15000) => p.waitForFunction(fn, arg, { timeout, polling: 100 });
 const js = (p, fn, arg) => p.evaluate(fn, arg);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -320,6 +322,7 @@ const snap = (p) =>
       pls: [...V.lib.playlists.values()].map((x) => x.name + ':' + x.ids.join('+')).sort().join('|'),
       log: log.map((e) => e.at + ':' + e.id).sort().join(','),
       hist: V.lib.history.map((h) => h.at + ':' + h.id).sort().join(','),
+      eq: [...V.curvas.items(V.eq.lines).values()].map((x) => x.line).sort().join('; '),
     };
   });
 
@@ -353,7 +356,8 @@ await step('computador: importa a pasta de teste (21 músicas copiadas)', async 
   );
 });
 
-await step('computador: curtidas, uma playlist, escutas e contagens antigas antes de conectar', async () => {
+await step('computador: curtidas, uma playlist, curvas do equalizador, escutas e contagens antigas antes de conectar', async () => {
+  await paste(pc, 'curva grave-mar = +6 +4 +2 0 0 0 0 0 0 0\nMaré Alta | * | grave-mar\n\n# ===== Para o café =====\nTrio Garoa | Expresso | 0 0 0 0 0 +1 +2 +2 0 0');
   plId = await js(pc, (ids) => {
     V.lib.toggleLike(ids.mar);
     V.lib.toggleLike(ids.xss);
@@ -555,8 +559,9 @@ await step('“Sincronizar agora” no computador continua e termina (21 música
   ok(/sincronizado/.test(st) && !/Pausado|Sincronizando|Enviando/.test(st), 'computador: ' + st);
 });
 
-await step('celular: as mesmas músicas, capas, letras, curtidas, playlist, contagens e Retrospectiva', async () => {
+await step('celular: as mesmas músicas, capas, letras, curtidas, playlist, curvas do equalizador, contagens e Retrospectiva', async () => {
   const a = await snap(pc);
+  ok(a.eq.split('; ').length === 3, 'as curvas do computador: ' + a.eq);
   const b = await snap(cel);
   for (const k of Object.keys(a)) ok(a[k] === b[k], `${k} diferente:\n computador: ${a[k].slice(0, 300)}\n celular:    ${b[k].slice(0, 300)}`);
   const plays = await js(cel, (id) => V.lib.tracks.get(id).plays, ids.antiga);
@@ -597,6 +602,18 @@ await step('curtida no celular chega ao computador pelo relay, sem conexão dire
   ok(!(await js(pc, () => !!V.sync.list()[0].session)), 'veio por conexão direta, não pelo relay');
 });
 
+await step('curva mudada no celular vale no computador, na música que está tocando, e a excluída sai', async () => {
+  // no computador, uma música do artista da curva, tocando
+  await js(pc, (id) => V.player.playContext([id], 0, { type: 'songs', id: 'songs', name: 'Músicas' }), ids.mar);
+  await until(pc, () => V.player.isPlaying() && V.eq.now.name === 'grave-mar' && V.eq.now.real[0] === 6, null, 15000);
+  await js(cel, () => V.eq.commit(V.curvas.save(V.eq.lines, 'grave-mar', [-3, 0, 0, 0, 0, 0, 0, 0, 0, 1], false).lines, 'curva'));
+  await until(pc, () => V.eq.now.real && V.eq.now.real[0] === -3, null, 40000);
+  await js(cel, () => V.eq.commit(V.curvas.drop(V.eq.lines, V.curvas.dropCurve(V.eq.lines, 'grave-mar')), 'excluir'));
+  await until(pc, () => !V.eq.data.curves.has('grave-mar') && !V.eq.now.rule, null, 40000);
+  ok(await js(pc, () => V.eq.data.rules.length === 1 && V.eq.copies[0].why === 'aparelho'), 'a outra regra continua, e há uma cópia de antes');
+  await js(pc, () => V.player.isPlaying() && V.player.toggle());
+});
+
 await step('escuta no celular soma no computador: contagem, tocadas recentemente e Retrospectiva', async () => {
   const before = await js(pc, (id) => V.lib.tracks.get(id).plays || 0, ids.vento);
   await js(pc, () => V.retro.load());
@@ -618,9 +635,11 @@ await step('com o celular fechado, o computador muda; ao abrir, o celular recebe
     V.lib.toggleLike(id);
     V.lib.deletePlaylist(pid);
   }, [ids.ensaio, plId]);
+  await paste(pc, 'curva brisa = 0 0 0 0 0 0 0 +1 +2 +2\nMaré Alta | * | brisa');
   await waitNode(() => relay.events.filter((e) => e.kind === 30078).length > n0 && relay.events.some((e) => e.kind === 30078 && e.created_at >= t0), 40000, 'o computador não publicou o recado');
   cel = await openPage(celCtx, 'celular');
   await until(cel, ([id, pid]) => !!V.lib.tracks.get(id).liked && !V.lib.playlists.has(pid), [ids.ensaio, plId], 30000);
+  await until(cel, () => V.eq.data.rules.some((r) => r.curve === 'brisa'), null, 30000);
 });
 
 await step('relay fora do ar por uns segundos: os dois reconectam e a mudança chega', async () => {
@@ -767,7 +786,7 @@ await step('celular: “Colar o link” aceita só um link de código da Trilha'
 });
 
 await step('o relay só viu texto cifrado, com assinaturas e ids certos, e o AUTH respondido', async () => {
-  const words = ['Canção do Mar', 'Viagem', 'Expresso', 'Celular Android', 'Computador Linux', 'Maré Alta', 'parear'];
+  const words = ['Canção do Mar', 'Viagem', 'grave-mar', 'brisa', 'Expresso', 'Celular Android', 'Computador Linux', 'Maré Alta', 'parear'];
   const leaked = relay.events.filter((e) => words.some((w) => e.content.includes(w) || JSON.stringify(e.tags).includes(w)));
   ok(!leaked.length, 'texto aberto no relay: ' + JSON.stringify(leaked[0] || null).slice(0, 200));
   ok(relay.badId === 0 && relay.badSig === 0, `ids errados: ${relay.badId}, assinaturas erradas: ${relay.badSig}`);

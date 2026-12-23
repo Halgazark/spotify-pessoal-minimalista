@@ -6,6 +6,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 - **App de celular e de computador:** publicado num endereço `https` (o GitHub Pages é grátis), vira um app instalável no Android, no iPhone e no Windows, com ícone próprio, janela só sua e funcionando sem internet. Veja [Instalar no celular e no Windows](#instalar-no-celular-e-no-windows). No Android, também há APKs, um deles com a própria Trilha tocando a música: veja [App para Android (APK)](#app-para-android-apk).
 - **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Até a fonte (Figtree) vem junto. Só duas coisas usam a internet, e as duas só ligam quando você pede: a busca de fotos e capas, que manda só nomes de artistas, álbuns e músicas, e a conexão entre os seus aparelhos, cifrada de ponta a ponta.
 - **O som do arquivo, sem perda:** a Trilha entrega ao aparelho o arquivo original, sem converter nem mexer no som, também depois de passar de um aparelho para o outro. Veja [Qualidade do som](#qualidade-do-som).
+- **Equalizador que troca sozinho (1.8):** dê uma curva de som a cada música ou a todas de um artista, e a Trilha troca de uma para outra enquanto toca. Aceita as curvas prontas em texto: cole tudo de uma vez, e ela mostra o que vai mudar antes de aplicar. Veja [Equalizador](#equalizador).
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
 - **Duas interfaces:** a **Clássica**, com a barra lateral, as telas da biblioteca e o player embaixo, e o **Fluxo**, em tela cheia: o fundo ganha as cores da capa e se move devagar, a onda da própria música é a barra de progresso, a letra vira o destaque, a capa se arrasta para trocar de música e o que ouvir em seguida fica logo embaixo. Troque em Ajustes ou pela tecla V.
 - **Playlists fáceis de montar (1.7):** uma tela só, com de onde tirar as músicas de um lado e a playlist do outro, sugestões da sua própria biblioteca que combinam com o que você já pôs e um trecho para ouvir antes de escolher. Também dá para selecionar várias músicas de uma vez ou arrastá-las para a barra lateral. Veja [Montar playlists](#montar-playlists).
@@ -31,12 +32,13 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Playlists | Uma tela para montar, com sugestões, busca, álbuns e artistas inteiros, um trecho de cada música e "Desfazer"; seleção de várias músicas; arrastar até uma playlist da barra lateral; ordenar, embaralhar, duplicar; salvar a fila como playlist; sugestões embaixo de cada playlist |
 | Tocando agora | Tela cheia com capa grande, letra sincronizada (clique num verso para pular), fila e detalhes do arquivo |
 | Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a capa que se arrasta para trocar de música; a letra sincronizada em destaque, ou inteira, e um verso leva a música até ele; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam e abrem álbuns, artistas e playlists sem sair do Fluxo. Parado, some tudo menos a música |
+| Equalizador | 10 faixas, de 31 Hz a 16 kHz, de −15 a +15 dB. Curvas com nome e regras por música ou por artista, que trocam a curva sozinhas; intensidade; editor em que se ouve enquanto ajusta; colar, copiar, compartilhar e salvar em texto; cópia antes de cada mudança. Sem curva, a música toca como está no arquivo |
 | Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do aparelho. A busca só preenche o que falta: nunca troca uma imagem que você escolheu nem a capa que veio no arquivo |
-| Aparelhos | O celular (ou outro computador) conectado por QR code: as músicas passam direto pelo Wi-Fi e ficam guardadas nele; curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva e imagens escolhidas iguais nos dois, também quando um deles está fechado. Pergunta quais músicas trazer (todas, ou só as curtidas e as das playlists), mostra o andamento e dá para parar e continuar |
+| Aparelhos | O celular (ou outro computador) conectado por QR code: as músicas passam direto pelo Wi-Fi e ficam guardadas nele; curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva, curvas do equalizador e imagens escolhidas iguais nos dois, também quando um deles está fechado. Pergunta quais músicas trazer (todas, ou só as curtidas e as das playlists), mostra o andamento e dá para parar e continuar |
 | Início | Saudação, com "Mix do dia" (muda a cada dia) e "Tocar tudo no aleatório" ao lado; "Continue ouvindo", com o que você ouviu por último; novos na coleção, mais tocados, redescubra, seus artistas |
 | Retrospectiva | Tempo ouvindo, músicas, artistas e álbuns mais tocados, horário e dia da semana preferidos, linha do tempo e destaques (maior sequência de dias, dia recorde, a música repetida no mesmo dia, a descoberta do período, seu gênero). Por ano, últimos 30 dias ou desde o começo. As mais ouvidas tocam com um clique ou viram a playlist "Trilha sonora de 2026" (ou do período escolhido). Gráficos com dica pelo mouse, toque e teclado, e versão em tabela |
 | Busca | Ignora acentos ("cancao" acha "Canção"), melhor resultado, músicas, artistas e álbuns |
-| Backup | Exporta e restaura curtidas, playlists, contagem de plays, histórico, o diário da Retrospectiva e as fotos e capas escolhidas da internet em JSON (sem o áudio e sem as imagens) |
+| Backup | Exporta e restaura curtidas, playlists, contagem de plays, histórico, o diário da Retrospectiva, as curvas do equalizador e as fotos e capas escolhidas da internet em JSON (sem o áudio e sem as imagens) |
 | Desempenho | Feito para coleções grandes: com 20 mil músicas, abre em menos de 1 s, cada tela desenha em menos de um décimo de segundo e a busca responde enquanto você digita |
 | Acessibilidade | Tudo funciona pelo teclado, alvos de toque de 44 px, rótulos para leitores de tela, respeita "reduzir movimento" |
 
@@ -101,14 +103,14 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 - **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app. É uma limitação antiga do iOS com apps da web ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Para ouvir com a tela bloqueada, use a Trilha numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra a Trilha por lá pelo menos uma vez por semana e mantenha um backup.
 - **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para conectar o celular ao computador, use a Trilha pelo site nos dois. Para levar curtidas, playlists e histórico: **Ajustes → Exportar backup** no antigo e **Restaurar backup** no novo; depois adicione as músicas de novo, e elas são reconhecidas pelo caminho e pelo tamanho do arquivo. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
 - **Firefox no computador** não instala apps da web: use o Chrome ou o Edge.
-- **No Android, o `trilha.apk`** (seção seguinte) divide a biblioteca com o Chrome: ele, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. O `trilha-2.0.apk` tem a dele.
+- **No Android, o `trilha.apk`** (seção seguinte) divide a biblioteca com o Chrome: ele, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. O `trilha-2.1.apk` tem a dele.
 - **Alternativa no computador:** aberta como artefato no app do Claude para computador, a Trilha também oferece **Ajustes → Aplicativo → Instalar como app** (com controles na barra de menus). Esse app tem a biblioteca separada da do navegador.
 
 ### App para Android (APK)
 
 Para quem prefere um app de verdade no Android, num arquivo `.apk`, há dois. Os dois abrem o site em tela cheia, sem as abas e a barra do navegador, e se atualizam sozinhos junto com ele. A diferença é quem toca a música:
 
-| | `trilha.apk` (1.0.1) | `trilha-2.0.apk` (desde a 1.7.1) |
+| | `trilha.apk` (1.0.1) | `trilha-2.1.apk` (2.0 na 1.7.1; 2.1 na 1.8) |
 | --- | --- | --- |
 | Quem toca | O Chrome | O próprio app |
 | Símbolo na barra de cima e na notificação | O do Chrome | **O da Trilha** |
@@ -119,13 +121,15 @@ Para quem prefere um app de verdade no Android, num arquivo `.apk`, há dois. Os
 
 **Por que o símbolo do Chrome aparece no primeiro:** o Android mostra o símbolo do app que toca o som, e quem toca é o Chrome, com o símbolo dele escrito no próprio código. Nem o site nem o APK conseguem trocar. O Google começou a mudar isso em dezembro de 2026 ([o código](https://github.com/chromium/chromium/commit/15798ff4119e138f5a36b3420c310d136ab5b0ce)), sem data para chegar aos celulares. Quem preferir esperar pode ficar com o primeiro.
 
-**Trocar o 1.0.1 pelo 2.0, sem perder nada**
+**Trocar o 1.0.1 pelo 2.1, sem perder nada**
 
-1. Confira se a Trilha do computador está na 1.7.2 (**Ajustes → Sobre**) e se o celular tem espaço para uma segunda cópia das músicas: até o passo 5, elas ficam nos dois apps.
-2. Instale o `trilha-2.0.apk` (abaixo). Ele entra ao lado do antigo, que continua funcionando. Os dois têm o mesmo nome e o mesmo ícone: por enquanto, o novo é o que abre com as músicas de exemplo; depois, o que mostra o símbolo da Trilha, e não o do Chrome, quando toca.
+1. Confira se a Trilha do computador está na 1.8 (**Ajustes → Sobre**) e se o celular tem espaço para uma segunda cópia das músicas: até o passo 5, elas ficam nos dois apps.
+2. Instale o `trilha-2.1.apk` (abaixo). Ele entra ao lado do antigo, que continua funcionando. Os dois têm o mesmo nome e o mesmo ícone: por enquanto, o novo é o que abre com as músicas de exemplo; depois, o que mostra o símbolo da Trilha, e não o do Chrome, quando toca.
 3. No computador, **Ajustes → Seus aparelhos → Conectar outro aparelho** mostra o código. No app novo, **Ajustes → Seus aparelhos → Ler código**. Leia por dentro do app novo: pela câmera do celular, o link pode abrir a Trilha antiga.
-4. Deixe os dois abertos, no mesmo Wi-Fi, até as músicas passarem. Curtidas, playlists, contagens e a Retrospectiva vêm junto.
+4. Deixe os dois abertos, no mesmo Wi-Fi, até as músicas passarem. Curtidas, playlists, contagens, as curvas do equalizador e a Retrospectiva vêm junto.
 5. Com tudo no app novo, abra a Trilha **antiga** (a do símbolo do Chrome) uma última vez, com a do computador aberta, por um minuto: as últimas curtidas e escutas dela passam. Depois libere o espaço das músicas repetidas: nela mesma, **Ajustes → Limpar biblioteca**. Isso apaga só a cópia dela e a desconecta; o computador e o app novo não perdem nada. Depois, pode desinstalar a antiga: é a que ficou sem as suas músicas. Abra antes para ter certeza.
+
+**Do 2.0 para o 2.1:** quem já usa o 2.0 não precisa trocar: o equalizador funciona nele, porque vem com o site. O 2.1 só acrescenta o botão **Compartilhar** das curvas, que abre a lista de apps do Android. Ele entra por cima do 2.0, sem desinstalar nada e sem perder as músicas.
 
 **Sobre o `trilha.apk`**
 
@@ -142,7 +146,7 @@ Para quem prefere um app de verdade no Android, num arquivo `.apk`, há dois. Os
 3. Toque em **Instalar**. Se o Play Protect disser que não conhece o app, escolha instalar mesmo assim (o texto muda de um celular para outro).
 4. Abra a **Trilha** pelo ícone novo. Se for o `trilha.apk` e o app do Chrome também estiver instalado, os dois ícones abrem a mesma Trilha, com as mesmas músicas. Só uma delas funciona por vez: veja [Uma Trilha por vez em cada aparelho](#uma-trilha-por-vez-em-cada-aparelho).
 
-**Sem barra de endereço** (só o `trilha.apk`; o 2.0 não tem barra)**:** o site confirma que o app é dele pelo arquivo `https://halgazark.github.io/.well-known/assetlinks.json`, do repositório [Halgazark.github.io](https://github.com/Halgazark/Halgazark.github.io). Com isso, o Chrome abre o app em tela cheia. Se algum dia aparecer uma barra com o endereço em cima, a confirmação falhou. Os motivos possíveis:
+**Sem barra de endereço** (só o `trilha.apk`; o 2.1 não tem barra)**:** o site confirma que o app é dele pelo arquivo `https://halgazark.github.io/.well-known/assetlinks.json`, do repositório [Halgazark.github.io](https://github.com/Halgazark/Halgazark.github.io). Com isso, o Chrome abre o app em tela cheia. Se algum dia aparecer uma barra com o endereço em cima, a confirmação falhou. Os motivos possíveis:
 
 - o arquivo saiu do ar;
 - o APK foi assinado com outra chave;
@@ -161,7 +165,7 @@ O Google planeja estender a verificação para o mundo todo em 2027.
 
 **Para um amigo testar**
 
-- **No Android:** mande o `trilha-2.0.apk` ou o `trilha.apk` (instalação acima). Também serve o endereço do site, para instalar pelo Chrome (**⋮ → Instalar app**).
+- **No Android:** mande o `trilha-2.1.apk` ou o `trilha.apk` (instalação acima). Também serve o endereço do site, para instalar pelo Chrome (**⋮ → Instalar app**).
 - **No computador (Windows):** mande o endereço [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/). Ele abre no Edge ou no Chrome e clica no ícone de instalar da barra de endereço. A Trilha entra no menu Iniciar como um app.
 - **A Trilha dele começa vazia**, só com os álbuns de exemplo. As músicas, as curtidas e o histórico dele ficam nos aparelhos dele, e os seus nos seus. Para o celular e o computador dele terem as mesmas músicas, ele conecta os dois em **Ajustes → Seus aparelhos**, como você fez.
 - **No iPhone,** o APK não serve. Pelo Safari, **Compartilhar → Adicionar à Tela de Início** instala o app da web, com os cuidados da seção anterior.
@@ -180,9 +184,10 @@ Se a importação passar de 2 GB, ou do espaço livre, o app pergunta qual modo 
 
 ### Qualidade do som
 
-A Trilha não tira qualidade de nada. Ela guarda o arquivo como ele é, byte por byte (também quando passa do computador para o celular), e o entrega ao tocador do próprio aparelho, sem equalizador e sem conversão no caminho.
+A Trilha não tira qualidade de nada. Ela guarda o arquivo como ele é, byte por byte (também quando passa do computador para o celular), e o entrega ao tocador do próprio aparelho, sem conversão no caminho. A única coisa que muda o som é o [equalizador](#equalizador), se você usar um.
 
 - **Volume:** o que muda o som é só o volume. No computador, com o volume da Trilha em 100%, sai o som do arquivo; abaixo disso, ela abaixa. Até a 1.7, o volume começava em 80%, que tirava 3,9 dB; a 1.7.1 começa em 100%, e quem nunca tinha mexido nele passa para 100% sozinho, com um aviso. No celular, quem manda é o botão de volume do aparelho, e a Trilha toca sempre a 100%.
+- **Com o equalizador:** a música com curva muda como a curva manda, e fica um pouco mais baixa, para não distorcer. Uma música sem curva, ou com a curva plana, sai igual à do arquivo, número por número. A única diferença é que, com alguma curva em uso, tudo passa pelo tocador da página, que trabalha na taxa da placa de som, como em qualquer site.
 - **Normalizar volume** (Ajustes → Reprodução) começa desligado. Ligado, ele abaixa as músicas gravadas mais alto, pelas tags ReplayGain dos arquivos.
 - **O que foi medido** (na 1.7.1, no Chromium, gravando o que sai da placa de som): um FLAC de 24 bits e 48 kHz sai idêntico; um de 16 bits e 44,1 kHz, numa placa de 44,1 kHz, com uma diferença menor que um degrau de 16 bits. Os detalhes estão no `AGENTS.md`, seção "Versão 1.7.1".
 - **O que fica fora do alcance da Trilha:** a taxa da placa de som (em 48 kHz, o navegador converte as músicas de 44,1 kHz, como faz com qualquer site), os efeitos de som do sistema ou do celular e o Bluetooth, que comprime o áudio de novo. Para ouvir um FLAC por inteiro, use fone com fio ou uma caixa ligada por cabo.
@@ -225,6 +230,55 @@ Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de onda no p
 
 A onda é lida do próprio arquivo, só da música que está tocando e só com o Fluxo aberto. Até ela ficar pronta aparece uma ondulação regular, que não finge ser a música. A ondulação também fica quando o arquivo é grande demais para ler rápido: músicas de mais de 12 minutos (6 no celular).
 
+### Equalizador
+
+Cada música com o som que combina com ela, sem mexer em nada enquanto ouve. Você cria as curvas (ou cola as que já tem), diz em quais músicas ou artistas cada uma toca, e a Trilha troca sozinha a cada música. Uma música sem curva toca como está no arquivo.
+
+**Onde fica:** no computador, **Equalizador**, na barra lateral, ou o botão de três controles do player. No celular, **Ajustes → Equalizador**. Com uma música tocando, a etiqueta com o nome da curva, em "Tocando agora" e no Fluxo, abre a curva dela. No menu **⋯** de uma música ou de um artista, **Equalização…**.
+
+**Colar as curvas que você já tem**
+
+1. Abra **Equalizador** e toque em **Colar equalizações**.
+2. Toque em **Colar do que copiei** (ou cole na caixa, ou abra o arquivo `.txt`).
+3. A Trilha mostra o que entra, o que muda e o que sai. **Aplicar** grava; até lá, nada mudou.
+
+O que já existe é trocado, e o resto se junta. O que você não colou continua como estava.
+
+**O texto**
+
+```
+curva rock = +4 +3 +1 0 -1 0 +1 +2 +3 +3
+Trio Garoa | Garoa Fina | rock
+Maré Alta | * | rock
+Trio Garoa; Maré Alta | Duas Marés | -2 0 0 0 +1 +1 0 0 -1 0
+Banda Lume | Voz e Violão | plano
+
+# ===== Para dormir =====
+curva calma = 0 0 0 0 0 -1 -2 -3 -4 -4
+Ana Lume | * | calma
+
+excluir curva antiga
+excluir Trio Garoa | Outra Música
+```
+
+- Uma **curva** tem 10 valores, do som mais grave ao mais agudo (31, 62, 125, 250 e 500 Hz, 1, 2, 4, 8 e 16 kHz), de −15 a +15.
+- Uma **regra** é `Artista | Música | curva`. `*` no lugar da música vale para todas do artista. No lugar da curva dá para escrever os 10 valores, ou `plano`, para deixar sem equalização.
+- A curva da música vale mais que a do artista. Se duas servem, vale a de cima. Sem regra, a música toca sem equalização.
+- Vários artistas vão separados por `;`, e basta um deles bater. Maiúsculas e acentos não fazem diferença.
+- Versões como (feat. …), Ao Vivo, Single e Radio Version, Edit, Mono, Bonus Track, Explicit e Live Session usam a curva da música. Remix e Deluxe usam a do artista.
+- Linhas com `#` são comentários, e `# ===== Título =====` abre um bloco.
+- `excluir` só funciona num texto colado. Uma curva que alguma regra ainda usa não é excluída: a Trilha diz quais são.
+
+**Escolher para uma música:** com ela tocando, toque numa curva para ouvir. Ela só fica salva quando você disser onde usar: **Só esta música** ou **Todas deste artista**.
+
+**Criar e ajustar:** o editor tem um controle para cada faixa, com **−** e **+** (segure para repetir). O som muda na hora na música que está tocando, e nada fica salvo até você tocar em **Salvar**.
+
+**Intensidade:** suaviza ou exagera todas as curvas de uma vez, só neste aparelho. **E** liga e desliga o equalizador, para comparar.
+
+**Voltar atrás:** depois de cada mudança aparece **Desfazer**, e a Trilha guarda as 10 últimas versões em **Arquivo → Restaurar cópia anterior**. Excluir sempre pergunta antes.
+
+**Levar para outro lugar:** em **Arquivo**, **Copiar**, **Compartilhar** (onde o aparelho oferece) e **Salvar arquivo** dão o texto inteiro, no mesmo formato. Entre os [aparelhos conectados](#celular-e-computador-com-as-mesmas-músicas), as curvas passam sozinhas, e o backup também as leva.
+
 ### Fotos e capas da internet
 
 Sem foto, cada artista aparece com a capa de um álbum dele. A Trilha pode buscar no Deezer fotos para os artistas e capas para os álbuns que não têm capa nos arquivos:
@@ -241,7 +295,7 @@ A FAQ de desenvolvedores do Deezer diz que as imagens não podem ser guardadas: 
 
 ### Celular e computador com as mesmas músicas
 
-Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtidas, playlists, contagens de plays, tocadas recentemente e Retrospectiva, como num serviço de streaming. Feito para o Android, com o Chrome (os testes usam um Android simulado no Chromium); no iPhone deve funcionar pelo Safari, mas não foi testado.
+Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva e curvas do equalizador, como num serviço de streaming. Feito para o Android, com o Chrome (os testes usam um Android simulado no Chromium); no iPhone deve funcionar pelo Safari, mas não foi testado.
 
 **Antes:** abra a Trilha pelo site nos dois aparelhos, [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/) (ou pelo app instalado desse endereço). No computador, as músicas precisam estar na Trilha desse endereço: se você usava a Trilha pelo arquivo `index.html` ou dentro do Claude, adicione a pasta de novo pelo site (e, para levar curtidas e histórico, use o backup).
 
@@ -257,7 +311,7 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 
 **No dia a dia:**
 
-- Curtidas, playlists, escutas e as fotos e capas que você escolher passam sozinhas, nos dois sentidos: em segundos com os dois abertos, ou guardadas (cifradas) até o outro abrir a Trilha.
+- Curtidas, playlists, escutas, as curvas do equalizador (os dois aparelhos na 1.8) e as fotos e capas que você escolher passam sozinhas, nos dois sentidos: em segundos com os dois abertos, ou guardadas (cifradas) até o outro abrir a Trilha.
 - Músicas novas no computador vêm para o celular na próxima vez que os dois estiverem abertos ao mesmo tempo. As que não couberem no espaço livre ficam de fora, com aviso. No 4G ou 5G as músicas esperam um Wi-Fi; o resto passa.
 - Apagar uma música no computador apaga a cópia do celular. Apagar a cópia no celular não mexe no computador, e ela não volta sozinha: **Receber de novo**, em Ajustes, traz de volta.
 - **Apagar histórico de escuta** num deles apaga nos dois.
@@ -357,6 +411,7 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | L | Curtir a música que está tocando |
 | A | Pôr a música que está tocando numa playlist |
 | N | Nova playlist |
+| E | Ligar ou desligar o equalizador |
 | Q | Mostrar ou esconder a fila |
 | F | Tocando agora em tela cheia (no Fluxo, ocupar a tela inteira) |
 | V | Trocar entre a interface Clássica e o Fluxo |
@@ -395,7 +450,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
   - a câmera, só se você permitir, liga na janela **Ler código**, para ler o QR code, e, por um instante, em **Permitir a câmera** (ou o microfone, em **Permitir o microfone**); nada é gravado nem enviado. Com essa permissão, o navegador deixa a Trilha mandar ao outro aparelho o endereço deste no Wi-Fi (por exemplo, 192.168.0.12), dentro do convite cifrado da conexão direta;
   - no Android 17 ou mais novo, a Trilha confere se o sistema deixa o navegador falar com a rede do Wi-Fi: tenta abrir uma conexão com alguns endereços vazios da rede de casa. Nenhum dado vai junto, e isso não sai para a internet.
 - O app instalado guarda uma cópia dos **arquivos do próprio app** (código, fonte e ícones) para abrir sem internet. As músicas não passam por essa cópia.
-- **Com o disco quase cheio** (menos de 2 GB livres), o navegador pode apagar os dados dos sites que não pediram proteção. A Trilha pede a cada abertura, e o Chrome e o Edge aceitam quando ela está instalada como app; o `trilha-2.0.apk` protege a biblioteca dele sozinho, no Android 14 ou mais novo. **Ajustes → Sua biblioteca** diz se ela está protegida.
+- **Com o disco quase cheio** (menos de 2 GB livres), o navegador pode apagar os dados dos sites que não pediram proteção. A Trilha pede a cada abertura, e o Chrome e o Edge aceitam quando ela está instalada como app; o `trilha-2.1.apk` protege a biblioteca dele sozinho, no Android 14 ou mais novo. **Ajustes → Sua biblioteca** diz se ela está protegida.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai dos seus aparelhos.
 - O backup em JSON não leva o áudio. Ao restaurar, as músicas são reconhecidas pelo id, pelo caminho e tamanho do arquivo ou, em outro aparelho, pelo nome e tamanho.
@@ -424,6 +479,9 @@ js/nostr.js         cliente mínimo da rede Nostr (V.nostr): chaves e assinatura
 js/rede.js          permissão de rede local do Android 17 (V.rede): descobre se falta e pede
 js/sync.js          aparelhos conectados (V.sync): pareamento, recados cifrados, conexão direta, junção
 js/player.js        player (V.player): um <audio>, contexto, fila, modos, Media Session, estado salvo
+js/curvas.js        equalizador (V.curvas): o formato de texto, as regras e as contas, sem tela e sem som
+js/som.js           equalizador (V.som): o caminho do som (10 filtros, ganho de entrada, limitador)
+js/equalizador.js   equalizador (V.eq): a curva de cada música, o que fica gravado, as cópias anteriores
 js/demo.js          álbuns de exemplo (V.demo): capas em canvas e áudio sintetizado
 js/ui.js            peças de interface (V.ui): navegação, lista virtual, menus, diálogos, barra, fila
 js/views.js         as telas (V.views): início, busca, álbuns, artista, playlists, Retrospectiva, ajustes...
@@ -434,6 +492,7 @@ js/platform.js      integração opcional com a plataforma de artefatos do Claud
 js/pwa.js           app instalável (V.pwa): registra o sw.js, botão "Instalar", "Abrir com" e atalhos do ícone
 js/aparelhos.js     telas dos aparelhos conectados (V.devices): Ajustes → Seus aparelhos, QR code, avisos
 js/copias.js        uma Trilha por vez em cada aparelho (V.copia): a trava entre as cópias abertas
+js/equalizador-tela.js  as telas do equalizador (V.eqTela): página, janela de uma música, editor, colar
 js/app.js           inicialização, cliques, atalhos de teclado, arrastar e soltar
 android/            os dois apps para Android (APK): app/ abre o site pelo Chrome, player/ toca a música ele mesmo;
                     como gerar, testar e assinar em android/LEIA-ME.md
@@ -474,7 +533,11 @@ node tests/sync.test.mjs
 node tests/permissao.test.mjs
 ```
 
-O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags, a correção das músicas lidas antes da 1.3.1, as sugestões e as mudanças de ordem numa playlist e a limpeza das capas (127 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos e o restaurado em outro aparelho) e as corridas entre carregar, apagar e ouvir (62 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). O quinto confere o gerador de QR code contra códigos de referência (32 verificações). O sexto simula dois aparelhos e confere a sincronização: cifra e chaves, as assinaturas contra os vetores oficiais do BIP-340, as operações, a primeira conexão, os recados, a junção do estado completo, o repasse com três aparelhos, desconectar e conectar de novo e qual imagem vale entre dois aparelhos (101 verificações). O sétimo confere a permissão de rede local do Android 17: como a Trilha descobre que ela falta e como a pede (51 verificações, uns 7 s). Precisam só do Node 18+ (o do QR code, do Node 20+).
+```bash
+node tests/curvas.test.mjs
+```
+
+O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags, a correção das músicas lidas antes da 1.3.1, as sugestões e as mudanças de ordem numa playlist e a limpeza das capas (127 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos e o restaurado em outro aparelho) e as corridas entre carregar, apagar e ouvir (62 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). O quinto confere o gerador de QR code contra códigos de referência (32 verificações). O sexto simula dois aparelhos e confere a sincronização: cifra e chaves, as assinaturas contra os vetores oficiais do BIP-340, as operações, a primeira conexão, os recados, a junção do estado completo, o repasse com três aparelhos, desconectar e conectar de novo, qual imagem vale entre dois aparelhos e as curvas do equalizador (128 verificações). O sétimo confere a permissão de rede local do Android 17: como a Trilha descobre que ela falta e como a pede (51 verificações, uns 7 s). O oitavo confere o texto do equalizador: ler, escrever, colar, excluir, escolher a regra de cada música, os nomes esquisitos e a junção entre aparelhos (204 verificações). Precisam só do Node 18+ (o do QR code, do Node 20+).
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -511,6 +574,12 @@ node tests/imagens.mjs /tmp/fixtures
 Os testes da 1.7, no computador e num celular Android emulado ao mesmo tempo (toques de verdade e o botão Voltar). O primeiro monta playlists de todos os jeitos (17 etapas). O segundo usa o Fluxo inteiro (19 etapas) e depois o abre em muitas formas de tela, à procura de algo sobreposto, cortado ou fora (8 etapas). O terceiro confere o Início: o que cada cartão diz e nenhuma capa cortada em nenhuma largura (12 etapas). O quarto conecta dois aparelhos com um Deezer de mentira, que dá imagens diferentes a cada um, e confere que a busca nunca troca uma imagem que já existia (11 etapas; com o código da 1.6.2, 4 delas falham).
 
 ```bash
+node tests/equalizador.mjs
+```
+
+O equalizador no computador e num celular Android emulado (24 etapas): colar as curvas e ver o resumo, a curva que troca junto com a música, o som que sai do app, medido de verdade, escolher para uma música ou para o artista, o editor (mouse, dedo e teclado), renomear, excluir, desfazer, as cópias anteriores, editar o arquivo, copiar, compartilhar e salvar, o backup e o que fica gravado.
+
+```bash
 node tests/situacoes.mjs
 ```
 
@@ -526,13 +595,13 @@ node tests/atualizacao.mjs
 node tests/nativo.mjs
 ```
 
-Os testes da 1.7.1 e da 1.7.2. O primeiro cria situações ruins e confere cantos da interface (52 etapas): o banco de dados que demora ou não abre, a pasta que volta vazia, o disco cheio, o volume, o foco do teclado, o celular deitado e, com uma biblioteca de nomes enormes, estranhos ou em outros alfabetos, todas as telas, menus e janelas em seis tamanhos, sem nada fora da tela ou invisível. O segundo envia músicas entre dois aparelhos e confere que cada uma chega igual ao arquivo do disco, também quando um arquivo some ou o celular enche no meio (15 etapas). O terceiro faz o que o GitHub Pages faz quando sai uma versão nova, com a rede boa, lenta, caindo e sem internet, e confere que nenhuma página mistura versões (5 etapas). O quarto confere a conversa da página com o app do Android que toca a música (14 etapas).
+Os testes da 1.7.1 e da 1.7.2. O primeiro cria situações ruins e confere cantos da interface (62 etapas): o banco de dados que demora ou não abre, a pasta que volta vazia, o disco cheio, o volume, o foco do teclado, o celular deitado e, com uma biblioteca de nomes enormes, estranhos ou em outros alfabetos, todas as telas, menus e janelas em seis tamanhos, sem nada fora da tela, transbordando ou invisível. O segundo envia músicas entre dois aparelhos e confere que cada uma chega igual ao arquivo do disco, também quando um arquivo some ou o celular enche no meio (15 etapas). O terceiro faz o que o GitHub Pages faz quando sai uma versão nova, com a rede boa, lenta, caindo e sem internet, e confere que nenhuma página mistura versões (5 etapas). O quarto confere a conversa da página com o app do Android que toca a música (16 etapas).
 
 ```bash
 node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
 ```
 
-Os aparelhos conectados de ponta a ponta (31 etapas), com dois navegadores de verdade, um no papel do computador e outro no de um celular Android, e um servidor Nostr mínimo, local, no lugar dos públicos (`tests/servidor.mjs`). Confere o QR code e o link (e os avisos de código estragado e de link aberto no próprio computador), a pergunta de quais músicas trazer, o envio com **Parar** e **Sincronizar agora** nos dois aparelhos, as mesmas músicas, capas, letras, curtidas, playlists, contagens e Retrospectiva nos dois, as mudanças nos dois sentidos (com um deles fechado e com o servidor fora do ar por uns segundos), a conexão que abre mesmo quando o servidor perde a oferta e a resposta, apagar músicas e o histórico, **Receber de novo** no meio de um envio, desconectar, conectar de novo pelo **Ler código** (com uma câmera simulada) e **Colar o link** e, do lado do servidor, que só passou texto cifrado, com assinaturas válidas. Qual dos dois abre a conexão direta é sorteado; para fixar, rode com `ORDEM=computador` ou `ORDEM=celular` antes do comando.
+Os aparelhos conectados de ponta a ponta (32 etapas), com dois navegadores de verdade, um no papel do computador e outro no de um celular Android, e um servidor Nostr mínimo, local, no lugar dos públicos (`tests/servidor.mjs`). Confere o QR code e o link (e os avisos de código estragado e de link aberto no próprio computador), a pergunta de quais músicas trazer, o envio com **Parar** e **Sincronizar agora** nos dois aparelhos, as mesmas músicas, capas, letras, curtidas, playlists, contagens, curvas e Retrospectiva nos dois, as mudanças nos dois sentidos (com um deles fechado e com o servidor fora do ar por uns segundos), a conexão que abre mesmo quando o servidor perde a oferta e a resposta, apagar músicas e o histórico, **Receber de novo** no meio de um envio, desconectar, conectar de novo pelo **Ler código** (com uma câmera simulada) e **Colar o link** e, do lado do servidor, que só passou texto cifrado, com assinaturas válidas. Qual dos dois abre a conexão direta é sorteado; para fixar, rode com `ORDEM=computador` ou `ORDEM=celular` antes do comando.
 
 ```bash
 node tests/duas-copias.mjs
@@ -550,7 +619,7 @@ A conexão direta numa rede de verdade (7 cenários, ao mesmo tempo; só no Linu
 node tests/estresse.mjs 400 1
 ```
 
-Teste de estresse: centenas de cliques, toques, gestos, teclas, rolagens e buscas aleatórios (mas repetíveis pela semente, o segundo número), em cinco cenários ao mesmo tempo: computador, celular e tela média clara, e os dois primeiros também com a biblioteca de nomes estranhos. Falha se aparecer erro no console, algo fora da tela, uma janela invisível ou sem o foco, se o player apontar para uma música que não existe mais ou se o Fluxo e a Clássica ficarem num estado impossível. Foi ele que achou o erro da lista ao rolar a busca até o fim, corrigido na 1.2, e as janelas invisíveis no celular, corrigidas na 1.7.1.
+Teste de estresse: centenas de cliques, toques, gestos, teclas, rolagens e buscas aleatórios (mas repetíveis pela semente, o segundo número), em cinco cenários ao mesmo tempo: computador, celular e tela média clara, e os dois primeiros também com a biblioteca de nomes estranhos. Quatro deles já começam com curvas no equalizador, e os campos das janelas recebem textos ao acaso. Falha se aparecer erro no console, algo fora da tela, uma janela invisível ou sem o foco, se o player apontar para uma música que não existe mais, se uma curva experimentada continuar tocando sem nada na tela para salvá-la, se o Fluxo e a Clássica ficarem num estado impossível ou se o que está gravado não for o que a tela mostra. Foi ele que achou o erro da lista ao rolar a busca até o fim, corrigido na 1.2, as janelas invisíveis no celular, corrigidas na 1.7.1, e os nomes sem espaços que alargavam a tela, corrigidos na 1.8.
 
 ```bash
 node tests/perf.mjs
@@ -568,12 +637,12 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.7.2.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
-- `trilha-1.7.2-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 590 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.8.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
+- `trilha-1.8-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 675 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 O número da versão sai de `js/util.js`.
 
-Os APKs (`trilha.apk` e `trilha-2.0.apk`) não vão no pacote: são gerados à parte (`android/LEIA-ME.md`). A chave de assinatura (`trilha.jks`, `keystore.properties`) nunca vai: o script a deixa de fora.
+Os APKs (`trilha.apk` e `trilha-2.1.apk`) não vão no pacote: são gerados à parte (`android/LEIA-ME.md`). A chave de assinatura (`trilha.jks`, `keystore.properties`) nunca vai: o script a deixa de fora.
 
 Comece a conversa com algo como:
 

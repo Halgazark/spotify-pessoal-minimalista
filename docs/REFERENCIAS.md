@@ -85,6 +85,7 @@ Os servidores são a melhor escolha para ouvir a coleção inteira do celular, f
 - as músicas de exemplo sintetizadas no próprio navegador;
 - a separação de artistas que só divide "A & B" quando A e B existem sozinhos na biblioteca;
 - o motivo visual da linha em onda, que é onda sonora e caminho de trilha;
+- as curvas do equalizador que cada aparelho junta com as do outro, uma por uma, sem um arquivo passar por cima do outro (1.8);
 - os aparelhos conectados sem servidor próprio e sem conta: QR code, recados cifrados por relays públicos e as músicas direto de um aparelho ao outro.
 
 ## Fontes consultadas
@@ -232,6 +233,16 @@ Lido no código do Chromium 145 em 23 de dezembro de 2026, e conferido em aparel
 - **Quem o Chrome protege:** [`durable_storage_permission_context.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/chrome/browser/storage/durable_storage_permission_context.cc): sites instalados como app (no Android, também por um TWA) e os mais usados. Sem pergunta.
 - **No WebView, ninguém:** [`aw_permission_manager.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/android_webview/browser/aw_permission_manager.cc) nega `DURABLE_STORAGE` a qualquer página. O registro dos dados e a coluna `persistent`, que tira uma linha da ronda (`GetBucketsForEviction`): [`quota_database.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/storage/browser/quota/quota_database.cc).
 - **O erro do disco cheio:** [`transaction.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/content/browser/indexed_db/instance/transaction.cc) cancela a transação com `kDataError`, "Failed to write blobs", quando o arquivo do áudio não cabe no disco. A cota do site é outro caminho (`kQuotaError`).
+
+### Equalizador (versão 1.8)
+
+- **As funções e o formato do texto** vêm de um equalizador que a própria pessoa fez em outro projeto e já usa: as 10 faixas, as curvas com nome, as regras por música e por artista, os blocos, colar com resumo e as cópias. O texto precisava ser o mesmo, para ela colar o que já tem. O código da Trilha foi escrito do zero, e as respostas dos dois foram comparadas (`AGENTS.md`, "Versão 1.8").
+- **A norma:** [Web Audio API, do W3C](https://webaudio.github.io/web-audio-api/). Lido no [texto-fonte dela](https://github.com/WebAudio/web-audio-api) em 23 de dezembro de 2026:
+  - `createMediaElementSource` tira o som do `<audio>` do caminho normal, de vez;
+  - os filtros do `BiquadFilterNode` seguem o [Audio EQ Cookbook](https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html), de Robert Bristow-Johnson. É a conta que `V.curvas.response` repete para desenhar a curva;
+  - o `DynamicsCompressorNode` adianta a análise em 6 ms e soma um ganho automático.
+- **O limitador no Chromium:** [`dynamics_compressor.cc`](https://github.com/chromium/chromium/blob/158.0.8127.88/third_party/blink/renderer/platform/audio/dynamics_compressor.cc), do Chromium 158: o atraso (`kPreDelay`, 0,006 s, até 1.023 amostras) e o ganho automático, que é o inverso do que ele faz com um som no máximo, elevado a 0,6. São os números que `js/som.js` desconta.
+- **O som só começa depois de um toque:** [Chrome, "Autoplay policy"](https://developer.chrome.com/blog/autoplay/#web_audio).
 
 ### App para Android (versão 1.6)
 

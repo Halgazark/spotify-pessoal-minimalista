@@ -44,6 +44,7 @@
   let silent = null;
   let unlocked = false;
   function unlock() {
+    V.som.wake(); // o caminho do equalizador, se houver curvas: só um toque da pessoa pode ligar
     if (unlocked) return;
     unlocked = true;
     try {
@@ -117,11 +118,14 @@
       else blob = await L.getFile(t, ask);
       prefetched = null;
       if (my !== token) return false;
+      await V.som.ready();
+      if (my !== token) return false;
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(blob);
       loadedId = id;
       resume = null; // se der erro antes daqui (permissão da pasta), a nova tentativa ainda retoma
       audio.src = url;
+      V.eq.swap(); // a curva desta música
       applyVolume();
       if (at > 0) {
         const seekOnce = () => {

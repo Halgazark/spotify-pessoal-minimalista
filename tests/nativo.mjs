@@ -6,8 +6,8 @@
 //
 // Confere: num navegador comum nada muda; a notificação recebe o nome e a capa de uma vez só, sem uma "pausa" entre
 // as músicas; os botões dela mandam na página, e pausar responde na hora; sem música, ela sai; o Voltar do Android
-// fecha o que está por cima, volta uma tela e só então sai; o QR lido pelo app conecta com o computador; o backup vai
-// pelo app; as barras do Android seguem o tema; e os atalhos e links abrem com o app já aberto.
+// fecha o que está por cima, volta uma tela e só então sai; o QR lido pelo app conecta com o computador; o backup e as
+// curvas do equalizador vão pelo app; as barras do Android seguem o tema; e os atalhos e links abrem com o app já aberto.
 //
 // CAPTURAS=pasta guarda uma foto de cada etapa que falhar.
 
@@ -43,7 +43,8 @@ await nav.step('sem o app, a ponte não liga', async () => {
 await nav.close();
 
 /* ---------- dentro do app ---------- */
-const g = await t.open('app', PHONE, app);
+const inApp = (version) => ({ ...t.devices[PHONE], userAgent: `${t.devices[PHONE].userAgent} TrilhaAndroid/${version}` });
+const g = await t.open('app', inApp('2.0'), app);
 // Um segundo de silêncio: a música que o computador tem para mandar.
 const wav = () => {
   const n = 8000;
@@ -196,6 +197,42 @@ await g.step('o backup é guardado pelo Android', async () => {
   await pede();
   await g.toast('Download cancelado');
 });
+
+/* ---------- as curvas do equalizador, para outro app ---------- */
+const CURVES = 'curva grave = +6 +4 +2 0 0 0 0 0 0 0\nMaré Alta | * | grave';
+const file = async (g) => {
+  await g.js((x) => V.eq.commit(V.curvas.lines(x), 'colar'), CURVES);
+  await g.js(() => V.ui.go('equalizador'));
+  await g.p.click('#ez-t-arquivo');
+};
+await g.step('o app 2.0 não sabe compartilhar um texto: o botão não aparece, e salvar vai pelo Android', async () => {
+  await file(g);
+  ok(!(await g.p.locator('[data-key="share"]').count()) && !(await g.js(() => 'share' in navigator)), 'o botão Compartilhar apareceu');
+  await g.js(() => (window.__app.salva = true));
+  await g.p.click('[data-key="save"]');
+  await g.toast('Arquivo salvo');
+  const m = await g.js(() => window.__app.last('salvar'));
+  ok(/^trilha-equalizacoes-\d{4}-\d\d-\d\d\.txt$/.test(m.nome) && m.tipo === 'text/plain' && m.texto.includes('Maré Alta | * | grave'), JSON.stringify(m));
+  await g.js(() => V.ui.go('inicio'));
+});
+const novo = await t.open('app 2.1', inApp('2.1'), app);
+await novo.step('Compartilhar abre a lista de apps do Android, com o texto das curvas', async () => {
+  await file(novo);
+  // Com o terceiro botão a linha quebra: eles começam junto do texto, como nas outras linhas.
+  const [text, button] = await novo.js(() => {
+    const b = document.querySelector('[data-key="copy"]');
+    return [b.closest('.set-row').firstElementChild, b].map((e) => Math.round(e.getBoundingClientRect().left));
+  });
+  ok(text === button, `os botões não acompanham o texto: ${button}, e o texto em ${text}`);
+  await novo.p.click('[data-key="share"]');
+  await novo.until(() => window.__app.of('compartilhar').length === 1, null, 'pedir a lista de apps');
+  const m = await novo.js(() => window.__app.last('compartilhar'));
+  ok(m.titulo === 'Equalizações da Trilha' && m.texto.includes('curva grave = +6 +4 +2 0') && m.texto.includes('Maré Alta | * | grave'), JSON.stringify(m));
+  // Um texto que não cabe numa mensagem do Android não vai: seria o fim do app.
+  const r = await novo.js(() => navigator.share({ title: 'x', text: 'y'.repeat(200001) }).then(() => 'foi', (e) => e.name));
+  ok(r === 'DataError' && (await novo.js(() => window.__app.of('compartilhar').length)) === 1, 'texto grande demais: ' + r);
+});
+await novo.close();
 
 /* ---------- o QR do computador, lido pelo app ---------- */
 const pc = await t.open('computador', PC, local);

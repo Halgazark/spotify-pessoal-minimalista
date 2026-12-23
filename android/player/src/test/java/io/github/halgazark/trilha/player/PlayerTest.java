@@ -288,6 +288,20 @@ public class PlayerTest {
         assertEquals(3, n);
     }
 
+    @SuppressWarnings("deprecation") // o getParcelableExtra com a classe só existe desde o Android 13
+    @Test public void compartilharAbreAListaDeAppsComOTexto() {
+        abre(new Intent(Intent.ACTION_MAIN));
+        PaginaFalsa.manda("{'t':'compartilhar','titulo':'Equalizações','texto':'curva grave = +6 0 0 0 0 0 0 0 0 0\\nMaré Alta | * | grave'}");
+        Intent lista = shadowOf(tela.get()).getNextStartedActivity();
+        assertEquals(Intent.ACTION_CHOOSER, lista.getAction());
+        Intent i = lista.getParcelableExtra(Intent.EXTRA_INTENT);
+        assertEquals(Intent.ACTION_SEND, i.getAction());
+        assertEquals("text/plain", i.getType());
+        assertEquals("Equalizações", i.getStringExtra(Intent.EXTRA_SUBJECT));
+        assertEquals("curva grave = +6 0 0 0 0 0 0 0 0 0\nMaré Alta | * | grave", i.getStringExtra(Intent.EXTRA_TEXT));
+        assertNull("abriu mais de uma coisa", shadowOf(tela.get()).getNextStartedActivity());
+    }
+
     @Test public void leOCodigoDoComputador() throws Exception {
         toca();
         int w = 800;

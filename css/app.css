@@ -64,7 +64,7 @@
 
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font); overflow: hidden; overflow-wrap: break-word; /* um nome sem espaços quebra em vez de alargar a tela */ -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
@@ -430,7 +430,7 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 30%); transition: transform .2s; }
 .sw[aria-checked="true"] { background: var(--accent); }
 .sw[aria-checked="true"]::after { transform: translateX(22px); }
-.keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; align-items: center; }
+.keys { display: grid; grid-template-columns: fit-content(50%) minmax(0, 1fr); gap: 8px 18px; align-items: center; }
 kbd { font: 600 13px/1 var(--font); padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); border-bottom-width: 2px; background: var(--panel); white-space: nowrap; }
 .credits a { font-weight: 700; text-decoration: underline; text-decoration-color: var(--track); text-underline-offset: 3px; }
 .credits a:hover { text-decoration-color: currentColor; }
@@ -769,6 +769,248 @@ button.r-ar:hover { background: var(--hover); }
   .mt-scroll { padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* ---------- equalizador (equalizador-tela.js) ---------- */
+/* O desenho de uma curva: a linha, a área até o zero e o traço do zero. Ocupa o espaço que derem a ele. */
+.ez-g { display: block; width: 100%; height: 40px; overflow: visible; }
+.ez-g path { vector-effect: non-scaling-stroke; }
+.ez-g .z { fill: none; stroke: var(--track); stroke-width: 1; }
+.ez-g .a { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+.ez-g .l { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+/* Os 10 valores, cada um embaixo da faixa dele no desenho. */
+.ez-v { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); text-align: center; color: var(--mute); font-size: 13px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.ez-v b { display: block; color: var(--ink); font-size: 14px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.ez-w { display: grid; grid-template-columns: 4fr 3fr 3fr; text-align: center; color: var(--mute); font-size: 13px; }
+.ez-on { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.ez-onl { color: var(--mute); font-weight: 700; }
+.ez > .seg { width: max-content; max-width: 100%; }
+.ez-start { justify-content: center; }
+.sec-h.ez-h { gap: 10px; align-items: baseline; }
+.ez-h h2 { flex: none; }
+.ez-p section:empty { display: none; }
+.ez-p { container: ez / inline-size; }
+.ez-2 { display: grid; gap: 32px 40px; align-items: start; }
+@container ez (min-width: 860px) { .ez-2 { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+.ez-box { padding: 18px; border-radius: 14px; background: var(--panel); }
+.ez-idle { display: flex; align-items: center; gap: 14px; color: var(--mute); min-height: 72px; }
+.ez-idle .ic { flex: none; }
+.ez-who { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.ez-who .cover { width: 52px; height: 52px; flex: none; }
+.ez-who > div { display: flex; flex-direction: column; flex: 1; }
+.ez-who b { font-size: 17px; font-weight: 800; line-height: 1.3; }
+.ez-who span { color: var(--mute); font-size: 14.5px; }
+.ez-who b, .ez-who div > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ez-nm { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.ez-nm b { flex: 1; font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.ez-nm b.long { font-size: 18px; letter-spacing: -0.01em; }
+.ez-nm .ib { margin: -8px -10px -8px -4px; }
+.ez-cur .ez-from { margin-top: 2px; color: var(--mute); font-size: 14.5px; }
+.ez-off { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--mute); font-size: 14.5px; }
+.ez-off .ic { width: 18px; height: 18px; flex: none; }
+.ez-off .link { min-height: 44px; margin: -11px 0; padding: 0 4px; color: var(--ink); }
+.ez-cur .ez-g { height: 150px; margin: 14px 0 10px; }
+.ez-cur.flat .l { stroke: var(--mute); }
+/* As curvas para escolher. */
+.ez-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
+.ez-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-height: 90px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; text-align: left; transition: border-color .15s, background-color .15s; }
+@media (hover: hover) { .ez-tile:hover { border-color: var(--ink); } } /* no toque, o contorno ficaria preso no último tocado */
+.ez-tile span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.ez-tile:not([aria-pressed="true"]) .l { stroke: var(--mute); stroke-width: 2; }
+.ez-tile:not([aria-pressed="true"]) .a { fill: color-mix(in srgb, var(--mute) 14%, transparent); }
+.ez-tile[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ez-tile.more { align-items: center; justify-content: center; gap: 6px; border-style: dashed; color: var(--mute); }
+.ez-tile.more:hover { color: var(--ink); }
+.ez-tile.more .ic { width: 22px; height: 22px; }
+.ez-use { margin-top: 18px; }
+/* Com uma curva tocada e ainda não salva, os botões ficam sempre à vista, no pé da tela ou da janela. */
+.ez-use.on { position: sticky; bottom: 0; z-index: 3; margin: 14px calc(-1 * var(--ez-m, 0px)) 0; padding: 14px var(--ez-m, 0px); background: var(--ez-bg, var(--bg)); border-top: 1px solid var(--line); }
+.ez-use h3 { font-size: 16px; font-weight: 800; margin-bottom: 10px; overflow-wrap: anywhere; }
+.ez-use .row { gap: 10px; }
+.ez-use .btn { max-width: 100%; }
+.ez-use .btn[aria-pressed="true"] .ic { color: var(--accent); }
+.ez-tip { margin-top: 16px; color: var(--mute); font-size: 14.5px; }
+.ez-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; margin-top: 6px; }
+.ez-foot .link { min-height: 44px; color: var(--mute); font-size: 14.5px; text-align: left; overflow-wrap: anywhere; }
+.ez-foot .link:hover { color: var(--ink); }
+/* Um controle que pinta do zero até onde está (--a e --b vêm do código). */
+.ez-r { --a: 0%; --b: 0%; --fill: var(--accent); }
+.ez-r::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--track) var(--a), var(--fill) var(--a) var(--b), var(--track) var(--b)); }
+.ez-r::-webkit-slider-thumb { opacity: 1; width: 20px; height: 20px; margin-top: -8px; }
+.ez-r::-moz-range-track { background: linear-gradient(to right, var(--track) var(--a), var(--fill) var(--a) var(--b), var(--track) var(--b)); }
+.ez-r::-moz-range-progress { background: none; }
+.ez-r::-moz-range-thumb { opacity: 1; width: 20px; height: 20px; }
+.ez-pct { display: flex; align-items: center; gap: 6px; margin: 0 -10px 8px; max-width: 540px; }
+#ez-int output { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#ez-int .muted { font-size: 14.5px; }
+/* Linhas de músicas e de regras: a linha inteira é o botão. */
+.ez-rows { margin: 0 -8px; }
+.ez-rows h3 { margin: 22px 8px 6px; font-size: 15px; font-weight: 800; }
+.ez-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 6px 8px; border-radius: 8px; text-align: left; }
+.ez-row:hover { background: var(--hover); }
+.ez-row .cover { width: 44px; height: 44px; flex: none; border-radius: 4px; }
+.ez-row .cover.round { border-radius: 50%; }
+.ez-row .tx { flex: 1; display: flex; flex-direction: column; }
+.ez-row .tx b, .ez-row .tx span, .ez-row .cv { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ez-row .tx b { font-size: 15px; font-weight: 600; line-height: 1.35; }
+.ez-row .tx span { color: var(--mute); font-size: 13.5px; }
+.ez-row .cv { flex: 0 1 auto; max-width: 42%; font-size: 14px; font-weight: 700; color: var(--accent); }
+.ez-row .cv.none { color: var(--mute); font-weight: 500; }
+.ez-row.away .cover { opacity: .45; }
+.ez-row > .ic { flex: none; color: var(--mute); }
+.ez-note { margin-bottom: 6px; font-size: 14.5px; }
+.ez-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+.ez-q { display: flex; align-items: center; gap: 10px; height: 46px; max-width: 480px; margin: 18px 0 26px; padding: 0 16px; border-radius: 999px; background: var(--panel); border: 1px solid transparent; color: var(--mute); cursor: text; }
+.ez-q:focus-within { border-color: var(--ink); }
+.ez-q input { flex: 1; height: 100%; border: 0; background: none; outline: none; font-size: 16px; color: var(--ink); }
+.ez-q input::placeholder { color: var(--mute); }
+.ez-q input::-webkit-search-cancel-button { filter: grayscale(1); }
+.ez-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
+.ez-card { position: relative; border-radius: 12px; background: var(--panel); }
+.ez-card:hover { background: var(--press); }
+.ez-card.on { box-shadow: inset 0 0 0 1px var(--accent); }
+.ez-go { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 16px 14px 12px; text-align: left; border-radius: inherit; }
+.ez-go .ez-g { height: 56px; margin-bottom: 12px; }
+.ez-go b, .ez-go span { margin-right: 34px; overflow: hidden; }
+.ez-go b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.ez-go span { color: var(--mute); font-size: 13.5px; }
+.ez-card.on .ez-go span { color: var(--accent); font-weight: 600; }
+.ez-card > .ib { position: absolute; right: 2px; bottom: 9px; }
+#ez-rules { max-width: 860px; margin-top: 34px; }
+.ez-all { justify-content: center; margin-top: 16px; }
+.ez .set-row > .row { flex: 0 1 auto; }
+.ez .set section:first-of-type { padding-top: 0; }
+.ez-bad { margin-bottom: 6px; }
+.ez-how summary { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }
+.ez-how summary .ic { width: 18px; height: 18px; color: var(--mute); transition: transform .15s; }
+.ez-how[open] summary .ic { transform: rotate(90deg); }
+.ez-how pre { overflow-x: auto; margin: 6px 0 14px; padding: 14px 16px; border-radius: 12px; background: var(--panel); font: 13.5px/1.6 ui-monospace, "Cascadia Mono", Menlo, "Roboto Mono", monospace; }
+.ez-how ul { margin: 0; padding-left: 20px; color: var(--mute); }
+.ez-how li + li { margin-top: 8px; }
+.ez-how b { color: var(--ink); }
+.ez-link { display: none; }
+/* A janela de uma música. */
+.dlg.ez-win { --ez-m: 24px; --ez-bg: var(--raise); --ez-pb: 12px; width: min(100%, 580px); padding-bottom: var(--ez-pb); }
+.ez-win .ez-use.on { bottom: calc(-1 * var(--ez-pb)); } /* o "preso no pé" desconta o preenchimento da janela */
+.ez-win > h2, .ez-ed > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.dlg.ez-win > .acts, .dlg.ez-ed > .acts { display: none; }
+.ez-wh { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 16px; }
+.ez-wh > div { flex: 1; }
+.ez-wh .ez-who { margin: 0; }
+.ez-wh .ib { margin: -6px -10px 0 0; }
+.ez-win > [data-p="use"] { display: contents; } /* o "preso no pé" vale dentro da janela, não deste pedaço */
+.ez-win .ez-box { padding: 14px 16px; margin-bottom: 14px; }
+.ez-win .ez-cur .ez-g { height: 84px; margin: 8px 0; }
+.ez-win .ez-tile { min-height: 80px; padding: 10px; }
+.ez-hint { min-height: 21px; margin-top: 6px; font-size: 14px; }
+.ez-ask h3 { margin: 12px 0 0; font-size: 15px; font-weight: 800; }
+.ez-places .choice { padding: 11px 14px; margin-top: 8px; }
+.ez-places .choice span { color: var(--ink); font-size: 15px; overflow-wrap: anywhere; }
+.ez-places .choice[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ez-uses { margin: 12px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+/* Textos: colar, editar o arquivo inteiro, ver uma cópia. */
+.field.ez-t { height: min(38vh, 300px); padding: 12px 14px; font: 14px/1.6 ui-monospace, "Cascadia Mono", Menlo, "Roboto Mono", monospace; resize: vertical; }
+.ez-paste .row { margin-top: 14px; }
+.dlg.ez-paste > .acts, .dlg.ez-text > .acts:empty { display: none; }
+.dlg .ez-err { margin: 10px 0 0; color: var(--coral); font-weight: 600; overflow-wrap: anywhere; }
+.dlg .ez-sum { color: var(--ink); font-weight: 700; outline: none; }
+.ez-diff { list-style: none; margin: 14px 0 0; padding: 4px 0; max-height: min(44vh, 380px); overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; }
+.ez-diff li { display: flex; gap: 10px; padding: 7px 14px; font-size: 14.5px; }
+.ez-diff li span { overflow-wrap: anywhere; }
+.ez-diff .ic { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--accent); }
+.ez-diff .sai .ic { color: var(--coral); }
+.ez-diff .nada, .ez-diff .nada .ic { color: var(--mute); }
+.dlg.ez-text { display: flex; flex-direction: column; width: min(100%, 900px); height: min(100%, 760px); max-height: none; }
+.ez-text .field.ez-t { flex: 1; min-height: 120px; margin-top: 6px; resize: none; }
+.ez-errs { max-height: 30%; overflow-y: auto; }
+.ez-errs:not(:empty) { margin-top: 12px; }
+.ez-errs .link { display: block; padding: 5px 0; color: var(--coral); font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+/* O editor: no celular, a tela toda, com uma linha por faixa; no computador, os controles em pé, cada um
+   embaixo da faixa dele no desenho. */
+.dlg.ez-ed { display: flex; flex-direction: column; width: min(100%, 860px); max-height: 100%; padding: 0; overflow: hidden; }
+.ez-eh { display: flex; align-items: center; gap: 8px; padding: 14px 20px 14px 10px; border-bottom: 1px solid var(--line); flex: none; }
+.ez-et { flex: 1; display: flex; flex-direction: column; }
+.ez-et b { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; }
+.ez-et span { color: var(--mute); font-size: 14px; }
+.ez-et b, .ez-et span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ez-eb { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 20px 20px; }
+.ez-hear { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.ez-hear > p { flex: 1; font-size: 14.5px; }
+.ez-hear .tx { flex: 1; display: flex; flex-direction: column; line-height: 1.35; }
+.ez-hear .tx b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ez-hear .tx span { color: var(--mute); font-size: 13.5px; }
+.ez-hear .ib { background: var(--hover); }
+.ez-view { position: sticky; top: -14px; z-index: 2; padding: 10px 0 6px; background: var(--raise); }
+.ez-eg .ez-g { height: 120px; }
+.ez-view .ez-w { margin-top: 4px; }
+.ez-bands { padding-top: 8px; }
+.ez-b { display: grid; grid-template-columns: 56px 44px minmax(0, 1fr) 44px 46px; align-items: center; min-height: 48px; }
+.ez-b .hz { color: var(--mute); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.ez-b output { text-align: right; font-size: 15px; font-weight: 700; color: var(--mute); font-variant-numeric: tabular-nums; }
+.ez-b.set output { color: var(--ink); }
+.ez-b .ib { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.ez-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+@media (min-width: 760px) {
+  .ez-eg .ez-g { height: 140px; }
+  .ez-bands { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); padding-top: 6px; }
+  .ez-b { display: flex; flex-direction: column-reverse; gap: 0; }
+  .ez-b .hz { font-size: 13px; margin-top: 2px; }
+  .ez-b output { height: 24px; text-align: center; }
+  .ez-b .ez-r { writing-mode: vertical-lr; direction: rtl; width: 44px; height: clamp(110px, 100vh - 560px, 190px); margin: 0; }
+  .ez-b .ez-r::-webkit-slider-runnable-track { width: 4px; height: 100%; background: linear-gradient(to top, var(--track) var(--a), var(--fill) var(--a) var(--b), var(--track) var(--b)); }
+  .ez-b .ez-r::-webkit-slider-thumb { margin: 0 0 0 -8px; }
+  .ez-b .ez-r::-moz-range-track { width: 4px; height: 100%; background: linear-gradient(to top, var(--track) var(--a), var(--fill) var(--a) var(--b), var(--track) var(--b)); }
+}
+/* No player: a etiqueta ao lado da qualidade, em "Tocando agora", e a do Fluxo. */
+.np-tags { display: flex; justify-content: center; gap: 6px; min-width: 0; margin: 0 8px; }
+.np-tags .badge { overflow: hidden; text-overflow: ellipsis; }
+.np-times .t { flex: none; }
+#np-eq { flex: 0 1 auto; max-width: 60%; position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; }
+#np-eq::after { content: ""; position: absolute; inset: -5px -4px -16px; }
+#np-eq:hover { color: var(--ink); border-color: var(--mute); }
+#np-eq .ic, #fx-eq .ic { width: 15px; height: 15px; flex: none; }
+#np-eq span, #fx-eq span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#np-eq.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+#fx-eq { max-width: 200px; }
+#fx-eq.on .ic { color: var(--accent); }
+@media (max-width: 999px) { .bar-side .x-eq { display: none; } }
+@media (max-width: 759px) {
+  .ez > .seg { width: 100%; }
+  .ez > .seg button { flex: 1; padding: 0 8px; }
+  .ez-in { display: none; }
+  .ez-link { display: flex; margin: 0 -8px; }
+  .ez-link > div { flex: 1; }
+  .ez-link > .ic { color: var(--mute); }
+  .ez-box { padding: 16px 14px; }
+  .ez .page-h { flex-wrap: nowrap; align-items: center; }
+  .ez-onl { display: none; }
+  .ez-bar { gap: 8px; }
+  .ez-bar .btn { flex: 1 1 auto; padding: 0 8px; }
+  .ez-cards { grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 10px; }
+  .ez-v b { font-size: 13px; }
+  .field.ez-t { font-size: 16px; }
+  .ez-use .btn { flex: 1 1 auto; padding: 0 12px; }
+  .ez-cur .ez-g { height: 128px; }
+  /* A janela da música sobe de baixo, com a largura toda: os 10 valores cabem sem se encostar. */
+  .scrim:has(.ez-win) { padding: 0; place-items: end stretch; }
+  .dlg.ez-win { --ez-m: 16px; --ez-pb: calc(8px + env(safe-area-inset-bottom, 0px)); width: 100%; max-height: calc(100% - 36px - env(safe-area-inset-top, 0px)); padding: 18px 16px var(--ez-pb); border-width: 1px 0 0; border-radius: 18px 18px 0 0; animation-name: np-in; }
+  .ez-win .ez-box { padding: 12px 10px; }
+  /* Dar o nome: no alto, para o teclado não cobrir os botões. */
+  .scrim:has(.ez-ask) { place-items: start center; }
+  .scrim:has(.ez-ed), .scrim:has(.ez-text) { padding: 0; place-items: start stretch; background: var(--raise); }
+  .dlg.ez-ed, .dlg.ez-text { width: 100%; height: var(--vh, 100%); border: 0; border-radius: 0; animation-name: np-in; }
+  .dlg.ez-ed { padding-top: env(safe-area-inset-top, 0px); }
+  .dlg.ez-text { padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .ez-eh { padding: 8px 16px 8px 4px; }
+  .ez-eb { padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .ez-view { top: -10px; }
+}
+@media (max-width: 759px) and (max-height: 700px) { .ez-eg .ez-g { height: 92px; } }
+@media (max-width: 340px) { .ez-box, .ez-win .ez-box { padding-inline: 6px; } .ez-v b { letter-spacing: -0.06em; } }
+/* Celular deitado: o desenho não fica preso no alto, senão sobraria só uma faixa à vista. */
+@media (max-height: 480px) {
+  .ez-view { position: static; }
+  .ez-eg .ez-g { height: 72px; }
+}
+
 /* ---------- Fluxo (fluxo.js e rio.js): a interface alternativa, em tela cheia por cima da Clássica ----------
    Fundo: três manchas de cor tiradas da capa (--c1..3, que mudam devagar de uma música para outra)
    e "respiram" com o volume do trecho que toca (--amp). Textos em tinta com transparência, e não em
@@ -1105,7 +1347,7 @@ button.r-ar:hover { background: var(--hover); }
 }
 
 /* ---------- camadas: menus, diálogos, avisos ---------- */
-.menu { position: fixed; z-index: 60; min-width: 220px; max-width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 520px); overflow-y: auto; padding: 6px; border-radius: 10px; background: var(--raise); border: 1px solid var(--line); box-shadow: var(--shadow); animation: pop .12s ease-out; }
+.menu { position: fixed; z-index: 75; /* também por cima de um diálogo: abrir um diálogo fecha o menu que houver */ min-width: 220px; max-width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 520px); overflow-y: auto; padding: 6px; border-radius: 10px; background: var(--raise); border: 1px solid var(--line); box-shadow: var(--shadow); animation: pop .12s ease-out; }
 @keyframes pop { from { opacity: 0; transform: scale(.97); } }
 .menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 6px; text-align: left; font-size: 15px; font-weight: 500; }
 .menu button:hover, .menu button:focus { background: var(--hover); outline: none; }
@@ -1117,7 +1359,7 @@ button.r-ar:hover { background: var(--hover); }
 .menu button.danger { color: var(--coral); }
 .menu button.danger .ic { color: var(--coral); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
-.menu .mh { padding: 8px 12px 4px; color: var(--mute); font-size: 13px; font-weight: 600; }
+.menu .mh { padding: 0 12px; margin: 8px 0 4px; color: var(--mute); font-size: 13px; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .scrim { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / 45%); display: grid; place-items: center; padding: 16px; animation: fade .15s; }
 @keyframes fade { from { opacity: 0; } }
 .dlg { width: min(100%, 460px); max-height: calc(100% - 32px); overflow-y: auto; padding: 24px; border-radius: 14px; background: var(--raise); border: 1px solid var(--line); box-shadow: var(--shadow); animation: pop .15s ease-out; }

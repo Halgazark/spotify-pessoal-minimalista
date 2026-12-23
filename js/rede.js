@@ -176,7 +176,9 @@
   // Voltou das configurações do celular ou o service worker novo assumiu: confere de novo.
   const again = () => wanted && !proven && N.state !== 'ok' && N.check();
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && again());
-  if (nav.serviceWorker && nav.serviceWorker.addEventListener) nav.serviceWorker.addEventListener('controllerchange', () => (resend ? resend() : again()));
+  try {
+    if (nav.serviceWorker && nav.serviceWorker.addEventListener) nav.serviceWorker.addEventListener('controllerchange', () => (resend ? resend() : again()));
+  } catch {} // numa moldura isolada, até perguntar pelo service worker é um erro
   // Trocou de rede (4G para Wi-Fi, por exemplo): o que se sabia era da outra. O evento também vem quando
   // só a velocidade muda.
   let type = netType();

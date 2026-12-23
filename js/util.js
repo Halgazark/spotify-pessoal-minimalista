@@ -234,8 +234,11 @@
     left: '<path d="m15 5-7 7 7 7"/>',
     right: '<path d="m9 5 7 7-7 7"/>',
     more: `<circle ${F} cx="5" cy="12" r="1.7"/><circle ${F} cx="12" cy="12" r="1.7"/><circle ${F} cx="19" cy="12" r="1.7"/>`,
+    minus: '<path d="M5 12h14"/>',
+    undo: '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    eq: '<path d="M6 4v9M6 17.5V20M12 4v2.5M12 11v9M18 4v6.5M18 15v5"/><circle cx="6" cy="15.2" r="2.2"/><circle cx="12" cy="8.8" r="2.2"/><circle cx="18" cy="12.8" r="2.2"/>', // equalizador: três controles em pé
     folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
     file: '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10z"/><path d="M14 3.5v5h5"/>',
     trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
@@ -278,7 +281,7 @@
   // completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.7.2';
+  V.versao = '1.8';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

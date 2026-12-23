@@ -707,10 +707,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
 
   /* ---------- navegação ---------- */
-  const TOP = ['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'ajustes'];
+  const TOP = ['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'equalizador', 'ajustes'];
   const SECTION = { album: 'albuns', artista: 'artistas', playlist: 'playlists', genero: 'busca', decada: 'busca', mix: 'inicio' };
   // No celular só há 4 abas: o que mora na Biblioteca acende a aba Biblioteca.
-  const TAB = { albuns: 'biblioteca', artistas: 'biblioteca', musicas: 'biblioteca', curtidas: 'biblioteca', playlists: 'biblioteca', retrospectiva: 'biblioteca', album: 'biblioteca', artista: 'biblioteca', playlist: 'biblioteca', genero: 'busca', decada: 'busca', mix: 'inicio' };
+  const TAB = { albuns: 'biblioteca', artistas: 'biblioteca', musicas: 'biblioteca', curtidas: 'biblioteca', playlists: 'biblioteca', retrospectiva: 'biblioteca', album: 'biblioteca', artista: 'biblioteca', playlist: 'biblioteca', genero: 'busca', decada: 'busca', mix: 'inicio', equalizador: 'ajustes' };
   const sameRoute = (a, b) => a && b && a.v === b.v && String(a.id ?? '') === String(b.id ?? '');
 
   const keepPlace = () => UI.route && Object.assign(UI.route, { scroll: main.scrollTop, shelves: shelfPos(), focus: focusMark(document.activeElement) });
@@ -829,11 +829,15 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     el.focus({ preventScroll: true });
   }
   // Guarda quem tem o foco e devolve a função que o entrega de volta. Se a tela foi refeita nesse meio-tempo
-  // (renomear uma playlist, por exemplo), ele vai para o elemento que ficou no lugar.
+  // (renomear uma playlist, por exemplo), ele vai para o elemento que ficou no lugar. O mesmo vale para uma janela
+  // que estava por baixo de outra: a do equalizador se redesenha a cada mudança feita no editor.
   function holdFocus(el) {
     const mark = focusMark(el);
+    const box = el && el.closest('.dlg');
+    const key = box && focusKey(el);
     return () => {
-      if (el && el !== document.body && el.isConnected) el.focus({ preventScroll: true });
+      const to = el && el !== document.body && el.isConnected ? el : key && box.querySelector(key);
+      if (to) to.focus({ preventScroll: true });
       else if (mark) focusAgain(mark);
     };
   }
@@ -888,8 +892,19 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     document.removeEventListener('pointerdown', outside, true);
     if (restore) menuRefocus();
   }
+  // Com o mouse, o clique que fecha o menu também vale para o que foi clicado. Com o dedo, ele só fecha: o menu
+  // cobre quase toda a tela do celular, e quem toca fora quer sair dele, não tocar a música que está ali.
   function outside(e) {
-    if (menuEl && !menuEl.contains(e.target)) closeMenu();
+    if (!menuEl || menuEl.contains(e.target)) return;
+    closeMenu();
+    if (e.pointerType !== 'touch') return;
+    const eat = (c) => {
+      removeEventListener('click', eat, true);
+      removeEventListener('pointerdown', eat, true); // o toque virou rolagem: o próximo já não é dele
+      if (c.type === 'click' && c.pointerId === e.pointerId) (c.preventDefault(), c.stopPropagation());
+    };
+    addEventListener('click', eat, true);
+    addEventListener('pointerdown', eat, true);
   }
   // items: [{ label, icon, run, danger, key, on, sub: () => items }, '-', { head: 'texto' }]
   // on (true ou false): item que liga e desliga, com um ✓ quando ligado.
@@ -930,7 +945,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       const h = el.offsetHeight;
       const x = Math.min(anchor instanceof Element ? r.right - w : r.left, innerWidth - w - 8);
       let y = r.bottom + 6;
-      if (y + h > innerHeight - 8) y = r.top - h - 6 >= 8 ? r.top - h - 6 : innerHeight - h - 8;
+      // Com o foco num botão, dá para rolar até ele sair da vista e apertar Enter: o menu abre na borda, à vista.
+      if (y + h > innerHeight - 8) y = r.top - h - 6 >= 8 ? Math.min(r.top, innerHeight) - h - 6 : innerHeight - h - 8;
       el.style.left = Math.max(8, x) + 'px';
       el.style.top = Math.max(8, y) + 'px';
     };
@@ -1089,6 +1105,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         ...(albumId && t.album ? [{ label: 'Ir para o álbum', icon: 'album', run: () => go({ v: 'album', id: albumId }) }] : []),
         ...artistItems(L.artistsOf(t)),
         ...(pl ? [{ label: 'Remover desta playlist', icon: 'x', run: () => removeFromPlaylist(pl, list.items[k]) }] : []),
+        { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('t:' + id) },
         { label: 'Detalhes do arquivo', icon: 'info', run: () => void details(t) },
         '-',
         { label: 'Remover da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk([id]) },
@@ -1121,7 +1138,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       if (to.length) items.push('-', ...to);
       items.push('-', { label: 'Remover álbum da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk(r.ids, a && a.title) });
     }
-    if (type === 'artist') items.push('-', { label: 'Trocar foto…', icon: 'image', run: () => void V.art.pick('r', id) });
+    if (type === 'artist') items.push('-', { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('a:' + r.src.name) }, { label: 'Trocar foto…', icon: 'image', run: () => void V.art.pick('r', id) });
     if (type === 'playlist') {
       const some = r.ids.length > 1;
       items.push(
@@ -1172,8 +1189,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   // A caixa tem tabindex -1: um clique no texto dela mantém o foco dentro da janela.
   // cls: classe da caixa, para um diálogo com desenho próprio (montar.js). focus: quem recebe o foco ao
   // abrir (sem ele, o primeiro campo ou o botão principal). onEsc: devolve true quando o Esc (ou o Voltar do
-  // Android) já fez alguma coisa ali dentro e o diálogo deve continuar aberto.
-  function dialog({ title, body = '', actions = [], wide = false, cls = '', focus = '', onOpen, onEsc }) {
+  // Android) já fez alguma coisa ali dentro e o diálogo deve continuar aberto. hold: chamado quando a pessoa vai
+  // sair por Esc, Voltar ou clique fora; se devolver uma função, o diálogo continua aberto e ela é chamada (para
+  // perguntar o que fazer com o que não foi salvo, por exemplo).
+  function dialog({ title, body = '', actions = [], wide = false, cls = '', focus = '', onOpen, onEsc, hold }) {
     return new Promise((resolve) => {
       // Aberto por um item de menu, o foco volta para quem abriu o menu: o item some com ele.
       const refocus = menuEl && menuEl.contains(document.activeElement) ? menuRefocus : holdFocus(document.activeElement);
@@ -1191,27 +1210,44 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         scrim.remove();
         document.removeEventListener('keydown', key, true);
         refocus();
+        // Aberto por cima de outra janela, o foco nunca passa dela para a página que está por baixo das duas.
+        const under = $$('#layer .dlg').pop();
+        if (under && !under.contains(document.activeElement)) under.focus({ preventScroll: true });
         resolve(v);
       };
-      const esc1 = () => (onEsc && onEsc() ? (back = onBack(esc1)) : done(null));
+      const held = () => {
+        const ask = hold && hold();
+        if (ask) queueMicrotask(ask); // depois de este voltar para a pilha do Voltar: a pergunta fica por cima
+        return !!ask;
+      };
+      const stay = () => !!(onEsc && onEsc()) || held();
+      const esc1 = () => (stay() ? (back = onBack(esc1)) : done(null));
       let back = onBack(esc1);
       const key = (e) => {
         if (menuEl) return; // um menu aberto por cima do diálogo cuida das próprias teclas
+        if ([...openDialogs].pop() !== done) return; // e um diálogo aberto por cima deste também
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
-          if (!(onEsc && onEsc())) done(null);
+          if (!stay()) done(null);
         }
         if (e.key === 'Tab') {
           const f = [...box.querySelectorAll('button, input, select, textarea, [tabindex="0"]')].filter((x) => !x.disabled && x.tabIndex >= 0 && x.offsetParent);
           if (!f.length) return;
-          if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === box)) (e.preventDefault(), f[f.length - 1].focus());
-          else if (!e.shiftKey && document.activeElement === f[f.length - 1]) (e.preventDefault(), f[0].focus());
+          const at = document.activeElement;
+          const out = !box.contains(at); // fora da janela, o Tab passearia pela página que está por baixo
+          if (e.shiftKey && (out || at === f[0] || at === box)) (e.preventDefault(), f[f.length - 1].focus());
+          else if (!e.shiftKey && (out || at === f[f.length - 1])) (e.preventDefault(), f[0].focus());
         }
       };
       openDialogs.add(done);
       document.addEventListener('keydown', key, true);
-      scrim.addEventListener('pointerdown', (e) => e.target === scrim && done(null));
+      // Fora da caixa, vale o clique inteiro, e não o começo dele: se a janela sumisse já no toque, o clique cairia
+      // no que está por trás. Ele tem de começar ali (selecionar um texto e soltar fora não fecha), e não mexe no foco.
+      let press = false;
+      scrim.addEventListener('pointerdown', (e) => (press = e.target === scrim));
+      scrim.addEventListener('mousedown', (e) => e.target === scrim && e.preventDefault());
+      scrim.addEventListener('click', (e) => press && e.target === scrim && !held() && done(null));
       box.addEventListener('click', (e) => {
         const b = e.target.closest('[data-i]');
         if (b) {
@@ -1255,6 +1291,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       ['Formato', L.quality(t) || t.codec || '—'],
       ['Canais', t.channels ? (t.channels === 1 ? 'mono' : t.channels === 2 ? 'estéreo' : t.channels) : '—'],
       ['ReplayGain', Number.isFinite(t.rgTrack) ? `${t.rgTrack} dB` : '—'],
+      ['Equalização', V.eqTela.sayOf(t)],
       ['Arquivo', t.path],
       ['Tamanho', t.size ? u.fmtBytes(t.size) : '—'],
       ['Guardado', where],
@@ -1287,6 +1324,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     box.append(el);
     setTimeout(() => el.remove(), o.ms || (o.action ? 6000 : 3200));
   }
+  // Um clique num aviso não tira o foco de onde ele estava (de uma janela aberta, por exemplo).
+  $('#toasts').addEventListener('mousedown', (e) => e.preventDefault());
 
   /* ---------- cor de destaque ---------- */
   function applyAccent(t) {
@@ -1539,6 +1578,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       ['Ano', t.year || '—'],
       ['Gênero', t.genre || '—'],
       ['Formato', L.quality(t) || '—'],
+      ['Equalização', V.eqTela.sayOf(t)],
       ['Tocada', u.plural(t.plays || 0, 'vez', 'vezes')],
       ['Arquivo', t.path],
     ];

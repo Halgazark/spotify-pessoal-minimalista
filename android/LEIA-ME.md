@@ -4,7 +4,7 @@ São dois apps, e os dois abrem o mesmo site
 ([halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/)) em
 tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam junto. A diferença é quem toca a música.
 
-| | Trilha 1.0.1 (pasta `app/`) | Trilha 2.0 (pasta `player/`) |
+| | Trilha 1.0.1 (pasta `app/`) | Trilha 2.1 (pasta `player/`) |
 | --- | --- | --- |
 | Quem abre o site e toca | O Chrome, num *Trusted Web Activity* (TWA) | O próprio app, num WebView |
 | Símbolo na barra de cima e na notificação | O do Chrome | **O da Trilha** |
@@ -13,7 +13,7 @@ tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam jun
 | Ícone | Onda branca no coral | Onda coral no escuro |
 | Android | 7 ou mais novo, com o Chrome | 8 ou mais novo, com o Android System WebView em dia |
 
-Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.0 conecta
+Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.1 conecta
 o app novo ao computador e recebe as músicas de novo.
 
 Como instalar, e como mandar para outra pessoa: README, seção "App para Android (APK)". A chave de assinatura é a
@@ -51,7 +51,8 @@ tocando (não tem `navigator.mediaSession`). Quem conta é a página, por uma po
 
 O que mais o app faz pela página: a cor das barras do Android, o Voltar (`V.ui.goBack`: fecha o que está por cima, volta
 uma tela e só então sai, sem parar a música), escolher arquivos e pastas, guardar o backup (`ACTION_CREATE_DOCUMENT`),
-a tela cheia e a permissão da câmera, pedida só na hora de ler o código.
+a tela cheia, a permissão da câmera, pedida só na hora de ler o código, e, desde a 2.1, mandar um texto para outro app
+(`compartilhar`, em `TelaActivity`: as curvas do equalizador).
 
 **Cuidados para quem mexer:**
 
@@ -68,6 +69,8 @@ a tela cheia e a permissão da câmera, pedida só na hora de ler o código.
   (Trilha 1.7.1). Com um site mais antigo, a música tocaria sem notificação e pararia fora da tela.
 - **A janela não é recriada** ao girar a tela, trocar o tema ou o tamanho da letra (`configChanges`): recriar pararia
   a música.
+- **A página sabe com qual versão está falando** pelo nome do navegador (`TrilhaAndroid/2.1`). Uma mensagem nova só pode
+  sair quando o app a entende: o celular pode ficar anos com o app antigo e o site novo (`js/nativo.js`).
 - **Nada de guardar o endereço do site no código.** Ele vem de `BuildConfig.ENDERECO` (`player/build.gradle.kts`).
 - **O registro do WebView só com o WebView fechado.** O `Cofre` mexe nele antes de criar o primeiro, e nunca depois. Se
   o arquivo não for o esperado, ele não toca em nada: um registro estragado faria o WebView apagar **todos** os dados do
@@ -77,12 +80,12 @@ a tela cheia e a permissão da câmera, pedida só na hora de ler o código.
 
 ### Testar
 
-Os 18 testes (`player/src/test/`) rodam num Android simulado ([Robolectric](https://robolectric.org)), nas APIs 26, 29,
-34 e 36 (72 ao todo), com uma página de mentira (`PaginaFalsa.java`) que manda as mesmas mensagens de `js/nativo.js`: a notificação é a
-da Trilha, com o símbolo dela; os botões chegam à página; tirado dos recentes, tudo para; um botão que sobrou de um app
-encerrado não mostra uma notificação vazia; links de fora não entram; a página fica entre as barras do Android e acima
-do teclado; o código QR é lido com chuvisco de câmera; e a biblioteca ganha a marca do `Cofre` na primeira
-abertura e nas outras, sem que um registro estranho seja tocado.
+Os 19 testes (`player/src/test/`) rodam num Android simulado ([Robolectric](https://robolectric.org)), nas APIs 26, 29,
+34 e 36 (76 ao todo), com uma página de mentira (`PaginaFalsa.java`) que manda as mesmas mensagens de `js/nativo.js`: a
+notificação é a da Trilha, com o símbolo dela; os botões chegam à página; tirado dos recentes, tudo para; um botão que
+sobrou de um app encerrado não mostra uma notificação vazia; links de fora não entram; a página fica entre as barras do
+Android e acima do teclado; o código QR é lido com chuvisco de câmera; Compartilhar abre a lista de apps com o texto; e
+a biblioteca ganha a marca do `Cofre` na primeira abertura e nas outras, sem que um registro estranho seja tocado.
 
 ```bash
 cd android
@@ -106,8 +109,14 @@ Uma máquina sem virtualização também roda o emulador, bem devagar: `ANDROID_
 -accel off -gpu swiftshader_indirect -no-window`. As imagens `aosp_atd` são as mais leves, mas não têm a barra de cima
 nem a tela inicial, e vêm com o desenho da tela desligado. Para ligar: `adb root`, `adb shell setprop
 debug.hwui.drawing_enabled 1` e `adb shell "stop; start"`. Se o Android reiniciar sozinho no meio do uso (ele acha que
-travou), `adb shell setprop ro.hw_timeout_multiplier 20`, também antes do `stop; start`. O que o app manda para a barra e para a notificação aparece
-em `adb shell dumpsys notification --noredact` e `adb shell dumpsys media_session`.
+travou), `adb shell setprop ro.hw_timeout_multiplier 20`, também antes do `stop; start`. O que o app manda para a barra
+e para a notificação aparece em `adb shell dumpsys notification --noredact` e `adb shell dumpsys media_session`. Um
+`adb shell input tap` que demore a ser entregue vira toque longo, que não clica: repita.
+
+O WebView 145 de uma dessas imagens (x86_64) fecha a página logo ao abrir (`Renderer process crash detected (code 5)`
+no `logcat`): sem aceleração, o processador imitado erra a soma que o V8 confere ao ligar. É do emulador, e não da
+página. A saída usada aqui foi uma cópia do `webview.apk` sem essa conferência, montada por cima da original com
+`mount --bind`, só no emulador, e outro `stop; start`.
 
 Num emulador assim, o `Preparo` leva bem mais que os 12 s que o app espera por ele. Compile com `-Pespera=240000` (em
 milissegundos) para ver a primeira abertura como ela é num celular. A marca aparece no registro (com `adb root`):
@@ -124,6 +133,9 @@ adb shell "sqlite3 /data/local/tmp/q 'SELECT storage_key, name, persistent FROM 
   e o cartão da tela bloqueada. A imagem do emulador não tem a barra: o que foi conferido é o registro da notificação.
 - A música segue com o app fora da tela e com a tela apagada, e passa para a próxima sozinha.
 - Tocar, pausar, próxima e anterior pelos botões de mídia, com a tela apagada.
+- O equalizador, com um medidor na saída do som: a curva certa em cada música, também com a tela apagada; copiar, colar
+  e Compartilhar, que abre a lista de apps do Android.
+- O 2.1 assinado, instalado por cima do 2.0: as curvas continuaram lá.
 - A sincronização com um Chromium de computador: as 21 músicas de teste chegaram, iguais byte por byte.
 - O leitor de QR, com o código torto e com pouco contraste.
 - O Voltar, os atalhos do ícone e o link do código com o app já aberto, sem parar a música.
@@ -278,6 +290,7 @@ menor.
 | `app/` | 1.0 (`versionCode` 1) | A primeira. Fechava ao abrir: faltava a `ManageDataLauncherActivity` no manifesto |
 | `app/` | 1.0.1 (`versionCode` 2) | Declara a `ManageDataLauncherActivity`. Mesma chave: instala por cima do 1.0 |
 | `player/` | 2.0 (`versionCode` 1) | O app que toca a música ele mesmo. Outro pacote: instala ao lado, não por cima |
+| `player/` | 2.1 (`versionCode` 2) | "Compartilhar", na aba Arquivo do equalizador (Trilha 1.8). Mesma chave: instala por cima do 2.0, sem perder nada |
 
 ## Testar a abertura
 

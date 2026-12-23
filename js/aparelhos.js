@@ -283,7 +283,7 @@
     const phone = coarse.matches;
     let h = '';
     if (!list.length) {
-      h += `<p class="muted sync-intro">${phone ? 'Tenha neste celular as mesmas músicas do seu computador' : 'Tenha no celular as mesmas músicas daqui'}, com as mesmas curtidas, playlists, contagens de plays e Retrospectiva.</p>`;
+      h += `<p class="muted sync-intro">${phone ? 'Tenha neste celular as mesmas músicas do seu computador' : 'Tenha no celular as mesmas músicas daqui'}, com as mesmas curtidas, playlists, curvas do equalizador, contagens de plays e Retrospectiva.</p>`;
       h += phone
         ? `<div class="note">${icon('computer')}<p><strong>Comece pelo computador</strong>Abra a Trilha nele pelo site, vá em Ajustes → Seus aparelhos e toque em “Conectar um celular”. Depois, toque em “Ler código” aqui e aponte para o código.</p></div><div class="row sync-more"><button class="btn primary" data-act="sync-scan">${icon('scan')}Ler código</button><button class="btn" data-act="sync-invite">${icon('phone')}Mostrar código daqui</button></div>`
         : `<div class="row"><button class="btn primary" data-act="sync-invite">${icon('phone')}Conectar um celular</button></div>`;
@@ -292,7 +292,7 @@
     }
     const ex = S.ready ? S.excluded() : 0;
     if (ex) h += `<div class="set-row"><div><b>${u.plural(ex, 'música apagada aqui', 'músicas apagadas aqui')}</b><p class="d">Vieram de outro aparelho e você apagou daqui, então não voltam sozinhas.</p></div><button class="btn" data-act="sync-forget">Receber de novo</button></div>`;
-    h += `<p class="muted sync-how">As músicas vão direto de um aparelho para o outro, com os dois abertos, de preferência no mesmo Wi-Fi. Curtidas, playlists e escutas passam cifradas por servidores públicos da rede Nostr, que não conseguem ler nada: assim chegam mesmo que o outro aparelho esteja desligado.</p>`;
+    h += `<p class="muted sync-how">As músicas vão direto de um aparelho para o outro, com os dois abertos, de preferência no mesmo Wi-Fi. Curtidas, playlists, curvas do equalizador e escutas passam cifradas por servidores públicos da rede Nostr, que não conseguem ler nada: assim chegam mesmo que o outro aparelho esteja desligado.</p>`;
     return h;
   }
   // O que muda a estrutura da seção (o resto se atualiza no lugar, sem tirar o foco de ninguém).
@@ -425,7 +425,7 @@
       body: `<p>O ${esc(from)} tem ${songs(all.n)} que não ${all.n === 1 ? 'está' : 'estão'} aqui.${free != null ? ` Este aparelho tem cerca de ${u.fmtBytes(free)} livres para a Trilha.` : ''}</p>
         ${opt('tudo', 'download', 'Todas as músicas', all.n, all.bytes)}
         ${favs.n && favs.n < all.n ? opt('curtidas', 'heart', 'Só as curtidas e as das playlists', favs.n, favs.bytes) : ''}
-        <p class="pair-note">${cell ? 'O celular está no 4G ou 5G agora: as músicas começam a vir quando ele estiver num Wi-Fi. ' : ''}Curtidas, playlists e estatísticas ficam iguais nos dois de qualquer jeito. Dá para mudar depois em Ajustes → Seus aparelhos.</p>`,
+        <p class="pair-note">${cell ? 'O celular está no 4G ou 5G agora: as músicas começam a vir quando ele estiver num Wi-Fi. ' : ''}Curtidas, playlists, curvas do equalizador e estatísticas ficam iguais nos dois de qualquer jeito. Dá para mudar depois em Ajustes → Seus aparelhos.</p>`,
       actions: [{ label: 'Agora não', value: 'nada' }],
     });
     const rule = v === 'tudo' || v === 'curtidas' ? v : 'nada';
@@ -761,7 +761,7 @@
     try {
       const go = direct || await UI.dialog({
         title: 'Conectar aparelhos?',
-        body: '<p>Este link conecta este aparelho ao que mostrou o código, como o seu computador. Conectados, os dois passam a ter as mesmas curtidas, playlists e estatísticas, e você escolhe quais músicas trazer de lá.</p>',
+        body: '<p>Este link conecta este aparelho ao que mostrou o código, como o seu computador. Conectados, os dois passam a ter as mesmas curtidas, playlists, curvas do equalizador e estatísticas, e você escolhe quais músicas trazer de lá.</p>',
         actions: [
           { label: 'Cancelar', value: false },
           { label: 'Conectar', primary: true, value: true },
@@ -825,7 +825,7 @@
     const p = S.pairs.find((x) => x.id === id);
     if (!p) return;
     const name = p.peer.name;
-    if (!(await UI.confirmDlg(`Desconectar o ${name}?`, 'Os dois param de acertar curtidas, playlists e escutas entre si. As músicas que já passaram continuam nos dois aparelhos.', 'Desconectar', true))) return;
+    if (!(await UI.confirmDlg(`Desconectar o ${name}?`, 'Os dois param de acertar curtidas, playlists, curvas do equalizador e escutas entre si. As músicas que já passaram continuam nos dois aparelhos.', 'Desconectar', true))) return;
     await S.unpair(id);
     UI.toast(`${name} desconectado`);
   }

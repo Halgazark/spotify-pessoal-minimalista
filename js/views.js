@@ -800,6 +800,7 @@
     ['L', 'Curtir a música que está tocando'],
     ['A', 'Pôr a música que está tocando numa playlist'],
     ['N', 'Nova playlist'],
+    ['E', 'Ligar ou desligar o equalizador'],
     ['Q', 'Mostrar ou esconder a fila (no Fluxo e na tela cheia, ir para A seguir)'],
     ['F', 'Tocando agora em tela cheia (no Fluxo, ocupar a tela inteira)'],
     ['V', 'Trocar entre a interface Clássica e o Fluxo'],
@@ -846,6 +847,7 @@
     return {
       title: 'Ajustes',
       html: `<div class="view set">${pageH('Ajustes', '')}
+      ${V.eqTela.link()}
       <section><h2>Sua biblioteca</h2>
         <div class="stats">
           <div class="stat"><b>${u.num(st.tracks)}</b><span>músicas</span></div>
@@ -864,6 +866,7 @@
         <p class="muted lay-hint">Dá para trocar a qualquer hora pela tecla V ou pelo botão de onda no player.</p>
       </section>
       <section><h2>Reprodução</h2>
+        <div class="set-row ez-in"><div><b>Equalizador</b><p class="d">Curvas de som que trocam sozinhas a cada música.</p></div><button class="btn" data-go="equalizador">${icon('eq')}Abrir</button></div>
         <div class="set-row"><div><b>Normalizar volume</b><p class="d">Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.</p></div>${sw('toggle-rg', P.rg, 'Normalizar volume')}</div>
         <div class="set-row"><div><b>Cor da capa no destaque</b><p class="d">Botões e barra de progresso ganham a cor do álbum que está tocando.</p></div>${sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque')}</div>
       </section>
@@ -875,7 +878,7 @@
       </section>
       <section id="desk-set" hidden><h2>Aplicativo</h2><div id="desk-body"></div><div id="pwa-body"></div></section>
       <section><h2>Backup</h2>
-        <p class="muted" style="margin-bottom:14px">Guarda curtidas, playlists, contagens de plays e o histórico de escuta (a sua retrospectiva) num arquivo JSON. O áudio não vai junto: ao restaurar, as músicas são reconhecidas pelo caminho do arquivo.</p>
+        <p class="muted" style="margin-bottom:14px">Guarda curtidas, playlists, curvas do equalizador, contagens de plays e o histórico de escuta (a sua retrospectiva) num arquivo JSON. O áudio não vai junto: ao restaurar, as músicas são reconhecidas pelo caminho do arquivo.</p>
         <div class="row"><button class="btn" data-act="export" id="export-btn">${icon('download')}Exportar backup</button><button class="btn" data-act="import-backup">${icon('upload')}Restaurar backup</button></div>
       </section>
       <section class="keys-sec"><h2>Atalhos de teclado</h2>${keysHTML()}</section>
@@ -886,7 +889,7 @@
         <div class="set-row"><div><b>Apagar histórico de escuta</b><p class="d">${paired ? 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam neste aparelho e nos que estão conectados a ele. Ao apagar, apaga em todos; suas músicas, curtidas e playlists continuam.' : 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam só neste aparelho. Ao apagar, suas músicas, curtidas e playlists continuam.'}</p></div><button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button></div>
       </section>
       <section><h2>Começar do zero</h2>
-        <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste aparelho. Os arquivos originais não são tocados.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
+        <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste aparelho. Os arquivos originais não são tocados, e as curvas do equalizador continuam.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
       </section>
       <section class="credits"><h2>Sobre</h2>
         <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do aparelho, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de fotos e capas, se você ligar, e o que vai para os aparelhos que você conectar. Feito com HTML, CSS e JavaScript puros.</p>

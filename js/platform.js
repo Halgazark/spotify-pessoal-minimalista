@@ -22,10 +22,10 @@
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
-  async function saveFile(filename, data) {
-    if (V.nativo.on) return (await V.nativo.save(filename, 'application/json', data)) ? 'saved' : 'declined';
+  async function saveFile(filename, data, type = 'application/json') {
+    if (V.nativo.on) return (await V.nativo.save(filename, type, data)) ? 'saved' : 'declined';
     if (!C) {
-      const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+      const url = URL.createObjectURL(new Blob([data], { type }));
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
@@ -71,7 +71,7 @@
     try {
       const r = await L.importBackup(await f.text());
       if (r.arts && V.art) V.art.keepAll(); // baixa as fotos e capas do backup para este aparelho
-      UI.toast(`Backup restaurado: ${u.plural(r.matched, 'música reconhecida', 'músicas reconhecidas')} de ${u.num(r.total)}, ${u.plural(r.lists, 'playlist', 'playlists')}`, { ms: 6000 });
+      UI.toast(`Backup restaurado: ${u.plural(r.matched, 'música reconhecida', 'músicas reconhecidas')} de ${u.num(r.total)}, ${u.plural(r.lists, 'playlist', 'playlists')}${r.eq ? ' e as curvas do equalizador' : r.eq === null ? '. Não deu para guardar as curvas do equalizador' : ''}`, { ms: 6000 });
     } catch (err) {
       UI.toast(err && err.message ? err.message : 'Não consegui ler este arquivo.', { ms: 5000 });
     }

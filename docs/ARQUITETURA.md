@@ -9,7 +9,7 @@ Este documento explica como as peças funcionam por dentro. As regras do projeto
 - **Uma página, nenhum servidor.** Tudo roda no navegador. O `index.html` funciona por `file://`, por um servidor estático qualquer ou publicado como artefato do Claude, sem mudar nada. Num endereço `https`, o mesmo código vira um app instalável que abre sem internet (seção 13).
 - **Sem build.** Scripts clássicos carregados em ordem, cada um pendurando um módulo em `window.V`. Nada de módulos ES (não carregam por `file://`) e nada de dependências.
 - **Local-first.** O IndexedDB é a fonte da verdade. A memória (`V.lib`) é um espelho reconstruído a cada mudança. As saídas para a internet são duas, e as duas começam desligadas: a busca de fotos e capas (seção 14) e a conexão entre os aparelhos da pessoa, cifrada de ponta a ponta (seção 16).
-- **Um único `<audio>`.** Toda a reprodução passa por ele. Os arquivos viram `blob:` URLs na hora de tocar.
+- **Um único `<audio>`.** Toda a reprodução passa por ele. Os arquivos viram `blob:` URLs na hora de tocar. Só com uma curva do equalizador em uso o som dele passa por mais alguma coisa (seção 19).
 - **Texto, não marcação.** As telas são montadas com template strings e `innerHTML`, e todo dado vindo de arquivo passa por `esc()`.
 
 ## Camadas
@@ -23,11 +23,16 @@ copias.js                             uma Trilha ativa por aparelho: trava, avis
 fluxo.js ── rio.js                    Fluxo: a interface alternativa, por cima da Clássica · o que ouvir dentro dela
 montar.js                             montar uma playlist: um diálogo, que abre na Clássica e no Fluxo
 aparelhos.js ── qr.js                 Seus aparelhos: QR code, lista, "Quais músicas trazer?"
+equalizador-tela.js                   equalizador: a página, a janela de uma música, o editor, colar (19)
      │
 views.js ── ui.js ── platform.js      telas · peças de interface · integração opcional
      │        │       pwa.js ── sw.js   app instalável: instalar, "Abrir com", sem internet
      │        │
      │    player.js ──────────────┐   um <audio>, contexto, fila, estado salvo
+     │        │                   │
+     ├──── equalizador.js         │   a curva de cada música, o que fica gravado (19)
+     │        ├── som.js          │   o caminho do som com curva (Web Audio)
+     │        └── curvas.js       │   o texto das curvas e as regras, só contas
      │        │                   │
      ├──── sync.js ── nostr.js    │   aparelhos conectados: recados cifrados e WebRTC
      │        │                   │
@@ -43,7 +48,7 @@ views.js ── ui.js ── platform.js      telas · peças de interface · in
            util.js                    V.u (utilidades, ícones) e V.on / V.emit
 ```
 
-As camadas de baixo não conhecem as de cima. `library.js`, `player.js` e `sync.js` nunca tocam no DOM das telas. Elas avisam por eventos (`library`, `track`, `state`...) e `ui.js` redesenha. A exceção é o `<audio>`, que `player.js` cria e controla.
+As camadas de baixo não conhecem as de cima. `library.js`, `player.js`, `equalizador.js` e `sync.js` nunca tocam no DOM das telas. Elas avisam por eventos (`library`, `track`, `state`...) e `ui.js` redesenha. A exceção é o `<audio>`, que `player.js` cria e controla.
 
 ## 1. Boot
 
@@ -59,7 +64,7 @@ Enquanto os scripts carregam e o boot roda, `#view` mostra o logo da onda pulsan
 3. Lê os ajustes (`settings`: cor dinâmica, busca de fotos e capas, interface; e `sorts`) do store `kv`.
 4. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`. Na primeira abertura da 1.3.1, também refaz o que tinha vindo do caminho nas músicas lidas antes (seção 4.3). Logo depois, `V.art.init()` diz se as fotos e capas achadas pela busca valem (só com ela ligada), antes da primeira tela (seção 14).
 5. Se a biblioteca está vazia e `demoDone` não existe, `V.demo.install()` cria os 6 álbuns de exemplo.
-6. `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar.
+6. `V.eq.load()` lê as curvas do equalizador (seção 19) e, depois dele, `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar. Nesta ordem, a música restaurada já aparece com a curva dela.
 7. Pinta a barra do player e a lista de playlists da barra lateral.
 8. `UI.go(âncora da URL ou 'inicio')`. Com a interface Fluxo escolhida, o Fluxo abre na frente, a não ser que a âncora peça uma tela; ao recarregar a página, vale o que estava aberto nesta aba (seção 15).
 9. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5) e abre os arquivos que uma cópia parada deixou em `kv` `abrir` ao assumir (seção 18.7). `V.art.start()` marca para 3 s depois a busca de fotos e capas, se ligada, e as cópias que faltam (seção 14). `V.devices.start()` liga a conexão com os aparelhos pareados e, se a página abriu pelo link do QR (`#parear=`), pergunta e conecta (seção 16). O service worker é registrado à parte, no `load` da página.
@@ -244,12 +249,12 @@ A conta não lê arquivos e não depende de permissão, então vale para os trê
    - `session`: pega da memória;
    - `blob`: lê do IndexedDB;
    - `handle`: confere a permissão e lê o arquivo.
-3. Cria o `blob:` URL (o anterior é revogado), aplica o volume e, se houver `at`, posiciona depois do `loadedmetadata`.
+3. Cria o `blob:` URL (o anterior é revogado), aplica o volume e, se houver `at`, posiciona depois do `loadedmetadata`. Com alguma curva do equalizador em uso, `V.som.ready()` vem antes (até meio segundo, só na primeira música), e `V.eq.swap()` troca a curva junto com o arquivo (19.6).
 4. **Erros:** o código (`session`, `codec`, `missing`, `permission`, `error`) vai no evento `play-error`, e `ui.js` mostra o toast certo. Em reprodução automática, pula até 3 falhas seguidas; com `permission`, espera a pessoa.
 5. **Safari:** no primeiro clique, `unlock()` toca um WAV silencioso para liberar o áudio.
 6. **Pausar enquanto abre** (1.7.1): a música termina de carregar e fica pronta, mas não começa (`halt`). Antes, a pausa se perdia, e ela tocava assim mesmo.
 
-**O som é o do arquivo.** O `<audio>` recebe o `Blob` original: a importação copia os bytes, a conexão entre aparelhos manda os mesmos bytes, e não há WebAudio, equalizador nem conversão no caminho. A única coisa que muda o som é `audio.volume`. O que foi medido está no `AGENTS.md`, seção "Versão 1.7.1".
+**O som é o do arquivo.** O `<audio>` recebe o `Blob` original: a importação copia os bytes, a conexão entre aparelhos manda os mesmos bytes, e, sem equalizador, não há Web Audio nem conversão no caminho. A única coisa que muda o som é `audio.volume`. O que foi medido está no `AGENTS.md`, seção "Versão 1.7.1". Com uma curva em uso (1.8), o som passa pelo `som.js`, onde uma música sem curva continua saindo igual (19.5).
 
 ### 5.3 Detalhes
 - **Pré-carga:** com menos de 15 s para acabar, já pede o `Blob` da próxima música (`prefetchNext`).
@@ -341,8 +346,8 @@ valor  { id, at, s, ti, ar, al }
 `UI.applyAccent(track)` pega a cor dominante da capa (calculada na importação) e gera duas variações com contraste suficiente, uma para o tema claro e outra para o escuro (`u.accentFrom`). Elas entram em `--dyn-l` / `--dyn-d` com a classe `dyn` no `<html>`. Sem capa, ou com a opção desligada em Ajustes, volta ao coral. Veja `docs/DESIGN.md`.
 
 ### 6.5 Diálogos, menus e toasts
-- **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro (a caixa tem `tabindex="-1"`, para um clique no texto não tirá-lo de lá), fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. Ao fechar, o foco volta para quem abriu: se foi um item de menu, para o botão que abriu o menu; se a tela foi refeita nesse meio-tempo, para o mesmo botão na tela nova (`holdFocus`). Um atalho do Android que pede outra tela fecha os diálogos abertos antes de trocar. `confirmDlg` e `promptDlg` são atalhos. `cls` dá uma classe à caixa (um diálogo com desenho próprio), `focus` escolhe quem recebe o foco, e `onEsc` devolve `true` quando o Esc (ou o Voltar do Android) já fez alguma coisa lá dentro e o diálogo continua aberto.
-- **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique. Tem navegação por setas, submenus (Adicionar à playlist; Ir para o artista, quando a música ou o álbum tem mais de um) e fecha com Esc ou com um clique fora. Um item com `on` (`true` ou `false`) liga e desliga, com um ✓. "Adicionar à playlist" (`UI.playlistSub`) marca assim as que já têm a música, e escolher uma marcada tira de lá.
+- **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro (a caixa tem `tabindex="-1"`, para um clique no texto não tirá-lo de lá), fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. Ao fechar, o foco volta para quem abriu: se foi um item de menu, para o botão que abriu o menu; se a tela foi refeita nesse meio-tempo, para o mesmo botão na tela nova (`holdFocus`). Um atalho do Android que pede outra tela fecha os diálogos abertos antes de trocar. `confirmDlg` e `promptDlg` são atalhos. `cls` dá uma classe à caixa (um diálogo com desenho próprio), `focus` escolhe quem recebe o foco, e `onEsc` devolve `true` quando o Esc (ou o Voltar do Android) já fez alguma coisa lá dentro e o diálogo continua aberto. `hold` (1.8) é chamado quando a pessoa vai sair por Esc, Voltar ou um toque fora: se devolver uma função, o diálogo fica, e ela pergunta o que fazer com o que não foi salvo. Um toque fora só vale quando o clique termina (1.8), e não no `pointerdown`: se a janela sumisse já no começo dele, no celular o clique cairia no que está por trás, e no computador o `mousedown` seguinte tiraria o foco do lugar. Ele também precisa começar fora: apertar dentro e soltar fora (selecionando um texto) não fecha. Uma janela aberta por cima de outra devolve o foco à de baixo, e o Tab nunca passa dela para a página. Clicar num aviso (`#toasts`) não tira o foco de onde ele estava.
+- **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique, sempre à vista (também com o botão rolado para fora da tela, pelo teclado). Tem navegação por setas, submenus (Adicionar à playlist; Ir para o artista, quando a música ou o álbum tem mais de um) e fecha com Esc ou com um clique fora. Com o mouse, esse clique também vale para o que foi clicado; com o dedo, ele só fecha (1.8): o menu cobre quase toda a tela do celular, e quem toca fora quer sair dele. Um item com `on` (`true` ou `false`) liga e desliga, com um ✓. "Adicionar à playlist" (`UI.playlistSub`) marca assim as que já têm a música, e escolher uma marcada tira de lá.
 - **`UI.toast(texto, { key, action, run, ms })`:** no máximo 2 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer"). Com `key`, um aviso novo do mesmo assunto toma o lugar do anterior (`playlist`, `fila`, `curtir`, `aleatorio`, `repetir`): numa série de ações parecidas só o último interessa, e a pilha cobriria os botões da lista. Com o Fluxo aberto, sobem para o topo da tela; com o rio dele aberto, voltam para baixo.
 
 ## 7. Telas e seleções
@@ -355,7 +360,8 @@ valor  { id, at, s, ti, ar, al }
 | Álbuns / Artistas / Músicas | Grade ou lista com ordenação lembrada (`kv.sorts`) |
 | Álbum, Artista, Playlist, Gênero, Década, Mix | Telas de detalhe com cabeçalho tingido pela capa. A de playlist tem também "Adicionar músicas" e "Editar playlist" (7.2) e, embaixo, as sugestões (7.3) |
 | Retrospectiva | Escolha do período, tempo ouvido, números, mais ouvidas, artistas, destaques, álbuns favoritos e gráficos. Veja 7.1 |
-| Ajustes | Sua biblioteca (números e espaço usado), Pastas vinculadas, Reprodução (normalizar volume, cor da capa no destaque), Aplicativo (só na plataforma), Backup, Atalhos de teclado (escondidos no celular), Exemplos, Histórico de escuta, Começar do zero, Sobre |
+| Equalizador (1.8) | Agora (a música atual, a curva dela, trocar, intensidade, últimas músicas), Curvas (busca, cartões e onde cada uma toca) e Arquivo (colar, levar, editar, cópias, apagar). Sem nenhuma curva, um convite para colar ou criar. Veja a seção 19 |
+| Ajustes | Sua biblioteca (números e espaço usado), Pastas vinculadas, Reprodução (normalizar volume, cor da capa no destaque; no celular, o caminho para o equalizador), Aplicativo (só na plataforma), Backup, Atalhos de teclado (escondidos no celular), Exemplos, Histórico de escuta, Começar do zero, Sobre |
 
 - **`L.recentSources(n)`:** percorre o histórico e devolve as últimas origens distintas que ainda existem (álbum, artista, playlist, curtidas, mix...). `UI.sourceCard` desenha cada uma, com o tipo embaixo do nome ("Playlist · 23 músicas", "Álbum · Ana Lume").
 - **Prateleiras** (`UI.shelf(título, cartões, "Mostrar tudo", classe)`): no computador, cabe sempre um número inteiro de capas, e as setas andam uma página exata, apagam nas pontas e somem quando cabe tudo; no celular, rolam com o dedo, de uma borda à outra da tela. Medidas em `docs/DESIGN.md`.
@@ -417,13 +423,14 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 
 ## 9. Backup
 
-- **`L.exportBackup()`:** JSON `{ app: 'trilha', version: 2, exported, tracks[], playlists[], history[], listens[], art[] }` (até a 1.2, `app: 'vitrola'`; na primeira publicação da 1.3, `'onda'`; os três são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo). `art` (1.4) leva as fotos e capas da internet, só os endereços, e as voltas ao padrão; imagens escolhidas do computador ficam de fora, como o áudio.
+- **`L.exportBackup()`:** JSON `{ app: 'trilha', version: 2, exported, tracks[], playlists[], history[], listens[], art[], eq }` (até a 1.2, `app: 'vitrola'`; na primeira publicação da 1.3, `'onda'`; os três são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo). `art` (1.4) leva as fotos e capas da internet, só os endereços, e as voltas ao padrão; imagens escolhidas do computador ficam de fora, como o áudio. `eq` (1.8) é o texto das curvas do equalizador, inteiro; versões anteriores ignoram o campo.
 - **`L.importBackup(text)`:** reconhece cada música pelo id, por caminho + tamanho ou, desde a 1.6.2, por nome do arquivo + tamanho, se só uma música daqui os tiver. É o caso do mesmo arquivo em outra pasta, ou escolhido sem pasta nenhuma no celular ("Escolher arquivos").
   - **Plays:** fica o maior valor entre o backup e a biblioteca.
   - **Curtidas:** só são acrescentadas, nunca removidas.
   - **Playlists:** entram com os ids traduzidos. Uma playlist com o mesmo id é substituída.
   - **Diário de escuta:** os registros novos entram, com os ids traduzidos; os repetidos ficam de fora. Um backup da 1.0, sem `listens`, usa o `history` como começo do diário.
   - **Fotos e capas:** uma escolha feita neste aparelho pela pessoa vale mais. As do backup entram sem a cópia guardada; depois de restaurar, `V.art.keepAll()` baixa as cópias para este aparelho.
+  - **Curvas do equalizador** (`V.eq.restore`): num aparelho sem curvas, entra o texto inteiro; com curvas, junta como um texto colado (19.4): troca o que tem o mesmo nome e acrescenta o resto. Se não der para gravar, o resto do backup vale, e o aviso diz.
   - **Histórico:** só é restaurado se o atual estiver vazio, e **depois** do diário. Ao contrário, a primeira leitura do diário começaria pelo histórico restaurado (sem o tempo ouvido) e os registros exatos do backup ficariam de fora como repetidos.
 - O arquivo é salvo por `V.plat.saveFile`. Se o lugar onde o app está aberto não permitir downloads, o app oferece copiar o texto.
 
@@ -452,11 +459,11 @@ Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro.
   - a busca de fotos e capas, desligada até a pessoa ligar: saem só nomes de artistas, álbuns e músicas (seção 14);
   - a conexão entre os aparelhos dela (seção 16): as músicas vão direto de um aparelho ao outro (WebRTC, cifrado pelo próprio navegador com DTLS), e os recados e convites passam pelos relays Nostr cifrados com AES-GCM, pela chave do par. Os relays veem só uma chave pública aleatória, a hora, o tamanho e o IP; os servidores STUN, o IP. Na rede de casa, num Android que pode exigir a permissão de rede local, a Trilha também tenta abrir conexões com alguns endereços vazios, só para saber se o sistema deixa (16.12): nenhum dado vai junto.
 - **Scripts de fora:** a resposta JSONP do Deezer roda num iframe `sandbox="allow-scripts"`, sem `allow-same-origin`, longe do IndexedDB e do DOM do app; só os dados voltam, por `postMessage`, e cada campo é conferido. Endereço de imagem só entra se passar em `L.webOk`.
-- **Texto dos arquivos:** sempre escapado (`esc`). Os nomes de playlist também. O teste de ponta a ponta cobre um título com `<img onerror>`.
+- **Texto dos arquivos:** sempre escapado (`esc`). Os nomes de playlist, as curvas e as regras também. O teste de ponta a ponta cobre um título com `<img onerror>`.
 - **Capas:** viram `blob:` URLs de imagens redimensionadas em canvas; o arquivo original nunca é inserido como HTML. As cópias das imagens da internet seguem o mesmo caminho, depois de conferidos os primeiros bytes (JPEG, PNG ou WebP, até 8 MB).
 - **Backup:** importado com validação de formato (`app` igual a `'trilha'`, `'onda'` ou `'vitrola'`) e conversão de tipos.
 - **Pasta vinculada:** só pede leitura (`mode: 'read'`). O app nunca escreve nos arquivos.
-- **O que chega de outro aparelho:** tudo passa por conferência antes de entrar (`cleanOp`, `cleanPl`, `cleanSrc`, `takeTrack`, `takeCover`): ids no formato do app, textos cortados, números finitos, imagens só JPEG, PNG ou WebP, e a música só entra com o tamanho exato. Um recado só é aceito se abrir com a chave do par e vier do aparelho pareado.
+- **O que chega de outro aparelho:** tudo passa por conferência antes de entrar (`cleanOp`, `cleanPl`, `cleanSrc`, `cleanEq`, `takeTrack`, `takeCover`): ids no formato do app, textos cortados, números finitos, imagens só JPEG, PNG ou WebP, e a música só entra com o tamanho exato. Um recado só é aceito se abrir com a chave do par e vier do aparelho pareado.
 
 ## 13. App instalável (`manifest.json`, `sw.js`, `js/pwa.js`)
 
@@ -624,7 +631,7 @@ Versão 1.5 (com a 1.6: o leitor de código no celular e a conexão direta em ro
 ```
             relays Nostr (públicos, 4 ao mesmo tempo)
      ┌──────────────────────────────────────────────────┐
-     │ 30078 (guardado): recado com o diário de saída     │  curtidas, escutas, playlists…
+     │ 30078 (guardado): recado com o diário de saída     │  curtidas, escutas, playlists, curvas…
      │ 21088 (efêmero): hi, hold, offer, answer, bye      │  presença e convites da conexão
      └───────────▲──────────────────────────▲───────────┘
                  │ AES-GCM (chave do par)    │
@@ -666,14 +673,15 @@ computador (invite)                                       celular (join)
 
 ### 16.4 Diário de saída e recados
 
-- **Operações** (`note`): `l { id, key, at, s, ti, ar, al, src }`, `lk { id, key, v, t }`, `pl { p: { id, name, created, updated, items: [[id, key]] } }`, `pd { id, t }`, `art { kind, key, v, t }`, `rm { ids: [[id, key]], t }` e `z { t }`. `key` é a `tkey` da música, para o outro achar o arquivo igual com outro id.
+- **Operações** (`note`): `l { id, key, at, s, ti, ar, al, src }`, `lk { id, key, v, t }`, `pl { p: { id, name, created, updated, items: [[id, key]] } }`, `pd { id, t }`, `art { kind, key, v, t }`, `rm { ids: [[id, key]], t }`, `z { t }` e, na 1.8, `eq { i: [[chave, item]] }` (19.8). `key` é a `tkey` da música, para o outro achar o arquivo igual com outro id.
 - `addLog` numera (`seq`), grava em `sync:o:<seq com 12 dígitos>` e agenda um recado para cada par. Acima de 5 mil operações, as mais antigas saem.
 - **Playlist montada música por música** (1.7): cada `pl` leva a playlist inteira. As versões anteriores dela que ainda não saíram num recado viram `{ k: 'x' }` (nada a fazer, no mesmo lugar da numeração), para não encher o recado de cópias. A 1.6.2 ignora um tipo que não conhece.
 - **Imagens:** só as escolhidas à mão viram operações. As achadas pela busca vão no estado completo, na conexão direta.
-- **Recado** (`publishBox`): `{ v: 1, from, name, at, ack, from0, upto, seq, ops: [[seq, op]], lib, need }`.
+- **Recado** (`publishBox`): `{ v: 1, from, name, at, ack, from0, upto, seq, ops: [[seq, op]], lib, need, eq }`.
   - `from0..upto`: a faixa de operações que o recado cobre; as puladas (`skip` = o próprio par, que as originou) contam como vistas.
   - `ack`: até onde este aparelho já aplicou as do par (`pair.got`).
   - `lib`: `libHash` das músicas que este aparelho oferece ao par (quantas e um hash dos ids). Diferente do `syncedLib` guardado lá, o outro aparelho sabe que há músicas novas.
+  - `eq: 1` (1.8): este lado entende as curvas do equalizador. O `hi` leva o mesmo aviso.
   - Até 36 KB comprimido: senão, metade das operações, até caber.
   - `created_at`: `max(agora, último + 1)`. Os relays guardam o evento de `created_at` maior; com dois recados no mesmo segundo, o segundo se perderia.
 - **Ritmo** (`schedule(par, espera)`): nunca menos de 15 s depois do último recado. Nenhum relay aceitou: tenta de novo em 30 s. `pagehide` e página escondida: publica na hora, se há algo a mandar (`dirty`).
@@ -742,7 +750,8 @@ Mensagens no canal (texto JSON; arquivos em binário):
 4. O diário inteiro (`listens`) → `applyListens`: `R.upsert` diz o que é novo e o que cresceu; cada escuta nova soma um play.
 5. Curtidas (`likedAt` maior), playlists apagadas (`pd`), playlists (`updated` maior), imagens (`beats`, 14.3). Uma escolha cuja imagem ainda não está aqui espera a capa em `pendArt`, e só entra se ainda valer quando a capa chegar.
 6. Busca de fotos e capas ligada lá e nunca respondida aqui → liga aqui.
-7. `finish`: grava as tocadas recentemente (até 300), refaz os índices, avisa as telas (`playlists`, `like`, `synced`) e repassa aos outros pares o que mudou (`forward`).
+7. As curvas do equalizador (`eq`), juntadas de uma vez no fim (`mergeEq`, 19.8).
+8. `finish`: grava as tocadas recentemente (até 300), refaz os índices, avisa as telas (`playlists`, `like`, `synced`) e repassa aos outros pares o que mudou (`forward`).
 
 As mudanças vindas do par passam por `quiet()`: os eventos que elas disparam (`like`, `playlists`, `art-set`, `removed`) não viram operações de novo.
 
@@ -1009,6 +1018,7 @@ página (js/player.js) ── navigator.mediaSession ──▶ js/nativo.js ─�
 - **O QR:** o WebView não tem leitor (o `BarcodeDetector` dele depende dos serviços do Google). A página manda quadros em tons de cinza, um por vez, e o app devolve o texto lido pelo ZXing.
 - **O Voltar** pergunta à página (`UI.goBack`): fecha o que está por cima, volta uma tela, e só sem nada disso o app sai da frente, com a música tocando.
 - **As barras do Android** seguem o tema da Trilha (mensagem `cor`), e não o do celular.
+- **Compartilhar** (app 2.1, 1.8): o WebView não tem `navigator.share`. A página lê a versão do app no nome do navegador (`TrilhaAndroid/2.1`) e, da 2.1 em diante, põe um que manda `compartilhar { titulo, texto }`; o app abre a lista de apps do Android (`ACTION_SEND`). No 2.0, o botão não aparece, e Copiar e Salvar continuam. Acima de 200 mil letras, recusa (o Android não passa um texto desse tamanho entre apps), e a tela copia o texto no lugar.
 - **Biblioteca à parte:** o armazenamento é o do WebView deste app. Para a sincronização, é outro aparelho ("Celular (app)"), e ele pode ficar no mesmo celular que o primeiro.
 - **Rede local:** o app é feito para a API 36, e a permissão "Dispositivos por perto" só vale para quem é feito para a 37. Por isso `V.rede` não confere nada aqui.
 - **Certificados:** o WebView confere o endereço `https` com a lista do próprio Android. A do GitHub Pages está nela.
@@ -1104,3 +1114,123 @@ Visual em `docs/DESIGN.md`.
 - Dentro de um iframe (o artefato) e sem `navigator.locks`, não há trava: cada cópia funciona sozinha.
 - A parada que assume recarrega a página, em cerca de 1 s.
 - Nos testes, o Chromium sem janela dá `visibilityState === 'visible'` em todas as páginas. O passo da parada que volta à frente troca `visibilityState` na página.
+
+## 19. Equalizador (`js/curvas.js`, `js/som.js`, `js/equalizador.js`, `js/equalizador-tela.js`, 1.8)
+
+Cada música toca com a curva dela, e a curva troca sozinha. Tudo sai de um texto só: as telas são outro jeito de escrever nele.
+
+| Arquivo | Cuida de | Não sabe de |
+| --- | --- | --- |
+| `curvas.js` | o texto, as regras e as contas | tela, som, banco, biblioteca |
+| `som.js` | o caminho do som | regras e nomes: recebe 10 valores |
+| `equalizador.js` | o que está gravado e a curva da música atual | tela |
+| `equalizador-tela.js` | a página, a janela, o editor e o que aparece no player | formato do texto: usa as funções de `curvas.js` |
+
+### 19.1 O texto
+
+```
+# comentário
+curva rock = +4 +3 +1 0 -1 0 +1 +2 +3 +3
+Trio Garoa | Garoa Fina | rock
+Maré Alta | * | rock
+Trio Garoa; Maré Alta | Duas Marés | -2 0 0 0 +1 +1 0 0 -1 0
+Banda Lume | Voz e Violão | plano
+
+# ===== Para dormir =====
+curva calma = 0 0 0 0 0 -1 -2 -3 -4 -4
+```
+
+- **Curva:** `curva nome = ` e 10 valores separados por espaço, de −15 a +15, na ordem 31, 62, 125, 250 e 500 Hz, 1, 2, 4, 8 e 16 kHz. Aceita meio (`+1.5` ou `+1,5`) e o traço de editor de texto no lugar do menos. Um nome tem letras sem acento, números, hífen e `_`; maiúsculas não contam. As telas criam nomes de até 41 letras (`slug`), e a leitura aceita maiores.
+- **Regra:** `Artista | Música | curva`. `*` no lugar da música vale para todas do artista. No lugar da curva, os 10 valores (uma "curva própria", sem nome) ou `plano`, que é a música sem equalização.
+- **Bloco:** `# ===== Título =====` vale até o próximo. Qualquer outra linha com `#` é comentário.
+- **`# ===== Escolhas feitas no painel (valem antes das de baixo) =====`** é a seção em que as escolhas das telas entram, antes dos outros blocos. O título é o do programa de onde o formato veio, para um arquivo colado de lá para cá, ou ao contrário, continuar com as escolhas no lugar. Na tela, aparece como "Escolhas feitas aqui".
+- **Só num texto colado:** `excluir curva nome` e `excluir Artista | Música`.
+- **Linha com erro** não atrapalha as outras: `parse` devolve `{ curves, rules, info, errors }`, e `errors` diz a linha e o motivo. Ela continua no texto, e a aba Arquivo avisa.
+- **Repetidas:** de duas curvas com o mesmo nome, vale a de baixo; de duas regras iguais, a de cima.
+
+### 19.2 Qual curva vale (`V.curvas.pick`)
+
+Dadas as regras, os artistas e o título, na ordem:
+
+1. **O artista:** a regra serve se um dos nomes dela for um dos da música. Os da música vêm da biblioteca (`L.artistsOf`, com participações), mais o texto inteiro do crédito. Maiúsculas, acentos e pontuação não contam (`key`).
+2. **O título inteiro igual** ganha de tudo.
+3. **O título sem a versão** (`songKey`): saem do fim (feat. …), Ao Vivo, Live, Live Session, Remastered, Acoustic, Radio Edit, Demo, Version, Edit, Mono, Stereo, Bonus Track e Explicit, entre parênteses, colchetes ou depois de " - ". Remix e Deluxe não saem, de propósito: não são a mesma gravação. Se só servirem regras de versões diferentes entre si, não dá para saber qual, e vale a do artista.
+4. **A do artista** (`*`). Entre várias que servem, em qualquer passo, vale a de cima.
+5. **Nenhuma:** a música toca sem equalização.
+
+`E.of(música)` devolve `{ rule, kind, name, label, gains }`, com `kind` `'song'` ou `'artist'`: é o que diz na tela se a curva é da música ou do artista. As regras ficam separadas por artista (`byName`), para uma biblioteca grande não reler a lista inteira a cada música.
+
+### 19.3 Gravar (`V.eq.commit(linhas, motivo)`)
+
+1. Se o texto não mudou, sai com `false`.
+2. Guarda uma cópia do texto de antes, com a hora e o motivo. Ficam as 10 últimas.
+3. Usa o texto novo na hora: relê, troca a curva da música que toca e avisa as telas (`eq`).
+4. Grava `eq:copias`, `eq:texto` e `eq:quando` numa transação só. Se falhar (sem espaço, por exemplo), tudo volta ao que era, e a tela diz.
+5. Emite `eq-texto`: a sincronização escuta.
+
+"Desfazer", no aviso, grava o texto de antes, se nada mais mudou nesse meio-tempo.
+
+### 19.4 Colar (`V.curvas.paste`)
+
+- Com qualquer erro no texto colado, nada muda, e a mensagem diz a linha. As regras coladas podem usar curvas que já existem aqui.
+- **O que já existe é trocado no lugar:** a curva de mesmo nome; a regra dos mesmos artistas (em qualquer ordem) e da mesma música.
+- **O que é novo entra no bloco de mesmo título**, ou num novo, no fim. Uma regra nova que perderia para uma de cima (a mesma música, com um artista em comum) entra antes dela: quem cola espera que ela valha. Se entrar nos blocos mudasse qual regra vale para uma parceria, tudo vai para o fim, na ordem do texto colado.
+- **`excluir` vem por último**, depois de juntar. Uma curva que alguma regra ainda usa não sai, e nada é gravado.
+- Devolve as linhas novas e a lista do que muda. A tela mostra o resumo, e só "Aplicar" chama o `commit`.
+- Linhas ```` ``` ```` são ignoradas: é como uma IA costuma entregar o texto.
+
+**Exportar** (`exportText`) dá só o que vale, com os blocos e sem comentários. Colado num aparelho vazio, escolhe a mesma curva para cada música.
+
+### 19.5 O som (`js/som.js`)
+
+```
+<audio> ─┬─ atraso ─────────────────────────────────────────────── direto ────┬─ saída
+         └─ volume de entrada ─ 10 filtros ─ limitador ─ acerto ─── filtrado ─┘
+```
+
+- **Direto:** as músicas sem curva. Um atraso de um número inteiro de amostras, e nada mais: sai igual, número por número.
+- **Volume de entrada** (`preamp`): desce o tanto que a curva sobe no ponto mais alto, em passos de meio. Sem isso, uma música alta passaria do máximo e distorceria.
+- **10 filtros** (`BiquadFilterNode`, `peaking`, Q 1,41), um por faixa. `V.curvas.response` faz a mesma conta do navegador, em 48 kHz: é ela que desenha a curva e que o teste compara com o som.
+- **Limitador** (`DynamicsCompressorNode`: −0,5 dB, joelho 0, razão 10, ataque de 1 ms, volta de 60 ms) para o que sobrar. Ele tem duas manias, e as duas são tratadas: adianta a análise em 6 ms (daí o atraso no outro ramo, para os dois ficarem juntos e a troca não soar oca) e soma um ganho fixo (daí o "acerto").
+- **Trocar de curva:** 30 ms para o volume e 30 ms para os filtros. O volume que desce vai na frente; o que sobe, depois. **Ligar e desligar:** 40 ms de um ramo para o outro. Nada estala nem passa do volume de antes.
+- **O limitador começa abaixado** e leva uns 100 ms para soltar. Um som constante de −160 dB o acorda antes de a música chegar: em silêncio, o navegador nem o põe para trabalhar.
+- **A intensidade** multiplica os 10 valores (`scale`). 0 é o mesmo que desligar.
+
+As medidas estão no `AGENTS.md`, "Versão 1.8".
+
+### 19.6 Quando o caminho existe
+
+`createMediaElementSource` não tem volta: depois dele, o `<audio>` só sai pelo Web Audio, até recarregar. Por isso ele só acontece com alguma curva em uso (`V.som.use`: ligado, intensidade acima de 0 e uma regra com curva que não seja plana, ou uma curva sendo experimentada).
+
+1. **`wake()`**, dentro do toque que começa a música: cria o contexto e o põe para andar. Os navegadores só deixam depois de um gesto.
+2. **`ready()`**, antes de a música ganhar o arquivo: espera o contexto andar e o limitador soltar, até meio segundo, e passa o `<audio>` para cá. Se não der tempo, a música começa sem a curva, e ela entra depois (`watch`).
+3. **`V.eq.swap()`**, junto com o arquivo: a curva da música nova. O evento `track` vem antes, com o nome dela na tela, e ali só muda o que se mostra: até o arquivo chegar, quem toca é a anterior.
+4. **Pausada por 4 s**, o contexto dorme (`suspend`), para não gastar bateria nem segurar a saída de som. O play acorda.
+5. **`watch()`** insiste quando o navegador para o contexto sozinho (uma ligação, a troca do fone), e **`guard()`** olha a cada 5 s se o relógio dele anda: com o `<audio>` passando por ali, uma parada deixaria a música muda sem pausar.
+
+### 19.7 Telas (`js/equalizador-tela.js`)
+
+- **A página** (`#equalizador`) tem três partes: `tab` na rota diz qual, e `q` guarda a busca. **A janela** "Equalização" é a mesma escolha para uma música ou um artista, de qualquer lugar: menus, a etiqueta de "Tocando agora" (`#np-eq`) e do Fluxo (`#fx-eq`), o botão da barra (`#b-eq`).
+- **O alvo** é `'t:' + id` da música ou `'a:' + nome` do artista (`target`).
+- **Tocar numa curva não grava** (`pick`): ela soa na música que toca (`V.eq.attempt`) e espera a pessoa dizer onde usar. Sair da tela, fechar a janela ou trocar de música larga a curva experimentada.
+- **Pintar por pedaços** (`paint`, `put`): cada parte só é trocada quando o HTML dela muda, e o foco volta ao mesmo botão. Assim, a música que troca não interrompe quem está mexendo.
+- **O editor** (`edit`) trabalha numa cópia (`ed.gains`) e chama `attempt` a cada passo. Segurar − ou + repete. Sair com mudanças pergunta (`hold`, em `UI.dialog`). Se a curva mudou por fora com ele aberto (outro aparelho), não passa por cima: oferece salvar com outro nome.
+- **No celular**, o editor ocupa a tela inteira e acompanha a parte que sobra do teclado (`visualViewport`, `--vh`).
+
+### 19.8 Entre aparelhos
+
+O texto inteiro não serve para juntar: com os dois lados mudando, um apagaria o outro. Cada curva com nome e cada regra é um **item**, com a hora da última mudança e em que aparelho foi (`sync:eq`).
+
+- **`stamp`** compara o texto com os itens de antes: o que mudou ganha a hora de agora (sempre maior que a da versão trocada, mesmo com o outro relógio adiantado), e o que sumiu fica marcado como apagado.
+- **`join`** junta dois conjuntos: em cada item, a mudança mais nova. Uma regra cuja curva foi apagada sai. A ordem das trocas não importa: todos chegam ao mesmo resultado.
+- **`bring`** leva o resultado ao texto daqui com o mesmo `paste`: a ordem, os comentários e os blocos daqui ficam.
+- **Pelo caminho:** operação `eq { i: [[chave, item]] }`, em pedaços de até 6 mil letras, com as curvas antes das regras que as usam e as apagadas depois. O estado completo leva todos os itens. O que chega é conferido (`cleanEq`): a chave precisa sair da própria linha.
+- **Versões diferentes:** quem entende curvas diz `eq: 1` no recado e no `hi`. Um par numa versão anterior confirma a operação sem usá-la, e ela sairia do diário: por isso nada vai até ele dizer que entende. Aí vão todas, uma vez (`shareEq`, `pair.eq`).
+- **Antes de receber**, fica uma cópia. O que chega sozinho dentro de uma hora vale uma cópia só, para não empurrar as da pessoa para fora.
+- Ligado, desligado e intensidade não passam.
+
+### 19.9 Limites
+
+- Safari e Firefox não foram testados. Sem Web Audio, a música toca, e a curva não.
+- O desenho é o de 48 kHz. Noutras taxas da placa de som, os agudos saem um pouco diferentes dele: em 44,1 kHz, até 0,5 dB numa curva comum e 2,1 dB com +15 em todas as faixas.
+- O equalizador é da Trilha: não muda o som de outros apps nem o do sistema.

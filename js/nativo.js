@@ -13,6 +13,7 @@
  *                  cor {fundo, escuro}                    a cor das barras do Android
  *                  qr {n, w, h, luz}                      um quadro da câmera, em tons de cinza (base64)
  *                  salvar {nome, tipo, texto}             um arquivo para a pessoa guardar
+ *                  compartilhar {titulo, texto}           a lista de apps do Android (app 2.1 em diante)
  *                  sair                                   Voltar, sem nada para fechar
  *   para a página  acao {acao, tempo}                     play, pause, nexttrack, previoustrack, seekto
  *                  voltar                                 o Voltar do Android
@@ -160,6 +161,20 @@
       });
     }
   };
+
+  /* ---------- compartilhar ---------- */
+  // O WebView não tem navigator.share. O app sabe mandar um texto para outro a partir da 2.1; num mais antigo o
+  // botão Compartilhar não aparece, e Copiar e Salvar fazem o serviço.
+  const [, big, small] = /TrilhaAndroid\/(\d+)\.(\d+)/.exec(navigator.userAgent) || [];
+  if (!navigator.share && (big > 2 || (big === '2' && small >= 1)))
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: async ({ title = '', text = '' } = {}) => {
+        // O Android passa o texto de um app para o outro numa mensagem só, que tem limite de tamanho.
+        if (text.length > 200000) throw new DOMException('texto grande demais', 'DataError');
+        send({ t: 'compartilhar', titulo: title, texto: text });
+      },
+    });
 
   /* ---------- pastas ---------- */
   // O WebView tem o nome, mas a permissão de uma pasta vinculada não dura de uma abertura para a outra. Sem ele,

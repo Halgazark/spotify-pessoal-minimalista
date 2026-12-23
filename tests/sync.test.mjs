@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 
 process.env.TZ = 'America/Sao_Paulo';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['js/util.js', 'js/store.js', 'js/library.js', 'js/retro.js', 'js/nostr.js', 'js/rede.js', 'js/sync.js'];
+const FILES = ['js/util.js', 'js/store.js', 'js/library.js', 'js/retro.js', 'js/nostr.js', 'js/rede.js', 'js/sync.js', 'js/curvas.js', 'js/equalizador.js'];
 const code = FILES.map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8')]);
 
 let fails = 0;
@@ -35,10 +35,13 @@ async function device(name) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const [f, src] of code) vm.runInContext(src, ctx, { filename: f });
+  for (const [f, src] of code) {
+    if (f === 'js/curvas.js') Object.assign(ctx.V, { player: { current: null }, som: { use: false, set() {}, start() {} } }); // o equalizador, sem som
+    vm.runInContext(src, ctx, { filename: f });
+  }
   const V = ctx.V;
   await V.store.init();
-  V.sync._t.setMe({ id: name === 'computador' ? 'aaaa000000000001' : 'bbbb000000000002', name });
+  V.sync._t.setMe({ id: { computador: 'aaaa000000000001', celular: 'bbbb000000000002' }[name] || 'cccc000000000003', name });
   V.sync._t.ready = true;
   return V;
 }
@@ -426,6 +429,165 @@ eq([pc.retro.log.length, cel.retro.log.length], [cel.retro.log.length, pc.retro.
   eq((await cel.store.get('tracks', 'tc1')).from, 'pNovo', 'e grava');
   await C.addPair(C.cleanPair(pairOf('pTerceiro', 'eeee000000000003')));
   eq(cel.lib.tracks.get('tc1').from, 'pNovo', 'outro aparelho não fica com as cópias');
+}
+
+/* ---------- as curvas do equalizador ---------- */
+{
+  // O que vale num aparelho: cada curva e regra com o valor dela, sem depender da ordem no texto.
+  const holds = (V) => JSON.stringify([...V.curvas.items(V.eq.lines)].map(([k, x]) => [k, V.curvas.itemValue(x.line)]).sort());
+  const curve = (V, artist, title) => (V.curvas.pick(V.eq.data.rules, artist, title) || {}).curve || null;
+  const paste = (V, s) => V.eq.commit(V.curvas.paste(V.eq.lines, s).lines, 'colar');
+  // Dois aparelhos conectados: { a, b, pa (o par visto de a), pb, send(de, para) }.
+  async function two(eqA = true, eqB = true) {
+    const a = await device('computador');
+    const b = await device('celular');
+    const pa = { ...pairOf('par', 'bbbb000000000002'), eq: eqA };
+    const pb = { ...pairOf('par', 'aaaa000000000001'), eq: eqB };
+    a.sync._t.setPairs([pa]);
+    b.sync._t.setPairs([pb]);
+    const send = (from) => (from === a ? deliver(a, b, pb, pa) : deliver(b, a, pa, pb));
+    return { a, b, pa, pb, send };
+  }
+  const ONE = 'curva grave = +6 +4 +2 0 0 0 0 0 0 0\ncurva voz = 0 0 -1 0 +1 +2 +2 +1 0 0\nTrio Garoa | * | grave\nTrio Garoa | Chuva | voz\n\n# ===== Playlist Maré =====\nMaré Alta | Farol | -1 0 0 0 0 0 0 0 0 +2';
+
+  const { a, b, pa, pb, send } = await two();
+  await paste(a, ONE);
+  eq([a.sync._t.log.length, a.sync._t.log[0].op.i.length], [1, 5], 'curvas: colar um texto vira um recado com cada curva e cada regra');
+  await send(a);
+  eq([holds(b), b.eq.lines.includes('# ===== Playlist Maré ====='), b.eq.copies.length], [holds(a), true, 0], 'curvas: chegam ao outro aparelho, com os blocos');
+  eq(b.sync._t.log.length, 0, 'curvas: o que chega não volta');
+  await a.eq.commit(a.curvas.save(a.eq.lines, 'voz', [0, 0, 0, 0, 0, 0, 0, 0, 0, 3], false).lines, 'curva');
+  eq(a.sync._t.log.slice(1).map((e) => e.op.i.map(([k]) => k)), [['c\u0001voz']], 'curvas: mudar uma manda só ela');
+  await send(a);
+  eq(b.eq.data.curves.get('voz')[9], 3, 'curvas: a mudança vale no outro');
+  eq([b.eq.copies.length, b.eq.copies[0].why], [1, 'aparelho'], 'curvas: antes de receber, o outro guarda uma cópia');
+  // excluir no celular leva junto as regras, nos dois
+  await b.eq.commit(b.curvas.drop(b.eq.lines, b.curvas.dropCurve(b.eq.lines, 'voz')), 'excluir');
+  await send(b);
+  eq([a.eq.data.curves.has('voz'), curve(a, 'Trio Garoa', 'Chuva'), holds(a) === holds(b)], [false, 'grave', true], 'curvas: excluir num aparelho exclui no outro, com as regras que a usavam');
+  // os dois mudam sem se falar: em cada curva e regra vale a mudança mais nova
+  await a.eq.commit(a.curvas.choose(a.eq.lines, 'Trio Garoa', 'Chuva', 'plano', false), 'escolha');
+  await flush();
+  await b.eq.commit(b.curvas.choose(b.eq.lines, 'Trio Garoa', 'Chuva', 'grave', false), 'escolha');
+  await b.eq.commit(b.curvas.save(b.eq.lines, 'leve', [1, 0, 0, 0, 0, 0, 0, 0, 0, 1], true).lines, 'curva');
+  await send(a);
+  await send(b);
+  eq([curve(a, 'Trio Garoa', 'Chuva'), curve(b, 'Trio Garoa', 'Chuva'), a.eq.data.curves.has('leve'), holds(a) === holds(b)], ['grave', 'grave', true, true], 'curvas: mudanças feitas nos dois se juntam');
+  // mudar o nome: a curva velha sai, a nova entra e as regras trocam, sem perder nenhuma pelo caminho
+  await a.eq.commit(a.curvas.rename(a.eq.lines, 'grave', 'grave-2'), 'curva');
+  await send(a);
+  eq([curve(b, 'Trio Garoa', 'Outra'), curve(b, 'Trio Garoa', 'Chuva'), b.eq.data.curves.has('grave')], ['grave-2', 'grave-2', false], 'curvas: o nome novo chega na curva e nas regras');
+  // a comparação completa conserta o que faltar, e não muda nada quando está tudo igual
+  const ver = b.eq.ver;
+  await b.sync._t.mergeState(pb, await a.sync._t.buildState(pa));
+  eq([b.eq.ver, pb.need], [ver, true], 'curvas: comparar tudo com os dois iguais não mexe no texto');
+  b.sync._t.reset();
+  await b.eq.commit([], 'excluir');
+  b.sync._t.reset();
+  await b.sync._t.mergeState(pb, await a.sync._t.buildState(pa));
+  eq(holds(b), holds(a), 'curvas: a comparação completa leva todas');
+
+  // Um par da versão anterior confirma o recado sem usar. Quando ele atualiza, recebe todas de uma vez.
+  {
+    const { a, b, pa, pb, send } = await two(false, false);
+    await paste(a, ONE);
+    eq(a.sync._t.log.length, 0, 'curvas: enquanto ninguém do outro lado entende curvas, nada vai');
+    await paste(b, 'curva samba = 1 0 0 0 0 0 0 0 0 1\nRoda Viva | * | samba');
+    a.sync._t.shareEq(pa);
+    a.sync._t.shareEq(pa);
+    b.sync._t.shareEq(pb);
+    eq([pa.eq, a.sync._t.log.length, b.sync._t.log.length], [true, 1, 1], 'curvas: quando ele passa a entender, vão todas, uma vez só');
+    await send(a);
+    await send(b);
+    eq([holds(a) === holds(b), curve(a, 'Roda Viva', 'x'), curve(b, 'Trio Garoa', 'Chuva')], [true, 'samba', 'voz'], 'curvas: os dois ficam com as duas partes');
+    eq(a.sync._t.cleanPair({ id: 'x', k: 'y', peer: { id: 'z' } }).eq, false, 'curvas: um par de antes ainda não recebeu nenhuma');
+  }
+  // Um texto grande vai em vários recados. Entregues um a um, cada um faz sentido com os anteriores.
+  {
+    const { a, b, pb } = await two();
+    const big = Array.from({ length: 40 }, (_, i) => `curva c${i} = ${(i % 15) + 1} 0 0 0 0 0 0 0 0 0`).concat(Array.from({ length: 600 }, (_, i) => `Artista ${i} | Música número ${i} | c${i % 40}`)).join('\n');
+    await paste(a, big);
+    const each = async () => {
+      for (const e of a.sync._t.log.filter((x) => x.seq > pb.got)) {
+        const fx = b.sync._t.newFx();
+        await b.sync._t.applyOps(pb, [[e.seq, e.op]], fx);
+        await b.sync._t.finish(pb, fx);
+      }
+    };
+    const sizes = a.sync._t.log.map((e) => JSON.stringify(e.op).length);
+    eq([sizes.length > 5, Math.max(...sizes) < 6200], [true, true], 'curvas: um texto grande vai em recados pequenos');
+    pb.need = false;
+    await each();
+    eq([holds(a) === holds(b), pb.need, b.eq.copies.length], [true, false, 1], 'curvas: recebidos um a um, dá o mesmo texto (e uma cópia só)');
+    // todas as regras de c0…c19 passam para c20 e as curvas saem, na mesma mudança
+    let lines = a.eq.lines.map((l) => (/\| c1?\d$/.test(l) ? l.replace(/\| c1?\d$/, '| c20') : l)).filter((l) => !/^curva c1?\d =/.test(l));
+    await a.eq.commit(lines, 'arquivo');
+    await each();
+    eq([holds(a) === holds(b), b.eq.data.rules.length, b.eq.data.curves.size], [true, 600, 20], 'curvas: trocar e excluir em vários recados não perde nenhuma regra');
+  }
+  // Sem espaço para gravar no aparelho que recebe: fica como estava, e nada parece excluído por ele.
+  {
+    const { a, b, pa, pb, send } = await two();
+    await paste(b, 'curva samba = 1 0 0 0 0 0 0 0 0 1');
+    await send(b);
+    await paste(a, ONE);
+    const put = b.store.putMany;
+    b.store.putMany = (s, v) => (v.some((x) => x.k === 'eq:texto') ? Promise.reject(new Error('cheio')) : put(s, v));
+    const warn = console.warn;
+    console.warn = () => {};
+    await send(a);
+    console.warn = warn;
+    b.store.putMany = put;
+    eq([b.eq.data.curves.size, b.sync._t.log.length, b.eq.copies.length], [1, 1, 0], 'curvas: sem espaço, o texto fica como estava e nada mais é mandado');
+    await b.sync._t.mergeState(pb, await a.sync._t.buildState(pa));
+    eq(holds(a), holds(b), 'curvas: na próxima comparação completa, elas chegam');
+  }
+  // Uma regra que chega sem a curva dela (um recado perdido no meio) espera, e pede a comparação completa.
+  {
+    const { a, b, pa, pb } = await two();
+    await paste(a, ONE);
+    const rows = a.sync._t.log[0].op.i;
+    pb.need = false;
+    const fx = b.sync._t.newFx();
+    await b.sync._t.applyOps(pb, [[1, { k: 'eq', i: rows.filter(([k]) => k[0] === 'r') }]], fx);
+    await b.sync._t.finish(pb, fx);
+    eq([b.eq.data.rules.length, b.eq.data.errors.length, pb.need], [1, 0, true], 'curvas: regra sem a curva não entra, e o par pede tudo');
+    await b.sync._t.mergeState(pb, await a.sync._t.buildState(pa));
+    eq(holds(b), holds(a), 'curvas: com tudo, entram as duas');
+    // lixo no recado não derruba nada
+    const bad = b.sync._t.newFx();
+    await b.sync._t.applyOps(pb, [[2, { k: 'eq', i: [null, ['x'], ['c\u0001z', { on: true, t: 5, line: 'curva outra = 1' }], ['c\u0001y', { on: true, t: -1, line: 'curva y = 1' }], ['r\u0001q', { on: true, t: 9, line: 'a | b\n | c' }]] }], [3, { k: 'eq' }], [4, { k: 'futuro', i: 1 }]], bad);
+    eq([bad.eq.length, pb.got], [0, 4], 'curvas: o que vem torto é ignorado, e a conta segue');
+  }
+  // Três aparelhos: o do meio repassa, e a mudança para quando todos já têm.
+  {
+    const { a, b, pb } = await two();
+    const c = await device('tablet');
+    const pbc = { ...pairOf('par2', 'cccc000000000003'), eq: true };
+    const pc2 = { ...pairOf('par2', 'bbbb000000000002'), eq: true };
+    b.sync._t.setPairs([pb, pbc]);
+    c.sync._t.setPairs([pc2]);
+    await paste(a, ONE);
+    await deliver(a, b, pb, a.sync.pairs[0]);
+    eq(b.sync._t.log.map((e) => e.skip), ['par'], 'curvas: o aparelho do meio repassa, menos para quem mandou');
+    await deliver(b, c, pc2, pbc);
+    eq([holds(c), c.sync._t.log.length], [holds(a), 0], 'curvas: chegam ao terceiro aparelho');
+  }
+  // Desconectar esquece as horas: ao conectar de novo, os dois juntam o que têm, e nada some por causa de antes.
+  {
+    const { a, b, send } = await two();
+    await paste(a, ONE);
+    await send(a);
+    await a.sync._t.unpair('par');
+    eq([a.sync._t.eqs.size, await a.store.kv('sync:eq', null)], [0, null], 'curvas: sem ninguém conectado, não há horas guardadas');
+    await a.eq.commit(a.curvas.drop(a.eq.lines, a.curvas.dropCurve(a.eq.lines, 'voz')), 'excluir');
+    await a.sync._t.addPair(a.sync._t.cleanPair(pairOf('novo', 'bbbb000000000002')));
+    await b.sync._t.addPair(b.sync._t.cleanPair(pairOf('novo', 'aaaa000000000001')));
+    const [x, y] = [a.sync.pairs[0], b.sync.pairs[0]];
+    await a.sync._t.mergeState(x, await b.sync._t.buildState(y));
+    await b.sync._t.mergeState(y, await a.sync._t.buildState(x));
+    eq([a.eq.data.curves.has('voz'), holds(a) === holds(b)], [true, true], 'curvas: conectar de novo junta as dos dois');
+  }
 }
 
 /* ---------- par guardado ---------- */

@@ -319,6 +319,12 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
         }
     }
 
+    // Um texto para outro app: a lista de apps do Android. A página não manda mais do que cabe (js/nativo.js).
+    @Override public void compartilhar(String titulo, String texto) {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, titulo).putExtra(Intent.EXTRA_TITLE, titulo).putExtra(Intent.EXTRA_TEXT, texto);
+        startActivity(Intent.createChooser(i, null));
+    }
+
     @Override protected void onDestroy() {
         Midia.de(this).fim();
         Midia.de(this).ouvir(null);

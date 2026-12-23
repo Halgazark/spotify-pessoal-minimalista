@@ -130,9 +130,9 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Prateleira (`.shelf`) | Início, artista | Nenhuma capa cortada no computador: a coluna cresce para caber um número inteiro. Setas ‹ › no cabeçalho, que somem quando cabe tudo, e setas do teclado entre cartões. Cada uma tem um tipo de coisa só; "Continue ouvindo" mistura, e por isso o apoio diz o que cada cartão é ("Playlist · 23 músicas", "Álbum · Artista"). A que a pessoa rolou fica no lugar quando a tela se refaz |
 | Chips (`.chip`) | Ordenação | Pílula de 36 px (alvo de 44 px); escolhido = fundo `--ink` |
 | Chave (`.sw`) | Ajustes | 52 × 30 px (alvo de 44 px de altura), `role="switch"` |
-| Abas (`.seg`) | Tela cheia | Segmentos em pílula: Letra, A seguir, Detalhes |
+| Abas (`.seg`) | Tela cheia, Equalizador | Segmentos em pílula: Letra, A seguir, Detalhes; Agora, Curvas, Arquivo |
 | Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu (com "Voltar"). "Ir para o artista" de uma música com vários artistas abre um submenu com cada um |
-| Diálogo (`.dlg`) | Confirmações, nomes | Até 460 px (`.wide`, 640 px), título 22 px, botões alinhados à direita, destrutivo em coral. O foco entra no primeiro campo ou no botão principal à vista, um clique no texto não o tira de lá, e ao fechar ele volta para quem abriu |
+| Diálogo (`.dlg`) | Confirmações, nomes e as janelas do equalizador | Até 460 px (`.wide`, 640 px), título 22 px, botões alinhados à direita, destrutivo em coral. O foco entra no primeiro campo ou no botão principal à vista, um clique no texto não o tira de lá, e ao fechar ele volta para quem abriu |
 | Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada ("Desfazer", "Abrir"), até 2 ao mesmo tempo, sobe acima da barra do player. Um aviso novo do mesmo assunto toma o lugar do anterior: tocar várias vezes seguidas no mesmo botão não pode cobrir a tela. No celular, com um diálogo aberto, vai para o topo: embaixo, cobriria os botões do diálogo |
 | Progresso (`#task`) | Importação, envio entre aparelhos | Canto inferior direito, com título, "12 de 340" e barra fina no destaque. No envio entre aparelhos, "Recebendo do Computador Windows" ou "Enviando para o Celular Android", o tamanho que já passou e o botão "Parar". A importação tem a vez. Em Ajustes, o envio não aparece aqui: o cartão do aparelho já mostra o mesmo |
 | Arrastar arquivos (`#drop`) | Janela inteira | Véu translúcido com desfoque e a mensagem para soltar |
@@ -159,8 +159,8 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Tela cheia (`#np`) | 40 | Deixa o `#app` inerte |
 | Fluxo (`#fx`) | 44 | Deixa o `#app` inerte; nunca fica aberto junto com a tela cheia |
 | Progresso da importação (`#task`) | 50 | |
-| Menus (`.menu`) | 60 | |
 | Diálogos (`.scrim`) | 70 | |
+| Menus (`.menu`) | 75 | Também por cima de um diálogo (1.8): a janela de equalização abre um. Abrir um diálogo fecha o menu que houver |
 | Avisos (`.toasts`) | 80 | |
 | Soltar arquivos (`#drop`) | 90 | |
 | O que se arrasta (`.drag-tip`) | 95 | Só com o mouse |
@@ -172,13 +172,13 @@ A tela cheia, o Fluxo, o progresso, os avisos, os menus e os diálogos ficam for
 
 - **Formato:** SVG inline desenhado à mão para a Trilha, sem biblioteca externa. `u.icon(nome)` devolve `<svg class="ic" viewBox="0 0 24 24">`.
 - **Traço:** 1,8 px com pontas e junções arredondadas, cor `currentColor`, tamanho padrão de 22 px.
-- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `vol`, `mute`, `expand`, `down`, `left`, `right`, `more`, `x`, `sliders`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `layout`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `phone`, `list`, `link`, `scan`, `camera`, `stats`, `calendar`, `image`, `grip`, `lines`, `copy`, `spark`.
+- **Nomes disponíveis:** `home`, `search`, `library`, `album`, `artist`, `note`, `heart`, `heartf`, `plus`, `play`, `pause`, `next`, `prev`, `shuffle`, `repeat`, `queue`, `repeat1`, `vol`, `vol1`, `mute`, `expand`, `down`, `left`, `right`, `more`, `minus`, `undo`, `x`, `sliders`, `eq`, `folder`, `file`, `trash`, `edit`, `mic`, `disc`, `wave`, `layout`, `check`, `download`, `upload`, `clock`, `info`, `refresh`, `computer`, `phone`, `list`, `link`, `scan`, `camera`, `stats`, `calendar`, `image`, `grip`, `lines`, `copy`, `spark`.
 - **Ícone novo:** acrescente o `<path>` no mapa `ICONS` de `js/util.js`, no mesmo estilo: grade de 24, só traço. As exceções preenchidas (com a constante `F`) são:
   - os de transporte: `play`, `pause`, `next`, `prev`;
   - `heartf` e `more`;
   - o alto-falante de `vol` e `mute`.
 - **No HTML estático:** use `<i data-ic="nome"></i>`. O `ui.js` troca pelo SVG no carregamento.
-- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo, Mix do dia e o botão que abre o Fluxo). **`layout`** desenha a Clássica (barra lateral e player) e volta do Fluxo para ela; **`image`** é "Trocar foto…" e "Trocar capa…". **`grip`** é a alça de mudar a ordem, **`lines`** abre a letra inteira no Fluxo, e **`copy`** é "Duplicar". **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco. **`computer`** e **`phone`** são os aparelhos em "Seus aparelhos" (o do cartão segue o nome: "Celular Android", "Tablet Android", "iPhone" e "iPad" ganham `phone`).
+- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo, Mix do dia e o botão que abre o Fluxo). **`layout`** desenha a Clássica (barra lateral e player) e volta do Fluxo para ela; **`image`** é "Trocar foto…" e "Trocar capa…". **`grip`** é a alça de mudar a ordem, **`lines`** abre a letra inteira no Fluxo, e **`copy`** é "Duplicar". **`eq`** (1.8) são três controles em pé, em alturas diferentes: tudo o que é do equalizador. **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco. **`computer`** e **`phone`** são os aparelhos em "Seus aparelhos" (o do cartão segue o nome: "Celular Android", "Tablet Android", "iPhone" e "iPad" ganham `phone`).
 
 ## Gráficos
 
@@ -236,11 +236,31 @@ A interface alternativa (versão 1.4, refeita na 1.7): tela cheia, para deixar t
 - **Avisos:** sobem para o topo, longe dos cartões. A partir de 1000 px de largura, ficam no meio da barra do topo, sem cobrir o título. Com o rio aberto, vão para baixo: em cima, cobririam a música e as abas.
 - **Ao mudar uma medida:** rode `node tests/fluxo.mjs telas` e olhe as capturas (`CAPTURAS=pasta`). O palco não rola: o que não cabe fica cortado, e o teste aponta.
 
+## Equalizador
+
+Versão 1.8. A ideia é uma só: **cada música tem o som dela, e quem troca é a Trilha**. A pessoa escolhe olhando desenhos, e não números.
+
+- **O desenho da curva** (`.ez-g`) é o som que ela faz, do grave (esquerda) ao agudo (direita): uma linha de 2,5 px no destaque, 16% do destaque entre ela e o traço do zero, e o traço em `--track`. É sempre a mesma peça, em cinco tamanhos: 40 px nos botões de escolha, 56 px nos cartões, 84 px na janela, 120 a 140 px no editor e 150 px na página. A altura acompanha a curva mais forte, para uma suave não virar uma reta. Uma curva plana, ou que não está em uso, fica em `--mute`.
+- **Embaixo do desenho grande**, os 10 valores, cada um na coluna da faixa dele. O editor põe os controles nessas mesmas colunas.
+- **A página** tem três abas:
+  - **Agora:** um cartão `--panel` com a música, o nome da curva em 24 px, de onde ela vem ("Escolhida para esta música", "Escolhida para todas de Maré Alta") e o desenho. Ao lado (embaixo, no celular), "Trocar a curva". Depois, "Intensidade" e "Últimas músicas", com o nome da curva de cada uma no destaque.
+  - **Curvas:** "Criar curva" e "Colar equalizações", a busca em pílula, os cartões e "Onde cada curva toca". A regra de uma música que não está na biblioteca fica com a capa em 45%.
+  - **Arquivo:** linhas como as de Ajustes (`.set-row`): o que faz, em negrito, uma frase e o botão. "Como escrever o texto" abre ali mesmo, com uma seta ao lado que gira.
+  - **Sem nenhuma curva**, nada de abas: uma frase, "Colar equalizações" (principal) e "Criar curva".
+- **Escolher uma curva** (`.ez-tile`): botões de pelo menos 124 × 90 px com o desenho e o nome. O escolhido tem borda de 2 px no destaque e 7% dele no fundo. Com o mouse em cima, a borda fica em `--ink`; no toque, não, porque ficaria presa no último botão tocado. Tocar num deles já faz ouvir, e nada fica salvo: o cartão diz "Ouvindo, sem salvar ainda", e **"Só esta música"** e **"Todas deste artista"** sobem para o pé da tela, sempre à vista (`.ez-use.on`), até a pessoa decidir. O que já vale tem um ✓.
+- **A janela "Equalização"** (`.dlg.ez-win`) é essa mesma escolha para qualquer música ou artista, a partir de um menu ou do player. 580 px no computador; no celular, sobe de baixo com a largura toda e cantos de 18 px em cima.
+- **O editor** (`.dlg.ez-ed`): no computador, 860 px, com 10 controles em pé. No celular, a tela toda, com uma linha por faixa: o nome, −, a faixa de arrastar, + e o valor. − e + têm 44 px, mudam de meio em meio, e segurar repete. O desenho fica preso no alto enquanto as linhas rolam (não com o celular deitado, onde sobraria uma linha só). Graves, médios e agudos aparecem embaixo do desenho, para quem não conhece Hz.
+- **Um controle que tem zero no meio** pinta do zero até onde está (`.ez-r`), e não da ponta.
+- **Colar** (`.dlg.ez-paste`): "Colar do que copiei" e "Abrir arquivo", a caixa de texto e "Conferir". O resumo vem antes de "Aplicar": uma frase com quantas curvas e regras mudam e a lista, com + (nova), as setas de `refresh` (troca) e a lixeira (sai). Com erro, a frase em coral diz a linha e o que há de errado, e a caixa continua como estava.
+- **No player:** o botão `eq` na barra (a partir de 1000 px), ligado quando há uma curva tocando; em "Tocando agora" e no Fluxo, uma etiqueta com o nome da curva ("Sem curva", "Experimentando", "Desligado"). A etiqueta só existe para quem tem alguma curva: quem não usa o equalizador não vê nada de novo.
+- **Palavras.** A pessoa lê "curva", "regra", "intensidade", "grave" e "agudo". Não lê dB, ganho, banda, preamp, limitador nem Q. Quando o volume baixa para a curva caber, o cartão diz "toca mais baixo, para não distorcer". Hz aparece só como nome da faixa. "Sem equalização" é a curva plana; `plano` só no texto.
+- **Excluir** pergunta antes e lista as regras que saem junto. Toda mudança tem "Desfazer" no aviso.
+
 ## Aparelhos conectados
 
 Versão 1.5 (com o leitor de código e os avisos de conexão da 1.6, e as novas tentativas da 1.7). O celular com as mesmas músicas do computador. Tudo acontece em Ajustes → Seus aparelhos, em diálogos e no canto do progresso: nenhuma tela nova na barra lateral.
 
-- **Sem aparelho:** uma frase ("Tenha no celular as mesmas músicas daqui, com as mesmas curtidas, playlists, contagens de plays e Retrospectiva") e o botão principal "Conectar um celular". No celular, a nota "Comece pelo computador" vem antes (abrir a Trilha nele, tocar em "Conectar um celular" e depois em "Ler código" aqui); os botões são "Ler código" (principal, ícone `scan`) e "Mostrar código daqui" (secundário). Com um aparelho conectado, o celular mostra os dois lado a lado, embaixo dos cartões.
+- **Sem aparelho:** uma frase ("Tenha no celular as mesmas músicas daqui, com as mesmas curtidas, playlists, curvas do equalizador, contagens de plays e Retrospectiva") e o botão principal "Conectar um celular". No celular, a nota "Comece pelo computador" vem antes (abrir a Trilha nele, tocar em "Conectar um celular" e depois em "Ler código" aqui); os botões são "Ler código" (principal, ícone `scan`) e "Mostrar código daqui" (secundário). Com um aparelho conectado, o celular mostra os dois lado a lado, embaixo dos cartões.
 - **Conectar:** o diálogo do QR (componente "QR code do pareamento") diz o que fazer em três passos curtos (no celular, abrir a Trilha em Ajustes → Seus aparelhos e tocar em "Ler código"; apontar para o código, ou, sem a Trilha no celular ainda, usar a câmera do celular e tocar no link; deixar a Trilha aberta nos dois) e mostra o estado numa linha só: "Preparando o código…", "Esperando o celular…", "Celular encontrado. Terminando a conexão…", "Pronto: conectado com o Celular Android." Pronto, o diálogo fecha sozinho em 1,5 s, e os dois aparelhos mostram o aviso "Conectado com o …".
 - **Ler código** (celular): "Abrindo a câmera…" e, com a câmera aberta, "Aponte para o código que aparece no computador.". Um QR de outro lugar diz "Este código não é da Trilha…" (no máximo a cada 3 s) e o leitor continua. Com o código certo, o diálogo fecha e a conexão segue direto em "Conectando…", sem a pergunta "Conectar aparelhos?": apontar a câmera para o código já foi a escolha. Sem câmera, com a câmera bloqueada ou sem leitor de QR no navegador, uma frase diz o motivo e o campo de colar aparece.
 - **No celular, pelo link:** o link abre a Trilha e pergunta antes ("Conectar aparelhos?", com "Cancelar" e "Conectar"); depois, "Conectando…" com o que está fazendo. Na primeira vez, "Quais músicas trazer?": "Todas as músicas" e, se fizer diferença, "Só as curtidas e as das playlists", cada uma com quantas são e o tamanho, e "Agora não". A frase de baixo lembra que curtidas, playlists e estatísticas ficam iguais de qualquer jeito.
@@ -347,7 +367,7 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
 - **Confirmações** só para o que não tem volta ("Limpar a biblioteca?", "Desvincular pasta?"). Elas explicam o que acontece com os arquivos: "Os arquivos originais não são tocados."
 - **Números** com plural certo (`u.plural`: "1 música", "12 músicas") e separador de milhar brasileiro.
 - **Aspas curvas** (“ ”) em nomes vindos da biblioteca.
-- **Termos técnicos** só onde ajudam quem procura, como na dica "Letras embutidas no arquivo (USLT, LYRICS) ou um .lrc com o mesmo nome". Nunca em mensagens de erro.
+- **Termos técnicos** só onde ajudam quem procura, como na dica "Letras embutidas no arquivo (USLT, LYRICS) ou um .lrc com o mesmo nome". Nunca em mensagens de erro, nem no equalizador (veja "Equalizador", em "Palavras").
 - **Sem** caixa alta com espaçamento, sem emojis como ícone, sem slogans.
 
 ## O que não fazer

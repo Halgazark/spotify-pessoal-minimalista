@@ -11,7 +11,7 @@
 // envio.mjs, e a troca de versão do app, em atualizacao.mjs.
 
 import { start, ok, PC, PHONE } from './navegador.mjs';
-import { strange } from './estranha.mjs';
+import { strange, curves } from './estranha.mjs';
 
 const t = await start({ expected: /A sua biblioteca não respondeu agora/ });
 const eq = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: ${JSON.stringify(a)} (devia ser ${JSON.stringify(b)})`);
@@ -123,6 +123,76 @@ async function computador() {
     eq(await inside(), 'INPUT', 'Tab no último botão');
     await g.p.keyboard.press('Escape');
     await g.p.waitForSelector('#layer .dlg', { state: 'detached' });
+  });
+
+  await g.step('Ctrl+K, um clique num aviso e outra janela por cima: o teclado não sai da janela aberta', async () => {
+    await g.js(async () => {
+      await V.eq.commit(V.curvas.lines('curva rock = +4 +3 +1 0 -1 0 +1 +2 +3 +3\nVários | * | rock'), 'colar');
+      void V.eqTela.open('t:' + [...V.lib.tracks.keys()][0]);
+    });
+    const inside = () => g.js(() => [...document.querySelectorAll('#layer .dlg')].pop().contains(document.activeElement));
+    ok(await inside(), 'ao abrir');
+    await g.p.keyboard.press('Control+k');
+    ok(await inside(), 'Ctrl+K levou o foco para a busca, por baixo da janela');
+    await g.js(() => V.ui.toast('Um aviso qualquer'));
+    await g.p.click('#toasts .toast:has-text("Um aviso qualquer")');
+    ok(await inside(), 'o clique no aviso tirou o foco da janela');
+    await g.js(() => document.querySelector('#b-play').focus());
+    await g.p.keyboard.press('Tab');
+    ok(await inside(), 'com o foco fora da janela, o Tab passeou pela página de trás');
+    // O editor abre por cima. Ao salvar, a janela de baixo é redesenhada, e o botão que o abriu já não existe.
+    await g.p.click('.ez-win .ez-tile[data-val="rock"]');
+    await g.p.click('.ez-win [data-key="edit"]');
+    await g.p.waitForSelector('.ez-ed');
+    await g.p.click('.ez-ed [data-b="0"] [data-e="less"]');
+    await g.p.click('.ez-ed [data-e="save"]');
+    await g.p.waitForSelector('.ez-ed', { state: 'detached' });
+    ok(await inside(), 'o editor fechou, e o foco não voltou para a janela de baixo');
+    await g.p.keyboard.press('Escape');
+    await g.p.waitForSelector('#layer .dlg', { state: 'detached' });
+    await g.js(async () => {
+      await V.eq.commit([], 'excluir');
+      document.querySelector('#toasts').textContent = ''; // o "Desfazer" daqui não pode ficar para a etapa seguinte
+    });
+  });
+
+  await g.step('um clique fora fecha só a janela de cima, e o teclado fica na de baixo, na pergunta ou em quem a abriu', async () => {
+    const top = () => g.js(() => [...document.querySelectorAll('#layer .dlg')].pop().contains(document.activeElement));
+    const edit = async () => {
+      await g.p.click('.ez-win [data-key="edit"]');
+      await g.p.waitForSelector('.ez-ed');
+    };
+    await g.js(async () => {
+      await V.eq.commit(V.curvas.lines('curva rock = +4 +3 +1 0 -1 0 +1 +2 +3 +3\nVários | * | rock'), 'colar');
+      document.querySelector('#b-play').focus();
+      void V.eqTela.open('t:' + [...V.lib.tracks.keys()][0]);
+    });
+    await g.p.click('.ez-win .ez-tile[data-val="rock"]');
+    await edit();
+    await g.p.mouse.click(20, 20);
+    await g.p.waitForSelector('.ez-ed', { state: 'detached' });
+    ok(await top(), 'o editor fechou, e o foco não ficou na janela de baixo');
+    await edit();
+    await g.p.click('.ez-ed [data-b="0"] [data-e="less"]');
+    await g.p.mouse.click(20, 20);
+    await g.p.waitForSelector('.dlg:has-text("Salvar as mudanças?")');
+    ok(await top(), 'a pergunta abriu, e o foco não ficou nela');
+    await g.p.click('.dlg:has-text("Salvar as mudanças?") button:has-text("Descartar")');
+    await g.p.waitForSelector('.ez-ed', { state: 'detached' });
+    // Apertar dentro e soltar fora (quem seleciona um texto, por exemplo) não fecha.
+    const h = await g.p.locator('.ez-win h2').boundingBox();
+    await g.p.mouse.move(h.x + 5, h.y + h.height / 2);
+    await g.p.mouse.down();
+    await g.p.mouse.move(20, 20, { steps: 4 });
+    await g.p.mouse.up();
+    ok(await g.js(() => !!document.querySelector('.ez-win')), 'soltar fora, depois de apertar dentro, fechou a janela');
+    await g.p.mouse.click(20, 20);
+    await g.p.waitForSelector('#layer .dlg', { state: 'detached' });
+    eq(await g.js(() => document.activeElement.id), 'b-play', 'fechada a última janela, o foco devia voltar para quem a abriu');
+    await g.js(async () => {
+      await V.eq.commit([], 'excluir');
+      document.querySelector('#toasts').textContent = '';
+    });
   });
 
   await g.step('um atalho do Android abre outra tela com uma janela aberta: a janela fecha, e a tela pedida aparece', async () => {
@@ -472,7 +542,64 @@ async function dedo() {
     });
     await g.until(() => window.__antes !== document.querySelector('#view').firstElementChild, null, 'a tela se refazer (ela achava que o dedo continuava ali)', 3000);
   });
+  await g.step('um toque fora da janela só a fecha: o que está por trás dela não é apertado', async () => {
+    const row = await g.js(() => {
+      V.ui.go('musicas');
+      window.__toques = [];
+      document.addEventListener('click', (e) => window.__toques.push(e.target.className || e.target.tagName), true);
+      void V.ui.confirmDlg('Uma pergunta?', 'Um texto qualquer.', 'Sim').then((v) => (window.__resposta = v));
+      const box = document.querySelector('#layer .dlg').getBoundingClientRect();
+      const r = [...document.querySelectorAll('#view .tr')].map((x) => x.getBoundingClientRect()).find((x) => x.top > 80 && x.bottom < box.top);
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, was: V.player.current };
+    });
+    await g.p.touchscreen.tap(row.x, row.y);
+    await g.p.waitForSelector('#layer .dlg', { state: 'detached' });
+    await g.p.waitForTimeout(500);
+    const now = await g.js(() => ({ hits: window.__toques, answer: window.__resposta, current: V.player.current }));
+    ok(now.answer === false && now.current === row.was && now.hits.join() === 'scrim', `o toque passou pela janela: ${JSON.stringify(now)}`);
+  });
   await g.close();
+  const m = await t.open('celular, menus', PHONE); // com as músicas de exemplo, que tocam
+  await m.step('um toque fora de um menu só o fecha, e o toque seguinte já vale; rolar com o menu aberto também o fecha', async () => {
+    await m.js(() => V.ui.go('musicas'));
+    await m.p.waitForSelector('#view .tr');
+    // As linhas inteiras à vista: o começo do nome, que não é botão nem link, e o ⋯.
+    const rows = () => m.js(() => [...document.querySelectorAll('#view .tr')].map((r) => {
+      const [box, more, name] = [r, r.querySelector('[data-act="row-menu"]'), r.querySelector('.tn')].map((x) => x.getBoundingClientRect());
+      return { id: r.dataset.id, x: name.left + 6, y: name.top + name.height / 2, more: [more.left + more.width / 2, more.top + more.height / 2], top: box.top, bottom: box.bottom };
+    }).filter((r) => r.top > 80 && r.bottom < innerHeight - 180));
+    const open = async (r) => {
+      await m.p.touchscreen.tap(...r.more);
+      await m.p.waitForSelector('#layer .menu');
+      await m.p.waitForTimeout(100); // o menu só ouve os toques fora depois do que o abriu
+    };
+    // Uma linha que o menu não cobre, e que não é a que está tocando.
+    const free = async (but) => {
+      const box = await m.js(() => document.querySelector('#layer .menu').getBoundingClientRect().toJSON());
+      return (await rows()).find((r) => r.id !== but && (r.x < box.left - 4 || r.y < box.top - 4 || r.y > box.bottom + 4));
+    };
+    const now = () => m.js(() => ({ menu: !!document.querySelector('#layer .menu'), current: V.player.current, at: V.ui.route.v }));
+    const was = await now();
+    await open((await rows())[0]);
+    const a = await free();
+    await m.p.touchscreen.tap(a.x, a.y);
+    await m.p.waitForTimeout(400);
+    eq(await now(), was, 'o toque fora do menu fez mais do que fechá-lo');
+    await m.p.touchscreen.tap(a.x, a.y);
+    await m.until((id) => V.player.current === id, a.id, 'tocar a música, no toque seguinte', 4000);
+    // O dedo que rola não vira clique: o menu fecha, e o próximo toque não se perde.
+    await open((await rows())[0]);
+    const b = await free(a.id);
+    await m.touch('touchStart', b.x, b.y);
+    for (let i = 1; i <= 6; i++) await m.touch('touchMove', b.x, b.y - i * 20);
+    await m.touch('touchEnd');
+    await m.p.waitForTimeout(700);
+    ok(!(await now()).menu, 'o menu continuou aberto depois de rolar');
+    const c = (await rows()).find((r) => r.id !== a.id);
+    await m.p.touchscreen.tap(c.x, c.y);
+    await m.until((id) => V.player.current === id, c.id, 'tocar a música, no primeiro toque depois de rolar', 4000);
+  });
+  await m.close();
 }
 
 /* =================== a abertura, com o banco lento ou que não abre =================== */
@@ -563,11 +690,18 @@ async function telas(label, opts, sizes) {
           while (p !== root && getComputedStyle(p).overflowX === 'visible') p = p.parentElement;
           if (p === root) out.push(`${e.tagName.toLowerCase()}.${String(e.className.baseVal ?? e.className).trim().replace(/\s+/g, '.')} (${Math.round(r.left)} a ${Math.round(r.right)}, a tela vai de ${Math.round(at)} a ${Math.round(end)})`);
         }
+        // Uma palavra sem fim transborda sem a caixa dela passar de lugar nenhum: a tela, a janela ou o menu rola de lado.
+        for (const box of [root, ...root.querySelectorAll('.dlg, .menu')]) {
+          if (box.scrollWidth <= box.clientWidth + 1 || /hidden|clip/.test(getComputedStyle(box).overflowX)) continue;
+          const who = [...box.querySelectorAll('*')].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible').pop() || box;
+          out.push(`o texto de ${who.tagName.toLowerCase()}.${String(who.className).trim().replace(/\s+/g, '.')} transborda (${box.scrollWidth} de ${box.clientWidth}): “${who.textContent.trim().slice(0, 40)}”`);
+        }
         return out.slice(0, 2);
       };
     });
   });
   await g.js(strange);
+  await g.js(curves);
   for (const [width, height] of sizes) {
     const size = `${width}×${height}`;
     await g.p.setViewportSize({ width, height });
@@ -627,12 +761,50 @@ async function telas(label, opts, sizes) {
       ok(!bad.length, bad.slice(0, 4).join(' | '));
     });
 
+    await g.step(`${size}: o equalizador também não, nas três partes, com curvas e regras de nome enorme`, async () => {
+      const bad = await g.js(async () => {
+        const by = (re) => [...V.lib.tracks.values()].find((t) => re.test(t.title)).id;
+        const out = [];
+        const tab = (id) => document.querySelector(`#ez-t-${id}`).click();
+        V.ui.go('equalizador');
+        const ofBig = [...V.lib.tracks.values()].find((t) => /^Umapal/.test(V.lib.artistsOf(t)[0]) && V.eq.of(t).kind === 'artist').id; // a curva dela é a de todas do artista de nome enorme
+        for (const [re, id] of [/^Umapal/, /^Uma frase/, /^أ/, /^🎵/].map((re) => [re, by(re)]).concat([['a do artista', ofBig]])) {
+          V.player.playContext([id], 0, null);
+          tab('agora');
+          await __espera(80);
+          if (!document.querySelector('#ez .ez-cur')) out.push(`${re}: a curva da música não apareceu`);
+          document.querySelector('.ez-tile:not([aria-pressed="true"]):not(.more)').click(); // escolhida e ainda não salva: aparece "Usar em"
+          await __espera(40);
+          if (!document.querySelector('#ez .ez-use.on')) out.push(`${re}: não perguntou onde usar a curva`);
+          for (const x of __passa('#main')) out.push(`agora: ${x}`);
+        }
+        V.player.pause();
+        tab('curvas');
+        await __espera(80);
+        if (document.querySelectorAll('#ez-rules .ez-row').length < 10) out.push('as regras não apareceram');
+        for (const x of __passa('#main')) out.push(`curvas: ${x}`);
+        tab('arquivo');
+        document.querySelector('#ez-file details').open = true;
+        await __espera(80);
+        for (const x of __passa('#main')) out.push(`arquivo: ${x}`);
+        return out;
+      });
+      ok(!bad.length, bad.slice(0, 4).join(' | '));
+    });
+
     await g.step(`${size}: menus e janelas abrem à vista, inteiros na tela, e o foco vai para dentro`, async () => {
       const bad = await g.js(async () => {
         const L = V.lib;
         const pick = (m, re) => [...m.values()].find((x) => re.test(x.title || x.name));
         const track = pick(L.tracks, /^Umapal/);
         const list = pick(L.playlists, /^Umapal/);
+        const press = (sel) => {
+          const el = document.querySelector(sel);
+          if (!el) throw new Error(`não achei ${sel}`);
+          el.click();
+        };
+        const [named] = [...V.eq.data.info].find(([, it]) => !it.own);
+        const [own] = [...V.eq.data.info].find(([, it]) => it.own);
         const big = new File([new Uint8Array(9)], 'Uma música.mp3', { type: 'audio/mpeg' });
         Object.defineProperty(big, 'size', { value: 3e9 });
         const open = {
@@ -651,6 +823,19 @@ async function telas(label, opts, sizes) {
           'músicas que sumiram': () => V.ui.askGone({ root: { name: list.name }, gone: 30, total: 66 }),
           'como guardar as músicas': () => V.ui.importFlow([{ path: 'Uma música.mp3', file: big }]),
           'atalhos de teclado': () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true })),
+          'equalização da música': () => V.eqTela.open('t:' + track.id),
+          'equalização do artista': () => V.eqTela.open('a:' + L.artistsOf(track)[0]),
+          'menu de uma curva': () => (V.ui.go('equalizador'), press('#ez-t-curvas'), press('[data-key="curve"]')),
+          'menu de uma regra': () => press('[data-key="rule"]'),
+          'excluir uma curva usada': () => (press('[data-key="curve"]'), [...document.querySelectorAll('#layer .menu button')].pop().click()),
+          'editor de curvas': () => V.eqTela.edit({ name: named }),
+          'editor, com os valores de uma música só': () => V.eqTela.edit({ name: own }),
+          'nome de uma curva nova': () => (V.eqTela.edit({ name: named }), press('.ez-ed [data-e="as"]')),
+          'colar equalizações': () => V.eqTela.paste(),
+          'colar equalizações, o que muda': () => (V.eqTela.paste(V.eq.text().replace(/= .*/g, '= 1 1 1 1 1 1 1 1 1 1')), press('.ez-paste [data-e="check"]')),
+          'editar o arquivo das curvas': () => (press('#ez-t-arquivo'), press('[data-key="file"]')),
+          'cópias das curvas': () => press('[data-key="copies"]'),
+          'apagar todas as curvas': () => press('[data-key="wipe"]'),
         };
         const out = [];
         for (const [name, go] of Object.entries(open)) {

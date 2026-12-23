@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.7.2">
+<meta name="versao" content="1.8">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -43,7 +43,8 @@
       <div class="side-new" id="side-new" aria-hidden="true"><i data-ic="plus"></i><span class="label">Nova playlist</span></div>
       <nav class="nav pls" id="side-pls" aria-label="Suas playlists"></nav>
     </div>
-    <nav class="nav foot" aria-label="Ajustes">
+    <nav class="nav foot" aria-label="Equalizador e ajustes">
+      <a href="#equalizador" data-go="equalizador" data-nav="equalizador" title="Equalizador"><i data-ic="eq"></i><span class="label">Equalizador</span></a>
       <a href="#ajustes" data-go="ajustes" data-nav="ajustes" title="Ajustes"><i data-ic="sliders"></i><span class="label">Ajustes</span></a>
     </nav>
   </aside>
@@ -112,6 +113,7 @@
       <button class="ib mode" id="b-queue" data-act="toggle-queue" aria-label="Fila" aria-pressed="false" title="Fila (Q)"><i data-ic="queue"></i></button>
       <button class="ib" id="b-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
       <input class="range vol" type="range" id="vol" min="0" max="100" step="1" value="100" aria-label="Volume">
+      <button class="ib mode x-eq" id="b-eq" data-act="eq" data-key="now" aria-label="Equalizador" aria-pressed="false" title="Equalizador"><i data-ic="eq"></i></button>
       <button class="ib x-fx" data-act="fluxo" aria-label="Abrir o Fluxo" title="Fluxo (V)"><i data-ic="wave"></i></button>
       <button class="ib x-np" data-act="open-np" aria-label="Tocando agora em tela cheia" title="Tela cheia (F)"><i data-ic="expand"></i></button>
     </div>
@@ -149,7 +151,7 @@
       </div>
       <div class="prog np-prog">
         <input class="range" type="range" id="np-seek" min="0" max="1000" step="1" value="0" aria-label="Posição na música">
-        <div class="np-times"><span class="t" id="np-cur">0:00</span><span class="badge" id="np-q"></span><span class="t" id="np-dur">0:00</span></div>
+        <div class="np-times"><span class="t" id="np-cur">0:00</span><span class="np-tags"><span class="badge" id="np-q"></span><button class="badge" id="np-eq" data-act="eq" data-key="now" hidden></button></span><span class="t" id="np-dur">0:00</span></div>
       </div>
       <div class="btns np-btns">
         <button class="ib mode" id="np-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false"><i data-ic="shuffle"></i></button>
@@ -200,6 +202,7 @@
     <div class="fx-pills">
       <button class="fx-pill" id="fx-lyr-btn" aria-pressed="true" hidden><i data-ic="mic"></i>Letra</button>
       <button class="fx-pill" id="fx-lyr-all" aria-pressed="false" aria-label="Letra inteira" title="Letra inteira" hidden><i data-ic="lines"></i></button>
+      <button class="fx-pill" id="fx-eq" data-act="eq" data-key="now" hidden></button>
     </div>
     <span class="t" id="fx-dur">0:00</span>
   </div>
@@ -255,6 +258,7 @@
 <input type="file" id="in-folder" webkitdirectory multiple hidden>
 <input type="file" id="in-files" multiple accept="audio/*,.mp3,.flac,.m4a,.m4b,.aac,.ogg,.oga,.opus,.wav,.webm,.lrc,.jpg,.jpeg,.png,.webp" hidden>
 <input type="file" id="in-backup" accept=".json,application/json" hidden>
+<input type="file" id="in-eq" accept=".txt,text/plain" hidden>
 
 <script src="js/util.js"></script>
 <script src="js/nativo.js"></script>
@@ -268,6 +272,9 @@
 <script src="js/rede.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/player.js"></script>
+<script src="js/curvas.js"></script>
+<script src="js/som.js"></script>
+<script src="js/equalizador.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/views.js"></script>
@@ -278,6 +285,7 @@
 <script src="js/pwa.js"></script>
 <script src="js/aparelhos.js"></script>
 <script src="js/copias.js"></script>
+<script src="js/equalizador-tela.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

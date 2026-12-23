@@ -8,7 +8,7 @@
   const L = V.lib;
   const P = V.player;
   const UI = V.ui;
-  const TOP = ['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'ajustes'];
+  const TOP = ['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'equalizador', 'ajustes'];
   UI.TOP = TOP;
 
   /* ---------- ações ---------- */
@@ -228,6 +228,8 @@
     'open-app': () => V.plat.install(true),
     'desk-perms': () => V.plat.perms(),
     'pwa-install': () => V.pwa.install(),
+    // Equalizador (equalizador-tela.js): o que fazer vem em data-key, e com o quê, em data-val.
+    eq: (el) => V.eqTela.act(el),
     // Aparelhos conectados (aparelhos.js).
     'sync-invite': () => V.devices.invite(),
     'sync-scan': () => V.devices.scan(),
@@ -293,7 +295,11 @@
       shut();
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'k') return e.preventDefault(), focusSearch();
+    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (!document.querySelector('.scrim')) focusSearch(); // com uma janela aberta, a busca está por baixo dela
+      return;
+    }
     // <a data-go> sem href (artistas na barra e no tocando agora, playlists da barra lateral): o
     // navegador não transforma o Enter em clique nesses links, então o clique vem daqui.
     if (k === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && t.matches && t.matches('a[data-go]:not([href])')) return e.preventDefault(), t.click();
@@ -345,6 +351,7 @@
             break;
           }
           case 'n': e.preventDefault(); UI.newPlaylist(); break;
+          case 'e': V.eqTela.toggle(); break;
           case 'q':
             // Com o Fluxo ou a tela cheia na frente, a fila aparece dentro deles (o painel da Clássica fica por baixo).
             if (V.fluxo.on) V.fluxo.chip('next', true);
@@ -410,6 +417,7 @@
     await L.load();
     V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada
     if (!L.tracks.size && !(await V.store.kv('demoDone', false))) await V.demo.install().catch((e) => console.warn('Trilha: exemplos', e));
+    await V.eq.load(); // antes do player: a música restaurada já aparece com a curva dela
     await P.restore();
     UI.paintSidePlaylists();
     UI.paintTrack(L.tracks.get(P.current) || null);

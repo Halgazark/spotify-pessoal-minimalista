@@ -1,6 +1,6 @@
 /* Trilha · sync.js
  * Aparelhos conectados: o celular com as mesmas músicas do computador e, nos dois, as mesmas
- * curtidas, playlists, contagens de plays, tocadas recentemente e Retrospectiva.
+ * curtidas, playlists, curvas do equalizador, contagens de plays, tocadas recentemente e Retrospectiva.
  *
  * Como funciona (detalhes em docs/ARQUITETURA.md, seção "Aparelhos conectados"):
  *   - Pareamento: o computador mostra um QR code com um link de uso único (#parear=<segredo>). O
@@ -16,7 +16,8 @@
  *     Na mesma conexão vai também o estado completo (diário de escuta inteiro, curtidas, playlists,
  *     imagens escolhidas), que conserta qualquer diferença.
  *   - Junção: escutas se somam (cada escuta é um registro com momento e música); curtidas, playlists
- *     e imagens ficam com a mudança mais recente; "apagar histórico" vale para os dois.
+ *     e imagens ficam com a mudança mais recente; "apagar histórico" vale para os dois. No equalizador, a
+ *     mudança mais recente vale para cada curva e cada regra, e não para o texto inteiro.
  *
  * Desligado dentro do artefato do Claude (iframe) e onde faltar crypto.subtle, WebSocket ou WebRTC.
  */
@@ -152,12 +153,14 @@
   let pd = {}; // playlists apagadas: { id: momento }
   let zera = 0; // último "apagar histórico de escuta" (daqui ou de um par)
   let gone = {}; // pares desfeitos: id do par → id do aparelho de lá (conectar de novo devolve as cópias)
+  let eqs = new Map(); // equalizador: cada curva e regra, com a hora da última mudança (curvas.js, stamp)
   const live = new Map(); // id do par → conexão em andamento (relays, sessão)
 
   const kvLog = (n) => 'sync:o:' + String(n).padStart(12, '0');
   const savePairs = u.debounce(() => store.setKv('sync:pares', S.pairs).catch(() => {}), 150);
   const saveExcl = () => store.setKv('sync:excl', [...excl]).catch(() => {});
   const savePd = () => store.setKv('sync:pd', pd).catch(() => {});
+  const saveEqs = () => store.setKv('sync:eq', [...eqs]).catch(() => {});
   const tell = u.debounce(() => V.emit('sync'), 80); // telas redesenham
 
   function cleanPair(p) {
@@ -183,6 +186,7 @@
       // Músicas que ficaram sem a imagem da capa na última comparação completa (bare). Um par de antes da 1.7
       // não tem: com -1, os dois comparam tudo uma vez, e as capas e fotos perdidas voltam.
       bare: Number.isFinite(p.bare) ? p.bare : -1,
+      eq: p.eq === true, // já mandei a ele todas as curvas daqui; depois disso, só o que muda (shareEq)
     };
   }
   // Músicas vindas deste par que apontam para uma capa que não está aqui. Até a 1.6.2, a limpeza de capas
@@ -357,6 +361,81 @@
   });
   V.on('cleared-all', () => void reset());
 
+  /* ---------- as curvas do equalizador ---------- */
+  // Cada curva com nome e cada regra é um item com a hora da última mudança; o que foi excluído fica marcado, para
+  // não voltar do outro aparelho. As contas (stamp, join, bring) são de curvas.js; aqui, só o caminho. Num aparelho
+  // sem ninguém conectado nada disto existe: ao conectar, os dois juntam o que têm.
+  const EQ_OP = 6000; // tamanho de um recado de curvas, em letras de JSON
+  let eqBusy = false; // gravando o que veio de outro aparelho: isto não é uma mudança daqui
+  // As curvas que valem vão antes das regras que as usam, e as excluídas, depois das regras que as deixaram: um texto
+  // grande vai em vários recados, e cada um tem que fazer sentido com os anteriores.
+  function eqOps(rows) {
+    const rank = ([k, s]) => (k[0] !== 'c' ? 1 : s.on ? 0 : 2);
+    const out = [];
+    let size = EQ_OP;
+    for (const row of rows.slice().sort((a, b) => rank(a) - rank(b))) {
+      const n = JSON.stringify(row).length;
+      if (size + n > EQ_OP) out.push({ k: 'eq', i: [] }), (size = 0);
+      out[out.length - 1].i.push(row);
+      size += n;
+    }
+    return out;
+  }
+  // O texto das curvas mudou aqui, ou tinha mudado e não deu tempo de anotar: o que está diferente ganha a hora t e
+  // vira recado. Um par que ainda não recebeu nenhuma curva vai receber todas de uma vez (shareEq).
+  function noteEq(t = Date.now()) {
+    if (!V.eq || eqBusy || !S.ready || !S.pairs.length) return;
+    const was = eqs;
+    eqs = V.curvas.stamp(was, V.eq.lines, t, S.me.id);
+    const rows = [...eqs].filter(([k, s]) => was.get(k) !== s);
+    if (!rows.length) return;
+    saveEqs();
+    if (S.pairs.some((p) => p.eq)) for (const op of eqOps(rows)) addLog(op, null);
+  }
+  // Ao abrir e ao conectar: o que ainda não tem hora ganha a da última mudança do texto.
+  const catchUpEq = () => noteEq((V.eq && V.eq.at) || Date.now());
+  V.on('eq-texto', (why) => why !== 'aparelho' && noteEq());
+  // O outro aparelho entende curvas (a partir da 1.8, ele diz no recado e no "estou aqui") e ainda não recebeu as
+  // daqui: vão todas, uma vez. Uma versão mais velha confirma o recado das curvas sem usar: por isso espera ele dizer.
+  function shareEq(pair) {
+    if (pair.eq || !V.eq) return;
+    catchUpEq();
+    pair.eq = true;
+    savePairs();
+    for (const op of eqOps([...eqs])) addLog(op, null);
+  }
+  const cleanEq = (rows) =>
+    (Array.isArray(rows) ? rows : [])
+      .slice(0, 20000)
+      .filter((x) => Array.isArray(x) && x[1] && typeof x[1] === 'object' && x[1].t > 0 && x[1].t < 1e15 && typeof x[1].line === 'string' && x[1].line.length < 4000 && !/[\r\n]/.test(x[1].line) && V.curvas.itemKey(x[1].line) === x[0])
+      .map(([k, s]) => [k, { on: s.on === true, t: +s.t, by: text(s.by, 40), line: s.line, block: text(s.block, 300) }]);
+  // Junta as curvas do par com as daqui, uma junção de cada vez. full: vieram na comparação completa.
+  let eqJob = Promise.resolve();
+  const mergeEq = (pair, rows, full) => (eqJob = eqJob.then(() => bringEq(pair, rows, full)).catch((e) => console.warn('Trilha: curvas', e)));
+  async function bringEq(pair, rows, full) {
+    const C = V.curvas;
+    catchUpEq(); // uma mudança daqui ainda sem hora não pode perder por falta dela
+    const got = new Map();
+    for (const [k, s] of rows) if (!got.has(k) || s.t >= got.get(k).t) got.set(k, s);
+    const was = eqs;
+    const joined = C.join(was, got);
+    const r = C.bring(V.eq.lines, joined);
+    if (r.changed) {
+      eqBusy = true;
+      try {
+        await V.eq.commit(r.lines, 'aparelho');
+      } finally {
+        eqBusy = false;
+      }
+    }
+    eqs = r.state;
+    saveEqs();
+    // Uma regra cuja curva não chegou (faltou um recado no meio): a comparação completa traz as duas.
+    if (!full && [...joined].some(([k, s]) => s.on && !r.state.has(k))) pair.need = true;
+    for (const op of eqOps([...eqs].filter(([k, s]) => was.get(k) !== s))) forward(op, pair.id);
+    noteEq(); // o que a pessoa mudou enquanto gravava
+  }
+
   /* ---------- aplicar o que veio do par ---------- */
   function cleanOp(op) {
     if (!op || typeof op !== 'object' || typeof op.k !== 'string') return null;
@@ -376,6 +455,8 @@
         return Array.isArray(op.ids) ? op : null;
       case 'z':
         return op.t > 0 ? op : null;
+      case 'eq':
+        return Array.isArray(op.i) ? op : null;
       default:
         return null;
     }
@@ -388,7 +469,7 @@
   // Aplica uma lista de mudanças (operações e/ou estado). fx junta os efeitos para avisar as telas
   // uma vez só no fim.
   function newFx() {
-    return { lib: false, likes: [], pl: false, hist: false, listens: [], fwd: [], covers: new Set() };
+    return { lib: false, likes: [], pl: false, hist: false, listens: [], fwd: [], covers: new Set(), eq: [], eqAll: false };
   }
   async function applyOps(pair, ops, fx) {
     for (const item of ops) {
@@ -427,6 +508,9 @@
       }
       case 'z':
         return clearUpTo(op.t, fx);
+      case 'eq':
+        fx.eq.push(...cleanEq(op.i));
+        return false; // juntadas todas de uma vez no fim, e repassadas de lá (bringEq)
     }
     return false;
   }
@@ -574,6 +658,7 @@
   // Fim de uma leva: grava, avisa as telas e repassa aos outros pares o que mudou aqui.
   async function finish(pair, fx) {
     await applyListens(fx);
+    if (fx.eq.length && V.eq) await mergeEq(pair, fx.eq, fx.eqAll);
     if (fx.covers.size) pair.need = true; // a imagem ainda vem: se a Trilha fechar antes, a próxima conexão pede de novo
     if (fx.hist) {
       L.history.sort((a, b) => b.at - a.at);
@@ -590,6 +675,7 @@
   /* ---------- estado completo (na conexão direta) ---------- */
   async function buildState(pair) {
     R.flush();
+    catchUpEq();
     const diary = await R.load();
     const lk = [];
     for (const t of L.tracks.values()) if (real(t) && (t.liked || t.likedAt)) lk.push([t.id, tkey(t), t.liked || 0, t.likedAt || t.liked || 0]);
@@ -607,6 +693,7 @@
       pd,
       art,
       zera,
+      eq: [...eqs],
       webArt: V.ui && V.ui.settings ? V.ui.settings.webArt : undefined,
     };
   }
@@ -642,6 +729,8 @@
       if (!Array.isArray(x) || (x[0] !== 'r' && x[0] !== 'a') || typeof x[1] !== 'string' || !x[2]) continue;
       if (x[2].at > 0) await applyArt(x[0], x[1], x[2], +x[2].at, fx);
     }
+    fx.eq.push(...cleanEq(st.eq));
+    fx.eqAll = true;
     // Fotos e capas pela internet: ligadas lá e nunca respondidas aqui → liga aqui também.
     if (st.webArt === true && V.ui && V.ui.settings && V.ui.settings.webArt === undefined) {
       V.ui.settings.webArt = true;
@@ -760,7 +849,7 @@
     let content = null;
     // Recado grande demais: manda as operações mais antigas que couberem (o resto vai no próximo).
     for (;;) {
-      const body = { v: 1, from: S.me.id, name: S.me.name, at: Date.now(), ack: pair.got, from0, upto, seq, ops, lib, need: !!pair.need };
+      const body = { v: 1, from: S.me.id, name: S.me.name, at: Date.now(), ack: pair.got, from0, upto, seq, ops, lib, need: !!pair.need, eq: 1 };
       content = await seal(rt.aes, body, 'box');
       if (content.length * 0.75 <= BOX_MAX || ops.length <= 1) break;
       ops = ops.slice(0, Math.ceil(ops.length / 2));
@@ -799,6 +888,7 @@
     await finish(pair, fx);
     if (typeof body.lib === 'string') pair.peerLib = body.lib;
     if (body.need) pair.peerNeed = true;
+    if (body.eq) shareEq(pair);
     savePairs();
     tell();
     if (pair.got !== gotBefore) schedule(pair, 10000); // confirma o recebimento
@@ -844,6 +934,7 @@
       name: S.me.name,
       net: netType(),
       ver: V.versao || '',
+      eq: 1,
       os: V.rede.os,
       lan: V.rede.report(),
       show: S.ui.canShow ? S.ui.canShow() : '',
@@ -877,6 +968,7 @@
       if (typeof m.net === 'string') rt.peerNet = m.net.slice(0, 20);
       if (typeof m.ver === 'string') rt.peerVer = m.ver.slice(0, 12); // antes da 1.6.1, não vinha
       if (typeof m.os === 'string') rt.peerOs = m.os.slice(0, 20); // os, lan e last: desde a 1.6.2
+      if (m.eq) shareEq(pair);
       rt.peerLan = ['falta', 'talvez', 'ok'].includes(m.lan) ? m.lan : '';
       rt.peerLast = cleanLast(m.last);
       const show = typeof m.show !== 'string' ? null : m.show === 'camera' || m.show === 'microphone' ? m.show : ''; // null: antes da 1.7
@@ -953,6 +1045,7 @@
     }
     S.pairs.push(p);
     await store.setKv('sync:pares', S.pairs).catch(() => {});
+    catchUpEq();
     await connect(p);
     V.rede.check();
     tell();
@@ -1897,7 +1990,9 @@
         zera = +(await store.kv('sync:zera', 0)) || 0;
         const g = await store.kv('sync:antigos', {});
         gone = g && typeof g === 'object' && !Array.isArray(g) ? g : {};
+        eqs = new Map(V.eq ? cleanEq(await store.kv('sync:eq', [])) : []);
         S.ready = true;
+        catchUpEq();
         // Capas que faltam e o outro ainda não disse que não tem: compara tudo na próxima conexão.
         for (const p of S.pairs) if (bare(p) > p.bare) p.need = true;
         if (!S.pairs.some(wants)) L.sweepCovers(); // nada para receber: capa sem música é sobra
@@ -2034,7 +2129,9 @@
     await store.setKv('sync:pares', S.pairs).catch(() => {});
     if (!S.pairs.length) {
       await store.delRange('kv', 'sync:o:', 'sync:o:\uffff').catch(() => {});
+      await store.del('kv', 'sync:eq').catch(() => {});
       log = [];
+      eqs = new Map();
     } else prune();
     tell();
   }
@@ -2092,9 +2189,14 @@
     get excl() {
       return excl;
     },
+    get eqs() {
+      return eqs;
+    },
+    shareEq,
     reset() {
       seq = 0;
       log = [];
+      eqs = new Map();
       excl = new Set();
       pd = {};
       zera = 0;

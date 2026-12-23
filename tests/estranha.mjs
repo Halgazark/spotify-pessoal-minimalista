@@ -3,6 +3,7 @@
 // e as músicas de exemplo saem, menos um álbum.
 //
 //   await page.evaluate(strange)   a função roda dentro da página; usada por estresse.mjs e situacoes.mjs
+//   await page.evaluate(curves)    curvas e regras do equalizador para essa biblioteca (ou para a de exemplo)
 export async function strange() {
   const wav = (s) => {
     const n = Math.round(s * 8000);
@@ -30,4 +31,22 @@ export async function strange() {
   V.lib.createPlaylist('أغاني', [ids[3], ids[3], ids[4]]);
   for (let i = 0; i < 40; i++) V.lib.countPlay(ids[(i * i) % ids.length]);
   for (let i = 0; i < ids.length; i += 4) V.lib.toggleLike(ids[i], true);
+}
+
+// Tão difíceis quanto as músicas: nomes de 40 letras, valores extremos, artistas de 300, um bloco que não cabe na
+// linha, e mais curvas do que a escolha mostra de uma vez. Em duas mudanças: já fica uma cópia anterior.
+export async function curves() {
+  const all = [...V.lib.tracks.values()];
+  const hard = [/^Umapal/, /^Uma frase/, /^أ/, /^b> &/, /^🎵/, /^\$&/].map((re) => all.find((t) => re.test(t.title))).filter(Boolean);
+  const name = (i) => `curva-com-um-nome-bem-comprido-numero-${i}`.slice(0, 40);
+  const values = (i) => V.curvas.fmtGains(V.curvas.BANDS.map((_, b) => Math.round(Math.sin(i + b / 1.7) * 30) / 2));
+  let lines = V.curvas.lines(Array.from({ length: 24 }, (_, i) => `curva ${name(i)} = ${values(i)}`).join('\n') + `\n# ===== ${'Uma playlist de nome comprido '.repeat(6).trim()} =====`);
+  await V.eq.commit(lines, 'colar');
+  for (const [i, t] of (hard.length ? hard : all.slice(0, 6)).entries()) {
+    const [artist] = V.lib.artistsOf(t);
+    lines = V.curvas.choose(lines, artist, t.title, name(i), false, V.eq.namesOf(t));
+    if (i % 2) lines = lines.map((l) => (l.endsWith(`| ${name(i)}`) ? l.replace(name(i), values(i)) : l)); // os valores na própria regra
+    lines = V.curvas.choose(lines, artist, '', name(i + 9), true, artist);
+  }
+  await V.eq.commit(lines, 'escolha');
 }

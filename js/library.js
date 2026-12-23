@@ -1534,6 +1534,8 @@
         // Fotos e capas da internet (só os endereços: a cópia guardada é deste aparelho, e o outro baixa
         // a dele) e as voltas ao padrão. Imagens escolhidas do computador ficam de fora, como o áudio.
         art: ['r', 'a'].flatMap((kind) => [...L.art[kind]].filter(([, v]) => v.s || v.off).map(([key, v]) => ({ kind, key, v: v.s ? onlyWeb(v) : v }))),
+        // As curvas do equalizador, no texto delas.
+        eq: V.eq ? V.eq.text() : undefined,
       },
       null,
       1
@@ -1612,11 +1614,13 @@
       arts++;
     }
     if (replaced.length) await gcCovers(replaced);
+    // Curvas do equalizador (backup da 1.8 em diante). null: não deu para gravar; o resto do backup vale.
+    const eq = V.eq ? await V.eq.restore(data.eq).catch(() => null) : false;
     changed();
     V.emit('playlists');
     if (arts) V.emit('art');
     V.emit('backup-restored');
-    return { matched, total: data.tracks.length, lists, listens, arts };
+    return { matched, total: data.tracks.length, lists, listens, arts, eq };
   }
 
   /* ---------- carga inicial ---------- */
