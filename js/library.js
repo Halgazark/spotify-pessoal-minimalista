@@ -375,6 +375,9 @@
     if (!url) coverUrls.set(key, (url = URL.createObjectURL(big ? c.full : c.thumb)));
     return url;
   }
+  // As capas que saíram ainda estão na tela até ela se refazer (durante uma importação, só quando a pessoa para
+  // de mexer): com o endereço solto na hora, a que não tivesse carregado apareceria em branco ao rolar.
+  const dropUrls = (urls) => void setTimeout(() => urls.forEach((url) => URL.revokeObjectURL(url)), 60000);
   // Imagem da internet sem cópia não tem cor: a tela usa um tom tirado do nome.
   const coverColor = (id) => {
     const c = id && id[0] !== 'w' && L.covers.get(id);
@@ -1110,11 +1113,12 @@
       L.tracks.delete(id);
       L.session.delete(id);
     }
+    // A tela e a fila ficam sabendo já: o banco pode demorar a apagar, e até lá elas continuariam na lista, sem tocar.
+    changed();
     await store.delMany('tracks', ids).catch(() => {});
     await store.delMany('media', ids).catch(() => {});
     await store.delMany('lyrics', ids).catch(() => {});
     await gcCovers(covers);
-    changed();
   }
   // Apaga, das capas indicadas (cand), as que ninguém usa mais. Só as indicadas: as outras sem dona podem
   // estar esperando a dela, como a capa que chegou de outro aparelho antes da música ou a imagem que acabou
@@ -1128,13 +1132,15 @@
     for (const m of [L.art.r, L.art.a]) for (const e of m.values()) if (e.cover) used.add(e.cover); // imagens escolhidas do computador
     const dead = [...new Set(cand)].filter((id) => L.covers.has(id) && !used.has(id));
     if (!dead.length) return;
+    const urls = [];
     for (const id of dead) {
       L.covers.delete(id);
       for (const k of [id, id + ':f']) {
-        if (coverUrls.has(k)) URL.revokeObjectURL(coverUrls.get(k));
+        if (coverUrls.has(k)) urls.push(coverUrls.get(k));
         coverUrls.delete(k);
       }
     }
+    if (urls.length) dropUrls(urls);
     await store.delMany('covers', dead).catch(() => {});
   }
   // As que sobraram sem dona de uma importação ou de um envio interrompido. Quem chama é sync.js, uma vez,
@@ -1151,9 +1157,11 @@
     return ids.length;
   }
   async function clearAll() {
-    await stopImports(); // senão a importação continua e põe músicas de volta depois de limpar
-    for (const s of ['tracks', 'media', 'covers', 'lyrics', 'playlists', 'roots']) await store.clear(s).catch(() => {});
-    for (const url of coverUrls.values()) URL.revokeObjectURL(url);
+    // Senão a importação, ou o envio de outro aparelho, continua e põe músicas de volta depois de limpar.
+    await stopImports();
+    if (V.sync && V.sync.reset) await V.sync.reset();
+    // A memória antes do banco: uma curtida ou um play enquanto ele apaga gravaria a música de novo.
+    dropUrls([...coverUrls.values()]);
     coverUrls.clear();
     L.tracks.clear();
     L.covers.clear();
@@ -1162,14 +1170,14 @@
     L.session.clear();
     L.art.r.clear();
     L.art.a.clear();
-    await store.delRange('kv', ART_KV, ART_KV + '\uffff').catch(() => {});
     L.history = [];
+    changed();
+    V.emit('playlists');
+    for (const s of ['tracks', 'media', 'covers', 'lyrics', 'playlists', 'roots']) await store.clear(s).catch(() => {});
+    await store.delRange('kv', ART_KV, ART_KV + '\uffff').catch(() => {});
     await store.setKv('history', []);
     await V.retro.clear();
     await store.setKv('demoDone', true);
-    changed();
-    V.emit('playlists');
-    V.emit('cleared-all');
   }
   // Apaga o histórico de escuta: diário da retrospectiva, tocadas recentemente e contagens de plays.
   async function clearListening() {

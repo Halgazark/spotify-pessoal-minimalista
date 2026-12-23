@@ -81,13 +81,17 @@ export async function start({ args = [], expected = null } = {}) {
         failed.push(`${label}: ${name}`);
         console.log(`  ✗ ${label}: ${name}\n      ${String((e && e.message) || e).split('\n')[0]}`);
         await shot('falha ' + label + ' ' + name)?.catch?.(() => {});
+        // Uma janela, um menu ou o botão do mouse que ela deixou no meio não faz as próximas falharem também.
+        await p.mouse.up().catch(() => {});
+        await js(() => (V.ui.closeMenu(), V.ui.closeDialogs())).catch(() => {});
       }
     }
-    // Dedo de verdade (protocolo do Chrome): os eventos de toque e de ponteiro saem como num celular.
+    // Dedo de verdade (protocolo do Chrome): os eventos de toque e de ponteiro saem como num celular. touchCancel: o
+    // sistema tomou o gesto (o Voltar pela borda da tela, uma ligação).
     let cdp = null;
     const touch = async (type, x, y) => {
       if (!cdp) cdp = await ctx.newCDPSession(p);
-      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: /End|Cancel/.test(type) ? [] : [{ x, y, id: 1 }] });
     };
     // hold: quanto fica parado antes de soltar (sem isso, o gesto termina com velocidade).
     async function swipe(x0, y0, x1, y1, { steps = 10, hold = 0, during } = {}) {

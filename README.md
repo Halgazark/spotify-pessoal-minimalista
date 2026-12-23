@@ -123,7 +123,7 @@ Para quem prefere um app de verdade no Android, num arquivo `.apk`, há dois. Os
 
 **Trocar o 1.0.1 pelo 2.1, sem perder nada**
 
-1. Confira se a Trilha do computador está na 1.8 (**Ajustes → Sobre**) e se o celular tem espaço para uma segunda cópia das músicas: até o passo 5, elas ficam nos dois apps.
+1. Confira se a Trilha do computador está na 1.8 ou mais nova (**Ajustes → Sobre**) e se o celular tem espaço para uma segunda cópia das músicas: até o passo 5, elas ficam nos dois apps.
 2. Instale o `trilha-2.1.apk` (abaixo). Ele entra ao lado do antigo, que continua funcionando. Os dois têm o mesmo nome, e o ícone diz qual é qual: no novo, a onda é coral num fundo escuro; no antigo, branca no coral. Se o seu celular pinta todos os ícones de uma cor só, o novo é o que abre com as músicas de exemplo e, depois, o que mostra o símbolo da Trilha, e não o do Chrome, quando toca.
 3. No computador, **Ajustes → Seus aparelhos → Conectar outro aparelho** mostra o código. No app novo, **Ajustes → Seus aparelhos → Ler código**. Leia por dentro do app novo: pela câmera do celular, o link pode abrir a Trilha antiga.
 4. Deixe os dois abertos, no mesmo Wi-Fi, até as músicas passarem. Curtidas, playlists, contagens, as curvas do equalizador e a Retrospectiva vêm junto.
@@ -571,13 +571,13 @@ node tests/inicio.mjs
 node tests/imagens.mjs /tmp/fixtures
 ```
 
-Os testes da 1.7, no computador e num celular Android emulado ao mesmo tempo (toques de verdade e o botão Voltar). O primeiro monta playlists de todos os jeitos (17 etapas). O segundo usa o Fluxo inteiro (19 etapas) e depois o abre em muitas formas de tela, à procura de algo sobreposto, cortado ou fora (8 etapas). O terceiro confere o Início: o que cada cartão diz e nenhuma capa cortada em nenhuma largura (12 etapas). O quarto conecta dois aparelhos com um Deezer de mentira, que dá imagens diferentes a cada um, e confere que a busca nunca troca uma imagem que já existia (11 etapas; com o código da 1.6.2, 4 delas falham).
+Os testes da 1.7, no computador e num celular Android emulado ao mesmo tempo (toques de verdade e o botão Voltar). O primeiro monta playlists de todos os jeitos (17 etapas). O segundo usa o Fluxo inteiro (23 etapas) e depois o abre em muitas formas de tela, à procura de algo sobreposto, cortado ou fora (8 etapas). O terceiro confere o Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura e a saudação que troca de um dia para o outro (14 etapas). O quarto conecta dois aparelhos com um Deezer de mentira, que dá imagens diferentes a cada um, e confere que a busca nunca troca uma imagem que já existia (11 etapas; com o código da 1.6.2, 4 delas falham).
 
 ```bash
 node tests/equalizador.mjs
 ```
 
-O equalizador no computador e num celular Android emulado (24 etapas): colar as curvas e ver o resumo, a curva que troca junto com a música, o som que sai do app, medido de verdade, escolher para uma música ou para o artista, o editor (mouse, dedo e teclado), renomear, excluir, desfazer, as cópias anteriores, editar o arquivo, copiar, compartilhar e salvar, o backup e o que fica gravado.
+O equalizador no computador e num celular Android emulado (30 etapas): colar as curvas e ver o resumo, a curva que troca junto com a música, o som que sai do app, medido de verdade, escolher para uma música ou para o artista, o editor (mouse, dedo e teclado), renomear, excluir, desfazer, as cópias anteriores, editar o arquivo, copiar, compartilhar e salvar, o backup e o que fica gravado.
 
 ```bash
 node tests/situacoes.mjs
@@ -595,7 +595,7 @@ node tests/atualizacao.mjs
 node tests/nativo.mjs
 ```
 
-Os testes da 1.7.1 e da 1.7.2. O primeiro cria situações ruins e confere cantos da interface (62 etapas): o banco de dados que demora ou não abre, a pasta que volta vazia, o disco cheio, o volume, o foco do teclado, o celular deitado e, com uma biblioteca de nomes enormes, estranhos ou em outros alfabetos, todas as telas, menus e janelas em seis tamanhos, sem nada fora da tela, transbordando ou invisível. O segundo envia músicas entre dois aparelhos e confere que cada uma chega igual ao arquivo do disco, também quando um arquivo some ou o celular enche no meio (15 etapas). O terceiro faz o que o GitHub Pages faz quando sai uma versão nova, com a rede boa, lenta, caindo e sem internet, e confere que nenhuma página mistura versões (5 etapas). O quarto confere a conversa da página com o app do Android que toca a música (16 etapas).
+Os testes da 1.7.1 em diante. O primeiro cria situações ruins e confere cantos da interface (85 etapas): o banco de dados que demora, não abre ou apaga devagar, a pasta que volta vazia, o disco cheio, o volume, o foco do teclado, o dedo que rola por cima de um controle, o alto contraste do Windows, o celular deitado e, com uma biblioteca de nomes enormes, estranhos ou em outros alfabetos, todas as telas, menus e janelas em seis tamanhos, sem nada fora da tela, transbordando ou invisível. O segundo envia músicas entre dois aparelhos e confere que cada uma chega igual ao arquivo do disco, também quando um arquivo some ou o celular enche no meio, e que limpar a biblioteca ou desconectar no meio funciona (18 etapas). O terceiro faz o que o GitHub Pages faz quando sai uma versão nova, com a rede boa, lenta, caindo e sem internet, e confere que nenhuma página mistura versões (5 etapas). O quarto confere a conversa da página com o app do Android que toca a música (16 etapas).
 
 ```bash
 node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
@@ -637,8 +637,8 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.8.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
-- `trilha-1.8-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 675 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.8.1.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
+- `trilha-1.8.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 695 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 O número da versão sai de `js/util.js`.
 

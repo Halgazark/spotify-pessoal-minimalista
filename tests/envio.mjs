@@ -1,5 +1,5 @@
-// O envio de músicas do computador para o celular (1.7.1 e 1.7.2): a qualidade do som, um arquivo que não abre e o
-// celular cheio. Dois navegadores de verdade, com o relay local de tests/servidor.mjs.
+// O envio de músicas do computador para o celular (1.7.1, 1.7.2 e 1.8.1): a qualidade do som, um arquivo que não abre, o
+// celular cheio e quem limpa a biblioteca ou desconecta no meio. Dois navegadores de verdade, com o relay local de tests/servidor.mjs.
 //
 //   python3 tests/make_fixtures.py /tmp/trilha-fixtures    (uma vez; precisa do ffmpeg)
 //   FIXTURES=/tmp/trilha-fixtures node tests/envio.mjs
@@ -235,7 +235,67 @@ async function cheio(jeito) {
   await close();
 }
 
-console.log('Envio entre aparelhos: qualidade, arquivo com defeito e falta de espaço');
+/* =================== sair no meio do envio =================== */
+async function noMeio() {
+  // Guarda tudo o que os avisos disseram, até os que já sumiram da tela.
+  const spy = () => {
+    window.__avisos = [];
+    const see = (l) => l.forEach((m) => m.addedNodes.forEach((n) => window.__avisos.push(n.textContent)));
+    addEventListener('DOMContentLoaded', () => new MutationObserver(see).observe(document.querySelector('#toasts'), { childList: true }));
+  };
+  const { pc, cel, join, close } = await pair('sair no meio', { onPc: spy, onPhone: spy });
+  const said = (g) => g.js(() => window.__avisos.splice(0).filter((x) => !/^Conectado com|adicionadas$|do Computador Linux$/.test(x)));
+  const begin = async () => {
+    await cel.js(() => {
+      // O celular grava devagar: dá tempo de sair com músicas ainda chegando.
+      const put = V.store.put;
+      V.store.put = async (s, v) => (s === 'media' && (await new Promise((r) => setTimeout(r, 120))), put(s, v));
+      V.ui.go('ajustes');
+    });
+    await join();
+    await cel.until(() => [...V.lib.tracks.values()].filter((x) => x.from).length >= 4, null, 'as músicas começarem a chegar', 40000);
+  };
+  const press = async (act, name) => {
+    await cel.p.locator(`[data-act="${act}"]`).click();
+    await cel.p.locator('#layer .dlg button', { hasText: name }).click();
+  };
+  await cel.step('“Limpar tudo” enquanto as músicas chegam: nenhuma volta para a biblioteca, nem ao reabrir', async () => {
+    await begin();
+    await press('clear-all', 'Limpar tudo');
+    await cel.toast('Biblioteca limpa');
+    await pc.until(() => V.sync.list().length === 0, null, 'o computador saber que o celular saiu', 20000);
+    await cel.p.waitForTimeout(1500);
+    const left = () => cel.js(async () => ({ músicas: V.lib.tracks.size, gravadas: (await V.store.all('tracks')).length, áudios: (await V.store.all('media')).length, pares: V.sync.list().length }));
+    const zero = { músicas: 0, gravadas: 0, áudios: 0, pares: 0 };
+    eq(await left(), zero, 'depois de limpar');
+    eq([await said(cel), await said(pc)], [['Biblioteca limpa'], ['O Celular Android se desconectou. As músicas que já passaram continuam aqui.']], 'os avisos, no celular e no computador');
+    await cel.p.reload();
+    await cel.until(() => window.V && V.sync && V.sync.ready && document.querySelector('#view').children.length, null, 'reabrir', 15000);
+    eq(await left(), zero, 'ao reabrir');
+  });
+  await cel.step('“Desconectar” enquanto as músicas chegam: nenhum dos dois diz que o envio continua depois', async () => {
+    await begin();
+    await said(cel);
+    await press('sync-unpair', 'Desconectar');
+    await pc.until(() => V.sync.list().length === 0, null, 'o computador saber que o celular saiu', 20000);
+    await cel.p.waitForTimeout(2500); // o “parou em…” de uma conexão que caiu espera 2 s
+    eq([await said(cel), await said(pc)], [['Computador Linux desconectado'], ['O Celular Android se desconectou. As músicas que já passaram continuam aqui.']], 'os avisos, no celular e no computador');
+    ok((await got(cel)) >= 4, 'as que já tinham chegado sumiram');
+  });
+  await cel.step('“Desconectar” sem internet: o aparelho sai da lista na hora', async () => {
+    await join();
+    await arrive(cel, N);
+    await cel.p.context().setOffline(true);
+    await said(cel);
+    await press('sync-unpair', 'Desconectar');
+    await cel.until(() => !V.sync.list().length && !document.querySelector('[data-act="sync-unpair"]'), null, 'o aparelho sair da lista', 1500);
+    await cel.toast('Computador Linux desconectado', 1500);
+    eq(await cel.js(async () => V.store.kv('sync:pares', [])), [], 'os pares gravados');
+  });
+  await close();
+}
+
+console.log('Envio entre aparelhos: qualidade, arquivo com defeito, falta de espaço e sair no meio');
 await Promise.all([qualidade(), ilegivel(), cheio('cota')]);
-await Promise.all([cheio('disco'), cheio('letra')]);
+await Promise.all([cheio('disco'), cheio('letra'), noMeio()]);
 await t.done();

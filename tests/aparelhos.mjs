@@ -781,6 +781,13 @@ await step('celular: “Colar o link” aceita só um link de código da Trilha'
   await cel.fill('.dlg .scan-paste input', 'https://exemplo.com/#outra-coisa');
   await cel.click('.dlg [data-paste]');
   await until(cel, () => /não é um código da Trilha/.test(document.querySelector('.dlg .pair-st').textContent), null, 5000);
+  // Um código bem escrito (inventado: ninguém o mostrou), com Enter: a mesma tecla não pode apertar o "Cancelar"
+  // da janela seguinte, nem abrir de novo a de ler o código.
+  await cel.fill('.dlg .scan-paste input', 'https://exemplo.com/#parear=' + 'A'.repeat(22));
+  await cel.press('.dlg .scan-paste input', 'Enter');
+  await sleep(700);
+  const after = await js(cel, () => [...document.querySelectorAll('.dlg h2')].map((h) => h.textContent));
+  ok(after.length === 1 && after[0] === 'Conectando…', 'depois do Enter: ' + JSON.stringify(after));
   await cel.click('.dlg .acts .btn');
   await until(cel, () => !document.querySelector('.dlg .scan') && window.__camLive() === 0, null, 5000);
 });

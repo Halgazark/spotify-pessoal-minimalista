@@ -321,7 +321,7 @@
     if (t.closest && t.closest('.menu, input, select, textarea')) return;
     switch (k) {
       case ' ':
-        if (t.closest('button, a, [role="switch"], [role="tab"]')) return;
+        if (t.closest('button, a, summary, [role="switch"], [role="tab"]')) return;
         e.preventDefault();
         P.toggle();
         break;

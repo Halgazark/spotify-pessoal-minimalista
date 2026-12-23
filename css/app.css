@@ -226,6 +226,7 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 @keyframes breathe { 50% { transform: scale(.9); opacity: .7; } }
 .view { padding: 0 var(--gut) 88px; max-width: 1600px; } /* embaixo, lugar para um aviso: ele não cobre o fim da tela */
 .view > * + * { margin-top: 28px; }
+.view > .sr + * { margin-top: 0; } /* o título só para leitores de tela não ocupa lugar */
 .page-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 8px; }
 .page-h h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.05; letter-spacing: -0.025em; font-weight: 800; }
 .page-h .sub { color: var(--mute); margin-top: 6px; }
@@ -362,7 +363,7 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .tr .flag { font-size: 13px; font-weight: 700; color: var(--mute); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
 .tr.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .tr.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
-.disc-h { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 20px; color: var(--mute); font-weight: 700; font-size: 14px; }
+.disc-h { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 20px; color: var(--mute); font-weight: 700; font-size: 14px; user-select: none; }
 .disc-h .ic { width: 20px; height: 20px; }
 .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
 .eq i { width: 3px; background: var(--accent); border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
@@ -609,7 +610,7 @@ button.r-ar:hover { background: var(--hover); }
 .qi:hover, .qi:focus-within { background: var(--hover); }
 .qi .cover { width: 44px; height: 44px; flex: none; border-radius: 4px; }
 .qi .tt { flex: 1; overflow: hidden; }
-.qi .tn { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; display: block; }
+.qi .tn { max-width: 100%; /* é um botão: sem isto, teria a largura do nome inteiro */ font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; display: block; }
 .qi .ta { color: var(--mute); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qi.on .tn { color: var(--accent); }
 .qi .x { opacity: 0; width: 44px; height: 44px; z-index: 2; }
@@ -985,7 +986,8 @@ button.r-ar:hover { background: var(--hover); }
   .ez-bar { gap: 8px; }
   .ez-bar .btn { flex: 1 1 auto; padding: 0 8px; }
   .ez-cards { grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 10px; }
-  .ez-v b { font-size: 13px; }
+  .ez-v b { font-size: 13px; line-height: 17.5px; }
+  .ez-v .l { font-size: clamp(9px, 2.95vw, 13px); letter-spacing: -0.04em; } /* “+14,5” (equalizador-tela.js) */
   .field.ez-t { font-size: 16px; }
   .ez-use .btn { flex: 1 1 auto; padding: 0 12px; }
   .ez-cur .ez-g { height: 128px; }
@@ -1004,7 +1006,7 @@ button.r-ar:hover { background: var(--hover); }
   .ez-view { top: -10px; }
 }
 @media (max-width: 759px) and (max-height: 700px) { .ez-eg .ez-g { height: 92px; } }
-@media (max-width: 340px) { .ez-box, .ez-win .ez-box { padding-inline: 6px; } .ez-v b { letter-spacing: -0.06em; } }
+@media (max-width: 340px) { .ez-box, .ez-win .ez-box { padding-inline: 6px; } .ez-v { letter-spacing: -0.06em; white-space: nowrap; } .ez-v b { font-size: 12px; } .ez-v b, .ez-v .l { letter-spacing: inherit; } }
 /* Celular deitado: o desenho não fica preso no alto, senão sobraria só uma faixa à vista. */
 @media (max-height: 480px) {
   .ez-view { position: static; }
@@ -1473,7 +1475,9 @@ button.r-ar:hover { background: var(--hover); }
   .bar-line i { display: block; height: 100%; width: 0; background: var(--accent); }
   .bar-ctl, .bar-side { display: none; }
   .bar-art { width: 46px; height: 46px; margin-right: 10px; }
-  .bar .play.mini { display: inline-grid; width: 44px; height: 44px; background: none; color: var(--ink); }
+  .bar-title::after { content: ""; position: absolute; inset: 0; } /* o mini player inteiro abre "Tocando agora"; os botões, posicionados, ficam por cima */
+  .bar-title:hover { text-decoration: none; } /* no toque, o sublinhado ficaria depois de fechar */
+  .bar .play.mini { position: relative; display: inline-grid; width: 44px; height: 44px; background: none; color: var(--ink); }
   .bar .play.mini .ic { width: 26px; height: 26px; }
   .view > * + * { margin-top: 22px; }
   .hero { flex-direction: column; align-items: center; text-align: center; padding-top: 16px; gap: 18px; }
@@ -1528,7 +1532,7 @@ button.r-ar:hover { background: var(--hover); }
   .r-two { gap: 32px; }
 }
 /* telas bem estreitas: o zoom do Android no máximo, duas janelas lado a lado */
-@media (max-width: 349px) { .actions { flex-wrap: wrap; gap: 8px; } .actions .btn .ic { display: none; } }
+@media (max-width: 349px) { .actions { flex-wrap: wrap; gap: 8px; } .actions .btn .ic, .fx-badge { display: none; } }
 /* celular deitado, "Tocando agora": a capa de um lado, o nome e os botões do outro; a letra, a fila e os detalhes
    ficam embaixo, como no celular em pé */
 @media (max-height: 480px) and (orientation: landscape) {
@@ -1541,10 +1545,27 @@ button.r-ar:hover { background: var(--hover); }
   .lyrics { padding-bottom: 32px; }
 }
 @media (hover: none) {
+  .tr .ta a:hover, .tr .al a:hover { color: inherit; text-decoration: none; } /* com o dedo, a linha inteira é a música (ui.js) */
   .tr .like[aria-pressed="false"] { opacity: 0; }
   .card .fab { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .booting { opacity: 1; }
+}
+/* Alto contraste do Windows: o sistema tira os fundos e as sombras, e sumia o que só existe assim (a barra de tempo,
+   os botões de ligar, a aba escolhida, os gráficos). Aqui eles voltam, nas cores que a pessoa escolheu no sistema. */
+@media (forced-colors: active) {
+  .range, .sw, .eq i, .meter i, .task-bar i, .bar-line, .bar-line i, .r-bar i, .viz-col i, .ib.mode::before, .mt-add[aria-pressed="true"]::before,
+  .chip[aria-pressed="true"], .chip.on, .seg button[aria-selected="true"], .fx-chips button[aria-selected="true"],
+  .nav a.on, .tabs a.on, .tr.on .tn, .qi.on .tn, .lyrics p.on, .fx-line.on, .tr.drop-before, .tr.drop-after {
+    forced-color-adjust: none;
+    --ink: CanvasText; --bg: Canvas; --track: CanvasText; --accent: Highlight; --coral: Highlight; --viz-soft: CanvasText;
+  }
+  .range { --fill: Highlight; }
+  .sw::after { background: Canvas; }
+  .chip[aria-pressed="true"], .chip.on, .mt-chips .chip[aria-pressed="true"], .dev .chip[aria-pressed="true"], .seg button[aria-selected="true"], .fx-chips button[aria-selected="true"] { background: Highlight; color: HighlightText; }
+  .nav a.on, .tabs a.on, .tr.on .tn, .qi.on .tn, .lyrics p.on, .fx-line.on { background: none; color: Highlight; }
+  .tr.drop-before, .tr.drop-after { color: CanvasText; }
+  .tr.sel, .ez-tile[aria-pressed="true"], .choice[aria-pressed="true"], .pick.on { outline: 2px solid Highlight; outline-offset: -2px; }
 }

@@ -1,10 +1,10 @@
-// Situações ruins e cantos da interface (1.7.1 e 1.7.2), num Chromium de verdade: o banco que demora ou não abre, a
+// Situações ruins e cantos da interface (1.7.1 a 1.8.1), num Chromium de verdade: o banco que demora ou não abre, a
 // pasta que volta vazia, o disco que enche, o volume, a fila enorme, o foco do teclado, o dedo que fica na tela, os nomes enormes,
-// as telas estreitas e o celular deitado.
+// as telas estreitas, o celular deitado e o alto contraste do Windows.
 //
 //   node tests/situacoes.mjs
 //   node tests/situacoes.mjs deitado telas    só alguns grupos (computador, pasta, volume, disco, dedo,
-//                                             abertura, deitado, telas)
+//                                             abertura, deitado, contraste, telas)
 //   CAPTURAS=pasta node tests/situacoes.mjs   guarda uma foto de cada etapa que falhar
 //
 // Cada etapa nasceu de um defeito que existia na 1.7 (as do disco, na 1.7.1). O envio entre aparelhos em situações ruins fica em
@@ -109,6 +109,130 @@ async function computador() {
       await g.p.waitForSelector('#layer .dlg', { state: 'detached' });
       eq(await focus(g), before, `foco${when && `, com a tela refeita durante o ${when}`}`);
     }
+  });
+
+  await g.step('Enter no nome de uma janela só fecha a janela: não aperta de novo o botão que a abriu', async () => {
+    const open = () => g.js(() => document.querySelectorAll('#layer .dlg, #layer .menu').length);
+    const id = await g.js(() => {
+      const p = V.lib.createPlaylist('Nome velho', [...V.lib.tracks.keys()].slice(0, 3));
+      V.ui.go({ v: 'playlist', id: p.id });
+      return p.id;
+    });
+    await g.p.waitForSelector('#view [data-act="ctx-menu"]');
+    await g.p.locator('#view [data-act="ctx-menu"]').first().focus();
+    await g.p.keyboard.press('Enter');
+    await g.menu('Renomear');
+    await g.p.keyboard.type('Nome novo');
+    await g.p.keyboard.press('Enter');
+    await g.p.waitForTimeout(250);
+    eq([await g.js((id) => V.lib.playlists.get(id).name, id), await open()], ['Nome novo', 0], 'mudar o nome: o nome e o que ficou aberto');
+    // A fila que vira playlist: a janela do nome reabria, e outro Enter criava uma segunda.
+    const was = await g.js(() => {
+      V.player.playContext([...V.lib.tracks.keys()].slice(0, 5), 0, null, { play: false });
+      V.ui.toggleQueue(true);
+      return V.lib.playlists.size;
+    });
+    await g.p.locator('#queue [data-act="q-save"]').click();
+    await g.p.waitForSelector('#layer .dlg input');
+    await g.p.keyboard.type('Da fila');
+    await g.p.keyboard.press('Enter');
+    await g.p.waitForTimeout(250);
+    eq([(await g.js(() => V.lib.playlists.size)) - was, await open()], [1, 0], 'salvar a fila: playlists novas e o que ficou aberto');
+    await g.js(() => V.ui.toggleQueue(false));
+  });
+
+  await g.step('Tab com um menu aberto: ele fecha, e o teclado segue de quem o abriu', async () => {
+    await g.js(() => V.ui.go('musicas'));
+    await g.p.waitForSelector('#view .tr');
+    for (const sel of ['#add-btn', '#view .tr [data-act="row-menu"]']) {
+      const b = g.p.locator(sel).first();
+      await b.focus();
+      await g.p.keyboard.press('Tab');
+      const next = await focus(g); // para onde o Tab vai sem menu nenhum
+      ok(next, 'o Tab não tinha para onde ir');
+      await b.focus();
+      await g.p.keyboard.press('Enter');
+      await g.p.waitForSelector('#layer .menu');
+      await g.p.keyboard.press('Tab');
+      await g.p.waitForSelector('#layer .menu', { state: 'detached' });
+      eq(await focus(g), next, `depois do Tab no menu de ${sel}`);
+    }
+  });
+
+  await g.step('o botão direito em cima do nome do artista ou do álbum abre o menu da música, e não o do navegador', async () => {
+    await g.js(() => V.ui.go('musicas'));
+    for (const [sel, what] of [['.ta a', 'artista'], ['.al a', 'álbum']]) {
+      await g.p.locator('#view .tr').nth(1).locator(sel).first().click({ button: 'right' });
+      await g.until(() => [...document.querySelectorAll('#layer .menu button')].some((b) => b.textContent.includes('Tocar a seguir')), null, `o menu da música abrir no nome do ${what}`);
+      await g.p.keyboard.press('Escape');
+      await g.until(() => !document.querySelector('#layer .menu'), null, 'o menu fechar');
+    }
+  });
+  await g.step('toda tela tem um título, e é nele que um leitor de tela começa', async () => {
+    const bad = await g.js(async () => {
+      const L = V.lib;
+      const first = (m) => [...m.keys()][0];
+      const out = [];
+      for (const r of [
+        ...['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'equalizador', 'ajustes', 'mix'].map((v) => ({ v })),
+        { v: 'album', id: first(L.albums) }, { v: 'artista', id: first(L.artists) }, { v: 'playlist', id: first(L.playlists) },
+      ]) {
+        V.ui.go(r);
+        await new Promise((r) => setTimeout(r, 40));
+        const h = document.querySelectorAll('#view h1');
+        if (h.length !== 1 || !h[0].textContent.trim() || document.activeElement !== h[0]) out.push(`${r.v}: ${h.length} título(s), foco em ${document.activeElement.tagName}#${document.activeElement.id}`);
+      }
+      return out;
+    });
+    ok(!bad.length, bad.join(' | '));
+  });
+
+  await g.step('arrastar um texto selecionado na lista não dá erro, e o "Disco 1" nem se seleciona', async () => {
+    const errors = [];
+    const hear = (e) => errors.push(e.message);
+    g.p.on('pageerror', hear);
+    await g.js(() => {
+      const L = V.lib;
+      const some = [...L.tracks.values()].filter((t) => t.id.startsWith('tz')).slice(0, 4);
+      some.forEach((t, i) => Object.assign(t, { album: 'Dois Discos', albumArtist: 'Banda Dupla', artists: ['Banda Dupla'], disc: i < 2 ? 1 : 2, track: 1 + (i % 2) }));
+      L.changed();
+      V.ui.go({ v: 'album', id: [...L.albums.values()].find((a) => a.title === 'Dois Discos').id });
+    });
+    const disc = g.p.locator('#view .disc-h').first();
+    await disc.waitFor();
+    await disc.click({ clickCount: 3 });
+    eq(await g.js(() => String(getSelection()).trim()), '', 'o que ficou selecionado');
+    // Quem arrasta um texto manda o próprio texto como alvo do evento, e ele não é um elemento.
+    await g.js(() => document.querySelector('#view .disc-h').lastChild.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })));
+    await g.p.waitForTimeout(50);
+    g.p.off('pageerror', hear);
+    eq(errors, [], 'erros');
+  });
+
+  await g.step('a música acaba com a barra de tempo ainda na mão: a que entra começa do começo', async () => {
+    await g.js(() => V.player.playContext([...V.lib.tracks.keys()].slice(0, 3), 0, null));
+    await g.playing();
+    const r = await g.p.locator('#seek').boundingBox();
+    const y = r.y + r.height / 2;
+    const drag = async (from, to) => {
+      await g.p.mouse.move(r.x + r.width * from, y);
+      await g.p.mouse.down();
+      await g.p.mouse.move(r.x + r.width * to, y, { steps: 4 });
+    };
+    const was = await g.js(() => V.player.current);
+    await drag(0.5, 0.8);
+    await g.js(() => V.player.next());
+    await g.until((id) => V.player.current !== id && V.player.isPlaying() && V.player.time() > 0.1, was, 'a próxima começar', 15000);
+    await g.p.mouse.up();
+    await g.p.waitForTimeout(200);
+    const at = () => g.js(() => V.player.time() / V.player.duration());
+    ok((await at()) < 0.2, `a música nova foi parar em ${Math.round((await at()) * 100)}% dela`);
+    // Na mesma música, soltar a barra continua valendo.
+    await drag(0.3, 0.6);
+    await g.p.mouse.up();
+    await g.p.waitForTimeout(200);
+    ok(Math.abs((await at()) - 0.6) < 0.05, `soltar a barra em 60% deixou a música em ${Math.round((await at()) * 100)}%`);
+    await g.js(() => V.player.pause());
   });
 
   await g.step('clicar no texto de uma janela não tira o foco dela, e o Tab dá a volta por dentro', async () => {
@@ -230,6 +354,92 @@ async function computador() {
     ok(await focus(g), 'o foco se perdeu com a playlist apagada');
   });
 
+  await g.step('músicas saem da biblioteca enquanto a pessoa rola os álbuns: nenhuma capa fica em branco', async () => {
+    await g.js(async () => {
+      const L = V.lib;
+      const base = [...L.tracks.values()][0];
+      for (let i = 0; i < 160; i++) {
+        const c = new OffscreenCanvas(300, 300);
+        const x = c.getContext('2d');
+        x.fillStyle = `hsl(${i * 7} 60% 50%)`;
+        x.fillRect(0, 0, 300, 300);
+        const thumb = await c.convertToBlob({ type: 'image/png' });
+        L.covers.set('cs' + i, { id: 'cs' + i, thumb, full: thumb, color: [90, 90, 90] });
+        L.tracks.set('ts' + i, { ...base, id: 'ts' + i, title: 'Faixa ' + i, album: 'Some ' + String(i).padStart(3, '0'), albumArtist: 'Banda ' + (i % 9), artists: ['Banda ' + (i % 9)], cover: 'cs' + i, src: 'session', added: Date.now() + 1000 - i, path: `s/${i}.mp3`, name: i + '.mp3' });
+      }
+      L.changed();
+      V.ui.go('albuns');
+    });
+    await g.p.waitForTimeout(700);
+    const r = await g.js(async () => {
+      const L = V.lib;
+      const main = document.querySelector('#main');
+      const late = [...document.querySelectorAll('#view img')].filter((i) => !i.naturalWidth).length;
+      L.importing = { total: 1, done: 0 }; // chegando mais músicas: a tela só se refaz quando a pessoa para
+      void L.removeTracks([...L.tracks.keys()].filter((id) => /^ts\d/.test(id) && +id.slice(2) >= 30));
+      const blank = new Set();
+      for (let i = 0; i < 30; i++) {
+        main.scrollTop += 200;
+        await new Promise((ok) => setTimeout(ok, 30));
+        for (const x of document.querySelectorAll('#view img')) if (x.complete && !x.naturalWidth && x.getBoundingClientRect().top < innerHeight) blank.add(x.src);
+      }
+      L.importing = null;
+      await L.removeTracks([...L.tracks.keys()].filter((id) => /^ts\d/.test(id)));
+      return { late, blank: blank.size };
+    });
+    ok(r.late > 20, `só ${r.late} capas ainda por carregar: a prova não vale`);
+    eq(r.blank, 0, 'capas em branco');
+    await g.js(() => V.ui.go('inicio'));
+    await g.p.waitForTimeout(400);
+  });
+  await g.step('o banco demora a apagar: as músicas removidas saem da tela e da fila na hora', async () => {
+    await g.js(async () => {
+      const L = V.lib;
+      const base = [...L.tracks.values()][0];
+      for (let i = 0; i < 12; i++) L.tracks.set('td' + i, { ...base, id: 'td' + i, title: 'Vai sair ' + i, album: 'Vai sair', albumArtist: 'Banda', artists: ['Banda'], track: i + 1 });
+      L.changed();
+      V.ui.go({ v: 'album', id: [...L.albums.values()].find((a) => a.title === 'Vai sair').id });
+      V.player.playContext([...Array(12).keys()].map((i) => 'td' + i), 1, null, { play: false });
+      V.player.queue.push('td2', 'td3');
+    });
+    await g.until(() => document.querySelectorAll('#view .tr').length === 12, null, 'o álbum aparecer');
+    const r = await g.js(async () => {
+      const L = V.lib;
+      const del = V.store.delMany;
+      V.store.delMany = async (...a) => (await new Promise((ok) => setTimeout(ok, 700)), del(...a));
+      const gone = L.removeTracks(['td2', 'td4', 'td6', 'td8']);
+      await new Promise((ok) => setTimeout(ok, 700));
+      const now = { linhas: document.querySelectorAll('#view .tr').length, contexto: V.player.ctx.ids.length, fila: V.player.queue.join() };
+      await gone;
+      V.store.delMany = del;
+      V.player.queue.length = 0;
+      await L.removeTracks([...Array(12).keys()].map((i) => 'td' + i));
+      return now;
+    });
+    eq(r, { linhas: 8, contexto: 8, fila: 'td3' }, '0,7 s depois de remover 4 de 12');
+    await g.js(() => V.ui.go('inicio'));
+    await g.p.waitForTimeout(400);
+  });
+  await g.step('limpar a biblioteca com o banco lento: ela some na hora, e uma curtida no meio não traz a música de volta', async () => {
+    const r = await g.js(async () => {
+      const L = V.lib;
+      const id = [...L.tracks.keys()][0];
+      const clear = V.store.clear;
+      V.store.clear = async (...a) => (await new Promise((ok) => setTimeout(ok, 150)), clear(...a));
+      const done = L.clearAll();
+      await new Promise((ok) => setTimeout(ok, 220)); // as músicas já saíram do banco; os áudios e as capas, ainda não
+      const now = L.tracks.size;
+      if (L.tracks.has(id)) L.toggleLike(id);
+      await done;
+      V.store.clear = clear;
+      await new Promise((ok) => setTimeout(ok, 200));
+      return { logo: now, noFim: L.tracks.size, gravadas: (await V.store.all('tracks')).length };
+    });
+    eq(r, { logo: 0, noFim: 0, gravadas: 0 }, 'músicas');
+    await g.js(() => V.demo.install().then(() => V.ui.go('inicio')));
+    await g.until(() => V.lib.tracks.size > 0, null, 'os exemplos voltarem para as próximas etapas');
+    await g.p.waitForTimeout(400);
+  });
   await g.step('"Desfazer" depois de a playlist chegar de outro aparelho não tira a música que veio de lá', async () => {
     const r = await g.js(() => {
       const L = V.lib;
@@ -599,6 +809,89 @@ async function dedo() {
     await m.p.touchscreen.tap(c.x, c.y);
     await m.until((id) => V.player.current === id, c.id, 'tocar a música, no primeiro toque depois de rolar', 4000);
   });
+  const bar = () => m.js(() => ({ at: V.player.time() / V.player.duration(), shown: document.querySelector('#np-seek').value / 1000, scroll: document.querySelector('.np-body').scrollTop }));
+  await m.step('o sistema toma o toque no meio do arrasto da barra de tempo: a música fica onde estava, e a barra volta a andar', async () => {
+    await m.js(() => (V.ui.playCtx('songs'), V.ui.openNp()));
+    await m.playing();
+    await m.p.waitForTimeout(400);
+    const r = await m.p.locator('#np-seek').boundingBox();
+    const y = r.y + r.height / 2;
+    await m.touch('touchStart', r.x + 20, y);
+    for (let i = 1; i <= 8; i++) await m.touch('touchMove', r.x + 20 + i * 18, y);
+    ok((await bar()).shown > 0.3, 'o arrasto devia mostrar o ponto escolhido: ' + JSON.stringify(await bar()));
+    await m.touch('touchCancel');
+    for (const ms of [300, 1200]) {
+      await m.p.waitForTimeout(ms);
+      const b = await bar();
+      ok(b.at < 0.25 && Math.abs(b.at - b.shown) < 0.02, `${ms} ms depois, a barra não acompanha a música: ${JSON.stringify(b)}`);
+    }
+  });
+  await m.step('rolar a tela com o dedo em cima da barra de tempo não pula a música; tocar nela e arrastar de lado, sim', async () => {
+    const r = await m.p.locator('#np-seek').boundingBox();
+    const y = r.y + r.height / 2;
+    const was = (await bar()).at;
+    await m.swipe(r.x + r.width * 0.7, y, r.x + r.width * 0.7 + 6, y - 190, { steps: 12 });
+    await m.p.waitForTimeout(400);
+    const now = await bar();
+    ok(now.scroll > 20, 'a tela devia ter rolado: ' + JSON.stringify(now));
+    ok(now.at - was < 0.1, `rolar levou a música de ${Math.round(was * 100)}% para ${Math.round(now.at * 100)}%`);
+    await m.js(() => (document.querySelector('.np-body').scrollTop = 0));
+    await m.p.waitForTimeout(150);
+    await m.p.touchscreen.tap(r.x + r.width * 0.5, y);
+    await m.p.waitForTimeout(250);
+    ok(Math.abs((await bar()).at - 0.5) < 0.05, 'um toque no meio da barra: ' + JSON.stringify(await bar()));
+    await m.swipe(r.x + r.width * 0.5, y, r.x + r.width * 0.75, y, { hold: 60 });
+    await m.p.waitForTimeout(250);
+    ok(Math.abs((await bar()).at - 0.75) < 0.05, 'um arrasto até 75%: ' + JSON.stringify(await bar()));
+    await m.js(() => (V.player.pause(), V.ui.closeNp()));
+  });
+  await m.step('no mini player, tocar no nome do artista ou no espaço vazio também abre “Tocando agora”; os botões só fazem o deles', async () => {
+    await m.js(() => (V.player.pause(), V.ui.closeNp()));
+    await m.until(() => document.querySelector('#np').hidden && !V.player.isPlaying(), null, 'a tela cheia fechar e a música pausar');
+    const mid = async (sel) => {
+      const r = await m.p.locator(sel).first().boundingBox();
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    };
+    const [add, play] = [await m.p.locator('#bar-add').boundingBox(), await m.p.locator('#b-play-m').boundingBox()];
+    const now = () => m.js(() => ({ np: !document.querySelector('#np').hidden, at: V.ui.route.v, on: V.player.isPlaying(), like: !!V.lib.tracks.get(V.player.current).liked }));
+    const was = await now();
+    for (const [what, at] of [['o nome do artista', await mid('#bar-sub a')], ['o vazio entre os botões', [(add.x + add.width + play.x) / 2, play.y + play.height / 2]], ['a capa', await mid('.bar-art')]]) {
+      await m.p.touchscreen.tap(...at);
+      await m.p.waitForTimeout(450);
+      eq(await now(), { ...was, np: true }, `tocar em ${what}`);
+      await m.js(() => V.ui.closeNp());
+      await m.p.waitForTimeout(350);
+    }
+    await m.p.touchscreen.tap(...(await mid('#bar-like')));
+    await m.p.touchscreen.tap(...(await mid('#b-play-m')));
+    await m.p.waitForTimeout(350);
+    eq(await now(), { ...was, on: !was.on, like: !was.like }, 'curtir e tocar pelo mini player');
+    await m.js(() => (V.player.pause(), V.lib.toggleLike(V.player.current)));
+  });
+  await m.step('numa lista, tocar no nome do artista toca a música, como no resto da linha; para um leitor de tela, ele ainda é um link', async () => {
+    await m.js(() => (V.player.pause(), V.ui.closeNp(), V.ui.go('musicas')));
+    // A lista já estava aberta, e rolada: ir para ela de novo a leva até o topo, aos poucos.
+    await m.until(() => V.ui.route.v === 'musicas' && document.querySelector('#np').hidden && document.querySelector('#main').scrollTop === 0 && document.querySelectorAll('#view .tr .ta a').length > 4, null, 'a lista abrir e parar no topo');
+    const row = m.p.locator('#view .tr').nth(2);
+    const song = (await row.locator('.tn').textContent()).trim();
+    const r = await row.locator('.ta a').first().boundingBox();
+    await m.p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    await m.until((song) => V.ui.route.v !== 'musicas' || V.lib.tracks.get(V.player.current).title === song, song, 'a música da linha começar', 4000);
+    await m.p.waitForTimeout(150);
+    eq(await m.js(() => ({ at: V.ui.route.v, song: V.lib.tracks.get(V.player.current).title })), { at: 'musicas', song }, 'tocar no nome do artista');
+    await m.js(() => (V.player.pause(), document.querySelectorAll('#view .tr')[2].querySelector('.ta a').click()));
+    await m.until(() => V.ui.route.v === 'artista', null, 'a página do artista abrir para quem usa um leitor de tela');
+  });
+  await m.step('os botões que só têm símbolo no celular dizem o nome a um leitor de tela', async () => {
+    const bad = [];
+    for (const v of ['inicio', 'musicas', 'ajustes']) {
+      await m.js((v) => V.ui.go(v), v);
+      await m.p.waitForTimeout(350);
+      if ((await m.p.getByRole('button', { name: 'Adicionar', exact: true }).count()) !== 1) bad.push(`${v}: o botão + do alto está sem nome`);
+      if (await m.p.getByRole('button', { name: /^$/ }).count()) bad.push(`${v}: ${await m.p.getByRole('button', { name: /^$/ }).evaluateAll((l) => l.map((b) => b.outerHTML.slice(0, 80)).join(' '))}`);
+    }
+    ok(!bad.length, bad.join(' | '));
+  });
   await m.close();
 }
 
@@ -675,7 +968,7 @@ async function telas(label, opts, sizes) {
     await ctx.addInitScript(() => {
       window.__espera = (ms = 0) => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), ms));
       // O que passa dos lados de uma tela sem estar dentro de algo que corta ou rola: é o que faz tudo balançar de
-      // lado sob o dedo. O fundo desfocado do Fluxo e da tela cheia passa de propósito.
+      // lado sob o dedo. O fundo desfocado do Fluxo e da tela cheia, e a capa que sai voando, passam de propósito.
       window.__passa = (sel) => {
         const root = document.querySelector(sel);
         if (!root || root.hidden) return ['não abriu'];
@@ -684,7 +977,7 @@ async function telas(label, opts, sizes) {
         const out = [];
         for (const e of root.querySelectorAll('*')) {
           const r = e.getBoundingClientRect();
-          if (r.width < 1 || r.height < 1 || (r.right <= end + 1 && r.left >= at - 1) || e.closest('.fx-field, .np-bg')) continue;
+          if (r.width < 1 || r.height < 1 || (r.right <= end + 1 && r.left >= at - 1) || e.closest('.fx-field, .np-bg, .fx-fly')) continue;
           if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
           let p = e.parentElement;
           while (p !== root && getComputedStyle(p).overflowX === 'visible') p = p.parentElement;
@@ -790,6 +1083,62 @@ async function telas(label, opts, sizes) {
         return out;
       });
       ok(!bad.length, bad.slice(0, 4).join(' | '));
+    });
+
+    await g.step(`${size}: um nome que não cabe na fila termina em “…”, e nenhum texto fica por cima de outro`, async () => {
+      const bad = await g.js(async () => {
+        const out = [];
+        const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+        // As caixas dos textos à vista: só as letras, sem a área de toque em volta nem o que a própria caixa corta.
+        const texts = (sel) =>
+          [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => {
+            const range = document.createRange();
+            range.selectNodeContents(e);
+            const [r, own] = [range, e].map((x) => x.getBoundingClientRect());
+            const cuts = getComputedStyle(e).overflowX !== 'visible'; // sem isso, o texto passa da caixa e vai por cima do vizinho
+            const box = { left: cuts ? Math.max(r.left, own.left) : r.left, right: cuts ? Math.min(r.right, own.right) : r.right, top: r.top, bottom: r.bottom };
+            return { text: e.textContent.trim(), box };
+          }).filter((x) => x.text && x.box.right > x.box.left);
+        const clash = (where, list) => list.forEach((a, i) => list.slice(i + 1).forEach((b) => over(a.box, b.box) && out.push(`${where}: “${a.text}” por cima de “${b.text}”`)));
+        const huge = [...V.lib.tracks.values()].find((t) => /^Umapal/.test(t.title)).id;
+        V.player.playContext([huge, ...[...V.lib.tracks.keys()].filter((id) => id !== huge).slice(0, 30)], 0, null);
+        V.player.pause();
+        for (const [name, open, close, sel] of [['fila', () => V.ui.toggleQueue(true), () => V.ui.toggleQueue(false), '#queue .qi .tn'], ['fila da tela cheia', () => V.ui.openNp('queue'), () => V.ui.closeNp(), '#np-panel .qi .tn']]) {
+          open();
+          await __espera(400);
+          const list = [...document.querySelectorAll(sel)];
+          const long = list.filter((e) => e.scrollWidth > e.clientWidth + 1);
+          if (!list.length || !long.length) out.push(`${name}: não achei um nome que não coubesse (${list.length} linhas)`);
+          for (const e of list) {
+            const [r, up] = [e, e.parentElement].map((x) => x.getBoundingClientRect());
+            if (r.right > up.right + 1 || getComputedStyle(e).textOverflow !== 'ellipsis') out.push(`${name}: “${e.textContent.slice(0, 30)}” é cortado sem “…” (${Math.round(r.right)}, e a linha acaba em ${Math.round(up.right)})`);
+          }
+          close();
+          await __espera(300);
+        }
+        void V.eqTela.open('t:' + huge);
+        await __espera(400);
+        // Os valores e as faixas da curva, na janela da música e na tela do equalizador (onde a coluna é ainda mais estreita).
+        const columns = (where, sel) => {
+          const all = texts(sel);
+          if (all.length !== 10) out.push(`${where}: ${all.length} colunas à vista`);
+          for (const c of all) if (c.box.bottom - c.box.top > 45) out.push(`${where}: “${c.text}” quebrou de linha`);
+          clash(where, all);
+        };
+        columns('janela do equalizador', '.ez-win .ez-v span');
+        V.ui.closeDialogs();
+        V.ui.go('inicio');
+        V.ui.go('equalizador');
+        await __espera(400);
+        columns('tela do equalizador', '#ez-now .ez-v span');
+        V.fluxo.show(true);
+        await __espera(600);
+        clash('alto do Fluxo', texts('#fx .fx-brand > span, #fx .fx-from, #fx .fx-top .btn span'));
+        V.fluxo.show(false);
+        await __espera(300);
+        return [...new Set(out)];
+      });
+      ok(!bad.length, bad.slice(0, 6).join(' | '));
     });
 
     await g.step(`${size}: menus e janelas abrem à vista, inteiros na tela, e o foco vai para dentro`, async () => {
@@ -918,11 +1267,87 @@ async function deitado() {
   await g.close();
 }
 
+/* =================== alto contraste do Windows: o que só existe como fundo some =================== */
+async function contraste() {
+  const g = await t.open('alto contraste', { viewport: { width: 1200, height: 800 }, forcedColors: 'active' });
+  // As cores num retrato do elemento, sem as de transição (menos de 40 pontos).
+  const colors = async (sel, i = 0) => {
+    const png = (await g.p.locator(sel).nth(i).screenshot()).toString('base64');
+    return g.js(async (png) => {
+      const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+      const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
+      c.drawImage(bmp, 0, 0);
+      const d = c.getImageData(0, 0, bmp.width, bmp.height).data;
+      const n = {};
+      for (let k = 0; k < d.length; k += 4) n[`${d[k]},${d[k + 1]},${d[k + 2]}`] = (n[`${d[k]},${d[k + 1]},${d[k + 2]}`] || 0) + 1;
+      return Object.keys(n).filter((k) => n[k] >= 40);
+    }, png);
+  };
+  const seen = async (what, sel, want, i = 0) => {
+    const got = await colors(sel, i);
+    ok(got.length >= want, `${what}: só ${got.length} cor(es), e deviam ser pelo menos ${want} (${got.join(' e ')})`);
+  };
+  // O escolhido tem uma cor que os outros não têm.
+  const stands = async (what, sel, i, other, j) => {
+    const [a, b] = [await colors(sel, i), await colors(other, j)];
+    ok(a.some((c) => !b.includes(c)), `${what}: igual ao resto (${a.join(' e ')})`);
+  };
+  await g.js(() => {
+    V.ui.playCtx('songs');
+    return V.eq.commit(V.curvas.lines('curva rock = 5 3 1 0 -1 0 1 3 4 5\nAna Lume | * | rock'), 'colar');
+  });
+  await g.playing();
+  await g.js(() => V.player.pause());
+  await g.js(() => V.player.seek(V.player.duration() / 2));
+  await g.p.waitForTimeout(300);
+
+  await g.step('a barra de tempo, o volume e os controles do equalizador aparecem, com a parte cheia de outra cor', async () => {
+    await g.js(() => (V.player.setVolume(0.5), document.activeElement.blur()));
+    await seen('barra de tempo', '#seek', 3); // o fundo, a parte que tocou e a que falta
+    await seen('volume', '#vol', 3);
+    await g.js(() => V.ui.go('equalizador'));
+    await g.p.waitForSelector('#ez-pct');
+    await seen('intensidade', '#ez-pct', 3);
+    await g.js(() => void V.eqTela.edit({ name: 'rock' }));
+    await g.p.waitForSelector('.dlg.ez-ed');
+    await g.p.waitForTimeout(300);
+    await seen('uma faixa do editor', '.ez-ed .ez-b[data-b="9"] input', 3);
+    await g.js(() => V.ui.closeDialogs());
+  });
+  await g.step('os botões de ligar aparecem, e ligado é diferente de desligado', async () => {
+    await g.js(() => V.ui.go('ajustes'));
+    await g.p.waitForSelector('#view .sw');
+    const [on, off] = await g.js(() => ['true', 'false'].map((v) => [...document.querySelectorAll('#view .sw')].findIndex((s) => s.getAttribute('aria-checked') === v)));
+    ok(on >= 0 && off >= 0, `devia haver um ligado e um desligado: ${on} e ${off}`);
+    await seen('ligado', '#view .sw', 2, on);
+    await seen('desligado', '#view .sw', 2, off);
+    await stands('ligado', '#view .sw', on, '#view .sw', off);
+  });
+  await g.step('dá para ver a aba escolhida, a tela em que se está, a música que toca e as escolhidas', async () => {
+    await g.js(() => V.ui.go('musicas'));
+    await g.p.waitForSelector('#view .tr.on');
+    const [on, off] = await g.js(() => ['true', 'false'].map((v) => [...document.querySelectorAll('#view .chip')].findIndex((c) => c.getAttribute('aria-pressed') === v)));
+    ok(on >= 0 && off >= 0, 'faltou a ordem escolhida na tela de Músicas');
+    await stands('a ordem escolhida', '#view .chip', on, '#view .chip', off);
+    await stands('na barra lateral, a tela em que se está', '.side [data-nav="musicas"]', 0, '.side [data-nav="albuns"]', 0);
+    await stands('a música que toca', '#view .tr.on .tn', 0, '#view .tr:not(.on) .tn', 0);
+    await g.p.locator('#view .tr:not(.on) .tn').nth(1).click({ position: { x: 5, y: 5 } }); // no nome, que não é link
+    await g.p.mouse.move(5, 5);
+    await g.p.waitForTimeout(150);
+    await stands('uma música selecionada', '#view .tr.sel', 0, '#view .tr:not(.sel):not(.on)', 0);
+    await g.js(() => V.ui.selClear());
+    await g.js(() => V.ui.go('equalizador'));
+    await g.p.waitForSelector('#ez [role="tab"]');
+    await stands('a aba escolhida do equalizador', '#ez [role="tab"][aria-selected="true"]', 0, '#ez [role="tab"][aria-selected="false"]', 0);
+  });
+  await g.close();
+}
+
 console.log('Situações ruins e cantos da interface');
 const phone = (width, height) => ({ ...t.devices[PHONE], viewport: { width, height }, deviceScaleFactor: 1 });
 const only = process.argv.slice(2);
 const run = (groups) => Promise.all(Object.entries(groups).filter(([name]) => !only.length || only.includes(name)).map(([, fn]) => fn()));
 await run({ computador, pasta, volume, disco });
-await run({ dedo, abertura, deitado });
+await run({ dedo, abertura, deitado, contraste });
 await run({ telas: () => Promise.all([telas('telas do computador', PC, [[1440, 900], [860, 600]]), telas('telas do celular', phone(360, 700), [[360, 700], [320, 568], [280, 600], [760, 340]])]) });
 await t.done();

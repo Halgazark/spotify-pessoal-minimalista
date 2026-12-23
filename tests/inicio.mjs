@@ -191,5 +191,38 @@ async function celular() {
   await g.close();
 }
 
-await Promise.all([computador(), celular()]);
+// A Trilha aberta de um dia para o outro, no computador que ninguém desliga.
+async function noite() {
+  const g = await t.open('de um dia para o outro', { viewport: { width: 1290, height: 860 }, timezoneId: 'America/Sao_Paulo' }, (ctx) => ctx.clock.install({ time: new Date('2026-12-23T23:50:00-03:00') }));
+  const { p, js, step } = g;
+  await js(seed);
+  await p.clock.runFor(1500);
+  const title = () => js(() => document.querySelector('#view h1').textContent);
+  const shown = () => js(() => [...document.querySelectorAll('#view .tr .tn')].slice(0, 6).map((x) => x.firstChild.textContent.trim()));
+  const mix = () => js(() => V.lib.dailyMix().slice(0, 6).map((id) => V.lib.tracks.get(id).title));
+
+  await step('no Início, o "Boa noite" vira "Bom dia" sozinho', async () => {
+    ok((await title()) === 'Boa noite', 'às 23h50: ' + (await title()));
+    await p.clock.fastForward('08:30:00');
+    await p.clock.runFor(2000);
+    ok((await title()) === 'Bom dia', 'às 8h20 do dia seguinte: ' + (await title()));
+  });
+
+  await step('o Mix do dia aberto troca para o do dia novo, e só quando o dia muda', async () => {
+    await js(() => V.ui.go('mix'));
+    await p.clock.runFor(800);
+    const was = await shown();
+    ok(was.length === 6 && was.join() === (await mix()).join(), 'o mix na tela: ' + was.join());
+    await js(() => (window.__tela = document.querySelector('#view').firstElementChild));
+    await p.clock.runFor('02:00');
+    ok(await js(() => window.__tela === document.querySelector('#view').firstElementChild), 'no mesmo dia, a tela se refez à toa');
+    await p.clock.fastForward('24:00:00');
+    await p.clock.runFor(2000);
+    const now = await shown();
+    ok(now.join() === (await mix()).join() && now.join() !== was.join(), 'no dia seguinte continuava o mix de ontem: ' + now.join());
+  });
+  await g.close();
+}
+
+await Promise.all([computador(), celular(), noite()]);
 await t.done();

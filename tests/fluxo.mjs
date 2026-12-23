@@ -232,6 +232,44 @@ async function computador() {
   });
 
   const box = async () => { const c = await p.locator('#fx-deck').boundingBox(); return { x: c.x + c.width / 2, y: c.y + c.height / 2, w: c.width, c }; };
+  await step('na busca do rio, Enter toca o que se acabou de escrever, e não o primeiro da busca de antes', async () => {
+    await js(() => V.fluxo.chip('search', true));
+    await p.waitForTimeout(200);
+    await p.keyboard.type('trio', { delay: 30 });
+    await until(() => document.querySelector('.fx-card b') && !/Varanda/.test(document.querySelector('.fx-card b').textContent), null, 'a primeira busca aparecer');
+    await p.keyboard.press('Control+a');
+    await p.keyboard.type('varanda', { delay: 15 });
+    await p.keyboard.press('Enter'); // antes de a lista se redesenhar
+    await g.playing('Café na Varanda');
+    await p.fill('#fx-q', '');
+    await js(() => V.fluxo.chip('next'));
+    await calm(g);
+  });
+
+  await step('a música acaba com a onda ainda na mão: a que entra começa do começo', async () => {
+    const w = await p.locator('#fx-wave').boundingBox();
+    const y = w.y + w.height / 2;
+    const at = () => js(() => V.player.time() / V.player.duration());
+    const drag = async (from, to) => {
+      await p.mouse.move(w.x + w.width * from, y);
+      await p.mouse.down();
+      await p.mouse.move(w.x + w.width * to, y, { steps: 4 });
+    };
+    await g.album('Janela Aberta');
+    await g.playing('Manhã de Domingo');
+    await drag(0.4, 0.8);
+    const was = await js(() => V.player.current);
+    await js(() => V.player.next());
+    await until((id) => V.player.current !== id && V.player.isPlaying() && V.player.time() > 0.1, was, 'a próxima começar', 15000);
+    await p.mouse.up();
+    await p.waitForTimeout(200);
+    ok((await at()) < 0.2, `a música nova foi parar em ${Math.round((await at()) * 100)}% dela`);
+    await drag(0.3, 0.6);
+    await p.mouse.up();
+    await p.waitForTimeout(200);
+    ok(Math.abs((await at()) - 0.6) < 0.05, `na mesma música, soltar em 60% deixou em ${Math.round((await at()) * 100)}%`);
+  });
+
   await step('arrastar a capa troca de música (longe ou num peteleco); na primeira, ela resiste e volta', async () => {
     await g.album('Janela Aberta');
     await g.playing('Manhã de Domingo');
@@ -369,6 +407,45 @@ async function celular() {
     await g.swipe(x - 60, y, x + 110, y, { hold: 120 });
     await p.waitForTimeout(400);
     await turns(g, 'Manhã de Domingo', 'para a direita, a anterior');
+  });
+
+  await step('na onda: deslizar para cima não pula a música, um toque e um arrasto de lado, sim', async () => {
+    const w = await p.locator('#fx-wave').boundingBox();
+    const y = w.y + w.height / 2;
+    const at = () => js(() => V.player.time() / V.player.duration());
+    const was = await at();
+    await g.swipe(w.x + w.width * 0.8, y, w.x + w.width * 0.8 + 6, y - 190, { steps: 12 });
+    await p.waitForTimeout(250);
+    ok((await at()) - was < 0.1, `deslizar para cima levou a música de ${Math.round(was * 100)}% para ${Math.round((await at()) * 100)}%`);
+    await p.touchscreen.tap(w.x + w.width * 0.5, y);
+    await p.waitForTimeout(250);
+    ok(Math.abs((await at()) - 0.5) < 0.06, `um toque no meio da onda deixou a música em ${Math.round((await at()) * 100)}%`);
+    await g.swipe(w.x + w.width * 0.5, y, w.x + w.width * 0.2, y + 8, { hold: 60 });
+    await p.waitForTimeout(250);
+    ok(Math.abs((await at()) - 0.2) < 0.06, `um arrasto até 20% deixou a música em ${Math.round((await at()) * 100)}%`);
+  });
+
+  await step('um toque fora do menu ⋯ só o fecha: a onda e a capa que estão ali não fazem nada', async () => {
+    const now = () => js(() => ({ at: V.player.time(), id: V.player.current, menu: !!document.querySelector('#layer .menu'), idle: document.querySelector('#fx').classList.contains('idle') }));
+    for (const sel of ['#fx-wave', '#fx-deck']) {
+      await p.locator('#fx-menu').tap();
+      await p.waitForSelector('#layer .menu');
+      await p.waitForTimeout(200); // o menu só ouve os toques fora depois do que o abriu
+      const spot = await js((sel) => {
+        const [r, m] = [sel, '#layer .menu'].map((s) => document.querySelector(s).getBoundingClientRect());
+        for (let y = r.top + 4; y < r.bottom - 4; y += 4) for (const fx of [0.85, 0.12]) {
+          const x = r.left + r.width * fx;
+          if (x < m.left - 6 || x > m.right + 6 || y < m.top - 6 || y > m.bottom + 6) return [x, y];
+        }
+        return null;
+      }, sel);
+      ok(spot, `o menu cobriu ${sel} por inteiro`);
+      const was = await now();
+      await p.touchscreen.tap(...spot);
+      await p.waitForTimeout(350);
+      const is = await now();
+      ok(!is.menu && is.id === was.id && is.at - was.at < 3 && is.at >= was.at && !is.idle, `o toque em ${sel} fez mais do que fechar o menu: ${JSON.stringify([was, is])}`);
+    }
   });
 
   await step('puxar o rio abre; Voltar fecha uma camada por vez; no começo da lista, puxar recolhe', async () => {

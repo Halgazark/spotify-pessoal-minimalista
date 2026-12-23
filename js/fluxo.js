@@ -107,7 +107,7 @@
   if (typeof document === 'undefined' || !document.getElementById('fx')) return;
 
   /* ---------- tela ---------- */
-  const { $, esc, icon } = u;
+  const { $, esc } = u;
   const L = V.lib;
   const P = V.player;
   const UI = V.ui;
@@ -299,6 +299,8 @@
   let lastDur = -1;
   let dragging = false;
   let dragFrac = 0;
+  let dragOf = null; // a música em que o arrasto começou
+  let dragAt = null; // no toque: onde o dedo encostou, enquanto não se sabe se é mesmo um arrasto de lado
   let hoverFrac = null;
   let hoverDrawn = null;
   let raf = 0;
@@ -515,11 +517,19 @@
       wave.setPointerCapture(e.pointerId);
     } catch {}
     dragging = true;
+    dragOf = P.current;
+    dragAt = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null;
     dragFrac = fracAt(e);
     showTip(dragFrac);
     kick();
   });
   wave.addEventListener('pointermove', (e) => {
+    if (dragging && dragAt) {
+      const dx = Math.abs(e.clientX - dragAt.x);
+      const dy = Math.abs(e.clientY - dragAt.y);
+      if (dy > 24 && dy > 2 * dx) return endDrag(false); // deslizou para cima ou para baixo: não era para mexer na música
+      if (dx > 12) dragAt = null;
+    }
     const f = fracAt(e);
     if (dragging) dragFrac = f;
     else if (e.pointerType === 'mouse' && P.current) hoverFrac = f;
@@ -529,7 +539,8 @@
   const endDrag = (commit) => {
     if (!dragging) return;
     dragging = false;
-    if (commit) P.seek(dragFrac * P.duration());
+    // A música acabou no meio do arrasto: o ponto escolhido era da anterior, e não da que entrou.
+    if (commit && dragOf === P.current) P.seek(dragFrac * P.duration());
     if (hoverFrac == null) tip.hidden = true;
     lastPx = -1;
     kick();

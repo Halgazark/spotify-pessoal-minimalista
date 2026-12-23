@@ -535,10 +535,13 @@ eq([pc.retro.log.length, cel.retro.log.length], [cel.retro.log.length, pc.retro.
     b.store.putMany = (s, v) => (v.some((x) => x.k === 'eq:texto') ? Promise.reject(new Error('cheio')) : put(s, v));
     const warn = console.warn;
     console.warn = () => {};
+    pb.need = false;
     await send(a);
     console.warn = warn;
     b.store.putMany = put;
     eq([b.eq.data.curves.size, b.sync._t.log.length, b.eq.copies.length], [1, 1, 0], 'curvas: sem espaço, o texto fica como estava e nada mais é mandado');
+    // O recado já conta como recebido e não vem de novo: sem pedir tudo, essas curvas não chegariam nunca.
+    eq([pb.need, pa.ack], [true, 1], 'curvas: o que não coube fica pedido para a próxima conexão');
     await b.sync._t.mergeState(pb, await a.sync._t.buildState(pa));
     eq(holds(a), holds(b), 'curvas: na próxima comparação completa, elas chegam');
   }

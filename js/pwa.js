@@ -11,7 +11,7 @@
 (() => {
   const V = window.V;
   const { u } = V;
-  const { $, esc, icon } = u;
+  const { esc, icon } = u;
   const L = V.lib;
   const P = V.player;
   const UI = V.ui;

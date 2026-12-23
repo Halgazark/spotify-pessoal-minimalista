@@ -18,7 +18,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 11. **Versão 1.7.1:** uma busca por defeitos no app inteiro, com um teste para cada correção; a prova, medida, de que o som sai igual ao do arquivo; e o segundo app para Android. Seção "Versão 1.7.1", no fim deste arquivo.
 12. **Versão 1.7.2:** o que acontece com a biblioteca quando o aparelho fica sem espaço. Seção "Versão 1.7.2", no fim deste arquivo.
 13. **Versão 1.8:** o equalizador. As curvas e as regras ficam num texto só, o mesmo que a pessoa cola e exporta, e a curva troca sozinha a cada música. O texto e as regras em `js/curvas.js`, o som em `js/som.js`, o estado em `js/equalizador.js` e as telas em `js/equalizador-tela.js`. Seção "Versão 1.8", no fim deste arquivo.
-14. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
+14. **Versão 1.8.1:** outra busca por defeitos no app inteiro, com um teste para cada um dos 31 corrigidos. Os que mais importam: no celular, rolar a tela com o dedo em cima de um controle mudava o valor dele, e tocar no nome do artista numa lista não tocava a música; Enter ao colar o link de conexão a cancelava; e, ao limpar a biblioteca no meio de um envio, algumas músicas voltavam. Seção "Versão 1.8.1", no fim deste arquivo.
+15. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
@@ -33,7 +34,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
    - `aria-label` em todo botão que só tem ícone;
    - `role="switch"` com `aria-checked` nas chaves liga/desliga;
    - tudo precisa funcionar pelo teclado;
-   - respeite `prefers-reduced-motion`.
+   - respeite `prefers-reduced-motion`;
+   - o alto contraste do Windows apaga fundos e sombras: o que é desenhado só com eles (uma barra, uma chave, um "escolhido") entra no bloco `forced-colors`, no fim de `css/app.css`.
 7. **Cores só por tokens CSS** (`--bg`, `--ink`, `--accent`...), definidos com `light-dark()` em `css/app.css`. Não crie cor solta. Não use nada que lembre a marca de um serviço real (nome, logo, o verde do Spotify).
 8. **Navegação só com âncoras simples.** As únicas URLs com `#` são as telas de primeiro nível: `#inicio`, `#busca`, `#retrospectiva`, `#biblioteca`, `#albuns`, `#artistas`, `#musicas`, `#curtidas`, `#playlists`, `#equalizador`, `#ajustes`.
    - Telas de detalhe (álbum, artista, playlist, gênero, década, mix) **não** ganham âncora própria: ficam no histórico interno `UI.hist`.
@@ -90,7 +92,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `js/qr.js` | `V.qr` | Gerador de QR code, código próprio (ISO/IEC 18004): modo byte (UTF-8), níveis L, M, Q e H, versões 1 a 40, máscara escolhida pela pontuação da norma. Desenha em SVG, preto no branco, com `role="img"` e rótulo | `svg(texto, { ecl, border, label })`, `matrix(texto, { ecl, mask, version })` → `{ size, version, ecl, mask, get(linha, coluna) }` |
 | `js/nostr.js` | `V.nostr` | Cliente mínimo da rede Nostr: chaves secp256k1 e assinaturas Schnorr (BIP-340) em `BigInt`, eventos (NIP-01), resposta ao `AUTH` (NIP-42) e um conjunto de relays com reconexão, fila de eventos e confirmação (`OK`) | `keys(semente)` → `{ sk, pub }`, `sign(sk, mensagem)`, `event(chaves, tipo, etiquetas, texto, criado)`, `pool(urls, { key, onEvent, onStatus, onEose })` → `{ sub, unsub, publish, wake, close, open }` |
 | `js/rede.js` | `V.rede` | A permissão "Dispositivos por perto" do Android 17 (1.6.2): descobre se falta, sem mostrar aviso (pelo `sw.js`), e pede. Também sabe o sistema, o navegador e a permissão "Rede local" que o navegador dá ao site | `check()`, `ask()`, `works()` (uma conexão direta abriu), `saw(endereço)`, `report()`, `suspect()`; estado em `state` (`'falta'`, `'ok'` ou `''`), `site`, `ms`, `os`, `ver`, `browser`, `android`, `asked`, `asking` |
-| `js/sync.js` | `V.sync` | Aparelhos conectados, sem DOM: pareamento pelo link do QR, diário de saída de operações, recados cifrados nos relays, presença, conexão direta (WebRTC) com o estado completo e as músicas, junção das duas bibliotecas | `start`, `invite(onState)`, `join(código, onState, { signal, wait })`, `list`, `syncNow(id, fresh)` (com `fresh`, larga uma tentativa que ainda não abriu e recomeça), `sleep` (cópia parada: fecha as conexões e não abre mais), `stop`, `setRule`, `unpair`, `excluded`, `forgetExcluded`, `receiving`, `ui` (ganchos das telas), `_t` (só para os testes) |
+| `js/sync.js` | `V.sync` | Aparelhos conectados, sem DOM: pareamento pelo link do QR, diário de saída de operações, recados cifrados nos relays, presença, conexão direta (WebRTC) com o estado completo e as músicas, junção das duas bibliotecas | `start`, `invite(onState)`, `join(código, onState, { signal, wait })`, `list`, `syncNow(id, fresh)` (com `fresh`, larga uma tentativa que ainda não abriu e recomeça), `sleep` (cópia parada: fecha as conexões e não abre mais), `stop`, `setRule`, `unpair`, `reset` ("Limpar tudo": desconecta todos e espera o que estava sendo gravado), `excluded`, `forgetExcluded`, `receiving`, `ui` (ganchos das telas), `_t` (só para os testes) |
 | `js/player.js` | `V.player` | Um único `<audio>`, que recebe o arquivo original. Sem curva no equalizador, não há nenhum efeito no caminho; com alguma, o som passa por `som.js` (1.8). Cuida de contexto, fila manual, aleatório, repetir, volume (100% desde a 1.7.1; no celular, quem manda é o botão do aparelho), ReplayGain, contagem de plays (e o diário), pré-carga, Media Session, estado salvo (com a audição em andamento; numa cópia parada, não grava) | `flush`, `playContext`, `next`, `prev(mesmo depois de 3 s)`, `peek(dir)`, `toggle`, `seek`, `addToQueue`, `playNext`, `upcoming`, `setShuffle`, `cycleRepeat`, `setVolume`, `level(música)` (o ganho que vai para o `<audio>`), `setRG`, `restore`, `retry`, `time`, `duration`, `isPlaying` |
 | `js/curvas.js` | `V.curvas` | O equalizador como texto, sem tela, sem som e sem banco (1.8): ler as curvas e as regras, escolher a de cada música, colar, excluir, renomear, exportar, a conta do som (a resposta dos 10 filtros e o quanto baixar antes) e a junção com outro aparelho. Nenhuma função muda a lista de linhas que recebe | `parse(linhas)` → `{ curves, rules, info, errors }`, `pick(regras, artistas, título)`, `paste(linhas, texto)` → `{ lines, changed, list, total }`, `choose`, `save`, `rename`, `repoint`, `dropCurve`, `dropRule`, `drop`, `exportText`, `response`, `preamp`, `scale`, `items`, `stamp`, `join`, `bring` |
 | `js/som.js` | `V.som` | O caminho do som com curva (Web Audio, 1.8): dois ramos, um que não muda nada e outro com volume de entrada, 10 filtros e limitador. Só existe quando alguma curva está em uso | `use` (há curva a usar), `wake` (dentro do toque da pessoa), `ready`, `set(valores, rápido)`, `start`, `chain(contexto)` (o mesmo caminho num `OfflineAudioContext`, para medir), `routed`, `context` |
@@ -126,9 +128,9 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/playlists.mjs` | | Criar e montar playlists: a tela de montar, a seleção, arrastar, o menu com ✓, as sugestões, a fila que vira playlist | |
 | `tests/fluxo.mjs` | | O Fluxo no navegador: o rio, a capa que se arrasta, a letra inteira, o descanso, o Voltar, e 7 estados em muitas formas de tela | |
 | `tests/imagens.mjs` | | Fotos e capas entre dois aparelhos: a mesma imagem nos dois, e a busca que nunca troca uma que já existia | |
-| `tests/inicio.mjs` | | O Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura, as setas, a prateleira que fica no lugar | |
-| `tests/situacoes.mjs` | | Situações ruins e cantos da interface (1.7.1, 1.7.2 e 1.8): banco lento ou que não abre, pasta que volta vazia, disco cheio e a proteção dos dados, volume, foco do teclado, dedo na tela; e, com nomes difíceis, todas as telas, menus e janelas em seis tamanhos, o celular deitado e a letra que acompanha | Grupos: `computador`, `pasta`, `volume`, `disco`, `dedo`, `abertura`, `deitado`, `telas` |
-| `tests/envio.mjs` | | O envio entre aparelhos (1.7.1 e 1.7.2): as músicas chegam iguais, byte por byte; o arquivo que sumiu lá e volta; o celular que enche no meio, pela cota e pelo disco | |
+| `tests/inicio.mjs` | | O Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura, as setas, a prateleira que fica no lugar e a Trilha aberta de um dia para o outro (o relógio é simulado) | |
+| `tests/situacoes.mjs` | | Situações ruins e cantos da interface (1.7.1 em diante): banco lento ou que não abre, pasta que volta vazia, disco cheio e a proteção dos dados, volume, foco do teclado, dedo na tela, alto contraste; e, com nomes difíceis, todas as telas, menus e janelas em seis tamanhos, o celular deitado e a letra que acompanha | Grupos: `computador`, `pasta`, `volume`, `disco`, `dedo`, `abertura`, `deitado`, `contraste`, `telas` |
+| `tests/envio.mjs` | | O envio entre aparelhos (1.7.1, 1.7.2 e 1.8.1): as músicas chegam iguais, byte por byte; o arquivo que sumiu lá e volta; o celular que enche no meio, pela cota e pelo disco; limpar a biblioteca ou desconectar no meio | |
 | `tests/atualizacao.mjs` | | A troca de versão do app instalado (1.7.1), com a rede boa, lenta ou caindo e sem internet: uma página nunca mistura versões. Confere também o número da versão | |
 | `tests/nativo.mjs` | | A ponte com o app para Android (`js/nativo.js`), com um app de mentira no lugar dele | |
 | `tests/estranha.mjs` | | Uma biblioteca com tudo o que costuma quebrar uma tela: nomes enormes, vazios, em árabe e hebraico, com HTML e emojis. E curvas e regras no mesmo estilo, para qualquer biblioteca. Usada por `situacoes.mjs` e `estresse.mjs` | `strange`, `curves` |
@@ -285,7 +287,6 @@ Num navegador que não deixa guardar nada (modo privado, frame sem armazenamento
 | `listen` | registro do diário `{ id, at, s, ti, ar, al }` | `retro.js` (ao contar e, se o tempo ouvido cresceu 5 s ou mais, ao terminar) | `sync.js` (operação `l`), `equalizador-tela.js` (as últimas músicas ouvidas) |
 | `art-set` | `{ kind, key, v, old }` | `library.js` (`setArt`) | `sync.js` (operação `art`, só escolhas da pessoa) |
 | `listening-cleared` | momento | `library.js` (`clearListening`) | `sync.js` (operação `z`) |
-| `cleared-all` | | `library.js` (`clearAll`) | `sync.js` (desconecta todos e apaga o estado da sincronização) |
 | `backup-restored` | | `library.js` (`importBackup`) | `sync.js` (compara tudo na próxima conexão) |
 | `sync` | | `sync.js` (estado de um par mudou, agrupado em 80 ms) | `aparelhos.js` (redesenha a seção) |
 | `synced` | `{ pair }` | `sync.js` (chegou algo de outro aparelho: músicas, curtidas, playlists, escutas) | `aparelhos.js` (redesenha Início e Retrospectiva) |
@@ -307,7 +308,7 @@ Num navegador que não deixa guardar nada (modo privado, frame sem armazenamento
 | `settings-mounted` | elemento da tela | `views.js` (Ajustes) | `platform.js` (app de desktop do Claude) e `pwa.js` (app instalável), os dois na seção `#desk-set` |
 | `listens-cleared` | | `retro.js` (`clear`) | `player.js` (esquece a audição que retomaria depois de recarregar) |
 
-Os ganchos das telas para o motor dos aparelhos não são eventos: `aparelhos.js` preenche `V.sync.ui` com `ask(par, resumo)` (devolve a regra `'tudo'`, `'curtidas'` ou `'nada'`), `progress(par, sessão)`, `done(par, resultado)`, `paired(par, papel)` e `needPerm(par)`.
+Os ganchos das telas para o motor dos aparelhos não são eventos: `aparelhos.js` preenche `V.sync.ui` com `ask(par, resumo)` (devolve a regra `'tudo'`, `'curtidas'` ou `'nada'`), `progress(par, sessão)`, `done(par, resultado)`, `paired(par, papel)`, `left(par)` (o outro aparelho desconectou este) e `needPerm(par)`.
 
 ## Rotas e contextos tocáveis
 
@@ -388,6 +389,14 @@ Não adicione `addEventListener` por botão: um único ouvinte de clique em `doc
 3. Escolha o `z-index` na tabela "Camadas" de `docs/DESIGN.md`.
 4. Confira no celular que a janela aparece. As classes que escondem algo por tamanho de tela têm nome próprio (`.t-wide`, `.t-slim`): na 1.7, `.wide { display: none }` escondia também as janelas `.dlg.wide`, e três delas abriam invisíveis no celular. Janela nova entra na lista do grupo `telas` de `tests/situacoes.mjs`.
 
+5. Se um Enter dentro de um campo fecha a janela: `if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault();` antes de fechar. Sem isso, o resto da mesma tecla aperta o botão que recebe o foco de volta (1.8.1).
+
+### Pôr algo que se arrasta
+1. Um `<input type="range">` já vem com a regra do dedo (`slide`, em `ui.js`): rolar a tela a partir dele não muda nada. Um controle próprio, como a onda do Fluxo, precisa decidir pela direção: só vale depois que o dedo andar de lado.
+2. Trate `pointercancel`: o sistema pode tomar o toque no meio (gesto de voltar, ligação), e o controle não pode ficar preso.
+3. O que se arrasta pertence à música, ou à tela, em que o arrasto começou. Guarde qual era e confira ao soltar: ela pode ter acabado nesse meio-tempo.
+4. Uma tela que se redesenha sozinha não pode trocar o elemento que está na mão da pessoa.
+
 ### Mostrar um aviso
 `UI.toast('Texto', { key, action, run, ms })`. Dê a mesma `key` aos avisos do mesmo assunto: o novo toma o lugar do anterior, em vez de empilhar e cobrir os botões. O que muda uma playlist ou a fila oferece "Desfazer", que devolve só o que saiu, sem apagar o que mudou depois.
 
@@ -418,7 +427,7 @@ Não adicione `addEventListener` por botão: um único ouvinte de clique em `doc
 ### Mexer no equalizador
 1. **No texto ou nas regras:** só em `js/curvas.js`, com um caso em `tests/curvas.test.mjs`. O que já está gravado, o que a pessoa tem guardado em arquivo e o que o outro programa dela exporta precisam continuar valendo: não mude o que uma linha quer dizer. Formato por extenso em `docs/ARQUITETURA.md`, seção 19.
 2. **Para mudar as curvas** de dentro do app, faça as linhas novas com uma função de `V.curvas` e grave com `await V.eq.commit(linhas, motivo)`. Nunca escreva `eq:texto` direto: a cópia de antes, a música que toca, as telas e o outro aparelho dependem do `commit`. Um motivo novo ganha um nome na lista de cópias (`WHY`, em `equalizador-tela.js`).
-3. **Botão novo nas telas:** `data-act="eq" data-key="minha-acao"` e uma entrada em `ACTS` (`equalizador-tela.js`). A tela se redesenha sozinha com `paint()`, por pedaços, sem perder o foco nem o que a pessoa está arrastando.
+3. **Botão novo nas telas:** `data-act="eq" data-key="minha-acao"` e uma entrada em `ACTS` (`equalizador-tela.js`). A tela se redesenha sozinha com `paint()`, por pedaços, sem perder o foco nem o que a pessoa está arrastando. Não chame `UI.refresh()` nela.
 4. **No som** (`js/som.js`): o ramo "direto" não pode mudar uma amostra sequer, e uma troca não pode estalar nem passar do volume de antes. `tests/equalizador.mjs` mede o som que sai do app; `V.som.chain` roda também num `OfflineAudioContext`, para medir à parte.
 5. **Entre aparelhos:** cada curva e cada regra é um item com hora (`stamp`, `join`, `bring`). Os dois lados precisam chegar ao mesmo texto fazendo a mesma conta, também com um deles numa versão anterior: casos em `tests/sync.test.mjs`.
 6. **Na tela:** nada de "dB", "ganho", "banda" ou "limitador". Os nomes que a pessoa vê estão em `docs/DESIGN.md`, "Equalizador".
@@ -465,7 +474,7 @@ O texto do equalizador (1.8), sem navegador e sem som: ler curvas, regras, bloco
 node tests/sync.test.mjs
 ```
 
-A sincronização sem navegador: cifra e chaves do par, as assinaturas de `js/nostr.js` contra os 8 vetores de assinatura do BIP-340 e o id dos eventos (NIP-01), operações locais, a primeira conexão (estado completo), os recados, a junção que conserta diferenças, o repasse com três aparelhos, desconectar e conectar de novo, o par guardado e, desde a 1.7, qual imagem vale entre dois aparelhos, as capas que não podem sumir e a playlist montada música por música; e, desde a 1.8, as curvas do equalizador (a mudança mais nova vence, o apagado não volta, três aparelhos, recados perdidos ou tortos, um aparelho sem espaço, um par numa versão anterior). Resultado atual: 128 verificações.
+A sincronização sem navegador: cifra e chaves do par, as assinaturas de `js/nostr.js` contra os 8 vetores de assinatura do BIP-340 e o id dos eventos (NIP-01), operações locais, a primeira conexão (estado completo), os recados, a junção que conserta diferenças, o repasse com três aparelhos, desconectar e conectar de novo, o par guardado e, desde a 1.7, qual imagem vale entre dois aparelhos, as capas que não podem sumir e a playlist montada música por música; e, desde a 1.8, as curvas do equalizador (a mudança mais nova vence, o apagado não volta, três aparelhos, recados perdidos ou tortos, um aparelho sem espaço, um par numa versão anterior). Resultado atual: 129 verificações.
 
 ```bash
 node tests/permissao.test.mjs
@@ -519,15 +528,15 @@ node tests/imagens.mjs /tmp/fixtures        # ou "vazio" e "cheio" no fim, separ
 
 Os testes de tela, todos sobre `tests/navegador.mjs`: um computador (mouse e teclado) e um Android emulado ("Galaxy S24": toques de verdade e o botão Voltar), ao mesmo tempo. `CAPTURAS=pasta` guarda uma foto de cada etapa que falhar. Resultado atual, sem erros no console:
 - `playlists.mjs`, 17 etapas: montar uma playlist (sugestões, busca, álbum inteiro, ouvir um trecho, mudar a ordem com o mouse, o dedo e o teclado, desfazer, fechar sem escolher nada), selecionar várias, arrastar até a barra lateral, o menu com ✓, as sugestões na tela da playlist, a fila que vira playlist e o Voltar;
-- `fluxo.mjs`, 27 etapas: 19 de uso (o rio, a fila, a busca, o teclado, arrastar a capa, a letra inteira, o descanso, a tela inteira, o Voltar, uma camada por vez) e 8 de telas (muitas formas de tela em 7 estados cada, sem nada sobreposto, cortado ou fora; "reduzir movimento"; letra sem os tempos; biblioteca vazia);
-- `inicio.mjs`, 12 etapas: com uma coleção montada no teste, o que cada cartão diz, os atalhos, nenhuma capa cortada de 760 a 2000 px, as setas, a prateleira que fica no lugar, o toque e o Voltar;
+- `fluxo.mjs`, 31 etapas: 23 de uso (o rio, a fila, a busca, o teclado, arrastar a capa e a onda, a letra inteira, o descanso, a tela inteira, o Voltar, uma camada por vez) e 8 de telas (muitas formas de tela em 7 estados cada, sem nada sobreposto, cortado ou fora; "reduzir movimento"; letra sem os tempos; biblioteca vazia);
+- `inicio.mjs`, 14 etapas: com uma coleção montada no teste, o que cada cartão diz, os atalhos, nenhuma capa cortada de 760 a 2000 px, as setas, a prateleira que fica no lugar, o toque e o Voltar; e, com o relógio do Playwright (`ctx.clock`), a saudação e o Mix do dia que trocam sozinhos de um dia para o outro;
 - `imagens.mjs`, 11 etapas: 5 com o celular vazio e 6 com o celular que já tinha as músicas. Um Deezer de mentira dá a cada aparelho imagens diferentes para o mesmo nome, para se ver de quem é cada uma. Com o código da 1.6.2, passam 2 das 5 e 4 das 6.
 
 ```bash
 node tests/equalizador.mjs
 ```
 
-O equalizador no navegador (1.8), num computador e num Android emulado ao mesmo tempo. Resultado atual: 24 etapas, sem erros no console. O som é medido de verdade: as músicas do teste são tons puros criados na hora, e o volume que sai do app em cada frequência tem que ser o da conta (`V.curvas.response`). Cobre colar com o resumo e os erros, a curva que troca junto com a música, a música sem curva que sai igual, escolher para a música ou para o artista, o editor (mouse, dedo, teclado, segurar − e +, sair sem salvar), renomear, excluir uma curva em uso, Desfazer, as cópias, editar o arquivo inteiro, Copiar, Compartilhar e Salvar, a intensidade, o liga e desliga, o backup e o que continua gravado depois de recarregar.
+O equalizador no navegador (1.8), num computador e num Android emulado ao mesmo tempo. Resultado atual: 30 etapas, sem erros no console. O som é medido de verdade: as músicas do teste são tons puros criados na hora, e o volume que sai do app em cada frequência tem que ser o da conta (`V.curvas.response`). Cobre colar com o resumo e os erros, a curva que troca junto com a música, a música sem curva que sai igual, escolher para a música ou para o artista, o editor (mouse, dedo, teclado, segurar − e +, sair sem salvar), renomear, excluir uma curva em uso, Desfazer, as cópias, editar o arquivo inteiro, Copiar, Compartilhar e Salvar, a intensidade, o liga e desliga, o backup e o que continua gravado depois de recarregar. Desde a 1.8.1, também: músicas chegando com a tela em uso, rolar com o dedo em cima de um controle, o editor aberto com a música pausada, um arquivo que começa com linha em branco e uma cópia estragada na lista.
 
 ```bash
 node tests/situacoes.mjs                    # ou só alguns grupos: node tests/situacoes.mjs deitado telas
@@ -536,9 +545,9 @@ node tests/atualizacao.mjs
 node tests/nativo.mjs
 ```
 
-Os testes da 1.7.1 e da 1.7.2, com o que a 1.8 acrescentou. Cada etapa nasceu de um defeito que existia na versão anterior (as de `nativo.mjs`, da ponte nova). Resultado atual, sem erros no console:
-- `situacoes.mjs`, 62 etapas, em oito grupos: o banco que demora ou não abre, a pasta que volta vazia, o disco que enche no meio da importação e o pedido de proteção dos dados, o volume (e o do celular), pausar uma música que ainda abre, o foco do teclado em menus, janelas e no Voltar, o toque fora de uma janela ou de um menu, a fila de 3.000 músicas, o backup, o dedo que fica na tela, "Tocando agora" com o celular deitado, a letra que acompanha, e o grupo `telas`: com a biblioteca de `estranha.mjs`, todas as telas (o equalizador nas três partes, com curvas e regras de nome enorme), a barra, a fila, o Fluxo, os menus e 24 janelas em 1440, 860, 360, 320 e 280 px de largura e num celular deitado, sem nada fora da tela, transbordando, invisível ou sem o foco;
-- `envio.mjs`, 15 etapas, com dois aparelhos: cada música chega igual ao arquivo do disco, byte por byte, e vai direto para o `<audio>`; "Limpar biblioteca" no celular não tira nada do computador; um arquivo que sumiu lá não trava os outros, e volta quando ele volta; o celular que enche no meio (pela cota do site, pelo disco, ou entre o áudio e a letra) guarda o que coube, avisa, não baixa de novo à toa e não deixa áudio sem dono;
+Os testes da 1.7.1 e da 1.7.2, com o que as versões seguintes acrescentaram. Cada etapa nasceu de um defeito que existia na versão anterior (as de `nativo.mjs`, da ponte nova). Resultado atual, sem erros no console:
+- `situacoes.mjs`, 85 etapas, em nove grupos: o banco que demora, não abre ou apaga devagar, a pasta que volta vazia, o disco que enche no meio da importação e o pedido de proteção dos dados, o volume (e o do celular), pausar uma música que ainda abre, o foco do teclado em menus, janelas e no Voltar, o toque fora de uma janela ou de um menu, a fila de 3.000 músicas, o backup, o dedo que fica na tela, que rola por cima da barra de tempo ou que perde o toque no meio, o mini player, "Tocando agora" com o celular deitado, a letra que acompanha, o alto contraste (pelas cores de uma foto de cada controle), e o grupo `telas`: com a biblioteca de `estranha.mjs`, todas as telas (o equalizador nas três partes, com curvas e regras de nome enorme), a barra, a fila, o Fluxo, os menus e 24 janelas em 1440, 860, 360, 320 e 280 px de largura e num celular deitado, sem nada fora da tela, transbordando, cortado sem "…", por cima de outro texto, invisível ou sem o foco;
+- `envio.mjs`, 18 etapas, com dois aparelhos: cada música chega igual ao arquivo do disco, byte por byte, e vai direto para o `<audio>`; "Limpar biblioteca" no celular não tira nada do computador; um arquivo que sumiu lá não trava os outros, e volta quando ele volta; o celular que enche no meio (pela cota do site, pelo disco, ou entre o áudio e a letra) guarda o que coube, avisa, não baixa de novo à toa e não deixa áudio sem dono; "Limpar tudo" no meio de um envio não deixa nada voltar, nem ao reabrir; "Desconectar" no meio não promete que o envio continua e, sem internet, vale na hora;
 - `atualizacao.mjs`, 5 etapas: um servidor que responde como o GitHub Pages publica uma versão nova com a rede boa, lenta, caindo no meio e sem internet, e cada página aberta tem o `index.html` e os scripts da mesma versão. Com o `sw.js` da 1.7, elas falham;
 - `nativo.mjs`, 16 etapas: a ponte com o app para Android, com um app de mentira que guarda o que a página manda e responde como a `Ponte.java`; também sem o Compartilhar, como no app 2.0.
 
@@ -559,7 +568,7 @@ Os aparelhos conectados de ponta a ponta, com dois Chromium (computador 1280×86
 - em todas as sessões, o que o lado que recebe a conexão mandar antes de ouvir o outro se perde e vira erro no console (`surdo`): é o que o Chromium faz de vez em quando (1.6.2). Com o código da 1.6.1, só 9 das 30 etapas de então passavam;
 - música apagada no computador sai do celular; cópia apagada no celular não volta, e "Receber de novo" traz, mesmo tocado no meio de um envio (o plano daquela conexão já estava feito);
 - apagar o histórico vale para os dois; "Desconectar" desconecta os dois e as músicas ficam;
-- "Ler código" no celular: a câmera liga, um QR que não é da Trilha dá aviso e o leitor continua; o QR do computador conecta sem a pergunta "Conectar aparelhos?" e a câmera desliga ao fechar; "Colar o link" recusa um link que não é de código;
+- "Ler código" no celular: a câmera liga, um QR que não é da Trilha dá aviso e o leitor continua; o QR do computador conecta sem a pergunta "Conectar aparelhos?" e a câmera desliga ao fechar; "Colar o link" recusa um link que não é de código, e Enter depois de colar começa a conexão, sem cancelá-la;
 - o relay só viu texto cifrado (nenhum título, playlist ou nome de aparelho), com ids e assinaturas certos e o `AUTH` respondido.
 
 ```bash
@@ -604,7 +613,7 @@ Nos testes, todas as páginas contam como à vista: o Chromium sem janela não e
 node tests/estresse.mjs 400 1
 ```
 
-Estresse com 400 ações por cenário e semente 1 (troque os números para variar; o terceiro argumento escolhe os cenários, por nome). Na 1.7.1 ele foi refeito: cinco cenários ao mesmo tempo, os gestos do celular e do mouse, a biblioteca estranha e, a cada quatro ações, uma conferência da tela inteira. Na 1.8, quatro deles começam com curvas no equalizador, as janelas recebem a maioria dos cliques e textos ao acaso nos campos, e a curva em uso é comparada com a que as regras mandam. Resultado atual: sem problemas com as sementes 1, 2, 3, 5, 7 e 11, com 300 ações em cada cenário (9.000 no total). Um estado ruim só conta se durar 0,7 s: a foto pode pegar a tela no meio de uma mudança. Ele também confere que o Fluxo e a tela cheia nunca ficam abertos juntos, que a Clássica só fica inerte com um deles na frente e que a fila nunca aparece por cima deles.
+Estresse com 400 ações por cenário e semente 1 (troque os números para variar; o terceiro argumento escolhe os cenários, por nome). Na 1.7.1 ele foi refeito: cinco cenários ao mesmo tempo, os gestos do celular e do mouse, a biblioteca estranha e, a cada quatro ações, uma conferência da tela inteira. Na 1.8, quatro deles começam com curvas no equalizador, as janelas recebem a maioria dos cliques e textos ao acaso nos campos, e a curva em uso é comparada com a que as regras mandam. Resultado atual (1.8.1): sem problemas com as sementes 41, 43, 67, 71 e 73, com 300 ações em cada cenário (7.500 no total). Foi a 41 que mostrou, um pouco antes, as músicas removidas que continuavam na fila. Um estado ruim só conta se durar 0,7 s: a foto pode pegar a tela no meio de uma mudança. Ele também confere que o Fluxo e a tela cheia nunca ficam abertos juntos, que a Clássica só fica inerte com um deles na frente e que a fila nunca aparece por cima deles.
 
 ```bash
 node tests/perf.mjs
@@ -825,7 +834,7 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
   - **Fotos e capas pela internet:** ligadas lá e nunca respondidas aqui, ligam aqui também.
   - **Curvas do equalizador (1.8):** cada curva com nome e cada regra é um item, com a hora da última mudança (`sync:eq`, `V.curvas.stamp`). Em cada item vale a mudança mais nova, e o apagado fica marcado, para não voltar. Uma regra que aponta para uma curva apagada sai junto (`join`). Uma regra que chega sem a curva dela espera pela comparação completa (`bring`). O texto daqui continua com a ordem, os comentários e os blocos dele; o que é novo entra no bloco de mesmo título. Antes de receber, fica uma cópia ("Vindo do outro aparelho"). Ligar, desligar e a intensidade são de cada aparelho.
 - **A mesma música nos dois:** a cópia recebida guarda o id de lá. Arquivos iguais importados nos dois aparelhos (ids diferentes) se acham pela `tkey`: tamanho + `:` + nome do arquivo em minúsculas (`mapId`). Não mude a `tkey` sem migrar: pares antigos deixariam de reconhecer as músicas.
-- **Desconectar:** os dois param de conversar, e as músicas ficam. O par desfeito vai para `sync:antigos`: conectar de novo o mesmo aparelho devolve a ele as cópias que vieram dele (apagar lá volta a apagar aqui).
+- **Desconectar:** os dois param de conversar na hora, também no meio de um envio, e as músicas que já passaram ficam. O outro aparelho avisa: "O … se desconectou". O par desfeito vai para `sync:antigos`: conectar de novo o mesmo aparelho devolve a ele as cópias que vieram dele (apagar lá volta a apagar aqui).
 - **Onde não funciona** (`V.sync.why`): `'artefato'` (dentro do Claude: iframe ou `window.claude`), `'inseguro'` (página sem https) e `'navegador'` (sem `crypto.subtle`, WebSocket ou WebRTC). A seção de Ajustes explica cada caso.
 - **Ao mexer no código:**
   - Toda mudança que precisa chegar ao outro aparelho emite um evento que `sync.js` escuta (`like`, `playlists` com `{ id }`, `listen`, `art-set`, `removed`, `listening-cleared`, `eq-texto`). Um dado novo precisa da operação em `note`, `cleanOp` e `applyOp`, e do campo em `buildState` e `mergeState`. Uma versão anterior confirma a operação que não conhece sem usá-la, e ela sai do diário: diga no recado e no `hi` que este lado entende, e só mande depois de o outro dizer (o `eq: 1` e o `shareEq`, na 1.8).
@@ -1137,4 +1146,74 @@ Existiam antes do equalizador e apareceram nos testes novos:
 ### Não conferido
 
 - Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. O som sai pelo mesmo Web Audio nos navegadores de base Chromium.
+- No artefato do Claude, a aparência.
+
+## Versão 1.8.1
+
+A pessoa pediu, logo depois do equalizador: "Procure bugs, erros ou problemas no app". O código foi relido inteiro, passou por verificadores automáticos e foi posto em situações que os testes ainda não cobriam. Apareceram 31 defeitos. Cada um foi reproduzido na 1.8 antes da correção e ganhou uma etapa nos testes que falha com o código da 1.8 (menos as sobras do código, que não mudam nada na tela).
+
+### Defeitos corrigidos
+
+**Com o dedo, no celular:**
+
+- **Rolar a tela mudava o que estava embaixo do dedo:** a curva no editor, a intensidade ou o ponto da música em "Tocando agora". Bastava começar a rolar em cima do controle (`slide`, em `ui.js`).
+- **Deslizar para cima a partir da onda do Fluxo**, para abrir o rio, pulava a música para aquele ponto.
+- **A barra de tempo parava de andar** depois de um toque interrompido pelo sistema (o gesto de voltar, uma ligação), até o arrasto seguinte.
+- **Um toque fora do menu ⋯ do Fluxo** fechava o menu e também mexia na onda ou na capa.
+- **Tocar no nome do artista, numa lista, abria a página dele em vez de tocar a música.** O nome tem 16 px de altura, no meio de uma linha que inteira deveria tocar. A página continua no menu ⋯ ("Ir para o artista"), e quem usa um leitor de tela ainda encontra o link.
+- **O mini player só abria "Tocando agora" na capa e no título.** O nome do artista levava à página dele, e o espaço vazio não fazia nada.
+- **Os números da curva se cobriam** quando dois vizinhos tinham cinco letras ("+14,5"), o que é comum com a intensidade abaixo de 100%.
+- **Em telas muito estreitas** (o zoom do Android no máximo, duas janelas lado a lado), "Trilha" e "Fluxo" se encostavam, e os números da curva quebravam de linha.
+
+**No teclado:**
+
+- **Enter ao colar o link de conexão a cancelava na mesma hora**, sem aviso: a janela "Conectando…" abria com o foco em "Cancelar", e o resto da mesma tecla apertava o botão. Pelo mesmo motivo, dar nome a uma playlist abria de novo o menu, ou a própria janela.
+- **Espaço em "Como escrever o texto"** tocava a música, em vez de abrir a ajuda.
+- **Tab com um menu aberto** deixava o teclado em lugar nenhum.
+- **Na busca do Fluxo**, digitar depressa e apertar Enter tocava o primeiro resultado da busca anterior.
+
+**No equalizador:**
+
+- **A tela se refazia inteira** a cada música ou capa que chegasse: o cursor da busca ia para o começo, a ajuda se fechava, e o controle saía da mão.
+- **As curvas de outro aparelho se perdiam** se não houvesse espaço para gravá-las: o recado contava como recebido, e nada pedia de novo.
+- **O editor aberto com "Ouvir" desligado** deixava no som a curva que a janela experimentava.
+- **"Editar o arquivo inteiro"** comia uma linha em branco do começo do texto e, ao fechar sem mexer em nada, perguntava se era para descartar.
+- **Uma cópia estragada** no banco impedia de abrir a lista das cópias anteriores.
+
+**Entre dois aparelhos:**
+
+- **"Limpar tudo" no meio de um envio não limpava tudo:** o celular dizia "Biblioteca limpa", e as músicas que estavam a caminho (três, em todos os testes) voltavam para ela. O envio só parava depois da limpeza, quando a despedida saía.
+- **Desconectar no meio de um envio** fazia os dois aparelhos prometerem o que não ia acontecer: "Ele continua quando os dois estiverem abertos". Agora, quem desconecta lê só isso, e o outro lê "O … se desconectou".
+- **"Desconectar" sem internet** deixava a tela parada por 5 segundos. Se a pessoa fechasse a Trilha nesse tempo, o aparelho continuava na lista.
+
+**No resto:**
+
+- **Músicas removidas continuavam na lista e na fila** até o banco terminar de apagar: de 0,1 a 0,3 s num processador lento, mais com o aparelho ocupado. Tocar numa delas não fazia nada. Do mesmo jeito, uma curtida ou um play durante "Limpar tudo" gravava a música de novo, e ela voltava ao reabrir, sem o arquivo.
+- **A música acabava no meio de um arrasto** na barra de tempo ou na onda: ao soltar, a que entrou ia para aquele ponto.
+- **A Trilha aberta de um dia para o outro** continuava com "Boa noite" e com o Mix do dia de ontem.
+- **No alto contraste do Windows**, sumiam a barra de tempo, o volume, as chaves, a aba escolhida, a música que toca e os gráficos.
+- **Na fila, um nome comprido** era cortado sem "…".
+- **Capas em branco ao rolar** enquanto músicas saíam da biblioteca (uma pasta desvinculada, uma remoção vinda de outro aparelho). O endereço de cada capa era solto na hora, mas a tela ainda a mostrava até se refazer; agora, é solto um minuto depois.
+- **Para leitores de tela:** o botão + do alto não tinha nome no celular, a busca não tinha título, e o editor de curvas parecia ter o cabeçalho da página.
+- **O botão direito em cima do nome do artista ou do álbum**, numa lista, abria o menu do navegador, e não o da música.
+- **Arrastar um texto selecionado** numa lista dava erro no console.
+- **Sobras:** nomes que nada mais usava em quatro arquivos.
+
+### Como foi conferido
+
+- **Lado a lado:** as etapas novas rodaram na 1.8 e na 1.8.1, ao mesmo tempo. Na 1.8, falham; na 1.8.1, passam.
+- **A bateria inteira** (21 suítes, a rede simulada e 5 sementes do estresse) passou com o código final, sem erros no console.
+- **Verificadores:** ESLint, html-validate, Stylelint e axe-core (em 25 telas e janelas, no computador e no celular), rodados fora do repositório, que continua sem dependências. O que sobrou foi visto caso a caso e não é defeito.
+- **Sem defeito nenhum:**
+  - a atualização da 1.7.2 para a 1.8 e os backups nos dois sentidos;
+  - títulos, artistas, curvas, regras e backups com HTML dentro: nada disso vira elemento da página;
+  - cerca de 73 mil arquivos de música corrompidos de propósito;
+  - uma lista de 60 mil regras; uma biblioteca de 12 mil músicas com 120 curvas e 1.500 regras;
+  - a virada do ano na Retrospectiva; pausas longas e os botões do fone;
+  - 40 trocas seguidas entre arquivos de 52 MB, com saltos no meio, e 30 trechos ouvidos em "Montar uma playlist";
+  - 36 voltas seguidas por todas as telas, janelas e menus, sem a memória nem o número de elementos crescer.
+
+### Não conferido
+
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. O alto contraste foi conferido com o modo do Chromium que o imita, e o dedo, com os toques do Chromium.
 - No artefato do Claude, a aparência.

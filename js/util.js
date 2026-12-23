@@ -277,11 +277,11 @@
   // Barramento de eventos entre módulos: V.on('track', fn) / V.emit('track', dados).
   // Eventos: library, track, state, time, volume, queue, mode, like, playlists, import,
   // play-error, permission, view, settings-mounted, e os da sincronização entre aparelhos (listen,
-  // removed, art-set, listening-cleared, cleared-all, backup-restored, sync, synced, rede). Tabela
+  // removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela
   // completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.8';
+  V.versao = '1.8.1';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

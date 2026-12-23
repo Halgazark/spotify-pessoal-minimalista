@@ -298,6 +298,32 @@ async function computador() {
     ok((await js(() => +document.querySelector('.ez-b[data-b="0"] input').value)) === 9, 'Ctrl+Z desfaz o Zerar');
   });
 
+  await step('editor aberto com a música pausada: o som volta ao da música, e não fica no da curva que se experimentava', async () => {
+    const saved = await js(() => [...document.querySelectorAll('.ez-b input')].map((x) => +x.value));
+    await js(() => V.ui.closeDialogs());
+    ok(saved.length === 10, 'o editor da etapa anterior devia estar aberto');
+    await p.click('#b-play');
+    await until(() => !V.player.isPlaying(), null, 'pausar');
+    await js(() => void V.eqTela.open('t:' + V.player.current));
+    await p.click('.ez-win .ez-tile[data-val="brilho"]');
+    ok(await js(() => !!V.eq.trying), 'tocar numa curva devia experimentá-la');
+    await p.click('.ez-win [data-key="new"]');
+    await p.waitForSelector('.dlg.ez-ed');
+    const r = await js(() => ({ hear: document.querySelector('[data-e="hear"]').getAttribute('aria-checked'), trying: V.eq.trying }));
+    ok(r.hear === 'false' && !r.trying, 'com “Ouvir” desligado, a curva experimentada continuava valendo: ' + JSON.stringify(r));
+    // Ao voltar para a janela, a escolha que estava pendente continua lá.
+    await p.click('[data-e="close"]');
+    await g.closed('.ez-ed');
+    ok(await js(() => !!V.eq.trying && document.querySelector('.ez-win .ez-tile[data-val="brilho"]').getAttribute('aria-pressed') === 'true'), 'a escolha da janela devia voltar');
+    await js(() => V.ui.closeDialogs());
+    await p.click('#b-play');
+    await g.playing('Garoa Fina');
+    await p.click('#ez-now [data-key="edit"]');
+    await p.waitForSelector('.dlg.ez-ed');
+    ok((await p.getByRole('banner').count()) === 1, 'para um leitor de tela, o alto do editor parecia o alto da página');
+    await band(1).locator('[data-e="less"]').click(); // com uma mudança, para a próxima etapa
+  });
+
   await step('editor: sair com mudanças pergunta; Descartar devolve o som', async () => {
     await p.keyboard.press('Escape');
     await p.waitForSelector('text=Salvar as mudanças?');
@@ -399,6 +425,54 @@ async function computador() {
     ok(!(await text()).includes('Banda Lume') && (await text()).includes('voz-da-manha'), 'só a regra sai:\n' + (await text()));
   });
 
+  await step('músicas chegando com a tela aberta: a busca, a ajuda e o controle na mão continuam como estavam', async () => {
+    await js((x) => V.eq.commit(V.curvas.lines(x), 'arquivo'), TEXT);
+    // O que chega sozinho (uma música de outro aparelho, uma capa) avisa as telas, que se redesenham um instante depois.
+    const arrives = async (what) => (await js((what) => V.emit(what), what), await p.waitForTimeout(450));
+    await p.click('#ez-t-curvas');
+    await p.click('#ez-q');
+    await p.keyboard.type('ga');
+    await arrives('library');
+    await p.keyboard.type('roa');
+    ok((await p.inputValue('#ez-q')) === 'garoa', 'o cursor saiu do lugar no meio da busca: ' + (await p.inputValue('#ez-q')));
+    await p.fill('#ez-q', '');
+    await p.click('#ez-t-arquivo');
+    await p.click('#ez-file summary');
+    await arrives('library');
+    ok(await js(() => document.querySelector('#ez-file details').open), 'a ajuda se fechou sozinha');
+    await p.click('#ez-file summary');
+    await p.click('#ez-t-agora');
+    await js(() => document.querySelectorAll('#toasts .toast').forEach((x) => x.remove())); // um aviso ficaria por cima do controle
+    await p.locator('#ez-pct').scrollIntoViewIfNeeded();
+    await p.waitForTimeout(250);
+    const r = await p.locator('#ez-pct').boundingBox();
+    const y = r.y + r.height / 2;
+    for (const what of ['library', 'art']) {
+      await js(() => V.eq.setPct(100));
+      await p.mouse.move(r.x + r.width * 0.66, y);
+      await p.mouse.down();
+      await p.mouse.move(r.x + r.width * 0.5, y, { steps: 4 });
+      await arrives(what);
+      await p.mouse.move(r.x + r.width * 0.2, y, { steps: 6 });
+      await p.mouse.up();
+      const pct = await js(() => V.eq.pct);
+      ok(pct > 20 && pct < 40, `a intensidade soltou da mão no meio do arrasto (${what}): ${pct}%`);
+    }
+    await js(() => V.eq.setPct(100));
+  });
+
+  await step('aba Arquivo: Espaço em “Como escrever o texto” abre a ajuda, e não mexe na música', async () => {
+    await p.click('#ez-t-arquivo');
+    await p.locator('#ez-file summary').focus();
+    const on = await js(() => V.player.isPlaying());
+    for (const open of [true, false]) {
+      await p.keyboard.press(' ');
+      await p.waitForTimeout(150);
+      const now = await js(() => ({ open: document.querySelector('#ez-file details').open, on: V.player.isPlaying() }));
+      ok(now.open === open && now.on === on, `Espaço: ${JSON.stringify(now)}, e devia ser ${JSON.stringify({ open, on })}`);
+    }
+  });
+
   await step('aba Arquivo: o texto exportado, colado num aparelho vazio, dá as mesmas curvas', async () => {
     await js((x) => V.eq.commit(V.curvas.lines(x), 'arquivo'), TEXT);
     await p.click('#ez-t-arquivo');
@@ -431,6 +505,17 @@ async function computador() {
     const now = await js(() => ({ g: V.eq.data.curves.get('grave')[0], r: V.eq.data.rules.length }));
     ok(now.g === 9 && now.r === 4, 'vale o do backup, e a regra que só existe aqui fica: ' + JSON.stringify(now));
     await js((x) => V.eq.commit(V.curvas.lines(x), 'arquivo'), TEXT);
+  });
+
+  await step('um arquivo que começa com uma linha em branco abre inteiro, e fechar sem mexer não pergunta nada', async () => {
+    const was = await text();
+    await js((x) => V.eq.commit(V.curvas.lines('\n\n' + x), 'arquivo'), was);
+    await p.click('[data-key="file"]');
+    await p.waitForSelector('.ez-text textarea');
+    ok((await p.inputValue('.ez-text textarea')) === (await text()), 'o texto na caixa não é o do arquivo: ' + JSON.stringify((await p.inputValue('.ez-text textarea')).slice(0, 30)));
+    await p.keyboard.press('Escape');
+    await g.closed('.dlg');
+    await js((x) => V.eq.commit(V.curvas.lines(x), 'arquivo'), was);
   });
 
   await step('editar o arquivo inteiro: com erro não salva e leva até a linha', async () => {
@@ -503,6 +588,22 @@ async function computador() {
     await p.click('#b-play');
     await g.playing('Garoa Fina');
     await hears(CURVES.grave, 'a primeira música depois de recarregar');
+  });
+
+  await step('uma cópia estragada na lista não impede de restaurar as outras', async () => {
+    const good = await js(async () => {
+      const list = await V.store.kv('eq:copias', []);
+      await V.store.setKv('eq:copias', [null, { at: 1 }, ...list, 'x']);
+      return list.length;
+    });
+    ok(good > 0, 'devia haver cópias guardadas');
+    await p.reload();
+    await p.waitForSelector('html.ready');
+    await g.page('arquivo');
+    await p.click('[data-key="copies"]');
+    await p.waitForSelector('.dlg .choice', { timeout: 3000 });
+    ok((await p.locator('.dlg .choice').count()) === good, `as ${good} cópias boas: ` + (await p.locator('.dlg .choice').count()));
+    await p.keyboard.press('Escape');
   });
 }
 
@@ -608,6 +709,46 @@ async function celular() {
     await p.locator('.dlg >> text=Descartar').tap();
     await g.closed('.dlg');
     ok(await js(() => V.ui.route.v === 'equalizador'), 'o Voltar não podia sair da tela');
+  });
+
+  await step('rolar a tela com o dedo em cima de um controle não muda a intensidade nem a curva; de lado, muda', async () => {
+    // O dedo encosta no controle e vai para cima: é para rolar a tela.
+    const push = async (sel) => {
+      const el = p.locator(sel);
+      await el.scrollIntoViewIfNeeded();
+      await p.waitForTimeout(250);
+      const r = await el.boundingBox();
+      await g.swipe(r.x + r.width * 0.25, r.y + r.height / 2, r.x + r.width * 0.25 + 5, r.y + r.height / 2 - 170, { steps: 12 });
+      await p.waitForTimeout(400);
+    };
+    await js(() => V.ui.go('equalizador'));
+    await js(() => V.eq.setPct(100));
+    await p.waitForTimeout(300);
+    const top = () => js(() => document.querySelector('#main').scrollTop);
+    const was = await top();
+    await push('#ez-pct');
+    ok((await top()) > was + 20 || (await js(() => { const m = document.querySelector('#main'); return m.scrollTop + m.clientHeight >= m.scrollHeight - 1; })), 'a página devia ter rolado');
+    ok((await js(() => V.eq.pct)) === 100, `rolar mudou a intensidade para ${await js(() => V.eq.pct)}%`);
+    await p.locator('#ez-pct').scrollIntoViewIfNeeded();
+    await p.waitForTimeout(250);
+    const r = await p.locator('#ez-pct').boundingBox();
+    await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    await p.waitForTimeout(150);
+    const tap = await js(() => V.eq.pct);
+    ok(tap >= 65 && tap <= 85, `um toque no meio devia escolher aquele ponto: ${tap}%`);
+    await g.swipe(r.x + r.width / 2, r.y + r.height / 2, r.x + r.width * 0.25, r.y + r.height / 2, { hold: 60 });
+    const side = await js(() => V.eq.pct);
+    ok(side >= 25 && side <= 50, `arrastar de lado devia mudar: ${side}%`);
+    await js(() => V.eq.setPct(100));
+    await js(() => void V.eqTela.edit({ name: 'grave' }));
+    await p.waitForSelector('.dlg.ez-ed');
+    await p.waitForTimeout(300);
+    const all = () => js(() => [...document.querySelectorAll('.ez-b input')].map((x) => +x.value));
+    const gains = await all();
+    for (const i of [0, 3, 6]) await push(`.ez-b[data-b="${i}"] input`);
+    ok(JSON.stringify(await all()) === JSON.stringify(gains) && (await p.locator('[data-e="undo"]').isDisabled()), `rolar mudou a curva: ${await all()} (era ${gains})`);
+    await js(() => V.ui.closeDialogs());
+    await g.closed('.dlg');
   });
 
   await step('no Fluxo, a etiqueta abre a mesma janela por cima', async () => {

@@ -512,6 +512,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       return id == null ? -1 : this.items.findIndex((it) => it.id === id);
     }
     itemOf(el) {
+      if (!(el instanceof Element)) el = el.parentElement; // quem arrasta um texto selecionado pega o texto, que não é elemento
       const r = el.closest('[data-k]');
       return r ? { k: +r.dataset.k, it: this.items[+r.dataset.k], el: r } : null;
     }
@@ -560,6 +561,13 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
           else selToggle(hit.it.id);
           return;
         }
+        if (e.detail && pointer !== 'mouse' && e.target.closest('a')) {
+          // Com o dedo, a linha inteira é a música: o nome do artista, de 16 px de altura, levava à página
+          // dele quem só queria tocar. A página está no menu ⋯. (Um leitor de tela, sem detail, segue o link.)
+          e.preventDefault();
+          e.stopPropagation();
+          return this.play(hit.k);
+        }
         if (e.target.closest('[data-act],[data-go],a,button')) return;
         if (pointer !== 'mouse') return this.play(hit.k);
         selSet([hit.it.id]);
@@ -579,7 +587,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       });
       el.addEventListener('contextmenu', (e) => {
         const hit = this.itemOf(e.target);
-        if (!hit || hit.it.disc || e.target.closest('a')) return;
+        if (!hit || hit.it.disc) return;
         e.preventDefault();
         rowMenu({ x: e.clientX, y: e.clientY }, hit.it.id, this, hit.k);
       });
@@ -787,7 +795,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#back').disabled = UI.hi <= 0;
     $('#fwd').disabled = UI.hi >= UI.hist.length - 1;
     syncHash();
-    if (o.focus && !o.keep) {
+    // No título, para o leitor de tela dizer qual é a tela; mas não se ela já pôs o foco num campo (a busca do celular).
+    if (o.focus && !o.keep && !view.contains(document.activeElement)) {
       const h = view.querySelector('h1');
       if (h) {
         h.tabIndex = -1;
@@ -868,12 +877,46 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     e.target.addEventListener('touchend', lift, { passive: true });
     e.target.addEventListener('touchcancel', lift, { passive: true });
   }, { passive: true, capture: true });
+  // Encostar o dedo num controle deslizante já muda o valor dele: o navegador não espera para saber se vem um
+  // arrasto. Quem só queria rolar a tela a partir dali mudava a curva, a intensidade ou o ponto da música. Aqui o valor
+  // do encostar fica de lado: vale se o dedo levantar ali mesmo (um toque naquele ponto). Num arrasto de lado, valem os
+  // do arrasto, que vêm depois; se a tela rolar, nada muda.
+  let slide = null; // { el, was: o valor de antes, at: o do encostar, still: o dedo ainda não andou, x, y }
+  addEventListener('touchstart', (e) => {
+    const el = e.target;
+    const t = e.touches[0];
+    slide = e.touches.length === 1 && el instanceof HTMLInputElement && el.type === 'range' ? { el, was: el.value, at: null, still: true, x: t.clientX, y: t.clientY } : null;
+  }, { passive: true, capture: true });
+  addEventListener('input', (e) => {
+    if (!slide || e.target !== slide.el) return;
+    if (!slide.still) return void (slide = null); // já é um arrasto
+    slide.at = slide.el.value;
+    slide.el.value = slide.was;
+    e.stopImmediatePropagation();
+  }, true);
+  addEventListener('touchmove', (e) => {
+    if (!slide) return;
+    slide.still = false;
+    const t = e.touches[0];
+    if (Math.hypot(t.clientX - slide.x, t.clientY - slide.y) > 10) slide = null;
+  }, { passive: true, capture: true });
+  addEventListener('touchend', () => {
+    const s = slide;
+    slide = null;
+    if (!s || s.at === null) return;
+    s.el.value = s.at;
+    s.el.dispatchEvent(new Event('input', { bubbles: true })); // o "change" do navegador vem em seguida
+  }, { passive: true, capture: true });
+  for (const ev of ['touchcancel', 'pointercancel']) addEventListener(ev, () => (slide = null), true);
   const whenIdle = (fn) => {
     const d = u.debounce(() => (finger || Date.now() - busyAt < 1500 ? d() : fn()), 1500);
     return d;
   };
-  const refreshFast = u.debounce(() => (finger ? refreshFast() : refresh()), 250);
-  const refreshSlow = whenIdle(refresh);
+  // O que muda sozinho (músicas e escutas chegando, capas) redesenha a tela. A do equalizador troca só as partes
+  // que mudaram: refeita inteira, soltaria o controle no meio do arrasto e levaria o cursor da busca para o começo.
+  const renew = () => (UI.route && UI.route.v === 'equalizador' ? V.eqTela.paint() : refresh());
+  const refreshFast = u.debounce(() => (finger ? refreshFast() : renew()), 250);
+  const refreshSlow = whenIdle(renew);
   // Músicas chegando aos montes (importação, ou vindo de outro aparelho): a tela espera a pessoa parar.
   const bulk = () => !!(L.importing || (V.sync && V.sync.receiving));
   const refreshSoon = () => (bulk() ? refreshSlow() : refreshFast());
@@ -898,6 +941,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!menuEl || menuEl.contains(e.target)) return;
     closeMenu();
     if (e.pointerType !== 'touch') return;
+    e.stopPropagation(); // a onda e a capa do Fluxo agem já no começo do toque
     const eat = (c) => {
       removeEventListener('click', eat, true);
       removeEventListener('pointerdown', eat, true); // o toque virou rolagem: o próximo já não é dele
@@ -963,7 +1007,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       else if (e.key === 'Home') (e.preventDefault(), bs[0].focus());
       else if (e.key === 'End') (e.preventDefault(), bs[bs.length - 1].focus());
       else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), closeMenu(true));
-      else if (e.key === 'Tab') closeMenu();
+      else if (e.key === 'Tab') closeMenu(true); // o foco volta para quem abriu o menu, e o Tab segue dali
     });
     setTimeout(() => document.addEventListener('pointerdown', outside, true));
   }
@@ -1274,7 +1318,11 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       onOpen: (box, done) => {
         const i = box.querySelector('input');
         i.select();
-        i.addEventListener('keydown', (e) => e.key === 'Enter' && done(i.value.trim() || null));
+        i.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          e.preventDefault(); // senão a mesma tecla aciona o botão que recebe o foco quando a janela fecha
+          done(i.value.trim() || null);
+        });
       },
     });
   }
@@ -1349,6 +1397,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const bar = {
     seek: $('#seek'),
     dragging: false,
+    track: null, // a música em que o arrasto começou
   };
   function setRange(el, frac) {
     el.style.setProperty('--p', u.clamp(frac, 0, 1) * 100 + '%');
@@ -1383,16 +1432,25 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   for (const el of [bar.seek, $('#np-seek')]) {
     el.addEventListener('input', () => {
+      if (!bar.dragging) bar.track = P.current;
       bar.dragging = true;
       const t = (el.value / 1000) * P.duration();
       setRange(el, el.value / 1000);
       $('#t-cur').textContent = $('#np-cur').textContent = u.fmtTime(t);
     });
     el.addEventListener('change', () => {
-      P.seek((el.value / 1000) * P.duration());
+      // Se a música do arrasto acabou no meio dele, o ponto escolhido era dela, e não da que entrou.
+      if (bar.dragging && bar.track === P.current) P.seek((el.value / 1000) * P.duration());
       bar.dragging = false;
       paintTime();
     });
+    // O toque virou outra coisa: rolar a tela a partir da barra (o "change" ainda vem, e não vale), o gesto de
+    // voltar ou uma ligação (não vem, e a barra ficaria parada até o próximo arrasto).
+    for (const ev of ['touchcancel', 'pointercancel'])
+      el.addEventListener(ev, () => {
+        bar.dragging = false;
+        paintTime();
+      });
     el.addEventListener('keydown', (e) => {
       const d = { ArrowLeft: -5, ArrowRight: 5, ArrowDown: -5, ArrowUp: 5, PageDown: -30, PageUp: 30 }[e.key];
       if (d) {
@@ -1854,6 +1912,13 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     true
   );
   UI.mobile.addEventListener('change', () => UI.route && refresh());
+  // A Trilha aberta de um dia para o outro: o cumprimento do Início, o Mix do dia e o "Redescubra" trocam sozinhos.
+  const today = () => u.greeting() + u.daySeed();
+  let day = '';
+  V.on('view', () => (day = today()));
+  const newDay = () => document.visibilityState === 'visible' && UI.route && ['inicio', 'mix'].includes(UI.route.v) && day !== today() && refreshSoon();
+  document.addEventListener('visibilitychange', newDay);
+  setInterval(newDay, 60e3);
 
   Object.assign(UI, {
     cover, mosaic, card, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,

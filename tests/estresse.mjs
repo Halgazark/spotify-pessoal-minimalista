@@ -284,7 +284,7 @@ async function scenario(name, opts, mobile, odd, plain) {
           const s = pickOf(TEXTS);
           act = 'escreve ' + JSON.stringify(s.slice(0, 40));
           log.push(act);
-          await field.fill(s, { timeout: 1000 });
+          await field.fill(s, { timeout: 4000 }); // cinco cenários ao mesmo tempo: a página pode demorar a responder
           await page.waitForTimeout(60);
           continue;
         }
@@ -308,6 +308,9 @@ async function scenario(name, opts, mobile, odd, plain) {
         const w = pickOf([860, 1100, 1440]);
         act = 'largura ' + w;
         log.push(act);
+        // Com o Fluxo na tela inteira, o navegador recusa mudar o tamanho da janela.
+        await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+        await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 3000 });
         await page.setViewportSize({ width: w, height: 900 });
       } else {
         act = 'recarrega';

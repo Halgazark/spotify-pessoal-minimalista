@@ -53,7 +53,8 @@
     return `<svg class="ez-g" viewBox="0 0 100 100" preserveAspectRatio="none" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}><path class="z" d="M0,50H100"/><path class="a" d="M${pad},50L${xy}L${100 - pad},50Z"/><path class="l" d="M${xy}"/></svg>`;
   }
   const spoken = (gains) => (C.isFlat(gains) ? 'Sem mudança no som' : C.BANDS.map((_, i) => `${HZ[i]}: ${num(gains[i])}`).join(', '));
-  const columns = (gains) => `<div class="ez-v" aria-hidden="true">${gains.map((g, i) => `<span><b>${num(g)}</b>${COL[i]}</span>`).join('')}</div>`;
+  // Os valores de cinco letras (“+14,5”) levam a classe l: no celular, são um pouco menores, para não encostar no vizinho.
+  const columns = (gains) => `<div class="ez-v" aria-hidden="true">${gains.map(num).map((s, i) => `<span><b${s.length > 4 ? ' class="l"' : ''}>${s}</b>${COL[i]}</span>`).join('')}</div>`;
   const ranges = '<div class="ez-w" aria-hidden="true"><span>Graves</span><span>Médios</span><span>Agudos</span></div>';
   // A faixa pintada de um controle: do zero até onde ele está (from: onde fica o zero, de 0 a 1).
   function fill(el, frac, from) {
@@ -618,7 +619,7 @@ excluir Trio Garoa | Outra Música`;
       title,
       cls: 'ez-ed',
       focus: '.ez-r',
-      body: `<header class="ez-eh"><button class="ib" data-e="close" aria-label="Fechar">${icon('x')}</button><div class="ez-et"><b>${esc(title)}</b><span>${esc(sub)}</span></div><button class="btn primary" data-e="save">Salvar</button></header>
+      body: `<div class="ez-eh"><button class="ib" data-e="close" aria-label="Fechar">${icon('x')}</button><div class="ez-et"><b>${esc(title)}</b><span>${esc(sub)}</span></div><button class="btn primary" data-e="save">Salvar</button></div>
         <div class="ez-eb"><div class="ez-hear"></div><div class="ez-view"><div class="ez-eg"></div>${ranges}</div>
         <div class="ez-bands" role="group" aria-label="Faixas, do grave ao agudo">${C.BANDS.map((_, i) => band(i)).join('')}</div>
         <div class="ez-tools"><button class="btn sm" data-e="undo">${icon('undo')}Desfazer</button><button class="btn sm" data-e="zero">Zerar</button>${name ? `<button class="btn sm" data-e="as">${icon('copy')}Salvar como nova</button><button class="btn sm ghost danger" data-e="drop">${icon('trash')}Excluir</button>` : ''}</div></div>`,
@@ -630,7 +631,7 @@ excluir Trio Garoa | Outra Música`;
         bindEditor(box);
         paintHear();
         paintEditor();
-        if (ed.hear) E.attempt(ed.gains.slice());
+        E.attempt(ed.hear ? ed.gains.slice() : null); // sem ouvir, sai também a curva que a janela experimentava
       },
     }).then((v) => {
       ed = null;
@@ -977,10 +978,11 @@ excluir Trio Garoa | Outra Música`;
       title: 'Editar o arquivo',
       cls: 'ez-text',
       focus: 'textarea',
-      body: `<textarea class="field ez-t" aria-label="Texto das curvas e regras" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">${esc(start)}</textarea><div class="ez-errs" role="alert"></div><div class="acts"><button class="btn" data-e="close">Cancelar</button><button class="btn primary" data-e="save">Salvar</button></div>`,
+      body: `<textarea class="field ez-t" aria-label="Texto das curvas e regras" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea><div class="ez-errs" role="alert"></div><div class="acts"><button class="btn" data-e="close">Cancelar</button><button class="btn primary" data-e="save">Salvar</button></div>`,
       hold: () => (moved() ? () => out() : null),
       onOpen: (box, done) => {
         area = box.querySelector('textarea');
+        area.value = start; // dentro do HTML, uma linha em branco no começo se perderia
         area.setSelectionRange(0, 0);
         unfit = fit(box);
         const list = box.querySelector('.ez-errs');

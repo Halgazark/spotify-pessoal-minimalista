@@ -471,6 +471,7 @@
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (UI.mobile.matches) return q.blur(); // no celular, só recolhe o teclado: os resultados já estão à vista
+      if (F.tab === 'search' && !F.into) render(); // digitado depressa, a lista ainda é a da busca de antes
       const it = shown[0];
       if (it && it.run) it.run();
     } else if (e.key === 'ArrowDown' && shown.length) {

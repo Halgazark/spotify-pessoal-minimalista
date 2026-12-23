@@ -359,7 +359,6 @@
     for (const p of S.pairs) p.need = true; // na próxima conexão, compara tudo
     savePairs();
   });
-  V.on('cleared-all', () => void reset());
 
   /* ---------- as curvas do equalizador ---------- */
   // Cada curva com nome e cada regra é um item com a hora da última mudança; o que foi excluído fica marcado, para
@@ -411,7 +410,14 @@
       .map(([k, s]) => [k, { on: s.on === true, t: +s.t, by: text(s.by, 40), line: s.line, block: text(s.block, 300) }]);
   // Junta as curvas do par com as daqui, uma junção de cada vez. full: vieram na comparação completa.
   let eqJob = Promise.resolve();
-  const mergeEq = (pair, rows, full) => (eqJob = eqJob.then(() => bringEq(pair, rows, full)).catch((e) => console.warn('Trilha: curvas', e)));
+  const mergeEq = (pair, rows, full) =>
+    (eqJob = eqJob
+      .then(() => bringEq(pair, rows, full))
+      .catch((e) => {
+        console.warn('Trilha: curvas', e);
+        // Não deu para gravar (sem espaço): o recado já conta como recebido, e só a comparação completa traz de novo.
+        if (!full) (pair.need = true), savePairs();
+      }));
   async function bringEq(pair, rows, full) {
     const C = V.curvas;
     catchUpEq(); // uma mudança daqui ainda sem hora não pode perder por falta dela
@@ -789,12 +795,15 @@
       sentGot: -1,
       tried: '', // a biblioteca do outro com que já se tentou aqui, e o que faltou não tem como vir agora (wants)
       packed: false, // este aparelho encheu no meio de um envio: não pede mais músicas até a pessoa pedir
+      off: false, // saiu do ar (detach): o que ainda vier dele não entra
     };
+    // Enquanto as chaves eram preparadas, outra cópia tomou a vez ou o par foi desfeito.
+    if (asleep || live.has(pair.id) || !S.pairs.includes(pair)) return;
     live.set(pair.id, rt);
     rt.pool = NS.pool(CFG.relays, {
       key: rt.keys,
       onEvent: (ev) => {
-        if (ev.pubkey !== rt.keys.pub) return;
+        if (rt.off || ev.pubkey !== rt.keys.pub) return;
         if (ev.kind === BOX) rt.chain = rt.chain.then(() => onBox(rt, ev)).catch((e) => console.warn('Trilha: recado', e));
         else if (ev.kind === LIVE) onLive(rt, ev).catch((e) => console.warn('Trilha: aviso', e));
       },
@@ -811,14 +820,19 @@
     rt.pool.sub('box', [{ kinds: [BOX], authors: [rt.keys.pub], '#d': [rt.dPeer] }]);
     rt.pool.sub('live', [{ kinds: [LIVE], authors: [rt.keys.pub], since: Math.floor(Date.now() / 1000) - 60 }]);
   }
-  function disconnect(pairId) {
-    const rt = live.get(pairId);
-    if (!rt) return;
+  // Tira o par do ar: daqui em diante, nada que venha dele entra. Os relays continuam ligados, para a despedida (unpair).
+  function detach(rt) {
+    rt.off = true;
+    live.delete(rt.pair.id);
     clearTimeout(rt.pubTimer);
     clearTimeout(rt.again);
     if (rt.session) endSession(rt.session, false, 'fechado');
+  }
+  function disconnect(pairId) {
+    const rt = live.get(pairId);
+    if (!rt) return;
+    detach(rt);
     rt.pool.close();
-    live.delete(pairId);
   }
 
   // Precisa publicar: operações que o par não confirmou, confirmação nova, ou biblioteca mudou.
@@ -872,7 +886,7 @@
   async function onBox(rt, ev) {
     const pair = rt.pair;
     const body = await open(rt.aes, ev.content, 'box');
-    if (!body || body.from !== pair.peer.id || !(body.at > pair.boxAt)) return;
+    if (rt.off || !body || body.from !== pair.peer.id || !(body.at > pair.boxAt)) return;
     pair.boxAt = body.at;
     pair.seen = Math.max(pair.seen, body.at);
     if (typeof body.name === 'string' && body.name) pair.peer.name = body.name.slice(0, 60);
@@ -950,7 +964,7 @@
   async function onLive(rt, ev) {
     const pair = rt.pair;
     const m = await open(rt.aes, ev.content, 'live');
-    if (!m || m.from !== pair.peer.id || !(Math.abs(Date.now() - m.at) <= 5 * 60 * 1000) || rt.seenN.has(m.n)) return;
+    if (rt.off || !m || m.from !== pair.peer.id || !(Math.abs(Date.now() - m.at) <= 5 * 60 * 1000) || rt.seenN.has(m.n)) return;
     rt.seenN.add(m.n);
     if (rt.seenN.size > 500) rt.seenN.clear();
     if (m.to && m.to !== S.me.id) return;
@@ -1011,7 +1025,10 @@
       }
     } else if (m.t === 'bye') {
       rt.online = 0;
-      if (m.unpair) await unpair(pair.id, true);
+      if (m.unpair) {
+        await unpair(pair.id, true);
+        if (S.ui.left) S.ui.left(pair);
+      }
       tell();
     }
   }
@@ -1650,6 +1667,7 @@
   }
 
   async function onBig(s, b) {
+    if (s.rt.off) return; // desconectou: o que estava na fila não entra
     if (b.kind === 'track') {
       await takeTrack(s, b.meta, b.parts, b.got).catch((e) => noRoom(s, e, 1));
       s.inflight.delete(b.meta && b.meta.rec && b.meta.rec.id);
@@ -2116,8 +2134,12 @@
   // Esquece o par (e avisa o outro lado, se ele estiver por perto). As músicas recebidas ficam.
   async function unpair(id, silent) {
     const rt = live.get(id);
-    if (rt && !silent) await sendLive(rt, { t: 'bye', unpair: 1 }).catch(() => {});
-    disconnect(id);
+    if (rt) {
+      detach(rt);
+      // Ninguém espera a despedida: sem internet, ela leva 5 s para desistir, e a tela e o banco já têm que ter
+      // esquecido o par.
+      (silent ? Promise.resolve() : sendLive(rt, { t: 'bye', unpair: 1 }).catch(() => {})).then(() => rt.pool.close());
+    }
     const p = S.pairs.find((x) => x.id === id);
     if (p) {
       gone[id] = p.peer.id;
@@ -2136,16 +2158,20 @@
     tell();
   }
   S.unpair = (id) => unpair(id, false);
-  // "Limpar biblioteca": desconecta todos e apaga o estado da sincronização.
-  async function reset() {
-    for (const p of [...S.pairs]) await unpair(p.id, false);
+  // "Limpar biblioteca" (clearAll, em library.js): desconecta todos e apaga o estado da sincronização. Só termina
+  // quando o que já estava sendo gravado acabou: uma música que chegasse depois voltaria para a biblioteca limpa.
+  S.reset = async () => {
+    const busy = [];
+    for (const rt of live.values()) busy.push(rt.chain, rt.session && rt.session.chain);
+    await Promise.all(S.pairs.map((p) => unpair(p.id, false))); // juntos: todos param de receber já
     excl = new Set();
     pd = {};
     zera = 0;
     gone = {};
     for (const k of ['sync:excl', 'sync:pd', 'sync:zera', 'sync:antigos']) await store.del('kv', k).catch(() => {});
     tell();
-  }
+    await Promise.race([Promise.allSettled(busy), u.sleep(5000)]); // o limite é para uma pergunta aberta (plan) não prender
+  };
   // A permissão de rede local mudou aqui: conta ao outro, que pode estar explicando a falta dela.
   V.on('rede', () => {
     for (const rt of live.values()) hi(rt, true);

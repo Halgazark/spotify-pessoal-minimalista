@@ -131,7 +131,7 @@
   /* ---------- busca ---------- */
   views.busca = () => ({
     title: 'Buscar',
-    html: `<div class="view"><label class="search mobile-search">${icon('search')}<input id="q2" type="search" placeholder="O que você quer ouvir?" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca" value="${esc(UI.q)}"></label><div id="results"></div></div>`,
+    html: `<div class="view"><h1 class="sr">Buscar</h1><label class="search mobile-search">${icon('search')}<input id="q2" type="search" placeholder="O que você quer ouvir?" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca" value="${esc(UI.q)}"></label><div id="results"></div></div>`,
     mount(el) {
       const q2 = el.querySelector('#q2');
       q2.addEventListener('input', () => UI.setQuery(q2.value));

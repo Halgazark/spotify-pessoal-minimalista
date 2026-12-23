@@ -386,7 +386,7 @@
       if (r.recv.perm) UI.toast(`${u.plural(r.recv.perm, 'música ficou', 'músicas ficaram')} para depois: no ${name}, toque em “Permitir” para a Trilha ler a pasta.`, { ms: 9000 });
       return;
     }
-    if (r.why === 'parado') return;
+    if (r.why === 'parado' || r.why === 'fechado') return; // desconectou: quem fez isso sabe, e o outro lado lê o aviso de baixo
     if (r.why === 'sem espaço') return UI.toast(`Falta espaço neste aparelho para sincronizar com o ${name}. Libere espaço e toque em “Sincronizar agora”, em Ajustes.`, { ms: 9000 });
     if (r.why === 'arquivo ilegível') return UI.toast(`Não consegui ler ${r.result.bad ? `o arquivo de “${r.result.bad}”` : 'uma das imagens'}: ele pode ter mudado de lugar ou estar com defeito. O envio continua com o resto.`, { ms: 8000 });
     if (r.why === 'trocada') return void (asked && manual.add(pair.id)); // outra tentativa já começou: o resultado vem dela
@@ -395,6 +395,7 @@
     if (r.sent.total && r.sent.n < r.sent.total) return UI.toast(`O envio para o ${name} parou em ${u.num(r.sent.n)} de ${songs(r.sent.total)}. Ele continua quando os dois estiverem abertos.`, { ms: 7000 });
     if (asked) UI.toast(r.why === 'sem conexão direta' ? `Não deu para conectar direto com o ${name}. ${netWhy(r) || N.state === 'falta' ? 'Veja em Ajustes → Seus aparelhos o que fazer.' : 'Confira se os dois estão abertos e no mesmo Wi-Fi.'}` : `Não deu para sincronizar com o ${name} agora.`, { ms: 7000 });
   };
+  S.ui.left = (pair) => UI.toast(`O ${pair.peer.name} se desconectou. As músicas que já passaram continuam aqui.`, { ms: 7000 });
   // O outro aparelho pediu músicas de uma pasta vinculada sem permissão nesta sessão do navegador.
   S.ui.needPerm = (pair) =>
     UI.toast(`O ${pair.peer.name} pediu músicas das suas pastas: permita o acesso para enviar.`, {
@@ -574,7 +575,11 @@
           input.focus();
         });
         paste.querySelector('[data-paste]').addEventListener('click', tryPaste);
-        input.addEventListener('keydown', (e) => e.key === 'Enter' && tryPaste());
+        input.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          e.preventDefault(); // a janela fecha: a mesma tecla acionaria o botão que recebe o foco de volta
+          tryPaste();
+        });
         if (!hasCam()) return showPaste('Este navegador não abre a câmera aqui. Cole o link do código.');
         const video = box.querySelector('video');
         try {
