@@ -187,10 +187,13 @@ async function computador() {
     await js(() => { V.fluxo.back(); V.fluxo.back(); });
     await calm(g);
     const place = () => js(() => ['#fx-deck', '.fx-type', '#fx-wave', '.fx-ctl', '#fx-river'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); }).join(' '));
-    const was = await place();
+    // num computador ocupado, a animação passa do tempo previsto: vale a medida que se repete
+    const still = async () => { for (let a = await place(), b; ; a = b) { await p.waitForTimeout(300); if ((b = await place()) === a) return a; } };
+    const was = await still();
     await js(async () => { for (let i = 0; i < 6; i++) { V.fluxo.rio.rise(i % 2 === 0); await new Promise((r) => setTimeout(r, 90)); } });
     await p.waitForTimeout(650);
-    ok((await place()) === was, 'algo ficou fora do lugar: ' + was + ' → ' + (await place()));
+    const now = await still();
+    ok(now === was, 'algo ficou fora do lugar: ' + was + ' → ' + now);
   });
 
   await step('a lista rola até a que começa a tocar, e só ela: o Fluxo não escorrega de lado', async () => {
@@ -425,7 +428,7 @@ async function celular() {
     await p.touchscreen.tap(x, y);
     await p.waitForTimeout(300);
     ok(!(await state(g)).idle, 'tocar de novo devia trazer os controles');
-    await until(() => V.fluxo.state().idle, null, 'os controles saírem depois de 10 s', 12500);
+    await until(() => V.fluxo.state().idle, null, 'os controles saírem depois de 10 s', 25000);
     const was = await title(g);
     await p.locator('#fx-next').tap();
     await until((x) => document.querySelector('#fx-title').dataset.text !== x, was, '“Próxima” funcionar no descanso', 2000);

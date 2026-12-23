@@ -853,7 +853,7 @@
     if (L.importing) L.importing.cancel = true;
     L.importing = job;
     V.emit('import', job);
-    if (job.mode === 'copy') store.persist();
+    if (job.mode !== 'session') store.persist();
     const hadDemo = [...L.tracks.values()].some((t) => t.src === 'demo');
     const dirCovers = new Map();
     const dirCover = (d) => {

@@ -224,6 +224,15 @@ Consultado em 22 e 23 de dezembro de 2026.
 - **O espaço livre que o navegador inventa:** o [aviso do Chromium](https://groups.google.com/a/chromium.org/g/blink-dev/c/7q0YGQNVkjs): desde a versão 133, `navigator.storage.estimate()` responde uma cota fixa, "o usado mais 10 GB", para um site não reconhecer a pessoa pelo tamanho do disco.
 - **O som:** medido, não lido. O método e os números estão no `AGENTS.md`, "Versão 1.7.1". A referência de cada arquivo saiu do `ffmpeg`, com o conversor de taxa soxr quando a placa tinha outra taxa. As músicas de teste foram feitas para isso: ruído rosa, acordes e batidas, com pico em −3 dB.
 
+### Falta de espaço (versão 1.7.2)
+
+Lido no código do Chromium 145 em 23 de dezembro de 2026, e conferido em aparelhos simulados (`AGENTS.md`, "Versão 1.7.2").
+
+- **Quando o navegador apaga dados:** [`quota_settings.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/storage/browser/quota/quota_settings.cc): deve sobrar no disco o menor entre 2 GB e 10%. Abaixo disso, [`quota_temporary_storage_evictor.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/storage/browser/quota/quota_temporary_storage_evictor.cc) apaga dados sem a marca de permanentes, 5 minutos depois de abrir e, daí em diante, a cada 30.
+- **Quem o Chrome protege:** [`durable_storage_permission_context.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/chrome/browser/storage/durable_storage_permission_context.cc): sites instalados como app (no Android, também por um TWA) e os mais usados. Sem pergunta.
+- **No WebView, ninguém:** [`aw_permission_manager.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/android_webview/browser/aw_permission_manager.cc) nega `DURABLE_STORAGE` a qualquer página. O registro dos dados e a coluna `persistent`, que tira uma linha da ronda (`GetBucketsForEviction`): [`quota_database.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/storage/browser/quota/quota_database.cc).
+- **O erro do disco cheio:** [`transaction.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/content/browser/indexed_db/instance/transaction.cc) cancela a transação com `kDataError`, "Failed to write blobs", quando o arquivo do áudio não cabe no disco. A cota do site é outro caminho (`kQuotaError`).
+
 ### App para Android (versão 1.6)
 
 - **O pedido:** "um app mesmo, tipo um APK no celular", para usar e para mandar a um amigo. A primeira resposta, que um APK de desenvolvedor sem cadastro não instalaria no Brasil, estava errada. A pessoa tinha instalado um APK próprio sem cadastro. A correção, com as fontes, está no item da verificação, abaixo.

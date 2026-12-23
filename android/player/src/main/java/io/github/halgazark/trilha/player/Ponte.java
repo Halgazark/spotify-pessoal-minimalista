@@ -32,6 +32,8 @@ final class Ponte implements WebViewCompat.WebMessageListener, Midia.Acoes {
         void sair();
     }
 
+    static final String PROTEGIDO = "if(navigator.storage)navigator.storage.persisted=navigator.storage.persist=function(){return Promise.resolve(true)}";
+
     private final Midia midia;
     private final Tela tela;
     private final Handler janela = new Handler(Looper.getMainLooper());
@@ -49,6 +51,9 @@ final class Ponte implements WebViewCompat.WebMessageListener, Midia.Acoes {
         Uri u = Uri.parse(endereco);
         String origem = u.getScheme() + "://" + u.getAuthority();
         WebViewCompat.addWebMessageListener(w, "trilhaApp", Collections.singleton(origem), this);
+        // O WebView responde que os dados podem ser apagados, porque não sabe da marca do Cofre. A tela Ajustes pergunta.
+        if (Cofre.protegido && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+            WebViewCompat.addDocumentStartJavaScript(w, PROTEGIDO, Collections.singleton(origem));
         return true;
     }
 

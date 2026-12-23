@@ -74,7 +74,9 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
         if (!Midia.de(this).tem) getSystemService(NotificationManager.class).cancelAll();
         if (Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::volta);
-        abre(endereco(getIntent()));
+        Cofre.prepara(this, () -> {
+            if (!isDestroyed()) abre(endereco(getIntent()));
+        });
     }
 
     // O endereço pedido (um atalho ou um link do site), ou o da Trilha.
@@ -114,6 +116,10 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (i.getData() == null || !nosso(i.getData())) return;
+        if (web == null) { // a primeira abertura ainda está se preparando: a janela já abre no endereço pedido
+            setIntent(i);
+            return;
+        }
         String u = org.json.JSONObject.quote(i.getData().toString());
         web.evaluateJavascript("window.V&&V.nativo?V.nativo.open(" + u + "):location.assign(" + u + ")", null);
     }
@@ -317,7 +323,7 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
         Midia.de(this).fim();
         Midia.de(this).ouvir(null);
         raiz.removeAllViews();
-        web.destroy();
+        if (web != null) web.destroy();
         super.onDestroy();
     }
 }

@@ -1,4 +1,4 @@
-// O envio de músicas do computador para o celular (1.7.1): a qualidade do som, um arquivo que não abre e o
+// O envio de músicas do computador para o celular (1.7.1 e 1.7.2): a qualidade do som, um arquivo que não abre e o
 // celular cheio. Dois navegadores de verdade, com o relay local de tests/servidor.mjs.
 //
 //   python3 tests/make_fixtures.py /tmp/trilha-fixtures    (uma vez; precisa do ffmpeg)
@@ -169,13 +169,17 @@ async function ilegivel() {
 }
 
 /* =================== o celular enche no meio =================== */
-async function cheio() {
-  // O limite de verdade, imposto pelo navegador: cabe só uma parte das músicas. Ele entra antes de a Trilha
-  // abrir (depois disso o Chromium só confere o espaço de vez em quando) e vale enquanto a aba vazia existir.
+// Três jeitos de encher. 'cota': o limite do site, imposto pelo navegador de verdade; cabe só uma parte das músicas.
+// Ele entra antes de a Trilha abrir (depois disso o Chromium só confere o espaço de vez em quando) e vale enquanto a
+// aba vazia existir. 'disco': o celular encheu antes da cota, com fotos e outros apps. Aí o erro é outro, imitado como
+// foi medido num disco de 260 MB quase cheio: o pedido dá certo, e a transação é cancelada no fim (AGENTS.md, 1.7.2).
+// 'letra': o disco enche entre o áudio e a letra da mesma música.
+async function cheio(jeito) {
   const total = disk.reduce((a, f) => a + fs.statSync(path.join(f.parentPath || f.path, f.name)).size, 0);
   let quota;
-  const { cel, join, close } = await pair('celular cheio', {
+  const { cel, join, close } = await pair(`celular cheio (${jeito})`, {
     before: async (ctx) => {
+      if (jeito !== 'cota') return ctx.addInitScript((c) => (window.__cabem = c), jeito === 'disco' ? { media: 6 } : { lyrics: 0 });
       const cdp = await ctx.newCDPSession(await ctx.newPage());
       quota = (size) => cdp.send('Storage.overrideQuotaForOrigin', { origin: `http://127.0.0.1:${t.port}`, ...(size ? { quotaSize: size } : {}) });
       await quota(Math.round(total * 0.6));
@@ -191,8 +195,15 @@ async function cheio() {
       window.__puts = 0;
       const put = IDBObjectStore.prototype.put;
       IDBObjectStore.prototype.put = function (...a) {
+        const r = put.apply(this, a);
+        const room = window.__cabem || {}; // quantas gravações ainda cabem em cada lugar
         if (this.name === 'media') window.__puts++;
-        return put.apply(this, a);
+        if (!(this.name in room) || room[this.name]-- > 0) return r;
+        r.addEventListener('success', () => {
+          Object.defineProperty(this.transaction, 'error', { value: new DOMException('Failed to write blobs (IO Error)', 'DataError') });
+          this.transaction.abort();
+        });
+        return r;
       };
     },
   });
@@ -202,11 +213,11 @@ async function cheio() {
     await cel.until(() => /não (coube|couberam)/.test(document.querySelector('#toasts').textContent), null, 'o aviso de falta de espaço', 40000);
     await cel.until(() => !V.sync.list()[0].session, null, 'a conversa terminar', 15000);
     kept = await got(cel);
-    ok(kept > 0 && kept < N, `ficaram ${kept} de ${N}`);
+    ok((kept > 0 || jeito === 'letra') && kept < N, `ficaram ${kept} de ${N}`);
     const text = (await toasts(cel)).join(' | ');
     ok(new RegExp(`${N - kept} música(s)? não (coube|couberam)`).test(text) && /Libere espaço e toque em “Sincronizar agora”/.test(text), text);
     ok(/Libere espaço e toque em “Sincronizar agora”/.test(await status(cel)), 'Ajustes não diz o que fazer');
-    await cel.shot('celular cheio');
+    await cel.shot(`celular cheio (${jeito})`);
   });
   await cel.step('depois disso, nenhuma música é baixada de novo só para se perder', async () => {
     const n = await cel.js(() => window.__puts);
@@ -216,7 +227,8 @@ async function cheio() {
     eq(loose, 0, 'áudios sem música, ocupando espaço');
   });
   await cel.step('liberado o espaço, “Sincronizar agora” traz o resto', async () => {
-    await quota(0);
+    if (quota) await quota(0);
+    else await cel.js(() => (window.__cabem = {}));
     await cel.p.locator('#sync-set button', { hasText: 'Sincronizar agora' }).click();
     await arrive(cel, N);
   });
@@ -224,5 +236,6 @@ async function cheio() {
 }
 
 console.log('Envio entre aparelhos: qualidade, arquivo com defeito e falta de espaço');
-await Promise.all([qualidade(), ilegivel(), cheio()]);
+await Promise.all([qualidade(), ilegivel(), cheio('cota')]);
+await Promise.all([cheio('disco'), cheio('letra')]);
 await t.done();

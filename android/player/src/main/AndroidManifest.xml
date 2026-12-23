@@ -54,5 +54,11 @@
             android:name=".TocandoService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Só na primeira abertura, num processo à parte: veja Cofre.java. -->
+        <service
+            android:name=".Preparo"
+            android:exported="false"
+            android:process=":preparo" />
     </application>
 </manifest>

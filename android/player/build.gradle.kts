@@ -21,6 +21,8 @@ android {
         versionCode = 1
         versionName = "2.0"
         buildConfigField("String", "ENDERECO", "\"https://halgazark.github.io/spotify-pessoal-minimalista/\"")
+        // Quanto esperar pelo Preparo na primeira abertura (Cofre.java), em ms. Um emulador sem aceleração precisa de mais.
+        buildConfigField("long", "ESPERA", providers.gradleProperty("espera").orNull ?: "12000")
     }
 
     buildFeatures {

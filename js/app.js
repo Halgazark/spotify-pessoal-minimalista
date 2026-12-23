@@ -431,6 +431,10 @@
     V.pwa.start();
     V.art.start();
     V.devices.start(); // aparelhos conectados; e o link do QR, se a Trilha abriu por ele
+    // Com o disco quase cheio, o navegador apaga os dados de quem não pediu proteção, e só atende ao pedido de um app
+    // instalado ou de um site muito usado: a Trilha pede a cada abertura, até conseguir. Com uma pasta vinculada, são as
+    // playlists, as curtidas, as capas e o histórico. O Firefox pergunta à pessoa: lá, só ao adicionar músicas.
+    if (!/Firefox/.test(navigator.userAgent) && [...L.tracks.values()].some((t) => t.src !== 'demo')) V.store.persist();
     if (P.raised) UI.toast('O volume da Trilha foi de 80% para 100%: agora o som sai igual ao do arquivo.', { ms: 8000 });
     if (!V.store.persistent) UI.toast('Este navegador não deixa guardar dados aqui: a biblioteca dura até fechar a página.', { ms: 7000 });
     document.documentElement.classList.add('ready');

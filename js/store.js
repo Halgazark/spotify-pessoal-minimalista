@@ -206,7 +206,9 @@
       const left = Math.max(0, e.quota - (e.usage || 0));
       return left % 1024 ** 3 === 0 ? null : left;
     },
-    isFull: (err) => /quota/i.test(String(err && err.name)),
+    // Falta de espaço vem de dois jeitos: a cota do site (QuotaExceededError) ou o disco que encheu de verdade antes dela,
+    // por fotos e outros apps. Aí o Chromium responde "DataError: Failed to write blobs (IO Error)".
+    isFull: (err) => !!err && (/quota/i.test(String(err.name)) || (err.name === 'DataError' && /write blobs/i.test(String(err.message)))),
     // Pede ao navegador para não apagar os dados quando faltar espaço.
     async persist() {
       try {

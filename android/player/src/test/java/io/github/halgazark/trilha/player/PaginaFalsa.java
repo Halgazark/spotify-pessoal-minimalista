@@ -4,6 +4,7 @@ import android.net.Uri;
 import android.webkit.WebView;
 
 import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -19,6 +20,7 @@ import java.util.Set;
 @Implements(WebViewCompat.class)
 public final class PaginaFalsa {
     static Set<String> origens;
+    static String antesDaPagina; // o que o app põe para rodar antes dos scripts dela
     static final List<String> recebidas = new ArrayList<>();
     private static WebView web;
     private static WebViewCompat.WebMessageListener app;
@@ -38,6 +40,13 @@ public final class PaginaFalsa {
         origens = de;
         app = l;
         recebidas.clear();
+        antesDaPagina = null;
+    }
+
+    @Implementation
+    protected static ScriptHandler addDocumentStartJavaScript(WebView w, String script, Set<String> de) {
+        antesDaPagina = script;
+        return null;
     }
 
     static void manda(String json) {

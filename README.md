@@ -121,11 +121,11 @@ Para quem prefere um app de verdade no Android, num arquivo `.apk`, há dois. Os
 
 **Trocar o 1.0.1 pelo 2.0, sem perder nada**
 
-1. Confira se a Trilha do computador está na 1.7.1 (**Ajustes → Sobre**).
+1. Confira se a Trilha do computador está na 1.7.2 (**Ajustes → Sobre**) e se o celular tem espaço para uma segunda cópia das músicas: até o passo 5, elas ficam nos dois apps.
 2. Instale o `trilha-2.0.apk` (abaixo). Ele entra ao lado do antigo, que continua funcionando.
 3. No computador, **Ajustes → Seus aparelhos → Conectar outro aparelho** mostra o código. No app novo, **Ajustes → Seus aparelhos → Ler código**. Leia por dentro do app novo: pela câmera do celular, o link pode abrir a Trilha antiga.
 4. Deixe os dois abertos, no mesmo Wi-Fi, até as músicas passarem. Curtidas, playlists, contagens e a Retrospectiva vêm junto.
-5. Com tudo no app novo, libere o espaço das músicas repetidas: na Trilha **antiga**, **Ajustes → Limpar biblioteca**. Isso apaga só a cópia dela e a desconecta; o computador e o app novo não perdem nada. Depois, pode desinstalar a antiga.
+5. Com tudo no app novo, abra a Trilha **antiga** uma última vez, com a do computador aberta, por um minuto: as últimas curtidas e escutas dela passam. Depois libere o espaço das músicas repetidas: nela mesma, **Ajustes → Limpar biblioteca**. Isso apaga só a cópia dela e a desconecta; o computador e o app novo não perdem nada. Depois, pode desinstalar a antiga.
 
 **Sobre o `trilha.apk`**
 
@@ -395,6 +395,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
   - a câmera, só se você permitir, liga na janela **Ler código**, para ler o QR code, e, por um instante, em **Permitir a câmera** (ou o microfone, em **Permitir o microfone**); nada é gravado nem enviado. Com essa permissão, o navegador deixa a Trilha mandar ao outro aparelho o endereço deste no Wi-Fi (por exemplo, 192.168.0.12), dentro do convite cifrado da conexão direta;
   - no Android 17 ou mais novo, a Trilha confere se o sistema deixa o navegador falar com a rede do Wi-Fi: tenta abrir uma conexão com alguns endereços vazios da rede de casa. Nenhum dado vai junto, e isso não sai para a internet.
 - O app instalado guarda uma cópia dos **arquivos do próprio app** (código, fonte e ícones) para abrir sem internet. As músicas não passam por essa cópia.
+- **Com o disco quase cheio** (menos de 2 GB livres), o navegador pode apagar os dados dos sites que não pediram proteção. A Trilha pede a cada abertura, e o Chrome e o Edge aceitam quando ela está instalada como app; o `trilha-2.0.apk` protege a biblioteca dele sozinho, no Android 14 ou mais novo. **Ajustes → Sua biblioteca** diz se ela está protegida.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai dos seus aparelhos.
 - O backup em JSON não leva o áudio. Ao restaurar, as músicas são reconhecidas pelo id, pelo caminho e tamanho do arquivo ou, em outro aparelho, pelo nome e tamanho.
@@ -525,7 +526,7 @@ node tests/atualizacao.mjs
 node tests/nativo.mjs
 ```
 
-Os testes da 1.7.1. O primeiro cria situações ruins e confere cantos da interface (49 etapas): o banco de dados que demora ou não abre, a pasta que volta vazia, o volume, o foco do teclado, o celular deitado e, com uma biblioteca de nomes enormes, estranhos ou em outros alfabetos, todas as telas, menus e janelas em seis tamanhos, sem nada fora da tela ou invisível. O segundo envia músicas entre dois aparelhos e confere que cada uma chega igual ao arquivo do disco, também quando um arquivo some ou o celular enche no meio (9 etapas). O terceiro faz o que o GitHub Pages faz quando sai uma versão nova, com a rede boa, lenta, caindo e sem internet, e confere que nenhuma página mistura versões (5 etapas). O quarto confere a conversa da página com o app do Android que toca a música (14 etapas).
+Os testes da 1.7.1 e da 1.7.2. O primeiro cria situações ruins e confere cantos da interface (52 etapas): o banco de dados que demora ou não abre, a pasta que volta vazia, o disco cheio, o volume, o foco do teclado, o celular deitado e, com uma biblioteca de nomes enormes, estranhos ou em outros alfabetos, todas as telas, menus e janelas em seis tamanhos, sem nada fora da tela ou invisível. O segundo envia músicas entre dois aparelhos e confere que cada uma chega igual ao arquivo do disco, também quando um arquivo some ou o celular enche no meio (15 etapas). O terceiro faz o que o GitHub Pages faz quando sai uma versão nova, com a rede boa, lenta, caindo e sem internet, e confere que nenhuma página mistura versões (5 etapas). O quarto confere a conversa da página com o app do Android que toca a música (14 etapas).
 
 ```bash
 node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
@@ -567,8 +568,8 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.7.1.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
-- `trilha-1.7.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 580 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.7.2.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
+- `trilha-1.7.2-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 590 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 O número da versão sai de `js/util.js`.
 

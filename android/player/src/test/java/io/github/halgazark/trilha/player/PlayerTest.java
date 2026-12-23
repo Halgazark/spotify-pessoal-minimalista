@@ -11,8 +11,12 @@ import android.app.Application;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.ServiceConnection;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.media.AudioManager;
@@ -21,7 +25,10 @@ import android.os.Build;
 import android.os.Looper;
 import android.util.Base64;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 
@@ -43,7 +50,11 @@ import org.robolectric.annotation.Config;
 import org.xmlpull.v1.XmlPullParser;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
@@ -66,20 +77,27 @@ public class PlayerTest {
 
     @Before public void prepara() {
         app = RuntimeEnvironment.getApplication();
+        assertTrue(registro().getParentFile().mkdirs()); // um app já usado: o WebView abre na hora
     }
 
     @After public void limpa() {
         if (servico != null) servico.destroy();
         if (tela != null) tela.pause().stop().destroy();
         Midia.esquece();
+        Cofre.esquece();
     }
 
     /** Abre a janela e devolve o endereço que ela carregou. */
     private String abre(Intent i) {
         if (tela != null) tela.pause().stop().destroy();
         tela = Robolectric.buildActivity(TelaActivity.class, i.setClass(app, TelaActivity.class)).setup();
+        return shadowOf(pagina()).getLastLoadedUrl();
+    }
+
+    /** O WebView da janela; null enquanto a primeira abertura se prepara. */
+    private WebView pagina() {
         FrameLayout raiz = (FrameLayout) ((FrameLayout) tela.get().findViewById(android.R.id.content)).getChildAt(0);
-        return shadowOf((WebView) raiz.getChildAt(0)).getLastLoadedUrl();
+        return (WebView) raiz.getChildAt(0);
     }
 
     private void faixa(boolean comCapa) {
@@ -204,6 +222,35 @@ public class PlayerTest {
         assertEquals(Color.TRANSPARENT, tela.get().getWindow().getNavigationBarColor());
     }
 
+    // Desde o Android 15, a janela vai de uma ponta à outra da tela: quem afasta a página das barras é o app.
+    // Até o 10, o próprio Android faz isso.
+    @Test public void aPaginaFicaEntreAsBarras() {
+        abre(new Intent(Intent.ACTION_MAIN));
+        if (Build.VERSION.SDK_INT < 30) return;
+        View raiz = (View) pagina().getParent();
+        WindowInsets.Builder i = new WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.statusBars(), Insets.of(0, 66, 0, 0))
+                .setInsets(WindowInsets.Type.displayCutout(), Insets.of(0, 90, 0, 0))
+                .setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, 48));
+        raiz.dispatchApplyWindowInsets(i.build());
+        assertEquals("abaixo da barra de cima e da câmera, acima da de baixo", "0 90 0 48", afastada(raiz));
+        i.setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, 700));
+        raiz.dispatchApplyWindowInsets(i.build());
+        assertEquals("acima do teclado", "0 90 0 700", afastada(raiz));
+        i.setInsets(WindowInsets.Type.ime(), Insets.NONE);
+        WebChromeClient c = shadowOf(pagina()).getWebChromeClient();
+        c.onShowCustomView(new View(app), () -> {});
+        raiz.dispatchApplyWindowInsets(i.build());
+        assertEquals("na tela cheia do Fluxo, a tela toda", "0 0 0 0", afastada(raiz));
+        c.onHideCustomView();
+        raiz.dispatchApplyWindowInsets(i.build());
+        assertEquals("e de volta", "0 90 0 48", afastada(raiz));
+    }
+
+    private static String afastada(View v) {
+        return v.getPaddingLeft() + " " + v.getPaddingTop() + " " + v.getPaddingRight() + " " + v.getPaddingBottom();
+    }
+
     private boolean iconesEscuros() {
         View v = tela.get().getWindow().getDecorView();
         int topo = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -265,5 +312,113 @@ public class PlayerTest {
         JSONObject r = new JSONObject(PaginaFalsa.recebidas.get(0));
         assertEquals(4, r.getInt("n"));
         assertEquals(LINK, r.getString("texto"));
+    }
+
+    /* ---------- a biblioteca que o WebView apagaria com o celular quase cheio (Cofre, Preparo) ---------- */
+
+    private File registro() {
+        return new File(app.getDataDir(), "app_webview/Default/WebStorage/QuotaManager");
+    }
+
+    /** O registro como o WebView 145 o cria (quota_database.cc, versão 11), com os dados do site ainda sem a marca. */
+    private void criaRegistro() {
+        try (SQLiteDatabase b = SQLiteDatabase.openOrCreateDatabase(registro(), null)) {
+            b.execSQL("CREATE TABLE meta(key LONGVARCHAR NOT NULL UNIQUE PRIMARY KEY, value LONGVARCHAR)");
+            b.execSQL("INSERT INTO meta VALUES('version', '11')");
+            b.execSQL("CREATE TABLE buckets(id INTEGER PRIMARY KEY AUTOINCREMENT, storage_key TEXT NOT NULL, host TEXT NOT NULL, name TEXT NOT NULL, use_count INTEGER NOT NULL, last_accessed INTEGER NOT NULL, last_modified INTEGER NOT NULL, expiration INTEGER NOT NULL, quota INTEGER NOT NULL, persistent INTEGER NOT NULL, durability INTEGER NOT NULL)");
+            b.execSQL("INSERT INTO buckets VALUES(1, 'https://halgazark.github.io/', 'halgazark.github.io', '_default', 7, 13442489046567597, 13442489046567598, 0, 0, 0, 1)");
+        }
+    }
+
+    private String linha() {
+        try (SQLiteDatabase b = SQLiteDatabase.openDatabase(registro().getPath(), null, SQLiteDatabase.OPEN_READONLY); Cursor c = b.rawQuery("SELECT * FROM buckets", null)) {
+            StringBuilder r = new StringBuilder();
+            while (c.moveToNext()) for (int i = 0; i < c.getColumnCount(); i++) r.append(c.getString(i)).append(i < c.getColumnCount() - 1 ? "|" : ";");
+            return r.toString();
+        }
+    }
+
+    @Test public void aBibliotecaGanhaAMarcaAntesDeOWebViewAbrir() {
+        criaRegistro();
+        assertEquals(SITE, abre(new Intent(Intent.ACTION_MAIN)));
+        assertTrue(Cofre.protegido);
+        assertEquals("só a marca muda", "1|https://halgazark.github.io/|halgazark.github.io|_default|7|13442489046567597|13442489046567598|0|0|1|1;", linha());
+        assertEquals("a tela Ajustes tem de saber", Ponte.PROTEGIDO, PaginaFalsa.antesDaPagina);
+        assertTrue("já marcada, continua", Cofre.marca(registro()));
+    }
+
+    @Test public void umRegistroQueOAppNaoEntendeFicaComoEstava() throws Exception {
+        assertEquals("sem registro, o app abre do mesmo jeito", SITE, abre(new Intent(Intent.ACTION_MAIN)));
+        assertFalse(Cofre.protegido);
+        assertNull("sem a marca, a página não pode dizer que está protegida", PaginaFalsa.antesDaPagina);
+        assertFalse("o app não cria um registro", registro().exists());
+        for (String s : new String[] {"", "isto não é um banco de dados, e o Android apagaria um arquivo assim"}) {
+            byte[] antes = s.getBytes(StandardCharsets.UTF_8);
+            Files.write(registro().toPath(), antes);
+            assertFalse(Cofre.marca(registro()));
+            assertTrue("mexeu no arquivo", Arrays.equals(antes, Files.readAllBytes(registro().toPath())));
+        }
+        assertTrue(registro().delete());
+        try (SQLiteDatabase b = SQLiteDatabase.openOrCreateDatabase(registro(), null)) {
+            b.execSQL("CREATE TABLE baldes(id INTEGER, permanente INTEGER)"); // um WebView do futuro, com outros nomes
+            b.execSQL("INSERT INTO baldes VALUES(1, 0)");
+        }
+        byte[] antes = Files.readAllBytes(registro().toPath());
+        assertFalse(Cofre.marca(registro()));
+        assertTrue("mexeu no arquivo", Arrays.equals(antes, Files.readAllBytes(registro().toPath())));
+    }
+
+    /** Um celular em que a Trilha nunca abriu: o Preparo roda antes, e a janela espera por ele, vazia. */
+    private ServiceConnection primeiraVez(Intent i) {
+        for (File f = registro().getParentFile(); !f.equals(app.getDataDir()); f = f.getParentFile()) assertTrue(f.delete());
+        tela = Robolectric.buildActivity(TelaActivity.class, i.setClass(app, TelaActivity.class)).setup();
+        assertNull("abriu o WebView com o do Preparo ainda aberto", pagina());
+        assertEquals(Preparo.class.getName(), shadowOf(app).getNextStartedService().getComponent().getClassName());
+        return shadowOf(app).getBoundServiceConnections().get(0);
+    }
+
+    @Test public void naPrimeiraAberturaORegistroNasceMarcadoAntesDaPagina() {
+        ServiceConnection fio = primeiraVez(new Intent(Intent.ACTION_MAIN));
+        tela.newIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(LINK))); // o link do código, lido nesse instante
+        tela.get().onBackPressed(); // e o Voltar, sem página ainda
+        assertTrue(registro().getParentFile().mkdirs());
+        criaRegistro(); // o que o WebView do Preparo faz
+        fio.onServiceDisconnected(null); // o processo dele acabou
+        assertTrue(Cofre.protegido);
+        assertEquals(LINK, shadowOf(pagina()).getLastLoadedUrl());
+        assertEquals(Ponte.PROTEGIDO, PaginaFalsa.antesDaPagina);
+        assertTrue("o fio com o Preparo ficou ligado", shadowOf(app).getBoundServiceConnections().isEmpty());
+        assertEquals("da segunda vez em diante, na hora", SITE, abre(new Intent(Intent.ACTION_MAIN)));
+    }
+
+    @Test public void umPreparoQueNaoAcabaNaoPrendeOApp() {
+        ServiceConnection fio = primeiraVez(new Intent(Intent.ACTION_MAIN));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(BuildConfig.ESPERA - 100));
+        assertNull(pagina());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200));
+        WebView w = pagina();
+        assertEquals(SITE, shadowOf(w).getLastLoadedUrl());
+        assertFalse(Cofre.protegido);
+        fio.onServiceDisconnected(null); // o aviso atrasado não abre outra página
+        assertTrue(w == pagina());
+    }
+
+    @Test public void fecharNaPrimeiraAberturaNaoDerrubaOApp() {
+        ServiceConnection fio = primeiraVez(new Intent(Intent.ACTION_MAIN));
+        tela.pause().stop().destroy();
+        fio.onServiceDisconnected(null);
+        tela = null;
+        assertEquals(SITE, abre(new Intent(Intent.ACTION_MAIN)));
+    }
+
+    @Test public void oPreparoGuardaAlgoNoEnderecoDaTrilhaSemUsarARede() throws Exception {
+        ServiceController<Preparo> p = Robolectric.buildService(Preparo.class).create();
+        assertNotNull(p.get().onBind(new Intent()));
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("o registro é por endereço: tem de ser o mesmo", SITE, shadowOf(p.get().web).getLastLoadedUrl());
+        WebResourceResponse r = shadowOf(p.get().web).getWebViewClient().shouldInterceptRequest(p.get().web, (android.webkit.WebResourceRequest) null);
+        String html = new String(r.getData().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals("text/html", r.getMimeType());
+        assertTrue(html.contains("indexedDB.open('preparo')") && html.contains("deleteDatabase('preparo')") && html.contains("document.title='pronto'"));
     }
 }

@@ -41,6 +41,13 @@ tocando (não tem `navigator.mediaSession`). Quem conta é a página, por uma po
   app da lista de recentes para a música.
 - `Leitor.java` lê o QR code do computador ([ZXing](https://github.com/zxing/zxing) 3.5.3). A página manda os quadros
   da câmera em tons de cinza.
+- `Cofre.java` protege a biblioteca quando o celular fica quase cheio. Com menos de 2 GB livres, o WebView apaga os
+  dados dos sites que não têm uma marca, e ele nega essa marca a qualquer página. Antes de abrir o WebView, o app a põe
+  no registro dele. Sem isso, a biblioteca inteira sumia 5 minutos depois de abrir.
+- `Preparo.java` só roda na primeira abertura, num processo à parte: faz o WebView criar esse registro, para o `Cofre`
+  marcá-lo antes de a Trilha guardar qualquer coisa. Os detalhes: `docs/ARQUITETURA.md`, 17.7.
+  - Só a partir do Android 14: o SQLite do 13 e dos anteriores não lê o registro do WebView de hoje. Neles, o app
+    funciona sem a marca, e Ajustes avisa que os dados podem ser apagados.
 
 O que mais o app faz pela página: a cor das barras do Android, o Voltar (`V.ui.goBack`: fecha o que está por cima, volta
 uma tela e só então sai, sem parar a música), escolher arquivos e pastas, guardar o backup (`ACTION_CREATE_DOCUMENT`),
@@ -62,13 +69,20 @@ a tela cheia e a permissão da câmera, pedida só na hora de ler o código.
 - **A janela não é recriada** ao girar a tela, trocar o tema ou o tamanho da letra (`configChanges`): recriar pararia
   a música.
 - **Nada de guardar o endereço do site no código.** Ele vem de `BuildConfig.ENDERECO` (`player/build.gradle.kts`).
+- **O registro do WebView só com o WebView fechado.** O `Cofre` mexe nele antes de criar o primeiro, e nunca depois. Se
+  o arquivo não for o esperado, ele não toca em nada: um registro estragado faria o WebView apagar **todos** os dados do
+  app. Por isso também ele não usa a limpeza automática do Android para bancos com defeito.
+- **Um WebView por vez.** Dois processos não podem abrir o WebView ao mesmo tempo: o do `Preparo` termina antes de a
+  janela criar o dela.
 
 ### Testar
 
-Os 11 testes (`player/src/test/`) rodam num Android simulado ([Robolectric](https://robolectric.org)), nas APIs 26, 29,
-34 e 36 (44 ao todo), com uma página de mentira (`PaginaFalsa.java`) que manda as mesmas mensagens de `js/nativo.js`: a notificação é a
+Os 18 testes (`player/src/test/`) rodam num Android simulado ([Robolectric](https://robolectric.org)), nas APIs 26, 29,
+34 e 36 (72 ao todo), com uma página de mentira (`PaginaFalsa.java`) que manda as mesmas mensagens de `js/nativo.js`: a notificação é a
 da Trilha, com o símbolo dela; os botões chegam à página; tirado dos recentes, tudo para; um botão que sobrou de um app
-encerrado não mostra uma notificação vazia; links de fora não entram; e o código QR é lido com chuvisco de câmera.
+encerrado não mostra uma notificação vazia; links de fora não entram; a página fica entre as barras do Android e acima
+do teclado; o código QR é lido com chuvisco de câmera; e a biblioteca ganha a marca do `Cofre` na primeira
+abertura e nas outras, sem que um registro estranho seja tocado.
 
 ```bash
 cd android
@@ -91,8 +105,17 @@ para a sincronização). No APK de debug, a página aparece em `chrome://inspect
 Uma máquina sem virtualização também roda o emulador, bem devagar: `ANDROID_I_WANT_MY_TCG=yes emulator -avd NOME
 -accel off -gpu swiftshader_indirect -no-window`. As imagens `aosp_atd` são as mais leves, mas não têm a barra de cima
 nem a tela inicial, e vêm com o desenho da tela desligado. Para ligar: `adb root`, `adb shell setprop
-debug.hwui.drawing_enabled 1` e `adb shell "stop; start"`. O que o app manda para a barra e para a notificação aparece
+debug.hwui.drawing_enabled 1` e `adb shell "stop; start"`. Se o Android reiniciar sozinho no meio do uso (ele acha que
+travou), `adb shell setprop ro.hw_timeout_multiplier 20`, também antes do `stop; start`. O que o app manda para a barra e para a notificação aparece
 em `adb shell dumpsys notification --noredact` e `adb shell dumpsys media_session`.
+
+Num emulador assim, o `Preparo` leva bem mais que os 12 s que o app espera por ele. Compile com `-Pespera=240000` (em
+milissegundos) para ver a primeira abertura como ela é num celular. A marca aparece no registro (com `adb root`):
+
+```bash
+adb shell "cp /data/data/io.github.halgazark.trilha.player/app_webview/Default/WebStorage/QuotaManager /data/local/tmp/q"
+adb shell "sqlite3 /data/local/tmp/q 'SELECT storage_key, name, persistent FROM buckets'"
+```
 
 ### O que foi conferido no emulador (Android 17, WebView 145)
 
@@ -105,9 +128,18 @@ em `adb shell dumpsys notification --noredact` e `adb shell dumpsys media_sessio
 - O leitor de QR, com o código torto e com pouco contraste.
 - O Voltar, os atalhos do ícone e o link do código com o app já aberto, sem parar a música.
 - A biblioteca continua lá depois de o app ser encerrado à força.
-- As barras do Android na cor da Trilha, no tema claro e no escuro.
+- O fundo que aparece atrás das barras do Android, na cor da Trilha, no tema claro e no escuro.
+- A página abaixo da câmera frontal, com o recorte que o Android sabe imitar: `adb shell cmd overlay enable-exclusive
+  --category com.android.internal.display.cutout.emulation.tall`.
+- **O celular quase cheio** (470 MB livres de 5,9 GB), com 190 MB de músicas guardadas. Sem o `Cofre`, a primeira ronda
+  do WebView, 5 minutos depois de abrir, apagou tudo. Com ele, as músicas ficaram, e só saiu um depósito de controle, sem
+  a marca. Ajustes diz "Armazenamento protegido".
+- Quatro músicas de 60 MB guardadas e lidas de volta, iguais, sem a memória crescer.
+- A tela fica acesa enquanto chegam músicas e volta ao normal depois.
 - O APK final, com a assinatura definitiva e o endereço de verdade (respondido por um servidor do computador, com um
-  certificado de teste): abre, toca e mostra a notificação.
+  certificado de teste): na primeira abertura sem internet, mostra "Sem internet"; com ela de volta, "Tentar de novo"
+  abre a Trilha; toca e mostra a notificação; encerrado à força, volta com a mesma música no mesmo ponto, e a
+  biblioteca, que ficou sem a marca na primeira abertura (o emulador é lento demais para os 12 s), a recebe na segunda.
 
 **Não conferido:** um celular de verdade; o seletor de arquivos, o de pastas e o "Salvar como" do backup (o emulador
 usado não tem o app Arquivos); a câmera de verdade; e fones Bluetooth.
@@ -343,6 +375,7 @@ pedido ao Chrome. O resto foi visto no celular da pessoa: o site abre, sem a bar
 | `player/src/main/java/…/Ponte.java` | A conversa com a página (`js/nativo.js`) |
 | `player/src/main/java/…/Midia.java`, `TocandoService.java` | A sessão de mídia e a notificação, com o símbolo da Trilha |
 | `player/src/main/java/…/Leitor.java` | Lê o QR code num quadro da câmera |
+| `player/src/main/java/…/Cofre.java`, `Preparo.java` | A proteção da biblioteca com o celular quase cheio, e a preparação dela na primeira abertura |
 | `player/src/main/res/drawable/ic_trilha.xml` | O símbolo da barra de cima: a onda, numa cor só (o Android pinta) |
 | `player/src/test/java/…/` | `PlayerTest.java` e a página de mentira, `PaginaFalsa.java`. Não entram no APK |
 | `player/src/debug/AndroidManifest.xml` | Só no debug: deixa abrir `http://localhost`, para o emulador |
@@ -382,5 +415,7 @@ Depois ponha o `assetlinks.json` na raiz do domínio novo e gere um APK novo, co
 - [`WebViewCompat.addWebMessageListener`](https://developer.android.com/reference/androidx/webkit/WebViewCompat): a
   ponte só para a origem certa. [Serviço de mídia em primeiro plano](https://developer.android.com/develop/background-work/services/fgs/service-types#media).
 - [ZXing](https://github.com/zxing/zxing) (Apache 2.0): o leitor de QR code.
+- A limpeza de dados do WebView e a marca que ele nega às páginas: o código do Chromium 145, em `docs/REFERENCIAS.md`,
+  "Falta de espaço (versão 1.7.2)".
 - Chromium: [`MediaSessionTabHelper.java`](https://github.com/chromium/chromium/blob/main/chrome/android/java/src/org/chromium/chrome/browser/media/ui/MediaSessionTabHelper.java)
   e o commit do símbolo do app na notificação, citado acima.

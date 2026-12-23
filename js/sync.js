@@ -1759,18 +1759,18 @@
     t.from = s.pair.id;
     const mime = typeof meta.mime === 'string' && /^(audio|video)\/[\w.+-]+$/.test(meta.mime) ? meta.mime : '';
     await store.put('media', { id: t.id, blob: new Blob(parts, mime ? { type: mime } : {}) });
-    if (typeof meta.lyr === 'string' && meta.lyr.trim()) {
-      const lyr = meta.lyr.slice(0, 500000);
-      await store.put('lyrics', { id: t.id, text: lyr });
-      t.lyr = L.parseLRC(lyr) ? 2 : 1;
-    }
-    // Plays: os de antes do diário (extra) + as escutas desta música no diário daqui, que já é a
-    // junção dos dois aparelhos.
-    const c = await counts(s);
-    t.plays = Math.max(0, Math.round(+r.extra || 0)) + (c.n.get(t.id) || 0);
-    t.lastPlayed = Math.max(t.lastPlayed, c.last.get(t.id) || 0);
-    t.artists = L.creditsOf(t.artists, t.title);
     try {
+      if (typeof meta.lyr === 'string' && meta.lyr.trim()) {
+        const lyr = meta.lyr.slice(0, 500000);
+        await store.put('lyrics', { id: t.id, text: lyr });
+        t.lyr = L.parseLRC(lyr) ? 2 : 1;
+      }
+      // Plays: os de antes do diário (extra) + as escutas desta música no diário daqui, que já é a
+      // junção dos dois aparelhos.
+      const c = await counts(s);
+      t.plays = Math.max(0, Math.round(+r.extra || 0)) + (c.n.get(t.id) || 0);
+      t.lastPlayed = Math.max(t.lastPlayed, c.last.get(t.id) || 0);
+      t.artists = L.creditsOf(t.artists, t.title);
       await store.put('tracks', t);
     } catch (e) {
       for (const st of ['media', 'lyrics']) await store.del(st, t.id).catch(() => {}); // o áudio sem a música só ocuparia espaço

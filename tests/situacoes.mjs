@@ -1,13 +1,13 @@
-// Situações ruins e cantos da interface (1.7.1), num Chromium de verdade: o banco que demora ou não abre, a
-// pasta que volta vazia, o volume, a fila enorme, o foco do teclado, o dedo que fica na tela, os nomes enormes,
+// Situações ruins e cantos da interface (1.7.1 e 1.7.2), num Chromium de verdade: o banco que demora ou não abre, a
+// pasta que volta vazia, o disco que enche, o volume, a fila enorme, o foco do teclado, o dedo que fica na tela, os nomes enormes,
 // as telas estreitas e o celular deitado.
 //
 //   node tests/situacoes.mjs
-//   node tests/situacoes.mjs deitado telas    só alguns grupos (computador, pasta, volume, dedo, abertura,
-//                                             deitado, telas)
+//   node tests/situacoes.mjs deitado telas    só alguns grupos (computador, pasta, volume, disco, dedo,
+//                                             abertura, deitado, telas)
 //   CAPTURAS=pasta node tests/situacoes.mjs   guarda uma foto de cada etapa que falhar
 //
-// Cada etapa nasceu de um defeito que existia na 1.7. O envio entre aparelhos em situações ruins fica em
+// Cada etapa nasceu de um defeito que existia na 1.7 (as do disco, na 1.7.1). O envio entre aparelhos em situações ruins fica em
 // envio.mjs, e a troca de versão do app, em atualizacao.mjs.
 
 import { start, ok, PC, PHONE } from './navegador.mjs';
@@ -235,11 +235,9 @@ async function computador() {
   await g.close();
 }
 
-/* =================== pasta vinculada que volta vazia =================== */
-async function pasta() {
-  const g = await t.open('pasta', PC);
-  // Uma pasta de verdade, no armazenamento privado da página: 24 músicas (WAV curtos, de tamanhos diferentes).
-  await g.js(async () => {
+// Uma pasta de verdade, no armazenamento privado da página: n músicas (WAV curtos, de tamanhos diferentes).
+const folder = (g, n) =>
+  g.js(async (n) => {
     const wav = (n) => {
       const v = new DataView(new ArrayBuffer(44 + n));
       const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -259,9 +257,21 @@ async function pasta() {
       },
       tirar: (i) => top.removeEntry(window.__pasta.nome(i)),
     };
-    for (let i = 0; i < 24; i++) await window.__pasta.por(i);
+    for (let i = 0; i < n; i++) await window.__pasta.por(i);
     window.showDirectoryPicker = async () => top;
+  }, n);
+// Vincula a pasta de teste, como "Vincular pasta" faz.
+const link = (g) =>
+  g.js(async () => {
+    const root = { id: 'pteste', name: 'Minhas músicas', handle: window.__pasta.top, added: Date.now() };
+    V.lib.roots.set(root.id, root);
+    await V.lib.scanRoot(root, V.ui.askGone);
   });
+
+/* =================== pasta vinculada que volta vazia =================== */
+async function pasta() {
+  const g = await t.open('pasta', PC);
+  await folder(g, 24);
   const songs = () => g.js(() => [...V.lib.tracks.values()].filter((x) => x.rootId).length);
   const root = () => g.js(() => [...V.lib.roots.keys()][0]);
   const rescan = async () => {
@@ -271,11 +281,7 @@ async function pasta() {
   const ask = '#layer .dlg:has(h2:text("Tirar as músicas que sumiram?"))';
 
   await g.step('uma pasta de 24 músicas entra na biblioteca', async () => {
-    await g.js(async () => {
-      const root = { id: 'pteste', name: 'Minhas músicas', handle: window.__pasta.top, added: Date.now() };
-      V.lib.roots.set(root.id, root);
-      await V.lib.scanRoot(root, V.ui.askGone);
-    });
+    await link(g);
     eq([await root(), await songs()], ['pteste', 24], 'pasta e músicas');
     await g.js(() => V.lib.toggleLike([...V.lib.tracks.values()].find((x) => x.rootId).id));
   });
@@ -320,6 +326,65 @@ async function pasta() {
     await g.p.locator(ask).locator('button', { hasText: 'Tirar' }).click();
     await g.toast('22 removidas');
     eq(await songs(), 0, 'músicas');
+  });
+  await g.close();
+}
+
+/* =================== o disco quase cheio, e o que enche de vez =================== */
+async function disco() {
+  // Um navegador que ainda não protege os dados da Trilha (teste:protegido, no localStorage: passou a proteger).
+  const g = await t.open('disco', PC, (ctx) =>
+    ctx.addInitScript(() => {
+      window.__pedidos = 0;
+      StorageManager.prototype.persisted = async () => !!localStorage.getItem('teste:protegido');
+      StorageManager.prototype.persist = async () => (window.__pedidos++, false);
+    })
+  );
+  const asked = () => g.js(() => window.__pedidos);
+
+  await g.step('só com os exemplos, a Trilha não pede nada; ao vincular uma pasta, pede que os dados não sejam apagados', async () => {
+    eq(await asked(), 0, 'pedidos');
+    await folder(g, 3);
+    await link(g);
+    ok((await asked()) > 0, 'com uma pasta vinculada, playlists, curtidas e histórico podiam ser apagados pelo navegador');
+  });
+
+  await g.step('se o navegador recusou, ela pede de novo a cada abertura; atendida, não pede mais', async () => {
+    await reload(g);
+    eq(await asked(), 1, 'pedidos ao abrir');
+    await g.js(() => localStorage.setItem('teste:protegido', '1'));
+    await reload(g);
+    eq(await asked(), 0, 'pedidos com os dados já protegidos');
+    await g.js(() => V.ui.go('ajustes'));
+    await g.until(() => /Armazenamento protegido: o navegador não apaga/.test(document.querySelector('#storage').textContent), null, 'Ajustes dizer que está protegido');
+  });
+
+  await g.step('o disco enche de verdade no meio da importação: um aviso diz que as que não couberam tocam só até fechar', async () => {
+    await folder(g, 9);
+    const r = await g.js(async () => {
+      // O erro que o Chromium dá com o disco cheio, antes da cota do site: a transação é cancelada no fim.
+      let room = 5;
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...a) {
+        const r = put.apply(this, a);
+        if (this.name === 'media' && room-- <= 0)
+          r.addEventListener('success', () => {
+            Object.defineProperty(this.transaction, 'error', { value: new DOMException('Failed to write blobs (IO Error)', 'DataError') });
+            this.transaction.abort();
+          });
+        return r;
+      };
+      const entries = [];
+      for (let i = 0; i < 9; i++) {
+        const file = await (await window.__pasta.top.getFileHandle(window.__pasta.nome(i))).getFile();
+        entries.push({ path: 'Copiadas/' + file.name, file });
+      }
+      await V.ui.importFlow(entries);
+      const mine = [...V.lib.tracks.values()].filter((x) => x.path.startsWith('Copiadas/'));
+      return { blob: mine.filter((x) => x.src === 'blob').length, session: mine.filter((x) => x.src === 'session').length };
+    });
+    eq(r, { blob: 5, session: 4 }, 'guardadas e só até fechar');
+    await g.toast('Falta espaço neste aparelho');
   });
   await g.close();
 }
@@ -672,7 +737,7 @@ console.log('Situações ruins e cantos da interface');
 const phone = (width, height) => ({ ...t.devices[PHONE], viewport: { width, height }, deviceScaleFactor: 1 });
 const only = process.argv.slice(2);
 const run = (groups) => Promise.all(Object.entries(groups).filter(([name]) => !only.length || only.includes(name)).map(([, fn]) => fn()));
-await run({ computador, pasta, volume });
+await run({ computador, pasta, volume, disco });
 await run({ dedo, abertura, deitado });
 await run({ telas: () => Promise.all([telas('telas do computador', PC, [[1440, 900], [860, 600]]), telas('telas do celular', phone(360, 700), [[360, 700], [320, 568], [280, 600], [760, 340]])]) });
 await t.done();

@@ -1701,7 +1701,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (job.failed) parts.push(u.plural(job.failed, 'com erro', 'com erro'));
     if (job.cancel) parts.unshift('Importação interrompida');
     toast(parts.join(' · ') || 'Pronto', { ms: 5000 });
-    if (job.quota) toast('O armazenamento do navegador encheu: as músicas restantes ficaram só nesta sessão.', { ms: 8000 });
+    if (job.quota) toast('Falta espaço neste aparelho: as músicas que não couberam tocam só até você fechar a Trilha.', { ms: 9000 });
     if (job.mode === 'session' && !V.store.persistent) toast('Este navegador não deixa guardar dados aqui: a biblioteca dura até fechar a página.', { ms: 8000 });
   }
   V.on('import', (job) => {
