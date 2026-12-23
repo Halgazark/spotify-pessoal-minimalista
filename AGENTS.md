@@ -8,19 +8,20 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 2. **Como é feito:** HTML, CSS e JavaScript puros, **sem build, sem dependências e sem servidor**. Abre direto do `index.html` (inclusive por `file://`). Num endereço `https` (GitHub Pages, por exemplo), vira app instalável (PWA) no celular e no computador, que abre sem internet: `manifest.json`, `sw.js` e `js/pwa.js`.
 3. **Onde ficam os dados:** no IndexedDB `vitrola` do navegador (metadados, capas, letras, playlists e, no modo cópia, o próprio áudio). Nada sai do aparelho, com duas exceções, as duas ligadas só pela pessoa: os nomes usados na busca de fotos e capas (versão 1.4, desligada no começo) e a conexão entre os aparelhos dela (versão 1.5), cifrada de ponta a ponta.
    - O app se chamava **Vitrola** até a versão 1.2 e virou **Trilha** na 1.3 (a primeira publicação da 1.3, por algumas horas, se chamou **Onda**). Os nomes internos `vitrola` ficaram de propósito: o banco IndexedDB, a chave `localStorage` `vitrola:player`, o cache do service worker e o id `vitrola-musica` do seletor de pasta. **Não troque:** a pessoa perderia a biblioteca, o estado do player ou a pasta lembrada. Backups com `app: 'vitrola'` ou `'onda'` continuam aceitos.
-4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.rede`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.montar`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`, `V.copia`; `js/rio.js` completa `V.fluxo`). Os módulos conversam por eventos (`V.on` / `V.emit`).
+4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.nativo`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.rede`, `V.sync`, `V.player`, `V.demo`, `V.ui`, `V.views`, `V.montar`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`, `V.copia`; `js/rio.js` completa `V.fluxo`). Os módulos conversam por eventos (`V.on` / `V.emit`).
 5. **Duas interfaces (versão 1.4):** a **Clássica** (barra lateral, telas, player embaixo) e o **Fluxo** (`js/fluxo.js` e `js/rio.js`), em tela cheia por cima dela. A pessoa escolhe em Ajustes, pela tecla V ou pelos botões de onda e "Clássica".
 6. **Aparelhos conectados (versão 1.5):** o celular (Android) com as mesmas músicas do computador, pareado por QR code, e as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva nos dois. Motor em `js/sync.js`, telas em `js/aparelhos.js`. Seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo. Na 1.6: o celular lê o código pela própria Trilha ("Ler código") e, quando a conexão direta não abre, a tela diz por quê e o que fazer (o caso comum, um roteador sem multicast, se resolve com a permissão da câmera).
-7. **App para Android (APK, versão 1.6):** `android/` é um projeto Android sem código no app que abre o site num Trusted Web Activity do Chrome (biblioteca androidbrowserhelper do Google). Divide a biblioteca com o Chrome e se atualiza com o site. O APK atual é o 1.0.1: o 1.0 fechava ao abrir. Seção "App para Android (APK, versão 1.6)", no fim deste arquivo, e `android/LEIA-ME.md`.
+7. **Apps para Android (APK):** são dois, em `android/`. O de `android/app` (versão 1.6, APK 1.0.1) não tem código: abre o site num Trusted Web Activity do Chrome (biblioteca androidbrowserhelper do Google) e divide a biblioteca com ele. O de `android/player` (versão 1.7.1, APK 2.0) abre o mesmo site num WebView e toca a música ele mesmo, para o Android mostrar o símbolo da Trilha, e não o do Chrome; a biblioteca dele é outra. Os dois se atualizam com o site. Seções "App para Android (APK, versão 1.6)" e "Versão 1.7.1", no fim deste arquivo, e `android/LEIA-ME.md`.
 8. **Uma Trilha por vez em cada aparelho (versão 1.6.1):** as cópias abertas no mesmo navegador dividem o armazenamento e o id de aparelho conectado. No Android, contam o APK, o app instalado pelo Chrome e as abas; no computador, a janela do app e as abas. Só uma cópia fica ativa (`js/copias.js`, `V.copia`). As outras mostram um aviso com "Usar aqui", não gravam nada e não falam com a rede. Antes, as duas respondiam ao outro aparelho, e a conexão direta caía. Seção "Uma Trilha por vez (versão 1.6.1)", no fim deste arquivo.
 9. **A permissão de rede local do Android (versão 1.6.2):** desde o Android 17, um app só fala com os aparelhos do mesmo Wi-Fi se a pessoa permitir "Dispositivos por perto". A Trilha roda no Chrome, então quem precisa da permissão é o Chrome. Sem ela, a conexão direta não abre, e nem o navegador nem o Android avisam. `js/rede.js` (`V.rede`) descobre se a permissão falta e a pede (botão "Permitir no Android"), e `js/aparelhos.js` explica nos dois aparelhos. Seção "Permissão de rede local do Android (versão 1.6.2)", no fim deste arquivo.
 10. **Versão 1.7:** uma tela para montar playlists (`js/montar.js`), com sugestões da própria biblioteca, seleção de várias músicas e arrastar até a barra lateral; o rio do Fluxo, que abre álbuns, artistas e playlists sem sair dele (`js/rio.js`), a letra inteira e o descanso; o aleatório que só liga o modo; o Início refeito; o Voltar do Android; as capas que sumiam ao receber músicas; e a conexão direta que tenta de novo sozinha. Seção "Versão 1.7", no fim deste arquivo.
-11. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
+11. **Versão 1.7.1:** uma busca por defeitos no app inteiro, com um teste para cada correção; a prova, medida, de que o som sai igual ao do arquivo; e o segundo app para Android. Seção "Versão 1.7.1", no fim deste arquivo.
+12. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
 1. **Sem build e sem dependências.** Nada de npm, bundler, framework ou `import`/`export` no app: módulos ES não carregam por `file://`. Cada arquivo de `js/` é uma função autoexecutável no formato `(() => { const V = window.V; ... V.algo = {...}; })();`.
-2. **Ordem de carregamento** (no fim do `index.html`): `util → store → tags → library → artwork → retro → qr → nostr → rede → sync → player → demo → ui → views → montar → fluxo → rio → platform → pwa → aparelhos → copias → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
+2. **Ordem de carregamento** (no fim do `index.html`): `util → nativo → store → tags → library → artwork → retro → qr → nostr → rede → sync → player → demo → ui → views → montar → fluxo → rio → platform → pwa → aparelhos → copias → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
 3. **Escape de HTML.** Todo texto que vem de arquivo ou da pessoa (título, artista, álbum, nome de arquivo, nome de playlist, letra) passa por `u.esc()` antes de entrar em `innerHTML`, ou vai por `textContent`. O teste de ponta a ponta importa um arquivo com título `<img src=x onerror=...>` e falha se ele executar.
 4. **Sem `alert`, `confirm` e `prompt`** (a plataforma de artefatos bloqueia). Use `UI.dialog`, `UI.confirmDlg`, `UI.promptDlg` e `UI.toast`.
 5. **Texto da interface em pt-BR**, direto e simples, sem jargão técnico (veja "Tom do texto" em `docs/DESIGN.md`).
@@ -42,7 +43,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
    - **A conferência da permissão de rede local** (`js/rede.js` e `sw.js`, versão 1.6.2) faz parte dessa segunda exceção: com um aparelho conectado, num Android que pode exigir a permissão, o `sw.js` tenta abrir uma conexão com 9 endereços de rede de casa onde quase nunca há um aparelho. Nenhum dado vai junto, e nada disso sai para a internet.
    - Não acrescente outra fonte de imagens ou de dados, nem outro servidor, sem a pessoa pedir.
 10. **Código original.** Os projetos de `docs/REFERENCIAS.md` foram só inspiração, e vários são GPL ou AGPL: **não copie código deles**.
-11. **Testes passando antes e depois.** Mudou leitura de caminho, LRC ou agrupamento de álbuns? Acrescente um caso em `tests/library.test.mjs`. Mudou o leitor de tags? Acrescente um arquivo em `tests/make_fixtures.py`.
+11. **Testes passando antes e depois.** Mudou leitura de caminho, LRC ou agrupamento de álbuns? Acrescente um caso em `tests/library.test.mjs`. Mudou o leitor de tags? Acrescente um arquivo em `tests/make_fixtures.py`. Mudou qualquer tela? `node tests/situacoes.mjs telas` passa por todas, com nomes difíceis e em seis tamanhos. **Nenhum teste fala com servidores de fora:** a conexão entre aparelhos usa o relay de `tests/servidor.mjs`, e o Deezer é simulado.
 12. **Chromium em contêiner precisa de locale UTF-8** (`LANG=C.UTF-8`). Sem isso, arquivos com acento no caminho chegam com tamanho 0. O `tests/e2e.mjs` já cuida disso, e o app recusa arquivos de 0 byte com erro.
 13. **Bibliotecas grandes (20 mil músicas ou mais) precisam continuar leves.** Meça com `node tests/perf.mjs` antes e depois de mexer em `L.rebuild`, na busca, nas ordenações ou nas contas da Retrospectiva.
     - Nunca chame `toLocaleString` com opções (nem crie `Intl.*`) em código que roda uma vez por música: crie o formatador uma vez só, fora da função. Um único `toLocaleString` em `quality()` custava mais que todo o resto de `L.rebuild`.
@@ -50,15 +51,17 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
     - `u.norm` guarda os textos curtos já convertidos. Use-o à vontade.
     - Durante uma importação, os índices são refeitos no máximo a cada 2 s, e a tela só se redesenha quando a pessoa para de rolar ou digitar.
 14. **Contagem de plays e diário de escuta andam juntos.** Uma música conta uma vez por audição (regra em `player.js`). Recarregar a página no meio dela continua a mesma audição; voltar ao começo ou repetir abre uma audição nova. Detalhes em `docs/ARQUITETURA.md`, seção 5.5.
-15. **App instalável: rede primeiro.** O `sw.js` responde com a rede e usa a cópia guardada só sem internet ou com o servidor mudo por 4 s.
-    - Não troque por "cache primeiro": a versão nova deixaria de aparecer sozinha, e não há número de versão para lembrar de trocar.
+15. **App instalável: rede primeiro, e uma página nunca mistura versões.** O `sw.js` responde com a rede e usa a cópia guardada só sem internet ou com o servidor mudo por 4 s.
+    - Não troque por "cache primeiro": a versão nova deixaria de aparecer sozinha.
+    - **Uma página, uma versão** (1.7.1). O GitHub Pages deixa o navegador guardar cada arquivo por 10 minutos, e até a 1.7 a página logo depois de uma versão nova misturava o `index.html` novo com scripts antigos. Agora os pedidos vão com `cache: 'no-cache'` (`ask`); quando o texto do `index.html` muda, o `sw.js` baixa o app inteiro, tudo ou nada (`renew`), e a página fica marcada como `'nova'` ou `'copia'` (`pages`), para todos os arquivos dela virem do mesmo lugar.
+    - **O número da versão está em dois lugares:** `V.versao` (`js/util.js`) e `<meta name="versao">` (`index.html`). Troque os dois a cada versão: sem mudar o `index.html`, o `sw.js` não percebe a versão nova. O `tests/atualizacao.mjs` e o `tools/empacotar.py` recusam números diferentes.
     - **Arquivo novo no app** (script, folha de estilo, ícone, fonte) entra na lista `SHELL` do `sw.js`, e script novo também no `index.html`. O teste de ponta a ponta confere `SHELL` contra as pastas.
     - O service worker só é registrado em `https` ou `localhost`, na janela principal e fora da plataforma do Claude (`js/pwa.js`). Por `file://` e dentro do artefato, nada disso liga.
     - Numa navegação, a cópia guardada sai por `saved()`, que tira a marca de redirecionamento. Servidores como o Cloudflare Pages trocam `/index.html` por `/`, e o navegador não abre uma página com uma resposta redirecionada. Não devolva `caches.match(...)` direto numa navegação.
     - O `sw.js` também responde à pergunta `rede-local` de `js/rede.js` (1.6.2). Os pedidos dessa conferência saem do próprio service worker e não passam pelo `fetch` dele.
     - Não use `<link rel="preload">` para a fonte: por `file://` o navegador bloqueia esse pedido e o console mostra erro (o `@font-face` sozinho funciona).
-16. **A chave de assinatura do APK nunca entra no repositório nem no pacote.** `trilha.jks` e `android/keystore.properties` ficam com a pessoa; o `.gitignore` e o `tools/empacotar.py` os deixam de fora. Sem a mesma chave, um APK novo não instala por cima do antigo. O repositório é público.
-17. **Nenhum APK sai sem o teste da abertura** (`cd android && ./gradlew testDebugUnitTest`, em `android/LEIA-ME.md`, "Testar a abertura"). O APK 1.0 compilava, passava no `apksigner` e no `aapt2` e mesmo assim fechava ao abrir: faltava no manifesto uma tela que a biblioteca liga. Toda tela que a biblioteca liga ou abre precisa estar declarada no manifesto.
+16. **A chave de assinatura dos APKs nunca entra no repositório nem no pacote.** `trilha.jks` e `android/keystore.properties` ficam com a pessoa; o `.gitignore` e o `tools/empacotar.py` os deixam de fora. É a mesma chave nos dois apps. Sem ela, um APK novo não instala por cima do antigo. O repositório é público.
+17. **Nenhum APK sai sem os testes dele** (`cd android && ./gradlew testDebugUnitTest`, que roda os dos dois apps: `android/LEIA-ME.md`, "Testar"). O APK 1.0 compilava, passava no `apksigner` e no `aapt2` e mesmo assim fechava ao abrir: faltava no manifesto uma tela que a biblioteca liga. Toda tela que a biblioteca liga ou abre precisa estar declarada no manifesto.
 18. **Uma cópia parada não grava nem fala com a rede** (versão 1.6.1, `js/copias.js`).
     - Com `V.copia.mute`, `V.store` recusa as gravações (`readwrite`) e `P.flush` sai sem gravar.
     - Gravação nova vai por `V.store`. Se precisar de `localStorage` ou de outro armazenamento, confira `V.copia.mute` antes.
@@ -71,23 +74,24 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | --- | --- | --- | --- |
 | `index.html` | | Casca estática: barra lateral, topo, `#view`, fila, barra do player, abas do celular, tela "tocando agora" (`#np`), o Fluxo (`#fx`), `#task`, `#toasts`, `#layer`, `#drop` e os `<input type=file>` escondidos. No `<head>`: manifesto do app, ícones, `theme-color` claro e escuro e as metas do iPhone | Manifesto da plataforma em `#claude-artifacts-manifest` |
 | `manifest.json` | | Manifesto do app instalável: nome, ícones (normal e *maskable*), cores, atalhos do ícone (Retrospectiva, Buscar, Curtidas), `file_handlers` (abre MP3, FLAC, M4A, AAC, OGG, Opus e WAV pelo sistema) e `launch_handler` `focus-existing` (uma janela só, um player só). Sem `id` de propósito: a identidade do app é o `start_url` | |
-| `sw.js` | | Service worker: na instalação guarda os arquivos de `SHELL`; depois responde rede primeiro, com a cópia de reserva (nas navegações, sem a marca de redirecionamento). A pedido de `js/rede.js`, confere em silêncio se o sistema deixa este navegador falar com a rede local (1.6.2) | `SHELL`, `WAIT` (4 s), `answer`, `saved`; `lanState`, `lets`, `DOORS`, `PATIENCE` (1,5 s) |
+| `sw.js` | | Service worker: na instalação guarda os arquivos de `SHELL`; depois responde rede primeiro, com a cópia de reserva (nas navegações, sem a marca de redirecionamento), e cuida de cada página ter uma versão só (1.7.1). A pedido de `js/rede.js`, confere em silêncio se o sistema deixa este navegador falar com a rede local (1.6.2) | `SHELL`, `WAIT` (4 s), `ask`, `open`, `answer`, `renew`, `pages`, `asks`, `saved`; `lanState`, `lets`, `DOORS`, `PATIENCE` (1,5 s) |
 | `css/app.css` | | Todo o visual: tokens, layout, componentes, quebras de tela. No topo, o `@font-face` da Figtree | |
 | `fonts/` | | Figtree variável em dois recortes woff2: `latin` e `latin-ext`. O `@font-face` declara os pesos de 400 a 800; os arquivos vão de 300 a 900, se um dia precisar (amplie a faixa no CSS). Licença em `OFL.txt` | |
 | `icons/` | | Ícones do app: `icon.svg` e `favicon-32.png` (aba), `icon-192/512.png` (normal), `maskable-192/512.png` (com fundo, para recorte do Android), `apple-touch-icon.png` (iPhone). Desenho em `docs/DESIGN.md`, "Ícone do app" | |
-| `js/util.js` | `V.u`, `V.on`, `V.emit` | DOM, escape, formatação, hashes, aleatoriedade com semente, cores, ícones SVG e o barramento de eventos | `$`, `$$`, `esc`, `fmtTime`, `fmtBytes`, `plural`, `norm` (sem acento e minúsculo), `cmp`, `hashId`, `hashBytes`, `debounce`, `throttle`, `rng`, `shuffle`, `daySeed`, `dominantColor`, `accentFrom`, `icon(nome)` |
-| `js/store.js` | `V.store` | IndexedDB com reserva em memória. Com `V.copia.mute` (cópia parada), recusa as gravações, menos as com `force` | `init`, `all`, `get`, `put`, `putMany`, `del`, `delMany`, `clear`, `range(store, de, até)`, `delRange`, `kv(k, padrão)`, `setKv`, `estimate`, `persist`, `persisted`, `persistent` |
+| `js/util.js` | `V.u`, `V.on`, `V.emit`, `V.versao` | DOM, escape, formatação, hashes, aleatoriedade com semente, cores, ícones SVG e o barramento de eventos. `V.versao` é o número da versão (também no `<meta name="versao">` do `index.html`) | `$`, `$$`, `esc`, `fmtTime`, `fmtBytes`, `plural`, `norm` (sem acento e minúsculo), `cmp`, `hashId`, `hashBytes`, `debounce`, `throttle`, `rng`, `shuffle`, `daySeed`, `dominantColor`, `accentFrom`, `icon(nome)` |
+| `js/nativo.js` | `V.nativo` | A ponte com o app para Android que toca a música ele mesmo (1.7.1, `android/player`). Só liga quando existe `window.trilhaApp`. Imita a parte da Media Session que o WebView não tem, conta ao app o que toca, recebe os botões da notificação e do fone, o Voltar e o QR lido pelo app, e guarda arquivos pelo Android | `on`, `save(nome, tipo, texto)`, `open`; as mensagens estão no topo do arquivo |
+| `js/store.js` | `V.store` | IndexedDB com reserva em memória. Quem já tem biblioteca espera um banco lento (até 45 s) e tenta 3 vezes antes de desistir, com uma tela que explica (1.7.1); um banco fechado pelo navegador no meio do uso é reaberto. Com `V.copia.mute` (cópia parada), recusa as gravações, menos as com `force` | `init`, `all`, `get`, `put`, `putMany`, `del`, `delMany`, `clear`, `range(store, de, até)`, `delRange`, `kv(k, padrão)`, `setKv`, `estimate`, `free` (espaço livre, ou `null` quando o navegador não diz a verdade), `isFull(erro)`, `skip` (abre sem a biblioteca, só por agora), `persist`, `persisted`, `persistent` |
 | `js/tags.js` | `V.tags` | Leitor de tags e duração sem dependências (ID3, Vorbis, MP4, RIFF). Com o campo `ARTISTS` (um valor por artista), ele substitui `ARTIST` | `parse(blob) → Meta`, `genreName`, `GENRES` |
-| `js/library.js` | `V.lib` | Importação, capas, letras, separação de artistas (o critério do Spotify), índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `splitNames`, `creditsOf`, `creditNames`, `artistsOf`, `artistName`, `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot`, `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `suggest` (sugestões para uma playlist), `getFile`, `lyricsOf`, `toggleLike`, `countPlay`, `createPlaylist`, `addToPlaylist`, `removeFromPlaylist`, `movePlaylistItems`, `setPlaylistIds`..., `held` e `sweepCovers` (limpeza de capas), `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
-| `js/artwork.js` | `V.art` | Fotos de artistas e capas de álbuns pela internet (Deezer), opcional: busca automática, escolha manual ("Trocar foto…", "Trocar capa…"), imagem do computador e as cópias guardadas no aparelho. Os pedidos saem de um `iframe` isolado, em JSONP | `init`, `start`, `setOn`, `run`, `offer`, `statusText`, `pick`, `keep`, `keepAll`, `findArtist`, `findAlbum`, `get`, `fetchBytes`, `available`, `on` |
+| `js/library.js` | `V.lib` | Importação, capas, letras, separação de artistas (o critério do Spotify), índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `splitNames`, `creditsOf`, `creditNames`, `artistsOf`, `artistName`, `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot(root, ask)` (`ask`: a pergunta quando some quase tudo da pasta), `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `suggest` (sugestões para uma playlist), `getFile`, `lyricsOf`, `toggleLike`, `countPlay`, `createPlaylist`, `addToPlaylist`, `removeFromPlaylist`, `movePlaylistItems`, `setPlaylistIds`..., `held` e `sweepCovers` (limpeza de capas), `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
+| `js/artwork.js` | `V.art` | Fotos de artistas e capas de álbuns pela internet (Deezer), opcional: busca automática, escolha manual ("Trocar foto…", "Trocar capa…"), imagem deste aparelho e as cópias guardadas no aparelho. Os pedidos saem de um `iframe` isolado, em JSONP | `init`, `start`, `setOn`, `run`, `offer`, `statusText`, `pick`, `keep`, `keepAll`, `findArtist`, `findAlbum`, `get`, `fetchBytes`, `available`, `on` |
 | `js/retro.js` | `V.retro` | Diário de escuta (um registro por música ouvida, no store `kv`) e as contas da Retrospectiva, puras e testadas | `start`, `progress`, `end`, `flush`, `live`, `resume`, `load`, `clear`, `forget`, `exportData`, `importData`, `periods`, `defaultPeriod`, `bounds`, `topName`, `summarize` |
 | `js/qr.js` | `V.qr` | Gerador de QR code, código próprio (ISO/IEC 18004): modo byte (UTF-8), níveis L, M, Q e H, versões 1 a 40, máscara escolhida pela pontuação da norma. Desenha em SVG, preto no branco, com `role="img"` e rótulo | `svg(texto, { ecl, border, label })`, `matrix(texto, { ecl, mask, version })` → `{ size, version, ecl, mask, get(linha, coluna) }` |
 | `js/nostr.js` | `V.nostr` | Cliente mínimo da rede Nostr: chaves secp256k1 e assinaturas Schnorr (BIP-340) em `BigInt`, eventos (NIP-01), resposta ao `AUTH` (NIP-42) e um conjunto de relays com reconexão, fila de eventos e confirmação (`OK`) | `keys(semente)` → `{ sk, pub }`, `sign(sk, mensagem)`, `event(chaves, tipo, etiquetas, texto, criado)`, `pool(urls, { key, onEvent, onStatus, onEose })` → `{ sub, unsub, publish, wake, close, open }` |
 | `js/rede.js` | `V.rede` | A permissão "Dispositivos por perto" do Android 17 (1.6.2): descobre se falta, sem mostrar aviso (pelo `sw.js`), e pede. Também sabe o sistema, o navegador e a permissão "Rede local" que o navegador dá ao site | `check()`, `ask()`, `works()` (uma conexão direta abriu), `saw(endereço)`, `report()`, `suspect()`; estado em `state` (`'falta'`, `'ok'` ou `''`), `site`, `ms`, `os`, `ver`, `browser`, `android`, `asked`, `asking` |
 | `js/sync.js` | `V.sync` | Aparelhos conectados, sem DOM: pareamento pelo link do QR, diário de saída de operações, recados cifrados nos relays, presença, conexão direta (WebRTC) com o estado completo e as músicas, junção das duas bibliotecas | `start`, `invite(onState)`, `join(código, onState, { signal, wait })`, `list`, `syncNow(id, fresh)` (com `fresh`, larga uma tentativa que ainda não abriu e recomeça), `sleep` (cópia parada: fecha as conexões e não abre mais), `stop`, `setRule`, `unpair`, `excluded`, `forgetExcluded`, `receiving`, `ui` (ganchos das telas), `_t` (só para os testes) |
-| `js/player.js` | `V.player` | Um único `<audio>`: contexto, fila manual, aleatório, repetir, volume, ReplayGain, contagem de plays (e o diário), pré-carga, Media Session, estado salvo (com a audição em andamento; numa cópia parada, não grava) | `flush`, `playContext`, `next`, `prev(mesmo depois de 3 s)`, `peek(dir)`, `toggle`, `seek`, `addToQueue`, `playNext`, `upcoming`, `setShuffle`, `cycleRepeat`, `setVolume`, `setRG`, `restore`, `retry`, `time`, `duration`, `isPlaying` |
+| `js/player.js` | `V.player` | Um único `<audio>`, que recebe o arquivo original, sem nenhum efeito no caminho: contexto, fila manual, aleatório, repetir, volume (100% desde a 1.7.1; no celular, quem manda é o botão do aparelho), ReplayGain, contagem de plays (e o diário), pré-carga, Media Session, estado salvo (com a audição em andamento; numa cópia parada, não grava) | `flush`, `playContext`, `next`, `prev(mesmo depois de 3 s)`, `peek(dir)`, `toggle`, `seek`, `addToQueue`, `playNext`, `upcoming`, `setShuffle`, `cycleRepeat`, `setVolume`, `level(música)` (o ganho que vai para o `<audio>`), `setRG`, `restore`, `retry`, `time`, `duration`, `isPlaying` |
 | `js/demo.js` | `V.demo` | 6 álbuns de exemplo fictícios: capas desenhadas em canvas e áudio sintetizado na hora; letra sincronizada em "Manhã de Domingo" | `install`, `render`, `ALBUMS` |
-| `js/ui.js` | `V.ui` (`UI`) | Navegação e histórico, o Voltar do Android, lista virtual de músicas (`VList`), seleção de várias, arrastar, cartões e prateleiras, menus, diálogos, toasts, barra do player, fila, tela "tocando agora", cor dinâmica, fluxo de importação, erros de reprodução | `go`, `step`, `hashName`, `onBack`, `render`, `refresh`, `resolve`, `playCtx`, `mountList`, `sel`, `selIds`, `shelf`, `sourceCard`, `menu`, `trackMenu`, `ctxMenu`, `playlistSub`, `newPlaylist`, `addTo`, `dialog`, `confirmDlg`, `promptDlg`, `closeDialogs`, `toast`, `details`, `applyAccent`, `openNp`, `closeNp`, `importFlow`, `addFolder` |
+| `js/ui.js` | `V.ui` (`UI`) | Navegação e histórico, o Voltar do Android, lista virtual de músicas (`VList`), seleção de várias, arrastar, cartões e prateleiras, menus, diálogos, toasts, barra do player, fila, tela "tocando agora", cor dinâmica, fluxo de importação, erros de reprodução | `go`, `step`, `hashName`, `onBack`, `goBack`, `render`, `refresh`, `resolve`, `playCtx`, `mountList`, `sel`, `selIds`, `shelf`, `sourceCard`, `menu`, `trackMenu`, `ctxMenu`, `playlistSub`, `newPlaylist`, `addTo`, `dialog`, `confirmDlg`, `promptDlg`, `closeDialogs`, `toast`, `details`, `applyAccent`, `openNp`, `closeNp`, `importFlow`, `addFolder` |
 | `js/views.js` | `V.views` | As telas. Cada uma é `views.nome = (route) => ({ title, html, mount(el) })` | `inicio`, `busca`, `retrospectiva`, `biblioteca`, `albuns`, `album`, `artistas`, `artista`, `musicas`, `curtidas`, `playlists`, `playlist`, `genero`, `decada`, `mix`, `ajustes`; também define `UI.setSort`, `UI.setQuery`, `UI.KEYS`, `UI.keysHTML`, `UI.retroPeriod`, `UI.retroSave`, `UI.retroIds`, `UI.vizTable` |
 | `js/montar.js` | `V.montar` | A tela de montar uma playlist (1.7), um diálogo que abre também por cima do Fluxo: nome, de onde tirar músicas (sugestões, recentes, novas, curtidas, álbuns, artistas, busca), a ordem, ouvir um trecho e desfazer. Também desenha as sugestões da tela de uma playlist | `open(pid, aba)`, `sugHTML(playlist, rota)`, `hear`, `hearStop` |
 | `js/fluxo.js` | `V.fluxo` | O palco do Fluxo, a interface alternativa em tela cheia: campo de cor tirado da capa, a capa que se arrasta para trocar de música, a onda da música como barra de progresso (decodificada do arquivo), título, letra em linhas ou inteira, o descanso e a tela inteira. As contas não usam o DOM e têm teste no Node | `show(on, { instant, restore })`, `setLayout(v, { tell })`, `back()`, `setWhole(on)`, `screen()`, `sleep()`, `flip(mudança)`, `state()`, `on`, `tab`; contas: `peaks`, `calmWave`, `sample`, `lineAt`, `fieldColors`, `titleSize`, `blend` |
@@ -112,16 +116,23 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/make_fixtures.py` | | Gera 21 arquivos de áudio de teste e `expected.json` | |
 | `tests/tags.test.mjs` | | Confere `V.tags.parse` contra os arquivos gerados, e o campo `ARTISTS` em MP3, FLAC e M4A montados byte a byte | |
 | `tests/e2e.mjs` | | Ponta a ponta no Chromium via Playwright | |
-| `tests/navegador.mjs` | | A base dos quatro testes abaixo: acha o Playwright, entrega o app, abre um computador e um Android emulado (toques de verdade e o botão Voltar) e conta as etapas | `start`, `ok`, `PC`, `PHONE` |
+| `tests/navegador.mjs` | | A base dos testes de tela abaixo: acha o Playwright, entrega o app, abre um computador e um Android emulado (toques de verdade e o botão Voltar), prende a conexão entre aparelhos ao relay local e conta as etapas | `start`, `ok`, `PC`, `PHONE` |
 | `tests/playlists.mjs` | | Criar e montar playlists: a tela de montar, a seleção, arrastar, o menu com ✓, as sugestões, a fila que vira playlist | |
 | `tests/fluxo.mjs` | | O Fluxo no navegador: o rio, a capa que se arrasta, a letra inteira, o descanso, o Voltar, e 7 estados em muitas formas de tela | |
 | `tests/imagens.mjs` | | Fotos e capas entre dois aparelhos: a mesma imagem nos dois, e a busca que nunca troca uma que já existia | |
 | `tests/inicio.mjs` | | O Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura, as setas, a prateleira que fica no lugar | |
-| `tests/estresse.mjs` | | Estresse: centenas de ações aleatórias, repetíveis pela semente, no computador, no celular e numa tela média clara. Falha com erro no console, dois menus abertos, tela de erro, volume inválido ou player apontando para música que não existe | |
+| `tests/situacoes.mjs` | | Situações ruins e cantos da interface (1.7.1): banco lento ou que não abre, pasta que volta vazia, volume, foco do teclado, dedo na tela; e, com nomes difíceis, todas as telas, menus e janelas em seis tamanhos, o celular deitado e a letra que acompanha | Grupos: `computador`, `pasta`, `volume`, `dedo`, `abertura`, `deitado`, `telas` |
+| `tests/envio.mjs` | | O envio entre aparelhos (1.7.1): as músicas chegam iguais, byte por byte; o arquivo que sumiu lá e volta; o celular que enche no meio | |
+| `tests/atualizacao.mjs` | | A troca de versão do app instalado (1.7.1), com a rede boa, lenta ou caindo e sem internet: uma página nunca mistura versões. Confere também o número da versão | |
+| `tests/nativo.mjs` | | A ponte com o app para Android (`js/nativo.js`), com um app de mentira no lugar dele | |
+| `tests/estranha.mjs` | | Uma biblioteca com tudo o que costuma quebrar uma tela: nomes enormes, vazios, em árabe e hebraico, com HTML e emojis. Usada por `situacoes.mjs` e `estresse.mjs` | `strange` |
+| `tests/estresse.mjs` | | Estresse: centenas de ações ao acaso, repetíveis pela semente, em cinco cenários ao mesmo tempo: computador, celular, tela média clara, e um computador e um celular com a biblioteca estranha. Cliques, toques, teclas, botão direito, arrastar, segurar, deslizar e o Voltar. Falha com erro no console, estado impossível, tela mais larga que a janela, janela invisível ou sem o foco, ou se o que ficou gravado não for o que a tela mostrava | |
 | `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/trilha-<versão>.zip` e `dist/trilha-<versão>-para-ia.md` (tudo num arquivo de texto). Veja "Entregar uma versão" | |
-| `android/` | | O app para Android (APK): projeto Gradle sem código no app, só o manifesto, os recursos e a biblioteca androidbrowserhelper. Abre o site num Trusted Web Activity do Chrome. Como gerar, assinar, testar e conferir: `android/LEIA-ME.md` | |
+| `android/` | | Os dois apps para Android (APK), num projeto Gradle só: `app` (abre o site no Chrome) e `player` (toca a música ele mesmo). Como gerar, assinar, testar e conferir: `android/LEIA-ME.md` | |
 | `android/app/src/test/` | | O teste da abertura, no Robolectric: o ícone, um atalho e o celular sem Chrome, no Android 10, 14 e 17, com um Chrome de mentira e a regra do Android para telas não declaradas | `./gradlew testDebugUnitTest` |
-| `android/app/src/main/AndroidManifest.xml` | | Tudo o que o APK faz, em `meta-data` da `LauncherActivity`: endereço, Chrome fixo, cores das barras, abertura, atalhos e links do site | |
+| `android/app/src/main/AndroidManifest.xml` | | Tudo o que o primeiro app faz, em `meta-data` da `LauncherActivity`: endereço, Chrome fixo, cores das barras, abertura, atalhos e links do site | |
+| `android/player/src/main/java/` | | O segundo app (1.7.1): `TelaActivity` (o WebView com o site, a câmera, os arquivos, o Voltar, as barras), `TocandoService` (o serviço em primeiro plano com a notificação e a sessão de mídia), `Ponte` (as mensagens com `js/nativo.js`, só para o endereço do site), `Leitor` (o QR, com o ZXing) e `Midia` (o que está tocando) | |
+| `android/player/src/test/` | | Os testes dele, no Robolectric: 11 casos no Android 8, 10, 14 e 16 | `./gradlew :player:testDebugUnitTest` |
 | `android/assetlinks.json` | | A confirmação do site (Digital Asset Links). A cópia no ar fica em `https://halgazark.github.io/.well-known/assetlinks.json`, no repositório `Halgazark/Halgazark.github.io`. Sem ela, o app abre com uma barra de endereço em cima | |
 | `tools/icones.mjs` | | Ferramenta, fora do app: gera `icons/icon.svg` e os PNG a partir de um desenho só (a onda branca sobre o coral). Precisa do Playwright. Veja `docs/DESIGN.md`, "Ícone do app" | |
 
@@ -228,7 +239,7 @@ Se o IndexedDB não abrir em 5 segundos (modo privado, frame sem armazenamento),
 | --- | --- |
 | `settings` | `{ dynColor, webArt, layout }`: destaque com a cor da capa; busca de fotos e capas (`true`, `false` ou ausente, enquanto a pessoa não decidiu: aí a tela Artistas oferece a busca); a interface que abre com o app (`'classica'` ou `'fluxo'`) |
 | `sorts` | `{ albuns, artistas, musicas }`: ordenação escolhida em cada tela |
-| `player` | `{ ctx, queue, fromQueue, current, shuffle, repeat, volume, muted, rg, pos, heard, at }`. `heard = { id, at, s }` é a audição da música atual que já contou: ao recarregar, ela continua em vez de contar de novo |
+| `player` | `{ v, ctx, queue, fromQueue, current, shuffle, repeat, volume, muted, rg, pos, heard, at }`. `v: 2` desde a 1.7.1: sem ele, um volume de 0,8 é o padrão antigo e passa para 1. `heard = { id, at, s }` é a audição da música atual que já contou: ao recarregar, ela continua em vez de contar de novo |
 | `pos` | `{ id, t }`: posição na música atual, gravada a cada 5 s |
 | `history` | `[{ id, at, src }]`, gravado na hora a cada música que conta |
 | `play:<momento>:<id>` | Um registro do diário de escuta: `{ id, at, s, ti, ar, al }` (momento em ms com 13 dígitos, para a ordem das chaves ser a do tempo). Veja `js/retro.js` |
@@ -306,7 +317,7 @@ Os detalhes estão em `docs/ARQUITETURA.md`.
 
 1. **Boot** (`app.js`):
    1. `V.copia.claim()`: espera a vez, se outra cópia da Trilha estiver aberta e ocupada no mesmo aparelho (sem a trava, segue na hora);
-   2. `store.init()`;
+   2. `store.init()`. Se o banco de quem já tem biblioteca não abre, mostra "A biblioteca não abriu" e para aqui, até a pessoa tentar de novo ou abrir sem ela (1.7.1);
    3. lê `settings` e `sorts`;
    4. `L.load()`;
    5. instala os exemplos se a biblioteca está vazia e `demoDone` não existe;
@@ -322,8 +333,8 @@ Os detalhes estão em `docs/ARQUITETURA.md`.
    4. os exemplos saem sozinhos quando entra a primeira música real.
 3. **Pasta vinculada** (Chrome/Edge, fora de iframe):
    1. `L.pickRoot()` guarda o handle da pasta;
-   2. `L.scanRoot(root)` lê a pasta e importa no modo `link` (`src: 'handle'`);
-   3. o que sumiu da pasta é removido.
+   2. `L.scanRoot(root, ask)` lê a pasta e importa no modo `link` (`src: 'handle'`);
+   3. o que sumiu da pasta é removido. Se sumiu tudo, ou 20 músicas ou mais que são mais da metade, a Trilha pergunta antes (`UI.askGone`); sem ninguém para responder, nada sai (1.7.1).
 4. **Tocar:**
    1. `P.playContext(ids, índice, src)` monta a ordem (aleatória ou não);
    2. `load(id)` pede o arquivo a `L.getFile(t)`, que pode pedir permissão à pasta ou sintetizar o exemplo;
@@ -356,9 +367,10 @@ Os detalhes estão em `docs/ARQUITETURA.md`.
 Não adicione `addEventListener` por botão: um único ouvinte de clique em `document` despacha tudo.
 
 ### Abrir algo por cima da tela
-1. Um diálogo sai de `UI.dialog` e já fecha com Esc, com um toque fora e com o Voltar do Android.
+1. Um diálogo sai de `UI.dialog` e já fecha com Esc, com um toque fora e com o Voltar do Android. O foco vai para o primeiro campo ou botão à vista. Se o botão que está com o foco for sumir, passe o foco adiante antes.
 2. Uma camada própria (como a letra inteira do Fluxo) chama `const solta = UI.onBack(fechar)` ao abrir e `solta()` quando fecha por outro caminho. Sem isso, o Voltar do Android sai da Trilha.
 3. Escolha o `z-index` na tabela "Camadas" de `docs/DESIGN.md`.
+4. Confira no celular que a janela aparece. As classes que escondem algo por tamanho de tela têm nome próprio (`.t-wide`, `.t-slim`): na 1.7, `.wide { display: none }` escondia também as janelas `.dlg.wide`, e três delas abriam invisíveis no celular. Janela nova entra na lista do grupo `telas` de `tests/situacoes.mjs`.
 
 ### Mostrar um aviso
 `UI.toast('Texto', { key, action, run, ms })`. Dê a mesma `key` aos avisos do mesmo assunto: o novo toma o lugar do anterior, em vez de empilhar e cobrir os botões. O que muda uma playlist ou a fila oferece "Desfazer", que devolve só o que saiu, sem apagar o que mudou depois.
@@ -443,7 +455,7 @@ python3 tests/make_fixtures.py /tmp/fixtures
 node tests/tags.test.mjs /tmp/fixtures
 ```
 
-Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Resultado atual: 21 arquivos e mais 4 arquivos montados no próprio teste (o campo `ARTISTS`), 194 verificações.
+Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Resultado atual: 21 arquivos e mais os montados no próprio teste (o campo `ARTISTS`; acentos gravados numa codificação e declarados em outra), 206 verificações.
 
 ```bash
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
@@ -475,11 +487,24 @@ node tests/inicio.mjs
 node tests/imagens.mjs /tmp/fixtures        # ou "vazio" e "cheio" no fim, separados
 ```
 
-Os testes da 1.7, todos sobre `tests/navegador.mjs`: um computador (mouse e teclado) e um Android emulado ("Galaxy S24": toques de verdade e o botão Voltar), ao mesmo tempo. `CAPTURAS=pasta` guarda uma foto de cada etapa que falhar. Resultado atual, sem erros no console:
+Os testes de tela, todos sobre `tests/navegador.mjs`: um computador (mouse e teclado) e um Android emulado ("Galaxy S24": toques de verdade e o botão Voltar), ao mesmo tempo. `CAPTURAS=pasta` guarda uma foto de cada etapa que falhar. Resultado atual, sem erros no console:
 - `playlists.mjs`, 17 etapas: montar uma playlist (sugestões, busca, álbum inteiro, ouvir um trecho, mudar a ordem com o mouse, o dedo e o teclado, desfazer, fechar sem escolher nada), selecionar várias, arrastar até a barra lateral, o menu com ✓, as sugestões na tela da playlist, a fila que vira playlist e o Voltar;
 - `fluxo.mjs`, 27 etapas: 19 de uso (o rio, a fila, a busca, o teclado, arrastar a capa, a letra inteira, o descanso, a tela inteira, o Voltar, uma camada por vez) e 8 de telas (muitas formas de tela em 7 estados cada, sem nada sobreposto, cortado ou fora; "reduzir movimento"; letra sem os tempos; biblioteca vazia);
 - `inicio.mjs`, 12 etapas: com uma coleção montada no teste, o que cada cartão diz, os atalhos, nenhuma capa cortada de 760 a 2000 px, as setas, a prateleira que fica no lugar, o toque e o Voltar;
 - `imagens.mjs`, 11 etapas: 5 com o celular vazio e 6 com o celular que já tinha as músicas. Um Deezer de mentira dá a cada aparelho imagens diferentes para o mesmo nome, para se ver de quem é cada uma. Com o código da 1.6.2, passam 2 das 5 e 4 das 6.
+
+```bash
+node tests/situacoes.mjs                    # ou só alguns grupos: node tests/situacoes.mjs deitado telas
+node tests/envio.mjs /tmp/fixtures
+node tests/atualizacao.mjs
+node tests/nativo.mjs
+```
+
+Os testes da 1.7.1. Cada etapa nasceu de um defeito que existia na 1.7 (as de `nativo.mjs`, da ponte nova). Resultado atual, sem erros no console:
+- `situacoes.mjs`, 49 etapas, em sete grupos: o banco que demora ou não abre, a pasta que volta vazia, o volume (e o do celular), pausar uma música que ainda abre, o foco do teclado em menus, janelas e no Voltar, a fila de 3.000 músicas, o backup, o dedo que fica na tela, "Tocando agora" com o celular deitado, a letra que acompanha, e o grupo `telas`: com a biblioteca de `estranha.mjs`, todas as telas, a barra, a fila, o Fluxo, os menus e 13 janelas em 1440, 860, 360, 320 e 280 px de largura e num celular deitado, sem nada fora da tela, invisível ou sem o foco;
+- `envio.mjs`, 9 etapas, com dois aparelhos: cada música chega igual ao arquivo do disco, byte por byte, e vai direto para o `<audio>`; "Limpar biblioteca" no celular não tira nada do computador; um arquivo que sumiu lá não trava os outros, e volta quando ele volta; o celular que enche no meio guarda o que coube e não baixa de novo à toa;
+- `atualizacao.mjs`, 5 etapas: um servidor que responde como o GitHub Pages publica uma versão nova com a rede boa, lenta, caindo no meio e sem internet, e cada página aberta tem o `index.html` e os scripts da mesma versão. Com o `sw.js` da 1.7, elas falham;
+- `nativo.mjs`, 14 etapas: a ponte com o app para Android, com um app de mentira que guarda o que a página manda e responde como a `Ponte.java`.
 
 ```bash
 node tests/aparelhos.mjs /tmp/fixtures /tmp/capturas-aparelhos
@@ -542,7 +567,7 @@ Nos testes, todas as páginas contam como à vista: o Chromium sem janela não e
 node tests/estresse.mjs 400 1
 ```
 
-Estresse com 400 ações por cenário e semente 1 (troque os números para variar). Resultado atual (1.4): sem problemas com as sementes 1 a 5 e 400 ações; na 1.6.1, com a semente 1 e 400 ações, também. Desde a 1.4 ele também aperta V e clica na onda do Fluxo, e confere a cada ação que o Fluxo e a tela cheia nunca ficam abertos juntos, que a Clássica só fica inerte com um deles na frente e que a fila nunca aparece por cima deles.
+Estresse com 400 ações por cenário e semente 1 (troque os números para variar; o terceiro argumento escolhe os cenários, por nome). Na 1.7.1 ele foi refeito: cinco cenários ao mesmo tempo, os gestos do celular e do mouse, a biblioteca estranha e, a cada quatro ações, uma conferência da tela inteira. Resultado atual: sem problemas com as sementes 1, 2, 3 e 11, com 300 ações em cada cenário (6.000 no total). Ele também confere que o Fluxo e a tela cheia nunca ficam abertos juntos, que a Clássica só fica inerte com um deles na frente e que a fila nunca aparece por cima deles.
 
 ```bash
 node tests/perf.mjs
@@ -562,16 +587,16 @@ No navegador, com 20 mil músicas, o app abre em menos de 1 s, e cada tela desen
 Com os testes passando:
 
 ```bash
-python3 tools/empacotar.py 1.7
+python3 tools/empacotar.py
 ```
 
-Troque `1.7` pelo número da versão nova; sem número, sai `1.7`. Numa versão nova, troque o número também em `V.versao` (`js/util.js`: aparece em "Sobre" e em "Copiar detalhes" e vai para o outro aparelho no `hi`), no padrão do `tools/empacotar.py` e nos nomes dos arquivos no README. Entregue os dois arquivos que ele cria em `dist/`:
+O número sai de `js/util.js`. Numa versão nova, troque-o em `V.versao` (`js/util.js`: aparece em "Sobre" e em "Copiar detalhes" e vai para o outro aparelho no `hi`), no `<meta name="versao">` do `index.html` (é por ele que o `sw.js` percebe a versão nova) e nos nomes dos arquivos no README. Se os dois primeiros não baterem, o script para. Entregue os dois arquivos que ele cria em `dist/`:
 - o `.zip`, com o projeto inteiro;
 - o `-para-ia.md`, com tudo num arquivo de texto, para IAs que não aceitam `.zip`.
 
 A pasta `dist/` é gerada e fica fora do git (`.gitignore`): não edite nada nela. O script deixa de fora `dist/`, arquivos e pastas que começam com ponto, `__pycache__`, `node_modules`, as pastas `build` (as do Gradle) e a chave do APK (`*.jks`, `*.keystore`, `keystore.properties`, `local.properties`), além de APKs prontos.
 
-**O APK** não muda a cada versão da Trilha: ele abre o site. Só gere um novo se mudar algo em `android/` (nome, ícone, cores, atalhos, a biblioteca do Google), com a mesma chave e um `versionCode` maior (`android/LEIA-ME.md`). Antes de entregá-lo, rode o teste da abertura e confira no `mapping.txt` que as telas do manifesto mantiveram o nome. Entregue o `.apk` à parte, fora do pacote.
+**Os APKs** não mudam a cada versão da Trilha: os dois abrem o site. Só gere um novo se mudar algo em `android/` (nome, ícone, cores, atalhos, código, bibliotecas), com a mesma chave e um `versionCode` maior (`android/LEIA-ME.md`). Antes de entregá-lo, rode os testes dos dois apps; no de `android/app`, confira no `mapping.txt` que as telas do manifesto mantiveram o nome. Entregue os `.apk` à parte, fora do pacote. **O site sai antes do app:** o de `android/player` precisa de um site que já tenha o `js/nativo.js`.
 
 ## Integração com a plataforma de artefatos
 
@@ -583,7 +608,7 @@ Tudo em `js/platform.js`, e tudo opcional. Sem `window.claude` (arquivo local, o
 | App de desktop | `claude.use('desktop')`: botão "Instalar como app", ícone do Dock desenhado em canvas e controles na barra de menus (permissão `menu-bar`, declarada no manifesto `#claude-artifacts-manifest` do `index.html`) | Seção escondida |
 | Exportar a página | Ouve `claude:export` e entrega todas as linhas da lista atual, não só as desenhadas | Nada |
 | Recarga a quente | `claude.hot.snapshot` / `ready` guardam a tela, a busca e se a tela cheia ou o Fluxo estava aberto | Nada |
-| Fotos e capas da internet | A busca some: dentro do artefato o navegador bloqueia scripts e imagens de fora (`V.art.available` fica `false`, em `js/artwork.js`). Sobra a troca por uma imagem do computador | Busca no Deezer, se a pessoa ligar |
+| Fotos e capas da internet | A busca some: dentro do artefato o navegador bloqueia scripts e imagens de fora (`V.art.available` fica `false`, em `js/artwork.js`). Sobra a troca por uma imagem deste aparelho | Busca no Deezer, se a pessoa ligar |
 | Compartilhar | `<claude-share>` no topo | O elemento fica vazio |
 
 O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Claude e não liga dentro do artefato.
@@ -593,7 +618,7 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 - **ALAC** (M4A sem perdas) só toca no Safari. Nos outros navegadores a faixa aparece marcada como "não toca aqui".
 - **Pasta vinculada** só no Chrome e no Edge, com o app aberto como página principal. Dentro do artefato (iframe), cai no modo cópia.
 - **Navegadores testados:** só Chrome/Chromium (computador e celular emulado). Firefox e Safari não foram testados.
-- **A biblioteca é por endereço:** `file://`, `localhost`, o artefato publicado e o endereço `https` do app instalável têm bibliotecas separadas. O backup em JSON leva curtidas, playlists, contagens e o diário de um para outro (sem o áudio). No computador e no Android, o app instalado divide a biblioteca com a aba do mesmo endereço, e no Android o APK também (ele abre o site no Chrome); no iPhone, o app da Tela de Início tem a dele.
+- **A biblioteca é por endereço e por navegador:** `file://`, `localhost`, o artefato publicado e o endereço `https` do app instalável têm bibliotecas separadas. O backup em JSON leva curtidas, playlists, contagens e o diário de um para outro (sem o áudio). No computador e no Android, o app instalado divide a biblioteca com a aba do mesmo endereço, e no Android o APK de `android/app` também (ele abre o site no Chrome). O APK de `android/player` tem a dele, e conta como outro aparelho ("Celular (app)"). No iPhone, o app da Tela de Início tem a dele.
 - **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Numa aba do Safari, ela continua. Ajustes avisa.
 - **"Abrir com" e atalhos do ícone** só existem no Chrome e no Edge de computador. O Firefox de computador não instala apps da web.
 - **Músicas "só nesta sessão"** ficam indisponíveis depois de recarregar, até a pasta ser adicionada de novo.
@@ -603,7 +628,9 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 - **Onda do Fluxo:** só de arquivos que o navegador decodifica, com até 12 minutos e 64 MB (6 minutos e 24 MB no celular e em aparelhos com menos de 4 GB de memória). Fora disso, fica a ondulação regular.
 - **Aparelhos conectados:** veja "Limites" na seção "Aparelhos conectados (versão 1.5)" e a seção "Permissão de rede local do Android (versão 1.6.2)", no fim deste arquivo.
 - **Uma Trilha por vez:** vale só dentro de um navegador (perfil). O Chrome e o Edge no mesmo computador já têm bibliotecas separadas e contam como aparelhos diferentes. Sem a Web Locks API e dentro do artefato, não há trava. A cópia parada que assume recarrega a página, em cerca de 1 s.
-- **APK:** precisa do Chrome no celular. O teste da abertura vai até o pedido ao Chrome, num Android simulado; o APK não foi aberto num Android de verdade nem num emulador antes da entrega. O 1.0 fechou ao abrir no celular da pessoa. Se o `assetlinks.json` sair da raiz do domínio (repositório `Halgazark.github.io`), volta a abrir com uma barra de endereço em cima. Veja a seção "App para Android (APK, versão 1.6)", no fim deste arquivo.
+- **APK de `android/app`:** precisa do Chrome no celular, e é o Chrome que toca a música: o símbolo na barra de cima do Android é o dele (veja "Versão 1.7.1"). O teste da abertura vai até o pedido ao Chrome, num Android simulado; a 1.0.1 está em uso no celular da pessoa, com Android 17. Se o `assetlinks.json` sair da raiz do domínio (repositório `Halgazark.github.io`), volta a abrir com uma barra de endereço em cima. Veja a seção "App para Android (APK, versão 1.6)", no fim deste arquivo.
+- **APK de `android/player`:** a biblioteca é separada da do Chrome, então é preciso conectar com o computador e receber as músicas de novo. Foi testado num Android 17 emulado, e não num celular de verdade.
+- **Volume:** no celular, a Trilha não tem controle próprio e toca sempre a 100%; quem manda é o botão do aparelho. O caminho depois dela (o misturador do sistema, a conversão para a taxa da placa, o codec do Bluetooth, os efeitos do celular) está fora do alcance do app.
 - **Diário de escuta:** cresce um registro por música ouvida (cerca de 150 bytes; 10 mil audições ocupam uns 1,5 MB) e não é podado sozinho. Dá para apagar em Ajustes.
 
 ## Diferencial: Retrospectiva particular (versão 1.1)
@@ -670,12 +697,12 @@ A pessoa pediu: "queria que o app tivesse a possibilidade de pesquisar na intern
   - álbum sem capa nos arquivos: título e artista iguais. Com vários álbuns de título parecido (no Deezer, os discos "Tim Maia" de 1970 a 1973 aparecem como "Tim Maia 1973", "Tim Maia 1970"...), vale o álbum que tem uma música da pessoa; sem ela, o de título igual;
   - o que não achou fica marcado e é procurado de novo depois de 30 dias, ou na hora em "Procurar de novo";
   - ritmo: um pedido a cada 250 ms, no máximo 10 s cada; se o Deezer pede uma pausa (erro 4), espera 6 s e depois 12 s, e então para por 2 minutos.
-- **Quem manda:** a escolha da pessoa (`by: 'manual'`: uma opção da busca, uma imagem do computador ou a volta ao padrão) vale mais que tudo e continua valendo com a busca desligada. O que a busca achou (`by: 'auto'`) só preenche o que falta, e só aparece com a busca ligada (`L.artAuto`). Ela nunca troca uma imagem que já existe, nem neste aparelho nem no outro (regras da junção, em "Aparelhos conectados").
+- **Quem manda:** a escolha da pessoa (`by: 'manual'`: uma opção da busca, uma imagem deste aparelho ou a volta ao padrão) vale mais que tudo e continua valendo com a busca desligada. O que a busca achou (`by: 'auto'`) só preenche o que falta, e só aparece com a busca ligada (`L.artAuto`). Ela nunca troca uma imagem que já existe, nem neste aparelho nem no outro (regras da junção, em "Aparelhos conectados").
 - **Cópias no aparelho:** a FAQ de desenvolvedores do Deezer diz "No, images are not allowed to be stored for legal reasons" ([Deezer FAQs For Developers](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers)). A primeira versão da busca seguia essa regra e mostrava as imagens só pelo endereço. A pessoa pediu a cópia para usar sem internet, e como o app é pessoal, a Trilha guarda as imagens que aparecem na tela, escolhidas ou achadas pela busca. Se o app for usado de outro jeito, reveja isso; para voltar atrás, basta não chamar `V.art.keep` e `V.art.keepAll`.
   - Como baixa: `fetch` com `mode: 'cors'`, sem cookies e sem referrer; confere os primeiros bytes (JPEG, PNG ou WebP, até 8 MB) e guarda pelo mesmo caminho das capas dos arquivos (`L.keepArt` → `L.coverFromBytes`). Álbum: a imagem de 1000 px; artista: a de 500 px.
   - Quando: logo depois de uma escolha, 3 s depois de abrir o app, quando a internet volta e em "Procurar de novo". Duas por vez; três falhas seguidas pausam até a próxima dessas ocasiões.
 - **Na tela:** `UI.cover` mostra a cópia quando ela existe. Sem cópia, usa o endereço, com `referrerpolicy="no-referrer"` e `data-fb` (a capa dos arquivos); se a imagem não carrega (sem internet), troca para `data-fb` e depois para o desenho de capa vazia.
-- **Dentro do artefato:** `V.art.available` é `false` (iframe ou `window.claude`): a busca some da interface e sobra a imagem do computador.
+- **Dentro do artefato:** `V.art.available` é `false` (iframe ou `window.claude`): a busca some da interface e sobra a troca por uma imagem deste aparelho.
 - **Backup:** o campo `art` leva só os endereços e as voltas ao padrão, sem `cover` (a cópia é deste aparelho; o outro baixa a dele). Imagens escolhidas do computador ficam de fora, como o áudio.
 - **Testes:** `tests/artwork.test.mjs` e a seção "fotos e capas" do teste de ponta a ponta.
 
@@ -792,7 +819,9 @@ A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que 
 
 ## App para Android (APK, versão 1.6)
 
-A pessoa pediu "um app mesmo, tipo um APK no celular", para usar e para mandar a um amigo. A pasta `android/` gera o `trilha.apk`. Tudo sobre ela, por extenso: `android/LEIA-ME.md`. Por dentro: `docs/ARQUITETURA.md`, seção 17.
+**Desde a 1.7.1 há um segundo app, `android/player`, que toca a música ele mesmo (seção "Versão 1.7.1"). Esta seção fala do primeiro, `android/app`.**
+
+A pessoa pediu "um app mesmo, tipo um APK no celular", para usar e para mandar a um amigo. A pasta `android/app` gera o `trilha.apk`. Tudo sobre ela, por extenso: `android/LEIA-ME.md`. Por dentro: `docs/ARQUITETURA.md`, seção 17.
 
 - **O que é:** um Trusted Web Activity (TWA). O APK não tem a Trilha dentro: a `LauncherActivity` da biblioteca [androidbrowserhelper](https://github.com/GoogleChrome/android-browser-helper) (Google, Apache 2.0, versão 2.8.0) abre o site em tela cheia no Chrome. O app não tem código Java nem Kotlin: tudo está nos `meta-data` do `AndroidManifest.xml` e nos recursos. O único código Java é o teste da abertura, em `app/src/test/`, que não entra no APK.
 - **O erro do 1.0 (22 de dezembro de 2026):** o APK fechava ao abrir, sem mostrar nada.
@@ -817,11 +846,8 @@ A pessoa pediu "um app mesmo, tipo um APK no celular", para usar e para mandar a
 - **Conferido:**
   - a compilação, a assinatura (`apksigner`), o manifesto final (`aapt2`), os nomes das telas depois do R8 (`mapping.txt`), e os ícones desenhados ao lado do maskable do site;
   - o teste da abertura (Robolectric 4.18.1, `android/LEIA-ME.md`, "Testar a abertura"): o ícone, o atalho "Buscar" e o celular sem Chrome, no Android 10, 14 e 17. Os nove casos passam com o 1.0.1; o do ícone falha sem a correção.
-- **Não conferido:** abrir num Android de verdade ou num emulador, porque a máquina não tinha virtualização. O teste para no pedido ao Chrome. Na próxima mudança em `android/`, se houver um emulador com Chrome (imagem `google_apis_playstore`), instale com `adb install` e confira:
-  - a abertura;
-  - o site em tela cheia;
-  - os atalhos com a música tocando;
-  - a biblioteca igual à do Chrome.
+- **Visto no celular da pessoa** (Android 17, dezembro de 2026): o app abre o site em tela cheia, sem a barra de endereço, e a música toca com o cartão e o símbolo do Chrome.
+- **Não conferido:** os atalhos do ícone com a música tocando e a abertura num emulador (as imagens usadas não têm o Chrome). O teste para no pedido ao Chrome.
 
 ## Uma Trilha por vez (versão 1.6.1)
 
@@ -924,3 +950,60 @@ O botão ou o gesto de voltar fecha o que está por cima e, sem nada aberto, vol
 ### Não conferido
 
 Tudo foi testado no Chromium, com um Android emulado: toques de verdade e o botão Voltar simulado pelo navegador. Não num celular de verdade, nem no Windows. No artefato do Claude, a aparência não foi conferida.
+
+## Versão 1.7.1
+
+Três pedidos, depois da entrega da 1.7: "Procure por bugs, problemas, erros, etc"; "Verifique também se existe alguma perca de qualidade do audio"; e "Me incomoda o simbolo do chrome aparecendo, seria melhor o simbolo do próprio app" (com a captura da barra de cima do Android).
+
+### Qualidade do som
+
+**A Trilha não tira qualidade.** O que foi medido, com a 1.7.1 no Chromium 159, um tocador de verdade (o `<audio>` da Trilha) e uma placa de som virtual que grava em ponto flutuante:
+
+| O quê | Resultado |
+| --- | --- |
+| Arquivo guardado, e arquivo recebido pelo outro aparelho | idêntico, byte por byte (SHA-256), 21 de 21; também no app de `android/player` |
+| FLAC 48 kHz/24 bits, placa em 48 kHz | idêntico ao arquivo (diferença abaixo de −240 dB) |
+| FLAC 44,1 kHz/16 bits, placa em 44,1 kHz | diferença de −93 dB, menos que um degrau de 16 bits |
+| MP3 de 320 kbps, placa em 44,1 kHz | igual ao que o `ffmpeg` decodifica (−121 dB) |
+| 44,1 ou 96 kHz numa placa em 48 kHz | passa pela conversão de taxa do navegador: a diferença para um conversor de alta precisão (soxr) fica abaixo de −69 dB, menos entre 18 e 19,5 kHz (de −29 a −40 dB, só ali) |
+| Volume de fábrica da 1.7 (80%) | **3,9 dB abaixo do arquivo** (ganho de 0,64) |
+| Volume de fábrica da 1.7.1 (100%) | 0,0 dB |
+
+- **Era só o volume.** A curva é quadrática, e 80% dava 0,64 de ganho. No celular, não havia controle na tela para mudar isso. Agora: 100% de fábrica; no celular, sempre 100% (`KEYS` em `player.js`); quem estava em 80% sem nunca ter mexido passa para 100% uma vez.
+- **O que fica fora do alcance:** o misturador do sistema, a taxa da placa, os efeitos do celular e o Bluetooth, que comprime de novo.
+- **Não ponha WebAudio no caminho da música.** Um equalizador ou um "volume nivelado" por WebAudio faria tudo passar por outra conversão.
+
+### Defeitos corrigidos
+
+Todos existiam na 1.7 (muitos, desde bem antes) e têm teste: `situacoes.mjs`, `envio.mjs`, `atualizacao.mjs`, `tags.test.mjs`, `estresse.mjs`.
+
+- **No celular, três janelas abriam invisíveis** ("Detalhes do arquivo", "Trocar foto/capa" e "Conectar outro aparelho"): só a tela escurecida, sem nada para tocar. Uma regra feita para textos (`.wide { display: none }`) valia também para os diálogos largos.
+- **"Tocando agora" com o celular deitado** não mostrava os botões. A letra sincronizada, no celular, não acompanhava a música.
+- **Biblioteca que parecia ter sumido:** com o banco demorando mais de 5 s para abrir, a Trilha abria vazia e gravava por cima do estado do player. E, se o navegador fechasse o banco no meio do uso, nada mais era salvo.
+- **Pasta vinculada que volta vazia** (disco desligado, nuvem que não baixou) apagava todas as músicas dela, com curtidas e contagens, e as cópias no celular. Agora pergunta.
+- **Envio entre aparelhos:** um arquivo ilegível no computador derrubava todas as conexões; com o celular cheio, a mesma música era baixada e perdida sem parar; depois de um envio com algo faltando, a conversa inteira se repetia a cada 2 minutos.
+- **Atualização:** logo depois de uma versão nova, uma página podia abrir com arquivos de duas versões.
+  - Um aparelho na 1.7 e o outro na 1.7.1 conversam normalmente, nos dois sentidos, e atualizar um deles no meio do envio não perde nem repete músicas. Foi conferido num teste avulso, que não ficou no repositório.
+- **Espaço livre:** desde o Chrome 133, o navegador responde sempre "o usado mais 10 GB". A Trilha mostrava isso como verdade e decidia com base nisso (`V.store.free`).
+- **Pausar** uma música que ainda abria não pausava. **Apagar** a música que tocava deixava o nome dela na notificação.
+- **Foco do teclado** que se perdia: ao fechar uma janela aberta por um menu, ao voltar de tela, quando a biblioteca mudava sozinha, ao clicar no texto de uma janela, em "Ler código".
+- **Tela que parava de se atualizar** depois de rolar uma lista comprida com o dedo. **Fila de 3.000 músicas** que travava a tela a cada troca.
+- **"Desfazer"** numa playlist tirava uma música que tinha chegado de outro aparelho. **Restaurar um backup** podia repetir músicas e perder curtidas na sincronização seguinte.
+- **Nomes enormes** empurravam para o lado a Biblioteca, as telas de álbum e artista, o melhor resultado da busca e a busca sem resultado. **Submenus** compridos passavam da tela.
+- **Atalho do ícone** com uma janela aberta: a tela pedida aparecia por baixo dela.
+- **Acentos trocados** ("CoraÃ§Ã£o") em arquivos cujas tags dizem uma codificação e usam outra. Vale para as músicas adicionadas daqui em diante.
+- Textos que falavam em "computador" ou "navegador" no celular.
+
+### O símbolo do Chrome
+
+- **O motivo:** o Android mostra o símbolo do app que toca o som. No TWA (e no app instalado pelo Chrome) quem toca é o Chrome, e o símbolo está escrito no código dele. Nem o site nem o APK trocam.
+- **O Google começou a mudar isso** em 10 de dezembro de 2026 ([parte 1](https://github.com/chromium/chromium/commit/15798ff4119e138f5a36b3420c310d136ab5b0ce)), sem data para chegar. Quando chegar, o `trilha.apk` ganha o símbolo sozinho. Se a pessoa perguntar de novo, veja se já saiu.
+- **A saída de agora:** `android/player`, um app que toca a música ele mesmo, com a página num WebView e a ponte `js/nativo.js`. Por dentro: `docs/ARQUITETURA.md`, 17.7. Compilar, testar e o que foi conferido: `android/LEIA-ME.md`.
+- **O preço:** a biblioteca dele é separada da do Chrome. A pessoa conecta de novo ao computador e recebe tudo outra vez. Por isso ele é **opcional**, em outro pacote, ao lado do antigo; o passo a passo está no README. Não sugira desinstalar o antigo antes de o novo ter todas as músicas.
+- **A mudança de opinião:** na 1.6, o WebView foi descartado, porque teria outra biblioteca e precisaria de código para cada recurso. Os dois motivos continuam valendo; o símbolo é o que fez valer a pena, e só para quem quiser.
+
+### Não conferido
+
+- Nada foi testado num celular de verdade nem no Windows: Chromium de computador, Android emulado no Chromium e, para o app novo, um Android 17 emulado (sem a barra de cima, que a imagem não tem: foi conferido o registro da notificação).
+- O som foi medido no Linux. No Windows e no Android, o caminho dentro da Trilha é o mesmo; o do sistema, não.
+- No artefato do Claude, a aparência não foi conferida.

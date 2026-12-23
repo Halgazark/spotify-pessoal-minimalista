@@ -58,7 +58,9 @@
   }
 
   /* ---------- texto ---------- */
-  // enc (ID3): 0 latin1, 1 UTF-16 com BOM, 2 UTF-16BE, 3 UTF-8
+  // enc (ID3): 0 latin1, 1 UTF-16 com BOM, 2 UTF-16BE, 3 UTF-8. Alguns programas gravam UTF-8 e dizem latin1:
+  // "Coração" viraria "CoraÃ§Ã£o". Um texto latin1 com acentos quase nunca é um UTF-8 válido, então o UTF-8
+  // válido ganha.
   function decodeText(b, enc) {
     if (!b || !b.length) return '';
     if (enc === 1) {
@@ -68,7 +70,7 @@
     }
     if (enc === 2) return D.be.decode(b);
     if (enc === 3) return D.utf8.decode(b);
-    return D.latin1.decode(b);
+    return utf8OrLatin1(b);
   }
   const wide = (enc) => enc === 1 || enc === 2;
   function term(b, o, enc) {
@@ -278,7 +280,7 @@
 
   function parseID3v1(b, meta) {
     if (b.length < 128 || ascii(b, 0, 3) !== 'TAG') return false;
-    const s = (o, n) => D.latin1.decode(b.subarray(o, o + n)).replace(/\0[\s\S]*$/, '').trim();
+    const s = (o, n) => utf8OrLatin1(b.subarray(o, Math.min(o + n, term(b, o, 0)))).trim();
     if (!meta.title) meta.title = s(3, 30);
     if (!meta.artists.length && s(33, 30)) meta.artists = [s(33, 30)];
     if (!meta.album) meta.album = s(63, 30);

@@ -962,7 +962,7 @@
         try {
           await store.put('media', { id, blob: file });
         } catch (err) {
-          job.quota = job.quota || /quota/i.test(String(err && err.name));
+          job.quota = job.quota || store.isFull(err);
           src = 'session';
         }
       } else if (src === 'handle') await store.put('media', { id, handle: e.handle }).catch(() => {});
@@ -973,7 +973,7 @@
       else delete t.rootId;
       L.tracks.set(id, t);
       batch.push(t);
-      if (same) job.updated++;
+      if (old && old.src !== 'demo') job.updated++; // já era da biblioteca, mesmo que o arquivo tenha mudado
       else job.added++;
     }
 
@@ -1031,13 +1031,24 @@
     L.roots.set(root.id, root);
     return root;
   }
-  async function scanRoot(root) {
+  // Lê a pasta de novo: entra o que é novo e sai o que não está mais nela. Uma pasta que voltou vazia, ou sem a
+  // maior parte do que tinha, quase sempre é outra coisa: a nuvem ainda não baixou nada, o disco era outro. Tirar
+  // tudo levaria junto curtidas, contagens e as cópias nos outros aparelhos. Nesse caso, só com a resposta de
+  // ask({ root, gone, total }); sem ela, as músicas ficam (job.kept).
+  async function scanRoot(root, ask) {
     const entries = await walk(root.handle, root.handle.name, []);
     const job = await importEntries(entries, { mode: 'link', rootId: root.id });
     if (!job.cancel) {
       const seen = new Set();
       for (const e of entries) if (AUDIO.test(e.path)) seen.add(e.path.toLowerCase());
-      const gone = [...L.tracks.values()].filter((t) => t.rootId === root.id && !seen.has(t.path.toLowerCase())).map((t) => t.id);
+      const missing = () => [...L.tracks.values()].filter((t) => t.rootId === root.id && !seen.has(t.path.toLowerCase())).map((t) => t.id);
+      const total = [...L.tracks.values()].filter((t) => t.rootId === root.id).length;
+      let gone = missing();
+      if (gone.length && (gone.length === total || (gone.length >= 20 && gone.length > total / 2))) {
+        const ok = ask ? await ask({ root, gone: gone.length, total }).catch(() => false) : false;
+        if (!ok) job.kept = gone.length;
+        gone = ok ? missing() : []; // a biblioteca pode ter mudado enquanto a pessoa pensava
+      }
       if (gone.length) await removeTracks(gone);
       job.removed = gone.length;
     }
@@ -1549,14 +1560,23 @@
       matched++;
       t.plays = Math.max(t.plays || 0, b.plays || 0);
       t.lastPlayed = Math.max(t.lastPlayed || 0, b.lastPlayed || 0);
-      if (b.liked && !t.liked) t.liked = b.liked;
+      if (b.liked && !t.liked) (t.liked = b.liked), (t.likedAt = Date.now()); // curtida de agora: vale nos outros aparelhos
       touched.push(t);
     }
     await store.putMany('tracks', touched).catch(() => {});
     let lists = 0;
     for (const p of data.playlists || []) {
       if (!p || !p.id || !Array.isArray(p.ids)) continue;
-      const q = { id: String(p.id), name: String(p.name || 'Playlist'), ids: p.ids.map((id) => map.get(id) || String(id)), created: +p.created || Date.now(), updated: Date.now() };
+      // Dois ids do backup podem dar na mesma música daqui (lá, o arquivo estava em duas pastas): ela entra uma
+      // vez. Uma repetição que já era da playlist continua.
+      const by = new Map(); // id daqui → id do backup que chegou primeiro nele
+      const ids = [];
+      for (const id of p.ids) {
+        const to = map.get(id) || String(id);
+        if (!by.has(to)) by.set(to, id);
+        if (by.get(to) === id) ids.push(to);
+      }
+      const q = { id: String(p.id), name: String(p.name || 'Playlist'), ids, created: +p.created || Date.now(), updated: Date.now() };
       L.playlists.set(q.id, q);
       await savePl(q);
       lists++;

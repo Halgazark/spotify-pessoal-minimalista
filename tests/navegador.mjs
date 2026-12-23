@@ -7,7 +7,8 @@
 //   await t.done(); // mostra o resultado e sai com 1 se algo falhou ou se houve erro no console
 //
 // Cada open() é um perfil novo, com as músicas de exemplo; dois grupos podem correr ao mesmo tempo.
-// start({ args }) passa opções ao Chromium; t.port é a porta do site e do relay de mentira, e t.devices, os
+// start({ args }) passa opções ao Chromium; start({ expected: /…/ }) deixa passar os erros de console que o
+// teste provoca de propósito; t.port é a porta do site e do relay de mentira, e t.devices, os
 // aparelhos do Playwright. O terceiro argumento de open(label, opts, before) recebe o contexto antes de a
 // página abrir (rotas, scripts).
 // CAPTURAS=pasta guarda as fotos pedidas com g.shot(nome) e uma de cada etapa que falhar.
@@ -27,7 +28,7 @@ export function ok(cond, msg) {
 export const PC = { viewport: { width: 1360, height: 820 } };
 export const PHONE = 'Galaxy S24'; // um Android do Playwright: toque, e o botão Voltar pelo CloseWatcher
 
-export async function start({ args = [] } = {}) {
+export async function start({ args = [], expected = null } = {}) {
   const require = createRequire(import.meta.url);
   let pw = null;
   for (const id of [process.env.PLAYWRIGHT, 'playwright', 'playwright-core', '/opt/node-tools/node_modules/playwright']) {
@@ -54,10 +55,12 @@ export async function start({ args = [] } = {}) {
   async function open(label, opts = {}, before = null) {
     if (typeof opts === 'string') opts = pw.devices[opts];
     const ctx = await browser.newContext({ serviceWorkers: 'block', colorScheme: 'dark', ...opts });
+    // A conexão entre aparelhos só fala com o relay de mentira daqui: um teste nunca toca nos servidores públicos.
+    await ctx.addInitScript((relay) => (window.__trilhaSync = { relays: [relay], ice: [] }), `ws://127.0.0.1:${port}/relay`);
     if (before) await before(ctx);
     const p = await ctx.newPage();
     p.setDefaultTimeout(8000);
-    p.on('console', (m) => m.type() === 'error' && errors.push(`[${label}] ${m.text()}`));
+    p.on('console', (m) => m.type() === 'error' && !(expected && expected.test(m.text())) && errors.push(`[${label}] ${m.text()}`));
     p.on('pageerror', (e) => errors.push(`[${label}] ${e.message}`));
     await p.goto(`http://127.0.0.1:${port}/index.html`);
     await p.waitForSelector('html.ready', { timeout: 20000 });

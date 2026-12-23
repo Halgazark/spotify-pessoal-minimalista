@@ -68,7 +68,8 @@
       const a = hear.audio;
       hear.url = URL.createObjectURL(f);
       a.src = hear.url;
-      a.volume = P.muted ? 0 : u.clamp(P.volume * P.volume, 0, 1);
+      a.muted = P.audio.muted;
+      a.volume = P.level(t);
       // Do meio para a frente: o começo costuma dizer pouco sobre a música.
       a.addEventListener('loadedmetadata', () => my === hear.n && isFinite(a.duration) && (a.currentTime = a.duration * 0.3), { once: true });
       if (P.isPlaying()) P.pause();

@@ -30,7 +30,7 @@
  * de novo"; três falhas seguidas pausam as cópias até uma dessas ocasiões.
  *
  * Dentro do artefato do Claude, o navegador bloqueia scripts e imagens de fora: `available` fica
- * false, a busca some da interface e sobra a troca por uma imagem do computador.
+ * false, a busca some da interface e sobra a troca por uma imagem do aparelho.
  */
 (() => {
   const V = window.V;
@@ -560,7 +560,7 @@
     return false;
   }
   function statusText() {
-    if (!A.available) return 'Aberta dentro de outra página, como no Claude, a Trilha não consegue buscar na internet: use o site ou o app instalado. Aqui dá para trocar a foto de um artista ou a capa de um álbum por uma imagem do computador, no menu dele.';
+    if (!A.available) return 'Aberta dentro de outra página, como no Claude, a Trilha não consegue buscar na internet: use o site ou o app instalado. Aqui dá para trocar a foto de um artista ou a capa de um álbum por uma imagem deste aparelho, no menu dele.';
     if (!A.on) return 'Desligado. A troca manual, no menu de cada artista ou álbum, continua funcionando.';
     if (A.running) return `Procurando: ${A.done} de ${A.total}…`;
     if (A.error === 'rede') return 'Sem internet agora. A busca continua quando a conexão voltar.';
@@ -611,7 +611,7 @@
         <div class="picks" id="picks" aria-live="polite"></div>
         <p class="src">Imagens do Deezer. A escolhida fica guardada no aparelho e aparece mesmo sem internet.</p>`
       : `<p>${u.esc(statusText())}</p>`;
-    const actions = [{ label: 'Escolher do computador…', value: 'file' }];
+    const actions = [{ label: 'Escolher deste aparelho…', value: 'file' }];
     if (hasChoice) actions.push({ label: resetLabel, value: 'reset' });
     actions.push({ label: 'Cancelar', value: null, primary: !A.available });
     const res = await UI.dialog({

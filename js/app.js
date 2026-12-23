@@ -57,7 +57,7 @@
     }
     UI.refresh();
     for (const r of ok) {
-      const job = await L.scanRoot(r).catch(() => null);
+      const job = await L.scanRoot(r, UI.askGone).catch(() => null);
       if (job && job.cancel) break; // "Parar" ou outra importação: não passa por cima dela
     }
   }
@@ -148,14 +148,14 @@
       if (!r) return;
       if ((await L.rootPermission(r.id, true)) !== 'granted') return UI.toast('Sem permissão para ler a pasta.');
       UI.showTask('Lendo a pasta', `“${r.name}”`, 0);
-      const job = await L.scanRoot(r).catch(() => null);
+      const job = await L.scanRoot(r, UI.askGone).catch(() => null);
       UI.hideTask();
-      UI.toast(job ? `“${r.name}” lida de novo: ${u.plural(job.added, 'nova', 'novas')}${job.removed ? `, ${u.plural(job.removed, 'removida', 'removidas')}` : ''}` : 'Não consegui ler a pasta.');
+      UI.toast(job ? `“${r.name}” lida de novo: ${u.plural(job.added, 'nova', 'novas')}${job.removed ? `, ${u.plural(job.removed, 'removida', 'removidas')}` : ''}${job.kept ? `, ${u.plural(job.kept, 'ausente continua', 'ausentes continuam')} na biblioteca` : ''}` : 'Não consegui ler a pasta.');
     },
     unlink: async (el) => {
       const r = L.roots.get(el.dataset.id);
       if (!r) return;
-      if (!(await UI.confirmDlg('Desvincular pasta?', `As músicas de “${r.name}” saem da biblioteca. Os arquivos continuam no seu computador.`, 'Desvincular', true))) return;
+      if (!(await UI.confirmDlg('Desvincular pasta?', `As músicas de “${r.name}” saem da biblioteca. Os arquivos continuam na pasta.`, 'Desvincular', true))) return;
       await L.unlinkRoot(r.id);
       UI.toast('Pasta desvinculada');
       UI.refresh();
@@ -216,7 +216,7 @@
     },
     'clear-all': async () => {
       const devs = V.devices.paired() ? ' Os aparelhos conectados são desconectados e ficam com o que já receberam.' : '';
-      if (!(await UI.confirmDlg('Limpar a biblioteca?', `Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador.${devs} Os arquivos do seu computador não são tocados. Não dá para desfazer.`, 'Limpar tudo', true))) return;
+      if (!(await UI.confirmDlg('Limpar a biblioteca?', `Apaga músicas, capas, playlists, curtidas e histórico guardados neste aparelho.${devs} Os arquivos originais não são tocados. Não dá para desfazer.`, 'Limpar tudo', true))) return;
       P.pause();
       await L.clearAll();
       UI.toast('Biblioteca limpa');
@@ -275,7 +275,9 @@
     // já encontra o endereço da segunda: por isso vale comparar com o que a tela atual pede, e não lembrar
     // qual foi a última troca feita pelo próprio app.
     const h = location.hash.slice(1);
-    if (TOP.includes(h) && (!UI.route || h !== UI.hashName())) UI.go(h);
+    if (!TOP.includes(h) || (UI.route && h === UI.hashName())) return;
+    UI.closeDialogs(); // um atalho do Android ("Curtidas"), com uma janela aberta: a tela pedida apareceria por baixo dela
+    UI.go(h);
   });
 
   /* ---------- teclado ---------- */
@@ -390,7 +392,16 @@
     // Uma Trilha ativa por aparelho (copias.js): com outra cópia aberta e ocupada, espera aqui, antes de
     // ler a biblioteca, até a pessoa escolher "Usar aqui" ou a outra parar.
     if (V.copia) await V.copia.claim();
-    await V.store.init();
+    // Num aparelho ocupado, o banco pode demorar vários segundos: o logo sozinho pareceria travado.
+    const slow = setTimeout(() => {
+      const b = $('#view .booting');
+      if (b) b.insertAdjacentHTML('beforeend', '<p>Abrindo a sua biblioteca. Este aparelho está demorando mais que o normal…</p>');
+    }, 3500);
+    try {
+      await V.store.init();
+    } finally {
+      clearTimeout(slow);
+    }
     const settings = await V.store.kv('settings', {});
     UI.settings.dynColor = settings.dynColor !== false;
     UI.settings.webArt = typeof settings.webArt === 'boolean' ? settings.webArt : undefined;
@@ -420,13 +431,17 @@
     V.pwa.start();
     V.art.start();
     V.devices.start(); // aparelhos conectados; e o link do QR, se a Trilha abriu por ele
+    if (P.raised) UI.toast('O volume da Trilha foi de 80% para 100%: agora o som sai igual ao do arquivo.', { ms: 8000 });
     if (!V.store.persistent) UI.toast('Este navegador não deixa guardar dados aqui: a biblioteca dura até fechar a página.', { ms: 7000 });
     document.documentElement.classList.add('ready');
   }
   boot().catch((e) => {
     console.error(e);
-    $('#view').innerHTML = `<div class="view"><div class="empty">${icon('info')}<h2>Algo deu errado ao abrir a Trilha</h2><p>${u.esc(e && e.message ? e.message : String(e))}</p><button class="btn" id="reload">Recarregar</button></div></div>`;
+    const lib = !!e && e.code === 'biblioteca';
+    $('#view').innerHTML = `<div class="view"><div class="empty">${icon('info')}<h2>${lib ? 'A biblioteca não abriu' : 'Algo deu errado ao abrir a Trilha'}</h2><p>${u.esc(e && e.message ? e.message : String(e))}</p><button class="btn${lib ? ' primary' : ''}" id="reload">${lib ? 'Tentar de novo' : 'Recarregar'}</button>${lib ? '<button class="link" id="skip">Abrir sem ela, só por agora</button>' : ''}</div></div>`;
     const b = $('#reload');
     if (b) b.addEventListener('click', () => location.reload());
+    const s = $('#skip');
+    if (s) s.addEventListener('click', () => (V.store.skip(), location.reload()));
   });
 })();

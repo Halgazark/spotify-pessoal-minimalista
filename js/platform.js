@@ -23,6 +23,7 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
   async function saveFile(filename, data) {
+    if (V.nativo.on) return (await V.nativo.save(filename, 'application/json', data)) ? 'saved' : 'declined';
     if (!C) {
       const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
       const a = document.createElement('a');

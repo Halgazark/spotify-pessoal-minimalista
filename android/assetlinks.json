@@ -8,5 +8,15 @@
         "9D:8C:F5:9D:06:69:FD:A8:14:01:6D:65:52:53:12:E9:7F:DB:EC:48:19:8A:55:C9:91:C2:B0:6D:28:D9:F7:B9"
       ]
     }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.halgazark.trilha.player",
+      "sha256_cert_fingerprints": [
+        "9D:8C:F5:9D:06:69:FD:A8:14:01:6D:65:52:53:12:E9:7F:DB:EC:48:19:8A:55:C9:91:C2:B0:6D:28:D9:F7:B9"
+      ]
+    }
   }
 ]

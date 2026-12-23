@@ -1,18 +1,123 @@
-# App para Android (APK)
+# Apps para Android (APK)
 
-O app da Trilha para Android, num arquivo `.apk`. Ele não traz uma cópia da Trilha: abre o site
-([halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/))
-em tela cheia pelo Chrome, num *Trusted Web Activity* (TWA). Funciona como o app instalado pelo Chrome, só que
-num APK, com nome de pacote e assinatura próprios.
+São dois apps, e os dois abrem o mesmo site
+([halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/)) em
+tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam junto. A diferença é quem toca a música.
 
-Como instalar, e como mandar para outra pessoa: README, seção "App para Android (APK)".
+| | Trilha 1.0.1 (pasta `app/`) | Trilha 2.0 (pasta `player/`) |
+| --- | --- | --- |
+| Quem abre o site e toca | O Chrome, num *Trusted Web Activity* (TWA) | O próprio app, num WebView |
+| Símbolo na barra de cima e na notificação | O do Chrome | **O da Trilha** |
+| Onde ficam as músicas | No Chrome, junto com as do site | No app, à parte |
+| Pacote | `io.github.halgazark.trilha` | `io.github.halgazark.trilha.player` |
+| Ícone | Onda branca no coral | Onda coral no escuro |
+| Android | 7 ou mais novo, com o Chrome | 8 ou mais novo, com o Android System WebView em dia |
 
-## Como funciona
+Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.0 conecta
+o app novo ao computador e recebe as músicas de novo.
+
+Como instalar, e como mandar para outra pessoa: README, seção "App para Android (APK)". A chave de assinatura é a
+mesma nos dois.
+
+## O app que toca a música (`player/`)
+
+**Por que existe.** O Android mostra, na barra de cima e na notificação de mídia, o símbolo do app que toca o som. No
+TWA quem toca é o Chrome, e o símbolo dele está escrito no código do Chrome (`MediaSessionTabHelper.java`): nem o
+site nem o APK conseguem trocar. O Google começou a mudar isso em 10 de dezembro de 2026
+([o commit](https://github.com/chromium/chromium/commit/15798ff4119e138f5a36b3420c310d136ab5b0ce), parte 1), sem
+data para chegar aos celulares. Neste app, quem toca é ele mesmo.
+
+**Como funciona.** `TelaActivity` abre o site num WebView. O WebView toca o áudio, mas não conta ao Android o que está
+tocando (não tem `navigator.mediaSession`). Quem conta é a página, por uma ponte:
+
+- `js/nativo.js` (no site) põe um `navigator.mediaSession` próprio no lugar do que falta. O resto da Trilha não sabe
+  que está num app. As mensagens, em JSON, estão no topo desse arquivo.
+- `Ponte.java` recebe as mensagens pelo objeto `trilhaApp`, que o WebView só mostra ao endereço da Trilha
+  (`addWebMessageListener`, com a origem certa). Nenhuma outra página o vê.
+- `Midia.java` guarda o que está tocando numa `MediaSession` do Android: a tela bloqueada, o fone, o relógio e o carro
+  leem dali, e os botões apertados voltam para a página.
+- `TocandoService.java` é o serviço em primeiro plano que deixa a música seguir com o app fora da tela, com a
+  notificação de mídia (`ic_trilha`, o símbolo). Pausada por 10 minutos, a notificação já pode ser dispensada. Tirar o
+  app da lista de recentes para a música.
+- `Leitor.java` lê o QR code do computador ([ZXing](https://github.com/zxing/zxing) 3.5.3). A página manda os quadros
+  da câmera em tons de cinza.
+
+O que mais o app faz pela página: a cor das barras do Android, o Voltar (`V.ui.goBack`: fecha o que está por cima, volta
+uma tela e só então sai, sem parar a música), escolher arquivos e pastas, guardar o backup (`ACTION_CREATE_DOCUMENT`),
+a tela cheia e a permissão da câmera, pedida só na hora de ler o código.
+
+**Cuidados para quem mexer:**
+
+- **`com.google.android.gms.version` no manifesto.** Sem esse `meta-data`, o WebView **fecha o app** quando uma página
+  pergunta pelos leitores de código (`BarcodeDetector.getSupportedFormats`). Aconteceu no emulador.
+- **`targetSdk` 36, de propósito.** Um app feito para a 37 precisa pedir "Dispositivos por perto" para falar com o
+  computador no Wi-Fi. Com a 36, não.
+- **O serviço começa com o app na tela.** O Android 17 só deixa tocar fora da tela quem tem um serviço em primeiro
+  plano, e ele precisa começar enquanto o app está à vista
+  ([Android Developers](https://developer.android.com/about/versions/17/changes/bg-audio)).
+- **As barras do Android** seguem o tema da Trilha, e não o do celular: a página manda a cor de fundo dela (mensagem
+  `cor`), e o app escolhe os ícones claros ou escuros.
+- **O site sai antes do app.** O app não traz cópia de nada: ele precisa de um site que já tenha o `js/nativo.js`
+  (Trilha 1.7.1). Com um site mais antigo, a música tocaria sem notificação e pararia fora da tela.
+- **A janela não é recriada** ao girar a tela, trocar o tema ou o tamanho da letra (`configChanges`): recriar pararia
+  a música.
+- **Nada de guardar o endereço do site no código.** Ele vem de `BuildConfig.ENDERECO` (`player/build.gradle.kts`).
+
+### Testar
+
+Os 11 testes (`player/src/test/`) rodam num Android simulado ([Robolectric](https://robolectric.org)), nas APIs 26, 29,
+34 e 36 (44 ao todo), com uma página de mentira (`PaginaFalsa.java`) que manda as mesmas mensagens de `js/nativo.js`: a notificação é a
+da Trilha, com o símbolo dela; os botões chegam à página; tirado dos recentes, tudo para; um botão que sobrou de um app
+encerrado não mostra uma notificação vazia; links de fora não entram; e o código QR é lido com chuvisco de câmera.
+
+```bash
+cd android
+ANDROID_HOME=/caminho/do/sdk ./gradlew :player:testDebugUnitTest
+```
+
+O outro lado da ponte tem o teste dele, no Chromium: `node tests/nativo.mjs`.
+
+**No emulador**, com a página servida pelo computador (nada precisa ir ao ar para testar):
+
+```bash
+ANDROID_HOME=/caminho/do/sdk ./gradlew :player:assembleDebug -Pendereco=http://localhost:8099/
+adb reverse tcp:8099 tcp:8099
+adb install -r player/build/outputs/apk/debug/player-debug.apk
+```
+
+Sirva a pasta do projeto na porta 8099 (`tests/servidor.mjs`, `startServer({ root, port })`, que traz também um relay
+para a sincronização). No APK de debug, a página aparece em `chrome://inspect`.
+
+Uma máquina sem virtualização também roda o emulador, bem devagar: `ANDROID_I_WANT_MY_TCG=yes emulator -avd NOME
+-accel off -gpu swiftshader_indirect -no-window`. As imagens `aosp_atd` são as mais leves, mas não têm a barra de cima
+nem a tela inicial, e vêm com o desenho da tela desligado. Para ligar: `adb root`, `adb shell setprop
+debug.hwui.drawing_enabled 1` e `adb shell "stop; start"`. O que o app manda para a barra e para a notificação aparece
+em `adb shell dumpsys notification --noredact` e `adb shell dumpsys media_session`.
+
+### O que foi conferido no emulador (Android 17, WebView 145)
+
+- A notificação que o app entrega ao Android tem o símbolo da Trilha (`drawable/ic_trilha`), o nome, o artista, a capa
+  e os botões, e a sessão de mídia é a do pacote da Trilha, não a do Chrome. É dela que saem o símbolo da barra de cima
+  e o cartão da tela bloqueada. A imagem do emulador não tem a barra: o que foi conferido é o registro da notificação.
+- A música segue com o app fora da tela e com a tela apagada, e passa para a próxima sozinha.
+- Tocar, pausar, próxima e anterior pelos botões de mídia, com a tela apagada.
+- A sincronização com um Chromium de computador: as 21 músicas de teste chegaram, iguais byte por byte.
+- O leitor de QR, com o código torto e com pouco contraste.
+- O Voltar, os atalhos do ícone e o link do código com o app já aberto, sem parar a música.
+- A biblioteca continua lá depois de o app ser encerrado à força.
+- As barras do Android na cor da Trilha, no tema claro e no escuro.
+- O APK final, com a assinatura definitiva e o endereço de verdade (respondido por um servidor do computador, com um
+  certificado de teste): abre, toca e mostra a notificação.
+
+**Não conferido:** um celular de verdade; o seletor de arquivos, o de pastas e o "Salvar como" do backup (o emulador
+usado não tem o app Arquivos); a câmera de verdade; e fones Bluetooth.
+
+## O app que abre o Chrome (`app/`)
 
 - **Sem código no app.** O app é o manifesto (`app/src/main/AndroidManifest.xml`), os recursos
   (`app/src/main/res/`) e a biblioteca [androidbrowserhelper](https://github.com/GoogleChrome/android-browser-helper)
   do Google (licença Apache 2.0), versão 2.8.0. A `LauncherActivity` dela lê os `meta-data` do manifesto e abre o
-  endereço no Chrome. O único código Java do projeto é o teste da abertura (`app/src/test/`), que não entra no APK.
+  endereço no Chrome. O único código Java daqui é o teste da abertura (`app/src/test/`), que não entra no APK.
 - **Sempre no Chrome** (`LAUNCHING_BROWSER` = `com.android.chrome`). Cada navegador guarda as músicas da Trilha à
   parte, e as do celular estão no Chrome. Sem esse meta-data, a biblioteca abriria no navegador padrão do celular
   (o Samsung Internet, por exemplo), com a biblioteca vazia. Sem o Chrome, ou com ele desativado, a biblioteca
@@ -56,8 +161,9 @@ O Chrome só abre o app em tela cheia, sem barra em cima, quando o site confirma
 confirmação, tudo funciona, mas com uma barra no topo que mostra o endereço do site. **A confirmação está no ar
 desde 22 de dezembro de 2026**, no repositório [Halgazark/Halgazark.github.io](https://github.com/Halgazark/Halgazark.github.io).
 
-A confirmação é o arquivo [`assetlinks.json`](assetlinks.json): o nome do pacote e a impressão digital SHA-256 do
-certificado que assina o APK. Ele precisa estar neste endereço:
+A confirmação é o arquivo [`assetlinks.json`](assetlinks.json): o nome de cada pacote e a impressão digital SHA-256
+do certificado que assina os APKs. O app que toca a música também está nele: não tem barra de endereço, mas é a
+confirmação que faz o Android abrir nele os links do site. O arquivo precisa estar neste endereço:
 
 `https://halgazark.github.io/.well-known/assetlinks.json`
 
@@ -94,15 +200,17 @@ O plugin do Android (9.5.3) e as bibliotecas vêm do Maven do Google (`dl.google
 
 ```bash
 cd android
-ANDROID_HOME=/caminho/do/sdk ./gradlew assembleRelease
+ANDROID_HOME=/caminho/do/sdk ./gradlew assembleRelease            # os dois
+ANDROID_HOME=/caminho/do/sdk ./gradlew :player:assembleRelease    # só o que toca a música
 ```
 
-O APK sai em `app/build/outputs/apk/release/app-release.apk`, com uns 250 KB: o R8 tira da biblioteca o que o
-app não usa. Sem a chave (abaixo), sai `app-release-unsigned.apk`, que o Android não instala.
+Os APKs saem em `app/build/outputs/apk/release/app-release.apk` (uns 250 KB) e em
+`player/build/outputs/apk/release/player-release.apk` (uns 95 KB): o R8 tira das bibliotecas o que os apps
+não usam. Sem a chave (abaixo), saem `…-release-unsigned.apk`, que o Android não instala.
 
 ### Assinar
 
-O `app/build.gradle.kts` lê a chave de `android/keystore.properties`:
+O `app/build.gradle.kts` e o `player/build.gradle.kts` leem a chave de `android/keystore.properties`:
 
 ```properties
 storeFile=/caminho/trilha.jks
@@ -129,14 +237,15 @@ $ANDROID_HOME/build-tools/37.0.0/aapt2 dump badging app/build/outputs/apk/releas
 
 ### Versão
 
-`versionName` 1.0.1 e `versionCode` 2, em `app/build.gradle.kts`. É a versão desta casca, não a da Trilha, que
+`versionName` e `versionCode` ficam no `build.gradle.kts` de cada app. É a versão da casca, não a da Trilha, que
 aparece em Ajustes → Sobre. A cada APK novo, some 1 em `versionCode`: o Android recusa instalar por cima um número
 menor.
 
-| Versão | O que mudou |
-| --- | --- |
-| 1.0 (`versionCode` 1) | A primeira. Fechava ao abrir: faltava a `ManageDataLauncherActivity` no manifesto |
-| 1.0.1 (`versionCode` 2) | Declara a `ManageDataLauncherActivity`. Mesma chave: instala por cima do 1.0 |
+| App | Versão | O que mudou |
+| --- | --- | --- |
+| `app/` | 1.0 (`versionCode` 1) | A primeira. Fechava ao abrir: faltava a `ManageDataLauncherActivity` no manifesto |
+| `app/` | 1.0.1 (`versionCode` 2) | Declara a `ManageDataLauncherActivity`. Mesma chave: instala por cima do 1.0 |
+| `player/` | 2.0 (`versionCode` 1) | O app que toca a música ele mesmo. Outro pacote: instala ao lado, não por cima |
 
 ## Testar a abertura
 
@@ -186,12 +295,15 @@ para `ManageDataLauncherActivity`, `FocusActivity`, `ShortcutTrampolineActivity`
 
 ## Permissão de rede local (Android 17)
 
-O Android 17 só deixa um app falar com os outros aparelhos do Wi-Fi com a permissão "Dispositivos por perto". Quem
-abre as conexões da Trilha é o Chrome, então a permissão é a do **Chrome**: declarar `ACCESS_LOCAL_NETWORK` neste
-manifesto não mudaria nada, e nenhum APK novo é preciso. O site pede a permissão quando ela falta (`js/rede.js`;
-`docs/ARQUITETURA.md`, 16.12).
+O Android 17 só deixa um app falar com os outros aparelhos do Wi-Fi com a permissão "Dispositivos por perto". No
+`app/`, quem abre as conexões da Trilha é o Chrome, então a permissão é a do **Chrome**: declarar
+`ACCESS_LOCAL_NETWORK` naquele manifesto não mudaria nada, e nenhum APK novo é preciso. O site pede a permissão
+quando ela falta (`js/rede.js`; `docs/ARQUITETURA.md`, 16.12).
 
-## O que foi conferido
+No `player/`, quem abre as conexões é o próprio app. A exigência só vale para apps feitos para a API 37, e ele é feito
+para a 36: a permissão não é pedida.
+
+## O que foi conferido no `app/`
 
 - O APK 1.0 fechou ao abrir no celular da pessoa (acima). Daí o teste da abertura, que passa nos nove casos com o
   1.0.1 e falha sem a correção.
@@ -208,9 +320,8 @@ manifesto não mudaria nada, e nenhum APK novo é preciso. O site pede a permiss
 - O ícone adaptável, os atalhos e a abertura foram desenhados lado a lado com o ícone maskable do site, e o ícone
   saiu igual ao dele.
 
-**Não conferido:** abrir o APK num Android de verdade ou num emulador. A máquina onde ele foi gerado não tem
-virtualização, e sem ela o emulador não roda. O teste da abertura chega até o pedido ao Chrome; o resto (o Chrome
-abrir o site, sem a barra de endereço) só se vê no celular.
+**Não conferido:** abrir o APK num emulador (as imagens usadas não têm o Chrome). O teste da abertura chega até o
+pedido ao Chrome. O resto foi visto no celular da pessoa: o site abre, sem a barra de endereço.
 
 ## Arquivos
 
@@ -227,10 +338,18 @@ abrir o site, sem a barra de endereço) só se vê no celular.
 | `res/drawable/abertura.xml` | A imagem da abertura: o ícone do app (`icons/icon.svg`) |
 | `res/drawable*/atalho_*.xml`, `res/xml/atalhos.xml` | Os atalhos e os ícones deles (os desenhos de `js/util.js`, em coral sobre branco) |
 | `res/xml/arquivos.xml` | A pasta que o `FileProvider` mostra ao Chrome (a da imagem da abertura) |
+| `player/build.gradle.kts` | O app que toca a música: pacote, Android 8 ou mais novo, `ENDERECO`, assinatura, R8, androidx.webkit e ZXing |
+| `player/src/main/java/…/TelaActivity.java` | A janela: o WebView, as barras, o Voltar, os arquivos, a câmera, os links e os atalhos |
+| `player/src/main/java/…/Ponte.java` | A conversa com a página (`js/nativo.js`) |
+| `player/src/main/java/…/Midia.java`, `TocandoService.java` | A sessão de mídia e a notificação, com o símbolo da Trilha |
+| `player/src/main/java/…/Leitor.java` | Lê o QR code num quadro da câmera |
+| `player/src/main/res/drawable/ic_trilha.xml` | O símbolo da barra de cima: a onda, numa cor só (o Android pinta) |
+| `player/src/test/java/…/` | `PlayerTest.java` e a página de mentira, `PaginaFalsa.java`. Não entram no APK |
+| `player/src/debug/AndroidManifest.xml` | Só no debug: deixa abrir `http://localhost`, para o emulador |
 | `app/src/test/java/io/github/halgazark/trilha/` | O teste da abertura: `AberturaTest.java`, o Chrome de mentira (`ChromeFalso.java`) e o PackageManager com a regra do Android (`PacotesComoNoAndroid.java`). Não entram no APK |
 | `assetlinks.json` | A confirmação do site. A cópia no ar fica em `https://halgazark.github.io/.well-known/assetlinks.json`, no repositório `Halgazark.github.io` |
 
-(`res/` é `app/src/main/res/`.)
+(`res/` é `app/src/main/res/`; o `player/` tem os mesmos arquivos de cores, nomes, ícone e atalhos na pasta dele.)
 
 ## Trocar o endereço do site
 
@@ -238,7 +357,8 @@ Troque o endereço nestes lugares:
 
 - em `res/values/strings.xml`: `endereco`, e o `site` dentro de `asset_statements` (só a origem, sem a pasta);
 - em `app/src/main/AndroidManifest.xml`: o `host` e o `pathPrefix` do filtro de links;
-- em `res/xml/atalhos.xml`: os três endereços.
+- em `res/xml/atalhos.xml`: os três endereços;
+- no `player/`: `ENDERECO`, no `build.gradle.kts`; o filtro de links, no manifesto; e o `atalhos.xml`.
 
 Depois ponha o `assetlinks.json` na raiz do domínio novo e gere um APK novo, com a mesma chave e um
 `versionCode` maior.
@@ -258,4 +378,9 @@ Depois ponha o `assetlinks.json` na raiz do domínio novo e gere um APK novo, co
   `LauncherActivity.launchTwa`, nas classes da versão 2.8.0; e a regra do Android, em
   [`PackageManagerService.java`](https://github.com/aosp-mirror/platform_frameworks_base/blob/main/services/core/java/com/android/server/pm/PackageManagerService.java)
   ("Component class ... does not exist in ...", para apps com `targetSdkVersion` 16 ou mais).
-- [Robolectric](https://robolectric.org): o Android simulado do teste da abertura.
+- [Robolectric](https://robolectric.org): o Android simulado dos testes.
+- [`WebViewCompat.addWebMessageListener`](https://developer.android.com/reference/androidx/webkit/WebViewCompat): a
+  ponte só para a origem certa. [Serviço de mídia em primeiro plano](https://developer.android.com/develop/background-work/services/fgs/service-types#media).
+- [ZXing](https://github.com/zxing/zxing) (Apache 2.0): o leitor de QR code.
+- Chromium: [`MediaSessionTabHelper.java`](https://github.com/chromium/chromium/blob/main/chrome/android/java/src/org/chromium/chrome/browser/media/ui/MediaSessionTabHelper.java)
+  e o commit do símbolo do app na notificação, citado acima.

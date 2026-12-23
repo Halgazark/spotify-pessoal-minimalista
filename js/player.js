@@ -21,7 +21,7 @@
     current: null,
     shuffle: false,
     repeat: 'off', // 'off' | 'all' | 'one'
-    volume: 0.8,
+    volume: 1,
     muted: false,
     rg: false,
     loading: false,
@@ -29,6 +29,7 @@
   };
 
   let token = 0;
+  let halt = false; // pausada enquanto ainda abria
   let url = null;
   let loadedId = null;
   let counted = false;
@@ -63,6 +64,10 @@
   }
 
   /* ---------- volume ---------- */
+  // No celular e no tablet quem manda no volume são as teclas do aparelho: a Trilha toca sempre no máximo dela
+  // e não mostra controle de som (classe keys-vol, no CSS). No computador, o volume da barra é dela.
+  const KEYS = !matchMedia('(hover: hover) and (pointer: fine)').matches;
+  document.documentElement.classList.toggle('keys-vol', KEYS);
   // Ganho só com número de verdade: uma tag ReplayGain ilegível vira NaN, e audio.volume = NaN
   // lança erro (no boot, a página nem abria).
   const isGain = (db) => typeof db === 'number' && isFinite(db);
@@ -72,9 +77,11 @@
     const db = albumCtx && isGain(t.rgAlbum) ? t.rgAlbum : t.rgTrack;
     return isGain(db) ? Math.min(1, 10 ** (db / 20)) : 1;
   }
+  // O volume com que uma música sai, de 0 a 1. Em 1, o som é o do arquivo, sem mudar nada.
+  const level = (t) => u.clamp((KEYS ? 1 : P.volume * P.volume) * gainFor(t), 0, 1);
   function applyVolume() {
-    audio.muted = P.muted;
-    audio.volume = u.clamp(P.volume * P.volume * gainFor(L.tracks.get(P.current)), 0, 1);
+    audio.muted = !KEYS && P.muted;
+    audio.volume = level(L.tracks.get(P.current));
   }
 
   /* ---------- carregar e tocar ---------- */
@@ -84,6 +91,7 @@
     const t = L.tracks.get(id);
     if (!t) return false;
     const my = ++token;
+    halt = false;
     V.retro.end();
     P.current = id;
     P.pendingTime = at;
@@ -122,7 +130,7 @@
         audio.addEventListener('loadedmetadata', seekOnce, { once: true });
       }
       mediaMeta(t);
-      if (autoplay) await audio.play();
+      if (autoplay && !halt) await audio.play();
       return true;
     } catch (e) {
       if (my !== token) return false;
@@ -288,7 +296,10 @@
     if (loadedId !== P.current) return load(P.current, true, P.pendingTime);
     audio.play().catch((e) => e && e.name === 'NotSupportedError' && fail(L.tracks.get(P.current), e, false));
   }
-  const pause = () => audio.pause();
+  const pause = () => {
+    halt = true; // se a música ainda está abrindo, ela fica pronta, mas não começa
+    audio.pause();
+  };
   const toggle = () => (audio.paused || loadedId !== P.current ? play() : pause());
   function seek(t) {
     if (!P.current) return;
@@ -374,6 +385,7 @@
     persist();
   }
   function setVolume(v) {
+    if (KEYS) return;
     P.volume = u.clamp(v, 0, 1);
     if (P.volume > 0) P.muted = false;
     applyVolume();
@@ -381,6 +393,7 @@
     persist();
   }
   function toggleMute() {
+    if (KEYS) return;
     P.muted = !P.muted;
     if (!P.muted && P.volume === 0) P.volume = 0.5;
     applyVolume();
@@ -491,8 +504,9 @@
     const e = V.retro.live();
     return e && e.id === P.current ? { id: e.id, at: e.at, s: e.s } : resume;
   };
+  // v: 2 desde a 1.7.1, quando o volume de quem nunca mexeu nele passou de 80% para 100% (ver restore).
   const snapshot = () => ({
-    ctx: P.ctx, queue: P.queue, fromQueue: P.fromQueue, current: P.current,
+    v: 2, ctx: P.ctx, queue: P.queue, fromQueue: P.fromQueue, current: P.current,
     shuffle: P.shuffle, repeat: P.repeat, volume: P.volume, muted: P.muted, rg: P.rg,
     pos: P.current ? { id: P.current, t: time() } : null, heard: heard(), at: Date.now(),
   });
@@ -504,6 +518,7 @@
   // sumir antes de o IndexedDB terminar, então vai também uma cópia síncrona no localStorage.
   const flush = () => {
     if (V.copia && V.copia.mute) return; // outra cópia da Trilha tem a vez (copias.js): o estado daqui está velho
+    if (!store.persistent) return; // em memória: a cópia no localStorage é da biblioteca que não abriu
     const s = snapshot();
     store.setKv('player', s);
     savePos();
@@ -542,7 +557,14 @@
     if (s) {
       P.shuffle = !!s.shuffle;
       P.repeat = ['off', 'all', 'one'].includes(s.repeat) ? s.repeat : 'off';
-      P.volume = typeof s.volume === 'number' ? u.clamp(s.volume, 0, 1) : 0.8;
+      P.volume = typeof s.volume === 'number' ? u.clamp(s.volume, 0, 1) : 1;
+      // Até a 1.7 o volume começava em 80%, que tira 3,9 dB do som sem ninguém ter pedido. Quem ficou no de
+      // fábrica passa para 100% uma vez só (app.js avisa); outro valor é escolha da pessoa e fica.
+      if (!(s.v >= 2) && P.volume === 0.8) {
+        P.volume = 1;
+        P.raised = !KEYS;
+        persist();
+      }
       P.muted = !!s.muted;
       P.rg = !!s.rg;
       P.queue = (s.queue || []).filter((id) => L.tracks.has(id));
@@ -585,6 +607,9 @@
       loadedId = null;
       P.current = null;
       P.loading = false;
+      try {
+        if (navigator.mediaSession) navigator.mediaSession.metadata = null; // a notificação não fica com a que saiu
+      } catch {}
       V.emit('state');
       V.emit('track', null);
     }
@@ -603,7 +628,7 @@
 
   Object.assign(P, {
     unlock, load, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, removeQueued, clearQueue,
-    playQueued, playUpcoming, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, restore, isPlaying, time, duration, retry, flush,
+    playQueued, playUpcoming, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, level, restore, isPlaying, time, duration, retry, flush,
     isLoaded: () => loadedId === P.current,
   });
   V.player = P;

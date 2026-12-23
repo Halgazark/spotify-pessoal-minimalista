@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Trilha</string>
+    <!-- O nome do aviso nas configurações do Android. -->
+    <string name="canal">Tocando agora</string>
+    <string name="tocar">Tocar</string>
+    <string name="pausar">Pausar</string>
+    <string name="anterior">Anterior</string>
+    <string name="proxima">Próxima</string>
+    <string name="atalho_retrospectiva">Retrospectiva</string>
+    <string name="atalho_retrospectiva_longo">O que você mais ouviu</string>
+    <string name="atalho_busca">Buscar</string>
+    <string name="atalho_busca_longo">Buscar na sua biblioteca</string>
+    <string name="atalho_curtidas">Curtidas</string>
+    <string name="atalho_curtidas_longo">As músicas que você curtiu</string>
+</resources>

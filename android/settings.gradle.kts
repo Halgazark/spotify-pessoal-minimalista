@@ -1,6 +1,7 @@
-// Projeto Android da Trilha: um app (APK) que abre o site num Trusted Web Activity do Chrome.
-// Não há código próprio: o manifesto, os recursos e a biblioteca androidbrowserhelper do Google.
-// Como gerar o APK: android/LEIA-ME.md.
+// Projeto Android da Trilha: dois apps (APKs) que abrem o mesmo site. Como gerar cada um: android/LEIA-ME.md.
+//   :app     abre o site no Chrome (Trusted Web Activity). Sem código próprio: o manifesto, os recursos e a
+//            biblioteca androidbrowserhelper do Google. Quem toca é o Chrome, e o símbolo na barra é o dele.
+//   :player  toca ele mesmo (um WebView) e mostra o símbolo da Trilha. Código próprio, em Java.
 pluginManagement {
     repositories {
         google()
@@ -17,3 +18,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Trilha"
 include(":app")
+include(":player")

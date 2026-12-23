@@ -212,6 +212,18 @@ Lido no código em 22 de dezembro de 2026, depois de uma sincronização parar p
 
 Nenhuma fonte nova. A tela única de montar uma playlist, as sugestões embaixo dela, o "Continue ouvindo" e a letra em que se toca num verso são ideias comuns em apps de streaming; o desenho, as contas das sugestões (`L.suggest`) e o código são da Trilha. As capas da busca continuam vindo só do Deezer (acima).
 
+### Som, atualização e o app que toca a música (versão 1.7.1)
+
+Consultado em 22 e 23 de dezembro de 2026.
+
+- **O símbolo do Chrome na barra de cima:** [`MediaSessionTabHelper.java`](https://github.com/chromium/chromium/blob/main/chrome/android/java/src/org/chromium/chrome/browser/media/ui/MediaSessionTabHelper.java), do Chromium: o símbolo da notificação de mídia é sempre o do produto (`chrome_product_vd_24`), também num TWA. A mudança em andamento: [parte 1, de 10 de dezembro de 2026](https://github.com/chromium/chromium/commit/15798ff4119e138f5a36b3420c310d136ab5b0ce), "Support bitmap small icon for media". Até 22 de dezembro, não havia a parte 2.
+- **Tocar fora da tela no Android 17:** [Background audio hardening](https://developer.android.com/about/versions/17/changes/bg-audio), do Android Developers. Sem uma tela visível nem um serviço em primeiro plano, o som é barrado; o serviço deve começar com o app na tela. Também os [tipos de serviço em primeiro plano](https://developer.android.com/develop/background-work/services/fgs/service-types#media) (`mediaPlayback`).
+- **A ponte entre a página e o app:** [`WebViewCompat.addWebMessageListener`](https://developer.android.com/reference/androidx/webkit/WebViewCompat), da biblioteca androidx.webkit 1.15.0 (Google, Apache 2.0): só as origens escolhidas veem o objeto. Foi preferida ao `addJavascriptInterface`, que aparece para qualquer página aberta no WebView.
+- **Ler o QR code no app:** [ZXing](https://github.com/zxing/zxing) core 3.5.3 (Apache 2.0). O leitor do Chromium (`BarcodeDetector`) depende dos serviços do Google e, dentro de um app sem o `meta-data` deles, derruba o WebView.
+- **Permissão de rede local:** a [página do Android](https://developer.android.com/privacy-and-security/local-network-permission) diz que a exigência vale para apps feitos para a API 37. O app novo é feito para a 36.
+- **O espaço livre que o navegador inventa:** o [aviso do Chromium](https://groups.google.com/a/chromium.org/g/blink-dev/c/7q0YGQNVkjs): desde a versão 133, `navigator.storage.estimate()` responde uma cota fixa, "o usado mais 10 GB", para um site não reconhecer a pessoa pelo tamanho do disco.
+- **O som:** medido, não lido. O método e os números estão no `AGENTS.md`, "Versão 1.7.1". A referência de cada arquivo saiu do `ffmpeg`, com o conversor de taxa soxr quando a placa tinha outra taxa. As músicas de teste foram feitas para isso: ruído rosa, acordes e batidas, com pico em −3 dB.
+
 ### App para Android (versão 1.6)
 
 - **O pedido:** "um app mesmo, tipo um APK no celular", para usar e para mandar a um amigo. A primeira resposta, que um APK de desenvolvedor sem cadastro não instalaria no Brasil, estava errada. A pessoa tinha instalado um APK próprio sem cadastro. A correção, com as fontes, está no item da verificação, abaixo.

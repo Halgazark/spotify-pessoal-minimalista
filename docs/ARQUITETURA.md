@@ -52,7 +52,10 @@ Enquanto os scripts carregam e o boot roda, `#view` mostra o logo da onda pulsan
 `app.js` → `boot()`:
 
 1. `V.copia.claim()` (seção 18): com outra cópia da Trilha aberta e ocupada no mesmo navegador, espera a vez aqui, antes de ler qualquer coisa. Sem a trava (dentro de um iframe ou sem Web Locks), segue na hora.
-2. `V.store.init()` abre o banco `vitrola` (versão 1). Se não abrir em 5 s, passa a usar `Map`s em memória e `V.store.persistent` fica `false`.
+2. `V.store.init()` abre o banco `vitrola` (versão 1).
+   - Num navegador que não deixa guardar nada (modo privado, página sem armazenamento), a recusa vem na hora: a Trilha usa `Map`s em memória, e `V.store.persistent` fica `false`.
+   - **Quem já tem biblioteca** (há um `vitrola:player` no `localStorage`) não cai na memória por um banco lento (1.7.1): a espera vai a 45 s, com até 3 tentativas, e a tela explica a demora. Se nem assim abrir, aparece "A biblioteca não abriu", com "Tentar de novo" e "Abrir sem ela, só por agora" (`V.store.skip()`). Até a 1.7, passados 5 s, a Trilha abria vazia, como se a biblioteca tivesse sumido, e ainda gravava por cima do estado do player.
+   - Se o navegador fechar o banco no meio do uso (falta de memória, limpeza), a próxima leitura ou gravação abre outro.
 3. Lê os ajustes (`settings`: cor dinâmica, busca de fotos e capas, interface; e `sorts`) do store `kv`.
 4. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`. Na primeira abertura da 1.3.1, também refaz o que tinha vindo do caminho nas músicas lidas antes (seção 4.3). Logo depois, `V.art.init()` diz se as fotos e capas achadas pela busca valem (só com ela ligada), antes da primeira tela (seção 14).
 5. Se a biblioteca está vazia e `demoDone` não existe, `V.demo.install()` cria os 6 álbuns de exemplo.
@@ -87,7 +90,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 | Situação | Modo |
 | --- | --- |
 | Sem IndexedDB | `session` |
-| Cabe com folga (menos de 2 GB e menos de 90% do espaço livre) | `copy` |
+| Cabe com folga (menos de 2 GB e menos de 90% do espaço livre, `V.store.free()`) | `copy` |
 | Não cabe ou é muito grande | Pergunta: "Guardar uma cópia" (desabilitado se não cabe) ou "Usar só nesta sessão" |
 | Pasta vinculada | `link`, decidido por `addFolder` antes de chegar aqui |
 
@@ -126,7 +129,8 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 ### 2.4 Pasta vinculada
 
 1. `pickRoot()` abre o seletor nativo. Se for a mesma pasta de antes (`isSameEntry`), reaproveita o registro. Senão, grava um novo em `roots`.
-2. `scanRoot(root)` lê a pasta e chama `importEntries(..., { mode: 'link' })`. Depois, remove da biblioteca as músicas daquela pasta que não existem mais (`job.removed`).
+2. `scanRoot(root, ask)` lê a pasta e chama `importEntries(..., { mode: 'link' })`. Depois, remove da biblioteca as músicas daquela pasta que não existem mais (`job.removed`).
+   - **Se sumiu tudo, ou 20 músicas ou mais que são mais da metade** (1.7.1), quase sempre é outra coisa: a nuvem ainda não baixou nada, o disco era outro. A Trilha pergunta antes (`UI.askGone`, "Tirar as músicas que sumiram?"). Sem ninguém para responder, na leitura sozinha ao abrir, as músicas ficam (`job.kept`). Tirar tudo levaria junto as curtidas, as contagens e as cópias no celular.
 3. **Permissão:** o navegador esquece a permissão de leitura entre sessões. Na hora de tocar, `L.getFile(t, ask)` consulta `queryPermission`, e só pede (`requestPermission`) dentro de um clique.
    - Se a permissão falta, `player.js` emite `play-error` com `code: 'permission'` e não pula a música.
    - `ui.js` mostra um toast com o botão "Permitir".
@@ -146,7 +150,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
   - Ogg: granule position do último pacote (Opus descontando o pre-skip);
   - MP4: `mvhd`;
   - WAV: tamanho do `data` dividido pela taxa de bytes.
-- **Texto:** quadros ID3 declarados como Latin-1 que na verdade são UTF-8 válido são decodificados como UTF-8, um caso comum em arquivos antigos. Também lê UTF-16 com e sem BOM e a dessincronização do ID3v2.4.
+- **Texto:** textos ID3 declarados como Latin-1 (e os do ID3v1, que não declaram nada) que na verdade são UTF-8 válido são lidos como UTF-8, um caso comum em arquivos antigos (`utf8OrLatin1`). Até a 1.7, isso falhava, e os acentos saíam trocados ("CoraÃ§Ã£o"); quem já tem músicas assim precisa removê-las e adicioná-las de novo. Também lê UTF-16 com e sem BOM e a dessincronização do ID3v2.4.
 - **Robustez:** qualquer exceção vira `meta.error`, e o arquivo entra com o que deu para ler. O caminho completa o resto.
 - **Artistas:** `ARTIST` (`TPE1` no ID3, `©ART` no MP4) costuma juntar todos num texto só ("A & B", "A feat. B"). Se o arquivo tiver o campo `ARTISTS`, com um valor por artista (gravado pelo MusicBrainz Picard, beets e outros: `TXXX:ARTISTS` no ID3, `ARTISTS` nos comentários Vorbis, `----:com.apple.iTunes:ARTISTS` no MP4), ele substitui `ARTIST`. No ID3v2.4 os valores vêm separados pelo caractere nulo; no 2.3, por "/" num texto só, que `library.js` separa depois. O teste `tags.test.mjs` monta esses arquivos byte a byte.
 - A saída (`Meta`) está documentada no comentário do topo do arquivo.
@@ -242,13 +246,18 @@ A conta não lê arquivos e não depende de permissão, então vale para os trê
 3. Cria o `blob:` URL (o anterior é revogado), aplica o volume e, se houver `at`, posiciona depois do `loadedmetadata`.
 4. **Erros:** o código (`session`, `codec`, `missing`, `permission`, `error`) vai no evento `play-error`, e `ui.js` mostra o toast certo. Em reprodução automática, pula até 3 falhas seguidas; com `permission`, espera a pessoa.
 5. **Safari:** no primeiro clique, `unlock()` toca um WAV silencioso para liberar o áudio.
+6. **Pausar enquanto abre** (1.7.1): a música termina de carregar e fica pronta, mas não começa (`halt`). Antes, a pausa se perdia, e ela tocava assim mesmo.
+
+**O som é o do arquivo.** O `<audio>` recebe o `Blob` original: a importação copia os bytes, a conexão entre aparelhos manda os mesmos bytes, e não há WebAudio, equalizador nem conversão no caminho. A única coisa que muda o som é `audio.volume`. O que foi medido está no `AGENTS.md`, seção "Versão 1.7.1".
 
 ### 5.3 Detalhes
 - **Pré-carga:** com menos de 15 s para acabar, já pede o `Blob` da próxima música (`prefetchNext`).
-- **Volume:** curva quadrática (`volume²`), que soa mais natural.
+- **Volume:** curva quadrática (`volume²`), que soa mais natural. `P.level(música)` junta o volume e o ReplayGain, e vale também para o trecho ouvido em "Montar playlist".
+  - O padrão é 100% desde a 1.7.1. Até a 1.7 era 0,8, ou seja, 0,64 de ganho: 3,9 dB a menos que o arquivo. Quem nunca mexeu no volume passa para 100% uma vez (o estado sem `v: 2`), com um aviso no computador.
+  - **No celular** (`KEYS`: sem mouse), não há controle de volume na tela, então a Trilha toca sempre a 100% e quem manda é o botão do aparelho. A classe `keys-vol` no `<html>` esconde os controles, também os do Fluxo.
 - **ReplayGain** (opcional, em Ajustes): usa o ganho do álbum quando o contexto é um álbum e o da faixa nos outros casos. Só reduz o volume (no máximo 1), para não distorcer.
 - **Contagem de plays:** soma só o tempo realmente ouvido, ignorando saltos. Conta ao chegar em min(30 s, max(5 s, metade da duração)). `L.countPlay` grava `plays`, `lastPlayed` e uma entrada no histórico (na hora), e `V.retro.start` abre o registro do diário. Veja 5.5.
-- **Media Session:** título, artista, álbum e capa na tela de bloqueio. Teclas de mídia para tocar, pausar, anterior, próxima e buscar posição. A posição é atualizada no máximo uma vez por segundo.
+- **Media Session** (no app `android/player`, `js/nativo.js` faz o papel dela: seção 17.7)**:** título, artista, álbum e capa na tela de bloqueio. Teclas de mídia para tocar, pausar, anterior, próxima e buscar posição. A posição é atualizada no máximo uma vez por segundo.
 - **Duração real:** se a duração do `<audio>` diferir mais de 1,5 s da lida nas tags, a do `<audio>` vence e é gravada.
 
 ### 5.4 Estado salvo
@@ -321,16 +330,17 @@ valor  { id, at, s, ti, ar, al }
 - Não abre com o Fluxo na frente, e abrir o Fluxo fecha a tela cheia (seção 15). A fila flutuante das telas médias fica por baixo dela.
 - A tecla Q, com a tela cheia aberta, mostra a aba A seguir.
 - Três abas:
-  - **Letra:** sincronizada, com o verso atual destacado, rolagem suave e clique num verso para pular até ele;
+  - **Letra:** sincronizada, com o verso atual destacado, rolagem suave e clique num verso para pular até ele. No computador quem rola é o painel; no celular a letra fica embaixo dos botões, e quem rola é a tela inteira, só depois de a pessoa descer até a letra (`followLyric`, 1.7.1);
   - **A seguir;**
   - **Detalhes.**
+- **Celular deitado** (altura até 480 px, 1.7.1): a capa de um lado, o nome, a barra e os botões do outro, tudo na primeira tela; as abas ficam embaixo.
 - Um único `requestAnimationFrame` atualiza o tempo e a letra enquanto toca. Pausado, nada roda.
 
 ### 6.4 Cor dinâmica
 `UI.applyAccent(track)` pega a cor dominante da capa (calculada na importação) e gera duas variações com contraste suficiente, uma para o tema claro e outra para o escuro (`u.accentFrom`). Elas entram em `--dyn-l` / `--dyn-d` com a classe `dyn` no `<html>`. Sem capa, ou com a opção desligada em Ajustes, volta ao coral. Veja `docs/DESIGN.md`.
 
 ### 6.5 Diálogos, menus e toasts
-- **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro, fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. `confirmDlg` e `promptDlg` são atalhos. `cls` dá uma classe à caixa (um diálogo com desenho próprio), `focus` escolhe quem recebe o foco, e `onEsc` devolve `true` quando o Esc (ou o Voltar do Android) já fez alguma coisa lá dentro e o diálogo continua aberto.
+- **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro (a caixa tem `tabindex="-1"`, para um clique no texto não tirá-lo de lá), fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. Ao fechar, o foco volta para quem abriu: se foi um item de menu, para o botão que abriu o menu; se a tela foi refeita nesse meio-tempo, para o mesmo botão na tela nova (`holdFocus`). Um atalho do Android que pede outra tela fecha os diálogos abertos antes de trocar. `confirmDlg` e `promptDlg` são atalhos. `cls` dá uma classe à caixa (um diálogo com desenho próprio), `focus` escolhe quem recebe o foco, e `onEsc` devolve `true` quando o Esc (ou o Voltar do Android) já fez alguma coisa lá dentro e o diálogo continua aberto.
 - **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique. Tem navegação por setas, submenus (Adicionar à playlist; Ir para o artista, quando a música ou o álbum tem mais de um) e fecha com Esc ou com um clique fora. Um item com `on` (`true` ou `false`) liga e desliga, com um ✓. "Adicionar à playlist" (`UI.playlistSub`) marca assim as que já têm a música, e escolher uma marcada tira de lá.
 - **`UI.toast(texto, { key, action, run, ms })`:** no máximo 2 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer"). Com `key`, um aviso novo do mesmo assunto toma o lugar do anterior (`playlist`, `fila`, `curtir`, `aleatorio`, `repetir`): numa série de ações parecidas só o último interessa, e a pilha cobriria os botões da lista. Com o Fluxo aberto, sobem para o topo da tela; com o rio dele aberto, voltam para baixo.
 
@@ -455,15 +465,23 @@ Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macO
 
 `js/pwa.js` calcula `V.pwa.usable`: verdadeiro só com `https` (ou `localhost` e `127.0.0.1`), na janela principal (fora de iframe) e sem `window.claude`. Por `file://` e dentro do artefato do Claude, nada desta seção acontece: sem service worker, sem seção na tela de Ajustes, sem `launchQueue`. O teste de ponta a ponta confere os dois casos.
 
-### 13.2 Service worker (`sw.js`): rede primeiro
+### 13.2 Service worker (`sw.js`): rede primeiro, uma versão por página
 
 - **Registro:** `navigator.serviceWorker.register('sw.js')` no `load` da página, para não disputar a rede com a abertura. O escopo é a pasta do app, por isso tudo funciona numa subpasta (`usuario.github.io/trilha/`).
 - **Instalação:** guarda no cache `vitrola` (o nome antigo, mantido) todos os arquivos de `SHELL`, pedidos com `cache: 'reload'` (sem passar pelo cache HTTP), e chama `skipWaiting`. A ativação apaga caches de outro nome e chama `clients.claim`, então a página já fica controlada na primeira visita.
 - **Cada pedido** `GET` do mesmo endereço (sem `Range`):
-  1. vai para a rede, e uma resposta 200 renova a cópia guardada (a cópia é tirada antes de a página ler a resposta);
+  1. vai para a rede com `cache: 'no-cache'` (`ask`): o navegador confere com o servidor em vez de usar o que guardou por conta própria. Uma resposta 200 renova a cópia guardada;
   2. se a rede falhar, ou não responder em `WAIT` (4 s), entra a cópia guardada;
   3. navegação sem cópia própria recebe o `index.html` guardado (sem internet, `./#retrospectiva` também abre).
-- **Por que rede primeiro:** com internet, cada arquivo vem do servidor (respeitando o cache HTTP: no GitHub Pages, até 10 minutos), então uma versão nova publicada aparece na próxima abertura, sem número de versão para lembrar de trocar (as outras IAs que mexerem no projeto também não precisam lembrar). Sem internet, o app abre com os arquivos da última visita.
+- **Uma versão por página** (1.7.1). O GitHub Pages manda `Cache-Control: max-age=600`: por 10 minutos, o navegador pode usar cada arquivo sem perguntar. Até a 1.7, logo depois de uma versão nova, a página abria com o `index.html` novo e os scripts antigos, ou o contrário, e podia quebrar até a próxima abertura. Agora, a cada navegação (`open`):
+  1. o `sw.js` compara o texto do `index.html` que veio da rede com o guardado. Igual: segue o caminho normal;
+  2. diferente: saiu uma versão nova. Ele baixa todos os arquivos de `SHELL`, tudo ou nada (`renew`), e marca a página como `'nova'` no mapa `pages` (id da página → de onde vêm os arquivos dela). Os arquivos dessa página vêm do servidor, e ela espera por eles até 5 vezes `WAIT`, porque a cópia ainda é a da versão anterior;
+  3. sem resposta em 4 s, a página abre com a cópia guardada e fica marcada como `'copia'`: todos os arquivos dela vêm da cópia, mesmo que a rede volte no meio.
+  - As respostas entregues saem com `cache-control: no-cache` e sem `etag` nem `last-modified` (`asks`): assim a aba pergunta de novo ao recarregar, em vez de usar o que ficou na memória dela.
+  - **Por isso o `<meta name="versao">` do `index.html` muda a cada versão:** sem diferença no texto, não há versão nova. O `tests/atualizacao.mjs` confere.
+  - O que sobra: se a conexão cair para alguns arquivos no meio da versão nova, aquela página ainda pode sair misturada; a próxima abertura já está certa.
+  - Vindo da 1.7 ou de antes, a primeira abertura ainda é a antiga (o `sw.js` de lá decide), e a segunda já é a 1.7.1.
+- **Por que rede primeiro:** com internet, a versão nova aparece sozinha na próxima abertura. Sem internet, o app abre com os arquivos da última visita.
 - **Pedidos de fora** (outro endereço) e o que não é `GET` passam direto, sem cópia.
 - **Servidor que troca `/index.html` por `/`** (o Cloudflare Pages, por exemplo, troca `/about/index.html` por `/about/`): a primeira visita não passa pelo service worker, então o endereço do app ainda não tem cópia própria. Sem internet, entra a cópia do `index.html`, que veio de um redirecionamento e fica marcada assim no cache. O navegador recusa uma resposta redirecionada ao abrir uma página, e o app não abria (`net::ERR_FAILED`). Por isso `saved()` entrega essas cópias, nas navegações, como uma resposta nova com o mesmo conteúdo. O teste de ponta a ponta simula esse servidor, com o app numa subpasta (`/__redir/`).
 - **A pergunta `rede-local`** (1.6.2): a página manda `{ t: 'rede-local', near }` com uma porta de `MessageChannel`, e o `sw.js` responde por ela se o sistema deixa falar com a rede local (`lanState`, 16.12). Um service worker mais antigo não conhece a mensagem e não responde: quando o novo assume (`controllerchange`), a página pergunta de novo.
@@ -502,7 +520,7 @@ O Chrome só manda o `beforeinstallprompt` depois de algum uso da página; o men
 
 ### 13.6 Uma biblioteca por endereço
 
-O IndexedDB é por origem. O app no endereço `https` não vê a biblioteca do artefato nem a do `file://`. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele. Para mudar de endereço: backup (curtidas, playlists, contagens e diário) e adicionar as músicas de novo, que são reconhecidas pelo caminho e pelo tamanho.
+O IndexedDB é por origem. O app no endereço `https` não vê a biblioteca do artefato nem a do `file://`. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele, e o app de `android/player` também (17.7). Para mudar de endereço: backup (curtidas, playlists, contagens e diário) e adicionar as músicas de novo, que são reconhecidas pelo caminho e pelo tamanho.
 
 ### 13.7 Limites
 
@@ -546,7 +564,7 @@ Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busc
 - **Na tela:** com a cópia, a capa é um `blob:` como as outras. Sem ela, `UI.cover` usa o endereço, com `referrerpolicy="no-referrer"` e `data-fb` (a capa dos arquivos); um ouvinte de `error` troca para `data-fb` e, sem ela, para o desenho de capa vazia.
 
 ### 14.5 Dentro do artefato
-`V.art.available` fica `false` dentro de um iframe ou com `window.claude`: o navegador do artefato bloqueia scripts e imagens de fora. A seção de Ajustes e o aviso da tela Artistas somem; "Trocar foto…" e "Trocar capa…" explicam o motivo e oferecem só a imagem do computador e, se houver escolha, a volta ao padrão.
+`V.art.available` fica `false` dentro de um iframe ou com `window.claude`: o navegador do artefato bloqueia scripts e imagens de fora. A seção de Ajustes e o aviso da tela Artistas somem; "Trocar foto…" e "Trocar capa…" explicam o motivo e oferecem só uma imagem deste aparelho e, se houver escolha, a volta ao padrão.
 
 ## 15. Fluxo (`js/fluxo.js`, `js/rio.js`)
 
@@ -703,10 +721,14 @@ Mensagens no canal (texto JSON; arquivos em binário):
 - **Quem recebe a conexão só fala depois de ouvir** (1.6.2). No lado que recebe, o Chromium anuncia o canal como aberto (`SetStateToOpenWithoutEvent` e o evento `open`, em `rtc_peer_connection.cc`) sem conferir se a camada de baixo já pode mandar. Uma mensagem mandada nesse instante é recusada pelo WebRTC (`SctpDataChannel::SendImpl`: `state_ != kOpen`) e some, sem exceção na página. Até a 1.6.1, os dois mandavam o `hello` no `open`. Quando o de quem recebeu a conexão se perdia, o outro nunca mandava o estado, e os dois esperavam os 60 s sem nada no canal: "parou de responder" de um lado, "canal fechado" do outro, e mais 60 s até a tentativa seguinte. No laboratório, aconteceu em 2 de cerca de 420 sincronizações; depende de qual parte do navegador chega primeiro. Se algo chegou do outro lado, o canal daqui já manda: por isso a ordem.
 - **Envio** (`pump`): um item por vez da fila `outQ`; pedaços de 64 KB lidos com `blob.slice`; acima de 4 MB no buffer do canal, espera `bufferedamountlow` (1 MB).
 - **Tempo:** sem nada no canal por 60 s (30 s antes de abrir), a sessão acaba, e o outro lado fica sabendo na hora (`fim`, 16.5). `connectionState === 'failed'` também acaba. O motivo (`lost()`) depende de o canal ter aberto alguma vez (`s.net.opened`): "parou de responder" se abriu, "sem conexão direta" se nunca abriu. Antes da 1.6, quem abre a conexão dizia sempre "parou de responder", porque cria o canal antes de ele abrir.
-- **Plano** (`plan`): espera o estado e o manifesto. Sem regra: se não há nada a trazer, a regra vira `'tudo'` sem perguntar; senão, `S.ui.ask` (só uma pergunta por par). Depois: `wanted(regra)` (sem o que está aqui pelo id ou pela `tkey` e sem `sync:excl`; as curtidas lá e as das playlists vêm primeiro) → nada no 4G/5G → só o que cabe em 95% do espaço livre (`navigator.storage.estimate`) → `navigator.storage.persist()` e Wake Lock.
+- **Plano** (`plan`): espera o estado e o manifesto. Sem regra: se não há nada a trazer, a regra vira `'tudo'` sem perguntar; senão, `S.ui.ask` (só uma pergunta por par). Depois: `wanted(regra)` (sem o que está aqui pelo id ou pela `tkey` e sem `sync:excl`; as curtidas lá e as das playlists vêm primeiro) → nada no 4G/5G → só o que cabe em 95% do espaço livre (`V.store.free()`, que devolve `null` quando o navegador não diz a verdade: desde o Chrome 133, ele responde sempre "o usado mais 10 GB") → `navigator.storage.persist()` e Wake Lock.
 - **Capas** (`plan`, 1.7): chegam todas antes das músicas. Até a música delas chegar, ninguém as usa: ficam em `s.held` (`L.held`), e nenhuma limpeza leva (2.3). O plano pede também as que faltam para músicas que já estão aqui (`s.fix`). `pair.bare` guarda quantas músicas vindas do par ficaram sem a capa na última comparação completa (o outro também não tem). Ao abrir, se há mais do que isso, `need` pede uma comparação inteira. É assim que as capas perdidas até a 1.6.2 voltam sozinhas: um par antigo começa com `bare = -1` e compara tudo uma vez.
 - **Receber uma música** (`takeTrack`): `rec.id` no formato `t…`; ainda não existe aqui; tamanho igual a `bytes`; os campos de texto e número da música, um por um (`STR`, `NUM`), artistas refeitos com `L.creditsOf`; grava `media`, `lyrics` (se houver) e `tracks`. Os índices são refeitos no máximo a cada 2,5 s durante a recepção; as telas se redesenham com calma, como numa importação (`V.sync.receiving`).
 - **Fim** (`endSession(s, ok, why)`): completa (`ok`, `myDone`, sem 4G, sem falta de espaço, de permissão ou de arquivo) → `syncedLib = hello.lib` e `more = false` (a não ser que um pedido tenha chegado no meio: `stale`). Terminou mas faltou algo → `more = true`. Terminou → `renew`. Falhou → `later` (a espera e a nova tentativa) e `lastFail { at, why, net }` (a tela mostra; `net` = `netSummary(s)` quando o canal nunca abriu, 16.11). O `sid` vai para `rt.ended`. "Parar" aqui ou lá (`parado`, `pausado lá`), convite trocado (`trocada`) e par desfeito (`fechado`) não são falhas. `path` guarda em `pair.via` como a última conexão abriu (o tipo de endereço de cada lado e quantas falhas vieram antes), para "Copiar detalhes". Sempre agenda um recado (a confirmação) e chama `S.ui.done`; com o canal fechado no meio (`canal fechado`), espera 2 s antes: se o `hold` do outro chegou, a tela recebe `pausado lá`.
+- **O que falha sem travar o resto** (1.7.1):
+  - **Um arquivo ilegível** (movido, trocado, com defeito) é lido no começo e no fim antes de ser anunciado (`readable`) e vira um `miss`. Se falhar no meio de um envio, a sessão acaba, o arquivo entra em `broken`, e na conexão seguinte só ele fica de fora. Antes, um arquivo assim derrubava todas as conexões, e nenhuma música depois dele passava.
+  - **O aparelho encheu** (`noRoom`): as músicas que faltam não são pedidas, nem agora nem nas conexões seguintes (`rt.packed`), até a pessoa pedir ou abrir a Trilha de novo. Antes, a mesma música era baixada e perdida a cada tentativa.
+  - **Nada mudou lá** (`rt.tried`): depois de uma sessão a que faltou algo sem remédio, o próximo `hi` com a mesma biblioteca não abre outra. Antes, a conversa inteira se repetia a cada 2 minutos.
 - **Pedido no meio** (`wantMore`): "Receber de novo", outra regra em "Trazer músicas de lá" e a curtida de uma música que não está aqui (com a regra "curtidas") ligam `more`. Se a sessão em andamento já fez o plano, ela fica `stale`: completa, não apaga `more`, e outra sessão começa 1 s depois com o pedido novo.
 
 ### 16.7 Junção (`mergeState`, `applyOp`)
@@ -886,9 +908,11 @@ O resto da internet funciona: por isso os recados e as curtidas passavam. O WebR
 - Provado só no laboratório, com Linux e sem firewall. No Windows, o firewall pode descartar o primeiro pacote que vem de uma rede que ele não conhece. Neste caso, a saída é pôr os dois no mesmo roteador.
 - Com o isolamento de clientes ligado ou uma VPN que não deixa passar a rede local, mostrar os endereços não resolve. Só um servidor TURN resolveria (16.11).
 
-## 17. App para Android (`android/`, 1.6)
+## 17. Apps para Android (`android/`, 1.6 e 1.7.1)
 
-O APK é um Trusted Web Activity (TWA): um app Android que abre um site em tela cheia no Chrome, sem a barra do navegador, quando o site confirma que o app é dele. O app não tem código, só o manifesto, os recursos e a biblioteca androidbrowserhelper 2.8.0 do Google; o único código Java do projeto é o teste da abertura (17.5). Como gerar, assinar, testar e conferir: `android/LEIA-ME.md`.
+São dois. As seções 17.1 a 17.6 são do primeiro, `android/app`; a 17.7, do segundo, `android/player`.
+
+O primeiro é um Trusted Web Activity (TWA): um app Android que abre um site em tela cheia no Chrome, sem a barra do navegador, quando o site confirma que o app é dele. O app não tem código, só o manifesto, os recursos e a biblioteca androidbrowserhelper 2.8.0 do Google; o único código Java do projeto é o teste da abertura (17.5). Como gerar, assinar, testar e conferir: `android/LEIA-ME.md`.
 
 ### 17.1 Abrir
 
@@ -965,7 +989,30 @@ O quarto atalho, "Site Settings", é dinâmico: a biblioteca o põe a cada abert
 - Não recebe músicas pelo "Abrir com" do Android. A biblioteca tem o caminho (`FILE_HANDLING_ACTION_URL`, que entrega os arquivos ao `launchQueue` do site, já tratado por `js/pwa.js`), mas ele precisaria de um filtro de intent para áudio e de um teste num aparelho. Fica como ideia.
 - Não tem notificações nem cobrança: não há `DelegationService`.
 - Não pede a permissão de rede local do Android 17. Quem fala com a rede é o Chrome: declarar `ACCESS_LOCAL_NETWORK` aqui não mudaria nada (16.12).
-- Não foi aberto num Android de verdade nem num emulador antes da entrega. O teste da abertura vai até o pedido ao Chrome. O 1.0 fechou ao abrir no celular da pessoa (17.1, passo 6).
+- Não mostra o símbolo da Trilha na barra de cima enquanto a música toca: quem toca é o Chrome. Para isso existe o outro app (17.7).
+- O teste da abertura vai até o pedido ao Chrome. O 1.0 fechou ao abrir no celular da pessoa (17.1, passo 6); o 1.0.1 está em uso nele, com Android 17.
+
+### 17.7 O app que toca a música (`android/player`, 1.7.1)
+
+O Android põe na barra de cima e na notificação de mídia o símbolo do app que toca o som. No TWA, é o Chrome, e o símbolo está escrito no código dele. Neste segundo app, a página roda num WebView, e quem toca é o próprio app.
+
+```
+página (js/player.js) ── navigator.mediaSession ──▶ js/nativo.js ── trilhaApp ──▶ Ponte ──▶ Midia (MediaSession)
+        ▲                                                │                                       │
+        └──────────── play, pause, próxima… ◀────────────┴──────────── acao ◀──── TocandoService (notificação)
+```
+
+- **`js/nativo.js`** só liga quando existe `window.trilhaApp`, que o app põe apenas no endereço da Trilha (`WebViewCompat.addWebMessageListener`, com a origem). O WebView não tem `navigator.mediaSession`: o arquivo põe um no lugar, com `metadata`, `playbackState`, `setPositionState` e `setActionHandler`, e o `player.js` não sabe a diferença.
+- **A capa vai pronta** (JPEG de até 512 px, em base64), porque o app não abre endereços `blob:`. O nome só sai junto com ela, para a notificação não piscar entre as músicas.
+- **Pausar responde na hora:** o app já mostra a pausa antes de a página confirmar.
+- **O QR:** o WebView não tem leitor (o `BarcodeDetector` dele depende dos serviços do Google). A página manda quadros em tons de cinza, um por vez, e o app devolve o texto lido pelo ZXing.
+- **O Voltar** pergunta à página (`UI.goBack`): fecha o que está por cima, volta uma tela, e só sem nada disso o app sai da frente, com a música tocando.
+- **As barras do Android** seguem o tema da Trilha (mensagem `cor`), e não o do celular.
+- **Biblioteca à parte:** o armazenamento é o do WebView deste app. Para a sincronização, é outro aparelho ("Celular (app)"), e ele pode ficar no mesmo celular que o primeiro.
+- **Rede local:** o app é feito para a API 36, e a permissão "Dispositivos por perto" só vale para quem é feito para a 37. Por isso `V.rede` não confere nada aqui.
+- **Certificados:** o WebView confere o endereço `https` com a lista do próprio Android. A do GitHub Pages está nela.
+
+Compilação, testes e o que foi conferido: `android/LEIA-ME.md`.
 
 ## 18. Uma Trilha por vez em cada aparelho (`js/copias.js`, 1.6.1)
 

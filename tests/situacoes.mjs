@@ -1,0 +1,678 @@
+// Situações ruins e cantos da interface (1.7.1), num Chromium de verdade: o banco que demora ou não abre, a
+// pasta que volta vazia, o volume, a fila enorme, o foco do teclado, o dedo que fica na tela, os nomes enormes,
+// as telas estreitas e o celular deitado.
+//
+//   node tests/situacoes.mjs
+//   node tests/situacoes.mjs deitado telas    só alguns grupos (computador, pasta, volume, dedo, abertura,
+//                                             deitado, telas)
+//   CAPTURAS=pasta node tests/situacoes.mjs   guarda uma foto de cada etapa que falhar
+//
+// Cada etapa nasceu de um defeito que existia na 1.7. O envio entre aparelhos em situações ruins fica em
+// envio.mjs, e a troca de versão do app, em atualizacao.mjs.
+
+import { start, ok, PC, PHONE } from './navegador.mjs';
+import { strange } from './estranha.mjs';
+
+const t = await start({ expected: /A sua biblioteca não respondeu agora/ });
+const eq = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: ${JSON.stringify(a)} (devia ser ${JSON.stringify(b)})`);
+// Onde está o foco: '' quando ele se perdeu (o teclado recomeçaria do topo da página).
+const focus = (g) =>
+  g.js(() => {
+    const el = document.activeElement;
+    return !el || el === document.body ? '' : `${el.tagName}#${el.id}.${el.className} ${JSON.stringify({ ...el.dataset })}`;
+  });
+// Uma biblioteca comprida, sem arquivos: só para a tela.
+const fill = (g, n) =>
+  g.js((n) => {
+    const L = V.lib;
+    const base = [...L.tracks.values()][0];
+    for (let i = 0; i < n; i++) {
+      const id = 'tz' + i.toString(36);
+      L.tracks.set(id, { ...base, id, title: 'Faixa ' + String(i).padStart(4, '0'), album: 'Disco ' + (i % 40), artists: ['Banda ' + (i % 25)], albumArtist: 'Banda ' + (i % 25), track: (i % 12) + 1, src: 'session', path: `x/${i}.mp3`, name: i + '.mp3', size: 1000 + i });
+    }
+    L.changed();
+  }, n);
+const reload = async (g) => {
+  await g.p.reload();
+  await g.p.waitForSelector('html.ready', { timeout: 30000 });
+};
+const player = (g) => g.js(() => ({ volume: V.player.volume, som: +V.player.audio.volume.toFixed(4), mudo: V.player.audio.muted }));
+// O estado do player como uma versão antiga o deixava guardado.
+const leave = (g, change) =>
+  g.js(async (change) => {
+    V.player.flush();
+    await new Promise((r) => setTimeout(r, 300));
+    const s = { ...(await V.store.kv('player')), ...change };
+    if (change.v === null) delete s.v;
+    // O que a página ainda gravar até recarregar não vale: fica este estado, no banco e na cópia do localStorage.
+    const put = V.store.put;
+    await put('kv', { k: 'player', v: s });
+    V.store.put = (store, x, y) => (store === 'kv' && x.k === 'player' ? Promise.resolve() : put(store, x, y));
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      return set.call(this, k, k === 'vitrola:player' ? JSON.stringify({ ...s, at: Date.now() }) : v);
+    };
+    localStorage.setItem('vitrola:player', '');
+  }, change);
+
+/* =================== computador: teclado, menus, fila, backup =================== */
+async function computador() {
+  const g = await t.open('computador', PC, (ctx) =>
+    ctx.addInitScript(() => {
+      // guarda as conexões com o banco, para fechá-las no meio do uso
+      window.__dbs = [];
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (...a) {
+        const r = open.apply(this, a);
+        r.addEventListener('success', () => window.__dbs.push(r.result));
+        return r;
+      };
+    })
+  );
+  await fill(g, 300);
+
+  await g.step('um submenu comprido cabe na tela, mesmo aberto perto do fim dela', async () => {
+    const r = await g.js(async () => {
+      for (let i = 0; i < 25; i++) V.lib.createPlaylist('Lista ' + i, []);
+      V.ui.menu({ x: 500, y: innerHeight - 60 }, [{ label: 'Tocar', run() {} }, { label: 'Adicionar à playlist', sub: () => [...V.lib.playlists.values()].map((p) => ({ label: p.name, run() {} })) }], 'x');
+      const m = document.querySelector('#layer .menu');
+      m.querySelectorAll('button')[1].click();
+      await new Promise((r) => setTimeout(r, 200));
+      const b = m.getBoundingClientRect();
+      return { topo: b.top, fim: b.bottom, tela: innerHeight };
+    });
+    await g.p.keyboard.press('Escape');
+    ok(r.topo >= 0 && r.fim <= r.tela, 'o submenu passa da tela: ' + JSON.stringify(r));
+  });
+
+  await g.step('diálogo aberto por um menu: ao fechar, o foco volta para o botão do menu', async () => {
+    await g.js(() => V.ui.go('musicas'));
+    await g.p.waitForSelector('#view .tr');
+    // A tela também pode ser refeita nesse meio-tempo (uma música que chega): com o menu ou o diálogo aberto.
+    const redo = () =>
+      g.js(() => {
+        const old = document.querySelector('#view').firstElementChild;
+        V.ui.refresh();
+        return old !== document.querySelector('#view').firstElementChild;
+      });
+    for (const when of ['', 'menu', 'diálogo']) {
+      const more = g.p.locator('#view .tr').nth(2).locator('[data-act="row-menu"]').first();
+      await more.focus();
+      const before = await focus(g);
+      await g.p.keyboard.press('Enter');
+      await g.p.waitForSelector('#layer .menu');
+      if (when === 'menu') ok(await redo(), 'a tela devia ter sido refeita');
+      await g.menu('Detalhes do arquivo');
+      await g.p.waitForSelector('#layer .dlg');
+      if (when === 'diálogo') ok(await redo(), 'a tela devia ter sido refeita');
+      await g.p.keyboard.press('Escape');
+      await g.p.waitForSelector('#layer .dlg', { state: 'detached' });
+      eq(await focus(g), before, `foco${when && `, com a tela refeita durante o ${when}`}`);
+    }
+  });
+
+  await g.step('clicar no texto de uma janela não tira o foco dela, e o Tab dá a volta por dentro', async () => {
+    await g.js(() => void V.ui.promptDlg('Nova playlist', 'Nome da playlist', 'Domingo', 'Criar'));
+    const inside = () => g.js(() => document.querySelector('#layer .dlg').contains(document.activeElement) && (document.activeElement.textContent.trim() || document.activeElement.tagName));
+    eq(await inside(), 'INPUT', 'ao abrir');
+    await g.p.click('#layer .dlg h2');
+    ok(await inside(), 'o clique no título tirou o foco da janela');
+    await g.p.keyboard.press('Shift+Tab');
+    eq(await inside(), 'Criar', 'Shift+Tab a partir do texto');
+    await g.p.keyboard.press('Tab');
+    eq(await inside(), 'INPUT', 'Tab no último botão');
+    await g.p.keyboard.press('Escape');
+    await g.p.waitForSelector('#layer .dlg', { state: 'detached' });
+  });
+
+  await g.step('um atalho do Android abre outra tela com uma janela aberta: a janela fecha, e a tela pedida aparece', async () => {
+    await g.js(() => {
+      V.ui.go('albuns');
+      void V.ui.confirmDlg('Excluir playlist?', 'Uma pergunta qualquer.', 'Excluir', true).then((v) => (window.__resposta = v));
+      location.hash = 'curtidas'; // é o que o atalho faz
+    });
+    await g.until(() => V.ui.route.v === 'curtidas' && !document.querySelector('#layer .dlg'), null, 'a janela fechar e as Curtidas abrirem');
+    eq(await g.js(() => window.__resposta), false, 'a resposta da janela');
+  });
+
+  await g.step('Voltar (Alt+←): o foco volta para onde estava, e não se perde', async () => {
+    await g.js(() => V.ui.go('albuns'));
+    await g.p.waitForSelector('#view .card [data-go], #view .card .c-link');
+    await g.p.locator('#view .card .c-link').nth(4).focus();
+    const before = await focus(g);
+    await g.p.keyboard.press('Enter');
+    await g.until(() => V.ui.route.v === 'album', null, 'abrir o álbum');
+    await g.p.keyboard.press('Alt+ArrowLeft');
+    await g.until(() => V.ui.route.v === 'albuns', null, 'voltar');
+    await g.p.waitForTimeout(200);
+    eq(await focus(g), before, 'foco');
+  });
+
+  await g.step('a biblioteca muda sozinha (uma música que chega): a barra lateral não perde o foco', async () => {
+    await g.js(() => document.querySelector('#side-pls a').focus());
+    const before = await focus(g);
+    await g.js(() => (V.lib.createPlaylist('Chegou agora', []), V.lib.changed()));
+    await g.p.waitForTimeout(300);
+    eq(await focus(g), before, 'foco');
+    // A playlist com o foco é apagada noutro aparelho: ele vai para outra coisa da tela, e não some.
+    await g.js(() => V.lib.deletePlaylist(document.activeElement.dataset.id));
+    await g.p.waitForTimeout(300);
+    ok(await focus(g), 'o foco se perdeu com a playlist apagada');
+  });
+
+  await g.step('"Desfazer" depois de a playlist chegar de outro aparelho não tira a música que veio de lá', async () => {
+    const r = await g.js(() => {
+      const L = V.lib;
+      const ids = [...L.tracks.keys()];
+      const p = L.createPlaylist('Viagem', ids.slice(0, 2));
+      V.ui.addTo(p.id, [ids[5]]);
+      // a sincronização troca o objeto da playlist e traz outra música
+      L.playlists.set(p.id, { ...L.playlists.get(p.id), ids: [...L.playlists.get(p.id).ids, ids[7]] });
+      [...document.querySelectorAll('#toasts .toast button')].find((x) => x.textContent === 'Desfazer').click();
+      return L.playlists.get(p.id).ids.map((x) => ids.indexOf(x));
+    });
+    eq(r, [0, 1, 7], 'músicas');
+  });
+
+  await g.step('fila de 3.000 músicas: a tela mostra as primeiras 200 e diz quantas faltam', async () => {
+    const r = await g.js(() => {
+      const ids = [...V.lib.tracks.keys()];
+      V.player.addToQueue(Array.from({ length: 3000 }, (_, i) => ids[i % ids.length]));
+      V.ui.toggleQueue(true);
+      const b = document.querySelector('#queue-b');
+      const out = { linhas: b.querySelectorAll('[data-act="q-play"]').length, resto: b.querySelector('.q-more').textContent, fila: V.player.queue.length };
+      V.ui.toggleQueue(false);
+      V.player.clearQueue();
+      return out;
+    });
+    ok(r.linhas <= 200 && r.fila === 3000 && r.resto === 'e mais 2.800 músicas', JSON.stringify(r));
+  });
+
+  await g.step('backup: dois ids que viram a mesma música entram uma vez; a curtida volta com a hora de agora', async () => {
+    const r = await g.js(async () => {
+      const L = V.lib;
+      const x = { ...[...L.tracks.values()].find((y) => y.src === 'session'), id: 'tbackup', path: 'Pasta/Faixa.mp3', size: 777, src: 'blob', liked: 0, likedAt: 0 };
+      L.tracks.set(x.id, x);
+      L.toggleLike(x.id);
+      const liked = x.liked;
+      await new Promise((r) => setTimeout(r, 20));
+      L.toggleLike(x.id); // descurtida depois, talvez noutro aparelho
+      const off = x.likedAt;
+      await L.importBackup(
+        JSON.stringify({
+          app: 'trilha',
+          tracks: [{ id: 'velho1', path: x.path, size: x.size, liked }, { id: 'velho2', path: x.path, size: x.size }],
+          playlists: [{ id: 'pl-b', name: 'Restaurada', ids: ['velho1', 'velho2'] }],
+        })
+      );
+      const t = L.tracks.get(x.id);
+      return { ids: L.playlists.get('pl-b').ids, curtida: t.liked === liked, vence: t.likedAt > off };
+    });
+    eq(r, { ids: ['tbackup'], curtida: true, vence: true }, 'backup');
+  });
+
+  await g.step('o navegador fecha o banco no meio do uso: a Trilha abre outro e continua gravando', async () => {
+    const r = await g.js(async () => {
+      for (const d of window.__dbs) d.close();
+      const n = window.__dbs.length;
+      await Promise.all([1, 2, 3].map((i) => V.store.setKv('teste' + i, i)));
+      const back = await Promise.all([1, 2, 3].map((i) => V.store.kv('teste' + i)));
+      for (const i of [1, 2, 3]) await V.store.del('kv', 'teste' + i);
+      return { back, abriu: window.__dbs.length - n };
+    });
+    eq(r, { back: [1, 2, 3], abriu: 1 }, 'depois de fechado');
+  });
+
+  await g.step('espaço: o navegador diz sempre 10 GB livres, e a Trilha não repete isso como se fosse verdade', async () => {
+    const free = await g.js(() => V.store.free());
+    const est = await g.js(async () => (({ quota, usage }) => (quota - usage) / 2 ** 30)(await navigator.storage.estimate()));
+    ok(Number.isInteger(est) ? free === null : free > 0, `o navegador disse ${est} GB livres, a Trilha entendeu ${free}`);
+    if (free !== null) return; // um Chromium que ainda conta de verdade
+    await g.js(() => V.ui.go('ajustes'));
+    await g.until(() => /usados pela Trilha neste aparelho/.test(document.querySelector('#view').textContent), null, 'o texto do armazenamento em Ajustes');
+    ok(!(await g.js(() => /disponíveis para a Trilha/.test(document.querySelector('#view').textContent))), 'Ajustes ainda promete espaço');
+  });
+  await g.close();
+}
+
+/* =================== pasta vinculada que volta vazia =================== */
+async function pasta() {
+  const g = await t.open('pasta', PC);
+  // Uma pasta de verdade, no armazenamento privado da página: 24 músicas (WAV curtos, de tamanhos diferentes).
+  await g.js(async () => {
+    const wav = (n) => {
+      const v = new DataView(new ArrayBuffer(44 + n));
+      const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+      w(0, 'RIFF'), v.setUint32(4, 36 + n, true), w(8, 'WAVE'), w(12, 'fmt ');
+      v.setUint32(16, 16, true), v.setUint16(20, 1, true), v.setUint16(22, 1, true), v.setUint32(24, 8000, true);
+      v.setUint32(28, 8000, true), v.setUint16(32, 1, true), v.setUint16(34, 8, true), w(36, 'data'), v.setUint32(40, n, true);
+      return v.buffer;
+    };
+    const top = await (await navigator.storage.getDirectory()).getDirectoryHandle('Minhas músicas', { create: true });
+    window.__pasta = {
+      top,
+      nome: (i) => `Banda ${1 + (i % 3)} - Canção ${String(i).padStart(2, '0')}.wav`,
+      async por(i) {
+        const w = await (await top.getFileHandle(this.nome(i), { create: true })).createWritable();
+        await w.write(wav(8000 + i * 10));
+        await w.close();
+      },
+      tirar: (i) => top.removeEntry(window.__pasta.nome(i)),
+    };
+    for (let i = 0; i < 24; i++) await window.__pasta.por(i);
+    window.showDirectoryPicker = async () => top;
+  });
+  const songs = () => g.js(() => [...V.lib.tracks.values()].filter((x) => x.rootId).length);
+  const root = () => g.js(() => [...V.lib.roots.keys()][0]);
+  const rescan = async () => {
+    await g.js(() => V.ui.go('ajustes'));
+    await g.p.click(`[data-act="rescan"]`);
+  };
+  const ask = '#layer .dlg:has(h2:text("Tirar as músicas que sumiram?"))';
+
+  await g.step('uma pasta de 24 músicas entra na biblioteca', async () => {
+    await g.js(async () => {
+      const root = { id: 'pteste', name: 'Minhas músicas', handle: window.__pasta.top, added: Date.now() };
+      V.lib.roots.set(root.id, root);
+      await V.lib.scanRoot(root, V.ui.askGone);
+    });
+    eq([await root(), await songs()], ['pteste', 24], 'pasta e músicas');
+    await g.js(() => V.lib.toggleLike([...V.lib.tracks.values()].find((x) => x.rootId).id));
+  });
+
+  await g.step('duas músicas apagadas da pasta saem sem pergunta', async () => {
+    await g.js(async () => (await window.__pasta.tirar(0), await window.__pasta.tirar(1)));
+    await rescan();
+    await g.toast('2 removidas');
+    eq(await songs(), 22, 'músicas');
+  });
+
+  await g.step('a pasta volta vazia: a Trilha pergunta antes de tirar tudo, e "Manter" guarda as músicas', async () => {
+    await g.js(async () => {
+      for (let i = 2; i < 24; i++) await window.__pasta.tirar(i);
+    });
+    await rescan();
+    await g.p.waitForSelector(ask);
+    ok(/22/.test(await g.p.textContent(ask)), 'o diálogo devia dizer quantas sumiram: ' + (await g.p.textContent(ask)));
+    await g.shot('pasta vazia');
+    await g.p.locator(ask).locator('button', { hasText: 'Manter' }).click();
+    await g.toast('ausentes continuam');
+    eq(await songs(), 22, 'músicas');
+  });
+
+  await g.step('sem ninguém para responder (a leitura sozinha ao abrir), nada sai; os arquivos voltam e tudo toca', async () => {
+    eq(await g.js(async () => (await V.lib.scanRoot([...V.lib.roots.values()][0])).kept), 22, 'mantidas');
+    await g.js(async () => {
+      for (let i = 2; i < 24; i++) await window.__pasta.por(i);
+    });
+    await rescan();
+    await g.until(() => [...document.querySelectorAll('#toasts .toast')].some((x) => /lida de novo: 0 novas$/.test(x.textContent)), null, 'a leitura terminar');
+    const r = await g.js(() => ({ n: [...V.lib.tracks.values()].filter((x) => x.rootId).length, curtidas: [...V.lib.tracks.values()].filter((x) => x.rootId && x.liked).length }));
+    ok(r.n === 22, JSON.stringify(r));
+  });
+
+  await g.step('a pessoa confirma que apagou: aí as músicas saem', async () => {
+    await g.js(async () => {
+      for (let i = 2; i < 24; i++) await window.__pasta.tirar(i);
+    });
+    await rescan();
+    await g.p.waitForSelector(ask);
+    await g.p.locator(ask).locator('button', { hasText: 'Tirar' }).click();
+    await g.toast('22 removidas');
+    eq(await songs(), 0, 'músicas');
+  });
+  await g.close();
+}
+
+/* =================== volume =================== */
+async function volume() {
+  const g = await t.open('volume no computador', PC);
+  await g.step('quem começa agora ouve o som do arquivo, sem redução (100%)', async () => {
+    eq(await player(g), { volume: 1, som: 1, mudo: false }, 'volume');
+    eq(await g.js(() => document.querySelector('#vol').value), '100', 'barra de volume');
+  });
+  await g.step('quem estava no volume de fábrica de antes (80%) passa para 100% uma vez, com um aviso', async () => {
+    await leave(g, { volume: 0.8, v: null });
+    await reload(g);
+    eq(await player(g), { volume: 1, som: 1, mudo: false }, 'volume');
+    await g.toast('O volume da Trilha foi de 80% para 100%');
+    await reload(g);
+    ok(!(await g.js(() => /volume da Trilha/.test(document.querySelector('#toasts').textContent))), 'o aviso apareceu de novo');
+  });
+  await g.step('o volume que a pessoa escolheu fica, mesmo que seja 80%', async () => {
+    for (const x of [{ volume: 0.5, v: null }, { volume: 0.8, v: 2 }]) {
+      await leave(g, x);
+      await reload(g);
+      eq((await player(g)).volume, x.volume, `guardado ${JSON.stringify(x)}`);
+    }
+    await g.js(() => (V.player.setVolume(1), V.player.toggleMute(), V.player.flush()));
+    await reload(g);
+    eq(await player(g), { volume: 1, som: 1, mudo: true }, 'mudo');
+  });
+  await g.step('pausar enquanto a música ainda abre: ela fica pronta, mas não começa', async () => {
+    await g.js(async () => {
+      const ids = [...V.lib.tracks.keys()];
+      await V.lib.getFile(V.lib.tracks.get(ids[1]), false); // as de exemplo são feitas na primeira vez
+      const get = V.lib.getFile;
+      V.lib.getFile = async (...a) => (await new Promise((r) => setTimeout(r, 500)), get(...a));
+      void V.player.playContext(ids, 1, null);
+      setTimeout(() => V.player.pause(), 150); // o botão do fone, ou o da notificação
+    });
+    await g.until(() => V.player.isLoaded() && !V.player.loading, null, 'abrir a música');
+    await g.p.waitForTimeout(400);
+    ok(!(await g.js(() => V.player.isPlaying())), 'começou a tocar mesmo pausada');
+    await g.js(() => V.player.play());
+    await g.playing(null);
+  });
+  await g.close();
+
+  const f = await t.open('volume no celular', PHONE);
+  await f.step('no celular o som sai inteiro: quem manda é o botão do aparelho, e nada na tela abaixa', async () => {
+    for (const x of [{}, { volume: 0.8, v: null }, { volume: 0.3, v: 2, muted: true }]) {
+      if (Object.keys(x).length) await leave(f, x), await reload(f);
+      const p = await player(f);
+      ok(p.som === 1 && !p.mudo, `guardado ${JSON.stringify(x)}: ${JSON.stringify(p)}`);
+    }
+    ok(!(await f.js(() => /volume da Trilha/.test(document.querySelector('#toasts').textContent))), 'aviso de volume no celular');
+    await f.js(() => void V.player.playContext([...V.lib.tracks.keys()], 0, null));
+    await f.playing(null);
+    await f.js(() => V.ui.openNp());
+    await f.p.waitForTimeout(400);
+    const seen = await f.js(() => ['#b-mute', '#vol', '#fx-mute', '#fx-vol'].filter((s) => document.querySelector(s) && getComputedStyle(document.querySelector(s)).display !== 'none'));
+    eq(seen, [], 'controles de volume à mostra');
+  });
+  await f.close();
+}
+
+/* =================== dedo na tela =================== */
+async function dedo() {
+  const g = await t.open('celular', PHONE);
+  await fill(g, 400);
+  await g.step('a linha tocada some da página com o dedo ainda nela: a tela continua se atualizando', async () => {
+    await g.js(() => V.ui.go('musicas'));
+    await g.p.waitForSelector('#view .tr');
+    await g.p.waitForTimeout(300);
+    await g.touch('touchStart', 150, 600);
+    for (let i = 1; i <= 10; i++) {
+      await g.touch('touchMove', 150, 600 - i * 45);
+      await g.p.waitForTimeout(16);
+    }
+    await g.js(() => document.querySelector('main').scrollBy(0, 6000)); // a lista troca as linhas
+    await g.p.waitForTimeout(200);
+    await g.touch('touchEnd');
+    await g.p.waitForTimeout(1500);
+    await g.js(() => {
+      window.__antes = document.querySelector('#view').firstElementChild;
+      V.ui.refreshSoon();
+    });
+    await g.until(() => window.__antes !== document.querySelector('#view').firstElementChild, null, 'a tela se refazer (ela achava que o dedo continuava ali)', 3000);
+  });
+  await g.close();
+}
+
+/* =================== a abertura, com o banco lento ou que não abre =================== */
+async function abertura() {
+  // window.__banco: 'lento' (responde depois de 5 s) ou 'recusa' (dá erro); fica guardado para as recargas.
+  const g = await t.open('abertura', PHONE, (ctx) =>
+    ctx.addInitScript(() => {
+      const mode = () => sessionStorage.getItem('teste-banco') || '';
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (name, ...a) {
+        if (name !== 'vitrola' || !mode()) return open.call(this, name, ...a);
+        const r = open.call(this, mode() === 'recusa' ? 'vitrola-recusa' : name, ...a);
+        const h = {};
+        for (const k of ['onsuccess', 'onerror', 'onupgradeneeded']) Object.defineProperty(r, k, { get: () => h[k], set: (f) => (h[k] = f) });
+        if (mode() === 'recusa') r.addEventListener('success', () => (r.result.close(), h.onerror && h.onerror.call(r, new Event('error'))));
+        else r.addEventListener('success', (e) => setTimeout(() => h.onsuccess && h.onsuccess.call(r, e), 5000));
+        return r;
+      };
+    })
+  );
+  const mode = (m) => g.js((m) => sessionStorage.setItem('teste-banco', m), m);
+
+  await g.step('com uma fila guardada, o banco demora 5 s: a tela explica a espera e a biblioteca abre inteira', async () => {
+    await g.js(() => {
+      const ids = [...V.lib.tracks.keys()];
+      V.lib.createPlaylist('Guardada', ids.slice(0, 4));
+      V.player.playContext(ids, 2, null);
+      V.player.addToQueue(ids.slice(5, 8));
+    });
+    await g.playing(null);
+    await g.js(() => (V.player.flush(), new Promise((r) => setTimeout(r, 500))));
+    await mode('lento');
+    await g.p.reload();
+    await g.until(() => /demorando mais que o normal/.test(document.querySelector('#view').textContent), null, 'o aviso de que está demorando', 5000);
+    await g.p.waitForSelector('html.ready', { timeout: 15000 });
+    const r = await g.js(() => ({ guarda: V.store.persistent, playlist: [...V.lib.playlists.values()].some((p) => p.name === 'Guardada'), fila: V.player.queue.length, avisos: document.querySelector('#toasts').textContent }));
+    eq(r, { guarda: true, playlist: true, fila: 3, avisos: '' }, 'depois de abrir');
+  });
+
+  await g.step('o banco não abre: em vez de uma biblioteca vazia, a tela diz o que houve e oferece tentar de novo', async () => {
+    await mode('recusa');
+    await g.p.reload();
+    await g.p.waitForSelector('#view .empty', { timeout: 15000 });
+    const text = await g.p.textContent('#view');
+    ok(/A biblioteca não abriu/.test(text) && /continua guardada neste aparelho/.test(text), text);
+    await g.shot('biblioteca não abriu');
+    await mode('');
+    await g.p.click('#reload');
+    await g.p.waitForSelector('html.ready', { timeout: 15000 });
+    ok(await g.js(() => V.store.persistent && V.player.queue.length === 3), 'a biblioteca não voltou');
+  });
+
+  await g.step('"Abrir sem ela, só por agora": funciona em memória, e a fila de verdade continua guardada', async () => {
+    await mode('recusa');
+    await g.p.reload();
+    await g.p.waitForSelector('#skip', { timeout: 15000 });
+    await g.p.click('#skip');
+    await g.p.waitForSelector('html.ready', { timeout: 15000 });
+    ok(!(await g.js(() => V.store.persistent)), 'devia estar em memória');
+    await g.js(() => (V.player.playContext([...V.lib.tracks.keys()].slice(0, 2), 0, null), V.player.clearQueue(), V.player.flush()));
+    await g.p.evaluate(() => (sessionStorage.clear(), 0)); // o mesmo que fechar a aba
+    await reload(g);
+    const r = await g.js(() => ({ guarda: V.store.persistent, playlist: [...V.lib.playlists.values()].some((p) => p.name === 'Guardada'), fila: V.player.queue.length }));
+    eq(r, { guarda: true, playlist: true, fila: 3 }, 'na volta');
+  });
+  await g.close();
+}
+
+/* =================== todas as telas, menus e janelas, com nomes difíceis, em várias larguras =================== */
+async function telas(label, opts, sizes) {
+  const g = await t.open(label, { serviceWorkers: 'allow', ...opts }, async (ctx) => {
+    await ctx.route('https://api.deezer.com/**', (route) => route.fulfill({ contentType: 'text/javascript', body: `${new URL(route.request().url()).searchParams.get('callback')}({"data":[]})` }));
+    await ctx.addInitScript(() => {
+      window.__espera = (ms = 0) => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), ms));
+      // O que passa dos lados de uma tela sem estar dentro de algo que corta ou rola: é o que faz tudo balançar de
+      // lado sob o dedo. O fundo desfocado do Fluxo e da tela cheia passa de propósito.
+      window.__passa = (sel) => {
+        const root = document.querySelector(sel);
+        if (!root || root.hidden) return ['não abriu'];
+        const at = sel === '#main' ? root.getBoundingClientRect().left : 0;
+        const end = at + (sel === '#main' ? root.clientWidth : innerWidth);
+        const out = [];
+        for (const e of root.querySelectorAll('*')) {
+          const r = e.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1 || (r.right <= end + 1 && r.left >= at - 1) || e.closest('.fx-field, .np-bg')) continue;
+          if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+          let p = e.parentElement;
+          while (p !== root && getComputedStyle(p).overflowX === 'visible') p = p.parentElement;
+          if (p === root) out.push(`${e.tagName.toLowerCase()}.${String(e.className.baseVal ?? e.className).trim().replace(/\s+/g, '.')} (${Math.round(r.left)} a ${Math.round(r.right)}, a tela vai de ${Math.round(at)} a ${Math.round(end)})`);
+        }
+        return out.slice(0, 2);
+      };
+    });
+  });
+  await g.js(strange);
+  for (const [width, height] of sizes) {
+    const size = `${width}×${height}`;
+    await g.p.setViewportSize({ width, height });
+    await g.p.waitForTimeout(300);
+
+    await g.step(`${size}: nenhuma tela passa da largura, nem com nomes enormes`, async () => {
+      const bad = await g.js(async () => {
+        const L = V.lib;
+        const routes = [...['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'ajustes', 'mix'].map((v) => ({ v })), { v: 'decada', id: '2000' }];
+        for (const [v, m] of [['album', L.albums], ['artista', L.artists], ['playlist', L.playlists]]) for (const id of m.keys()) routes.push({ v, id });
+        const out = [];
+        for (const r of routes) {
+          V.ui.go(r);
+          await __espera(40);
+          for (const x of __passa('#main')) out.push(`${r.v}: ${x}`);
+        }
+        for (const q of ['uma frase', 'umapal', 'feat', '<b>', 'أ', 'nadaparecidocomisso'.repeat(9)]) {
+          V.ui.go('busca');
+          V.ui.setQuery(q);
+          await __espera(120);
+          for (const x of __passa('#main')) out.push(`busca por “${q.slice(0, 20)}”: ${x}`);
+        }
+        V.ui.setQuery('');
+        return out;
+      });
+      ok(!bad.length, bad.slice(0, 4).join(' | '));
+    });
+
+    await g.step(`${size}: a barra, a fila, "Tocando agora" e o Fluxo também não`, async () => {
+      const bad = await g.js(async () => {
+        const by = (re) => [...V.lib.tracks.values()].find((t) => re.test(t.title)).id;
+        const out = [];
+        const see = (name, sel) => __passa(sel).forEach((x) => out.push(`${name}: ${x}`));
+        for (const id of [by(/^Umapal/), by(/^Uma frase/), by(/^أ/)]) {
+          V.player.playContext([id, ...[...V.lib.tracks.keys()].slice(0, 30)], 0, null);
+          await __espera(150);
+          see('barra', '#bar');
+          V.ui.toggleQueue(true), await __espera(300), see('fila', '#queue'), V.ui.toggleQueue(false);
+          V.ui.openNp(), await __espera(400), see('tela cheia', '#np'), V.ui.closeNp(), await __espera(300);
+          V.fluxo.show(true), await __espera(500), see('Fluxo', '#fx'), V.fluxo.show(false), await __espera(300);
+        }
+        // no Fluxo, um álbum, artista ou playlist abre dentro dele
+        V.fluxo.show(true);
+        await __espera(500);
+        for (const [v, m] of [['album', V.lib.albums], ['artista', V.lib.artists], ['playlist', V.lib.playlists]]) {
+          for (const x of [...m.values()].filter((x) => (x.title || x.name).length > 60 || /[<أف]/.test(x.title || x.name))) {
+            V.ui.go({ v, id: x.id });
+            await __espera(120);
+            see(`${v} no Fluxo`, '#fx');
+          }
+        }
+        V.fluxo.show(false);
+        await __espera(300);
+        V.player.pause();
+        return out;
+      });
+      ok(!bad.length, bad.slice(0, 4).join(' | '));
+    });
+
+    await g.step(`${size}: menus e janelas abrem à vista, inteiros na tela, e o foco vai para dentro`, async () => {
+      const bad = await g.js(async () => {
+        const L = V.lib;
+        const pick = (m, re) => [...m.values()].find((x) => re.test(x.title || x.name));
+        const track = pick(L.tracks, /^Umapal/);
+        const list = pick(L.playlists, /^Umapal/);
+        const big = new File([new Uint8Array(9)], 'Uma música.mp3', { type: 'audio/mpeg' });
+        Object.defineProperty(big, 'size', { value: 3e9 });
+        const open = {
+          'menu da música, no canto de baixo': () => V.ui.trackMenu({ x: innerWidth - 5, y: innerHeight - 5 }, track.id),
+          'menu da música, no canto de cima': () => V.ui.trackMenu({ x: 2, y: 2 }, track.id),
+          'Detalhes do arquivo': () => V.ui.details(track),
+          'capa do álbum': () => V.art.pick('a', pick(L.albums, /^Umapal/).id),
+          'foto do artista': () => V.art.pick('r', pick(L.artists, /^Umapal/).id),
+          'mostrar o código': () => V.devices.invite(),
+          'ler o código': () => V.devices.scan(),
+          'conectar pelo link': () => V.devices.join('abc'),
+          'nova playlist': () => V.montar.open(),
+          'montar playlist': () => V.montar.open(list.id, 'list'),
+          'excluir playlist': () => V.ui.confirmDlg('Excluir playlist?', `“${list.name}” será excluída.`, 'Excluir', true),
+          'renomear playlist': () => V.ui.promptDlg('Renomear playlist', 'Nome da playlist', list.name, 'Salvar'),
+          'músicas que sumiram': () => V.ui.askGone({ root: { name: list.name }, gone: 30, total: 66 }),
+          'como guardar as músicas': () => V.ui.importFlow([{ path: 'Uma música.mp3', file: big }]),
+          'atalhos de teclado': () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true })),
+        };
+        const out = [];
+        for (const [name, go] of Object.entries(open)) {
+          go();
+          const el = () => [...document.querySelectorAll('#layer .menu, #layer .dlg')].pop();
+          for (let i = 0; i < 40 && !(el() && !el().getAnimations().some((a) => a.playState === 'running')); i++) await __espera(25);
+          const box = el();
+          if (!box) {
+            out.push(`${name}: não abriu`);
+            continue;
+          }
+          const r = box.getBoundingClientRect();
+          if (!box.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || r.width < 150 || r.height < 60) out.push(`${name}: abriu, mas não dá para ver (${Math.round(r.width)}×${Math.round(r.height)})`);
+          else if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${name}: passa da tela (${[r.left, r.top, r.right, r.bottom].map(Math.round)})`);
+          else for (const x of __passa('#layer')) out.push(`${name}: ${x}`);
+          if (!box.contains(document.activeElement)) out.push(`${name}: o foco ficou fora (${document.activeElement.tagName}#${document.activeElement.id})`);
+          V.ui.closeMenu();
+          V.ui.closeDialogs();
+          for (let i = 0; i < 40 && (i < 2 || el()); i++) await __espera(25);
+          if (el()) out.push(`${name}: não fechou`), (document.querySelector('#layer').textContent = '');
+        }
+        return out;
+      });
+      ok(!bad.length, bad.slice(0, 5).join(' | '));
+    });
+  }
+  await g.close();
+}
+
+/* =================== "Tocando agora" no celular: deitado, e com a letra acompanhando =================== */
+async function deitado() {
+  const g = await t.open('celular deitado', PHONE);
+  await g.js(async () => {
+    const [a] = V.lib.tracks.keys();
+    await V.store.put('lyrics', { id: a, text: Array.from({ length: 40 }, (_, i) => `[00:${String(i).padStart(2, '0')}.00]Linha ${i + 1} da letra`).join('\n') });
+    Object.assign(V.lib.tracks.get(a), { lyr: true });
+    V.player.playContext([...V.lib.tracks.keys()], 0, null);
+    V.ui.openNp();
+  });
+  await g.playing(null);
+  for (const [width, height] of [[667, 375], [760, 340], [800, 360], [915, 412]]) {
+    await g.step(`${width}×${height}: a capa e todos os botões aparecem inteiros, sem rolar e sem um cobrir o outro`, async () => {
+      await g.p.setViewportSize({ width, height });
+      await g.p.waitForTimeout(400);
+      const r = await g.js(() => {
+        const box = (s) => {
+          const e = document.querySelector(s).getBoundingClientRect();
+          return { s, l: Math.round(e.left), t: Math.round(e.top), r: Math.round(e.right), b: Math.round(e.bottom) };
+        };
+        return ['.np-top button', '.np-art', '.np-head', '.np-prog', '.np-btns'].map(box);
+      });
+      for (const a of r) {
+        ok(a.r - a.l > 20 && a.b - a.t > 10 && a.l >= 0 && a.t >= 0 && a.r <= width && a.b <= height, 'fora da tela: ' + JSON.stringify(a));
+        for (const b of r) ok(a === b || a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, `um em cima do outro: ${JSON.stringify([a, b])}`);
+      }
+    });
+  }
+  for (const [nome, width, height] of [['deitado', 800, 360], ['em pé', 360, 700]]) {
+    await g.step(`${nome}: a letra acompanha a música quando a pessoa desce até ela, e nada se mexe antes disso`, async () => {
+      await g.p.setViewportSize({ width, height });
+      await g.js(() => {
+        document.querySelector('.np-body').scrollTop = 0;
+        document.querySelector('#tab-lyrics').click();
+      });
+      await g.until(() => document.querySelectorAll('#np-panel .lyrics p').length === 40, null, 'a letra aparecer');
+      const line = async (s) => {
+        await g.js((s) => V.player.seek(s), s);
+        await g.until((s) => /Linha (\d+)/.exec((document.querySelector('#np-panel .lyrics p.on') || {}).textContent || '')?.[1] >= s, s, `a letra chegar aos ${s} s`);
+        await g.p.waitForTimeout(700);
+        return g.js(() => ({ top: document.querySelector('#np-panel .lyrics p.on').getBoundingClientRect().top, scroll: document.querySelector('.np-body').scrollTop }));
+      };
+      eq((await line(8)).scroll, 0, 'com os botões à vista, a tela rolou');
+      await g.js(() => (document.querySelector('.np-body').scrollTop += document.querySelector('#np-panel').getBoundingClientRect().top - 100));
+      for (const s of [14, 30]) {
+        const r = await line(s);
+        ok(r.top > 40 && r.top < height * 0.7, `aos ${s} s a linha está em ${Math.round(r.top)} de ${height}`);
+      }
+    });
+  }
+  await g.close();
+}
+
+console.log('Situações ruins e cantos da interface');
+const phone = (width, height) => ({ ...t.devices[PHONE], viewport: { width, height }, deviceScaleFactor: 1 });
+const only = process.argv.slice(2);
+const run = (groups) => Promise.all(Object.entries(groups).filter(([name]) => !only.length || only.includes(name)).map(([, fn]) => fn()));
+await run({ computador, pasta, volume });
+await run({ dedo, abertura, deitado });
+await run({ telas: () => Promise.all([telas('telas do computador', PC, [[1440, 900], [860, 600]]), telas('telas do celular', phone(360, 700), [[360, 700], [320, 568], [280, 600], [760, 340]])]) });
+await t.done();

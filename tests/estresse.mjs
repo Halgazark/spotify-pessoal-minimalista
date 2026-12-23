@@ -2,24 +2,33 @@
 // erros na página e de estados impossíveis.
 //
 // Uso:
-//   node tests/estresse.mjs [ações] [semente]
+//   node tests/estresse.mjs [ações] [semente] [cenários]
 //
 //   ações    quantas ações em cada cenário (padrão 400)
 //   semente  número da sequência aleatória (padrão 1). A mesma semente repete as mesmas ações,
-//            então um erro achado aqui pode ser reproduzido.
+//            então um erro achado aqui pode ser reproduzido (com a página ocupada, a ordem do que
+//            acontece por dentro pode variar um pouco).
+//   cenários separados por vírgula (padrão todos): computador, celular, media, estranho, celular-estranho
 //
-// Cenários: computador 1440×900 (escuro, com mudanças de largura), celular 390×844 com toque
-// e tela média 860 px (claro). Cada um começa com os álbuns de exemplo.
+// Cenários, ao mesmo tempo: computador 1440×900 (escuro, com mudanças de largura), celular 390×844 com toque
+// e tela média 860 px (claro), cada um com os álbuns de exemplo; e, desde a 1.7.1, um computador e um celular
+// com uma biblioteca estranha: nomes enormes, vazios, em árabe, com HTML e emojis, álbuns de mesmo nome,
+// arquivos soltos, e músicas de 1 a 3 s, que passam sozinhas para a próxima o tempo todo.
+//
+// Além de cliques, toques e teclas: botão direito, Ctrl e Shift + clique, arrastar, segurar o dedo, deslizar e
+// o Voltar do Android.
 //
 // Falha se aparecer erro no console, erro não tratado ou um estado impossível: música atual,
-// fila ou contexto com música que não existe mais, dois menus abertos ou a tela "Algo deu errado".
+// fila ou contexto com música que não existe mais, dois menus abertos, a tela "Algo deu errado", um texto
+// como "undefined" ou "NaN" na tela, algo que passa da largura da janela, um menu ou diálogo fora dela, o
+// foco fora do diálogo aberto; ou se, no fim, o que está gravado não for o que a tela mostrava.
 // Precisa do Playwright com Chromium, como o tests/e2e.mjs.
 
-import http from 'node:http';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { startServer } from './servidor.mjs';
+import { strange } from './estranha.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const N = Math.max(1, parseInt(process.argv[2], 10) || 400);
@@ -40,22 +49,11 @@ if (!pw) {
   process.exit(2);
 }
 
-/* ---------- servidor estático ---------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
-const server = http.createServer((req, res) => {
-  const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  const file = path.join(ROOT, rel === '/' ? 'index.html' : rel);
-  if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    res.writeHead(404);
-    return res.end('404');
-  }
-  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
-  fs.createReadStream(file).pipe(res);
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const URL_APP = `http://127.0.0.1:${server.address().port}/index.html`;
+/* ---------- o app e o relay de mentira ---------- */
+const { server, port } = await startServer({ root: ROOT });
+const URL_APP = `http://127.0.0.1:${port}/index.html`;
 const utf8 = /utf-?8/i.test(process.env.LC_ALL || process.env.LANG || '') ? {} : { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' };
-const browser = await pw.chromium.launch({ env: { ...process.env, ...utf8 } });
+const browser = await pw.chromium.launch({ env: { ...process.env, ...utf8 }, args: ['--autoplay-policy=no-user-gesture-required'] });
 
 /* ---------- acaso com semente (mulberry32) ---------- */
 function rng(seed) {
@@ -92,8 +90,32 @@ function candidate(r) {
   return { x, y, what };
 }
 
-// Estados que nunca deveriam acontecer.
-function invariants() {
+// O que está gravado é o que a tela mostra? '' se sim.
+async function saved() {
+  await new Promise((r) => setTimeout(r, 1500));
+  const L = V.lib;
+  const S = V.store;
+  if (L.importing) return '';
+  const rows = new Map((await S.all('tracks')).map((t) => [t.id, t]));
+  for (const t of L.tracks.values()) {
+    if (t.src === 'session') continue;
+    const r = rows.get(t.id);
+    if (!r) return `“${t.title}” não está gravada`;
+    if (!!r.liked !== !!t.liked || (r.plays || 0) !== (t.plays || 0)) return `“${t.title}”: a curtida ou a contagem gravada é outra`;
+    rows.delete(t.id);
+  }
+  if (rows.size) return `${rows.size} músicas gravadas que não estão na biblioteca`;
+  const pls = new Map((await S.all('playlists')).map((p) => [p.id, p]));
+  for (const p of L.playlists.values()) {
+    const r = pls.get(p.id);
+    if (!r || r.name !== p.name || r.ids.join() !== p.ids.join()) return `a playlist “${p.name.slice(0, 40)}” gravada é outra`;
+    pls.delete(p.id);
+  }
+  return pls.size ? `${pls.size} playlists gravadas que não estão na biblioteca` : '';
+}
+
+// Estados que nunca deveriam acontecer. deep: também os que custam mais para ver.
+function invariants(deep) {
   const out = [];
   const L = V.lib;
   const P = V.player;
@@ -121,15 +143,41 @@ function invariants() {
     app.inert = was;
     if (top && q.contains(top)) out.push('a fila aparece por cima do Fluxo ou da tela cheia');
   }
+  if (P.audio.volume < 0 || P.audio.volume > 1) out.push('volume fora de 0 a 1');
+  if (P.ctx && !(P.ctx.pos >= -1 && P.ctx.pos < P.ctx.ids.length)) out.push('a posição está fora da lista');
+  if (!deep) return out;
+  const text = document.body.innerText;
+  const odd = text.match(/.{0,40}(\bundefined\b|\bNaN\b|\[object |\bnull\b).{0,40}/);
+  if (odd) out.push('texto estranho na tela: ' + odd[0].replace(/\s+/g, ' '));
+  const root = document.documentElement;
+  if (root.scrollWidth > innerWidth + 1) out.push(`a página passa da largura (${root.scrollWidth} de ${innerWidth})`);
+  const main = document.querySelector('#main');
+  if (main && !main.closest('[inert]') && main.scrollWidth > main.clientWidth + 1) {
+    const lim = main.getBoundingClientRect().left + main.clientWidth;
+    const who = [...main.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > lim + 1).slice(-2).map((e) => `${e.tagName.toLowerCase()}.${String(e.className.baseVal ?? e.className).trim().replace(/\s+/g, '.')}`);
+    out.push(`a tela passa da largura (${main.scrollWidth} de ${main.clientWidth}) em ${location.hash}: ${who.join(', ')}`);
+  }
+  for (const el of document.querySelectorAll('#layer .menu, #layer .dlg')) {
+    if (el.getAnimations({ subtree: false }).some((a) => a.playState === 'running')) continue;
+    const r = el.getBoundingClientRect();
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || !r.width) out.push(`${el.classList[0] === 'menu' ? 'um menu' : 'um diálogo'} abriu invisível: ${el.textContent.trim().slice(0, 40)}`);
+    if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${el.classList[0] === 'menu' ? 'um menu' : 'um diálogo'} passa da tela: ${[r.left, r.top, r.right, r.bottom].map(Math.round)} em ${innerWidth}×${innerHeight}`);
+  }
+  const dlgs = document.querySelectorAll('#layer .dlg');
+  const dlg = dlgs[dlgs.length - 1];
+  if (dlg && !document.querySelector('#layer .menu') && !dlg.contains(document.activeElement)) out.push(`o foco saiu do diálogo aberto (${(dlg.querySelector('h2') || dlg).textContent.trim().slice(0, 40)}): ${document.activeElement.id || document.activeElement.className || document.activeElement.tagName}`);
   return out;
 }
 
-async function scenario(name, opts, mobile) {
+async function scenario(name, opts, mobile, odd) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', deviceScaleFactor: 1, acceptDownloads: true, ...opts });
   // Sem seletor de pastas nativo (abriria uma janela do sistema); o app cai no <input>.
-  await ctx.addInitScript(() => {
+  await ctx.addInitScript((relay) => {
     delete window.showDirectoryPicker;
-  });
+    window.__trilhaSync = { relays: [relay], ice: [] }; // o acaso também abre "Conectar um celular"
+  }, `ws://127.0.0.1:${port}/relay`);
+  // Nada sai daqui: a busca de capas (um script do Deezer) recebe sempre uma lista vazia.
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.fulfill({ contentType: 'text/javascript', body: `${new URL(route.request().url()).searchParams.get('callback') || 'void '}({"data":[]})` }));
   const page = await ctx.newPage();
   const problems = [];
   const log = [];
@@ -142,13 +190,48 @@ async function scenario(name, opts, mobile) {
   page.on('filechooser', (fc) => fc.setFiles([]).catch(() => {}));
   await page.goto(URL_APP);
   await page.waitForSelector('html.ready', { timeout: 20000 });
+  if (odd) await page.evaluate(strange);
   const rnd = rng(SEED * 7919 + name.length);
   const pickOf = (list) => list[Math.floor(rnd() * list.length)];
+  const wait = (ms) => page.waitForTimeout(ms);
+  const cdp = mobile ? await ctx.newCDPSession(page) : null;
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
   for (let i = 0; i < N; i++) {
     const r = rnd();
     let act = '';
     try {
-      if (r < 0.55) {
+      if (r < 0.12) {
+        // Gestos: o que não é um clique simples.
+        const c = await page.evaluate(candidate, rnd());
+        const to = { x: Math.round(rnd() * 1000), y: Math.round(rnd() * 1000) };
+        if (!c) continue;
+        const kind = mobile ? pickOf(['segura', 'desliza', 'desliza', 'Voltar', 'Voltar']) : pickOf(['botão direito em', 'botão direito em', 'Ctrl + clique em', 'Shift + clique em', 'arrasta', 'arrasta']);
+        act = `${kind} ${kind === 'Voltar' ? '' : c.what}`;
+        log.push(act);
+        const vp = page.viewportSize();
+        const x1 = Math.min(vp.width - 3, Math.round((to.x / 1000) * vp.width) + 1);
+        const y1 = Math.min(vp.height - 3, Math.round((to.y / 1000) * vp.height) + 1);
+        if (kind === 'segura') {
+          await touch('touchStart', c.x, c.y);
+          await wait(650);
+          await touch('touchEnd');
+        } else if (kind === 'desliza') {
+          await touch('touchStart', c.x, c.y);
+          for (let k = 1; k <= 6; k++) await touch('touchMove', c.x + ((x1 - c.x) * k) / 6, c.y + ((y1 - c.y) * k) / 6), await wait(12);
+          await touch('touchEnd');
+        } else if (kind === 'Voltar') {
+          // No Chromium daqui, quem faz o papel do Voltar é o Esc, sem a página ver a tecla (navegador.mjs).
+          await page.evaluate(() => addEventListener('keydown', (e) => e.key === 'Escape' && e.stopImmediatePropagation(), { capture: true, once: true }));
+          await page.keyboard.press('Escape');
+        } else if (kind === 'arrasta') {
+          await page.mouse.move(c.x, c.y);
+          await page.mouse.down();
+          await page.mouse.move(x1, y1, { steps: 6 });
+          await wait(40);
+          await page.mouse.up();
+        } else if (kind.startsWith('botão')) await page.mouse.click(c.x, c.y, { button: 'right' });
+        else await page.mouse.click(c.x, c.y, { modifiers: [kind.startsWith('Ctrl') ? 'Control' : 'Shift'] });
+      } else if (r < 0.55) {
         const c = await page.evaluate(candidate, rnd());
         if (!c) continue;
         act = (mobile ? 'toca ' : 'clica ') + c.what;
@@ -173,7 +256,8 @@ async function scenario(name, opts, mobile) {
         await page.evaluate(() => (location.hash = 'busca'));
         await page.waitForTimeout(80);
         const box = page.locator('#q');
-        if (await box.isVisible().catch(() => false)) await box.fill(w);
+        // fill() escreveria até por baixo de uma janela aberta, onde ninguém alcança.
+        if ((await box.isVisible().catch(() => false)) && !(await page.evaluate(() => !!document.querySelector('#layer .dlg')))) await box.fill(w);
       } else if (r < 0.96) {
         act = 'rola a tela';
         log.push(act);
@@ -198,20 +282,35 @@ async function scenario(name, opts, mobile) {
       if (!/Target closed|detached|navigat|Execution context/i.test(String(e))) note('teste', `${act}: ${String(e.message || e).split('\n')[0]}`);
     }
     await page.waitForTimeout(90);
-    const bad = await page.evaluate(invariants).catch(() => []);
+    const deep = i % 4 === 3;
+    let bad = await page.evaluate(invariants, deep).catch(() => []);
+    // O que custa mais para ver pode ter pego a tela no meio de uma mudança: só vale se durar.
+    if (deep && bad.length) {
+      await page.waitForTimeout(700);
+      bad = await page.evaluate(invariants, deep).catch(() => []);
+    }
     for (const b of bad) note('estado', b);
     if (problems.length > 20) break;
   }
   const n = log.length;
+  const lost = await page.evaluate(saved).catch((e) => 'não deu para conferir: ' + String(e.message || e).split('\n')[0]);
+  if (lost) note('gravação', lost);
   await ctx.close();
   return { name, n, problems };
 }
 
 const results = [];
 console.log(`Estresse: ${N} ações por cenário, semente ${SEED}`);
-results.push(await scenario('computador', {}, false));
-results.push(await scenario('celular', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, true));
-results.push(await scenario('tela média clara', { viewport: { width: 860, height: 760 }, colorScheme: 'light' }, false));
+const PHONE = { ...pw.devices['Galaxy S24'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 };
+const all = {
+  computador: () => scenario('computador', {}, false),
+  celular: () => scenario('celular', PHONE, true),
+  media: () => scenario('tela média clara', { viewport: { width: 860, height: 760 }, colorScheme: 'light' }, false),
+  estranho: () => scenario('computador com a biblioteca estranha', {}, false, true),
+  'celular-estranho': () => scenario('celular com a biblioteca estranha', { ...PHONE, colorScheme: 'light', viewport: { width: 360, height: 700 } }, true, true),
+};
+const only = (process.argv[4] || Object.keys(all).join()).split(',');
+results.push(...(await Promise.all(only.map((k) => all[k]()))));
 await browser.close();
 server.close();
 

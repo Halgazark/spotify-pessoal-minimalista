@@ -156,6 +156,7 @@ async function computador() {
 
   await step('no rio, o aleatório só liga o modo (com o foco nele); ▶ começa por qualquer uma', async () => {
     await open('playlist:' + pl);
+    await until(() => !V.player.loading, null, 'a música acabar de abrir');
     const was = await js(() => ({ id: V.player.current, on: V.player.isPlaying() }));
     await p.locator('.fx-in-acts [data-act="shuffle-toggle"]').focus();
     await p.keyboard.press('Enter');

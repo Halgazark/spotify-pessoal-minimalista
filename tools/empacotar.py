@@ -2,8 +2,8 @@
 """
 Gera o pacote para compartilhar a Trilha com pessoas ou com outras IAs.
 
-    python3 tools/empacotar.py          (versão 1.7, a atual)
-    python3 tools/empacotar.py 1.8      (outra versão)
+    python3 tools/empacotar.py          (a versão que está em js/util.js)
+    python3 tools/empacotar.py 1.8      (outro número no nome dos arquivos)
 
 Cria em dist/:
   trilha-<versão>.zip          o projeto inteiro (código, documentação, testes e ferramentas) numa pasta trilha/
@@ -56,6 +56,20 @@ def ordenar(lista):
     return sorted(lista, key=lambda c: (prioridade.get(c, len(prioridade)), c))
 
 
+def versao_do_app():
+    """O número em js/util.js. O index.html tem de dizer o mesmo: é por ele que o sw.js percebe uma versão nova."""
+    def achar(caminho, padrao):
+        with open(os.path.join(RAIZ, *caminho.split('/')), encoding='utf-8') as f:
+            m = re.search(padrao, f.read())
+        return m.group(1) if m else None
+
+    no_util = achar('js/util.js', r"V\.versao = '([^']+)'")
+    no_index = achar('index.html', r'<meta name="versao" content="([^"]+)"')
+    if not no_util or no_util != no_index:
+        sys.exit(f'A versão está diferente em js/util.js ({no_util}) e no index.html ({no_index}). Deixe as duas iguais.')
+    return no_util
+
+
 def kb(n):
     return f'{n / 1024:.1f} KB'.replace('.', ',')
 
@@ -67,7 +81,8 @@ def cerca(texto):
 
 
 def main():
-    versao = sys.argv[1] if len(sys.argv) > 1 else '1.7'
+    atual = versao_do_app()
+    versao = sys.argv[1] if len(sys.argv) > 1 else atual
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.\-]*', versao):
         sys.exit('Versão inválida. Use algo como 1.0, 1.1 ou 2.0-beta.')
     lista = ordenar(arquivos())

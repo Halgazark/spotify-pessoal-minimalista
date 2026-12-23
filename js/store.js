@@ -20,16 +20,28 @@
   const mem = Object.fromEntries(STORES.map((s) => [s, new Map()]));
   const keyOf = (store, v) => (store === 'kv' ? v.k : v.id);
   let db = null;
+  // Já houve uma biblioteca neste navegador? Quem diz é a cópia do estado do player no localStorage (player.js).
+  const known = () => {
+    try {
+      return !!localStorage.getItem('vitrola:player');
+    } catch {
+      return false;
+    }
+  };
 
-  function open() {
+  // Uma tentativa de abrir o banco. Resolve com ele, com null (o navegador recusou) ou com undefined, se
+  // nada respondeu em ms.
+  function open(ms) {
     return new Promise((resolve) => {
       let done = false;
       const end = (d) => {
-        if (done) return d && d.close();
+        if (done) return void (d && d.close());
         done = true;
+        clearTimeout(timer);
+        if (d) d.onversionchange = () => d.close();
         resolve(d);
       };
-      setTimeout(() => end(null), 5000);
+      const timer = setTimeout(end, ms);
       try {
         const req = indexedDB.open('vitrola', 1);
         req.onupgradeneeded = () => {
@@ -44,35 +56,72 @@
       }
     });
   }
+  // Num navegador que não deixa guardar nada (modo privado, página sem armazenamento), a recusa vem na hora, e a
+  // Trilha funciona em memória. Num aparelho ocupado, a resposta demora, e um erro pode ser passageiro: com uma
+  // biblioteca já guardada aqui, espera bem mais e tenta de novo. Abrir em memória pareceria que ela sumiu.
+  const PATIENCE = 45000;
+  const SEM = 'trilha:sem-biblioteca'; // sessionStorage: a pessoa escolheu abrir em memória (app.js)
+  async function connect() {
+    const had = known();
+    try {
+      if (sessionStorage.getItem(SEM)) return null;
+    } catch {}
+    for (const wait of had ? [0, 700, 2500] : [0]) {
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      const d = await open(had ? PATIENCE : 8000);
+      if (d) return d;
+      if (d === undefined) break; // nem respondeu: insistir só dobraria a espera
+    }
+    if (had) throw Object.assign(new Error('A sua biblioteca não respondeu agora. Ela continua guardada neste aparelho: feche as outras janelas da Trilha e tente de novo.'), { code: 'biblioteca' });
+    return null;
+  }
 
   // Uma cópia da Trilha sem a vez (copias.js) não grava: a biblioteca dela na memória pode estar velha,
   // e o que ela gravasse desfaria o que a cópia com a vez mudou. force: o recado que ela deixa para
   // depois de recarregar (pwa.js, músicas abertas pelo sistema).
   const muted = () => !!(V.copia && V.copia.mute);
+  // O navegador pode fechar a conexão com o banco por conta própria (quando ele refaz o armazenamento, por
+  // exemplo). Aí nada mais seria lido nem gravado até recarregar a página: abre outra, uma vez só para todos.
+  let again = null;
+  const reopen = () =>
+    (again =
+      again ||
+      open(PATIENCE).then((d) => {
+        again = null;
+        if (d) db = d;
+        return !!d;
+      }));
   // Executa fn(objectStore) numa transação e resolve com o resultado do último pedido.
-  function run(store, mode, fn, force) {
+  function run(store, mode, fn, force, retried) {
     if (mode === 'readwrite' && !force && muted()) return Promise.resolve();
     return new Promise((resolve, reject) => {
       let t;
       try {
         t = db.transaction(store, mode);
       } catch (e) {
-        return reject(e);
+        if (retried || !e || e.name !== 'InvalidStateError') return reject(e);
+        return void reopen().then((ok) => (ok ? run(store, mode, fn, force, true).then(resolve, reject) : reject(e)));
       }
       let out;
       const req = fn(t.objectStore(store));
       if (req) req.onsuccess = () => (out = req.result);
       t.oncomplete = () => resolve(out);
-      t.onerror = () => reject(t.error);
+      // O erro vem no pedido: o da transação só é preenchido depois, quando ela é cancelada.
+      t.onerror = (e) => reject((e.target && e.target.error) || t.error);
       t.onabort = () => reject(t.error || new Error('Transação cancelada'));
     });
   }
 
   const S = {
     persistent: false,
+    // Abrir em memória, mesmo com uma biblioteca guardada que não respondeu: vale até fechar a aba.
+    skip() {
+      try {
+        sessionStorage.setItem(SEM, '1');
+      } catch {}
+    },
     async init() {
-      db = typeof indexedDB === 'undefined' ? null : await open();
-      if (db) db.onversionchange = () => db.close();
+      db = typeof indexedDB === 'undefined' ? null : await connect();
       S.persistent = !!db;
       return S.persistent;
     },
@@ -147,6 +196,17 @@
         return null;
       }
     },
+    // Quantos bytes ainda cabem, ou null quando o navegador não conta. Desde a versão 133, o Chrome e o Edge
+    // respondem sempre "o que já usa + 10 GB" (ou o tamanho do disco, em GB inteiros), haja o que houver no
+    // aparelho, para um site não reconhecer a pessoa por isso: esse número não serve. Sem ele, quem grava
+    // muito precisa estar pronto para o erro de falta de espaço (V.store.isFull).
+    async free() {
+      const e = await S.estimate();
+      if (!e || !e.quota) return null;
+      const left = Math.max(0, e.quota - (e.usage || 0));
+      return left % 1024 ** 3 === 0 ? null : left;
+    },
+    isFull: (err) => /quota/i.test(String(err && err.name)),
     // Pede ao navegador para não apagar os dados quando faltar espaço.
     async persist() {
       try {

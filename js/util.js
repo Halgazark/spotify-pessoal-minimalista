@@ -278,7 +278,9 @@
   // completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.7';
+  V.versao = '1.7.1';
+  // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
+  V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));
   V.emit = (name, detail) => bus.dispatchEvent(new CustomEvent(name, { detail }));
 })();

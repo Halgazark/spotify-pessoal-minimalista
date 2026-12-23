@@ -72,7 +72,7 @@
   const emptyLibrary = () => `<div class="view"><div class="empty big">
       <span class="logo" aria-hidden="true"></span>
       <h1>Sua biblioteca está vazia</h1>
-      <p>Adicione a pasta onde ficam seus MP3, FLAC e outros arquivos de música. Tudo fica no seu computador: nada é enviado para a internet.</p>
+      <p>Adicione a pasta onde ficam seus MP3, FLAC e outros arquivos de música. Tudo fica neste aparelho: nada é enviado para a internet.</p>
       <div class="row" style="justify-content:center"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
       <p class="hint">Ou arraste arquivos e pastas para esta janela. <button class="link" data-act="restore-demo">Ver músicas de exemplo</button></p>
     </div></div>`;
@@ -80,7 +80,7 @@
     const st = L.stats();
     let h = '';
     if ([...L.tracks.values()].some((t) => t.src === 'demo'))
-      h += `<div class="note acc">${icon('wave')}<p><strong>Estas são músicas de exemplo</strong>Foram compostas aqui mesmo pelo navegador, para você ver como tudo funciona. Quando você adicionar as suas, elas saem sozinhas.</p><div class="row"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">Arquivos</button></div></div>`;
+      h += `<div class="note acc">${icon('wave')}<p><strong>Estas são músicas de exemplo</strong>Foram compostas aqui mesmo, no seu aparelho, para você ver como tudo funciona. Quando você adicionar as suas, elas saem sozinhas.</p><div class="row"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">Arquivos</button></div></div>`;
     if (st.unavailable)
       h += `<div class="note">${icon('info')}<p><strong>${u.plural(st.unavailable, 'música indisponível', 'músicas indisponíveis')}</strong>Foram adicionadas só para uma sessão. Adicione a mesma pasta de novo para ouvir; curtidas e playlists continuam guardadas.</p><button class="btn" data-act="add-folder">Adicionar pasta</button></div>`;
     return h + '<div id="perm-note" hidden></div>';
@@ -106,7 +106,7 @@
     const starts = [
       [...L.tracks.values()].some((t) => t.liked) && start('data-go="curtidas"', 'heartf', 'Curtidas', true),
       st.tracks >= 12 && start('data-go="mix"', 'wave', 'Mix do dia'),
-      start('data-act="shuffle-all" aria-label="Tocar tudo no aleatório"', 'shuffle', '<span>Tocar tudo<span class="wide"> no aleatório</span></span>'),
+      start('data-act="shuffle-all" aria-label="Tocar tudo no aleatório"', 'shuffle', '<span>Tocar tudo<span class="t-wide"> no aleatório</span></span>'),
       (L.history.length || (R.log && R.log.length)) && start(`data-go="retrospectiva" data-id="${retroYear()}"`, 'stats', 'Retrospectiva', true),
     ].filter(Boolean);
     const recent = L.recentSources(12);
@@ -364,7 +364,7 @@
     p.ids.forEach((id, pi) => L.tracks.has(id) && items.push({ id, i: i++, pi }));
     const ids = items.map((it) => it.id);
     const missing = p.ids.length - ids.length;
-    const add = `<button class="btn" data-act="pl-add" data-id="${esc(p.id)}" aria-label="Adicionar músicas">${icon('plus')}<span class="wide">Adicionar músicas</span><span class="slim">Adicionar</span></button>`;
+    const add = `<button class="btn" data-act="pl-add" data-id="${esc(p.id)}" aria-label="Adicionar músicas">${icon('plus')}<span class="t-wide">Adicionar músicas</span><span class="t-slim">Adicionar</span></button>`;
     const edit = ids.length > 1 ? `<button class="ib pl-ed" data-act="pl-edit" data-id="${esc(p.id)}" aria-label="Editar playlist" title="Editar: nome, ordem e o que sai">${icon('edit')}</button>` : '';
     // Arrastar a linha é do mouse; no toque, a ordem muda na tela de montar, pela alça de cada música.
     const hint = UI.FINE ? '<p class="muted pl-hint">Arraste para mudar a ordem. Com Ctrl ou Shift, um clique seleciona várias.</p>' : `<button class="btn sm pl-hint" data-act="pl-edit" data-id="${esc(p.id)}">${icon('grip')}Mudar a ordem</button>`;
@@ -584,7 +584,7 @@
       : st.tracks >= 12
         ? `<button class="btn primary" data-act="play" data-ctx="mix">${icon('play')}Tocar o Mix do dia</button>`
         : `<button class="btn primary" data-act="shuffle-all">${icon('shuffle')}Tocar tudo no aleatório</button>`;
-    return `<div class="empty">${icon('stats')}<h2>Sua retrospectiva começa agora</h2><p>Cada música que você ouvir entra aqui: as mais ouvidas, os artistas favoritos, os horários e as sequências de dias. As contas são feitas no seu navegador.</p>${btn}</div>`;
+    return `<div class="empty">${icon('stats')}<h2>Sua retrospectiva começa agora</h2><p>Cada música que você ouvir entra aqui: as mais ouvidas, os artistas favoritos, os horários e as sequências de dias. As contas são feitas aqui, no seu aparelho.</p>${btn}</div>`;
   }
   function retroHTML(s) {
     const ctx = 'retro:' + s.id;
@@ -740,7 +740,7 @@
     if (r.id) retroSel = String(r.id); // o atalho da tela inicial abre num ano
     return {
       title: 'Retrospectiva',
-      html: `<div class="view">${pageH('Retrospectiva', 'Calculada aqui no seu navegador. Nada sai do seu computador.')}<div class="r-body" id="retro-body"><p class="muted r-wait" hidden>Calculando…</p></div></div>`,
+      html: `<div class="view">${pageH('Retrospectiva', 'Calculada aqui mesmo. Nada sai dos seus aparelhos.')}<div class="r-body" id="retro-body"><p class="muted r-wait" hidden>Calculando…</p></div></div>`,
       mount(el) {
         const box = el.querySelector('#retro-body');
         // Diário já lido: desenha na hora, para a rolagem voltar ao lugar certo ao redesenhar.
@@ -871,7 +871,7 @@
         ${V.art.available ? `<div class="set-row"><div><b>Buscar fotos e capas na internet</b><p class="d">Procura no Deezer fotos para os artistas e capas para os álbuns sem capa nos arquivos. Vão para a internet só os nomes de artistas, álbuns e músicas. As imagens ficam guardadas no aparelho e aparecem mesmo sem internet.</p></div>${sw('toggle-art', V.art.on, 'Buscar fotos e capas na internet')}</div>` : ''}
         <p class="muted art-status" id="art-status" aria-live="polite">${esc(V.art.statusText())}</p>
         ${V.art.available && V.art.on ? `<div class="row"><button class="btn" data-act="art-again">${icon('refresh')}Procurar de novo</button></div>` : ''}
-        <p class="muted art-hint">Para trocar uma imagem, abra o menu de um artista ou de um álbum e escolha “Trocar foto…” ou “Trocar capa…”: dá para escolher outra imagem${V.art.available ? ' da busca' : ''} ou uma do computador.</p>
+        <p class="muted art-hint">Para trocar uma imagem, abra o menu de um artista ou de um álbum e escolha “Trocar foto…” ou “Trocar capa…”: dá para escolher outra imagem${V.art.available ? ' da busca' : ''} ou uma deste aparelho.</p>
       </section>
       <section id="desk-set" hidden><h2>Aplicativo</h2><div id="desk-body"></div><div id="pwa-body"></div></section>
       <section><h2>Backup</h2>
@@ -880,27 +880,28 @@
       </section>
       <section class="keys-sec"><h2>Atalhos de teclado</h2>${keysHTML()}</section>
       <section><h2>Exemplos</h2>
-        <div class="set-row"><div><b>${demo ? 'Músicas de exemplo ativas' : 'Músicas de exemplo'}</b><p class="d">Seis álbuns fictícios com músicas compostas pelo próprio navegador, para testar o app.</p></div>${demo ? `<button class="btn" data-act="remove-demo">Remover exemplos</button>` : `<button class="btn" data-act="restore-demo">Mostrar exemplos</button>`}</div>
+        <div class="set-row"><div><b>${demo ? 'Músicas de exemplo ativas' : 'Músicas de exemplo'}</b><p class="d">Seis álbuns fictícios com músicas compostas no próprio aparelho, para testar o app.</p></div>${demo ? `<button class="btn" data-act="remove-demo">Remover exemplos</button>` : `<button class="btn" data-act="restore-demo">Mostrar exemplos</button>`}</div>
       </section>
       <section><h2>Histórico de escuta</h2>
-        <div class="set-row"><div><b>Apagar histórico de escuta</b><p class="d">${paired ? 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam neste navegador e nos seus aparelhos conectados. Ao apagar, apaga em todos; suas músicas, curtidas e playlists continuam.' : 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam só neste navegador. Ao apagar, suas músicas, curtidas e playlists continuam.'}</p></div><button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button></div>
+        <div class="set-row"><div><b>Apagar histórico de escuta</b><p class="d">${paired ? 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam neste aparelho e nos que estão conectados a ele. Ao apagar, apaga em todos; suas músicas, curtidas e playlists continuam.' : 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam só neste aparelho. Ao apagar, suas músicas, curtidas e playlists continuam.'}</p></div><button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button></div>
       </section>
       <section><h2>Começar do zero</h2>
-        <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste navegador. Os arquivos do seu computador não são tocados.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
+        <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste aparelho. Os arquivos originais não são tocados.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
       </section>
       <section class="credits"><h2>Sobre</h2>
-        <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do navegador, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de fotos e capas, se você ligar, e o que vai para os aparelhos que você conectar. Feito com HTML, CSS e JavaScript puros.</p>
+        <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do aparelho, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de fotos e capas, se você ligar, e o que vai para os aparelhos que você conectar. Feito com HTML, CSS e JavaScript puros.</p>
         <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
       </section></div>`,
       async mount(el) {
         const est = await V.store.estimate();
+        const free = await V.store.free(); // null: o navegador não diz quanto cabe (store.js)
         const persisted = await V.store.persisted();
         const box = el.querySelector('#storage');
         if (!box || !box.isConnected) return;
         if (!V.store.persistent) box.innerHTML = `<div class="note">${icon('info')}<p><strong>Este navegador não deixa guardar dados aqui</strong>A biblioteca funciona, mas dura só até fechar a página.</p></div>`;
         else if (est && est.quota) {
           const frac = (est.usage || 0) / est.quota;
-          box.innerHTML = `<p><b>${esc(u.fmtBytes(est.usage || 0))}</b> <span class="muted">usados de ${esc(u.fmtBytes(est.quota))} disponíveis para a Trilha neste navegador${st.bytes ? `, ${esc(u.fmtBytes(st.bytes))} em músicas copiadas` : ''}.</span></p><div class="meter" role="img" aria-label="${Math.round(frac * 100)}% usado"><i style="width:${Math.max(0.5, frac * 100).toFixed(1)}%"></i></div><p class="muted" style="font-size:14px">${persisted ? 'Armazenamento protegido: o navegador não apaga estes dados para liberar espaço.' : 'O navegador pode apagar estes dados se o disco ficar muito cheio. Faça um backup de vez em quando.'}</p>`;
+          box.innerHTML = `<p><b>${esc(u.fmtBytes(est.usage || 0))}</b> <span class="muted">usados ${free == null ? 'pela Trilha neste aparelho' : `de ${esc(u.fmtBytes(est.quota))} disponíveis para a Trilha neste aparelho`}${st.bytes ? `, ${esc(u.fmtBytes(st.bytes))} em músicas copiadas` : ''}.</span></p>${free == null ? '' : `<div class="meter" role="img" aria-label="${Math.round(frac * 100)}% usado"><i style="width:${Math.max(0.5, frac * 100).toFixed(1)}%"></i></div>`}<p class="muted" style="font-size:14px">${persisted ? 'Armazenamento protegido: o navegador não apaga estes dados para liberar espaço.' : `O ${V.nativo.on ? 'Android' : 'navegador'} pode apagar estes dados se o ${V.nativo.on ? 'celular' : 'disco'} ficar muito cheio. Faça um backup de vez em quando.`}</p>`;
         } else box.innerHTML = '';
         for (const p of el.querySelectorAll('[data-perm]')) {
           const state = await L.rootPermission(p.dataset.perm, false);

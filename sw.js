@@ -4,8 +4,9 @@
  *
  * Rede primeiro, cópia guardada como reserva:
  *   - com internet, cada arquivo do app vem do servidor e a cópia guardada é renovada, então uma
- *     versão nova aparece na hora, sem número de versão para lembrar de trocar;
+ *     versão nova aparece na hora, sem nada para limpar aqui;
  *   - sem internet, ou com o servidor mudo por mais de 4 s, entra a cópia guardada;
+ *   - uma página nunca mistura versões: veja pages, abaixo;
  *   - ao instalar, guarda logo todos os arquivos de SHELL, para o app abrir sem internet mesmo
  *     antes de passar por todas as telas.
  * As músicas nunca passam por aqui: ficam no IndexedDB do navegador ou nas pastas do aparelho.
@@ -21,6 +22,7 @@ const SHELL = [
   "manifest.json",
   "css/app.css",
   "js/util.js",
+  "js/nativo.js",
   "js/store.js",
   "js/tags.js",
   "js/library.js",
@@ -71,38 +73,110 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Uma página, uma versão. O servidor de um lado e a cópia guardada do outro poderiam juntar na mesma tela o
+// index.html de uma versão com scripts da anterior, e nada garante que os dois se entendam. Quem decide é o
+// index.html de cada página aberta:
+//   'copia'  ele saiu da cópia guardada: os outros arquivos do app saem dela também;
+//   'nova'   ele veio do servidor e mudou: os outros esperam o servidor, porque a cópia deles é da versão
+//            anterior, e a cópia inteira é trocada de uma vez (renew).
+// O index.html leva o número da versão: numa versão nova, ele sempre muda.
+const pages = new Map(); // id da página aberta → 'copia' ou 'nova'
+function mark(id, how) {
+  if (!id) return;
+  pages.delete(id);
+  if (how) pages.set(id, how);
+  if (pages.size > 20) pages.delete(pages.keys().next().value);
+}
+const ROOT = new URL('./', self.location).href;
+// Um arquivo do app (de SHELL)? A pasta do app é o próprio index.html.
+function isApp(url) {
+  const u = url.split(/[?#]/)[0];
+  return u.startsWith(ROOT) && SHELL.includes(u.slice(ROOT.length) || 'index.html');
+}
+// Sempre conferindo com o servidor: o cache do próprio navegador guarda os arquivos do GitHub Pages por 10
+// minutos, e logo depois de uma versão nova ele entregaria os da anterior.
+const ask = (req) => (req.cache === 'no-store' ? fetch(req) : fetch(req, { cache: 'no-cache' }));
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || req.headers.has('range')) return;
   if (req.cache === 'only-if-cached' && req.mode !== 'same-origin') return;
   if (new URL(req.url).origin !== self.location.origin) return;
-  const net = fetch(req);
+  const app = isApp(req.url);
+  if (app && req.mode === 'navigate') return e.respondWith(open(e, ask(req)));
+  const from = app ? pages.get(e.clientId) : '';
+  if (from === 'copia') return e.respondWith(saved(req).then((hit) => (hit ? asks(hit) : ask(req))));
+  const net = ask(req);
   // A cópia sai antes de a página ler a resposta (os .then rodam na ordem em que foram presos).
-  e.waitUntil(
-    net
-      .then((res) => {
-        if (res.status !== 200 || res.type !== 'basic') return;
-        const copy = res.clone();
-        return caches.open(CACHE).then((c) => c.put(req, copy));
-      })
-      .catch(() => {})
-  );
-  e.respondWith(answer(req, net));
+  if (from !== 'nova')
+    e.waitUntil(
+      net
+        .then((res) => {
+          if (res.status !== 200 || res.type !== 'basic') return;
+          const copy = res.clone();
+          return caches.open(CACHE).then((c) => c.put(req, copy));
+        })
+        .catch(() => {})
+    );
+  const out = answer(req, net, from === 'nova' ? WAIT * 5 : WAIT);
+  e.respondWith(app ? out.then(asks) : out);
 });
+// A aba também guarda na memória os arquivos que a página acabou de usar e, ao recarregar, nem perguntaria
+// aqui: pelo cabeçalho do servidor, eles valem 10 minutos. Com este, ela pergunta sempre. Sem os outros quatro,
+// ela pede o arquivo inteiro (quem confere com o servidor é ask) e não estranha o tamanho já descompactado.
+function asks(res) {
+  if (res.status !== 200) return res;
+  const h = new Headers(res.headers);
+  h.set('cache-control', 'no-cache');
+  for (const k of ['etag', 'last-modified', 'content-encoding', 'content-length']) h.delete(k);
+  return new Response(res.body, { status: 200, statusText: res.statusText, headers: h });
+}
 
 async function saved(req) {
   const nav = req.mode === 'navigate';
-  // Sem internet, qualquer página do app abre o index.html guardado.
-  const hit = (await caches.match(req, { ignoreSearch: true })) || (nav ? await caches.match('index.html') : undefined);
+  // Sem internet, qualquer página do app abre o index.html guardado. O endereço da pasta também: a cópia com o
+  // nome index.html é a que é trocada junto com o resto.
+  const hit = (nav && isApp(req.url) ? undefined : await caches.match(req, { ignoreSearch: true })) || (nav ? await caches.match('index.html') : undefined);
   // Alguns servidores trocam /index.html por / com um redirecionamento (o Cloudflare Pages faz isso).
   // A cópia guardada fica marcada como "redirecionada", e o navegador recusa uma resposta assim ao
   // abrir uma página: sem internet, o app não abriria. Por isso ela sai como uma resposta nova.
   return nav && hit && hit.redirected ? new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers: hit.headers }) : hit;
 }
 
-async function answer(req, net) {
+// Abre o app: o index.html do servidor ou, sem internet ou com ele mudo por mais de WAIT, a cópia guardada.
+async function open(e, net) {
+  const id = e.resultingClientId;
+  const old = saved(e.request);
+  const was = old.then((r) => r && r.clone().text());
+  // O texto do index.html, se a resposta é mesmo ele (um redirecionamento, por exemplo, segue como veio).
+  const body = (res) => (res.status === 200 && res.type === 'basic' ? res.clone().text() : null);
+  const fresh = net.then(async (res) => {
+    const [a, b] = await Promise.all([was, body(res)]);
+    return { res, nova: b !== null && a !== undefined && a !== b };
+  });
+  e.waitUntil(fresh.then((x) => x.nova && renew()).catch(() => {}));
   let timer;
-  const slow = new Promise((ok) => (timer = setTimeout(ok, WAIT))).then(() => saved(req)).then((hit) => hit || net);
+  const slow = new Promise((ok) => (timer = setTimeout(ok, WAIT)));
+  const got = await Promise.race([fresh.catch(() => null), slow]);
+  clearTimeout(timer);
+  if (got) return mark(id, got.nova ? 'nova' : ''), got.res;
+  const copy = await old;
+  if (copy) return mark(id, 'copia'), copy;
+  return fresh.then((x) => x.res).catch(() => Response.error());
+}
+// Troca a cópia guardada pela versão nova: tudo ou nada (addAll só grava depois que todos chegaram).
+let renewing = null;
+const renew = () =>
+  (renewing =
+    renewing ||
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(SHELL.map((url) => new Request(url, { cache: 'no-cache' }))))
+      .finally(() => (renewing = null)));
+
+async function answer(req, net, wait) {
+  let timer;
+  const slow = new Promise((ok) => (timer = setTimeout(ok, wait))).then(() => saved(req)).then((hit) => hit || net);
   try {
     return await Promise.race([net, slow]);
   } catch {

@@ -29,7 +29,7 @@
   const touch = matchMedia('(pointer: coarse)').matches;
   // Só os modos de janela de app instalado: "fullscreen" também vale para F11 e para a tela cheia do
   // navegador, numa aba comum.
-  const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches;
+  const standalone = () => V.nativo.on || navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches;
   const pwa = { reg: null, prompt: null, installed: false };
 
   /* ---------- service worker ---------- */

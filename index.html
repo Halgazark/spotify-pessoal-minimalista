@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
+<meta name="versao" content="1.7.1">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -74,7 +75,7 @@
 
   <div class="selbar" id="selbar" role="toolbar" aria-label="Músicas selecionadas" hidden>
     <b id="sel-n" role="status"></b>
-    <button class="btn sm primary" data-act="sel-add" data-need aria-label="Adicionar à playlist" aria-haspopup="menu"><i data-ic="plus"></i><span class="wide">Adicionar à playlist</span><span class="slim">Playlist</span></button>
+    <button class="btn sm primary" data-act="sel-add" data-need aria-label="Adicionar à playlist" aria-haspopup="menu"><i data-ic="plus"></i><span class="t-wide">Adicionar à playlist</span><span class="t-slim">Playlist</span></button>
     <button class="btn sm" id="sel-remove" data-act="sel-remove" data-need title="Remover desta playlist (Delete)">Remover</button>
     <button class="ib" data-act="sel-queue" data-need aria-label="Adicionar à fila" title="Adicionar à fila"><i data-ic="queue"></i></button>
     <button class="ib" data-act="sel-menu" aria-label="Mais opções para as selecionadas" aria-haspopup="menu"><i data-ic="more"></i></button>
@@ -110,7 +111,7 @@
       <button class="ib x-lyr" data-act="open-lyrics" aria-label="Letra" title="Letra"><i data-ic="mic"></i></button>
       <button class="ib mode" id="b-queue" data-act="toggle-queue" aria-label="Fila" aria-pressed="false" title="Fila (Q)"><i data-ic="queue"></i></button>
       <button class="ib" id="b-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
-      <input class="range vol" type="range" id="vol" min="0" max="100" step="1" value="80" aria-label="Volume">
+      <input class="range vol" type="range" id="vol" min="0" max="100" step="1" value="100" aria-label="Volume">
       <button class="ib x-fx" data-act="fluxo" aria-label="Abrir o Fluxo" title="Fluxo (V)"><i data-ic="wave"></i></button>
       <button class="ib x-np" data-act="open-np" aria-label="Tocando agora em tela cheia" title="Tela cheia (F)"><i data-ic="expand"></i></button>
     </div>
@@ -216,7 +217,7 @@
     </div>
     <div class="fx-loud">
       <button class="ib" id="fx-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
-      <input class="range vol" type="range" id="fx-vol" min="0" max="100" step="1" value="80" aria-label="Volume">
+      <input class="range vol" type="range" id="fx-vol" min="0" max="100" step="1" value="100" aria-label="Volume">
     </div>
   </div>
   <div class="fx-river" id="fx-river">
@@ -256,6 +257,7 @@
 <input type="file" id="in-backup" accept=".json,application/json" hidden>
 
 <script src="js/util.js"></script>
+<script src="js/nativo.js"></script>
 <script src="js/store.js"></script>
 <script src="js/tags.js"></script>
 <script src="js/library.js"></script>

@@ -102,6 +102,11 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | Até 1100 px | A coluna "Álbum" das listas some |
 | Até 1239 px | O botão "tela cheia" some da barra do player (a capa e o título também abrem a tela cheia) |
 | Abaixo de 760 px | Celular: abas embaixo (Início, Buscar, Biblioteca, Ajustes); mini player de 64 px com uma linha de progresso de 2 px no topo; cabeçalhos centralizados; atalhos do Início em 2 colunas; a tela de montar uma playlist ocupa tudo, com duas abas |
+| Até 349 px (celular pequeno, zoom do Android no máximo, duas janelas lado a lado) | Os botões dos cabeçalhos perdem o ícone e podem quebrar de linha |
+| Altura até 480 px, deitado (1.7.1) | "Tocando agora": a capa à esquerda (até 38% da largura), o nome, a barra e os botões à direita, tudo na primeira tela; as abas ficam embaixo, e a tela inteira rola |
+
+- **Nomes enormes:** todo texto que a pessoa não controla (título, artista, álbum, busca) quebra em qualquer ponto (`overflow-wrap: anywhere`) ou termina em reticências. Um nome sem espaços não pode empurrar a tela para o lado. `node tests/situacoes.mjs telas` confere todas as telas, menus e janelas em seis tamanhos, com uma biblioteca de nomes estranhos (`tests/estranha.mjs`).
+- **Texto comprido e curto:** um botão que precisa de um rótulo menor no celular leva os dois, em `.t-wide` e `.t-slim`. Não use classes de nome genérico (`wide`, `slim`) fora disso: até a 1.7, a regra que escondia `.wide` no celular escondia também os diálogos largos (`.dlg.wide`), e três janelas abriam invisíveis.
 
 No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(safe-area-inset-bottom)`.
 
@@ -127,11 +132,11 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Chave (`.sw`) | Ajustes | 52 × 30 px (alvo de 44 px de altura), `role="switch"` |
 | Abas (`.seg`) | Tela cheia | Segmentos em pílula: Letra, A seguir, Detalhes |
 | Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu (com "Voltar"). "Ir para o artista" de uma música com vários artistas abre um submenu com cada um |
-| Diálogo (`.dlg`) | Confirmações, nomes | Até 460 px, título 22 px, botões alinhados à direita, destrutivo em coral |
+| Diálogo (`.dlg`) | Confirmações, nomes | Até 460 px (`.wide`, 640 px), título 22 px, botões alinhados à direita, destrutivo em coral. O foco entra no primeiro campo ou no botão principal à vista, um clique no texto não o tira de lá, e ao fechar ele volta para quem abriu |
 | Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada ("Desfazer", "Abrir"), até 2 ao mesmo tempo, sobe acima da barra do player. Um aviso novo do mesmo assunto toma o lugar do anterior: tocar várias vezes seguidas no mesmo botão não pode cobrir a tela. No celular, com um diálogo aberto, vai para o topo: embaixo, cobriria os botões do diálogo |
 | Progresso (`#task`) | Importação, envio entre aparelhos | Canto inferior direito, com título, "12 de 340" e barra fina no destaque. No envio entre aparelhos, "Recebendo do Computador Windows" ou "Enviando para o Celular Android", o tamanho que já passou e o botão "Parar". A importação tem a vez. Em Ajustes, o envio não aparece aqui: o cartão do aparelho já mostra o mesmo |
 | Arrastar arquivos (`#drop`) | Janela inteira | Véu translúcido com desfoque e a mensagem para soltar |
-| Faixas (`.range`) | Progresso e volume | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia). Alvo de 44 px de altura |
+| Faixas (`.range`) | Progresso e, só no computador, volume (1.7.1: no celular quem manda é o botão do aparelho, e a Trilha toca no máximo dela) | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia). Alvo de 44 px de altura |
 | Resumo (`.r-hero`) | Retrospectiva | Painel tingido com o destaque (segue a cor da capa), frase curta, o tempo ouvido em número enorme e quatro ondas finas saindo pela direita (`::after`), na cor do destaque. No celular, as ondas ficam menores, no canto de cima |
 | Número (`.stat`) | Retrospectiva, Ajustes | Cartão `--panel` com o número em negrito e a legenda embaixo. 4 colunas; 2 no celular |
 | Ranking (`.r-song`) | Retrospectiva | Posição, capa, título e artista, "N vezes". A linha inteira toca; ao passar o mouse, a posição vira ▶. Música que saiu da biblioteca fica apagada, com "fora da biblioteca" |
@@ -143,7 +148,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | QR code do pareamento (`.pair`) | Diálogo "Conectar um celular" | Diálogo largo: o QR à esquerda (`.pair-qr`) e, à direita, três passos numerados (`.pair-steps`, números em `--ink`), o estado em negrito (`.pair-st`, `aria-live`) e "Copiar link". O QR é preto sobre branco nos dois temas (as câmeras leem escuro sobre claro), com a margem de 4 módulos da norma e módulos de 5 px inteiros (`--qr` = módulos com a margem; o link dá 49, ou 245 px). Enquanto o código não fica pronto, um quadrado `--panel` pulsa no lugar (`.pair-ph`). No celular, o QR fica centralizado em cima e o texto embaixo |
 | Leitor de código (`.scan`) | Diálogo "Ler código" (celular) | O vídeo da câmera traseira num quadrado (até 320 px, cantos de 14 px, fundo `#111` enquanto a câmera abre), com uma moldura branca de 3 px no meio (`.scan-frame`, a 15% das bordas) e o resto escurecido em 28%. Embaixo, o estado em negrito (`.pair-st`, `aria-live`), a ajuda em `--mute` (`.scan-help`) e "Colar o link" (fantasma, pequeno, ícone `link`, alinhado ao texto como o "Copiar detalhes"), que abre um campo com "Conectar" (`.scan-paste`). Sem câmera, o quadrado some e o campo aparece direto |
 | Detalhes da conexão (`.dev-details`) | Diálogo, quando a área de transferência não aceita "Copiar detalhes" | O texto em 13 px, quebrando linha, num bloco `--panel` com cantos de 10 px, para selecionar e copiar à mão |
-| Trocar foto ou capa (`.picks`) | Menu de artista e de álbum | Diálogo largo: campo de busca, grade de resultados (cartões de pelo menos 96 px, com nome e apoio; a grade rola sozinha para os botões ficarem à vista) e a nota da fonte. O escolhido tem borda no destaque. Botões: "Escolher do computador…", "Voltar ao padrão" (ou "Tirar a capa") e "Cancelar" |
+| Trocar foto ou capa (`.picks`) | Menu de artista e de álbum | Diálogo largo: campo de busca, grade de resultados (cartões de pelo menos 96 px, com nome e apoio; a grade rola sozinha para os botões ficarem à vista) e a nota da fonte. O escolhido tem borda no destaque. Botões: "Escolher deste aparelho…", "Voltar ao padrão" (ou "Tirar a capa") e "Cancelar" |
 
 ### Camadas
 
@@ -216,7 +221,7 @@ A interface alternativa (versão 1.4, refeita na 1.7): tela cheia, para deixar t
   2. palco: a capa (até 480 px, cantos de 20 px, sombra tingida com a cor da capa) e, ao lado, o título, o artista e a letra;
   3. a onda, que é a barra de progresso;
   4. os tempos, com os botões "Letra" e letra inteira entre eles (30 px de desenho, 44 px de alvo);
-  5. os controles, com o tocar de 68 px no destaque: curtir e pôr numa playlist à esquerda; aleatório, anterior, tocar, próxima e repetir no meio; o som à direita, com a faixa de volume a partir de 1000 px;
+  5. os controles, com o tocar de 68 px no destaque: curtir e pôr numa playlist à esquerda; aleatório, anterior, tocar, próxima e repetir no meio; o som à direita, só no computador, com a faixa de volume a partir de 1000 px;
   6. o rio: as abas e os cartões.
 - **A capa se arrasta** para o lado, como uma carta: a próxima aparece por baixo, e, solta depois de 28% da largura, ela sai da tela. Para a direita, volta a anterior. Sem música daquele lado, a capa resiste e volta.
 - **Título:** peso 800, `letter-spacing` -0,035em, no máximo 3 linhas, em três tamanhos pelo comprimento (até 108, 76 ou 54 px; menor com a letra na tela). As palavras entram uma a uma: sobem 0,42em saindo de um desfoque, em 0,8 s, com 60 ms entre elas.
@@ -291,7 +296,10 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - **Ícone adaptável:** vetor com o fundo coral e a onda do mesmo tamanho da do `maskable` (o quadro de 512 vira os 108 dp do ícone, com a onda a 80%). Assim, ele sai igual ao do app instalado pelo Chrome. A mesma onda serve de ícone monocromático (Android 13). No Android 7, PNG feito de `icon-512.png`.
   - **Abertura:** o `icon.svg` a 128 dp sobre o fundo do tema, que some em 300 ms quando o site aparece.
   - **Atalhos:** os desenhos de Retrospectiva (`stats`), Buscar (`search`) e Curtidas (`heart`), em coral sobre branco.
-  - **Ao mudar o ícone,** mude também os vetores do APK e gere um APK novo (`android/LEIA-ME.md`).
+  - **Ao mudar o ícone,** mude também os vetores dos dois APKs e gere APKs novos (`android/LEIA-ME.md`).
+- **O app que toca a música** (`android/player/src/main/res/`, 1.7.1): a mesma onda, com as cores trocadas: onda coral sobre o fundo escuro `#0b0b0c`. É para os dois apps poderem ficar no mesmo celular sem se confundir.
+  - **O símbolo na barra de cima e na notificação** (`drawable/ic_trilha.xml`): só a onda, num quadro de 24 dp, em branco. O Android pinta esse símbolo de uma cor só e ignora o resto: um ícone com fundo viraria um quadrado cheio.
+  - **A cor da notificação** é o coral; em geral, o Android usa a da capa.
 - **Ícone novo:** mude o desenho em `tools/icones.mjs` e rode de novo; mantenha a onda como única figura, sem nome nem letras dentro do ícone. Teste o `maskable` com recorte em círculo antes de trocar. Se mudar a onda, mude junto o `.logo` do CSS e o `drawIcon` do `platform.js`.
 
 ## Movimento
@@ -336,7 +344,7 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
 - **Erros** dizem o que aconteceu e o que fazer, com o botão certo no toast:
   - "Permita o acesso à pasta “Música” para tocar." com o botão "Permitir";
   - "Este navegador não toca ALAC. No Safari funciona; ou converta para FLAC."
-- **Confirmações** só para o que não tem volta ("Limpar a biblioteca?", "Desvincular pasta?"). Elas explicam o que acontece com os arquivos: "Os arquivos do seu computador não são tocados."
+- **Confirmações** só para o que não tem volta ("Limpar a biblioteca?", "Desvincular pasta?"). Elas explicam o que acontece com os arquivos: "Os arquivos originais não são tocados."
 - **Números** com plural certo (`u.plural`: "1 música", "12 músicas") e separador de milhar brasileiro.
 - **Aspas curvas** (“ ”) em nomes vindos da biblioteca.
 - **Termos técnicos** só onde ajudam quem procura, como na dica "Letras embutidas no arquivo (USLT, LYRICS) ou um .lrc com o mesmo nome". Nunca em mensagens de erro.

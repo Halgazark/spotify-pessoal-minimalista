@@ -40,7 +40,7 @@ function worker(net, { onLine = true, site = async () => ({ ok: true }) } = {}) 
       return net(host, asked.filter((h) => h === host).length, o.signal);
     },
   };
-  ctx.self = { addEventListener: (t, fn) => (on[t] = fn), location: { origin: 'https://trilha.test' } };
+  ctx.self = { addEventListener: (t, fn) => (on[t] = fn), location: new URL('https://trilha.test/sw.js') };
   vm.createContext(ctx);
   vm.runInContext(read('sw.js'), ctx, { filename: 'sw.js' });
   const ask = (data = { t: 'rede-local' }) =>

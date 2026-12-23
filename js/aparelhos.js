@@ -44,9 +44,11 @@
   const hasCam = () => !!(media && media.getUserMedia);
   const perm = { camera: 'prompt', microphone: 'prompt' }; // granted | denied | prompt
   const gear = { camera: true, microphone: false }; // o que este aparelho tem (look)
+  // Onde a pessoa libera o que bloqueou.
+  const where = (what) => (V.nativo.on ? `nas configurações do celular (Apps → Trilha → Permissões → ${what})` : `nas configurações do navegador (Configurações do site → ${what})`);
   const ASK = {
-    camera: { label: 'Permitir a câmera', icon: 'camera', want: { video: true }, no: 'A câmera ficou bloqueada. Dá para liberar nas configurações do navegador (Configurações do site → Câmera).', off: 'Não deu para usar a câmera agora.' },
-    microphone: { label: 'Permitir o microfone', icon: 'mic', want: { audio: true }, no: 'O microfone ficou bloqueado. Dá para liberar nas configurações do navegador (Configurações do site → Microfone).', off: 'Não deu para usar o microfone agora.' },
+    camera: { label: 'Permitir a câmera', icon: 'camera', want: { video: true }, no: `A câmera ficou bloqueada. Dá para liberar ${where('Câmera')}.`, off: 'Não deu para usar a câmera agora.' },
+    microphone: { label: 'Permitir o microfone', icon: 'mic', want: { audio: true }, no: `O microfone ficou bloqueado. Dá para liberar ${where('Microfone')}.`, off: 'Não deu para usar o microfone agora.' },
   };
   const askNote = (name) => (name === 'microphone' ? 'O microfone liga por um instante, e nada é gravado.' : coarse.matches ? 'A câmera só serve para ler códigos.' : 'A câmera acende por um instante, e nada é gravado.');
   const permOf = (name) => (navigator.permissions && navigator.permissions.query ? navigator.permissions.query({ name }) : Promise.reject(new Error('sem permissions.query')));
@@ -218,12 +220,15 @@
     }
     if (why === 'nomes') {
       if (fix) return `O Wi-Fi não deixou os dois aparelhos se acharem. Toque em “${ASK[fix].label}”: com essa permissão, o navegador deixa a Trilha usar o endereço ${here} no Wi-Fi, e o ${p.name} consegue achá-lo. ${askNote(fix)}`;
-      if (coarse.matches && perm.camera === 'denied') return 'O Wi-Fi não deixou os dois aparelhos se acharem. Libere a câmera para a Trilha nas configurações do navegador (Configurações do site → Câmera) e toque em “Sincronizar agora”: com essa permissão, o outro aparelho acha este.';
+      if (coarse.matches && perm.camera === 'denied') return `O Wi-Fi não deixou os dois aparelhos se acharem. Libere a câmera para a Trilha ${where('Câmera')} e toque em “Sincronizar agora”: com essa permissão, o outro aparelho acha este.`;
       if (p.show || (p.show == null && isPhone(p.name))) return `O Wi-Fi não deixou os dois aparelhos se acharem. No ${p.name}, abra a Trilha em Ajustes → Seus aparelhos e toque em “${ASK[p.show || 'camera'].label}”: com essa permissão, os dois se acham.`;
       return 'O Wi-Fi não deixou os dois aparelhos se acharem. Confira se os dois estão no mesmo Wi-Fi.';
     }
     return 'Da última vez, não deu para conectar direto. Os dois precisam estar abertos e no mesmo Wi-Fi.';
   }
+  // Músicas que o outro aparelho tem na lista, mas cujo arquivo ele não consegue mais abrir (saiu do lugar, foi
+  // apagado, está com defeito). Elas vêm quando o arquivo voltar.
+  const goneText = (name, n) => `${u.plural(n, 'música não veio', 'músicas não vieram')}: no ${name}, ${n === 1 ? 'o arquivo dela não abre' : 'os arquivos delas não abrem'}.`;
   function warnText(p) {
     if (p.session && !trying(p)) return '';
     // Enquanto tenta de novo, o que fazer continua na tela: as tentativas vêm sozinhas, uma atrás da outra.
@@ -233,8 +238,9 @@
     if (!st) return '';
     const out = [];
     if (st.cellular) out.push('As músicas esperam o celular estar num Wi-Fi.');
-    if (st.full) out.push(`${u.plural(st.full, 'música não coube', 'músicas não couberam')} no espaço livre deste aparelho.`);
+    if (st.full) out.push(`${u.plural(st.full, 'música não coube', 'músicas não couberam')} no espaço livre deste aparelho. Libere espaço e toque em “Sincronizar agora”.`);
     if (st.perm) out.push(`${u.plural(st.perm, 'música esperando', 'músicas esperando')} a permissão da pasta no ${p.name}.`);
+    if (st.gone > 0) out.push(goneText(p.name, st.gone));
     return out.join(' ');
   }
 
@@ -368,17 +374,21 @@
     const name = pair.peer.name;
     const asked = manual.delete(pair.id);
     if (r.ok) {
+      const gone = r.recv.miss - r.recv.perm;
       const bits = [];
       if (r.recv.n) bits.push(`${u.plural(r.recv.n, 'música recebida', 'músicas recebidas')} do ${name}`);
       if (r.sent.n) bits.push(`${u.plural(r.sent.n, 'música enviada', 'músicas enviadas')} para o ${name}`);
-      if (r.result.full) bits.push(`${u.plural(r.result.full, 'não coube', 'não couberam')} no espaço livre`);
       if (bits.length) UI.toast(bits.join(' · '), { ms: 6000 });
+      if (r.result.full) UI.toast(`Falta espaço neste aparelho: ${u.plural(r.result.full, 'música não coube', 'músicas não couberam')}. Libere espaço e toque em “Sincronizar agora”, em Ajustes.`, { ms: 9000 });
+      else if (asked && gone > 0) UI.toast(goneText(name, gone), { ms: 8000 });
       else if (asked) UI.toast(`Tudo sincronizado com o ${name}`);
       if (r.result.cellular) UI.toast('No 4G ou 5G as músicas não vêm: elas chegam quando o celular estiver num Wi-Fi.', { ms: 7000 });
       if (r.recv.perm) UI.toast(`${u.plural(r.recv.perm, 'música ficou', 'músicas ficaram')} para depois: no ${name}, toque em “Permitir” para a Trilha ler a pasta.`, { ms: 9000 });
       return;
     }
     if (r.why === 'parado') return;
+    if (r.why === 'sem espaço') return UI.toast(`Falta espaço neste aparelho para sincronizar com o ${name}. Libere espaço e toque em “Sincronizar agora”, em Ajustes.`, { ms: 9000 });
+    if (r.why === 'arquivo ilegível') return UI.toast(`Não consegui ler ${r.result.bad ? `o arquivo de “${r.result.bad}”` : 'uma das imagens'}: ele pode ter mudado de lugar ou estar com defeito. O envio continua com o resto.`, { ms: 8000 });
     if (r.why === 'trocada') return void (asked && manual.add(pair.id)); // outra tentativa já começou: o resultado vem dela
     if (r.why === 'pausado lá') return UI.toast(`O envio foi pausado no ${name}. Ele continua quando a Trilha abrir de novo lá, ou com “Sincronizar agora” nele.`, { ms: 7000 });
     if (r.recv.total && r.recv.n + r.recv.miss < r.recv.total) return UI.toast(`O envio parou em ${u.num(r.recv.n)} de ${songs(r.recv.total)}. Ele continua quando os dois estiverem abertos.`, { ms: 7000 });
@@ -513,7 +523,8 @@
   async function qrReader() {
     try {
       if (!('BarcodeDetector' in window)) return null;
-      const formats = await BarcodeDetector.getSupportedFormats();
+      // Sem os serviços do Google no celular, a pergunta pode ficar sem resposta.
+      const formats = await Promise.race([BarcodeDetector.getSupportedFormats(), new Promise((r) => setTimeout(r, 3000, []))]);
       return formats.includes('qr_code') ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
     } catch {
       return null;
@@ -545,17 +556,20 @@
         const say = (text) => setText(box.querySelector('.pair-st'), text);
         const paste = box.querySelector('.scan-paste');
         const input = paste.querySelector('input');
+        const show = box.querySelector('[data-show-paste]');
         const showPaste = (why) => {
           if (why) say(why);
+          const had = document.activeElement === show;
           paste.hidden = false;
-          box.querySelector('[data-show-paste]').hidden = true;
+          show.hidden = true;
+          if (had) (coarse.matches ? box : input).focus(); // o botão some com o foco; no celular, o campo abriria o teclado sozinho
         };
         const tryPaste = () => {
           const c = codeOf(input.value);
           if (c) done(c);
           else say('Este link não é um código da Trilha. No computador, toque em “Copiar link” e cole aqui.');
         };
-        box.querySelector('[data-show-paste]').addEventListener('click', () => {
+        show.addEventListener('click', () => {
           showPaste('No computador, toque em “Copiar link”, mande para este celular (pelo WhatsApp, por exemplo) e cole aqui.');
           input.focus();
         });
@@ -570,7 +584,7 @@
           box.querySelector('.scan').hidden = true;
           return showPaste(
             name === 'NotAllowedError'
-              ? 'A câmera está bloqueada para a Trilha. Libere nas configurações do navegador, ou cole o link do código.'
+              ? `A câmera está bloqueada para a Trilha. Libere ${where('Câmera')}, ou cole o link do código.`
               : name === 'NotFoundError' || name === 'OverconstrainedError'
                 ? 'Não achei uma câmera neste aparelho. Cole o link do código.'
                 : 'Não deu para abrir a câmera. Cole o link do código.'
@@ -692,7 +706,7 @@
       `Trilha ${V.versao} · conexão direta com o ${p.name} · ${new Date(f.at).toLocaleString('pt-BR')}`,
       `Resultado: ${f.why}${netWhy(f) ? ` (motivo provável: ${netWhy(f)})` : ''}`,
       `Falhas seguidas: ${p.fails} · última conexão que abriu: ${via || 'nenhuma ainda'}`,
-      `Este aparelho: ${S.me ? S.me.name : '?'}${N.os ? ` · ${N.os}` : ''} · rede: ${n.myNet || 'não informada'} · rede local: ${lan(n.lan)}${n.lan === 'falta' && N.ms >= 0 ? ` (recusada em ${N.ms} ms)` : ''}, no navegador ${n.site || 'não informada'} · câmera: ${perm.camera} · microfone: ${perm.microphone} · instalado: ${matchMedia('(display-mode: standalone)').matches ? 'sim' : 'não'}`,
+      `Este aparelho: ${S.me ? S.me.name : '?'}${N.os ? ` · ${N.os}` : ''} · rede: ${n.myNet || 'não informada'} · rede local: ${lan(n.lan)}${n.lan === 'falta' && N.ms >= 0 ? ` (recusada em ${N.ms} ms)` : ''}, no navegador ${n.site || 'não informada'} · câmera: ${perm.camera} · microfone: ${perm.microphone} · instalado: ${V.nativo.on ? 'app do Android' : matchMedia('(display-mode: standalone)').matches ? 'sim' : 'não'}`,
       `O outro: Trilha ${n.peerVer || 'anterior à 1.6.1'}${p.os ? ` · ${p.os}` : ''} · rede: ${n.peerNet || 'não informada'} · rede local: ${lan(p.lan || n.peerLan)}`,
       `Endereços daqui: ${kinds(n.mine)} · de lá: ${kinds(n.peer)}`,
       `Convite chegou ao outro lado: ${yes(n.gotPeer)} · chegou a conectar: ${yes(n.up)} · mesma saída para a internet: ${yes(n.same)} · estado final: ${n.ice || '?'}`,

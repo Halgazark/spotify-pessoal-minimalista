@@ -1,0 +1,228 @@
+// O envio de músicas do computador para o celular (1.7.1): a qualidade do som, um arquivo que não abre e o
+// celular cheio. Dois navegadores de verdade, com o relay local de tests/servidor.mjs.
+//
+//   python3 tests/make_fixtures.py /tmp/trilha-fixtures    (uma vez; precisa do ffmpeg)
+//   FIXTURES=/tmp/trilha-fixtures node tests/envio.mjs
+//   CAPTURAS=pasta …   guarda fotos das telas
+//
+// A sincronização inteira (curtidas, playlists, escutas, "Parar", relays que caem) fica em aparelhos.mjs.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { start, ok, PC, PHONE } from './navegador.mjs';
+
+const FIX = path.join(process.env.FIXTURES || '/tmp/trilha-fixtures', 'biblioteca');
+if (!fs.existsSync(FIX)) {
+  console.error(`Faltam os arquivos de teste. Gere com: python3 tests/make_fixtures.py ${path.dirname(FIX)}`);
+  process.exit(2);
+}
+const disk = fs.readdirSync(FIX, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && /\.(mp3|flac|m4a|og[ga]|opus|wav)$/i.test(f.name));
+const N = disk.length;
+const eq = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: ${JSON.stringify(a)} (devia ser ${JSON.stringify(b)})`);
+
+const t = await start({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
+const CFG = { relays: [`ws://127.0.0.1:${t.port}/relay`], ice: [] };
+
+// Um computador com a pasta de teste e um celular vazio, ainda sem conexão entre eles.
+async function pair(label, { onPc, onPhone, before } = {}) {
+  const set = (init, before) => async (ctx) => {
+    if (before) await before(ctx);
+    await ctx.addInitScript((c) => (window.__trilhaSync = c), CFG);
+    if (init) await ctx.addInitScript(init);
+  };
+  const [pc, cel] = await Promise.all([t.open(`${label}, computador`, PC, set(onPc)), t.open(`${label}, celular`, { ...t.devices[PHONE] }, set(onPhone, before))]);
+  await pc.p.setInputFiles('#in-folder', FIX);
+  await pc.until((n) => !V.lib.importing && [...V.lib.tracks.values()].filter((x) => x.src === 'blob').length === n, N, `importar ${N} músicas`, 60000);
+  const join = async () => {
+    await cel.js(() => (V.sync.ui.ask = async () => 'tudo')); // "Quais músicas trazer?": tudo
+    const code = await pc.js(async () => (window.__invite = await V.sync.invite()).url.split('#parear=')[1]);
+    await cel.js((c) => V.sync.join(c).then(() => 1), code);
+  };
+  return { pc, cel, join, close: () => Promise.all([pc.close(), cel.close()]) };
+}
+const got = (g) => g.js(() => [...V.lib.tracks.values()].filter((x) => x.from).length);
+const arrive = (g, n, ms = 40000) => g.until((n) => [...V.lib.tracks.values()].filter((x) => x.from).length === n && !V.sync.list()[0].session, n, `chegarem ${n} músicas`, ms).catch(async (e) => ok(false, `${e.message}; chegaram ${await got(g)}`));
+const toasts = (g) => g.js(() => [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent));
+const status = async (g) => {
+  await g.js(() => V.ui.go('ajustes'));
+  await g.p.waitForSelector('.dev-t');
+  await g.p.waitForTimeout(300);
+  return g.js(() => document.querySelector('.dev-t').textContent.replace(/\s+/g, ' '));
+};
+
+/* =================== a música que chega é a mesma, byte por byte =================== */
+async function qualidade() {
+  const { pc, cel, join, close } = await pair('qualidade');
+  await cel.step(`as ${N} músicas chegam iguais aos arquivos do disco, byte por byte: nada é convertido nem comprimido`, async () => {
+    await join();
+    await arrive(cel, N);
+    const sums = (g) =>
+      g.js(async () => {
+        const out = [];
+        for (const x of V.lib.tracks.values()) {
+          if (x.src !== 'blob') continue;
+          const d = await crypto.subtle.digest('SHA-256', await (await V.lib.getFile(x, false)).arrayBuffer());
+          out.push([...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join(''));
+        }
+        return out.sort();
+      });
+    const want = disk.map((f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(f.parentPath || f.path, f.name))).digest('hex')).sort();
+    eq(await sums(pc), want, 'computador × disco');
+    eq(await sums(cel), want, 'celular × disco');
+  });
+  await cel.step('o arquivo vai direto para o <audio>, no volume máximo e sem efeito no caminho', async () => {
+    await cel.js(() => {
+      // Qualquer conta feita no som passaria pelo Web Audio: ninguém pode ligar o player a ele.
+      window.__audio = 0;
+      const make = AudioContext.prototype.createMediaElementSource;
+      AudioContext.prototype.createMediaElementSource = function (...a) {
+        window.__audio++;
+        return make.apply(this, a);
+      };
+      const x = [...V.lib.tracks.values()].find((y) => y.from);
+      void V.player.playContext([x.id], 0, null);
+    });
+    await cel.playing(null);
+    const r = await cel.js(async () => {
+      const a = V.player.audio;
+      const x = V.lib.tracks.get(V.player.current);
+      const sha = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].join();
+      return { volume: a.volume, mudo: a.muted, velocidade: a.playbackRate, efeito: window.__audio, mesmo: (await sha(await (await fetch(a.currentSrc)).blob())) === (await sha(await V.lib.getFile(x, false))) };
+    });
+    eq(r, { volume: 1, mudo: false, velocidade: 1, efeito: 0, mesmo: true }, 'o que toca');
+  });
+  // Quem troca de app no celular limpa o antigo para liberar o espaço: o computador não pode perder nada com isso.
+  await cel.step('“Limpar biblioteca” no celular desconecta os dois e não tira nada do computador', async () => {
+    const tem = (g) => g.js(async () => ({ músicas: [...V.lib.tracks.values()].filter((x) => x.src === 'blob').length, curtidas: [...V.lib.tracks.values()].filter((x) => x.liked).length, playlists: [...V.lib.playlists.values()].map((p) => `${p.name} ${p.ids.length}`), tocadas: [...V.lib.tracks.values()].reduce((n, x) => n + (x.plays || 0), 0), diário: (await V.store.all('kv')).filter((x) => x.k.startsWith('play:')).length }));
+    await pc.js(() => {
+      const ids = [...V.lib.tracks.values()].filter((x) => x.src === 'blob').map((x) => x.id);
+      for (const id of ids.slice(0, 3)) V.lib.toggleLike(id, true);
+      const p = V.lib.createPlaylist('Do computador', ids.slice(0, 5));
+      V.lib.countPlay(ids[0]);
+      return p && p.id;
+    });
+    await cel.until(() => [...V.lib.playlists.values()].some((p) => p.name === 'Do computador' && p.ids.length === 5) && [...V.lib.tracks.values()].filter((x) => x.liked).length === 3, null, 'o celular receber as curtidas e a playlist', 20000);
+    const antes = await tem(pc);
+    await cel.js(() => void V.ui.go('ajustes'));
+    await cel.p.locator('[data-act="clear-all"]').click();
+    await cel.p.locator('#layer .dlg button', { hasText: 'Limpar tudo' }).click();
+    await cel.toast('Biblioteca limpa');
+    await pc.until(() => V.sync.list().length === 0, null, 'o computador saber que o celular saiu', 20000);
+    await pc.p.waitForTimeout(3000);
+    eq(await tem(pc), antes, 'no computador');
+    ok(antes.músicas === N && antes.curtidas === 3 && antes.playlists.includes('Do computador 5'), JSON.stringify(antes));
+    const resto = await cel.js(async () => ({ músicas: V.lib.tracks.size, áudios: (await V.store.all('media')).length, playlists: V.lib.playlists.size, pares: V.sync.list().length }));
+    eq(resto, { músicas: 0, áudios: 0, playlists: 0, pares: 0 }, 'no celular');
+  });
+  await close();
+}
+
+/* =================== um arquivo que o computador não consegue ler =================== */
+async function ilegivel() {
+  const { pc, cel, join, close } = await pair('arquivo com defeito', {
+    onPc: () => {
+      // window.__bad: a música cujo arquivo dá erro da metade em diante (disco com defeito, nuvem que caiu).
+      addEventListener('DOMContentLoaded', () =>
+        setTimeout(() => {
+          const get = V.lib.getFile;
+          V.lib.getFile = async (x, ...r) => {
+            const f = await get(x, ...r);
+            if (window.__bad !== x.id) return f;
+            return { size: f.size, type: f.type, name: f.name, slice: (a, b) => ({ arrayBuffer: () => (a >= f.size / 2 ? Promise.reject(new DOMException('The requested file could not be read', 'NotReadableError')) : f.slice(a, b).arrayBuffer()) }) };
+          };
+        })
+      );
+    },
+  });
+  await cel.step(`um arquivo não abre no computador: as outras ${N - 1} músicas chegam do mesmo jeito`, async () => {
+    await pc.js(() => (window.__bad = [...V.lib.tracks.values()].filter((x) => x.src === 'blob').sort((a, b) => b.size - a.size)[0].id));
+    await join();
+    await arrive(cel, N - 1);
+  });
+  await cel.step('a tela diz que uma música não veio, por quê, e a Trilha não repete a conversa à toa', async () => {
+    const text = await status(cel);
+    ok(/1 música não veio: no .+, o arquivo dela não abre\./.test(text), text);
+    await cel.shot('arquivo que não abre');
+    const n = await cel.js(() => {
+      window.__sessions = 0;
+      const make = window.RTCPeerConnection;
+      window.RTCPeerConnection = class extends make {
+        constructor(...a) {
+          super(...a);
+          window.__sessions++;
+        }
+      };
+      return 0;
+    });
+    await pc.js(() => document.dispatchEvent(new Event('visibilitychange'))); // "estou aqui", como ao voltar para a janela
+    await cel.p.waitForTimeout(4000);
+    eq(await cel.js(() => window.__sessions), n, 'conversas novas');
+  });
+  await cel.step('o arquivo volta: “Sincronizar agora” traz a música que faltava', async () => {
+    await pc.js(() => (window.__bad = null));
+    await cel.js(() => V.sync.syncNow(V.sync.list()[0].id));
+    await arrive(cel, N);
+    ok(!/não veio/.test(await status(cel)), 'a tela ainda diz que falta uma');
+  });
+  await close();
+}
+
+/* =================== o celular enche no meio =================== */
+async function cheio() {
+  // O limite de verdade, imposto pelo navegador: cabe só uma parte das músicas. Ele entra antes de a Trilha
+  // abrir (depois disso o Chromium só confere o espaço de vez em quando) e vale enquanto a aba vazia existir.
+  const total = disk.reduce((a, f) => a + fs.statSync(path.join(f.parentPath || f.path, f.name)).size, 0);
+  let quota;
+  const { cel, join, close } = await pair('celular cheio', {
+    before: async (ctx) => {
+      const cdp = await ctx.newCDPSession(await ctx.newPage());
+      quota = (size) => cdp.send('Storage.overrideQuotaForOrigin', { origin: `http://127.0.0.1:${t.port}`, ...(size ? { quotaSize: size } : {}) });
+      await quota(Math.round(total * 0.6));
+    },
+    onPhone: () => {
+      // Como o Chrome e o Edge desde a versão 133: sempre "o que já usa + 10 GB".
+      const real = StorageManager.prototype.estimate;
+      StorageManager.prototype.estimate = async function () {
+        const e = await real.call(this);
+        return { ...e, usage: e.usage, quota: e.usage + 10 * 2 ** 30 };
+      };
+      // Quantas vezes se tentou guardar uma música.
+      window.__puts = 0;
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...a) {
+        if (this.name === 'media') window.__puts++;
+        return put.apply(this, a);
+      };
+    },
+  });
+  let kept = 0;
+  await cel.step('o celular enche no meio do envio: as músicas que couberam ficam, e um aviso diz o que fazer', async () => {
+    await join();
+    await cel.until(() => /não (coube|couberam)/.test(document.querySelector('#toasts').textContent), null, 'o aviso de falta de espaço', 40000);
+    await cel.until(() => !V.sync.list()[0].session, null, 'a conversa terminar', 15000);
+    kept = await got(cel);
+    ok(kept > 0 && kept < N, `ficaram ${kept} de ${N}`);
+    const text = (await toasts(cel)).join(' | ');
+    ok(new RegExp(`${N - kept} música(s)? não (coube|couberam)`).test(text) && /Libere espaço e toque em “Sincronizar agora”/.test(text), text);
+    ok(/Libere espaço e toque em “Sincronizar agora”/.test(await status(cel)), 'Ajustes não diz o que fazer');
+    await cel.shot('celular cheio');
+  });
+  await cel.step('depois disso, nenhuma música é baixada de novo só para se perder', async () => {
+    const n = await cel.js(() => window.__puts);
+    await cel.p.waitForTimeout(12000); // antes da 1.7.1, uma nova tentativa a cada 8 s, sem parar
+    eq([await cel.js(() => window.__puts), await got(cel)], [n, kept], 'tentativas e músicas');
+    const loose = await cel.js(async () => (await V.store.all('media')).filter((m) => !V.lib.tracks.has(m.id)).length);
+    eq(loose, 0, 'áudios sem música, ocupando espaço');
+  });
+  await cel.step('liberado o espaço, “Sincronizar agora” traz o resto', async () => {
+    await quota(0);
+    await cel.p.locator('#sync-set button', { hasText: 'Sincronizar agora' }).click();
+    await arrive(cel, N);
+  });
+  await close();
+}
+
+console.log('Envio entre aparelhos: qualidade, arquivo com defeito e falta de espaço');
+await Promise.all([qualidade(), ilegivel(), cheio()]);
+await t.done();

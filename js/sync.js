@@ -196,7 +196,11 @@
 
   function deviceName() {
     const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
-    if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? 'Celular Android' : 'Tablet Android';
+    if (/Android/i.test(ua)) {
+      const name = /Mobile/i.test(ua) ? 'Celular' : 'Tablet';
+      // No mesmo celular, este app e a Trilha aberta pelo Chrome são dois aparelhos: cada um com a sua biblioteca.
+      return V.nativo.on ? `${name} (app)` : `${name} Android`;
+    }
     if (/iPhone/.test(ua)) return 'iPhone';
     if (/iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'iPad';
     if (/Windows/.test(ua)) return 'Computador Windows';
@@ -431,6 +435,7 @@
   function wantMore(pair) {
     pair.more = true;
     const rt = live.get(pair.id);
+    if (rt) rt.tried = ''; // o pedido é novo: vale tentar outra vez (wants)
     if (rt && rt.session && rt.session.planned) rt.session.stale = true;
   }
   function applyLike(pair, id, v, t, fx) {
@@ -499,14 +504,14 @@
       delete w.cover;
       if (cur && cur.s === w.s && cur.cover) w.cover = cur.cover; // a cópia daqui da mesma imagem continua
     } else if (w.cover && !L.covers.has(w.cover)) {
-      fx.covers.add(w.cover); // imagem do computador: vem pela conexão direta
+      fx.covers.add(w.cover); // imagem que a pessoa escolheu: vem pela conexão direta
       pendArt.set(kind + ':' + key, { kind, key, v: w });
       return false;
     }
     await quiet(() => L.setArt(kind, key, w));
     return true;
   }
-  const pendArt = new Map(); // escolhas com imagem do computador que ainda não chegou
+  const pendArt = new Map(); // escolhas com imagem da pessoa que ainda não chegou
   async function clearUpTo(t, fx) {
     if (!(t > zera)) return false;
     zera = t;
@@ -693,6 +698,8 @@
       relays: 0,
       lastLib: '',
       sentGot: -1,
+      tried: '', // a biblioteca do outro com que já se tentou aqui, e o que faltou não tem como vir agora (wants)
+      packed: false, // este aparelho encheu no meio de um envio: não pede mais músicas até a pessoa pedir
     };
     live.set(pair.id, rt);
     rt.pool = NS.pool(CFG.relays, {
@@ -808,7 +815,12 @@
     if (pair.manual) return true;
     const rt = live.get(pair.id);
     if (rt && rt.paused) return false; // "Parar" nesta sessão do app: só volta com "Sincronizar agora"
-    return pair.need || pair.more || (pair.rule !== 'nada' && !!pair.peerLib && pair.peerLib !== pair.syncedLib) || pendArt.size > 0;
+    if (pair.need || pendArt.size) return true;
+    // tried: com esta mesma biblioteca do outro já se tentou, nesta abertura da Trilha, e algo não veio (um
+    // arquivo que sumiu lá, falta de espaço aqui). Insistir a cada "estou aqui" repetiria a conversa inteira à
+    // toa: espera ela mudar, a pessoa pedir ou a Trilha abrir de novo.
+    if (rt && rt.tried && rt.tried === pair.peerLib) return false;
+    return pair.more || (pair.rule !== 'nada' && !!pair.peerLib && pair.peerLib !== pair.syncedLib);
   }
   // go: a pessoa tocou em "Sincronizar agora" aqui (o outro tenta na hora, mesmo logo depois de uma falha).
   // novo: a tentativa que estava em andamento foi abandonada aqui (o outro larga a dele e recomeça).
@@ -876,6 +888,7 @@
       }
       if (!m.re) hi(rt, true);
       if (m.want && rt.paused && !pair.manual) return void sendLive(rt, { t: 'hold' }).catch(() => {});
+      if (m.go === 1) rt.packed = false; // a pessoa pediu do outro aparelho: pode ter liberado espaço aqui
       // O outro largou a tentativa que estava em andamento (a permissão que faltava chegou lá). Um aviso
       // mais velho que a oferta que abriu a daqui fala de outra tentativa.
       if (m.novo && rt.session && !rt.session.net.opened && m.at >= rt.offerAt) endSession(rt.session, false, 'trocada');
@@ -1361,7 +1374,7 @@
           if (!s.inBig.size) bigDone(s);
           return;
         }
-        s.chain = s.chain.then(() => onCtl(s, m)).catch((err) => endSession(s, false, String((err && err.message) || err)));
+        s.chain = s.chain.then(() => onCtl(s, m)).catch((err) => broke(s, err));
       } else {
         const b = s.inBig;
         if (!b) return;
@@ -1375,8 +1388,9 @@
   function bigDone(s) {
     const b = s.inBig;
     s.inBig = null;
-    s.chain = s.chain.then(() => onBig(s, b)).catch((err) => endSession(s, false, String((err && err.message) || err)));
+    s.chain = s.chain.then(() => onBig(s, b)).catch((err) => broke(s, err));
   }
+  const broke = (s, err) => endSession(s, false, store.isFull(err) ? 'sem espaço' : String((err && err.message) || err));
   function sendCtl(s, m) {
     if (s.ch && s.ch.readyState === 'open') s.ch.send(JSON.stringify(m));
   }
@@ -1402,7 +1416,18 @@
         for (let off = 0; off < size; off += CHUNK) {
           if (s.ch.bufferedAmount > HIGH) await drained(s);
           if (s.closed || s.ch.readyState !== 'open') return;
-          const buf = await blob.slice(off, off + CHUNK).arrayBuffer();
+          let buf;
+          try {
+            buf = await blob.slice(off, off + CHUNK).arrayBuffer();
+          } catch {
+            // O arquivo falhou no meio, e o outro lado espera por ele inteiro: encerra. Na próxima conexão, daqui
+            // a pouco, este fica de fora (readable) e os outros seguem.
+            const t = kind === 'track' && meta.rec;
+            broken.add(t ? t.id : meta.id);
+            if (t) s.result.bad = t.title;
+            return endSession(s, false, 'arquivo ilegível');
+          }
+          if (s.closed || s.ch.readyState !== 'open') return;
           s.ch.send(buf);
           s.last = Date.now();
           if (kind === 'track') s.sent.bytes += buf.byteLength;
@@ -1434,7 +1459,7 @@
       case 'covers':
         for (const id of Array.isArray(m.ids) ? m.ids.slice(0, 100) : []) {
           const c = typeof id === 'string' && L.covers.get(id);
-          if (!c || !c.thumb) {
+          if (!c || !c.thumb || broken.has(id)) {
             sendCtl(s, { t: 'nocover', id });
             continue;
           }
@@ -1496,12 +1521,24 @@
     if (!roots.size) return;
     for (const t of L.tracks.values()) if (t.src === 'handle' && roots.has(t.rootId) && offered(t, s.pair)) return askPerm(s);
   }
+  // Um arquivo movido, trocado ou com defeito só dá erro na hora de ler. Confere antes de anunciar: o começo e
+  // o fim dele; ou ele todo, se já falhou no meio de um envio (broken).
+  const broken = new Set();
+  async function readable(file, id) {
+    if (!broken.has(id)) {
+      await file.slice(0, 1).arrayBuffer();
+      return void (await file.slice(Math.max(0, file.size - 1)).arrayBuffer());
+    }
+    for (let i = 0; i < file.size; i += 1 << 20) await file.slice(i, i + (1 << 20)).arrayBuffer();
+    broken.delete(id);
+  }
   async function provideTrack(s, id) {
     const t = typeof id === 'string' && L.tracks.get(id);
     if (!t || !offered(t, s.pair)) return sendCtl(s, { t: 'miss', id, why: 'gone' });
     let file;
     try {
       file = await L.getFile(t, false);
+      await readable(file, id);
     } catch (e) {
       const perm = e && e.code === 'permission';
       if (perm) askPerm(s);
@@ -1521,7 +1558,7 @@
 
   async function onBig(s, b) {
     if (b.kind === 'track') {
-      await takeTrack(s, b.meta, b.parts, b.got);
+      await takeTrack(s, b.meta, b.parts, b.got).catch((e) => noRoom(s, e, 1));
       s.inflight.delete(b.meta && b.meta.rec && b.meta.rec.id);
       return next(s);
     }
@@ -1541,12 +1578,22 @@
         if (!Array.isArray(s.man)) s.man = [];
         return plan(s);
       case 'cover':
-        await takeCover(b.meta, bytes);
+        await takeCover(b.meta, bytes).catch((e) => (noRoom(s, e, 0), (s.wantCovers = [])));
         if (s.coverReq) s.coverReq.delete(b.meta.id);
         return next(s);
     }
   }
 
+  // O aparelho encheu no meio (o navegador não diz antes quanto cabe): as músicas que faltam não são pedidas,
+  // nem agora nem nas próximas conexões, até a pessoa tocar em "Sincronizar agora" ou abrir a Trilha de novo.
+  // Sem isto, a mesma música era baixada e perdida a cada tentativa. As que já estão a caminho ainda podem
+  // caber. n: quantas acabaram de ficar de fora. Outro erro segue adiante.
+  function noRoom(s, e, n) {
+    if (!store.isFull(e)) throw e;
+    s.rt.packed = true;
+    s.result.full = (s.result.full || 0) + n + s.want.length;
+    s.want = [];
+  }
   // O que pedir: pela regra deste aparelho (tudo, curtidas e playlists, nada), sem o que já tem
   // (pelo id ou pelo arquivo) e sem o que a pessoa apagou daqui.
   function wanted(s, rule) {
@@ -1567,20 +1614,12 @@
     const list = rule === 'tudo' ? fav.concat(rest) : rule === 'curtidas' ? fav : [];
     return { list, all, favs };
   }
-  async function freeSpace() {
-    try {
-      const e = await navigator.storage.estimate();
-      return e && e.quota ? Math.max(0, e.quota - (e.usage || 0)) : null;
-    } catch {
-      return null;
-    }
-  }
   async function plan(s) {
     if (s.planned || !s.state || !s.man) return;
     s.planned = true;
     const pair = s.pair;
     let rule = pair.rule;
-    const free = await freeSpace();
+    const free = await store.free(); // null: o navegador não diz (noRoom cuida da falta de espaço)
     if (!rule) {
       const w = wanted(s, 'nada');
       if (!w.all.n) rule = 'tudo';
@@ -1603,6 +1642,11 @@
     let list = w.list;
     if (list.length && cellular()) {
       s.result.cellular = true;
+      list = [];
+    }
+    if (pair.manual) s.rt.packed = false; // a pessoa pediu: pode ter liberado espaço
+    if (list.length && s.rt.packed) {
+      s.result.full = list.length;
       list = [];
     }
     if (free != null) {
@@ -1726,7 +1770,12 @@
     t.plays = Math.max(0, Math.round(+r.extra || 0)) + (c.n.get(t.id) || 0);
     t.lastPlayed = Math.max(t.lastPlayed, c.last.get(t.id) || 0);
     t.artists = L.creditsOf(t.artists, t.title);
-    await store.put('tracks', t);
+    try {
+      await store.put('tracks', t);
+    } catch (e) {
+      for (const st of ['media', 'lyrics']) await store.del(st, t.id).catch(() => {}); // o áudio sem a música só ocuparia espaço
+      throw e;
+    }
     const first = !S.gotAny && [...L.tracks.values()].some((x) => x.src === 'demo');
     L.tracks.set(t.id, t);
     s.recv.n++;
@@ -1786,7 +1835,9 @@
         pair.syncedLib = s.hello.lib;
         if (!s.stale) pair.more = false;
       } else if (s.recv.perm || s.result.full || s.result.cellular) pair.more = true;
-      pair.stats = { at: Date.now(), got: s.recv.n, sent: s.sent.n, bytes: s.recv.bytes, perm: s.recv.perm, full: s.result.full || 0, cellular: !!s.result.cellular };
+      // Faltou espaço aqui, ou o arquivo não existe mais lá: tentar de novo já não muda nada (wants).
+      rt.tried = !complete && s.hello && !s.recv.perm && !s.result.cellular && !s.stale ? s.hello.lib : '';
+      pair.stats = { at: Date.now(), got: s.recv.n, sent: s.sent.n, bytes: s.recv.bytes, perm: s.recv.perm, gone: s.recv.miss - s.recv.perm, full: s.result.full || 0, cellular: !!s.result.cellular };
     } else if (!calm) later(rt, s);
     // Não abriu: falta a permissão de rede local? O outro aparelho fica sabendo disso, de como terminou aqui
     // e de que esta tentativa acabou.
@@ -1951,6 +2002,7 @@
   // A pessoa pediu agora algo que precisa da conexão direta ("Receber de novo", outra escolha em
   // "Trazer músicas de lá"): tenta já, mesmo logo depois de uma falha, aqui e no outro aparelho (go).
   function nudge(rt) {
+    rt.packed = false; // pode ter liberado espaço
     renew(rt);
     hi(rt, false, true);
     maybeSession(rt, false);

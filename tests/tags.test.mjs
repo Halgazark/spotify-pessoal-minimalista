@@ -85,6 +85,19 @@ let extraFailed = 0;
     if (!ok) extraFailed++;
     console.log(`${ok ? 'ok    ' : 'FALHOU'} ${name}${ok ? '' : `: veio ${JSON.stringify(m.artists)} ${m.title} ${m.error || ''}`}`);
   }
+  // Acentos: UTF-8 gravado como se fosse latin1 (ID3v2 com codificação 0, ou ID3v1) sai certo, e o latin1 de
+  // verdade também, até onde ele se parece com UTF-8 ("Ã" no fim).
+  const id3v2 = (title, artist) => { const t = cat(frame('TIT2', cat(new Uint8Array([0]), title)), frame('TPE1', cat(new Uint8Array([0]), artist))); return cat(lat('ID3'), new Uint8Array([4, 0, 0]), ss(t.length), t); };
+  const id3v1 = (title, artist) => { const t = new Uint8Array(128); t.set(lat('TAG')); t.set(title, 3); t.set(artist, 33); t[127] = 255; return cat(new Uint8Array(512), t); };
+  for (const [name, make] of [['ID3v2', id3v2], ['ID3v1', id3v1]])
+    for (const [kind, enc] of [['UTF-8 que diz ser latin1', utf], ['latin1', lat]])
+      for (const [title, artist] of [['Coração de Papel', 'João Limão'], ['CANÇÃO DA MANHÃ', 'Zé da Fé'], ['Songs', 'Ana Lume']]) {
+        const m = await globalThis.V.tags.parse(new Blob([make(enc(title), enc(artist))]));
+        const ok = m.title === title && m.artists.join() === artist && !m.error;
+        checks++;
+        if (!ok) extraFailed++;
+        if (!ok || title === 'Songs') console.log(`${ok ? 'ok    ' : 'FALHOU'} acentos: ${name}, ${kind}${ok ? '' : `: veio ${JSON.stringify([m.title, m.artists])} ${m.error || ''}`}`);
+      }
 }
 console.log(`\n${Object.keys(expected).length - failed}/${Object.keys(expected).length} arquivos ok, ${checks} verificações`);
 process.exit(failed || extraFailed ? 1 : 0);

@@ -32,8 +32,9 @@
      cheia) e, sem nada por cima, volta uma tela, como em qualquer app. Sem isto, voltar fechava a Trilha
      inteira, porque a navegação daqui não passa pelo histórico do navegador. É o CloseWatcher do Chrome
      (126 em diante): um de cada vez, com a pilha guardada aqui. Só no Android: no computador ele responde
-     ao Esc, que o app já trata. */
-  const ANDROID = /Android/i.test(navigator.userAgent) && typeof window.CloseWatcher === 'function';
+     ao Esc, que o app já trata. O app do Android que toca a música (nativo.js) recebe o Voltar ele mesmo e
+     chama goBack. */
+  const ANDROID = /Android/i.test(navigator.userAgent) && typeof window.CloseWatcher === 'function' && !V.nativo.on;
   const backs = []; // o que fechar, do mais antigo para o mais novo
   let watcher = null;
   function armBack() {
@@ -53,11 +54,17 @@
     watcher.onclose = () => {
       if (!watcher) return; // desligado aqui mesmo, sem ninguém voltar
       watcher = null;
-      const top = backs.pop();
-      if (top) top.fn();
-      else step(-1);
-      armBack();
+      goBack();
     };
+  }
+  // false quando não há nada para fechar nem tela para voltar.
+  function goBack() {
+    const top = backs.pop();
+    if (!top && UI.hi <= 0) return false;
+    if (top) top.fn();
+    else step(-1);
+    armBack();
+    return true;
   }
   // Quem abre alguma coisa por cima da tela chama onBack(fechar) e guarda a função devolvida, que tira
   // da pilha: precisa ser chamada ao fechar por qualquer outro caminho.
@@ -253,7 +260,7 @@
     if (!open) return;
     const n = sel.ids.size;
     const l = listWith(sel.anchor) || [...UI.lists][0];
-    $('#sel-n').innerHTML = n ? `${u.num(n)}<span class="wide"> ${n === 1 ? 'música' : 'músicas'}</span>` : 'Toque nas músicas';
+    $('#sel-n').innerHTML = n ? `${u.num(n)}<span class="t-wide"> ${n === 1 ? 'música' : 'músicas'}</span>` : 'Toque nas músicas';
     $('#sel-remove').hidden = !(l && l.o.playlist);
     for (const b of $$('#selbar [data-need]')) b.disabled = !n;
   }
@@ -706,7 +713,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const TAB = { albuns: 'biblioteca', artistas: 'biblioteca', musicas: 'biblioteca', curtidas: 'biblioteca', playlists: 'biblioteca', retrospectiva: 'biblioteca', album: 'biblioteca', artista: 'biblioteca', playlist: 'biblioteca', genero: 'busca', decada: 'busca', mix: 'inicio' };
   const sameRoute = (a, b) => a && b && a.v === b.v && String(a.id ?? '') === String(b.id ?? '');
 
-  const keepPlace = () => UI.route && Object.assign(UI.route, { scroll: main.scrollTop, shelves: shelfPos() });
+  const keepPlace = () => UI.route && Object.assign(UI.route, { scroll: main.scrollTop, shelves: shelfPos(), focus: focusMark(document.activeElement) });
   function go(route, opts = {}) {
     if (typeof route === 'string') route = { v: route };
     if (!V.views[route.v]) route = { v: 'inicio' };
@@ -740,7 +747,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     keepPlace();
     UI.hi = i;
     UI.route = UI.hist[i];
+    const inside = view.contains(document.activeElement);
     render({ scroll: UI.route.scroll || 0, shelves: UI.route.shelves });
+    // O foco, que estava na tela que saiu, volta para onde estava nesta (o álbum aberto daqui, por exemplo).
+    if (inside) focusAgain(UI.route.focus);
   }
   // O endereço que a tela atual pede: o dela, ou o da seção de que ela faz parte (um álbum: #albuns).
   const hashName = () => (TOP.includes(UI.route.v) ? UI.route.v : SECTION[UI.route.v] || 'inicio');
@@ -796,24 +806,43 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   // Redesenha a tela atual mantendo a rolagem e o foco (depois de importar, curtir, etc.).
   // O foco volta para o controle equivalente na tela nova: mesmo id, ou mesma ação e mesmo item.
   const FOCUS_ATTRS = ['data-act', 'data-go', 'data-id', 'data-ctx', 'data-i', 'data-k', 'data-key', 'data-val', 'data-tab', 'data-dir'];
+  // As partes da página que são refeitas com o foco dentro.
+  const zoneOf = (el) => (!el ? '' : view.contains(el) ? '#view' : el.closest('#side-pls') ? '#side-pls' : '');
   function focusKey(el) {
-    if (!el || !view.contains(el)) return null;
     if (el.matches('h1')) return 'h1'; // o título, que recebe o foco ao trocar de tela
     if (el.id) return '#' + CSS.escape(el.id);
     const sel = FOCUS_ATTRS.filter((a) => el.hasAttribute(a)).map((a) => `[${a}="${CSS.escape(el.getAttribute(a))}"]`).join('');
     return sel ? el.tagName.toLowerCase() + sel : null;
   }
+  // O mesmo álbum pode estar em duas prateleiras, e as setas de todas são iguais: vale a ordem na tela.
+  function focusMark(el) {
+    const zone = zoneOf(el);
+    const key = zone && focusKey(el);
+    return key ? { zone, key, nth: $$(key, $(zone)).indexOf(el) } : null;
+  }
+  // Põe o foco no elemento marcado, do jeito que ele está na tela de agora. Sem ele, no título.
+  function focusAgain(mark) {
+    const els = mark ? $$(mark.key, $(mark.zone)) : [];
+    const el = els[mark ? mark.nth : 0] || els[0] || view.querySelector('h1');
+    if (!el) return;
+    if (el.matches('h1')) el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+  }
+  // Guarda quem tem o foco e devolve a função que o entrega de volta. Se a tela foi refeita nesse meio-tempo
+  // (renomear uma playlist, por exemplo), ele vai para o elemento que ficou no lugar.
+  function holdFocus(el) {
+    const mark = focusMark(el);
+    return () => {
+      if (el && el !== document.body && el.isConnected) el.focus({ preventScroll: true });
+      else if (mark) focusAgain(mark);
+    };
+  }
   const refresh = () => {
     if (!UI.route) return;
     if (drag) return void (drag.late = true); // trocar as linhas no meio de um arrasto o cancelaria
-    const key = UI.pendingFocus == null && focusKey(document.activeElement);
-    // O mesmo álbum pode estar em duas prateleiras, e as setas de todas são iguais: vale a ordem na tela.
-    const nth = key ? [...view.querySelectorAll(key)].indexOf(document.activeElement) : 0;
+    const mark = UI.pendingFocus == null && focusMark(document.activeElement);
     render({ keep: main.scrollTop || 0.01 });
-    const els = key ? view.querySelectorAll(key) : [];
-    const el = els[nth] || els[0];
-    if (el && el.matches('h1')) el.tabIndex = -1;
-    if (el) el.focus({ preventScroll: true });
+    if (mark && $(mark.zone).querySelector(mark.key)) focusAgain(mark);
   };
   // Durante uma importação, a tela se atualiza a cada poucos segundos (os índices são refeitos a
   // cada 2 s), mas não no meio de uma rolagem, um toque ou uma tecla: espera a pessoa parar.
@@ -822,8 +851,19 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   for (const ev of ['wheel', 'touchmove', 'pointerdown', 'keydown']) addEventListener(ev, busy, { passive: true, capture: true });
   main.addEventListener('scroll', busy, { passive: true });
   // Com o dedo na tela, nada é refeito: trocar o que está embaixo dele interromperia a rolagem.
+  // O fim do toque chega ao elemento onde ele começou e, se esse elemento já saiu da página (uma linha da
+  // lista, depois de rolar bastante), só a ele: por isso quem escuta o fim é ele, e não a janela.
   let finger = false;
-  for (const ev of ['touchstart', 'touchend', 'touchcancel']) addEventListener(ev, (e) => (finger = e.touches.length > 0), { passive: true, capture: true });
+  const lift = (e) => {
+    finger = e.touches.length > 0;
+    e.currentTarget.removeEventListener('touchend', lift);
+    e.currentTarget.removeEventListener('touchcancel', lift);
+  };
+  addEventListener('touchstart', (e) => {
+    finger = true;
+    e.target.addEventListener('touchend', lift, { passive: true });
+    e.target.addEventListener('touchcancel', lift, { passive: true });
+  }, { passive: true, capture: true });
   const whenIdle = (fn) => {
     const d = u.debounce(() => (finger || Date.now() - busyAt < 1500 ? d() : fn()), 1500);
     return d;
@@ -838,7 +878,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
 
   /* ---------- menus ---------- */
   let menuEl = null;
-  let menuOpener = null;
+  let menuRefocus = null; // devolve o foco a quem abriu o menu
   let menuBack = null;
   function closeMenu(restore) {
     if (!menuEl) return;
@@ -846,7 +886,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     menuEl = null;
     menuBack();
     document.removeEventListener('pointerdown', outside, true);
-    if (restore && menuOpener && menuOpener.focus) menuOpener.focus({ preventScroll: true });
+    if (restore) menuRefocus();
   }
   function outside(e) {
     if (menuEl && !menuEl.contains(e.target)) closeMenu();
@@ -855,7 +895,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   // on (true ou false): item que liga e desliga, com um ✓ quando ligado.
   function menu(anchor, items, title) {
     closeMenu();
-    menuOpener = anchor instanceof Element ? anchor : document.activeElement;
+    menuRefocus = holdFocus(anchor instanceof Element ? anchor : document.activeElement);
     const el = document.createElement('div');
     el.className = 'menu';
     el.setAttribute('role', 'menu');
@@ -878,25 +918,27 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         };
         el.append(b);
       });
+      place();
       const first = el.querySelector('button');
       if (first) first.focus({ preventScroll: true });
+    };
+    // Um submenu (as playlists, por exemplo) pode ser bem mais alto que o menu de onde saiu: a posição é
+    // refeita a cada lista, para nada passar da borda da tela.
+    const r = anchor instanceof Element ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
+    const place = () => {
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const x = Math.min(anchor instanceof Element ? r.right - w : r.left, innerWidth - w - 8);
+      let y = r.bottom + 6;
+      if (y + h > innerHeight - 8) y = r.top - h - 6 >= 8 ? r.top - h - 6 : innerHeight - h - 8;
+      el.style.left = Math.max(8, x) + 'px';
+      el.style.top = Math.max(8, y) + 'px';
     };
     // entra na página antes de preencher: foco num botão fora do documento não pega
     $('#layer').append(el);
     menuEl = el;
     menuBack = onBack(() => closeMenu(true));
     fill(items);
-    // posição
-    const r = anchor instanceof Element ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y };
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    let x = anchor instanceof Element ? r.right - w : r.left;
-    let y = r.bottom + 6;
-    if (x + w > innerWidth - 8) x = innerWidth - w - 8;
-    if (x < 8) x = 8;
-    if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 6);
-    el.style.left = x + 'px';
-    el.style.top = y + 'px';
     el.addEventListener('keydown', (e) => {
       const bs = [...el.querySelectorAll('button')];
       const i = bs.indexOf(document.activeElement);
@@ -949,7 +991,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     toast(`${ids.length > 1 ? u.plural(fresh.size, 'música adicionada', 'músicas adicionadas') : 'Adicionada'} a “${p.name}”${old > 0 ? ` (${old === 1 ? 'uma já estava' : `${u.num(old)} já estavam`})` : ''}`, {
       key: 'playlist',
       action: 'Desfazer',
-      run: () => L.setPlaylistIds(pid, p.ids.filter((id) => !fresh.has(id))),
+      run: () => {
+        const now = L.playlists.get(pid); // outro aparelho pode ter mudado a playlist nesse meio-tempo
+        if (now) L.setPlaylistIds(pid, now.ids.filter((id) => !fresh.has(id)));
+      },
     });
   }
   // O nome que uma playlist nova recebe antes de a pessoa escolher: o primeiro número ainda livre.
@@ -1109,7 +1154,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const t = L.tracks.get(ids[0]);
     if (!t) return;
     const what = ids.length > 1 ? `${name ? `“${name}” (${u.plural(ids.length, 'música', 'músicas')})` : u.plural(ids.length, 'música', 'músicas')}` : `“${t.title}”`;
-    const where = t.src === 'handle' ? 'O arquivo continua na pasta do seu computador.' : t.src === 'blob' ? (t.from ? 'A cópia guardada neste aparelho é apagada.' : 'A cópia guardada no navegador é apagada; o arquivo original no seu computador não é tocado.') : '';
+    const where = t.src === 'handle' ? 'O arquivo continua na pasta.' : t.src === 'blob' ? (t.from ? 'A cópia guardada neste aparelho é apagada.' : 'A cópia guardada na Trilha é apagada; o arquivo original não é tocado.') : '';
     const note = V.devices ? V.devices.removeNote(ids) : '';
     if (!(await confirmDlg('Remover da biblioteca?', `${what} ${ids.length > 1 && !name ? 'saem' : 'sai'} da sua biblioteca. ${where} ${note}`.trim(), 'Remover', true))) return;
     await L.removeTracks(ids);
@@ -1124,17 +1169,19 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const openDialogs = new Set(); // o done() de cada diálogo aberto
   // Fecha todos, como o Esc (copias.js, quando outra cópia toma a vez: cancela um pareamento no meio).
   const closeDialogs = () => [...openDialogs].forEach((done) => done(null));
+  // A caixa tem tabindex -1: um clique no texto dela mantém o foco dentro da janela.
   // cls: classe da caixa, para um diálogo com desenho próprio (montar.js). focus: quem recebe o foco ao
   // abrir (sem ele, o primeiro campo ou o botão principal). onEsc: devolve true quando o Esc (ou o Voltar do
   // Android) já fez alguma coisa ali dentro e o diálogo deve continuar aberto.
   function dialog({ title, body = '', actions = [], wide = false, cls = '', focus = '', onOpen, onEsc }) {
     return new Promise((resolve) => {
+      // Aberto por um item de menu, o foco volta para quem abriu o menu: o item some com ele.
+      const refocus = menuEl && menuEl.contains(document.activeElement) ? menuRefocus : holdFocus(document.activeElement);
       closeMenu();
-      const prev = document.activeElement;
       const scrim = document.createElement('div');
       scrim.className = 'scrim';
       const id = 'dlg' + Date.now();
-      scrim.innerHTML = `<div class="dlg${wide ? ' wide' : ''}${cls ? ' ' + cls : ''}" role="dialog" aria-modal="true" aria-labelledby="${id}"><h2 id="${id}">${esc(title)}</h2>${body}<div class="acts">${actions
+      scrim.innerHTML = `<div class="dlg${wide ? ' wide' : ''}${cls ? ' ' + cls : ''}" role="dialog" aria-modal="true" aria-labelledby="${id}" tabindex="-1"><h2 id="${id}">${esc(title)}</h2>${body}<div class="acts">${actions
         .map((a, i) => `<button class="btn${a.primary ? ' primary' : ''}${a.danger ? ' danger' : ''}" data-i="${i}">${esc(a.label)}</button>`)
         .join('')}</div></div>`;
       const box = scrim.firstElementChild;
@@ -1143,7 +1190,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         back();
         scrim.remove();
         document.removeEventListener('keydown', key, true);
-        if (prev && prev.focus) prev.focus({ preventScroll: true });
+        refocus();
         resolve(v);
       };
       const esc1 = () => (onEsc && onEsc() ? (back = onBack(esc1)) : done(null));
@@ -1158,7 +1205,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         if (e.key === 'Tab') {
           const f = [...box.querySelectorAll('button, input, select, textarea, [tabindex="0"]')].filter((x) => !x.disabled && x.tabIndex >= 0 && x.offsetParent);
           if (!f.length) return;
-          if (e.shiftKey && document.activeElement === f[0]) (e.preventDefault(), f[f.length - 1].focus());
+          if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === box)) (e.preventDefault(), f[f.length - 1].focus());
           else if (!e.shiftKey && document.activeElement === f[f.length - 1]) (e.preventDefault(), f[0].focus());
         }
       };
@@ -1175,8 +1222,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         if (c) done(c.dataset.choice);
       });
       $('#layer').append(scrim);
-      const auto = (focus && box.querySelector(focus)) || box.querySelector('input') || box.querySelector('.btn.primary') || box.querySelector('button');
-      if (auto) auto.focus();
+      // Só o que está à vista recebe o foco: num campo escondido ele se perderia, e o teclado ficaria sem lugar.
+      const seen = (sel) => sel && [...box.querySelectorAll(sel)].find((x) => !x.disabled && x.offsetParent);
+      (seen(focus) || seen('input') || seen('.btn.primary') || seen('button') || box).focus();
       if (onOpen) onOpen(box, done);
     });
   }
@@ -1195,7 +1243,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     });
   }
   function details(t) {
-    const where = { blob: 'Cópia guardada no navegador', handle: 'Vinculado à pasta' + (L.roots.get(t.rootId) ? ` “${L.roots.get(t.rootId).name}”` : ''), session: 'Só nesta sessão', demo: 'Exemplo gerado pelo app' }[t.src] || t.src;
+    const where = { blob: 'Cópia guardada na Trilha', handle: 'Vinculado à pasta' + (L.roots.get(t.rootId) ? ` “${L.roots.get(t.rootId).name}”` : ''), session: 'Só nesta sessão', demo: 'Exemplo gerado pelo app' }[t.src] || t.src;
     const rows = [
       ['Título', t.title],
       ['Artista', L.artistName(t)],
@@ -1385,11 +1433,14 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       act === 'q-play' ? `<button class="ib x" data-act="q-remove" data-i="${i}" aria-label="Tirar ${esc(t.title)} da fila">${icon('x')}</button>` : ''
     }</div>`;
   }
+  // Quantas músicas postas à mão na fila aparecem na lista: com milhares, cada troca de música travava a tela.
+  const QUEUE_MAX = 200;
   function queueHTML() {
     const up = P.upcoming(60);
+    const more = up.queue.length - QUEUE_MAX;
     let h = '';
     if (P.current) h += `<div class="q-sec"><span>Tocando agora</span>${up.queue.length + up.next.length ? '<button data-act="q-save">Salvar como playlist</button>' : ''}</div>${queueItem(P.current, null, 0, true)}`;
-    if (up.queue.length) h += `<div class="q-sec"><span>A seguir na fila</span><button data-act="q-clear">Limpar fila</button></div>${up.queue.map((id, i) => queueItem(id, 'q-play', i)).join('')}`;
+    if (up.queue.length) h += `<div class="q-sec"><span>A seguir na fila</span><button data-act="q-clear">Limpar fila</button></div>${up.queue.slice(0, QUEUE_MAX).map((id, i) => queueItem(id, 'q-play', i)).join('')}${more > 0 ? `<p class="q-more">e mais ${u.plural(more, 'música', 'músicas')}</p>` : ''}`;
     if (up.next.length) h += `<div class="q-sec"><span>A seguir de ${esc(up.src ? up.src.name || SRC_NAMES[up.src.type] : 'Músicas')}</span></div>${up.next.map((id, k) => queueItem(id, 'q-next', k)).join('')}`;
     if (!h) h = `<div class="empty">${icon('queue')}<h2>A fila está vazia</h2><p>Toque um álbum ou adicione músicas à fila pelo menu ⋯ de cada uma.</p></div>`;
     return h;
@@ -1512,34 +1563,47 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       p.classList.toggle('on', k === i);
       p.classList.toggle('past', k < i);
     });
-    const cur = ps[i];
-    const panel = $('#np-panel');
-    if (cur && !UI.lyricHold) {
-      const top = cur.offsetTop - panel.clientHeight * 0.35;
-      panel.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    }
+    if (ps[i] && !UI.lyricHold) followLyric(ps[i]);
   }
-  // Rolar a letra com a roda/dedo pausa o acompanhamento automático por alguns segundos.
+  // Põe a linha que está sendo cantada a um terço da altura. No computador quem rola é o painel da letra; no
+  // celular a letra fica embaixo dos botões e quem rola é a tela inteira. Ali ela só acompanha quando a pessoa
+  // já desceu até a letra: com os botões à vista, nada se mexe.
+  function followLyric(line) {
+    const panel = $('#np-panel');
+    const own = getComputedStyle(panel).overflowY !== 'visible';
+    const box = own ? panel : $('.np-body');
+    const b = box.getBoundingClientRect();
+    if (!own && panel.getBoundingClientRect().top > b.top + b.height / 2) return;
+    const top = box.scrollTop + line.getBoundingClientRect().top - b.top - b.height * 0.35;
+    box.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  // Rolar com a roda ou o dedo pausa esse acompanhamento por alguns segundos.
   let holdT = 0;
-  $('#np-panel').addEventListener('wheel', () => {
-    UI.lyricHold = true;
-    clearTimeout(holdT);
-    holdT = setTimeout(() => (UI.lyricHold = false), 4000);
-  }, { passive: true });
-  $('#np-panel').addEventListener('touchmove', () => {
-    UI.lyricHold = true;
-    clearTimeout(holdT);
-    holdT = setTimeout(() => (UI.lyricHold = false), 4000);
-  }, { passive: true });
+  for (const type of ['wheel', 'touchmove']) {
+    $('.np-body').addEventListener(type, () => {
+      UI.lyricHold = true;
+      clearTimeout(holdT);
+      holdT = setTimeout(() => (UI.lyricHold = false), 4000);
+    }, { passive: true });
+  }
 
   /* ---------- barra lateral: playlists ---------- */
+  let sideHTML = null;
   function paintSidePlaylists() {
     const list = [...L.playlists.values()].sort((a, b) => b.updated - a.updated);
-    $('#side-pls').innerHTML = list.length
+    const html = list.length
       ? list
           .map((p) => `<a data-go="playlist" data-id="${esc(p.id)}" tabindex="0" role="link" title="${esc(p.name)}" data-menu="playlist:${esc(p.id)}"><span class="pl-art">${mosaic(L.playlistCovers(p), u.hueOf(p.name))}</span><span class="label">${esc(p.name)}</span></a>`)
           .join('')
       : `<p class="side-h label" style="font-weight:500">${FINE ? 'Arraste músicas para cá ou use o botão +' : 'Crie playlists pelo botão +'}</p>`;
+    // A biblioteca avisa a cada lote de uma importação ou de um envio: sem mudança aqui, nada é refeito; com
+    // mudança, o foco continua na mesma playlist.
+    if (html !== sideHTML) {
+      const box = $('#side-pls');
+      const mark = box.contains(document.activeElement) && focusMark(document.activeElement);
+      box.innerHTML = sideHTML = html;
+      if (mark) focusAgain(mark);
+    }
     for (const a of $$('#side-pls a')) a.classList.toggle('on', UI.route && UI.route.v === 'playlist' && UI.route.id === a.dataset.id);
   }
 
@@ -1573,7 +1637,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         // longe do clique, o navegador nem deixa abrir).
         showTask('Lendo a pasta', `“${root.name}”`, 0);
         try {
-          return afterImport(await L.scanRoot(root));
+          return afterImport(await L.scanRoot(root, askGone));
         } catch (e) {
           console.warn('Trilha: falha ao ler a pasta', e);
           hideTask();
@@ -1584,13 +1648,23 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#in-folder').click();
   }
   const addFiles = () => $('#in-files').click();
+  // Muitas músicas sumiram da pasta de uma vez (library.js, scanRoot): quem decide é a pessoa.
+  const askGone = ({ root, gone, total }) => {
+    hideTask();
+    const all = gone === total;
+    return dialog({
+      title: 'Tirar as músicas que sumiram?',
+      body: `<p>${all ? `A pasta “${esc(root.name)}” está sem ${total === 1 ? 'a música que tinha' : `as ${u.num(total)} músicas que tinha`}.` : `Na pasta “${esc(root.name)}” faltam ${u.num(gone)} das ${u.num(total)} músicas.`} Se ela fica num disco externo ou na nuvem, pode ser só o disco desligado ou os arquivos ainda não baixados.</p><p>Tirar da biblioteca apaga também as curtidas e as contagens ${gone === 1 ? 'dela' : 'delas'}${V.sync && V.sync.pairs && V.sync.pairs.length ? ', e as cópias nos seus aparelhos conectados' : ''}.</p>`,
+      actions: [{ label: gone === 1 ? 'Tirar' : `Tirar ${u.num(gone)}`, value: true, danger: true }, { label: 'Manter na biblioteca', value: false, primary: true }],
+    }).then(Boolean);
+  };
 
   async function chooseMode(size, free, count) {
     const fits = size < free * 0.9;
     return dialog({
       title: `Adicionar ${u.plural(count, 'música', 'músicas')}`,
       body: `<p>São ${u.fmtBytes(size)} de áudio. Como a Trilha deve guardar?</p>
-        <button class="choice" data-choice="copy"${fits ? '' : ' disabled'}>${icon('download')}<div><b>Guardar uma cópia no navegador</b><span>${fits ? `Fica disponível sempre, mesmo sem a pasta. Ocupa ${u.fmtBytes(size)}.` : `Não cabe: há cerca de ${u.fmtBytes(free)} livres para este site.`}</span></div></button>
+        <button class="choice" data-choice="copy"${fits ? '' : ' disabled'}>${icon('download')}<div><b>Guardar uma cópia na Trilha</b><span>${fits ? `Fica disponível sempre, mesmo sem a pasta. Ocupa ${u.fmtBytes(size)}.` : `Não cabe: há cerca de ${u.fmtBytes(free)} livres para a Trilha.`}</span></div></button>
         <button class="choice" data-choice="session">${icon('clock')}<div><b>Usar só nesta sessão</b><span>Não ocupa espaço. Na próxima visita, adicione a pasta de novo e tudo volta: curtidas, playlists e contagens ficam guardadas.</span></div></button>`,
       actions: [{ label: 'Cancelar', value: null }],
     });
@@ -1606,8 +1680,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!V.store.persistent) mode = 'session';
     else {
       const size = audio.reduce((s, e) => s + (e.file ? e.file.size : 0), 0);
-      const est = await V.store.estimate();
-      const free = est && est.quota ? est.quota - (est.usage || 0) : Infinity;
+      const left = await V.store.free();
+      const free = left == null ? Infinity : left;
       if (size > 2 * GB || size > free * 0.9) mode = await chooseMode(size, free, audio.length);
       if (!mode) return null;
     }
@@ -1618,11 +1692,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function afterImport(job) {
     hideTask();
-    if (!job || !job.total) return toast('Nenhum arquivo de áudio encontrado nessa pasta.', { ms: 5000 });
+    if (!job || !job.total) return toast(job && job.kept ? `Nenhuma música na pasta agora. ${job.kept === 1 ? 'A que ela tinha continua' : `As ${u.num(job.kept)} que ela tinha continuam`} na biblioteca.` : 'Nenhum arquivo de áudio encontrado nessa pasta.', { ms: 5000 });
     const parts = [];
     if (job.added) parts.push(u.plural(job.added, 'música adicionada', 'músicas adicionadas'));
     if (job.updated) parts.push(u.plural(job.updated, 'já estava', 'já estavam') + ' na biblioteca');
     if (job.removed) parts.push(u.plural(job.removed, 'sumiu da pasta', 'sumiram da pasta'));
+    if (job.kept) parts.push(u.plural(job.kept, 'ausente continua', 'ausentes continuam') + ' na biblioteca');
     if (job.failed) parts.push(u.plural(job.failed, 'com erro', 'com erro'));
     if (job.cancel) parts.unshift('Importação interrompida');
     toast(parts.join(' · ') || 'Pronto', { ms: 5000 });
@@ -1742,10 +1817,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
 
   Object.assign(UI, {
     cover, mosaic, card, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
-    mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, menu, closeMenu, trackMenu, rowMenu, ctxMenu, playlistSub, addTo, newPlaylist, nextName,
+    mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, rowMenu, ctxMenu, playlistSub, addTo, newPlaylist, nextName,
     renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, paintNp, fromHTML,
-    addFolder, addFiles, importFlow, showTask, hideTask, likedIds, artistTracks,
+    addFolder, addFiles, askGone, importFlow, showTask, hideTask, likedIds, artistTracks,
   });
   V.ui = UI;
 })();

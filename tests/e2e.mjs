@@ -432,7 +432,8 @@ await step('ajustes: números, espaço usado e chaves', async () => {
   await page.waitForSelector('.stats');
   const st = await page.textContent('.stats');
   ok(/15\s*músicas/.test(st) && /6\s*álbuns/.test(st) && /5\s*artistas/.test(st), 'estatísticas: ' + st);
-  await page.waitForSelector('#storage .meter', { timeout: 8000 });
+  // Sem o medidor "de X disponíveis": desde a versão 133, o Chromium responde sempre "o que já usa + 10 GB".
+  await until(() => /\d.* usados pela Trilha neste aparelho/.test(document.querySelector('#storage').textContent) && !document.querySelector('#storage .meter'));
   const sw = page.locator('[data-act="toggle-dyn"]');
   await sw.click();
   ok((await sw.getAttribute('aria-checked')) === 'false' && !(await js(() => document.documentElement.classList.contains('dyn'))), 'a cor da capa não desligou');
@@ -1733,7 +1734,7 @@ await step('fotos e capas: dentro de outra página (como no Claude), a busca som
   await frame.waitForSelector('.dlg');
   ok(!(await frame.locator('.dlg #pick-q').count()), 'não devia mostrar a busca');
   const chooser = page.waitForEvent('filechooser');
-  await frame.locator('.dlg .acts button', { hasText: 'Escolher do computador' }).click();
+  await frame.locator('.dlg .acts button', { hasText: 'Escolher deste aparelho' }).click();
   await (await chooser).setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: png(64, 64, [200, 60, 90]) });
   await frame.waitForFunction(() => [...document.querySelectorAll('#toasts .toast')].some((x) => x.textContent.includes('Foto trocada')), null, { timeout: 8000 });
   const e = await frame.evaluate(() => [...V.lib.art.r.values()].find((v) => v.cover));

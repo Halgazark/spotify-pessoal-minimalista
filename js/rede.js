@@ -56,7 +56,10 @@
   })();
 
   // Este aparelho pode precisar da permissão: Android 17 ou mais novo, ou uma versão que não deu para saber.
-  const gated = () => N.android && (!N.ver || N.ver >= NEED);
+  // O app que toca a música (nativo.js) é feito para o Android 16, e a exigência só vale para quem é feito para o 17.
+  const free = V.nativo.on;
+  if (free) N.state = 'ok';
+  const gated = () => N.android && !free && (!N.ver || N.ver >= NEED);
   // Não deu para conferir (sem service worker, por exemplo) num Android que exige: vale pedir uma vez.
   N.suspect = () => N.state === '' && N.android && N.ver >= NEED && !N.asked;
   const asks = names.includes('Chromium');
