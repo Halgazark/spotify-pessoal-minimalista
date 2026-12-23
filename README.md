@@ -122,10 +122,10 @@ Para quem prefere um app de verdade no Android, num arquivo `.apk`, há dois. Os
 **Trocar o 1.0.1 pelo 2.0, sem perder nada**
 
 1. Confira se a Trilha do computador está na 1.7.2 (**Ajustes → Sobre**) e se o celular tem espaço para uma segunda cópia das músicas: até o passo 5, elas ficam nos dois apps.
-2. Instale o `trilha-2.0.apk` (abaixo). Ele entra ao lado do antigo, que continua funcionando.
+2. Instale o `trilha-2.0.apk` (abaixo). Ele entra ao lado do antigo, que continua funcionando. Os dois têm o mesmo nome e o mesmo ícone: por enquanto, o novo é o que abre com as músicas de exemplo; depois, o que mostra o símbolo da Trilha, e não o do Chrome, quando toca.
 3. No computador, **Ajustes → Seus aparelhos → Conectar outro aparelho** mostra o código. No app novo, **Ajustes → Seus aparelhos → Ler código**. Leia por dentro do app novo: pela câmera do celular, o link pode abrir a Trilha antiga.
 4. Deixe os dois abertos, no mesmo Wi-Fi, até as músicas passarem. Curtidas, playlists, contagens e a Retrospectiva vêm junto.
-5. Com tudo no app novo, abra a Trilha **antiga** uma última vez, com a do computador aberta, por um minuto: as últimas curtidas e escutas dela passam. Depois libere o espaço das músicas repetidas: nela mesma, **Ajustes → Limpar biblioteca**. Isso apaga só a cópia dela e a desconecta; o computador e o app novo não perdem nada. Depois, pode desinstalar a antiga.
+5. Com tudo no app novo, abra a Trilha **antiga** (a do símbolo do Chrome) uma última vez, com a do computador aberta, por um minuto: as últimas curtidas e escutas dela passam. Depois libere o espaço das músicas repetidas: nela mesma, **Ajustes → Limpar biblioteca**. Isso apaga só a cópia dela e a desconecta; o computador e o app novo não perdem nada. Depois, pode desinstalar a antiga: é a que ficou sem as suas músicas. Abra antes para ter certeza.
 
 **Sobre o `trilha.apk`**
 
