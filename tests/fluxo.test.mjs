@@ -1,4 +1,5 @@
-// Testes das contas do Fluxo (js/fluxo.js), sem navegador: a onda, a letra sincronizada e as cores.
+// Testes das contas do Fluxo (js/fluxo.js) e da letra que acompanha a música (js/verso.js), sem navegador: a onda, o
+// verso de cada instante e as cores.
 // Uso: node tests/fluxo.test.mjs
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -7,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
-for (const f of ['js/util.js', 'js/fluxo.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+for (const f of ['js/util.js', 'js/verso.js', 'js/fluxo.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 const F = globalThis.V.fluxo;
+const { lineAt } = globalThis.V.verso;
 
 let fails = 0;
 let checks = 0;
@@ -88,13 +90,13 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
 /* ---------- lineAt: a linha da letra no tempo ---------- */
 {
   const L = [{ t: 2.8, s: 'a' }, { t: 7.8, s: 'b' }, { t: 12.8, s: 'c' }, { t: 12.8, s: 'c2' }, { t: 20, s: 'd' }];
-  eq(F.lineAt(L, 0), -1, 'antes da primeira linha: -1');
-  eq(F.lineAt(L, 2.8), 0, 'no tempo exato da linha: ela mesma');
-  eq(F.lineAt(L, 7.79), 0, 'até a próxima começar: a anterior');
-  eq(F.lineAt(L, 12.8), 3, 'duas linhas no mesmo tempo: a última delas');
-  eq(F.lineAt(L, 999), 4, 'depois do fim: a última');
-  eq(F.lineAt([], 5), -1, 'sem linhas: -1');
-  eq(F.lineAt(null, 5), -1, 'sem letra: -1');
+  eq(lineAt(L, 0), -1, 'antes da primeira linha: -1');
+  eq(lineAt(L, 2.8), 0, 'no tempo exato da linha: ela mesma');
+  eq(lineAt(L, 7.79), 0, 'até a próxima começar: a anterior');
+  eq(lineAt(L, 12.8), 3, 'duas linhas no mesmo tempo: a última delas');
+  eq(lineAt(L, 999), 4, 'depois do fim: a última');
+  eq(lineAt([], 5), -1, 'sem linhas: -1');
+  eq(lineAt(null, 5), -1, 'sem letra: -1');
   // confere a busca binária contra a busca linear em tempos aleatórios
   const many = Array.from({ length: 300 }, (_, i) => ({ t: i * 1.7 + (i % 3) * 0.1 }));
   let bad = 0;
@@ -102,7 +104,7 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
     const t = Math.random() * 520 - 5;
     let lin = -1;
     for (let i = 0; i < many.length && many[i].t <= t; i++) lin = i;
-    if (F.lineAt(many, t) !== lin) bad++;
+    if (lineAt(many, t) !== lin) bad++;
   }
   eq(bad, 0, 'busca binária igual à busca linear em 2000 tempos sorteados');
 }

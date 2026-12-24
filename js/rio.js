@@ -27,7 +27,7 @@
   const riseBtn = $('#fx-rise');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   // Tela baixa (as mesmas medidas do app.css): do rio só cabem as abas, e abrir uma delas já o sobe.
-  const low = matchMedia('(max-height: 560px) and (orientation: landscape), (max-width: 759px) and (max-height: 620px)');
+  const low = matchMedia('(max-height: 560px) and (orientation: landscape), (max-width: 759px) and (max-height: 829px), (min-width: 760px) and (max-height: 919px)');
   const TABS = ['next', 'mix', 'recent', 'albums', 'artists', 'playlists', 'liked', 'search'];
   const CHUNK = 40;
 
@@ -320,6 +320,7 @@
       if (!on) F.into = null;
       if (change) change();
       fx.classList.toggle('open', on);
+      F.paintLyr();
       render();
     });
     riseBtn.setAttribute('aria-expanded', String(on));

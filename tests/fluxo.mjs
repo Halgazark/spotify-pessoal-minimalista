@@ -10,7 +10,7 @@
 // abas, subir e recolher, abrir álbum, artista ou playlist ali mesmo, a fila, o teclado e o Voltar, uma camada
 // por vez. Abrir e sair do Fluxo, a onda e a busca ficam no e2e.mjs; as contas da onda, no fluxo.test.mjs.
 
-import { start, ok, PC, PHONE } from './navegador.mjs';
+import { start, ok, PHONE } from './navegador.mjs';
 
 const part = process.argv[2] || '';
 if (part && !['uso', 'telas'].includes(part)) {
@@ -18,6 +18,8 @@ if (part && !['uso', 'telas'].includes(part)) {
   process.exit(2);
 }
 const t = await start();
+// Numa janela com menos de 920 px de altura, do rio parado ficam só as abas (rio.js, low): aqui interessam os cartões também.
+const TALL = { viewport: { width: 1360, height: 960 } };
 const state = (g) => g.js(() => V.fluxo.state());
 const title = (g) => g.js(() => document.querySelector('#fx-title').dataset.text);
 const turns = (g, name, msg) => g.until((n) => document.querySelector('#fx-title').dataset.text === n, name, msg, 3000);
@@ -25,7 +27,7 @@ const turns = (g, name, msg) => g.until((n) => document.querySelector('#fx-title
 const calm = (g) => g.p.waitForTimeout(520);
 
 async function computador() {
-  const g = await t.open('computador', PC);
+  const g = await t.open('computador', TALL);
   const { p, js, until, step } = g;
   const cell = (text) => p.locator('.fx-cell', { hasText: text });
   const focus = () => js(() => { const a = document.activeElement; return a.id || a.className + ':' + (a.dataset.i ?? a.dataset.rio ?? a.dataset.act ?? ''); });
@@ -227,7 +229,7 @@ async function computador() {
     s = await where();
     ok(s.fx === 0 && s.down > 0 && s.seen, 'com o rio aberto: ' + JSON.stringify(s));
     await js(() => { V.fluxo.back(); V.fluxo.back(); });
-    await p.setViewportSize(PC.viewport);
+    await p.setViewportSize(TALL.viewport);
     await calm(g);
   });
 
@@ -313,20 +315,21 @@ async function computador() {
     await p.waitForTimeout(400);
   });
 
-  await step('letra inteira: abre pelas linhas, um verso leva até ele, rolar pausa o acompanhamento', async () => {
+  await step('a letra, embaixo da capa e do título: um verso leva até ele, rolar pausa o acompanhamento, “Letra” esconde e mostra', async () => {
     await g.album('Janela Aberta');
     await g.playing('Manhã de Domingo');
     await until(() => V.fluxo.state().lyrics, null, 'a letra aparecer');
-    await p.click('#fx-lyr');
     await calm(g);
     let s = await state(g);
-    ok(s.whole && !s.lyrics && (await js(() => document.querySelector('#fx-river').offsetHeight === 0)), 'clicar nas linhas devia abrir a letra, sem o rio: ' + JSON.stringify(s));
-    await p.locator('.fx-line').nth(5).click();
-    await until(() => document.querySelector('.fx-line.on')?.dataset.i === '5', null, 'o verso clicado ser o cantado', 3000);
+    ok(!s.whole && (await js(() => document.querySelectorAll('#fx-all .ln').length === 8 && document.querySelector('#fx-river').offsetHeight > 0)), 'os oito versos embaixo do título, com o rio à vista: ' + JSON.stringify(s));
+    await p.locator('#fx-all .ln').nth(5).click();
+    await until(() => document.querySelector('#fx-all .ln.on')?.dataset.i === '5', null, 'o verso clicado ser o cantado', 3000);
     await p.waitForTimeout(650);
-    const pos = await js(() => { const a = document.querySelector('#fx-all').getBoundingClientRect(); return (document.querySelector('.fx-line.on').getBoundingClientRect().top - a.top) / a.height; });
-    ok(pos > 0.2 && pos < 0.5, 'a linha cantada devia ficar no terço de cima: ' + pos.toFixed(2));
-    await g.shot('fluxo letra inteira');
+    const pos = await js(() => { const a = document.querySelector('#fx-all').getBoundingClientRect(); return (document.querySelector('#fx-all .ln.on').getBoundingClientRect().top - a.top) / a.height; });
+    ok(pos >= 0 && pos < 0.45, 'o verso cantado devia ficar no alto da caixa: ' + pos.toFixed(2));
+    const order = await js(() => ['#fx-deck', '#fx-title', '#fx-sub', '#fx-all'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [Math.round(r.top), Math.round(r.bottom)]));
+    ok(order.every((r, i) => !i || r[0] >= order[i - 1][1] - 1), 'capa, título, artista e letra, um embaixo do outro: ' + JSON.stringify(order));
+    await g.shot('fluxo letra');
     const all = await p.locator('#fx-all').boundingBox();
     await p.mouse.move(all.x + all.width / 2, all.y + all.height / 2);
     await p.mouse.wheel(0, 300);
@@ -336,10 +339,15 @@ async function computador() {
     await js(() => V.player.seek(V.player.time() + 6));
     await p.waitForTimeout(600);
     ok(Math.abs((await top()) - was) < 3, 'depois de rolar, a letra devia esperar antes de voltar a acompanhar');
-    await p.keyboard.press('Escape');
-    await calm(g);
-    s = await state(g);
-    ok(s.on && !s.whole && s.lyrics, 'Esc devia fechar só a letra inteira: ' + JSON.stringify(s));
+    const art = () => js(() => { const r = document.querySelector('#fx-deck').getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); });
+    const cover = await art();
+    for (const on of [false, true]) {
+      await p.click('#fx-lyr-btn');
+      await calm(g);
+      s = await state(g);
+      ok(s.lyrics === on && (await js(() => document.querySelector('#fx-lyr-btn').getAttribute('aria-pressed'))) === String(on), `“Letra” devia ${on ? 'mostrar' : 'esconder'} a letra: ` + JSON.stringify(s));
+      ok((await art()) === cover, 'a capa devia ficar no mesmo lugar: ' + (await art()));
+    }
   });
 
   await step('descanso: 5 s parado fica só a música; mexer traz os controles; pausado, eles ficam', async () => {
@@ -495,7 +503,10 @@ async function celular() {
   });
 
   await step('tocar na capa deixa só a música; no descanso, os três botões funcionam e nada escondido responde', async () => {
-    await js(() => V.fluxo.chip('next')); // com cartões de músicas
+    // Num celular mais alto, os cartões ficam à vista com o rio embaixo.
+    await p.setViewportSize({ width: 412, height: 915 });
+    await p.waitForTimeout(400);
+    await js(() => V.fluxo.chip('next'));
     const [x, y] = await cover();
     await p.touchscreen.tap(x, y);
     await p.waitForTimeout(300);
@@ -532,6 +543,17 @@ async function celular() {
       return { woke, same, then: V.player.current !== was };
     });
     ok(late.woke && late.same && late.then, 'clique atrasado: ' + JSON.stringify(late));
+    // Neste celular, mais baixo, do rio ficam só as abas: o toque que acorda também não abre nenhuma delas.
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(400);
+    await p.touchscreen.tap(...(await cover()));
+    await p.waitForTimeout(300);
+    ok((await state(g)).idle, 'tocar na capa devia deixar só a música, também na tela mais baixa');
+    const tab = await p.locator('#fx-chip-albums').boundingBox();
+    await p.touchscreen.tap(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    await p.waitForTimeout(400);
+    const s = await state(g);
+    ok(!s.idle && !s.open, 'o toque que acorda abriu uma aba escondida: ' + JSON.stringify(s));
   });
 
   await step('uma playlist nova pelo rio, com o dedo; deitado, uma aba abre a lista; Voltar sai de tudo', async () => {
@@ -542,10 +564,13 @@ async function celular() {
     for (const i of [0, 1]) await p.locator('#mt-a .mt-r').nth(i).tap();
     await p.locator('[data-mt="done"]').tap();
     await until(() => (V.fluxo.state().into || '').startsWith('playlist:') && V.fluxo.state().cards === 2, null, 'a playlist nova abrir no rio');
-    await g.back(); // de onde veio: o rio embaixo, na aba Playlists
+    await g.back(); // de onde veio: o rio aberto, na aba Playlists
     await calm(g);
     let s = await state(g);
-    ok(s.on && !s.open && !s.into && s.tab === 'playlists', 'o Voltar devia devolver ao ponto de onde a pessoa saiu: ' + JSON.stringify(s));
+    ok(s.on && s.open && !s.into && s.tab === 'playlists', 'o Voltar devia devolver ao ponto de onde a pessoa saiu: ' + JSON.stringify(s));
+    await g.back();
+    await calm(g);
+    ok(!(await state(g)).open, 'Voltar de novo devia recolher o rio');
     await p.setViewportSize({ width: height, height: width });
     await p.waitForTimeout(400);
     await p.locator('#fx-chip-albums').tap();
@@ -569,13 +594,15 @@ const measure = () => {
   const bad = [];
   const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5;
   const out = (r) => r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1;
-  const seen = (els) => els.map(([n, e]) => [n, e && e.getBoundingClientRect(), e]).filter(([, r, e]) => r && r.width && r.height && getComputedStyle(e).visibility !== 'hidden');
+  // Sem a margem de dentro, que no celular aumenta só a área do dedo.
+  const box = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return { left: r.left, right: r.right, width: r.width, height: r.height, top: r.top + parseFloat(s.paddingTop), bottom: r.bottom - parseFloat(s.paddingBottom) }; };
+  const seen = (els) => els.map(([n, e]) => [n, e && (e.id === 'fx-sub' ? box(e) : e.getBoundingClientRect()), e]).filter(([, r, e]) => r && r.width && r.height && getComputedStyle(e).visibility !== 'hidden');
   const check = (list) =>
     list.forEach(([n, r], i) => {
       if (out(r)) bad.push(`${n} fora da tela`);
       for (const [m, q] of list.slice(i + 1)) if (cross(r, q)) bad.push(`${n} × ${m}`);
     });
-  const parts = seen(['.fx-top', '#fx-deck', '.fx-type', '#fx-wave', '.fx-times', '.fx-ctl', '.fx-head', '#fx-find', '#fx-cards'].map((s) => [s, fx.querySelector(s)]));
+  const parts = seen(['.fx-brand', '.fx-from', '.fx-acts', '#fx-deck', '#fx-title', '#fx-sub', '#fx-lyr', '#fx-all', '#fx-wave', '.fx-times', '.fx-ctl', '#fx-verso', '.fx-head', '#fx-find', '#fx-cards'].map((s) => [s, fx.querySelector(s)]));
   check(parts);
   check(seen([...fx.querySelectorAll('.fx-top button, .fx-ctl button, .fx-pills button, #fx-rise, .fx-into button, .fx-start button')].map((b) => ['botão ' + (b.id || b.dataset.rio || b.dataset.act || b.textContent), b])));
   const deck = parts.find(([n]) => n === '#fx-deck');
@@ -641,7 +668,7 @@ async function telas(label, touch, sizes) {
     ok(!bad.length, bad.join(' | '));
   });
 
-  await step('letra sem os tempos: “Letra” abre o texto, que rola; Esc fecha só ele', async () => {
+  await step('letra sem os tempos: o texto aparece embaixo do título; aberto inteiro, rola, e Esc fecha só ele', async () => {
     await p.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
     await js(async () => {
       const x = [...V.lib.tracks.values()].find((x) => x.title === 'Bicicleta');
@@ -650,9 +677,10 @@ async function telas(label, touch, sizes) {
     });
     await g.album('Janela Aberta', 2);
     await until(() => !document.querySelector('#fx-lyr-btn').hidden && document.querySelector('#fx-title').dataset.text === 'Bicicleta', null, 'o botão “Letra” aparecer');
-    ok(await js(() => document.querySelector('#fx-lyr').hidden && document.querySelector('#fx-lyr-all').hidden), 'sem os tempos, não devia haver linha do momento');
-    await tap('#fx-lyr-btn');
-    await until(() => V.fluxo.state().whole && document.querySelector('.fx-plain')?.textContent.includes('Refrão'), null, 'o texto da letra abrir');
+    // Embaixo do título, o texto: no celular, o começo dele; na tela larga, ele todo, rolando. O botão das linhas o abre inteiro.
+    ok(await js(() => { const x = ['#fx-lyr', '#fx-all'].map((s) => document.querySelector(s)).find((e) => e.offsetHeight); return x && x.textContent.startsWith('Primeira linha') && x.getBoundingClientRect().top > document.querySelector('#fx-title').getBoundingClientRect().bottom; }), 'o começo do texto devia estar à vista, embaixo do título');
+    await tap('#fx-lyr-all');
+    await until(() => document.querySelector('#fx-all .plain')?.textContent.includes('Refrão') && document.querySelector('#fx-all').offsetHeight, null, 'o texto da letra à vista');
     ok(await js(() => { const a = document.querySelector('#fx-all'); return a.scrollHeight > a.clientHeight + 50; }), 'a letra comprida devia rolar');
     await p.keyboard.press('Escape');
     await p.waitForTimeout(200);

@@ -20,8 +20,8 @@
   // webArt e webLyr: a busca de fotos e capas e a de letras, ligada (true), recusada (false) ou ainda sem
   // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js).
   const saveSettings = () => {
-    const { dynColor, webArt, webLyr, layout } = UI.settings;
-    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout });
+    const { dynColor, webArt, webLyr, layout, verso } = UI.settings;
+    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout, verso });
   };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
@@ -96,16 +96,15 @@
     'open-np': () => UI.openNp(),
     'open-lyrics': () => UI.openNp('lyrics'),
     'close-np': () => UI.closeNp(),
-    'np-tab': (el) => {
-      UI.npTab = el.dataset.tab;
-      UI.paintNp();
+    'np-tab': (el, e) => {
+      UI.npGo(el.dataset.tab);
+      if (!e.detail && !el.closest('.seg')) $('#tab-lyrics').focus(); // pelo teclado, no verso ou no aviso de que não há letra: ele some, e o foco ia junto
     },
     'np-menu': (el) => P.current && UI.trackMenu(el, P.current),
     // Interface: Fluxo (fluxo.js) ou Clássica. A escolha fica guardada para a próxima vez.
     fluxo: () => V.fluxo.setLayout('fluxo'),
     'layout-classic': () => V.fluxo.setLayout('classica', { tell: true }),
     layout: (el) => V.fluxo.setLayout(el.dataset.val),
-    lyric: (el) => UI.seekLyric(+el.dataset.i),
     'details-current': () => P.current && UI.details(L.tracks.get(P.current)),
     'q-play': (el) => P.playQueued(+el.dataset.i),
     'q-next': (el) => P.playUpcoming(+el.dataset.i),
@@ -174,6 +173,13 @@
       saveSettings();
       UI.applyAccent(L.tracks.get(P.current));
       el.setAttribute('aria-checked', String(UI.settings.dynColor));
+    },
+    'toggle-verso': (el) => {
+      UI.settings.verso = !UI.settings.verso;
+      saveSettings();
+      UI.paintVerso();
+      V.verso.paint();
+      el.setAttribute('aria-checked', String(UI.settings.verso));
     },
     // Fotos e capas pela internet (artwork.js). setOn avisa a tela ('art'), que se redesenha.
     'toggle-art': (el) => {
@@ -304,13 +310,20 @@
   });
 
   /* ---------- teclado ---------- */
+  // Espaço num botão: quem chegou a ele pelo teclado aperta o botão; quem clicou nele com o mouse quer pausar, e não pular
+  // mais uma música ou descurtir. Vale a última coisa usada quando o foco chegou ali.
+  let keys = true;
+  let viaKeys = true;
+  document.addEventListener('pointerdown', () => (keys = viaKeys = false), true);
+  document.addEventListener('keydown', () => (keys = true), true);
+  document.addEventListener('focusin', () => (viaKeys = keys), true);
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented) return;
     const t = e.target;
     const k = e.key;
     if (k === 'Escape') {
       if (document.querySelector('.menu, .scrim')) return;
-      const shut = V.fluxo.on ? () => V.fluxo.back() || V.fluxo.show(false) : !$('#np').hidden ? UI.closeNp : !$('#selbar').hidden ? UI.selClear : !$('#queue').hidden ? () => UI.toggleQueue(false) : null;
+      const shut = V.fluxo.on ? () => V.fluxo.back() || V.fluxo.show(false) : !$('#np').hidden ? UI.npUp : !$('#selbar').hidden ? UI.selClear : !$('#queue').hidden ? () => UI.toggleQueue(false) : null;
       if (!shut) return;
       e.preventDefault(); // no Android, o Esc de um teclado também vale como Voltar: aqui já foi tratado
       shut();
@@ -339,13 +352,19 @@
       }
       return;
     }
-    if (t.closest && t.closest('.menu, input, select, textarea')) return;
+    // Num controle deslizante (a barra da música, o volume), as setas são dele, e o resto continua valendo: quem clica na
+    // barra e aperta espaço quer pausar.
+    const own = t.closest && t.closest('.menu, input, select, textarea');
+    if (own && !(own.type === 'range' && !/^(Arrow|Page|Home|End)/.test(k))) return;
+    if (k === ' ') {
+      if (viaKeys && t.closest('button, a, summary, [role="switch"], [role="tab"]')) return;
+      e.preventDefault();
+      document.addEventListener('keyup', (x) => x.preventDefault(), { capture: true, once: true }); // há navegador que clica ao soltar
+      if (!e.repeat) P.toggle();
+      return;
+    }
+    if (e.repeat && !k.startsWith('Arrow')) return; // segurar F ou V não fica abrindo e fechando
     switch (k) {
-      case ' ':
-        if (t.closest('button, a, summary, [role="switch"], [role="tab"]')) return;
-        e.preventDefault();
-        P.toggle();
-        break;
       case 'ArrowLeft':
       case 'ArrowRight':
         e.preventDefault();
@@ -376,7 +395,7 @@
           case 'q':
             // Com o Fluxo ou a tela cheia na frente, a fila aparece dentro deles (o painel da Clássica fica por baixo).
             if (V.fluxo.on) V.fluxo.chip('next', true);
-            else if (!$('#np').hidden) (UI.npTab = 'queue'), UI.paintNp(), $('#tab-queue').focus();
+            else if (!$('#np').hidden) UI.openNp('queue'), $('#tab-queue').focus();
             else UI.toggleQueue();
             break;
           case 'f': V.fluxo.on ? V.fluxo.screen() : $('#np').hidden ? UI.openNp() : UI.closeNp(); break;
@@ -434,6 +453,7 @@
     UI.settings.dynColor = settings.dynColor !== false;
     for (const k of ['webArt', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
     UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
+    UI.settings.verso = settings.verso !== false;
     UI.settings.sorts = (await V.store.kv('sorts', {})) || {};
     await L.load();
     V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada

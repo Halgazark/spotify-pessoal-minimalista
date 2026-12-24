@@ -75,12 +75,12 @@ eq(s.repeat && [s.repeat.title, s.repeat.n, s.repeat.day === R.dayNum(at(2026, 3
 
 // Registros de antes da 1.2.1, de músicas que saíram: "A; B" guardado como um nome só.
 const antigo = R.summarize([
-  E('gone2', at(2026, 8, 1, 10), 200, { ti: 'Junto', ar: ['YUNG LIXO; Biffe'], al: 'Fita' }),
-  E('gone3', at(2026, 8, 1, 11), 200, { ti: 'Sozinho', ar: ['YUNG LIXO'], al: 'Fita' }),
+  E('gone2', at(2026, 8, 1, 10), 200, { ti: 'Junto', ar: ['YUGO LAMA; Birel'], al: 'Fita' }),
+  E('gone3', at(2026, 8, 1, 11), 200, { ti: 'Sozinho', ar: ['YUGO LAMA'], al: 'Fita' }),
 ], '2026', now);
-eq(antigo.topArtists.map((x) => [x.name, x.plays]), [['YUNG LIXO', 2], ['Biffe', 1]], 'diário antigo: nomes juntos com ";" contam separados');
+eq(antigo.topArtists.map((x) => [x.name, x.plays]), [['YUGO LAMA', 2], ['Birel', 1]], 'diário antigo: nomes juntos com ";" contam separados');
 eq(antigo.artists, 2, 'diário antigo: dois artistas, não três');
-eq(antigo.top.map((x) => x.artist).sort(), ['YUNG LIXO', 'YUNG LIXO, Biffe'], 'diário antigo: artistas da música separados por vírgula');
+eq(antigo.top.map((x) => x.artist).sort(), ['YUGO LAMA', 'YUGO LAMA, Birel'], 'diário antigo: artistas da música separados por vírgula');
 eq(antigo.topAlbums.map((x) => [x.title, x.plays]), [['Fita', 2]], 'diário antigo: o álbum conta junto pelo artista principal');
 eq(s.discovery && [s.discovery.name, s.discovery.plays, s.discovery.first === at(2026, 3, 10, 8)], ['Maré Alta', 5, true], 'descoberta: artista que nunca tinha tocado antes do ano');
 eq(s.genre && [s.genre.name, +s.genre.share.toFixed(3)], ['MPB', 0.833], 'gênero mais ouvido');

@@ -18,6 +18,7 @@ Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. S
 ## Princípios
 
 1. **Capa primeiro.** Cartões sem borda nem fundo: a capa, o nome e uma linha de apoio. A sombra fica só embaixo da capa.
+   - **Capa, nome, letra, nesta ordem** (1.9.3). Onde a música toca, a letra fica embaixo da capa e do nome, nunca ao lado, e a capa tem o mesmo tamanho com ou sem letra. Veja "Letra".
 2. **Um destaque por vez.** O destaque marca o que está ativo (a música tocando, o botão principal, o modo ligado). Nunca é decoração.
 3. **Separar por espaço, não por linha.** Linhas só em divisões estruturais: barra lateral, barra do player, cabeçalho de lista.
 4. **Texto curto.** Títulos grandes e diretos, sem frases de efeito.
@@ -72,7 +73,10 @@ O cabeçalho das telas de detalhe (`.hero`) usa a mesma cor como `--tint`: um de
 | Saudação do Início (`.home-h h1`) | `clamp(32px, 4vw, 44px)` | 800 | Espaçamento −0,025em. No celular, fica só na barra do alto |
 | Título de seção (`.sec-h h2`) | 22 px | 800 | |
 | Título na tela cheia | `clamp(22px, 3vw, 32px)` | 800 | |
-| Letra sincronizada | `clamp(20px, 2.2vw, 26px)` | 800 | Verso atual em `--ink`, os outros esmaecidos |
+| Letra andando, embaixo da capa (`--ln`) | "Tocando agora", `clamp(20px, 2.6dvh, 28px)`; Fluxo, `clamp(22px, min(2.7vw, 3.6dvh), 38px)` | 800 | O verso cantado em `--ink`; os próximos em 61% da tinta; os que passaram, em 48% |
+| Letra inteira | "Tocando agora", `clamp(24px, 2.6vw, 34px)`; Fluxo, `clamp(26px, min(3.2vw, 5dvh), 44px)` | 800 | As mesmas tintas |
+| Verso no celular | `clamp(20px, 5.8vw, 24px)`; os próximos, a 74% | 800 | Diminui até 14 px para caber inteiro |
+| Verso no player | 15 px | 800 | Uma linha |
 | Nome em cartão e em linha | 15 px | 700 / 600 | Uma linha com reticências |
 | Texto de apoio | 13,5–14 px | 400–600 | `--mute` |
 | Abas do celular, marcas como "ALAC não toca aqui" | 13 px | 700 | |
@@ -89,7 +93,10 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | Grade de cartões | `auto-fill` com mínimo de 172 px (140 px no celular), espaço de 26 × 20 px |
 | Prateleira | no computador, um número inteiro de capas: 3, e 4, 5, 6, 7 ou 8 a partir de 680, 905, 1090, 1275 e 1460 px de largura da seção, com 20 px entre elas. No celular, capas de 136 px a 40vw, com 14 px entre elas, até a borda da tela |
 | Cantos | 6 px nas capas, 8 px nos itens de menu lateral, 10 px (`--r`) em painéis, 12 px em cartões, pílula (999 px) em botões, chips e busca |
-| Barra do player (`--bar-h`) | 88 px; 64 px no celular |
+| Barra do player (`--bar-h`) | 88 px; 64 px no celular. Com o verso (`html.sing`), 116 px no computador, 123 px numa tela de toque larga e 96 px no celular |
+| Capa em "Tocando agora" (`--np-art`) | a altura da janela, menos 324 px e o lugar da letra, de 120 a 520 px; no celular, a largura da tela menos as margens, se couber |
+| Capa no Fluxo (`--art`) | a mesma ideia, até 480 px e 42% da largura |
+| Lugar da letra | "Tocando agora" (`--np-lyr`), `clamp(104px, 30dvh - 90px, 260px)`; Fluxo (`--lyr`), `clamp(104px, 17dvh, 230px)`. Fica guardado também sem letra |
 | Linha de música | 56 px |
 
 ## Quebras de tela
@@ -98,13 +105,16 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | --- | --- |
 | A partir de 1200 px | Barra lateral completa (248 px) e conteúdo; a fila, quando aberta, vira uma terceira coluna de 340 px |
 | 1000 a 1199 px | Barra lateral completa; a fila abre por cima, à direita (abaixo da tela cheia e do Fluxo) |
+| Até 1239 px | Em "Tocando agora", com a fila ou os detalhes abertos ao lado, a coluna da música encosta na esquerda |
+| Até 999 px | Em "Tocando agora", a fila e os detalhes abrem no lugar da capa, com uma linha do verso embaixo |
+| Janela com menos de 920 px de altura (celular em pé, menos de 830 px) | No Fluxo, do rio parado ficam só as abas, e o lugar dos cartões vai para a capa e a letra; clicar numa aba abre a lista |
 | 760 a 999 px | Barra lateral vira trilho de ícones (76 px); o atalho da letra some da barra do player |
 | 760 a 899 px | O + (pôr a música numa playlist) também some da barra do player; continua no menu ⋯ e na tecla A |
 | Até 1100 px | A coluna "Álbum" das listas some |
 | Até 1239 px | A faixa do volume da barra do player encurta de 110 para 80 px (72 px abaixo de 1000) |
 | Abaixo de 760 px | Celular: barra no alto de 60 px, com o nome da tela (veja "Barra do alto"); abas embaixo (Início, Buscar, Biblioteca, Ajustes); mini player de 64 px com uma linha de progresso de 2 px no topo, que abre "Tocando agora" em qualquer ponto fora dos botões; cabeçalhos centralizados; atalhos do Início em 2 colunas; a tela de montar uma playlist ocupa tudo, com duas abas |
 | Até 349 px (celular pequeno, zoom do Android no máximo, duas janelas lado a lado) | Os botões dos cabeçalhos perdem o ícone e podem quebrar de linha; some a etiqueta "Fluxo" ao lado do nome; até 340 px, os números da curva ficam em 12 px, mais juntos |
-| Altura até 480 px, deitado (1.7.1) | "Tocando agora": a capa à esquerda (até 38% da largura), o nome, a barra e os botões à direita, tudo na primeira tela; as abas ficam embaixo, e a tela inteira rola |
+| Altura até 480 px, deitado (1.7.1; refeito na 1.9.3) | "Tocando agora": a capa à esquerda, com o nome, o tempo e os botões ao lado; embaixo dos dois, de ponta a ponta, o verso; as abas na linha de cima. Nada rola |
 
 - **Nomes enormes:** todo texto que a pessoa não controla (título, artista, álbum, busca) quebra em qualquer ponto (`overflow-wrap: anywhere`) ou termina em reticências. Um nome sem espaços não pode empurrar a tela para o lado. `node tests/situacoes.mjs telas` confere todas as telas, menus e janelas em seis tamanhos, com uma biblioteca de nomes estranhos (`tests/estranha.mjs`).
 - **Texto comprido e curto:** um botão que precisa de um rótulo menor no celular leva os dois, em `.t-wide` e `.t-slim`. Não use classes de nome genérico (`wide`, `slim`) fora disso: até a 1.7, a regra que escondia `.wide` no celular escondia também os diálogos largos (`.dlg.wide`), e três janelas abriam invisíveis.
@@ -135,7 +145,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Botão de ordem (`.sort-b`) | Álbuns, Artistas e Músicas, no celular (1.9.1) | No lugar dos chips, que ocupariam duas linhas: um botão com o ícone `sort` e a ordem de agora, na linha da contagem. Abre um menu com as outras e um ✓ na atual |
 | Explicação (`.hint`) | Ajustes, Artistas, playlist, biblioteca vazia | 14 px em `--mute`, embaixo do que explica. É o tamanho de toda nota pequena |
 | Chave (`.sw`) | Ajustes | 52 × 30 px (alvo de 44 px de altura), `role="switch"` |
-| Abas (`.seg`) | Tela cheia, Equalizador | Segmentos em pílula: Letra, A seguir, Detalhes; Agora, Curvas, Arquivo |
+| Abas (`.seg`) | Tela cheia, Equalizador | Segmentos em pílula: Capa, Letra, A seguir, Detalhes (no alto, no meio; no celular, embaixo, com a largura toda); Agora, Curvas, Arquivo |
 | Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu (com "Voltar"). "Ir para o artista" de uma música com vários artistas abre um submenu com cada um |
 | Diálogo (`.dlg`) | Confirmações, nomes e as janelas do equalizador | Até 460 px (`.wide`, 640 px), título 22 px, botões alinhados à direita, destrutivo em coral. O foco entra no primeiro campo ou no botão principal à vista, um clique no texto não o tira de lá, e ao fechar ele volta para quem abriu |
 | Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada ("Desfazer", "Abrir"), até 2 ao mesmo tempo, sobe acima da barra do player. Um aviso novo do mesmo assunto toma o lugar do anterior: tocar várias vezes seguidas no mesmo botão não pode cobrir a tela. No celular, com um diálogo aberto, vai para o topo: embaixo, cobriria os botões do diálogo |
@@ -148,10 +158,12 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Barras de artista (`.r-bar`) | Retrospectiva | Barra de 8 px em `--coral`, proporcional ao primeiro, com o número ao lado |
 | Destaque (`.r-fact`) | Retrospectiva | Ícone, frase em negrito ("12 dias seguidos") e uma linha de contexto. No máximo 4 |
 | Gráfico de colunas (`.viz`) | Retrospectiva | Veja "Gráficos" |
+| Verso no player (`#bar-verso`) | Barra do player, em todas as telas da Clássica (1.9.3) | O verso cantado, numa linha, alinhado à esquerda, embaixo da capa, do nome e dos botões. No computador, a barra guarda o lugar dele em todas as músicas, se a biblioteca tem alguma letra que acompanhe: os botões não saem do lugar. No celular, ela cresce só nas músicas com verso, e a faixa toda, de 44 px, responde ao dedo. Clicar abre a letra inteira. A chave "Letra no player", em Ajustes → Letras, tira |
 | Capa do player (`.bar-art`) | Barra do player | A capa e o nome da música abrem "Tocando agora"; não há um botão só para isso (1.9.2). Com o mouse em cima, um véu preto de 52% mostra o ícone `expand`, e a dica diz a tecla (F). Com o foco, só o contorno: ele volta para a capa quando a tela fecha, e ela não pode ficar escura |
 | Lado direito do player (`.bar-side`) | Barra do player | Letra, fila, volume, equalizador e Fluxo. A coluna nunca é menor do que os botões (`max-content`): numa janela estreita, quem cede lugar é o nome da música, e nada passa por cima do tempo (1.9.2) |
-| Volume na tela cheia (`.np-loud`) | "Tocando agora", só no computador (1.9) | O alto-falante, que silencia, e a faixa, numa linha de até 250 px embaixo dos botões. Mais discreto que eles: sem número e sem rótulo à vista |
-| Letra (`.lyrics`) | "Tocando agora" → Letra | Os versos, com o cantado em `--ink` e os outros mais apagados. Só com o texto (`.plain`), 18 px e tudo em `--ink`. Veja "Letra", abaixo |
+| Volume na tela cheia (`.np-loud`) | "Tocando agora", só no computador (1.9) | O alto-falante, que silencia, e a faixa, no canto de baixo à direita, na linha dos botões (180 px), como no player. Mais discreto que eles: sem número e sem rótulo à vista |
+| Letra andando (`.rolo`) | "Tocando agora", Fluxo | A letra inteira, que anda sozinha, com as pontas sumindo num degradê. Cada verso é um botão que leva a música até ele. Só com o texto (`.plain`), 18 px, tudo em `--ink`, e rola à mão. Veja "Letra" |
+| Verso (`.verso`) | Celular, player, Fluxo com o rio aberto | O verso cantado e, se couberem inteiros, os próximos. Com `.one`, uma linha só. Tocar abre a letra inteira. Veja "Letra" |
 | Escolha de letra (`.lyr-hit`) | Diálogo "Letra de …" (1.9) | Linhas de pelo menos 56 px: o título em negrito, artista e álbum em `--mute` e, à direita, a duração e "Acompanha", "Só o texto" ou "Atual". A duração igual à da música fica em `--ink` e negrito: é ela que diz qual letra vai acompanhar. A atual tem borda de 2 px no destaque |
 | Escolha de interface (`.choice.lay`) | Ajustes → Interface | Dois cartões lado a lado, cada um com um desenho pequeno da interface (`.lay-pv`, 92 × 64 px): a Clássica com barra lateral e player, o Fluxo com o campo de cor e a onda. O escolhido (`aria-pressed`) tem borda e um fundo leve no destaque |
 | Aparelho (`.dev`) | Ajustes → Seus aparelhos | Cartão `--panel`, cantos de 12 px: o ícone (`computer` ou `phone`, em `--mute`), o nome em negrito, o estado e "N músicas vieram de lá" em `--mute`, a barra de progresso (`.meter`, 6 px, trilho `--bg`) durante o envio e, se houver, um aviso, com os botões que resolvem a falha logo embaixo (`.dev-fix`: "Permitir a câmera", principal e pequeno, com o ícone `camera`, e "Copiar detalhes", fantasma e pequeno; o fantasma que começa a linha recua 15 px, para o ícone ficar alinhado ao texto do aviso, e no celular os dois ficam um embaixo do outro). Num computador sem câmera, "Permitir o microfone", com o ícone `mic`. "Trazer músicas de lá" (`.dev-rule`) são chips com fundo `--bg`; o escolhido, fundo `--ink`. À direita, "Sincronizar agora", que vira "Parar" enquanto as músicas passam, e "Desconectar" (fantasma, em coral). No celular (até 559 px), a regra e os botões descem para a largura toda, o rótulo da regra fica numa linha só dele e os dois botões vão para as pontas |
@@ -222,6 +234,20 @@ Só a Retrospectiva tem gráficos. As regras valem para qualquer gráfico novo:
 
 ## Letra
 
+### Onde fica (1.9.3)
+
+**Sempre embaixo da capa e do nome da música, nunca ao lado,** nas duas interfaces e em qualquer janela: a capa, o título e o artista, a letra. É a ordem que a pessoa conhece dos apps de streaming, e foi ela que pediu assim. Se a música tem letra que acompanha, algum verso está à vista em toda tela; a tabela completa está em `docs/HISTORICO.md`, "Versão 1.9.3".
+
+- **O lugar dela é fixo.** A altura sai da janela, e a letra se ajeita dentro dela. Um verso de uma palavra ou de quatro linhas não empurra a capa, o título nem um botão.
+- **Tamanho:** o que o lugar permitir, sem passar de um limite. Um verso comprido diminui até 14 px; se nem assim couber, corre para o lado enquanto é cantado, e para com a música.
+- **O verso cantado** está em `--ink`. Os próximos, em 61% da tinta; os que passaram, em 48%. Nada de cor de destaque na letra. No celular, nenhum verso aparece pela metade: o próximo só entra se couber inteiro.
+- **Numa caixa baixa,** o verso cantado fica no alto, com os próximos embaixo. Numa alta, a um terço, com o que acabou de passar em cima.
+- **A troca de verso** leva 0,42 s, com 50 ms entre uma linha e a seguinte. Com "reduzir movimento", é na hora.
+- **Alinhamento:** à esquerda na Clássica, como o nome; no meio no Fluxo, como o título, com as linhas do mesmo comprimento (`text-wrap: balance`).
+- **Sem letra,** no lugar dela, o motivo em poucas palavras, em `--mute` ("Buscar letras na internet", "Instrumental"). Clicar leva à aba Letra.
+
+### Sem letra
+
 Em "Tocando agora", a aba **Letra** (1.9) nunca é um beco sem saída. Sem letra, ela diz por quê numa frase e, se houver o que fazer, mostra um botão só:
 
 - **Busca desligada:** "Sem letra", o que a Trilha pode fazer, o que vai para a internet e "Buscar letras na internet" (principal). É o único convite do app para ligar a busca: nada de aviso por cima da música.
@@ -240,23 +266,23 @@ A interface alternativa (versão 1.4, refeita na 1.7): tela cheia, para deixar t
 - **Fundo:** um campo de cor com três manchas radiais (78, 66 e 48 vmax), nas cores `--c1`, `--c2` e `--c3`. Elas saem da cor da capa e de duas vizinhas no círculo das cores (`fieldColors`); capa cinza dá campo cinza, música sem cor de capa usa o tom do nome do álbum, e sem música fica o coral do logo. As manchas andam devagar (34, 41 e 47 s, ida e volta), e o campo cresce até 6% com o volume do trecho que toca (`--amp`). Ao trocar de música, as cores mudam em 1,2 s.
 - **Texto sobre a cor:** a tinta com transparência (`--fx-soft`, 68% de `--ink`), e não `--mute`, para o contraste valer sobre qualquer cor do campo. O destaque continua sendo a cor da capa.
 - **De cima para baixo:**
-  1. barra do topo: a marca com o selo "Fluxo", o "Tocando de" no meio (leva ao álbum ou à playlist) e, à direita, a tela inteira, o menu da música e o botão "Clássica";
-  2. palco: a capa (até 480 px, cantos de 20 px, sombra tingida com a cor da capa) e, ao lado, o título, o artista e a letra;
-  3. a onda, que é a barra de progresso;
-  4. os tempos, com os botões "Letra" e letra inteira entre eles (30 px de desenho, 44 px de alvo);
+  1. barra do topo: à esquerda, a marca com o selo "Fluxo" e o "Tocando de" (leva ao álbum ou à playlist; abaixo de 1400 px, só o nome; abaixo de 1000, some); à direita, o menu da música, a tela inteira e o botão "Clássica". O meio é da capa, que sobe até o alto da tela;
+  2. palco: uma coluna no meio, com a capa (até 480 px, cantos de 20 px, sombra tingida com a cor da capa), o título, o artista e a letra;
+  3. a onda, que é a barra de progresso (`clamp(52px, 7.5dvh, 96px)`);
+  4. os tempos, com os botões "Letra" (mostra ou esconde) e o das linhas (a letra inteira) entre eles (30 px de desenho, 44 px de alvo);
   5. os controles, com o tocar de 68 px no destaque: curtir e pôr numa playlist à esquerda; aleatório, anterior, tocar, próxima e repetir no meio; o som à direita, só no computador, com a faixa de volume a partir de 1000 px;
   6. o rio: as abas e os cartões.
 - **A capa se arrasta** para o lado, como uma carta: a próxima aparece por baixo, e, solta depois de 28% da largura, ela sai da tela. Para a direita, volta a anterior. Sem música daquele lado, a capa resiste e volta.
-- **Título:** peso 800, `letter-spacing` -0,035em, no máximo 3 linhas, em três tamanhos pelo comprimento (até 108, 76 ou 54 px; menor com a letra na tela). As palavras entram uma a uma: sobem 0,42em saindo de um desfoque, em 0,8 s, com 60 ms entre elas.
-- **Letra:** três linhas. A anterior e a próxima pequenas, em 45% da tinta; a cantada grande (até 48 px). Quando a linha muda, as três sobem uma logo depois da outra (50 ms). Em telas baixas (até 760 px de altura) e no celular, sai a linha que já passou.
-- **Letra inteira:** o rio sai, e a letra ocupa o palco, ao lado de uma capa menor (até 420 px; no celular, sem capa). Linhas de até 38 px, peso 800, em 50% da tinta; 34% nas que já passaram; a cantada em `--ink`, sempre no alto. Cada linha é um botão que leva a música até ela. As pontas da letra somem num degradê.
+- **Título:** peso 800, `letter-spacing` -0,035em, no máximo 3 linhas, de comprimentos parecidos, em três tamanhos pelo comprimento (até 108, 76 ou 54 px). Com a letra na tela, `clamp(22px, min(2.4vw, 4.4vh), 34px)`, em até 2 linhas: o destaque passa a ser o verso. As palavras entram uma a uma: sobem 0,42em saindo de um desfoque, em 0,8 s, com 60 ms entre elas.
+- **Letra** (1.9.3): embaixo do artista, andando sozinha. Veja "Letra".
+- **Letra inteira:** o botão das linhas (no celular, também um toque nos versos) põe a letra no lugar da capa e do rio, com linhas de até 44 px. O título fica em cima, numa linha. O mesmo botão, Esc ou Voltar desfazem.
 - **A onda:** barras de 3 px com 3 px de espaço e pontas redondas, altura pelo volume do trecho. O que já tocou fica no destaque; o resto, em 24% da tinta (12% sem música). Com o mouse em cima, uma linha fina e uma dica com o tempo e, se houver letra, o verso cantado ali. Quando a onda do arquivo fica pronta, a ondulação regular se transforma nela em 0,52 s. A ondulação regular é igual para toda música: não finge ser a onda dela.
 - **O rio, baixo:** abas em pílula de 34 px (a escolhida com fundo `--ink`) e uma fileira de cartões de 262 × 68 px, translúcidos sobre o campo, com capa de 50 px, título e apoio, e `scroll-snap`. Artistas com capa redonda; a música tocando com o título no destaque; a posta na fila com a marca "Na fila". Tocar no cartão toca; o botão do canto (44 px) faz a outra coisa: › abre, ⋯ é o menu, × tira da fila. No fim das abas, o ⌃ abre o rio. No toque, um traço de 40 × 4 px mostra que ele se puxa para cima.
-- **O rio, aberto:** o palco vira uma faixa em cima (capa de 72 px, título numa linha, controles à direita, onda de 44 px), e os cartões, uma lista em colunas de pelo menos 270 px. Um álbum, artista ou playlist aberto troca as abas por um cabeçalho: voltar, capa de 56 px, nome com 20 px, tocar de 48 px, aleatório, + e ⋯. Tocar na faixa recolhe o rio.
-- **Descanso:** sem ninguém mexer, a barra do topo, o rio e os botões somem em 0,9 s; a onda desce para o lugar deles, e a capa e o título crescem 5%, em 1,4 s. O cursor some. Ao mexer, tudo volta em 0,3 s. No toque, os três botões do meio ficam.
-- **Celular:** a capa em cima e o texto centralizado embaixo, sem o "Tocando de"; a onda com 54 px; sete botões numa linha, com o tocar de 62 px; cartões de 246 px. Com o rio aberto, a faixa tem capa de 52 px, tocar e próxima, e a lista tem linhas de 64 px sem borda. Numa tela pequena (até 620 px de altura), do rio baixo ficam só as abas.
-- **Deitado** (até 560 px de altura): a capa de cima a baixo à esquerda, e o resto ao lado. Do rio, só as abas; tocar numa delas abre a lista.
-- **Avisos:** sobem para o topo, longe dos cartões. A partir de 1000 px de largura, ficam no meio da barra do topo, sem cobrir o título. Com o rio aberto, vão para baixo: em cima, cobririam a música e as abas.
+- **O rio, aberto:** o palco vira uma faixa em cima (capa de 72 px, título numa linha, controles à direita, onda de 44 px), e os cartões, uma lista em colunas de pelo menos 270 px. Um álbum, artista ou playlist aberto troca as abas por um cabeçalho: voltar, capa de 56 px, nome com 20 px, tocar de 48 px, aleatório, + e ⋯. Tocar na faixa recolhe o rio. O verso fica numa linha, embaixo da onda.
+- **Descanso:** sem ninguém mexer, a barra do topo, o rio e os botões somem em 0,9 s, e o cursor também. **Nada muda de lugar nem de tamanho** (1.9.3): a capa, o título, a letra e a onda ficam onde estavam. Ao mexer, tudo volta em 0,3 s. No toque, os três botões do meio ficam.
+- **Celular:** a mesma ordem, com o texto no meio e sem o "Tocando de"; a onda com 54 px; sete botões numa linha, com o tocar de 62 px; cartões de 246 px. Com o rio aberto, a faixa tem capa de 52 px, tocar e próxima, e a lista tem linhas de 64 px sem borda. Com menos de 830 px de altura, do rio parado ficam só as abas.
+- **Deitado** (até 560 px de altura): a capa à esquerda, com o título, o artista e os botões ao lado; embaixo dos dois, de ponta a ponta, o verso e a onda. Do rio, só as abas; tocar numa delas abre a lista.
+- **Avisos:** sobem para o topo, longe dos cartões. A partir de 1000 px de largura, ficam no alto, no meio, por cima da ponta da capa e sem cobrir o título. Com o rio aberto, vão para baixo: em cima, cobririam a música e as abas.
 - **Ao mudar uma medida:** rode `node tests/fluxo.mjs telas` e olhe as capturas (`CAPTURAS=pasta`). O palco não rola: o que não cabe fica cortado, e o teste aponta.
 
 ## Equalizador
@@ -353,7 +379,8 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - 0,1–0,2 s em cores e escalas de botão;
   - 0,15 s no surgimento de menus e diálogos (`pop`, `fade`);
   - 0,2 s nos toasts;
-  - 0,28 s na entrada da tela cheia, que sobe 24 px;
+  - 0,28 s na entrada da tela cheia, que sobe 24 px. No celular, puxada para baixo, ela acompanha o dedo e sai em 0,18 s, ou volta ao lugar em 0,24 s (1.9.3);
+  - 0,42 s na troca de verso, com 50 ms entre uma linha e a seguinte;
   - 0,45 s na entrada do Fluxo, que aparece com um leve zoom (de 101,5%);
   - 0,44 s nas mudanças grandes dentro dele (abrir o rio, a letra inteira): cada peça vai do lugar antigo ao novo, só com `transform`;
   - 0,15 s nas linhas que abrem espaço para a que se arrasta, ao mudar a ordem de uma playlist, e 1 s no fundo da linha que acabou de entrar.
@@ -368,7 +395,8 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
 
 ## Acessibilidade
 
-- **Alvos:** todo controle tem pelo menos 44 × 44 px. Quando o desenho é menor (chips, chave, botão `+` da barra lateral, abas da tela cheia, ação do toast), um pseudo-elemento invisível aumenta a área clicável. As faixas de progresso e volume têm 44 px de altura com margem negativa, sem mudar o layout. Os botões ficam por cima delas (`.btns` com `z-index: 1`).
+- **Alvos:** todo controle tem pelo menos 44 × 44 px (um nome que é link no meio de um texto, pelo menos 32 px de altura). Quando o desenho é menor (chips, chave, botão `+` da barra lateral, abas da tela cheia, ação do toast), um pseudo-elemento invisível aumenta a área clicável. As faixas de progresso e volume têm 44 px de altura com margem negativa, sem mudar o layout. Os botões ficam por cima delas (`.btns` com `z-index: 1`).
+- **Mouse e teclado** (1.9.3): depois de um clique, espaço é sempre tocar e pausar, e as letras são sempre atalhos, mesmo com o foco num botão ou numa faixa. Para quem chegou ao controle pelo teclado, espaço o aperta, como em qualquer página. Uma tecla segurada não repete a ação.
 - **Foco:** contorno de 2 px no destaque (`:focus-visible`). Ao trocar de tela, o foco vai para o `<h1>` (para o leitor de tela anunciar a tela nova), sem contorno nele: o título não é um controle, e o contorno aparecia como uma caixa em volta do nome da tela. Nas listas, só a linha selecionada entra no Tab, e as setas fazem o resto.
 - **Leitores de tela:**
   - rótulos em todos os botões de ícone;
@@ -403,4 +431,5 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
 - Não ponha borda nem fundo colorido em cartões de álbum. A capa basta.
 - Não crie cores fora dos tokens. Para uma variação, use `color-mix()` sobre um token.
 - Não use o destaque em texto longo nem em mais de um elemento "principal" por tela.
+- Não ponha a letra ao lado da capa, e não deixe a letra, o título ou a música mudarem a capa de tamanho ou um botão de lugar.
 - Não introduza fonte nova, biblioteca de ícones ou framework de CSS.

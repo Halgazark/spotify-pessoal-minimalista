@@ -35,19 +35,19 @@ const artist = (id, name, photo = true) => ({ id, name, type: 'artist', nb_fan: 
 const album = (id, title, ar) => ({ id, title, type: 'album', record_type: 'album', cover_big: pic('cover', id), cover_xl: picXL('cover', id), artist: ar });
 const track = (id, title, ar, al) => ({ id, title, type: 'track', artist: ar, album: al });
 
-const YEBBA = artist(100, 'YEBBA');
-const YUNG = artist(200, 'YUNG LIXO');
+const YELVA = artist(100, 'YELVA');
+const YUGO = artist(200, 'YUGO LAMA');
 const RESP = {
-  'search|Yebba earth wind california': { data: [track(11, 'Earth, Wind & California', YEBBA, album(500, 'Jean', YEBBA))] },
-  'search|YUNG LIXO back home': { data: [track(21, 'Back Home (feat. Massaru, Biffe & Hakuro)', YUNG, album(510, 'Fita', YUNG))] },
-  'search|Biffe back home': { data: [track(21, 'Back Home (feat. Massaru, Biffe & Hakuro)', YUNG, album(510, 'Fita', YUNG))] },
-  'search|Massaru back home': { data: [track(21, 'Back Home (feat. Massaru, Biffe & Hakuro)', YUNG, album(510, 'Fita', YUNG))] },
-  'track/21|': { id: 21, contributors: [YUNG, artist(201, 'Massaru'), artist(202, 'Biffe'), artist(203, 'Hakuro', false)] },
-  'search/album|Carteiro bang': { data: [album(300, 'Bang', artist(301, 'Carteiro'))] },
-  'search/artist|Aki Punou': { data: [artist(400, 'Aki Punou'), artist(401, 'Aki Punou Trio')] },
+  'search|Yelva terra vento calmaria': { data: [track(11, 'Terra, Vento & Calmaria', YELVA, album(500, 'Jade', YELVA))] },
+  'search|YUGO LAMA boa hora': { data: [track(21, 'Boa Hora (feat. Masoro, Birel & Hamiro)', YUGO, album(510, 'Fita', YUGO))] },
+  'search|Birel boa hora': { data: [track(21, 'Boa Hora (feat. Masoro, Birel & Hamiro)', YUGO, album(510, 'Fita', YUGO))] },
+  'search|Masoro boa hora': { data: [track(21, 'Boa Hora (feat. Masoro, Birel & Hamiro)', YUGO, album(510, 'Fita', YUGO))] },
+  'track/21|': { id: 21, contributors: [YUGO, artist(201, 'Masoro'), artist(202, 'Birel'), artist(203, 'Hamiro', false)] },
+  'search/album|Carpinteiro duna': { data: [album(300, 'Duna', artist(301, 'Carpinteiro'))] },
+  'search/artist|Ako Pinho': { data: [artist(400, 'Ako Pinho'), artist(401, 'Ako Pinho Trio')] },
   'search/artist|Duplo': { data: [artist(410, 'Duplo'), artist(411, 'DUPLO')] },
   'search|Sem Foto nada': { data: [track(31, 'Nada', artist(420, 'Sem Foto', false))] },
-  'search/album|Yebba jean': { data: [album(500, 'Jean', YEBBA)] },
+  'search/album|Yelva jade': { data: [album(500, 'Jade', YELVA)] },
   'search|A$AP Rocky praise the lord': { data: [track(41, 'Praise The Lord (Da Shine)', artist(430, 'A$AP Rocky'), album(601, 'TESTING', artist(430, 'A$AP Rocky')))] },
 };
 let calls = [];
@@ -108,15 +108,15 @@ const T = (o) => {
 };
 L.covers.set('c1', { id: 'c1', color: [10, 20, 30] });
 L.covers.set('c2', { id: 'c2', color: [40, 50, 60] });
-const tYebba = T({ title: 'Earth, Wind & California', artists: ['Yebba'], album: 'Jean', path: 'M/Yebba/Jean/01.mp3' });
-const tBack = T({ title: 'Back Home (feat. Massaru, Biffe & Hakuro)', artists: ['YUNG LIXO'], album: 'Fita', path: 'M/YUNG LIXO/Fita/01.mp3', cover: 'c1', plays: 9 });
-// Músicas próprias de cada participante: com elas, "Massaru, Biffe & Hakuro" vira três artistas.
-T({ title: 'Sozinho', artists: ['Biffe'], path: 'M/Biffe/Sozinho.mp3' });
-T({ title: 'Noite', artists: ['Hakuro'], path: 'M/Hakuro/Noite.mp3' });
-T({ title: 'Massa', artists: ['Massaru'], path: 'M/Massaru/Massa.mp3' });
-T({ title: 'Faroeste', artists: ['Carteiro'], album: 'Bang', path: 'M/Carteiro/Bang/01.mp3', cover: 'c2' });
-T({ title: 'Gato', artists: ['Aki Punou'], path: 'M/Aki Punou/Gato.mp3' });
-T({ title: 'Era', artists: ['EF'], album: 'Western', path: 'M/EF/Western/01.mp3' });
+const tYelva = T({ title: 'Terra, Vento & Calmaria', artists: ['Yelva'], album: 'Jade', path: 'M/Yelva/Jade/01.mp3' });
+const tBack = T({ title: 'Boa Hora (feat. Masoro, Birel & Hamiro)', artists: ['YUGO LAMA'], album: 'Fita', path: 'M/YUGO LAMA/Fita/01.mp3', cover: 'c1', plays: 9 });
+// Músicas próprias de cada participante: com elas, "Masoro, Birel & Hamiro" vira três artistas.
+T({ title: 'Sozinho', artists: ['Birel'], path: 'M/Birel/Sozinho.mp3' });
+T({ title: 'Noite', artists: ['Hamiro'], path: 'M/Hamiro/Noite.mp3' });
+T({ title: 'Massa', artists: ['Masoro'], path: 'M/Masoro/Massa.mp3' });
+T({ title: 'Faroeste', artists: ['Carpinteiro'], album: 'Duna', path: 'M/Carpinteiro/Duna/01.mp3', cover: 'c2' });
+T({ title: 'Gato', artists: ['Ako Pinho'], path: 'M/Ako Pinho/Gato.mp3' });
+T({ title: 'Era', artists: ['EV'], album: 'Western', path: 'M/EV/Western/01.mp3' });
 T({ title: 'Um', artists: ['Duplo'], path: 'M/Duplo/Um.mp3' });
 T({ title: 'Nada', artists: ['Sem Foto'], path: 'M/Sem Foto/Nada.mp3' });
 T({ title: 'Praise the Lord (Da Shine)', artists: ['A$AP Rocky'], album: 'Testing', path: 'M/A$AP Rocky/Testing/01.mp3' });
@@ -128,13 +128,13 @@ const ar = (name) => [...L.artists.values()].find((r) => r.name === name);
 const al = (title) => [...L.albums.values()].find((a) => a.title === title);
 
 /* ---------- comparar nomes e títulos ---------- */
-eq([A.nameKey('A$AP Rocky'), A.nameKey('ASAP Rocky'), A.nameKey('Beyoncé'), A.nameKey('YUNG  LIXO'), A.nameKey('EF')], ['asaprocky', 'asaprocky', 'beyonce', 'yunglixo', 'ef'], 'nameKey: sem acento, maiúscula, espaço e símbolo; cifrão vale "s"');
-eq(A.bare('Back Home (feat. Massaru, Biffe & Hakuro)'), 'back home', 'bare: tira o que vem entre parênteses');
+eq([A.nameKey('A$AP Rocky'), A.nameKey('ASAP Rocky'), A.nameKey('Beyoncé'), A.nameKey('YUGO  LAMA'), A.nameKey('EV')], ['asaprocky', 'asaprocky', 'beyonce', 'yugolama', 'ev'], 'nameKey: sem acento, maiúscula, espaço e símbolo; cifrão vale "s"');
+eq(A.bare('Boa Hora (feat. Masoro, Birel & Hamiro)'), 'boa hora', 'bare: tira o que vem entre parênteses');
 eq(A.bare('Song - Remastered 2011'), 'song', 'bare: tira " - versão"');
 eq(A.bare('Título feat. Fulano'), 'titulo', 'bare: tira "feat." sem parênteses');
 eq(A.bare('(Intro)'), 'intro', 'bare: título todo entre parênteses fica');
-eq(A.sameTitle('Earth, Wind & California', 'Earth Wind & California'), true, 'sameTitle: pontuação não conta');
-eq(A.sameTitle('Validation', 'Validation (Deluxe Edition)'), true, 'sameTitle: edição especial é o mesmo título');
+eq(A.sameTitle('Terra, Vento & Calmaria', 'Terra Vento & Calmaria'), true, 'sameTitle: pontuação não conta');
+eq(A.sameTitle('Varanda', 'Varanda (Deluxe Edition)'), true, 'sameTitle: edição especial é o mesmo título');
 eq(A.sameTitle('Love', 'Lovely'), false, 'sameTitle: título curto precisa ser igual');
 eq(A.sameTitle('Saudade', 'Saudades do Mar'), true, 'sameTitle: começo igual com 6+ letras vale');
 eq(A.sameTitle('', 'Algo'), false, 'sameTitle: título vazio nunca é igual');
@@ -156,25 +156,25 @@ eq([L.cleanArt({ cover: 'c1a2', at: 3 }), L.cleanArt({ cover: '../x' }), L.clean
 /* ---------- busca automática: artistas ---------- */
 A.on = true; // os pedidos da busca automática só saem com ela ligada
 const ctx = { credits: new Map() };
-let r = await A.findArtist(ar('Yebba'), ctx);
-eq([r.how, r.s, r.b, r.ref, r.name], ['musica', pic('artist', 100), picXL('artist', 100), 100, 'YEBBA'], 'artista confirmado por uma música dele (maiúsculas não contam)');
+let r = await A.findArtist(ar('Yelva'), ctx);
+eq([r.how, r.s, r.b, r.ref, r.name], ['musica', pic('artist', 100), picXL('artist', 100), 100, 'YELVA'], 'artista confirmado por uma música dele (maiúsculas não contam)');
 calls = [];
-r = await A.findArtist(ar('Biffe'), ctx);
+r = await A.findArtist(ar('Birel'), ctx);
 eq([r.how, r.ref], ['musica', 202], 'participação: confirmado pelos créditos da música');
-eq(calls, ['search|Biffe sozinho', 'search|Biffe back home', 'track/21|'], 'participação: a música dele primeiro, depois a participação e os créditos');
+eq(calls, ['search|Birel sozinho', 'search|Birel boa hora', 'track/21|'], 'participação: a música dele primeiro, depois a participação e os créditos');
 calls = [];
-r = await A.findArtist(ar('Massaru'), ctx);
+r = await A.findArtist(ar('Masoro'), ctx);
 eq([r.how, r.ref, calls.length], ['musica', 201, 0], 'participação: créditos já vistos não são pedidos de novo');
-r = await A.findArtist(ar('Hakuro'), ctx);
+r = await A.findArtist(ar('Hamiro'), ctx);
 eq([r, calls.length], [{ none: 1 }, 0], 'participação: artista sem foto no Deezer não tem foto');
 calls = [];
-r = await A.findArtist(ar('Carteiro'), ctx);
-eq([r.how, r.ref, calls], ['album', 301, ['search|Carteiro faroeste', 'search/album|Carteiro bang']], 'sem música, confirmado por um álbum dele');
-r = await A.findArtist(ar('Aki Punou'), ctx);
+r = await A.findArtist(ar('Carpinteiro'), ctx);
+eq([r.how, r.ref, calls], ['album', 301, ['search|Carpinteiro faroeste', 'search/album|Carpinteiro duna']], 'sem música, confirmado por um álbum dele');
+r = await A.findArtist(ar('Ako Pinho'), ctx);
 eq([r.how, r.ref], ['nome', 400], 'só o nome: um único artista com o nome exato');
 calls = [];
-r = await A.findArtist(ar('EF'), ctx);
-eq([r, calls.includes('search/artist|EF')], [{ none: 1 }, false], 'nome curto não é procurado sozinho (EF)');
+r = await A.findArtist(ar('EV'), ctx);
+eq([r, calls.includes('search/artist|EV')], [{ none: 1 }, false], 'nome curto não é procurado sozinho (EV)');
 r = await A.findArtist(ar('Duplo'), ctx);
 eq(r, { none: 1 }, 'dois artistas com o mesmo nome: nenhum');
 calls = [];
@@ -182,7 +182,7 @@ r = await A.findArtist(ar('Sem Foto'), ctx);
 eq([r, calls], [{ none: 1 }, ['search|Sem Foto nada']], 'achou o artista sem foto: para ali');
 
 /* ---------- busca automática: álbuns ---------- */
-r = await A.findAlbum(al('Jean'));
+r = await A.findAlbum(al('Jade'));
 eq([r.how, r.ref, r.s], ['album', 500, pic('cover', 500)], 'álbum: título e artista iguais');
 calls = [];
 r = await A.findAlbum(al('Testing'));
@@ -229,29 +229,29 @@ const wid = fita.cover;
 eq([wid[0], fita.coverSet, back(), L.coverURL(wid), L.coverURL(wid, true)], ['w', true, wid, W1.s, W1.b], 'capa escolhida pela pessoa vale para o álbum e as músicas');
 await L.setArt('a', fita.id, { off: 1 });
 eq([fita.cover, back()], ['c1', 'c1'], 'voltar ao padrão: a capa dos arquivos');
-const jean = al('Jean');
-await L.setArt('a', jean.id, { ...W1, by: 'auto', at: 3 });
+const jade = al('Jade');
+await L.setArt('a', jade.id, { ...W1, by: 'auto', at: 3 });
 L.artAuto = false;
 L.applyArt();
-eq([jean.cover, L.coverOf(tYebba)], [null, null], 'capa automática some com a busca desligada');
+eq([jade.cover, L.coverOf(tYelva)], [null, null], 'capa automática some com a busca desligada');
 L.artAuto = true;
 L.applyArt();
-eq([jean.cover && jean.cover[0], L.coverOf(tYebba) === jean.cover], ['w', true], 'álbum sem capa nos arquivos ganha a da internet');
-const carteiro = ar('Carteiro');
-eq([carteiro.photo, carteiro.cover, carteiro.cover0], [false, 'c2', 'c2'], 'artista sem foto usa a capa do álbum dele');
-await L.setArt('r', carteiro.key, { s: pic('artist', 301), by: 'auto', at: 4 });
-eq([carteiro.photo, carteiro.cover[0], carteiro.cover0], [true, 'w', 'c2'], 'artista com foto (a capa fica de reserva)');
+eq([jade.cover && jade.cover[0], L.coverOf(tYelva) === jade.cover], ['w', true], 'álbum sem capa nos arquivos ganha a da internet');
+const carpinteiro = ar('Carpinteiro');
+eq([carpinteiro.photo, carpinteiro.cover, carpinteiro.cover0], [false, 'c2', 'c2'], 'artista sem foto usa a capa do álbum dele');
+await L.setArt('r', carpinteiro.key, { s: pic('artist', 301), by: 'auto', at: 4 });
+eq([carpinteiro.photo, carpinteiro.cover[0], carpinteiro.cover0], [true, 'w', 'c2'], 'artista com foto (a capa fica de reserva)');
 L.artAuto = false;
 L.applyArt();
-eq([carteiro.photo, carteiro.cover], [false, 'c2'], 'foto automática some com a busca desligada');
-await L.setArt('r', carteiro.key, { s: pic('artist', 301), by: 'manual', at: 5 });
-eq(carteiro.photo, true, 'foto escolhida pela pessoa aparece mesmo com a busca desligada');
-eq((await store.get('kv', 'arte:r:' + carteiro.key)).v.by, 'manual', 'a escolha fica gravada');
-await L.setArt('r', carteiro.key, null);
-eq([carteiro.photo, await store.get('kv', 'arte:r:' + carteiro.key)], [false, undefined], 'apagar a escolha apaga a gravação');
+eq([carpinteiro.photo, carpinteiro.cover], [false, 'c2'], 'foto automática some com a busca desligada');
+await L.setArt('r', carpinteiro.key, { s: pic('artist', 301), by: 'manual', at: 5 });
+eq(carpinteiro.photo, true, 'foto escolhida pela pessoa aparece mesmo com a busca desligada');
+eq((await store.get('kv', 'arte:r:' + carpinteiro.key)).v.by, 'manual', 'a escolha fica gravada');
+await L.setArt('r', carpinteiro.key, null);
+eq([carpinteiro.photo, await store.get('kv', 'arte:r:' + carpinteiro.key)], [false, undefined], 'apagar a escolha apaga a gravação');
 L.covers.set('c9', { id: 'c9', color: [0, 0, 0] });
-await L.setArt('r', carteiro.key, { cover: 'c9', by: 'manual' });
-eq([carteiro.photo, carteiro.cover], [true, 'c9'], 'foto escolhida do computador');
+await L.setArt('r', carpinteiro.key, { cover: 'c9', by: 'manual' });
+eq([carpinteiro.photo, carpinteiro.cover], [true, 'c9'], 'foto escolhida do computador');
 L.artAuto = true;
 
 /* ---------- rodada completa (run) ---------- */
@@ -265,32 +265,32 @@ const got = (name) => {
   const e = L.art.r.get(ar(name).key);
   return e ? (e.s ? e.how : e.none ? 'none' : '?') : null;
 };
-eq(['Yebba', 'YUNG LIXO', 'Biffe', 'Massaru', 'Hakuro', 'Carteiro', 'Aki Punou', 'EF', 'Duplo', 'Sem Foto', 'A$AP Rocky', 'Fulano', 'Maré Alta'].map(got), ['musica', 'musica', 'musica', 'musica', 'none', 'album', 'nome', 'none', 'none', 'none', 'musica', 'none', null], 'rodada: cada artista com foto ou marcado; exemplo fica de fora');
-eq([L.art.a.get(al('Jean').id).how, L.art.a.get(al('Testing').id).how, L.art.a.has(al('Fita').id), L.art.a.has(al('Sucessos').id), L.art.a.has(al('Exemplo').id)], ['album', 'musica', false, true, false], 'rodada: só álbuns sem capa nos arquivos (a coletânea fica marcada)');
+eq(['Yelva', 'YUGO LAMA', 'Birel', 'Masoro', 'Hamiro', 'Carpinteiro', 'Ako Pinho', 'EV', 'Duplo', 'Sem Foto', 'A$AP Rocky', 'Fulano', 'Maré Alta'].map(got), ['musica', 'musica', 'musica', 'musica', 'none', 'album', 'nome', 'none', 'none', 'none', 'musica', 'none', null], 'rodada: cada artista com foto ou marcado; exemplo fica de fora');
+eq([L.art.a.get(al('Jade').id).how, L.art.a.get(al('Testing').id).how, L.art.a.has(al('Fita').id), L.art.a.has(al('Sucessos').id), L.art.a.has(al('Exemplo').id)], ['album', 'musica', false, true, false], 'rodada: só álbuns sem capa nos arquivos (a coletânea fica marcada)');
 eq([A.running, A.done === A.total, A.found, A.error], [false, true, 9, ''], 'rodada: terminou, com 9 imagens achadas (7 fotos e 2 capas)');
 eq(calls.filter((k) => k === 'track/21|').length, 1, 'rodada: os créditos de uma música são pedidos uma vez só');
 calls = [];
 await A.run();
 eq(calls.length, 0, 'segunda rodada: nada a procurar, nenhum pedido');
 await A.run(true);
-eq(calls.length > 0 && !calls.some((k) => k.startsWith('search|Yebba')), true, '"Procurar de novo": pergunta de novo só o que não foi achado');
-const keep = L.art.r.get(ar('Yebba').key);
-await L.setArt('r', ar('Yebba').key, { s: pic('artist', 999), by: 'manual', at: 6 });
-await L.setArt('r', ar('EF').key, null);
+eq(calls.length > 0 && !calls.some((k) => k.startsWith('search|Yelva')), true, '"Procurar de novo": pergunta de novo só o que não foi achado');
+const keep = L.art.r.get(ar('Yelva').key);
+await L.setArt('r', ar('Yelva').key, { s: pic('artist', 999), by: 'manual', at: 6 });
+await L.setArt('r', ar('EV').key, null);
 await A.run();
-eq([L.art.r.get(ar('Yebba').key).s, got('EF')], [pic('artist', 999), 'none'], 'a busca nunca troca a escolha da pessoa');
-await L.setArt('r', ar('Yebba').key, keep);
+eq([L.art.r.get(ar('Yelva').key).s, got('EV')], [pic('artist', 999), 'none'], 'a busca nunca troca a escolha da pessoa');
+await L.setArt('r', ar('Yelva').key, keep);
 
 /* ---------- cópias no aparelho ---------- */
 A.keepAll(); // a foto devolvida acima perdeu a cópia (saiu quando a escolha mudou): baixa de novo
 await settle();
 const webArt = () => ['r', 'a'].flatMap((k) => [...L.art[k].values()].filter((e) => e.s));
 eq([webArt().length, webArt().every(L.artSaved)], [9, true], 'cópias: cada foto e capa achada é baixada e guardada no aparelho');
-const cart = ar('Carteiro');
+const cart = ar('Carpinteiro');
 const cartE = () => L.art.r.get(cart.key);
 eq([cart.photo, cart.cover, cart.cover === cartE().cover, cart.cover0, L.coverColor(cart.cover)], [true, copyId(pic('artist', 301)), true, 'c2', [7, 8, 9]], 'cópias: a tela usa a cópia (com a cor dela) no lugar do endereço; a capa do álbum fica de reserva');
 eq([fetched.includes(pic('artist', 202)), fetched.includes(picXL('cover', 500)), fetched.includes(pic('cover', 500))], [true, true, false], 'cópias: artista baixa a imagem de 500 px; álbum, a de 1000 px');
-eq(L.coverOf(tYebba), L.art.a.get(al('Jean').id).cover, 'cópias: a música sem capa no arquivo usa a cópia da capa do álbum');
+eq(L.coverOf(tYelva), L.art.a.get(al('Jade').id).cover, 'cópias: a música sem capa no arquivo usa a cópia da capa do álbum');
 fetched = [];
 A.keepAll();
 await settle();
@@ -312,7 +312,7 @@ await settle();
 eq([cartE().cover, cart.cover], [copyId(P2), copyId(P2)], 'cópias: a escolha nova é guardada');
 // Falhas: três seguidas pausam as cópias; "de novo" (internet de volta, "Procurar de novo") retoma.
 // Com duas baixando ao mesmo tempo, a quarta já saiu quando a terceira falha: das seis, saem quatro.
-const failing = ['Biffe', 'Massaru', 'Aki Punou', 'A$AP Rocky', 'Hakuro', 'Sem Foto'].map(ar);
+const failing = ['Birel', 'Masoro', 'Ako Pinho', 'A$AP Rocky', 'Hamiro', 'Sem Foto'].map(ar);
 for (const [i, x] of failing.entries()) await L.setArt('r', x.key, { s: pic('artist', 950 + i), by: 'manual', at: 12 });
 fetchMode = 'falha';
 fetched = [];
@@ -362,23 +362,23 @@ for (const x of failing) await L.setArt('r', x.key, null);
 
 /* ---------- erros ---------- */
 // A.forget(): sem as respostas guardadas desta sessão, os pedidos saem de verdade.
-await L.setArt('r', ar('EF').key, null);
+await L.setArt('r', ar('EV').key, null);
 await L.setArt('r', ar('Duplo').key, null);
 mode = 'limite';
 calls = [];
 A.forget();
 await A.run();
-eq([A.error, got('EF'), got('Duplo'), calls.length], ['limite', null, null, 3], 'limite estourado: 3 tentativas, para e não marca nada');
+eq([A.error, got('EV'), got('Duplo'), calls.length], ['limite', null, null, 3], 'limite estourado: 3 tentativas, para e não marca nada');
 A.setOn(false); // cancela a nova tentativa marcada para daqui a 2 minutos
 A.init(true); // liga de novo sem começar uma rodada
 mode = 'rede';
 A.forget();
 await A.run();
-eq([A.error, got('EF'), got('Duplo')], ['rede', null, null], 'sem internet: para e não marca nada');
-mode = (k) => (/^search(\/album)?\|EF /.test(k) ? 'texto estranho' : undefined);
+eq([A.error, got('EV'), got('Duplo')], ['rede', null, null], 'sem internet: para e não marca nada');
+mode = (k) => (/^search(\/album)?\|EV /.test(k) ? 'texto estranho' : undefined);
 A.forget();
 await A.run();
-eq([A.error, got('EF'), got('Duplo')], ['', null, 'none'], 'resposta estranha: pula só aquele artista');
+eq([A.error, got('EV'), got('Duplo')], ['', null, 'none'], 'resposta estranha: pula só aquele artista');
 await L.setArt('r', ar('Duplo').key, null);
 mode = (k) => {
   A.setOn(false);
@@ -387,7 +387,7 @@ mode = (k) => {
 calls = [];
 A.forget();
 await A.run();
-eq([A.error, A.on, got('EF'), got('Duplo'), calls.length], ['', false, null, null, 1], 'desligar no meio para a rodada no pedido seguinte');
+eq([A.error, A.on, got('EV'), got('Duplo'), calls.length], ['', false, null, null, 1], 'desligar no meio para a rodada no pedido seguinte');
 mode = 'ok';
 
 /* ---------- com a busca desligada e ofertas ---------- */
@@ -402,7 +402,7 @@ A.available = false;
 eq([A.offer(), A.statusText().includes('outra página')], [false, true], 'sem a busca (dentro de outra página): não oferece e explica');
 A.available = true;
 A.setOn(false);
-eq([L.artAuto, ar('Yebba').photo], [false, false], 'desligada: as fotos automáticas somem');
+eq([L.artAuto, ar('Yelva').photo], [false, false], 'desligada: as fotos automáticas somem');
 
 /* ---------- backup e carga ---------- */
 A.setOn(true);
@@ -412,8 +412,8 @@ await settle();
 const backup = JSON.parse(await L.exportBackup());
 eq([backup.art.length > 0, backup.art.every((x) => x.v.s || x.v.off), backup.art.some((x) => x.kind === 'a' && x.key === al('Fita').id), webArt().some(L.artSaved), backup.art.some((x) => 'cover' in x.v)], [true, true, false, true, false], 'backup: leva os endereços da internet, sem imagem do computador, sem cópia guardada nem "não achou"');
 // Restaurar por cima: a mesma imagem mantém a cópia daqui; outra imagem tira a cópia velha.
-const yk = ar('YUNG LIXO').key;
-const bk = ar('Biffe').key;
+const yk = ar('YUGO LAMA').key;
+const bk = ar('Birel').key;
 const yOld = L.art.r.get(yk).cover;
 const bOld = L.art.r.get(bk).cover;
 const over = await L.importBackup(JSON.stringify({ app: 'trilha', tracks: [], art: [{ kind: 'r', key: yk, v: { ...L.art.r.get(yk), cover: 'czz' } }, { kind: 'r', key: bk, v: { s: pic('artist', 980), by: 'auto', at: 15, cover: bOld } }] }));
@@ -424,16 +424,16 @@ eq(L.art.r.get(bk).cover, copyId(pic('artist', 980)), 'restaurar: depois, a imag
 const saved = { r: new Map(L.art.r), a: new Map(L.art.a) };
 L.art.r.clear();
 L.art.a.clear();
-await L.setArt('r', ar('Yebba').key, { s: pic('artist', 777), by: 'manual', at: 7 });
+await L.setArt('r', ar('Yelva').key, { s: pic('artist', 777), by: 'manual', at: 7 });
 const res = await L.importBackup(JSON.stringify({ ...backup, art: [...backup.art, { kind: 'r', key: 'x', v: { s: 'https://evil.example/a.jpg' } }, { kind: 'z', key: 'y', v: { off: 1 } }] }));
-eq([L.art.r.get(ar('Yebba').key).s, res.arts, L.art.r.has('x')], [pic('artist', 777), backup.art.length - 1, false], 'restaurar: escolha feita aqui vale mais; endereço estranho é recusado');
+eq([L.art.r.get(ar('Yelva').key).s, res.arts, L.art.r.has('x')], [pic('artist', 777), backup.art.length - 1, false], 'restaurar: escolha feita aqui vale mais; endereço estranho é recusado');
 A.keepAll();
 await settle();
 const cartCopy = L.art.r.get(cart.key).cover;
 L.art.r.clear();
 L.art.a.clear();
 await L.load();
-eq([L.art.r.size > 0, L.art.r.get(ar('Yebba').key).s, L.art.a.get(al('Fita').id).cover], [true, pic('artist', 777), 'c9'], 'carga: as escolhas voltam do banco');
+eq([L.art.r.size > 0, L.art.r.get(ar('Yelva').key).s, L.art.a.get(al('Fita').id).cover], [true, pic('artist', 777), 'c9'], 'carga: as escolhas voltam do banco');
 eq([!!cartCopy, L.art.r.get(cart.key).cover, cart.cover], [true, cartCopy, cartCopy], 'carga: a cópia guardada volta com a escolha e é a que aparece');
 for (const k of ['r', 'a']) for (const [key, v] of saved[k]) if (!L.art[k].has(key)) L.art[k].set(key, v);
 await L.clearAll();

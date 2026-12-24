@@ -31,7 +31,9 @@
   let token = 0;
   let halt = false; // pausada enquanto ainda abria
   let url = null;
-  let loadedId = null;
+  let loadedId = null; // a música que está no <audio>: até a nova abrir, ainda é a de antes
+  let reused = false; // a atual já estava no <audio>, e o arquivo dela não foi buscado de novo
+  let placed = false; // o <audio> já está no ponto pedido: antes disso, o tempo que ele marca (0) não vale
   let counted = false;
   let listened = 0;
   let lastTime = 0;
@@ -113,26 +115,36 @@
     try {
       if (!L.available(t)) throw err('session');
       if (!L.playable(t)) throw err('codec');
-      let blob;
-      if (prefetched && prefetched.id === id) blob = await prefetched.blob;
-      else blob = await L.getFile(t, ask);
-      prefetched = null;
-      if (my !== token) return false;
-      await V.som.ready();
-      if (my !== token) return false;
-      if (url) URL.revokeObjectURL(url);
-      url = URL.createObjectURL(blob);
-      loadedId = id;
+      // A música ainda está no <audio> ("próxima" e "anterior" em seguida, ou tocar a mesma de novo): só volta ao ponto
+      // pedido. Buscar o arquivo outra vez deixaria o som de antes correndo, para recomeçar sozinho quando ele chegasse.
+      reused = loadedId === id && !audio.error && audio.readyState > 0;
+      // O ponto pedido, ou o que a pessoa escolheu enquanto a música abria.
+      const place = () => {
+        if (my !== token) return;
+        if (reused || P.pendingTime > 0) audio.currentTime = Math.max(0, Math.min(P.pendingTime, (audio.duration || P.pendingTime + 1) - 0.5));
+        placed = true;
+      };
+      if (reused) {
+        if (!autoplay) audio.pause();
+        place();
+      } else {
+        let blob;
+        if (prefetched && prefetched.id === id) blob = await prefetched.blob;
+        else blob = await L.getFile(t, ask);
+        prefetched = null;
+        if (my !== token) return false;
+        await V.som.ready();
+        if (my !== token) return false;
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(blob);
+        loadedId = id;
+        placed = false;
+        audio.src = url;
+        audio.addEventListener('loadedmetadata', place, { once: true });
+      }
       resume = null; // se der erro antes daqui (permissão da pasta), a nova tentativa ainda retoma
-      audio.src = url;
       V.eq.swap(); // a curva desta música
       applyVolume();
-      if (at > 0) {
-        const seekOnce = () => {
-          if (my === token) audio.currentTime = Math.min(at, (audio.duration || at + 1) - 0.5);
-        };
-        audio.addEventListener('loadedmetadata', seekOnce, { once: true });
-      }
       mediaMeta(t);
       if (autoplay && !halt) await audio.play();
       return true;
@@ -163,9 +175,11 @@
 
   audio.addEventListener('error', () => {
     if (!loadedId || audio.src === silent || !audio.error) return;
-    const t = L.tracks.get(loadedId);
+    const id = loadedId;
     loadedId = null;
-    fail(t, err(audio.error.code === 4 ? 'codec' : 'error'), true);
+    if (id !== P.current) return; // a de antes, que ainda soava enquanto a nova abre
+    if (reused) return void load(id, !halt, P.pendingTime, false); // o arquivo mudou desde que foi aberto: busca de novo
+    fail(L.tracks.get(id), err(audio.error.code === 4 ? 'codec' : 'error'), true);
   });
 
   /* ---------- navegação no contexto ---------- */
@@ -268,7 +282,7 @@
   // force: vai para a anterior mesmo com a música andando (arrastar a capa no Fluxo).
   function prev(force) {
     unlock();
-    if ((audio.currentTime > 3 && force !== true) || !P.ctx) return seek(0);
+    if ((time() > 3 && force !== true) || !P.ctx) return seek(0);
     if (P.fromQueue) {
       P.fromQueue = false;
       V.emit('queue');
@@ -297,21 +311,24 @@
       if (all.length) playContext(all, null, { type: 'songs', id: 'songs', name: 'Músicas' });
       return;
     }
-    if (loadedId !== P.current) return load(P.current, true, P.pendingTime);
+    if (loadedId !== P.current) {
+      if (!P.loading) return load(P.current, true, P.pendingTime);
+      halt = false; // já está abrindo: começa quando ficar pronta
+      return V.emit('state');
+    }
     audio.play().catch((e) => e && e.name === 'NotSupportedError' && fail(L.tracks.get(P.current), e, false));
   }
   const pause = () => {
     halt = true; // se a música ainda está abrindo, ela fica pronta, mas não começa
     audio.pause();
+    if (P.loading) V.emit('state');
   };
-  const toggle = () => (audio.paused || loadedId !== P.current ? play() : pause());
+  const toggle = () => (isOn() ? pause() : play());
   function seek(t) {
     if (!P.current) return;
-    const tr = L.tracks.get(P.current);
-    const dur = audio.duration || (tr && tr.duration) || 0;
-    t = u.clamp(t, 0, Math.max(0, dur - 0.25));
-    if (loadedId !== P.current) {
-      P.pendingTime = t;
+    t = u.clamp(t, 0, Math.max(0, duration() - 0.25));
+    if (!ready()) {
+      P.pendingTime = t; // a música ainda não abriu: vai começar dali
       V.emit('time');
       return;
     }
@@ -423,7 +440,7 @@
   });
   audio.addEventListener('waiting', () => V.emit('state'));
   audio.addEventListener('ended', () => {
-    if (loadedId) next(false);
+    if (loadedId && loadedId === P.current) next(false); // a de antes acabou com a nova abrindo: a nova já vem
   });
   audio.addEventListener('loadedmetadata', () => {
     const t = L.tracks.get(loadedId);
@@ -495,8 +512,8 @@
       previoustrack: () => prev(),
       nexttrack: () => next(),
       seekto: (d) => seek(d.seekTime),
-      seekbackward: (d) => seek(audio.currentTime - ((d && d.seekOffset) || 10)),
-      seekforward: (d) => seek(audio.currentTime + ((d && d.seekOffset) || 10)),
+      seekbackward: (d) => seek(time() - ((d && d.seekOffset) || 10)),
+      seekforward: (d) => seek(time() + ((d && d.seekOffset) || 10)),
     };
     if (ms) for (const k in H) try { ms.setActionHandler(k, H[k]); } catch {}
   } catch {}
@@ -516,7 +533,7 @@
   });
   const persistNow = () => store.setKv('player', snapshot());
   const persist = u.debounce(persistNow, 500);
-  const savePos = () => P.current && store.setKv('pos', { id: P.current, t: loadedId === P.current ? audio.currentTime : P.pendingTime });
+  const savePos = () => P.current && store.setKv('pos', { id: P.current, t: time() });
   const savePosSoon = u.throttle(savePos, 5000);
   // Ao sair (fechar a aba, recarregar, trocar de app no celular), grava na hora. A página pode
   // sumir antes de o IndexedDB terminar, então vai também uma cópia síncrona no localStorage.
@@ -621,7 +638,10 @@
   });
 
   const isPlaying = () => !audio.paused && loadedId === P.current;
-  const time = () => (P.current ? (loadedId === P.current ? audio.currentTime : P.pendingTime) || 0 : 0);
+  // Tocando ou abrindo para tocar: é o que o botão mostra, e ele não pisca entre uma música e outra.
+  const isOn = () => (P.loading ? !halt : isPlaying());
+  const ready = () => loadedId === P.current && placed;
+  const time = () => (P.current ? (ready() ? audio.currentTime : P.pendingTime) || 0 : 0);
   const duration = () => {
     if (!P.current) return 0;
     const t = L.tracks.get(P.current);
@@ -632,7 +652,7 @@
 
   Object.assign(P, {
     unlock, load, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, removeQueued, clearQueue,
-    playQueued, playUpcoming, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, level, restore, isPlaying, time, duration, retry, flush,
+    playQueued, playUpcoming, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, level, restore, isPlaying, isOn, time, duration, retry, flush,
     isLoaded: () => loadedId === P.current,
   });
   V.player = P;

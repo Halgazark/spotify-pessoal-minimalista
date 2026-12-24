@@ -1,0 +1,715 @@
+# Histórico da Trilha
+
+O que mudou em cada versão da Trilha: o que a pessoa pediu, o que foi feito e por quê, como foi conferido e o que ficou sem conferir.
+
+- **Não precisa ler inteiro.** Antes de mexer numa parte, procure o nome dela aqui (o arquivo, a função ou a palavra da tela), sobretudo nos trechos "Decisões que não devem mudar sem motivo". Quase tudo o que parece estranho no código tem o motivo escrito aqui.
+- **Os números são do dia em que a versão saiu** (quantas etapas tem um teste, tamanhos, tempos). Os de hoje estão no `AGENTS.md`, em "Testes".
+- **Cada versão nova ganha uma seção no fim**, no mesmo formato: o pedido, com as palavras da pessoa; o que mudou; as decisões; como foi conferido; o que não foi.
+- Até a 1.9.2, estas seções ficavam no fim do `AGENTS.md`. Saíram de lá para ele caber na leitura de qualquer IA.
+
+## Diferencial: Retrospectiva particular (versão 1.1)
+
+A pessoa escolheu a **Retrospectiva particular**: estatísticas de escuta calculadas no próprio navegador, no estilo "o seu ano em música", sem nada sair do computador.
+
+- **Onde fica:** tela `#retrospectiva` (menu lateral; no celular, dentro da Biblioteca). No celular, o Início ganha o atalho "Retrospectiva" quando já há músicas ouvidas.
+- **Períodos:** cada ano com músicas, "Últimos 30 dias" e "Sempre" (quando há mais de um ano). Em janeiro, abre no ano que acabou.
+- **Conteúdo:**
+  - o tempo ouvido em destaque e 4 números (músicas tocadas, músicas diferentes, artistas, dias com música);
+  - as 10 mais ouvidas (cada linha toca a seleção a partir dela) e os 5 artistas favoritos com barras;
+  - até 4 destaques: sequência de dias, música repetida num dia, descoberta, dia com mais músicas, gênero;
+  - álbuns favoritos, gráficos por hora e por dia da semana, e a linha do tempo. Cada gráfico vira tabela.
+- **Ações:** "Tocar as mais ouvidas" e "Salvar como playlist". A playlist salva e o "Tocando de" usam `R.topName`: "Trilha sonora de 2026", "Trilha sonora dos últimos 30 dias" ou "Trilha sonora de todos os tempos".
+- **Dados:** o diário fica no store `kv` (chaves `play:*`), entra no backup (versão 2, campo `listens`) e pode ser apagado em Ajustes, sem mexer nas músicas, curtidas e playlists.
+- **Visual dos gráficos:** regras em `docs/DESIGN.md`, seção "Gráficos".
+
+## App instalável (versão 1.2)
+
+A pessoa pediu o app (então Vitrola) "para celular e Windows". Em vez de três apps nativos, o mesmo código virou um app da web instalável (PWA):
+
+- **Onde mexer:** `manifest.json`, `sw.js`, `js/pwa.js`, o `<head>` do `index.html`, `icons/` e `fonts/`. Passo a passo para a pessoa no README ("Instalar no celular e no Windows"); por dentro em `docs/ARQUITETURA.md`, seção 13.
+- **Endereço publicado:** https://halgazark.github.io/spotify-pessoal-minimalista/ (GitHub Pages da branch `main`, pasta raiz). Cada push na `main` publica de novo sozinho, e o app instalado pega a versão nova numa abertura seguinte com internet. O GitHub Pages manda `cache-control: max-age=600`, então a mudança pode levar até uns 10 minutos para chegar.
+- **Hospedagem:** precisa de `https`. O caminho recomendado é o GitHub Pages (grátis); tudo usa endereços relativos (`./`), então funciona numa subpasta como `usuario.github.io/trilha/`. O repositório tem um `.nojekyll` vazio: o GitHub Pages serve os arquivos como estão, sem passar pelo Jekyll.
+- **Sem internet:** o `sw.js` guarda os arquivos do app; as músicas já ficam no aparelho.
+- **Windows e macOS:** instala pelo Chrome ou pelo Edge, abre músicas pelo "Abrir com" (`file_handlers` + `launchQueue`) e tem atalhos no ícone. Uma janela só (`launch_handler`), para não haver dois players tocando juntos.
+- **Android:** instala pelo Chrome; toca com a tela desligada, com controles na notificação (Media Session).
+- **iPhone:** "Adicionar à Tela de Início" no Safari, com o aviso da tela bloqueada.
+
+## Nome novo e artistas separados (versão 1.3)
+
+- **Nome:** a pessoa não gostou de "Vitrola" ("não escuto vinil") e pediu um nome moderno e agradável. A primeira sugestão foi **Onda**, que ficou no ar por algumas horas. A pessoa pediu outras opções (Trilha, Toca, Refrão e Canto) e escolheu **Trilha**, de trilha sonora: o app guarda a trilha sonora da vida da pessoa, e a Retrospectiva mostra a do ano. Nenhum app de música conhecido usa esse nome (`docs/REFERENCIAS.md`, "Nome"). Para trocar de novo, procure "Trilha" em `index.html`, `manifest.json`, `js/`, `css/app.css` (comentários), `tools/`, testes e documentos. Mantenha os nomes internos `vitrola` (veja o Resumo) e a aceitação dos backups antigos (`vitrola` e `onda`).
+- **Visual:** saíram todos os discos de vinil. O motivo agora é a linha em onda do logo, que é ao mesmo tempo onda sonora e o caminho de uma trilha: ícones, capa que falta, cartões de gênero, Retrospectiva e o ícone `wave` (`docs/DESIGN.md`, "Motivo de onda").
+- **Artistas:** a tela Artistas mostrava "YUGO LAMA; Birel; Hamiro" como um artista só. Agora cada um é separado com o critério do Spotify (seção "Artistas: o mesmo critério do Spotify", acima), inclusive o campo `ARTISTS` das tags e as coletâneas marcadas só por "Various Artists".
+- **Foco:** ao trocar de tela pelo teclado, o título ganhava um contorno de foco. O foco continua indo para o título (o leitor de tela anuncia a tela nova), sem o contorno.
+
+## Correções da versão 1.3.1
+
+A pessoa mandou capturas do app instalado no Windows com três problemas:
+
+- **Participação repetida:** "Boa Hora (feat. Masoro, Birel & Hamiro)" aparecia como "YUGO LAMA, Masoro, Birel, Hamiro, Birel & Hamiro", e a tela Artistas ganhava um "Birel & Hamiro". Causa e correção na regra 4 de "Artistas: o mesmo critério do Spotify". Não precisa de nada na biblioteca gravada: a regra 4 é refeita em cada `rebuild()`.
+- **Pasta "Álbum - Artista":** uma música sem tags em "Jade - Yelva/Jade - Yelva/Yelva - Terra, Vento & Calmaria.mp3" aparecia com artista e álbum "Jade - Yelva" e o título começando por "Yelva - ". Agora fica Yelva, álbum Jade, título "Terra, Vento & Calmaria", e as músicas já gravadas se arrumam ao abrir (seção "Arquivos sem tags: o caminho").
+- **Nome e ícone antigos no Windows:** o app instalado na 1.2 continuava "Vitrola", com o disco, no menu Iniciar, mas abria como Trilha. Não é defeito: o Chrome trata a troca de nome ou de ícone de um app instalado como mudança sensível, que precisa da confirmação da pessoa, e a janela mostra "Atualização de aplicativo disponível" até ela aceitar ([Chrome for Developers](https://developer.chrome.com/blog/improvements-to-web-app-updates), [web.dev](https://web.dev/articles/manifest-updates)). O README explica ("Nome e ícone novos no Windows"). Nunca sugira desinstalar para isso: a desinstalação pode apagar a biblioteca.
+
+## Fotos e capas da internet (versão 1.4)
+
+A pessoa pediu: "queria que o app tivesse a possibilidade de pesquisar na internet por capas de albuns, por artistas, etc", com uma captura da tela Artistas e a legenda "os artistas estão com as fotos dos albuns". Depois perguntou: "depois que eu escolho uma capa/imagem ela não é baixada para o pc? eu queria que baixasse para eu usar ela mesmo offline depois".
+
+- **Onde fica:** `js/artwork.js` (`V.art`) busca e baixa; `js/library.js` guarda as escolhas (bloco "imagens escolhidas": `L.art`, `L.setArt`, `L.applyArt`, `L.keepArt`, `L.webOk`); `js/ui.js` desenha (`UI.cover`, o diálogo de "Trocar foto…") e `js/views.js` tem o aviso da tela Artistas e a seção de Ajustes.
+- **Fonte: Deezer.** A API pública responde sem conta e sem chave e tem fotos de artistas, que as fontes abertas de capas não têm. A comparação das fontes está em `docs/REFERENCIAS.md`, "Fotos e capas (versão 1.4)". Não acrescente outra fonte sem perguntar (regra 9).
+- **Privacidade:** desligada até a pessoa ligar, pelo aviso da tela Artistas ou em Ajustes → Fotos e capas, ou até ela pedir uma busca no menu de um artista ou álbum. Saem do aparelho só nomes: artista, álbum e título de música.
+- **Isolamento:** a API responde em JSONP, um `<script>` de fora. Ele roda num iframe `sandbox="allow-scripts"`, sem `allow-same-origin`: outra origem, sem o IndexedDB e sem o DOM do app. O iframe devolve só os dados por `postMessage`, o app confere cada campo que usa, e endereço de imagem só entra se passar em `L.webOk` (`https`, um servidor `dzcdn.net`, caminho `/images/artist/` ou `/images/cover/` com 32 dígitos hexadecimais).
+- **Busca automática** (`V.art.run`):
+  - artista: primeiro uma música dele no Deezer com o mesmo nome de artista (numa participação, vale a lista de créditos da música), depois um álbum; o nome sozinho só vale se houver um único artista com ele e ele tiver pelo menos 4 letras;
+  - álbum sem capa nos arquivos: título e artista iguais. Com vários álbuns de título parecido (no Deezer, os discos "Tim Maia" de 1970 a 1973 aparecem como "Tim Maia 1973", "Tim Maia 1970"...), vale o álbum que tem uma música da pessoa; sem ela, o de título igual;
+  - o que não achou fica marcado e é procurado de novo depois de 30 dias, ou na hora em "Procurar de novo";
+  - ritmo: um pedido a cada 250 ms, no máximo 10 s cada; se o Deezer pede uma pausa (erro 4), espera 6 s e depois 12 s, e então para por 2 minutos.
+- **Quem manda:** a escolha da pessoa (`by: 'manual'`: uma opção da busca, uma imagem deste aparelho ou a volta ao padrão) vale mais que tudo e continua valendo com a busca desligada. O que a busca achou (`by: 'auto'`) só preenche o que falta, e só aparece com a busca ligada (`L.artAuto`). Ela nunca troca uma imagem que já existe, nem neste aparelho nem no outro (regras da junção, em "Aparelhos conectados").
+- **Cópias no aparelho:** a FAQ de desenvolvedores do Deezer diz "No, images are not allowed to be stored for legal reasons" ([Deezer FAQs For Developers](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers)). A primeira versão da busca seguia essa regra e mostrava as imagens só pelo endereço. A pessoa pediu a cópia para usar sem internet, e como o app é pessoal, a Trilha guarda as imagens que aparecem na tela, escolhidas ou achadas pela busca. Se o app for usado de outro jeito, reveja isso; para voltar atrás, basta não chamar `V.art.keep` e `V.art.keepAll`.
+  - Como baixa: `fetch` com `mode: 'cors'`, sem cookies e sem referrer; confere os primeiros bytes (JPEG, PNG ou WebP, até 8 MB) e guarda pelo mesmo caminho das capas dos arquivos (`L.keepArt` → `L.coverFromBytes`). Álbum: a imagem de 1000 px; artista: a de 500 px.
+  - Quando: logo depois de uma escolha, 3 s depois de abrir o app, quando a internet volta e em "Procurar de novo". Duas por vez; três falhas seguidas pausam até a próxima dessas ocasiões.
+- **Na tela:** `UI.cover` mostra a cópia quando ela existe. Sem cópia, usa o endereço, com `referrerpolicy="no-referrer"` e `data-fb` (a capa dos arquivos); se a imagem não carrega (sem internet), troca para `data-fb` e depois para o desenho de capa vazia.
+- **Dentro do artefato:** `V.art.available` é `false` (iframe ou `window.claude`): a busca some da interface e sobra a troca por uma imagem deste aparelho.
+- **Backup:** o campo `art` leva só os endereços e as voltas ao padrão, sem `cover` (a cópia é deste aparelho; o outro baixa a dele). Imagens escolhidas do computador ficam de fora, como o áudio.
+- **Testes:** `tests/artwork.test.mjs` e a seção "fotos e capas" do teste de ponta a ponta.
+
+## Fluxo, a interface alternativa (versão 1.4)
+
+A pessoa pediu: "faça também um layout/interface alternativa mais criativa para escutar músicas (mantenha a opção original e a mais disruptiva)". A Clássica continua igual; o Fluxo é uma tela cheia por cima dela, para deixar tocando.
+
+- **Onde fica:** `js/fluxo.js` (o palco) e `js/rio.js` (o rio, 1.7), os dois em `V.fluxo`; a seção `#fx` do `index.html` e o bloco "Fluxo" do `css/app.css`. Visual em `docs/DESIGN.md`, seção "Fluxo"; por dentro em `docs/ARQUITETURA.md`, seção 15.
+- **O palco:**
+  - fundo: um campo de cor com três manchas tiradas da capa (`--c1`, `--c2`, `--c3`, registradas com `@property` para a troca de cor ser suave), que se move devagar e respira com o volume do trecho que toca (`--amp`);
+  - a capa se arrasta para o lado, como uma carta de baralho, para trocar de música (1.7);
+  - a onda da música como barra de progresso (`role="slider"`): clique ou arraste; setas ±5 s, PageUp/PageDown ±30 s, Home e End. Com o mouse em cima, a dica mostra o tempo e o verso cantado ali; ao arrastar, só o tempo, porque a letra já anda junto (1.9.3);
+  - o título entra palavra por palavra. Com letra, ele fica menor, e ela vem logo embaixo dele e da capa, que não muda de tamanho (1.9.3): numa tela larga, a letra andando; no celular, o verso de agora e os próximos. O botão das linhas (no celular, também um toque nos versos) põe a letra inteira no lugar da capa. Um verso leva a música até ele. O botão "Letra" esconde e mostra;
+  - descanso (1.7): depois de 5 s sem ninguém mexer (10 s no toque), ou com um toque na capa, ficam só a capa, o título, a letra e a onda (e, no toque, os três botões do meio). Nada muda de lugar nem de tamanho (1.9.3).
+- **O rio** (1.7), o que ouvir em seguida: as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar. Baixo, é uma fileira em que tocar num cartão toca. Aberto, é uma lista, e tocar num álbum, artista ou playlist abre as músicas dele ali mesmo. A fila, a busca, uma playlist nova e "Adicionar músicas" também funcionam sem sair do Fluxo.
+- **Camadas:** `#fx` tem `z-index` 44 e deixa a Clássica (`#app`) inerte. Menus, diálogos e avisos ficam fora do `#app` (`#layer`, `#toasts`) e aparecem por cima. A ordem toda está em `docs/DESIGN.md`, "Camadas". O Fluxo e a tela cheia nunca ficam abertos juntos: abrir o Fluxo fecha a tela cheia, e `UI.openNp` não abre com o Fluxo na frente. A fila flutuante (até 1199 px) fica por baixo dos dois e continua aberta quando eles fecham.
+- **Mostrar ou escolher:** `V.fluxo.show(on)` só mostra ou esconde: Esc com nada aberto dentro dele, ou ir para uma tela da Clássica que não cabe no rio ("Mostrar tudo", Ajustes). `V.fluxo.setLayout('fluxo' | 'classica')` grava a escolha em `UI.settings.layout`: Ajustes → Interface, tecla V, o botão de onda do player (no celular, no Tocando agora) e o botão "Clássica" do Fluxo. Pelo botão "Clássica", um aviso diz como voltar ao Fluxo.
+- **Uma coisa por vez:** Esc e o Voltar do Android passam por `V.fluxo.back()`: letra inteira, depois o que está aberto no rio, depois o rio, e só então sai do Fluxo.
+- **Ao abrir o app:** com a escolha `fluxo`, o Fluxo abre na frente, a não ser que o endereço peça uma tela (`#curtidas`, `#busca`...). Ao recarregar a página, vale o que estava aberto nesta aba (`sessionStorage`, chave `trilha:fluxo`, gravada em `F.show`). Na recarga a quente do artefato, o snapshot leva `fx`.
+- **Teclas com o Fluxo aberto:** V volta à Clássica e grava; Q vai para a aba A seguir; F ocupa a tela inteira; / e Ctrl+K vão para Buscar; A põe a música numa playlist; Alt+setas não fazem nada; espaço, setas, M, S, R e L funcionam como na Clássica. Nas abas e nos cartões, as setas andam, e Home e End vão às pontas.
+- **Desempenho:**
+  - um só `requestAnimationFrame` enquanto o Fluxo está aberto, e o da Clássica para;
+  - o descanso e as mudanças grandes (abrir o rio, a letra inteira) só animam `opacity` e `transform`;
+  - os cartões do rio são montados de 40 em 40, conforme a rolagem;
+  - a onda é decodificada uma por vez, 350 ms depois de a música começar e só com o Fluxo aberto, a 8 kHz (`OfflineAudioContext`); as últimas 30 ficam em memória;
+  - limites: 12 minutos e 64 MB, ou 6 minutos e 24 MB no celular e com menos de 4 GB de memória. Até a onda ficar pronta, ou fora dos limites, aparece uma ondulação regular, que não finge ser a música;
+  - com "reduzir movimento" ligado no sistema, nada se mexe e as palavras do título aparecem inteiras.
+- **Ao mexer no visual:** rode `node tests/fluxo.mjs telas`. Ele abre 7 estados em muitas formas de tela e aponta o que ficou sobreposto, cortado ou fora.
+- **Testes:** `tests/fluxo.test.mjs` (as contas), `tests/fluxo.mjs` (o palco e o rio), a seção "Fluxo" do teste de ponta a ponta e as verificações de camadas do estresse.
+
+## Aparelhos conectados (versão 1.5)
+
+A pessoa pediu: "Eu quero que no celular eu tenha acesso as mesmas músicas que eu tenho no computador". O celular é Android, e ela escolheu o envio sem fio: o celular lê um QR code mostrado no computador, as músicas vão direto pelo Wi-Fi e ficam no celular para tocar sem internet; depois, só as novas. Em seguida acrescentou: "E eu quero que tenha as mesmas estatísticas nos dois, etc, como funciona no spotify".
+
+- **Onde fica:** `js/qr.js` (`V.qr`), `js/nostr.js` (`V.nostr`), `js/sync.js` (`V.sync`, o motor, sem DOM) e `js/aparelhos.js` (`V.devices`, as telas), mais o bloco "aparelhos conectados" do `css/app.css`. Por dentro em `docs/ARQUITETURA.md`, seção 16; visual em `docs/DESIGN.md`, "Aparelhos conectados".
+- **O que passa e por onde:**
+  - **Músicas** (áudio, capa, letra e os dados da música): direto de um aparelho ao outro, por um canal de dados WebRTC, com os dois abertos. Ficam no celular como cópia (`src: 'blob'`, `from` = o par).
+  - **Estado completo** (o diário de escuta inteiro, curtidas, playlists, playlists apagadas, imagens escolhidas, tocadas recentemente, as curvas do equalizador (1.8) e o último "apagar histórico"): pelo mesmo canal, no começo de cada conexão direta. Conserta qualquer diferença.
+  - **Cada mudança** (curtida, escuta, playlist, imagem escolhida, curva ou regra do equalizador, música apagada, apagar histórico): uma operação no diário de saída, que vai cifrada num recado pelos relays. Chega mesmo que os dois nunca estejam abertos ao mesmo tempo.
+- **Por que Nostr:** a página é estática (GitHub Pages) e não há servidor próprio. Os aparelhos precisam de um ponto de encontro gratuito, que o navegador alcance e que guarde o último recado enquanto o outro aparelho está fechado. Os relays públicos da rede Nostr fazem isso por WebSocket: guardam o último evento endereçável (tipo 30078, NIP-78) de cada chave e etiqueta `d`, e repassam na hora os efêmeros (tipo 21088), sem guardar. A Trilha usa quatro ao mesmo tempo (`CFG.relays`): se um cai, os outros levam.
+- **ntfy.sh, não:** foi a primeira escolha e foi testado. O servidor público recusa publicações vindas de páginas da web (403, código 40399), de propósito, contra abuso. Contornar isso seria fugir de uma regra contra abuso: não volte a ele.
+- **Pareamento** (`invite` no computador, `join` no celular):
+  1. O computador sorteia `q` (16 bytes) e mostra o QR code do link `<site>#parear=<q em base64url>` (`V.qr.svg`, correção M).
+  2. O canal do convite usa chaves tiradas de `q` (`inviteChannel`): as do Nostr e a do AES-GCM. Os recados são efêmeros (21088), com dados associados `'parear'`.
+  3. O celular abre o link: `aparelhos.js` tira o código do endereço na hora (`history.replaceState`) e pergunta antes de conectar. Depois manda `join { id, name, nP }` a cada 3 s, por até 2 minutos.
+  4. O computador aceita o primeiro `nP` (o código é de uso único), sorteia `nC` e responde `welcome { id, name, nC }`. Os dois calculam `k2 = SHA-256('trilha:par:' || q || nC || nP)`; o celular grava o par e responde `ok`. No computador, o par novo começa com a regra `'tudo'`; no celular, sem regra (ele pergunta "Quais músicas trazer?").
+  5. Link aberto no mesmo navegador que mostra o código (mesmo `sync:me`): o computador responde `self`, e a tela explica que o link é para o outro aparelho. Fechar o diálogo do QR cancela o convite.
+  6. De `k2` saem (`pairKeys`): as chaves Nostr do par (`'trilha:nostr:'`), a chave AES (`'trilha:aes:'`), o id do par (`'trilha:id:'`, 16 hexadecimais) e a etiqueta `d` de cada aparelho (`'trilha:d:'` + id do aparelho).
+- **Recados** (o diário de saída):
+  - `note(op)` grava a operação em `sync:o:<número>`. Tipos: `l` (escuta), `lk` (curtida), `pl` (a playlist inteira), `pd` (playlist apagada), `art` (imagem escolhida pela pessoa), `rm` (músicas apagadas, de 500 em 500), `z` (apagar histórico) e `eq` (curvas e regras do equalizador, em pedaços de até 6 mil caracteres, 1.8).
+  - `publishBox` publica um evento 30078 por aparelho e par (`d` = a deste aparelho), cifrado com dados associados `'box'`: `{ v, from, name, at, ack, from0, upto, seq, ops, lib, need, eq }`. `ack` confirma o que chegou de lá, `lib` resume as músicas que este aparelho oferece `need` pede a comparação completa, e `eq: 1` diz que este lado entende curvas. Até 36 KB antes de cifrar: se passar, vão as operações mais antigas e o resto no próximo. O `created_at` sempre cresce (o relay guarda o maior).
+  - Ritmo (`schedule`): no mínimo 15 s entre recados do mesmo par; 4 s depois de uma mudança, 10 s para confirmar o que chegou e 20 s para avisar músicas novas. Ao fechar ou esconder a página, publica na hora o que falta.
+  - `onBox` aceita só recado do aparelho do par e mais novo que o último. Uma operação sai do diário quando todos os pares confirmaram (`prune`). Se faltou algo no meio (`from0` maior que o esperado), o par marca `need` e compara tudo na próxima conexão direta.
+  - Com três ou mais aparelhos, o que chegou de um par é repassado aos outros (`forward`, com `skip` = de onde veio).
+- **Avisos ao vivo** (efêmeros, dados associados `'live'`): `hi` ("estou aqui": ao ligar, a cada 2 minutos com a página visível, ao voltar para ela e quando a permissão de rede local muda; com `go: 1` quando a pessoa pede algo que precisa da conexão direta: "Sincronizar agora", "Receber de novo" ou outra escolha em "Trazer músicas de lá"; leva também a versão, a rede, o sistema e a permissão de rede local daqui, para o outro explicar uma falha, e, desde a 1.7, `fim`, a tentativa que acabou de falhar aqui, e `show`, a permissão que falta para este navegador mostrar o endereço dele), `hold` ("Parar"), `offer` e `answer` (a conexão WebRTC, com todos os candidatos de rede juntos) e `bye` (ao fechar; com `unpair: 1` em "Desconectar"). Aviso com mais de 5 minutos, ou repetido, é ignorado. O `at` de cada aviso (relógio de quem mandou) põe em ordem "Parar" e pedidos que chegam trocados por relays diferentes.
+- **Avisos perdidos:** os relays não guardam os avisos ao vivo. O que sai enquanto o outro está sem conexão com todos eles (reconectando, a tela do celular acabou de acender) se perde. Por isso:
+  - a oferta vai de novo a cada 4 s enquanto a resposta não chega (`signalingState === 'have-local-offer'`, no máximo os 30 s da sessão), e a mesma oferta (`sid`) faz o outro repetir a resposta (`s.reply`);
+  - uma cópia atrasada de uma oferta velha não abre nada: `sid` de uma conexão que já terminou aqui (`rt.ended`) ou `at` mais velho que o da última oferta aceita (`rt.offerAt`);
+  - tela acesa (`visibilitychange`) e internet de volta (`online`) chamam `pool.wake()`, que reconecta aos relays na hora, sem a espera crescente entre tentativas (até 1 minuto).
+- **Conexão direta** (a sessão):
+  - Começa (`maybeSession`) quando os dois estão abertos (o outro deu sinal há menos de 3 minutos) e um deles quer: comparação pendente (`need`), músicas novas lá (`lib` diferente do da última sincronização), mais músicas pela regra (`more`) ou uma imagem esperando. Quem tem o id menor abre a conexão.
+  - Depois de uma falha, tenta de novo sozinha, com a página à vista: em 5, 15, 30, 60 e, daí em diante, 120 s (`AGAIN`, `later`, 1.7). A contagem volta ao começo se algo passou ou se a situação mudou (`renew`: a pessoa pediu, o relay ou a página voltou, o outro reapareceu). Se o outro nem respondeu ao convite, espera o próximo `hi` dele. Quem falha avisa (`fim`), e os dois recomeçam juntos. Depois de um "Parar" do outro lado, espera 30 minutos (a não ser que o outro peça). Depois de um "Parar" aqui, só volta com "Sincronizar agora" ou ao abrir a Trilha de novo.
+  - "Parar", aqui ou lá, não é falha. A conexão direta costuma fechar antes de o `hold` chegar pelo relay: quando ele chega, a falha some, e a tela diz "pausado lá" em vez de "parou em…". O outro voltar a pedir (`hi` com `want`, ou uma oferta, mais novos que o `hold`) tira o "Pausado no …". "Sincronizar agora", "Receber de novo" e outra escolha em "Trazer músicas de lá" mandam `go` (`nudge`), e o outro tenta na hora, mesmo logo depois de uma falha. Isso importa porque quem abre a conexão é o de id menor, que pode ser qualquer um dos dois: sem isso, o pedido feito no outro ficava parado até 2 minutos.
+  - No canal: `hello` (quem abriu a conexão, no `open`; o outro, só ao receber o dele), e cada um manda o estado completo (`state`) e a lista do que oferece (`man`: id, `tkey`, tamanho e capa). Arquivos e JSON grandes vão como `big`: um cabeçalho e pedaços de 64 KB, esperando o canal esvaziar acima de 4 MB.
+  - `plan`: a regra deste aparelho decide (`'tudo'`; `'curtidas'` = curtidas ou numa playlist; `'nada'`; sem regra, pergunta). Fica de fora o que já está aqui (pelo id ou pela `tkey`) e o que a pessoa apagou daqui (`sync:excl`). No 4G ou 5G (`navigator.connection.type === 'cellular'`), não traz músicas. Traz só o que cabe em 95% do espaço livre. Pede primeiro as capas (40 por vez), depois as músicas, 3 por vez. As capas que esperam a música delas ficam em `L.held`, para nenhuma limpeza levar (1.7).
+  - Quem envia (`provideTrack`) manda o arquivo, a letra e a música sem `src`, `rootId`, `from` e `plays`, com `extra` = os plays de antes do diário. Música de pasta sem permissão nesta sessão do navegador: responde `miss` com `perm`, e o aviso "Permitir" aparece no aparelho que envia.
+  - Quem recebe (`takeTrack`) confere cada campo e o tamanho (`size === meta.bytes`) e grava áudio, letra e a música com `src: 'blob'` e `from` = o par. Plays = `extra` + as escutas dela no diário daqui, que já é a junção dos dois. A primeira música recebida tira os exemplos.
+  - No fim, `done` dos dois lados e `bye`. `endSession` grava `synced`, as estatísticas da sessão e, se faltou algo, `more`. A tela fica acesa enquanto recebe (Wake Lock), e a Trilha pede armazenamento persistente.
+  - O plano é feito uma vez por sessão. Pedido de mais músicas depois dele ("Receber de novo", outra regra em "Trazer músicas de lá", curtida de uma música que não está aqui com a regra "curtidas") passa por `wantMore`: a sessão fica marcada (`stale`), não apaga o pedido (`more`) ao terminar, e outra começa 1 s depois. Use `wantMore`, e não `pair.more = true`, para todo pedido novo.
+- **Regras da junção:**
+  - **Escutas:** juntam-se os registros do diário (`R.upsert`: o mesmo momento com a mesma música, pelo id ou pelo título, é um registro só; o que cresceu fica com o tempo maior). Cada registro novo soma um play na música e entra em "tocadas recentemente" (na comparação completa, a lista de recentes vem pronta do outro aparelho).
+  - **Curtidas:** vale a mudança de `likedAt` maior, inclusive a de descurtir.
+  - **Playlists:** vale a de `updated` maior, inteira. Apagar (`pd`) vence edições mais antigas que a remoção.
+  - **Imagens** (`beats`, 1.7): a escolha da pessoa vence a busca automática, seja qual for a mais nova; entre duas escolhas da pessoa, a mais recente; entre duas da busca, a mais antiga, para a que já aparecia não ser trocada. Imagem do computador vem pela conexão direta; das imagens da internet vai só o endereço, e cada aparelho baixa a sua cópia.
+  - **Apagar histórico:** vale para os dois (`sync:zera`); escutas até aquele momento não voltam.
+  - **Música apagada:** apagar no computador apaga no celular só as cópias que vieram do computador (`rm`, conferido por `from`). Apagar uma cópia no celular não mexe no computador, e ela não volta sozinha (`sync:excl`); "Receber de novo" (`forgetExcluded`) traz de volta.
+  - **Fotos e capas pela internet:** ligadas lá e nunca respondidas aqui, ligam aqui também.
+  - **Curvas do equalizador (1.8):** cada curva com nome e cada regra é um item, com a hora da última mudança (`sync:eq`, `V.curvas.stamp`). Em cada item vale a mudança mais nova, e o apagado fica marcado, para não voltar. Uma regra que aponta para uma curva apagada sai junto (`join`). Uma regra que chega sem a curva dela espera pela comparação completa (`bring`). O texto daqui continua com a ordem, os comentários e os blocos dele; o que é novo entra no bloco de mesmo título. Antes de receber, fica uma cópia ("Vindo do outro aparelho"). Ligar, desligar e a intensidade são de cada aparelho.
+- **A mesma música nos dois:** a cópia recebida guarda o id de lá. Arquivos iguais importados nos dois aparelhos (ids diferentes) se acham pela `tkey`: tamanho + `:` + nome do arquivo em minúsculas (`mapId`). Não mude a `tkey` sem migrar: pares antigos deixariam de reconhecer as músicas.
+- **Desconectar:** os dois param de conversar na hora, também no meio de um envio, e as músicas que já passaram ficam. O outro aparelho avisa: "O … se desconectou". O par desfeito vai para `sync:antigos`: conectar de novo o mesmo aparelho devolve a ele as cópias que vieram dele (apagar lá volta a apagar aqui).
+- **Onde não funciona** (`V.sync.why`): `'artefato'` (dentro do Claude: iframe ou `window.claude`), `'inseguro'` (página sem https) e `'navegador'` (sem `crypto.subtle`, WebSocket ou WebRTC). A seção de Ajustes explica cada caso.
+- **Ao mexer no código:**
+  - Toda mudança que precisa chegar ao outro aparelho emite um evento que `sync.js` escuta (`like`, `playlists` com `{ id }`, `listen`, `art-set`, `removed`, `listening-cleared`, `eq-texto`). Um dado novo precisa da operação em `note`, `cleanOp` e `applyOp`, e do campo em `buildState` e `mergeState`. Uma versão anterior confirma a operação que não conhece sem usá-la, e ela sai do diário: diga no recado e no `hi` que este lado entende, e só mande depois de o outro dizer (o `eq: 1` e o `shareEq`, na 1.8).
+  - O que vem do par é aplicado dentro de `quiet()`, para não virar operação de novo (senão os dois ficam se mandando a mesma mudança).
+  - Tudo que sai do aparelho passa por `seal`, com a chave do par. Nunca ponha nada legível nas etiquetas dos eventos, nem fora do texto cifrado. Os dados associados (`'box'`, `'live'`, `'parear'`) impedem que um recado seja reaproveitado como outro.
+  - Confira tudo que chega do outro aparelho (`cleanOp`, `cleanPl`, `cleanSrc`, `takeTrack`, `takeCover`): ele é da mesma pessoa, mas o recado passou pela internet.
+  - Formato: `v: 1` no recado, no estado e no `hello`. Se mudar, aceite o antigo: os dois aparelhos podem ficar em versões diferentes por um tempo. Pelo mesmo motivo, ao trocar a lista de relays, mantenha alguns em comum com a anterior.
+  - **Quem recebe a conexão não manda nada antes de ouvir o outro** (`greet`, 1.6.2). No Chromium, o `open` desse lado vem um instante antes de o canal poder mandar, e a mensagem some sem erro: a sincronização parava por 60 s, de vez em quando (2 em cerca de 420 no laboratório). O `tests/aparelhos.mjs` perde sempre o que sair cedo demais.
+  - `V.sync._t` é só para os testes.
+- **Conexão direta no mesmo Wi-Fi (1.6):** o relato da pessoa foi "consegui conectar, só não sincronizou", com os dois no mesmo Wi-Fi. Causa: o Chrome esconde o endereço do aparelho na rede atrás de um nome `.local` (mDNS), que o outro só acha por multicast; muitos roteadores não repassam multicast entre os aparelhos, e sem TURN a conexão direta não abre. Com permissão de câmera ou microfone, o Chrome põe o endereço de verdade, e basta um lado ter. Por isso:
+  - o celular lê o QR pela Trilha ("Ler código", `scan`: `getUserMedia` + `BarcodeDetector`, com "Colar o link" quando não dá), o que já pede a câmera;
+  - `js/sync.js` anota os tipos de candidato de cada lado (`candKind`, `noteCands`, `s.net`) e, quando o canal nunca abriu, guarda o resumo em `lastFail.net` (`netSummary`); o `hi` leva o tipo de rede (`net`);
+  - `js/aparelhos.js` tira o motivo (`netWhy`, e `whyNow` para o que vale agora) e o texto (`failText`), mostra "Permitir a câmera" (`allowCamera`) e "Copiar detalhes" (`copyDetails`, sem nenhum endereço), e tenta de novo sozinho quando a permissão vira `granted` (`retryAfterCamera`). Desde a 1.7, o botão aparece do lado cujo endereço está escondido, também no computador ("Permitir o microfone", se ele não tem câmera);
+  - por dentro, com a tabela dos motivos, em `docs/ARQUITETURA.md`, seções 16.11 a 16.13.
+- **O relatório de 21 de dezembro de 2026 (1.6.1):** a pessoa mandou o "Copiar detalhes" do computador (Windows, Edge 159): "sem conexão direta (motivo provável: isolado)", endereços daqui `mdns, stun`, de lá `ip, stun`, convite entregue, mesma saída para a internet, estado final `disconnected`. Três causas dão exatamente esse relatório, e ele não diz qual foi:
+  - **a Trilha aberta duas vezes no mesmo aparelho** (o APK e o Chrome no celular, ou a janela do app e uma aba no computador): as cópias têm o mesmo id e o mesmo par e respondiam as duas; a sessão de um lado era trocada no meio, e a conexão caía antes de o canal abrir. Reproduzido no `tests/duas-copias.mjs` (4 de 4 rodadas falhavam) e corrigido com a trava (seção "Uma Trilha por vez (versão 1.6.1)");
+  - **o Android 17 sem a permissão de rede local**, que a 1.6.1 não conhecia. É a causa mais provável no caso da pessoa: com a 1.6.1 nos dois aparelhos, a falha continuou. Seção "Permissão de rede local do Android (versão 1.6.2)";
+  - **um Wi-Fi que não deixa os aparelhos conversarem** (o motivo `isolado`): no `tests/rede.mjs`, o Chromium 158 passou de `checking` a `disconnected` em uns 15 s, sem nunca conectar. A norma do WebRTC prevê isso: `disconnected` também quer dizer "verificou todos os pares e não achou conexão, mas ainda espera candidatos", e a Trilha nunca avisa que os candidatos acabaram.
+  - Por isso, desde a 1.6.1, `s.net.up` anota se o ICE chegou a `connected` ou `completed`, e `netWhy` só diz `caiu` ("chegaram a se conectar, mas a conexão caiu antes de começar") com `up`. "Copiar detalhes" mostra "chegou a conectar" (sim, não, ou "não deu para saber" num relatório sem o campo) e as duas versões da Trilha (o `hi` leva `ver`, guardado em `rt.peerVer`). **`disconnected` sozinho não prova que a conexão abriu.**
+- **Testes:** `tests/qr.test.mjs`, `tests/sync.test.mjs`, `tests/permissao.test.mjs`, `tests/aparelhos.mjs`, `tests/duas-copias.mjs` e, para a conexão direta numa rede de verdade, `tests/rede.mjs` (seção "Testes").
+- **Limites:**
+  - As músicas só passam com os dois abertos. O Android pausa a página com a tela apagada ou com a Trilha em segundo plano: a tela fica acesa enquanto recebe, mas a Trilha precisa ficar na frente.
+  - Sem servidor TURN: em redes que não deixam conexão direta (algumas operadoras de 4G e 5G, Wi-Fi de empresa, de visitantes ou com isolamento de clientes), as músicas não passam; curtidas, playlists e escutas continuam pelos relays. Daí o "de preferência no mesmo Wi-Fi". Não use um servidor TURN público e gratuito para passar as músicas: seria abusar de um serviço de terceiros com tráfego pesado.
+  - A saída da câmera (1.6) depende de um comportamento do Chrome (com a permissão, ele não esconde os endereços), conferido no Chromium 158. Se o Chrome mudar, o botão deixa de resolver, e a tela continua explicando o motivo. Dois computadores sem câmera nem microfone, num roteador sem multicast, não têm o que permitir.
+  - Dois roteadores em casa (1.7, ARQUITETURA 16.13): resolvido no laboratório, com Linux e sem firewall. Que era esse o caso da pessoa é uma hipótese, e o firewall do Windows ainda pode barrar o primeiro pacote.
+  - A permissão dada com "Só desta vez" vale até fechar a Trilha.
+  - Músicas abertas só para esta sessão (`src: 'session'`) não vão.
+  - Os relays são serviços de terceiros: podem sair do ar ou recusar recados. Veem a chave pública do par (aleatória), a hora, o tamanho e o IP de quem conecta. Os servidores STUN veem o IP.
+  - Quem tiver uma foto do QR code e uma gravação do tráfego dos relays no momento do pareamento consegue calcular a chave do par. Mostre o código só para o seu celular.
+  - As decisões usam o relógio de cada aparelho: um relógio muito errado pode fazer uma mudança antiga vencer, ou descartar escutas feitas logo depois de um "apagar histórico" vindo do outro aparelho.
+  - Um aparelho que fica muito tempo fechado (mais de 5 mil operações esperando) perde as mais antigas do diário. A comparação completa recupera tudo, menos as músicas apagadas nesse intervalo: as cópias delas ficam nele.
+  - A chave do par fica no IndexedDB (`sync:pares`): quem tem acesso ao navegador consegue falar como este aparelho.
+  - Testado com dois Chromium, um deles simulando um Android ("Galaxy S24"), e, no `tests/rede.mjs`, em duas redes do Linux ligadas por uma ponte; não num celular de verdade. A pessoa usou num Android de verdade: o pareamento funcionou e as músicas não passaram, o que levou à 1.6, à 1.6.1 e à 1.6.2. Com a 1.6.2, em 22 de dezembro de 2026, depois de falhar por um tempo, a conexão abriu e as músicas começaram a passar, sem ninguém saber dizer o que mudou: daí as novas tentativas sozinhas da 1.7. No iPhone, pelo Safari, deve funcionar, mas não foi testado.
+  - Quando a conexão direta não tem jeito (Wi-Fi com isolamento, por exemplo), sobra o caminho do cabo, no README ("Passar as músicas sem a conexão direta"): a pessoa copia os arquivos para o celular e os adiciona na Trilha de lá. A `tkey` reconhece os arquivos iguais, e as mudanças novas passam pelos relays. O que já existia antes (curtidas, playlists, contagens) só viaja pela conexão direta ou pelo backup, que desde a 1.6.2 também acha a música pelo nome do arquivo e o tamanho.
+
+## App para Android (APK, versão 1.6)
+
+**Desde a 1.7.1 há um segundo app, `android/player`, que toca a música ele mesmo (seção "Versão 1.7.1"). Esta seção fala do primeiro, `android/app`.**
+
+A pessoa pediu "um app mesmo, tipo um APK no celular", para usar e para mandar a um amigo. A pasta `android/app` gera o `trilha.apk`. Tudo sobre ela, por extenso: `android/LEIA-ME.md`. Por dentro: `docs/ARQUITETURA.md`, seção 17.
+
+- **O que é:** um Trusted Web Activity (TWA). O APK não tem a Trilha dentro: a `LauncherActivity` da biblioteca [androidbrowserhelper](https://github.com/GoogleChrome/android-browser-helper) (Google, Apache 2.0, versão 2.8.0) abre o site em tela cheia no Chrome. O app não tem código Java nem Kotlin: tudo está nos `meta-data` do `AndroidManifest.xml` e nos recursos. O único código Java é o teste da abertura, em `app/src/test/`, que não entra no APK.
+- **O erro do 1.0 (22 de dezembro de 2026):** o APK fechava ao abrir, sem mostrar nada.
+  - No fim de `LauncherActivity.launchTwa`, a biblioteca chama `ManageDataLauncherActivity.addSiteSettingsShortcut`, que liga essa tela com `setComponentEnabledSetting` e põe no ícone o atalho "Site Settings".
+  - O manifesto não declarava a tela, e o Android recusa ligar uma tela que o app não tem: `IllegalArgumentException: Component class ... does not exist in ...`, em `PackageManagerService`.
+  - O 1.0.1 (`versionCode` 2, mesma chave) declara a tela. O teste da abertura falha sem essa declaração, com a mesma mensagem, e passa com ela.
+  - A conferência do 1.0 (compilação, `apksigner`, `aapt2`, classes depois do R8) não tinha como pegar o erro. Só abrir o app pega, e daí o teste.
+- **Por que assim, e não um WebView:** no TWA, a Trilha roda no próprio Chrome, com tudo que o site já usa e que foi testado nele: IndexedDB, escolher arquivos, WebRTC, câmera e leitor de QR, a Media Session (os controles na tela de bloqueio) e a música tocando em segundo plano. Um WebView teria outra biblioteca, separada da do Chrome, e precisaria de código para cada um desses recursos.
+- **Decisões que não devem mudar sem motivo:**
+  - **Chrome fixo** (`LAUNCHING_BROWSER`): cada navegador guarda as músicas à parte, e as da pessoa estão no Chrome. Sem ele, o app abriria no navegador padrão do celular, com a biblioteca vazia. Com o Chrome ausente ou desativado, a biblioteca mostra "App indisponível".
+  - **Atalhos pela `ShortcutTrampolineActivity`:** com o app aberto, o atalho leva o endereço para a mesma janela, sem parar a música. Apontar direto para a `LauncherActivity` recomeçaria o app.
+  - **`ManageDataLauncherActivity` declarada, mas sem `manageSpaceActivity`:** a declaração é obrigatória (veja o erro do 1.0). Ela não vira o `android:manageSpaceActivity` do app: esse botão das configurações do Android abriria a tela de dados do site no Chrome, onde a pessoa poderia apagar a biblioteca. Sem ele, "Limpar armazenamento" apaga só os dados do próprio APK.
+  - **O atalho "Site Settings" fica, em inglês:** a biblioteca o põe no ícone a cada abertura, com o nome escrito no código dela. Para trocá-lo, seria preciso código próprio no app (uma `LauncherActivity` filha que o apague depois), lutando contra a biblioteca. Ele abre as configurações do site no Chrome (permissões, como a da câmera, e dados), e o README avisa que excluir os dados ali apaga a biblioteca.
+  - **Sem WebView de reserva** (`FALLBACK_STRATEGY`): ela abriria outra Trilha, com outra biblioteca e sem os recursos acima. Melhor o aviso claro de que falta o Chrome.
+- **A biblioteca é a do Chrome:** o APK, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. Apagar os dados do site no Chrome apaga as dos três.
+- **Atualização:** o site se atualiza sozinho (`sw.js`, rede primeiro), e o APK junto. Um APK novo só é preciso para mudar `android/`. Ele sai com a mesma chave, senão não instala por cima do antigo, e com `versionCode` maior.
+- **Barra de endereço:** o Chrome só abre o app sem a barra em cima se o site confirmar que o app é dele.
+  - A confirmação é o `https://halgazark.github.io/.well-known/assetlinks.json`, que fica no repositório [Halgazark/Halgazark.github.io](https://github.com/Halgazark/Halgazark.github.io), o site de usuário, público, com `.nojekyll`. Está no ar desde 22 de dezembro de 2026, e a API do Digital Asset Links respondeu `"linked": true`.
+  - O original fica em `android/assetlinks.json`, com a impressão digital da chave atual. Se a chave mudar, ele muda junto, nos dois repositórios.
+  - Não apague a pasta `.well-known` nem o `.nojekyll` daquele repositório.
+- **Instalação:** a verificação de desenvolvedor do Google vale no Brasil desde 30 de setembro de 2026 para os apps instalados pelas lojas participantes. A pessoa instalou um APK próprio sem cadastro em dezembro de 2026. O README, seção "App para Android (APK)", tem os caminhos para quando o Android barrar (fluxo avançado e `adb`) e as fontes.
+- **Conferido:**
+  - a compilação, a assinatura (`apksigner`), o manifesto final (`aapt2`), os nomes das telas depois do R8 (`mapping.txt`), e os ícones desenhados ao lado do maskable do site;
+  - o teste da abertura (Robolectric 4.18.1, `android/LEIA-ME.md`, "Testar a abertura"): o ícone, o atalho "Buscar" e o celular sem Chrome, no Android 10, 14 e 17. Os nove casos passam com o 1.0.1; o do ícone falha sem a correção.
+- **Visto no celular da pessoa** (Android 17, dezembro de 2026): o app abre o site em tela cheia, sem a barra de endereço, e a música toca com o cartão e o símbolo do Chrome.
+- **Não conferido:** os atalhos do ícone com a música tocando e a abertura num emulador (as imagens usadas não têm o Chrome). O teste para no pedido ao Chrome.
+
+## Uma Trilha por vez (versão 1.6.1)
+
+**Problema.** Cópias da Trilha abertas no mesmo navegador dividem o IndexedDB, o `localStorage` e, com eles, o id do aparelho (`sync:me`) e os pares. No Android, contam o APK (que abre o site no Chrome), o app instalado pelo Chrome e as abas; no computador, a janela do app e as abas. Para o outro aparelho, as duas cópias são o mesmo aparelho: as duas respondiam ao mesmo convite, e a conexão direta caía antes de abrir. As duas também gravavam o estado do player e as mudanças da biblioteca, uma por cima da outra.
+
+**Solução** (`js/copias.js`, `V.copia`):
+- **A trava.** A cópia ativa segura a trava `trilha:ativa` da Web Locks API. No boot (`claim`), a cópia nova pede a trava com `ifAvailable`. Se outra a tem, pergunta pelo canal `trilha:copias` (BroadcastChannel) o que ela está fazendo: tocando, sincronizando, adicionando músicas ou conectando um aparelho. Se a outra está livre (parada, sem resposta ou sem fazer nada) e a nova está à vista, a nova toma a trava (`steal`). A outra perde a trava e para (`lost`).
+- **A espera.** Com a outra ocupada, a nova mostra "A Trilha já está aberta em outra janela", diz o que a outra está fazendo e espera numa fila da trava (com `AbortController`). A cada 3 s, pergunta de novo e assume sozinha, se estiver à vista, quando a mesma cópia ficar livre. Se uma terceira ficar com a vez no meio, espera a pessoa escolher. "Usar aqui" toma a trava na hora.
+- **A parada** (`lost`), nesta ordem: pausa; grava o player (`P.flush`); fecha os diálogos (`UI.closeDialogs`, o que cancela convite e entrada); `V.sync.sleep()`; cancela a importação; desliga a busca de imagens; limpa a Media Session; liga `mute`; mostra "A Trilha foi aberta em outra janela"; entra na fila da trava.
+- **A volta.** Quando a ativa fecha, a parada ganha a trava pela fila e recarrega depois de 2 s, para ler o que a outra gravou. Nesse intervalo, ela responde `dormant: true`, para uma cópia que esteja recarregando tomar a trava na hora. "Usar aqui" numa parada toma a trava e recarrega. A parada que volta à frente (`visibilitychange`) assume se a outra não estiver ocupada.
+- **`mute`** começa ligado onde a trava funciona e só desliga quando a cópia ganha a trava. Assim, uma cópia que ainda espera não grava nada no carregamento, nem o estado vazio do player (o `flush` de `pagehide` é registrado antes do boot).
+- **Ficha (`token`).** Cada pedido da trava tem uma ficha. Um pedido velho que ganha a trava depois de outro mais novo solta a trava na hora.
+- **"Abrir com" numa cópia parada** (`pwa.js`): os arquivos vão para `kv` `abrir` (gravação com `force`, a única que passa pelo `mute`), a cópia assume e recarrega, e o `V.pwa.start()` do boot abre os arquivos.
+- **O link `#parear=` numa cópia parada** (`aparelhos.js`, `hashchange`): a cópia assume e recarrega, e o boot lê o código.
+- **Link aberto no próprio aparelho que mostra o código:** a aba nova espera, porque a outra está conectando, e o aviso explica que o link é para o outro aparelho. Antes, a aba abria e o computador respondia "self" ao convite.
+- **Sem trava:** dentro de um iframe (o artefato) ou sem `navigator.locks`, `claim` desliga `mute` e segue, como antes da 1.6.1.
+
+**Textos:** os títulos acima; "Só uma Trilha funciona por vez em cada aparelho, para uma não desfazer o que a outra muda." mais, no celular, "No celular, o app da Trilha e a Trilha aberta no Chrome contam como duas." ou, no computador, "A janela do app instalado e uma aba do navegador contam como duas."; o que a outra faz ("Ela está tocando música agora. Se você usar aqui, a música de lá para.", e os de sincronizar, adicionar músicas e conectar um aparelho); o botão "Usar aqui". O aviso é um diálogo de tela cheia, com o resto da página inerte e o foco preso no botão. Visual em `docs/DESIGN.md`.
+
+**Testes:** `tests/duas-copias.mjs` (seção "Testes"); o passo "Fluxo: aberto numa janela nova" do `tests/e2e.mjs`; o passo do link aberto no próprio computador do `tests/aparelhos.mjs`.
+
+**Por dentro:** `docs/ARQUITETURA.md`, seção "Uma Trilha por vez em cada aparelho".
+
+## Permissão de rede local do Android (versão 1.6.2)
+
+**O problema.** Com a 1.6.1 nos dois aparelhos, a pessoa mandou a tela do celular (22 de dezembro de 2026): "Computador Windows · Aberto agora", o celular no Wi-Fi e "Não deu para conectar direto: o Wi-Fi não deixa os aparelhos conversarem entre si".
+
+- **A causa mais provável:** o Android 17 exige a permissão "Dispositivos por perto" (`ACCESS_LOCAL_NETWORK`) de todo app feito para ele (`targetSdk` 37) que fale com a rede local. O Chrome 159 é um deles. Sem a permissão, o sistema segura o UDP e o TCP com qualquer endereço da rede local, de ida e de volta, e a busca dos nomes `.local`.
+- **Por que ninguém avisa:** o WebRTC não pede a permissão nem diz que ela faltou. O resultado é idêntico ao de um roteador com isolamento de clientes: `disconnected`, motivo `isolado`. Basta faltar num dos dois aparelhos.
+- **O que está provado:** com esse bloqueio imitado no `tests/rede.mjs`, a 1.6.1 mostrava a mesma tela e o mesmo relatório da pessoa. **O que não está:** que foi isso no celular dela. A versão do Android não era conhecida, e não havia um Android 17 de verdade para testar.
+
+**São duas permissões, com nomes parecidos:**
+
+| Permissão | Quem dá | Para quem | A conexão direta precisa? |
+| --- | --- | --- | --- |
+| "Dispositivos por perto" | o Android 17 ou mais novo | o **Chrome** (o APK da Trilha só abre o site nele: não adianta declarar nada em `android/`) | sim |
+| "Rede local" | o Chrome | o **site** | hoje, não: no código do Chromium 159, a verificação para o WebRTC existe e vem desligada |
+
+**A solução:**
+
+- **Descobrir sem incomodar** (`V.rede.check()`): o `sw.js` tenta conectar com 9 endereços de rede de casa onde quase nunca há um aparelho. Sem a permissão, o Chrome recusa todos na hora; com ela, os pedidos ficam esperando uma resposta que não vem. Um pedido do service worker não tem página onde mostrar a pergunta, então nada aparece na tela. Só confere no Android 17 ou mais novo (ou de versão desconhecida), fora do 4G, numa cópia ativa e com um aparelho conectado.
+- **Pedir** (`V.rede.ask()`): o mesmo tipo de pedido, feito pela página, faz o Chrome mostrar o aviso dele e o do Android. Podem ser dois ou três avisos seguidos.
+- **Contar ao outro:** o `hi` leva `os` e `lan` (`'falta'`, `'talvez'`, `'ok'` ou `''`), e o computador passa a dizer que falta uma permissão no celular e onde tocar.
+- **Explicar** (`js/aparelhos.js`): o motivo `android` aparece neste aparelho com o botão "Permitir no Android"; `android-la`, no outro. `whyNow` mostra a falta sem esperar uma tentativa falhar. Fora de Ajustes, um aviso oferece "Permitir", uma vez por abertura (`offerLan`).
+- **Recomeçar:** uma tentativa que começou sem a permissão está perdida, porque o navegador já fechou o caminho dela. Quando a permissão chega (`falta` → `ok`), `S.syncNow(id, true)` larga essa tentativa e avisa o outro no `hi` (`novo: 1`), que larga a dele. O fim `'trocada'` não é falha: não mostra aviso.
+- **Recusou?** O texto passa a ensinar o caminho pelas configurações do celular (Apps → Chrome → Permissões → Dispositivos por perto), e a Trilha confere de novo quando a pessoa volta. Há relatos em que só negar e permitir de novo resolveu, e o texto diz isso.
+
+**Ao mexer:**
+
+- A conferência tem de sair do `sw.js`. O mesmo pedido pela página faz o Chrome perguntar, e a pessoa veria um aviso sem ter tocado em nada.
+- Só diga que falta com `state === 'falta'`. A conferência exige todos os endereços recusados, duas vezes, com a internet funcionando: um roteador que recusa endereços que não conhece pareceria a falta da permissão.
+- `state === 'ok'` não prova a permissão num navegador que não descobre o motivo da recusa (o pedido só ficaria esperando). Por isso, com um Android 17 no par e sem prova de que a permissão está lá (o `lan` dele não é `ok`), o texto de `isolado` também manda conferi-la.
+- A falta da permissão não impede a tentativa: a conferência pode errar, e uma conexão que abre (`V.rede.works()`) vale mais que ela.
+- O endereço do aparelho no Wi-Fi (`V.rede.saw`) só serve para a conferência. Não o ponha no `hi`, no "Copiar detalhes" nem em outro lugar.
+- "Copiar detalhes" agora diz o sistema dos dois, a permissão dos dois e as tentativas da conexão de cada lado. Muitas enviadas e nenhuma recebida, dos dois lados, é o retrato de algo segurando tudo no caminho.
+
+**Por dentro:** `docs/ARQUITETURA.md`, seção 16.12, com o que cada versão do Chromium faz. **Fontes:** `docs/REFERENCIAS.md`, "Permissão de rede local do Android (versão 1.6.2)". **Testes:** `tests/permissao.test.mjs` e os cenários `android17` e `android17-recusa` do `tests/rede.mjs`.
+
+## Versão 1.7
+
+A pessoa pediu: "Preciso que melhore a dinâmica de criar playlists e aprimore o modo fluxo". Durante o trabalho, acrescentou quatro coisas: o aleatório que começava a tocar sozinho, a conexão entre os aparelhos que falhava, imagens que pareciam trocadas pela busca e o Início ("esse "bom dia" ta bem desorganizado e feio"). Tudo saiu junto. O Fluxo está na seção dele, mais acima; a conexão, em "Aparelhos conectados".
+
+### Playlists
+
+**Antes:** criar uma playlist era dar um nome a uma lista vazia e procurar música por música no menu "Adicionar à playlist".
+
+**Agora:**
+- **A tela de montar** (`V.montar.open`, `js/montar.js`): "Nova playlist" (tecla N), "Adicionar músicas" e "Editar playlist" abrem a mesma tela, com o de onde tirar de um lado e a playlist do outro. No celular, são duas abas. Tudo é gravado na hora, com "Desfazer" para cada passo.
+- **Sugestões** (`L.suggest`): músicas da própria biblioteca que combinam com as que já estão lá e com o nome da playlist ("Anos 90", "Samba"). Só contas locais, sem internet e sem IA. Também aparecem embaixo de cada playlist, com um + ao lado.
+- **Várias de uma vez:** Ctrl ou Shift + clique no computador, "Selecionar" no menu ⋯ no celular. A barra `#selbar` diz o que dá para fazer com elas.
+- **Arrastar** (mouse): uma música, a seleção, um álbum, um artista ou uma playlist até uma playlist da barra lateral, "Nova playlist" ou a fila.
+- **O menu "Adicionar à playlist"** marca com ✓ as que já têm a música; escolher uma marcada tira de lá. A tecla A e o + do player abrem o menu para a música que toca.
+- **Também novos:** ordenar, embaralhar e duplicar uma playlist, e salvar a fila como playlist.
+
+**Ao mexer:**
+- Toda mudança numa playlist passa pelas funções de `library.js` (uma gravação e um evento `playlists` com `{ id }`), senão o outro aparelho não fica sabendo.
+- Uma playlist nova só passa a existir com a primeira música: fechar a tela sem escolher nada não pode deixar uma vazia.
+- Quem está montando toca no mesmo lugar várias vezes seguidas. As sugestões já vistas não mudam de lugar, e os avisos trocam em vez de empilhar.
+
+### Aleatório
+
+O botão com o ícone do aleatório, em qualquer tela, só liga e desliga o modo (`shuffle-toggle`), e todos mostram o mesmo estado. A música só começa quando a pessoa toca em algo que diz "Tocar": o ▶, "Tocar tudo no aleatório" (Início) ou "Tocar no aleatório" (menu ⋯). Não faça um botão de modo tocar.
+
+### Início
+
+A tela tinha uma grade de atalhos em que playlists, álbuns, gêneros e "Curtidas" pareciam a mesma coisa, com capas pequenas, e as prateleiras cortavam a última capa. Agora: a saudação com os atalhos em botões, na mesma linha, e uma prateleira por tipo de coisa. "Continue ouvindo" junta o que foi ouvido por último, e cada cartão diz o que é ("Playlist · 23 músicas"). No computador, cabe sempre um número inteiro de capas; no celular, a saudação fica na barra do alto e não se repete. Medidas em `docs/DESIGN.md` ("Prateleira", "Atalhos do Início").
+
+### Imagens
+
+Dois defeitos, achados ao investigar "aparentemente o buscar fotos e capas está sobrepujando os que já tinham imagem" (depois, a pessoa disse que não tinha certeza de que alguma tinha mudado):
+- **Capas que sumiam ao receber músicas:** as capas chegam antes das músicas, e a limpeza das que ninguém usa (`gcCovers`) as levava antes de as músicas chegarem. No celular, os álbuns ficavam sem a capa dos arquivos, e a da busca aparecia no lugar. Agora a limpeza só olha as capas que perderam o dono, e as esperadas ficam reservadas (`L.held`). As que já se perderam voltam na primeira conexão com a 1.7 (`pair.bare`).
+- **Foto trocada no outro aparelho:** a mais nova sempre vencia, então uma achada depois pela busca tomava o lugar da escolhida à mão. Agora vale `beats` (regras da junção, em "Aparelhos conectados").
+
+No mesmo aparelho, a busca nunca trocou uma capa que veio nos arquivos. Teste: `tests/imagens.mjs`.
+
+### Voltar do Android
+
+O botão ou o gesto de voltar fecha o que está por cima e, sem nada aberto, volta uma tela (`UI.onBack`). Antes, saía da Trilha. Usa o `CloseWatcher` (Chrome 126 em diante). O que abrir por cima precisa se registrar: veja a receita "Abrir algo por cima da tela".
+
+### Não conferido
+
+Tudo foi testado no Chromium, com um Android emulado: toques de verdade e o botão Voltar simulado pelo navegador. Não num celular de verdade, nem no Windows. No artefato do Claude, a aparência não foi conferida.
+
+## Versão 1.7.1
+
+Três pedidos, depois da entrega da 1.7: "Procure por bugs, problemas, erros, etc"; "Verifique também se existe alguma perca de qualidade do audio"; e "Me incomoda o simbolo do chrome aparecendo, seria melhor o simbolo do próprio app" (com a captura da barra de cima do Android).
+
+### Qualidade do som
+
+**A Trilha não tira qualidade.** O que foi medido, com a 1.7.1 no Chromium 158, um tocador de verdade (o `<audio>` da Trilha) e uma placa de som virtual que grava em ponto flutuante:
+
+| O quê | Resultado |
+| --- | --- |
+| Arquivo guardado, e arquivo recebido pelo outro aparelho | idêntico, byte por byte (SHA-256), 21 de 21; também no app de `android/player` |
+| FLAC 48 kHz/24 bits, placa em 48 kHz | idêntico ao arquivo (diferença abaixo de −240 dB) |
+| FLAC 44,1 kHz/16 bits, placa em 44,1 kHz | diferença de −93 dB, menos que um degrau de 16 bits |
+| MP3 de 320 kbps, placa em 44,1 kHz | igual ao que o `ffmpeg` decodifica (−121 dB) |
+| 44,1 ou 96 kHz numa placa em 48 kHz | passa pela conversão de taxa do navegador: a diferença para um conversor de alta precisão (soxr) fica abaixo de −69 dB, menos entre 18 e 19,5 kHz (de −29 a −40 dB, só ali) |
+| Volume de fábrica da 1.7 (80%) | **3,9 dB abaixo do arquivo** (ganho de 0,64) |
+| Volume de fábrica da 1.7.1 (100%) | 0,0 dB |
+
+- **Era só o volume.** A curva é quadrática, e 80% dava 0,64 de ganho. No celular, não havia controle na tela para mudar isso. Agora: 100% de fábrica; no celular, sempre 100% (`KEYS` em `player.js`); quem estava em 80% sem nunca ter mexido passa para 100% uma vez.
+- **O que fica fora do alcance:** o misturador do sistema, a taxa da placa, os efeitos do celular e o Bluetooth, que comprime de novo.
+- **WebAudio no caminho da música, só para uma curva do equalizador** (1.8, a pedido da pessoa). Sem nenhuma curva em uso, o `<audio>` continua direto, como nas medidas acima. Com alguma, ele passa pelo `js/som.js`, e as músicas sem curva seguem por um ramo que não muda uma amostra sequer ("Versão 1.8"). Não ponha outro efeito ali ("volume nivelado", por exemplo) sem a pessoa pedir e sem medir.
+
+### Defeitos corrigidos
+
+Todos existiam na 1.7 (muitos, desde bem antes) e têm teste: `situacoes.mjs`, `envio.mjs`, `atualizacao.mjs`, `tags.test.mjs`, `estresse.mjs`.
+
+- **No celular, três janelas abriam invisíveis** ("Detalhes do arquivo", "Trocar foto/capa" e "Conectar outro aparelho"): só a tela escurecida, sem nada para tocar. Uma regra feita para textos (`.wide { display: none }`) valia também para os diálogos largos.
+- **"Tocando agora" com o celular deitado** não mostrava os botões. A letra sincronizada, no celular, não acompanhava a música.
+- **Biblioteca que parecia ter sumido:** com o banco demorando mais de 5 s para abrir, a Trilha abria vazia e gravava por cima do estado do player. E, se o navegador fechasse o banco no meio do uso, nada mais era salvo.
+- **Pasta vinculada que volta vazia** (disco desligado, nuvem que não baixou) apagava todas as músicas dela, com curtidas e contagens, e as cópias no celular. Agora pergunta.
+- **Envio entre aparelhos:** um arquivo ilegível no computador derrubava todas as conexões; com o celular cheio, a mesma música era baixada e perdida sem parar; depois de um envio com algo faltando, a conversa inteira se repetia a cada 2 minutos.
+- **Atualização:** logo depois de uma versão nova, uma página podia abrir com arquivos de duas versões.
+  - Um aparelho na 1.7 e o outro na 1.7.1 conversam normalmente, nos dois sentidos, e atualizar um deles no meio do envio não perde nem repete músicas. Foi conferido num teste avulso, que não ficou no repositório.
+- **Espaço livre:** desde o Chrome 133, o navegador responde sempre "o usado mais 10 GB". A Trilha mostrava isso como verdade e decidia com base nisso (`V.store.free`).
+- **Pausar** uma música que ainda abria não pausava. **Apagar** a música que tocava deixava o nome dela na notificação.
+- **Foco do teclado** que se perdia: ao fechar uma janela aberta por um menu, ao voltar de tela, quando a biblioteca mudava sozinha, ao clicar no texto de uma janela, em "Ler código".
+- **Tela que parava de se atualizar** depois de rolar uma lista comprida com o dedo. **Fila de 3.000 músicas** que travava a tela a cada troca.
+- **"Desfazer"** numa playlist tirava uma música que tinha chegado de outro aparelho. **Restaurar um backup** podia repetir músicas e perder curtidas na sincronização seguinte.
+- **Nomes enormes** empurravam para o lado a Biblioteca, as telas de álbum e artista, o melhor resultado da busca e a busca sem resultado. **Submenus** compridos passavam da tela.
+- **Atalho do ícone** com uma janela aberta: a tela pedida aparecia por baixo dela.
+- **Acentos trocados** ("CoraÃ§Ã£o") em arquivos cujas tags dizem uma codificação e usam outra. Vale para as músicas adicionadas daqui em diante.
+- Textos que falavam em "computador" ou "navegador" no celular.
+
+### O símbolo do Chrome
+
+- **O motivo:** o Android mostra o símbolo do app que toca o som. No TWA (e no app instalado pelo Chrome) quem toca é o Chrome, e o símbolo está escrito no código dele. Nem o site nem o APK trocam.
+- **O Google começou a mudar isso** em 10 de dezembro de 2026 ([parte 1](https://github.com/chromium/chromium/commit/15798ff4119e138f5a36b3420c310d136ab5b0ce)), sem data para chegar. Quando chegar, o `trilha.apk` ganha o símbolo sozinho. Se a pessoa perguntar de novo, veja se já saiu.
+- **A saída de agora:** `android/player`, um app que toca a música ele mesmo, com a página num WebView e a ponte `js/nativo.js`. Por dentro: `docs/ARQUITETURA.md`, 17.7. Compilar, testar e o que foi conferido: `android/LEIA-ME.md`.
+- **O preço:** a biblioteca dele é separada da do Chrome. A pessoa conecta de novo ao computador e recebe tudo outra vez. Por isso ele é **opcional**, em outro pacote, ao lado do antigo; o passo a passo está no README. Não sugira desinstalar o antigo antes de o novo ter todas as músicas.
+- **A mudança de opinião:** na 1.6, o WebView foi descartado, porque teria outra biblioteca e precisaria de código para cada recurso. Os dois motivos continuam valendo; o símbolo é o que fez valer a pena, e só para quem quiser.
+
+### Não conferido
+
+- Nada foi testado num celular de verdade nem no Windows: Chromium de computador, Android emulado no Chromium e, para o app novo, um Android 17 emulado (sem a barra de cima, que a imagem não tem: foi conferido o registro da notificação).
+- O som foi medido no Linux. No Windows e no Android, o caminho dentro da Trilha é o mesmo; o do sistema, não.
+- No artefato do Claude, a aparência não foi conferida.
+
+## Versão 1.7.2
+
+A última parte da busca por defeitos, antes de entregar o app novo para Android: o que acontece com a biblioteca quando o aparelho fica sem espaço. Os quatro defeitos foram reproduzidos antes da correção.
+
+- **O disco cheio de verdade não era reconhecido.** A falta de espaço chega de dois jeitos:
+  - acabou a cota do site (60% do disco): `QuotaExceededError`, o único que a 1.7.1 conhecia;
+  - o disco encheu antes disso, com fotos e outros apps, o caso comum num celular: `DataError`, "Failed to write blobs (IO Error)". O pedido dá certo, e a transação é cancelada no fim.
+  - No segundo caso, a 1.7.1 continuava com o defeito que dizia ter corrigido: baixava e perdia a mesma música sem parar. E, ao copiar músicas para a Trilha, as que não coubessem sumiam ao fechar, sem aviso. Agora `V.store.isFull` reconhece os dois.
+- **Áudio sem dono.** Se o disco enchia entre o áudio e a letra da mesma música recebida, o áudio ficava guardado sem a música, só ocupando espaço. Agora ou entra tudo, ou nada (`takeTrack`, em `sync.js`).
+- **A Trilha nem sempre pedia proteção.** Com menos de 2 GB livres (ou 10%, num disco pequeno), o Chromium apaga os dados dos sites que não pediram para ficar (`navigator.storage.persist()`), a começar pelos menos usados. A Trilha só pedia ao copiar ou receber músicas. Quem vinculou uma pasta no computador podia perder playlists, curtidas, capas e histórico. Agora ela pede também ao vincular e a cada abertura, até conseguir (`boot`, em `app.js`), se houver músicas que não sejam os exemplos.
+  - O Chrome e o Edge decidem sem perguntar: aceitam um app instalado ou um site muito usado. O Firefox pergunta à pessoa: nele, o pedido só sai ao adicionar músicas.
+- **No app novo, o pedido é sempre recusado.** O WebView nega a permissão a qualquer página. Com o celular quase cheio, a biblioteca inteira do app sumia 5 minutos depois de abrir. O `Cofre.java` marca os dados como protegidos no registro do próprio WebView, antes de ele abrir: `docs/ARQUITETURA.md`, 17.7.
+
+**Como foi conferido:**
+
+- **Disco cheio, sem imitação:** dois Chromium de verdade, o "celular" com o perfil num disco de 260 MB (`mount -t tmpfs -o size=260m`) com 170 MB já ocupados, recebendo 14 músicas de 10 MB. Na 1.7.1: 8 chegam, e a tela repete "O envio parou em 0 de 6 músicas". Na 1.7.2: as mesmas 8 ficam, a Trilha diz que 6 não couberam, e nada mais é baixado até a pessoa pedir. Os testes do repositório imitam esse erro, porque montar um disco pede root.
+- **Celular quase cheio, com o app novo:** Android 17 emulado, com 470 MB livres de 5,9 GB. Sem o `Cofre`, as músicas guardadas somem na primeira ronda do WebView. Com ele, a ronda passa, apaga um depósito de controle sem a marca, e as músicas continuam.
+- As três etapas novas de `situacoes.mjs` e as seis de `envio.mjs` falham com o código da 1.7.1.
+
+## Versão 1.8
+
+A pessoa pediu "um equalizador embutido", com as mesmas funções do programa de equalização que ela já usa em outro projeto, e disse o que mais importa: "aceitar esse texto, para eu colar as equalizações que já tenho". Pediu também telas "pensadas para celular", com "textos simples, sem termos técnicos de áudio". Sincronizar pelo Google Drive ficou como opcional, "me pergunte antes". **Não foi feito:** perguntada na entrega da 1.8.1, a pessoa escolheu ficar sem. As curvas já passam sozinhas entre os aparelhos conectados. Não proponha de novo.
+
+Por dentro, em `docs/ARQUITETURA.md`, seção 19. O visual, em `docs/DESIGN.md`, "Equalizador". Para usar, no README, "Equalizador".
+
+### O que veio igual e o que é da Trilha
+
+| Igual ao outro programa | Só na Trilha |
+| --- | --- |
+| 10 faixas (31 Hz a 16 kHz), de −15 a +15; intensidade de 0 a 150% | Tocar numa curva deixa ouvir na hora, e nada é salvo até a pessoa dizer onde usar |
+| Volume de entrada automático e limitador; a curva plana desliga o efeito | "Desfazer" no aviso de cada mudança, além das cópias |
+| O texto: curvas, regras, comentários, blocos e `excluir` | Os artistas de uma música são os da biblioteca (`L.artistsOf`): "A feat. B" acha a regra de A e a de B |
+| Qual curva vale: música antes de `*`, a de cima, vários artistas com `;`, acentos, versões | As curvas passam entre os aparelhos conectados e entram no backup |
+| Colar com o resumo do que muda, sem gravar nada se houver erro; editor com prévia | A tecla E, a etiqueta em "Tocando agora" e no Fluxo, e os menus de música e de artista |
+| Recusar a exclusão de uma curva em uso, copiar antes de gravar, restaurar, editar o arquivo, buscar, exportar | O som é o da própria Trilha: o equalizador não mexe em nenhum outro app |
+
+O nome do outro programa e o conteúdo dele (as curvas e as listas da pessoa) não entram neste repositório, que é público: exemplos e testes usam nomes inventados.
+
+### Decisões que não devem mudar sem motivo
+
+- **O texto é a verdade.** Não há outra lista de curvas ou de regras: as telas leem `V.eq.data`, que sai de `parse(V.eq.lines)`. Comentários, ordem e linhas com erro continuam lá.
+- **Sem curva em uso, nada muda no app.** O caminho do som não é criado. Quem nunca fizer uma curva ouve exatamente como na 1.7.2.
+- **Uma música sem curva sai igual.** Ela passa pelo ramo "direto", que não tem filtro nem limitador. Um limitador sempre ligado mexeria nos picos de uma música alta.
+- **A curva troca junto com o arquivo** (`V.eq.swap`, em `load` do `player.js`), e não no evento `track`, que vem antes: senão o fim da música anterior tocaria com a curva da seguinte.
+- **Um toque liga o som.** Os navegadores só deixam o Web Audio começar dentro de um gesto (`V.som.wake`, chamado pelo `play` do player). Se ele não andar em meio segundo, a música começa sem a curva, e ela entra depois. A música nunca deixa de tocar por causa do equalizador.
+- **Ligar, desligar e intensidade são de cada aparelho.** O fone de um pode pedir mais que a caixa do outro.
+- **Excluir uma curva em uso:** no texto colado, `excluir curva` é recusado enquanto alguma regra a usa, com a lista de quais. Nas telas, a pergunta lista as regras e avisa que elas saem junto.
+
+### Defeitos corrigidos no caminho
+
+Existiam antes do equalizador e apareceram nos testes novos:
+
+- **Menu fora da tela:** com o foco num botão, dava para rolar a página até ele sumir e apertar Enter; o menu abria lá fora.
+- **Nomes compridos sem espaços** alargavam algumas janelas ("Trocar capa…", "Excluir playlist", as músicas que sumiram de uma pasta) e os atalhos no celular. Agora a palavra quebra (`overflow-wrap` no `body`).
+- **No celular, um toque fora de uma janela ou de um menu também apertava o que estava atrás:** sair de um menu podia tocar outra música, e fechar uma pergunta, trocar a ordem da lista. A janela sumia no começo do toque, e o clique, que vem no fim, caía no que restava ali. Agora ela espera o clique inteiro, e o toque que fecha um menu só faz isso (com o mouse, ele continua valendo para o que foi clicado). Pelo mesmo motivo, no computador, o teclado ficava sem lugar depois de um clique fora de uma janela.
+- **O teclado perdia a janela aberta:** Ctrl+K levava o foco para a busca, por baixo dela; um clique num aviso o deixava em lugar nenhum, e o Tab passeava pela página de trás; e, ao fechar uma janela aberta por cima de outra, ele podia não voltar.
+- **Numa moldura isolada** (um site que mostra a Trilha dentro dele, sem permissões), `js/rede.js` parava com um erro ao abrir.
+
+### Como foi conferido
+
+- **As mesmas respostas do outro programa:** 3.000 textos ao acaso, com e sem erros, lidos e colados nos dois, e 75.000 escolhas de curva: nenhuma diferença. O arquivo de verdade da pessoa entrou inteiro, sem erros, e colá-lo de novo não muda nada. Esses testes ficaram fora do repositório.
+- **O som, medido no Chromium 158** com o próprio `V.som.chain`:
+
+| O quê | Resultado |
+| --- | --- |
+| Música sem curva, em 44,1, 48, 96 e 192 kHz | diferença zero, amostra por amostra |
+| Curva pedida e curva que sai, em 48 kHz | até 0,12 dB de diferença, com +15 em todas as faixas |
+| A mesma curva extrema, em 44,1 kHz | até 0,5 dB abaixo de 8 kHz e 2,1 dB perto de 19 kHz (em 96 e 192 kHz, até 7,2 e 8,6 dB ali) |
+| Uma curva comum (de −1 a +4), em 44,1 kHz | até 0,5 dB, nos agudos (em 192 kHz, até 1,9 dB) |
+| Trocar de curva no meio de um som | sem estalo e sem passar do volume de antes |
+| Picos, com o som no máximo | 1% acima do limite, no pior caso |
+
+- **Uma versão nova com uma antiga:** a 1.8 num aparelho e a 1.7.2 no outro, nos dois sentidos. Tudo continua passando, menos as curvas, que chegam de uma vez quando o outro atualiza.
+- **Biblioteca e arquivo grandes:** 8 mil músicas, 60 curvas e 1.500 regras. Gravar, abrir a tela, buscar, mudar uma curva e colar levam até 130 ms cada um no computador, e até uns 500 ms num celular quatro vezes mais lento que ele.
+- **Quanto pesa:** a conta dos filtros e do limitador leva cerca de 1% de um núcleo num computador comum.
+- **No app do Android:** o 2.1 num Android 17 emulado (WebView 145), com a página no endereço verdadeiro e um medidor na saída do som:
+  - Cada música saiu com a curva dela, e a que não tem regra, igual ao arquivo, também com a tela apagada: mais de dois minutos e quatro trocas de música, sem parar.
+  - Pausada, o contexto de som para; ao tocar, volta com a curva.
+  - Copiar, colar, Compartilhar (abre a lista do Android), o editor e o Voltar, com toques do próprio Android.
+  - O 2.1 assinado, instalado por cima do 2.0: as curvas continuaram lá.
+  - Sem aceleração, aquele emulador não dá conta do equalizador com a tela acesa: a música andou 3,8 s em 10,9 s, e, sem ele, 8 s em 9,4 s. É a lentidão do emulador (lá, a mesma conta leva 74% de um núcleo).
+
+### Não conferido
+
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. O som sai pelo mesmo Web Audio nos navegadores de base Chromium.
+- No artefato do Claude, a aparência.
+
+## Versão 1.8.1
+
+A pessoa pediu, logo depois do equalizador: "Procure bugs, erros ou problemas no app". O código foi relido inteiro, passou por verificadores automáticos e foi posto em situações que os testes ainda não cobriam. Apareceram 31 defeitos. Cada um foi reproduzido na 1.8 antes da correção e ganhou uma etapa nos testes que falha com o código da 1.8 (menos as sobras do código, que não mudam nada na tela).
+
+### Defeitos corrigidos
+
+**Com o dedo, no celular:**
+
+- **Rolar a tela mudava o que estava embaixo do dedo:** a curva no editor, a intensidade ou o ponto da música em "Tocando agora". Bastava começar a rolar em cima do controle (`slide`, em `ui.js`).
+- **Deslizar para cima a partir da onda do Fluxo**, para abrir o rio, pulava a música para aquele ponto.
+- **A barra de tempo parava de andar** depois de um toque interrompido pelo sistema (o gesto de voltar, uma ligação), até o arrasto seguinte.
+- **Um toque fora do menu ⋯ do Fluxo** fechava o menu e também mexia na onda ou na capa.
+- **Tocar no nome do artista, numa lista, abria a página dele em vez de tocar a música.** O nome tem 16 px de altura, no meio de uma linha que inteira deveria tocar. A página continua no menu ⋯ ("Ir para o artista"), e quem usa um leitor de tela ainda encontra o link.
+- **O mini player só abria "Tocando agora" na capa e no título.** O nome do artista levava à página dele, e o espaço vazio não fazia nada.
+- **Os números da curva se cobriam** quando dois vizinhos tinham cinco letras ("+14,5"), o que é comum com a intensidade abaixo de 100%.
+- **Em telas muito estreitas** (o zoom do Android no máximo, duas janelas lado a lado), "Trilha" e "Fluxo" se encostavam, e os números da curva quebravam de linha.
+
+**No teclado:**
+
+- **Enter ao colar o link de conexão a cancelava na mesma hora**, sem aviso: a janela "Conectando…" abria com o foco em "Cancelar", e o resto da mesma tecla apertava o botão. Pelo mesmo motivo, dar nome a uma playlist abria de novo o menu, ou a própria janela.
+- **Espaço em "Como escrever o texto"** tocava a música, em vez de abrir a ajuda.
+- **Tab com um menu aberto** deixava o teclado em lugar nenhum.
+- **Na busca do Fluxo**, digitar depressa e apertar Enter tocava o primeiro resultado da busca anterior.
+
+**No equalizador:**
+
+- **A tela se refazia inteira** a cada música ou capa que chegasse: o cursor da busca ia para o começo, a ajuda se fechava, e o controle saía da mão.
+- **As curvas de outro aparelho se perdiam** se não houvesse espaço para gravá-las: o recado contava como recebido, e nada pedia de novo.
+- **O editor aberto com "Ouvir" desligado** deixava no som a curva que a janela experimentava.
+- **"Editar o arquivo inteiro"** comia uma linha em branco do começo do texto e, ao fechar sem mexer em nada, perguntava se era para descartar.
+- **Uma cópia estragada** no banco impedia de abrir a lista das cópias anteriores.
+
+**Entre dois aparelhos:**
+
+- **"Limpar tudo" no meio de um envio não limpava tudo:** o celular dizia "Biblioteca limpa", e as músicas que estavam a caminho (três, em todos os testes) voltavam para ela. O envio só parava depois da limpeza, quando a despedida saía.
+- **Desconectar no meio de um envio** fazia os dois aparelhos prometerem o que não ia acontecer: "Ele continua quando os dois estiverem abertos". Agora, quem desconecta lê só isso, e o outro lê "O … se desconectou".
+- **"Desconectar" sem internet** deixava a tela parada por 5 segundos. Se a pessoa fechasse a Trilha nesse tempo, o aparelho continuava na lista.
+
+**No resto:**
+
+- **Músicas removidas continuavam na lista e na fila** até o banco terminar de apagar: de 0,1 a 0,3 s num processador lento, mais com o aparelho ocupado. Tocar numa delas não fazia nada. Do mesmo jeito, uma curtida ou um play durante "Limpar tudo" gravava a música de novo, e ela voltava ao reabrir, sem o arquivo.
+- **A música acabava no meio de um arrasto** na barra de tempo ou na onda: ao soltar, a que entrou ia para aquele ponto.
+- **A Trilha aberta de um dia para o outro** continuava com "Boa noite" e com o Mix do dia de ontem.
+- **No alto contraste do Windows**, sumiam a barra de tempo, o volume, as chaves, a aba escolhida, a música que toca e os gráficos.
+- **Na fila, um nome comprido** era cortado sem "…".
+- **Capas em branco ao rolar** enquanto músicas saíam da biblioteca (uma pasta desvinculada, uma remoção vinda de outro aparelho). O endereço de cada capa era solto na hora, mas a tela ainda a mostrava até se refazer; agora, é solto um minuto depois.
+- **Para leitores de tela:** o botão + do alto não tinha nome no celular, a busca não tinha título, e o editor de curvas parecia ter o cabeçalho da página.
+- **O botão direito em cima do nome do artista ou do álbum**, numa lista, abria o menu do navegador, e não o da música.
+- **Arrastar um texto selecionado** numa lista dava erro no console.
+- **Sobras:** nomes que nada mais usava em quatro arquivos.
+
+### Como foi conferido
+
+- **Lado a lado:** as etapas novas rodaram na 1.8 e na 1.8.1, ao mesmo tempo. Na 1.8, falham; na 1.8.1, passam.
+- **A bateria inteira** (21 suítes, a rede simulada e 5 sementes do estresse) passou com o código final, sem erros no console.
+- **Verificadores:** ESLint, html-validate, Stylelint e axe-core (em 25 telas e janelas, no computador e no celular), rodados fora do repositório, que continua sem dependências. O que sobrou foi visto caso a caso e não é defeito.
+- **Sem defeito nenhum:**
+  - a atualização da 1.7.2 para a 1.8 e os backups nos dois sentidos;
+  - títulos, artistas, curvas, regras e backups com HTML dentro: nada disso vira elemento da página;
+  - cerca de 73 mil arquivos de música corrompidos de propósito;
+  - uma lista de 60 mil regras; uma biblioteca de 12 mil músicas com 120 curvas e 1.500 regras;
+  - a virada do ano na Retrospectiva; pausas longas e os botões do fone;
+  - 40 trocas seguidas entre arquivos de 52 MB, com saltos no meio, e 30 trechos ouvidos em "Montar uma playlist";
+  - 36 voltas seguidas por todas as telas, janelas e menus, sem a memória nem o número de elementos crescer.
+
+### Não conferido
+
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. O alto contraste foi conferido com o modo do Chromium que o imita, e o dedo, com os toques do Chromium.
+- No artefato do Claude, a aparência.
+
+## Versão 1.9
+
+A pessoa perguntou: "teria alguma forma de procurar por letras das músicas na internet e baixar para elas acompanharem a música?", e em seguida: "quero prioridade em buscar letras na internet, faça isso e lance logo para eu testar, depois proceda com as demais demandas". No meio do caminho, com uma foto de "Tocando agora" no computador: "outra coisa, cadê o controle de volume?".
+
+### Letras da internet
+
+Por dentro, em `docs/ARQUITETURA.md`, seção 20. Aqui, o que decide:
+
+- **Fonte: LRCLIB.** Aberto, sem conta nem chave, feito para players, com os tempos de cada verso. Não acrescente outra fonte sem perguntar (regra 9).
+- **Desligada até a pessoa ligar**, no painel "Letra" de uma música sem letra, no botão "Letra" do Fluxo ou em Ajustes → Letras. O convite só aparece ali, onde a letra faz falta: nada de aviso por cima da música. "Buscar letra…" e "Trocar letra…", no menu, funcionam também com a busca desligada, porque são um pedido.
+- **Liga uma vez, vale para a coleção inteira,** e para as músicas que entrarem depois. Uma música por vez, a que toca na frente.
+- **Saem só o título, o artista principal e a duração.** O pedido não diz que é a Trilha. O LRCLIB aceita um cabeçalho com o nome do programa; a Trilha não manda, porque o repositório é público e leva à pessoa.
+- **Certo antes de cheio:** título, artista e versão têm de bater, e os tempos só valem com a duração quase igual (3 s). Uma letra que anda fora da música incomoda mais do que a falta dela. O texto sem os tempos entra quando é o que há.
+- **O que já existe fica:** uma letra com os tempos que veio no arquivo nunca é trocada sozinha. A que veio só com o texto dá lugar a uma que acompanha, e o texto do arquivo continua guardado (`own`). A escolha da pessoa (`mine`, `own`, `off`) vale para sempre.
+- **Um erro do serviço não é uma resposta:** só um 404 em JSON, com `name`, quer dizer "não tem". Marcar por engano a coleção inteira esconderia as letras por 30 dias.
+- **Entre aparelhos:** a música nova chega com a letra. As que o outro já tinha, ele mesmo busca (ligar num aparelho liga no outro, se lá ninguém decidiu). Mandar a escolha de letra de um para o outro ficou de fora.
+- **`u.readText`** (`js/util.js`): os `.lrc` antigos, em Windows-1252, e os em UTF-16 agora são lidos com os acentos certos, também na importação. Era do equalizador, e passou a ser de todos.
+
+### Volume em "Tocando agora"
+
+A tela cheia cobre a barra do player, onde ficava o único controle. Agora há um embaixo dos botões (`#np-mute`, `#np-vol`), só no computador: no celular quem manda são os botões do aparelho (classe `keys-vol`). A linha a mais não pode empurrar os botões para fora em janelas baixas: a capa cede o lugar (`--rest`, em `css/app.css`), e `tests/letras.mjs volume` confere nove tamanhos.
+
+### Como foi conferido
+
+- **`tests/letras.test.mjs`** (123 verificações) e **`tests/letras.mjs`** (26 etapas), novos, e a bateria inteira, sem erros no console.
+- **O formato das respostas** foi lido no código do servidor do LRCLIB, na versão de 12 de dezembro de 2026 (`docs/REFERENCIAS.md`), e o LRCLIB de mentira dos testes o imita.
+- **O LRCLIB de verdade** foi conferido no dia do lançamento (24 de dezembro de 2026), à parte dos testes, que nunca tocam na internet. As respostas têm exatamente os campos que o código espera. De 122 músicas conhecidas, de paradas públicas, 110 vieram com a letra que acompanha, 4 só com o texto, 5 marcadas como instrumentais e 3 sem nada, em 142 pedidos e sem nenhum erro. Uma tinha os tempos de outra gravação (o último verso depois do fim da música), e a Trilha usou só o texto, como deve. No site publicado, a letra apareceu, acendeu a linha certa e continuou lá sem internet.
+
+### Não conferido
+
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. No artefato do Claude, a aparência.
+
+## Versão 1.9.1
+
+A pessoa olhou a aba Curvas do equalizador e perguntou: "não entendi, como só tem 5 curvas se também tem as curvas de músicas individuais?". Pediu então: "Contar curvas próprias" e "procure melhorias gerais de usabilidade, interface e minimalismo".
+
+### As curvas próprias
+
+A tela contava só as curvas com nome. As próprias (os valores escritos na regra de uma música) existiam apenas na lista de regras. Agora o título diz quantas há de cada tipo, e um toque troca os cartões. Por dentro, em `docs/ARQUITETURA.md`, 19.7. **"Curva própria"** é o nome que a pessoa lê, aqui e em toda a interface.
+
+### A limpeza das telas
+
+Todas as telas foram olhadas com uma biblioteca grande, no computador e no celular, nos dois temas. Mudou o que era repetido, desalinhado ou sem uso ali; o jeito de usar o app e a cara dele ficaram.
+
+- **O nome da tela, uma vez.** No celular, ele aparecia na barra do alto e de novo, enorme, logo embaixo.
+- **A seta de voltar** (celular) agora existe em toda tela que não é uma das quatro abas. Álbuns, Curtidas e o equalizador não tinham.
+- **Menos botões iguais.** A barra lateral tinha "Buscar" ao lado do campo de busca, e "Playlists" ao lado de "Suas playlists". O menu ⋯ da música que toca repetia tocar, curtir e a playlist, que já estão à vista no player, e oferecia pôr na fila a própria música. O + do celular aparecia em todas as telas.
+- **A ordem das listas** (celular) ocupava duas linhas de botões, antes da primeira capa. Virou um botão, com a ordem de agora escrita.
+- **A Biblioteca** (celular) mostra a conta de cada parte.
+- **Ajustes** perdeu os quatro cartões de números (uma frase diz o mesmo), a tabela de atalhos (está em "Ver atalhos" e na tecla ?) e a seção de exemplos para quem não os tem. O que apaga dados ficou junto, no fim.
+- **Alinhamento** (celular): as listas começam na mesma margem dos títulos.
+- **Um defeito antigo**, achado pelo teste de estresse: com a tela de montar uma playlist aberta, o "Desfazer" de um aviso que tirava a única música deixava o foco do teclado na página de baixo.
+
+### Decisões que não devem mudar sem motivo
+
+- **"Curvas com nome" e "curvas próprias" nunca somam caladas:** onde aparece um número só (Ajustes), ele é a soma das duas; onde há espaço, os dois.
+- **Um item de menu não repete um botão que está na mesma tela,** nem leva para a tela em que a pessoa já está.
+- **O computador e o celular podem mostrar a mesma escolha de jeitos diferentes** (chips e menu), mas nunca os dois ao mesmo tempo.
+
+### Como foi conferido
+
+- **`tests/navegar.mjs`** (13 etapas), novo, mais uma etapa em `tests/equalizador.mjs` e uma em `tests/playlists.mjs`, e a bateria inteira, sem erros no console.
+- Fotos de todas as telas, antes e depois, em 1360, 1018 e 360 px.
+
+### Não conferido
+
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. No artefato do Claude, a aparência.
+
+## Versão 1.9.2
+
+Depois da 1.9.1, a pergunta para a pessoa foi se o botão de tela cheia saía do player e se os cartões de gênero ficavam mais discretos. Ela respondeu: "Fazer as mudanças".
+
+### O que mudou
+
+- **O botão de tela cheia saiu da barra do player** (computador). Ele fazia o mesmo que clicar na capa ou no nome da música. A tecla F continua. Para a capa não ser um segredo, ela mostra o ícone de abrir com o mouse em cima, e a dica diz "Tocando agora (F)".
+- **Nada passa por cima do tempo da música.** Entre 1240 e 1390 px de largura, e entre 1000 e 1120, os botões da direita eram mais largos do que a coluna deles e cobriam a ponta da barra de tempo (até 43 px, numa janela de 1240). A coluna agora nunca é menor do que os botões; quem cede é o nome da música.
+- **Os gêneros e as décadas, em Buscar, são cartões neutros,** baixos, com uma onda pequena na cor do gênero, o nome e quantas músicas há. Antes, cada um era um retângulo de cor forte, com ondas brancas: a parte mais chamativa do app, sem dizer mais do que o nome. Numa janela de 1246 × 900, 18 gêneros e 4 décadas cabem sem rolar.
+- **A mesma cor em todo lugar.** A cor de um gênero em Buscar e na página dele não era a do cartão dele no Início nem no Fluxo: uma conta usava o nome e o tipo, e a outra, só o nome. Agora é sempre `u.hueOf(nome)`.
+
+### Decisões que não devem mudar sem motivo
+
+- **Um caminho à vista para cada coisa.** Se a capa já abre "Tocando agora", a barra não tem outro botão para isso. O que um botão faz sem dizer ganha um sinal no próprio lugar, e não um segundo botão.
+- **As capas são a cor da tela.** Um cartão sem capa é neutro e leva a cor num detalhe só.
+
+### Como foi conferido
+
+- **Quatro etapas novas em `tests/navegar.mjs`** (17 agora), que falham na 1.9.1, e a bateria inteira, sem erros no console.
+- A barra do player medida em 23 larguras, de 760 a 1920 px: a folga até o tempo da música é de pelo menos 16 px.
+- Fotos de Buscar, da página de um gênero e da barra em 1246, 1000, 900, 360 e 320 px, nos dois temas, com nomes de gênero enormes.
+
+### Não conferido
+
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. No artefato do Claude, a aparência.
+
+## Versão 1.9.3
+
+Quatro pedidos, no mesmo dia da 1.9.2:
+
+- "procure bugs, erros ou problemas no app, além disso, melhore a interface das letras das músicas, independente da interface que esteja, se tiver letra da música para acompanhar, quero ver a letra. / Além disso percebi que a letra fica alterando o tamanho da imagem do álbum, não quero isso, quero a imagem do album constante. / Procure por outros possíveis problemas de usabilidade e interface tanto no modo padrão quanto no fluxo";
+- "não esqueça da documentação completa em zip para eu enviar para uma ia ajudar e colaborar, e alterar o app tb diretamente";
+- "Eu não quero a letra do lado da capa, e sim sempre embaixo da capa/título";
+- "Quero tipo do spotify mesmo".
+
+### A letra, em toda parte
+
+A letra que acompanha a música é toda de `js/verso.js` (`V.verso`): só ele lê a letra da música atual, só ele sabe que verso está sendo cantado, e só ele a desenha, de dois jeitos. O **rolo** é a letra inteira, que anda sozinha: clicar num verso leva a música até ele. A **legenda** é o verso de agora e, se couberem, os próximos: tocar nela abre a letra inteira. Cada tela só diz onde e quando quer uma das duas. Por dentro, em `docs/ARQUITETURA.md`, seção 21.
+
+**A letra fica sempre embaixo da capa e do nome da música, nunca ao lado:**
+
+| Onde | No computador | No celular |
+| --- | --- | --- |
+| "Tocando agora", aba **Capa** (é nela que a tela abre) | Uma coluna só, no meio: a capa, o nome, a letra andando, o tempo e os botões | A mesma ordem, com o verso de agora e os próximos |
+| Aba **Letra** | A letra inteira, no lugar da capa | Igual |
+| Abas **A seguir** e **Detalhes** | Abrem ao lado da coluna, que não se mexe. Numa janela com menos de 1000 px, no lugar da capa, com uma linha do verso embaixo | No lugar da capa, com uma linha do verso embaixo |
+| **Player**, em todas as outras telas | Uma linha, embaixo da capa e do nome. A chave "Letra no player", em Ajustes → Letras, tira | Igual |
+| **Fluxo** | A capa, o título, o artista e a letra andando, tudo centralizado. O botão das linhas põe a letra inteira no lugar da capa | A capa, o título, o artista e os versos |
+| Fluxo, com o rio aberto | Uma linha embaixo da onda | Igual |
+| Celular deitado | | O nome e os botões vão para o lado da capa, que não cabe em cima deles; a letra fica embaixo de tudo, de ponta a ponta |
+
+- Um verso comprido diminui (até 14 px) em vez de empurrar o que está em volta. Numa linha só, ele corre para o lado enquanto é cantado, e para com a música.
+- Sem letra, no lugar dela fica o motivo, em poucas palavras ("Buscar letras na internet", "Instrumental", "Letra não encontrada"). Tocar nele leva à aba Letra, que explica e deixa procurar.
+- Uma letra sem os tempos aparece no mesmo lugar, como texto. Ela não tem um verso "de agora", e por isso não vai para o player.
+- Uma letra que chega depois (pasta relida, outro aparelho, busca) aparece na hora, sem trocar de música.
+- Com a letra aberta e a música tocando, a tela do celular não apaga sozinha.
+
+### A capa, sempre do mesmo tamanho
+
+O tamanho da capa sai só da janela: `--np-art`, em "Tocando agora", e `--art`, no Fluxo. As duas contas já descontam o lugar da letra (`--np-lyr` e `--lyr`), que fica guardado também nas músicas sem letra. De uma música para outra, com versos curtos, compridos ou sem letra, a capa e o botão de tocar não saem do lugar.
+
+- **No player do computador** o lugar do verso também fica guardado em todas as músicas, se a biblioteca tem alguma letra que acompanhe (116 px de altura, em vez de 88): os botões de pular não podem andar de uma música para outra. No celular, onde a altura faz falta, o player só cresce, de 64 para 96 px, nas músicas com verso.
+- **No descanso do Fluxo,** a capa crescia 5% e descia, e voltava quando alguém mexia o mouse. Agora só os controles somem: nada muda de lugar.
+- **Em janelas com menos de 920 px de altura,** do rio do Fluxo, quando está baixo, ficam só as abas. O lugar dos cartões vai para a capa e a letra, e um clique numa aba abre a lista.
+
+### Defeitos e problemas de uso corrigidos
+
+| O que acontecia | Onde estava |
+| --- | --- |
+| Com a música pausada, arrastar a barra ou a onda não mudava o verso | A letra só andava com o relógio da música |
+| No Fluxo, uma letra nova só aparecia ao trocar de música; em "Tocando agora", uma capa que chegava da internet redesenhava a letra, que voltava ao começo | Cada tela lia a letra por conta própria, em horas diferentes |
+| Alguns arquivos `.lrc` saíam errados: marcas de tempo por palavra, `[mm:ss:xx]`, o verso e a tradução no mesmo instante | `L.parseLRC`. Uma letra com menos de 3 tempos diferentes agora aparece como texto, sem as marcas |
+| Os versos que já passaram quase sumiam, sobretudo no tema claro | O contraste: 34% da tinta. Agora, 48% |
+| O título, a barra e a capa de "Tocando agora" tinham larguras diferentes | Colunas separadas. Agora é uma só |
+| No celular, puxar a página para baixo recarregava o app, e a música parava | O Chrome do Android. `overscroll-behavior` |
+| Com "Tocando agora" aberto, a página era redesenhada a cada quadro, 60 vezes por segundo: bateria à toa | O laço de `js/ui.js` escrevia os mesmos valores. Em 1,5 s, eram 810 mudanças; agora, menos de 30 |
+| Depois de clicar na barra da música ou no volume, os atalhos do teclado paravam de valer | O foco ficava na barra, que engolia as teclas |
+| Espaço, depois de um clique num botão, apertava o botão de novo em vez de pausar; F seguido de espaço fechava "Tocando agora" | O navegador aperta com espaço o botão que tem o foco. Agora, depois do mouse, espaço é sempre tocar e pausar; pelo teclado, continua a apertar |
+| Segurar M, L, F ou outra tecla de atalho repetia a ação sem parar | Faltava olhar `e.repeat` |
+| Ao arrastar a onda do Fluxo, a dica repetia o verso que a letra já mostrava | A dica agora diz só o tempo |
+| No celular, "Tocando agora" só fechava pela seta. Agora também fecha ao puxar a tela para baixo | Não existia |
+| No Fluxo, em janelas de uns 800 a 1000 px de largura, arrastar a capa pelo alto dela não fazia nada | A caixa dos botões do canto, invisível, ia até o meio da tela |
+| No celular, os nomes dos artistas, as abas do rio e "Salvar como playlist" tinham menos de 44 px para o dedo; alguns textos, menos de 13 px | O desenho ficou igual; cresceu a área que responde |
+| Com uma música ainda abrindo: próxima e anterior em seguida paravam na música errada ou a recomeçavam; o ponto escolhido na barra se perdia; o fim da música de antes pulava a escolhida; não dava para pausar; o botão de tocar piscava | `js/player.js`. Os avisos da música antiga valiam para a nova. Seção 5.2 de `docs/ARQUITETURA.md` |
+
+### Para outra IA alterar o app
+
+- **`COMECE-AQUI.md`** é a porta de entrada, para a pessoa e para a IA: o que enviar a cada tipo de IA, um pedido pronto para colar, como testar e como pôr a mudança no ar; e, para a IA, onde fica cada coisa, que teste rodar e o que nunca fazer. O `CLAUDE.md` só aponta para ele.
+- **Este histórico saiu do `AGENTS.md`,** que tinha 200 KB e passava do que algumas ferramentas leem de uma vez.
+- **`tests/todos.mjs`** roda todos os testes, ou só alguns, com um comando, e **`tests/fotos.mjs`** fotografa as telas principais, para uma IA sem tela ver o que mudou.
+- **O `-para-ia.md` ficou menor:** leva a documentação e o app, com uns 480 mil tokens em vez de 755 mil. Os testes e os dois apps para Android vão só no `.zip`, que tem tudo.
+- **`tools/empacotar.py --desde <um .zip anterior>`** separa num `.zip` só os arquivos que mudaram, para a pessoa arrastar para o GitHub sem procurar um por um, e avisa quando o app mudou e o número da versão não.
+
+### Decisões que não devem mudar sem motivo
+
+- **A letra fica sempre embaixo da capa e do nome da música, nunca ao lado.** Foi a pessoa que pediu, com estas palavras, depois de ver a letra ao lado. Vale para as duas interfaces e para qualquer janela.
+- **Nem a música nem a letra mudam a capa de tamanho ou de lugar.** Uma medida nova em volta da capa sai da janela, nunca do conteúdo.
+- **Só `js/verso.js` sabe a letra e o verso.** Uma tela que queira a letra chama `V.verso.rolo` ou `V.verso.legenda`; não lê a letra nem procura a linha por conta própria.
+- **"Tocando agora" abre sempre na capa,** com o foco no botão de tocar. Esc, Voltar e puxar para baixo desfazem uma coisa de cada vez: primeiro a aba, depois a tela.
+- **O player do computador tem a mesma altura em todas as músicas;** o do celular cresce só quando há verso.
+- **Espaço é tocar e pausar para quem usa o mouse,** e apertar o botão para quem chegou a ele pelo teclado (`viaKeys`, em `js/app.js`).
+- **Uma música que já está no `<audio>` não é aberta de novo,** e o botão mostra o que a pessoa pediu (`P.isOn()`), não o que o navegador já conseguiu fazer.
+
+### Como foi conferido
+
+- **Teste novo, `tests/verso.mjs`** (37 etapas): toca músicas com letra curta, comprida, com versos enormes, sem tempos e sem letra, e confere que o verso certo está à vista em toda tela, embaixo da capa e do nome, e que nem a capa nem o botão de tocar mudam de tamanho ou de lugar. O grupo `tamanhos` repete isso em 13 janelas, de um celular deitado de 640 × 320 a um computador de 1920 × 1080, nas duas interfaces.
+- **Todos os testes de tela e de contas,** e o de rede. Três deles apontaram algo na disposição nova: um era defeito (a caixa invisível do canto do Fluxo, na tabela acima), e dois eram etapas que contavam com a disposição antiga.
+- **Etapas novas nos testes que já existiam** para o teclado depois do mouse, a música que ainda está abrindo, puxar para fechar e as variações do `.lrc`.
+- **Com os olhos,** nas fotos: as duas interfaces, nos dois temas, no computador (janela grande, estreita e baixa) e no celular (em pé e deitado), com títulos e versos compridos.
+- **A janela do computador da pessoa** (1246 × 1015) é uma das 13.
+
+### Não conferido
+
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. O gesto de puxar para fechar e a tela que não apaga foram testados só no Chrome que imita um celular. No artefato do Claude, a aparência.

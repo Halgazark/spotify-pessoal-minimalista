@@ -144,7 +144,7 @@
     return [
       { label: t ? `${t.title} — ${L.artistName(t)}`.slice(0, 80) : 'Nada tocando', enabled: false },
       { type: 'separator' },
-      { label: P.isPlaying() ? 'Pausar' : 'Tocar', click: () => P.toggle() },
+      { label: P.isOn() ? 'Pausar' : 'Tocar', click: () => P.toggle() },
       { label: 'Próxima', click: () => P.next() },
       { label: 'Anterior', click: () => P.prev() },
       { type: 'separator' },

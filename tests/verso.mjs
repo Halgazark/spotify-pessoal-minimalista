@@ -1,0 +1,715 @@
+// A letra que acompanha a música e a capa que não muda de tamanho (1.9.3), na Clássica e no Fluxo, com músicas fictícias.
+//
+//   node tests/verso.mjs
+//   node tests/verso.mjs celular fluxo    só alguns grupos (tamanhos, telas, computador, celular, fluxo)
+//
+// O que ele guarda: em qualquer janela, a capa e o botão de tocar ficam no mesmo lugar e do mesmo tamanho com versos
+// curtos, compridos, letra sem tempos ou nenhuma letra; o verso cantado está sempre à vista, uma vez só, inteiro, sem nada
+// por cima e embaixo da capa e do nome da música (nunca ao lado), em todas as telas; a letra anda com o arrasto da barra, mesmo com a música pausada; tocar num verso leva a música até
+// ele, e a barra de espaço continua a pausar; os atalhos valem depois de um clique na barra ou no volume; no celular,
+// Voltar fecha uma coisa de cada vez, e puxar a tela para baixo fecha "Tocando agora"; uma letra que chega depois
+// aparece na hora; e o relógio da música não redesenha a tela sem parar.
+
+import { start, ok, PC, PHONE } from './navegador.mjs';
+
+const t = await start();
+
+/* ---------- as músicas: 4 minutos cada, com um verso a cada 4 s, a partir de 4 s ---------- */
+const FIRST = 4;
+const STEP = 4;
+const ORDER = ['mista', 'longa', 'sem', 'texto'];
+const songs = (g) =>
+  g.js(async () => {
+    const L = V.lib;
+    const [rate, secs] = [8000, 240];
+    const v = new DataView(new ArrayBuffer(44 + rate * secs));
+    const w = (o, x) => [...x].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+    w(0, 'RIFF');
+    v.setUint32(4, 36 + rate * secs, true);
+    w(8, 'WAVEfmt ');
+    v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true);
+    v.setUint32(28, rate, true);
+    v.setUint16(32, 1, true);
+    v.setUint16(34, 8, true);
+    w(36, 'data');
+    v.setUint32(40, rate * secs, true);
+    new Uint8Array(v.buffer, 44).fill(128);
+    const blob = new Blob([v.buffer], { type: 'audio/wav' });
+    // Capas de três formatos: quadrada, deitada e em pé.
+    const cover = async (width, height, color) => {
+      const c = Object.assign(document.createElement('canvas'), { width, height });
+      const x = c.getContext('2d');
+      x.fillStyle = color;
+      x.fillRect(0, 0, width, height);
+      const b = await new Promise((f) => c.toBlob(f, 'image/png'));
+      return L.coverFromBytes(new Uint8Array(await b.arrayBuffer()), 'image/png');
+    };
+    const lrc = (all) => all.map((s, i) => `[00:${String(4 + i * 4).padStart(2, '0')}.00]${s}`).join('\n');
+    const mista = ['Oi', 'A rua acende devagar e a janela guarda o último pedaço de sol', 'Eu volto', 'Conto os passos até a esquina, conto os carros, conto as horas que faltam para você chegar em casa outra vez', '', 'Meia-noite', 'E a cidade inteira cabe dentro desta canção', 'Fica', 'Se a chuva vier, a gente dança no meio da sala com as luzes apagadas', 'Lá', 'Todo caminho que eu conheço passa perto da tua porta', 'Oh, oh, oh'];
+    const longa = Array.from({ length: 12 }, (_, i) => `Verso ${i + 1} bem comprido, desses que a música fala depressa e que ocupam muitas linhas da tela, sem parar para respirar nem uma vez até o fim`);
+    const texto = Array.from({ length: 30 }, (_, i) => `Linha ${i + 1} de uma letra sem tempos`).join('\n');
+    for (const [id, title, artist, text, art] of [
+      ['mista', 'Janela Acesa', 'Trio Garoa', lrc(mista), await cover(600, 600, '#b5532a')],
+      ['longa', 'Uma Canção de Título Bem Comprido (Ao Vivo no Teatro do Litoral)', 'Banda Norte', lrc(longa), await cover(800, 300, '#2a6fb5')],
+      ['sem', 'Sem Palavras', 'Maré Alta', '', await cover(300, 800, '#2ab56f')],
+      ['texto', 'Só o Texto', 'Céu de Abril', texto, null],
+    ]) {
+      L.tracks.set(id, { id, src: 'blob', path: `Música/${title}.wav`, name: `${title}.wav`, title, artists: [artist], albumArtist: artist, album: 'Disco ' + title.slice(0, 9), year: 2020, track: 1, duration: secs, size: 1e6, cover: art, added: Date.now(), plays: 0, lyr: !text ? 0 : text[0] === '[' ? 2 : 1, genre: 'MPB' });
+      await V.store.put('media', { id, blob });
+      if (text) await V.store.put('lyrics', { id, text });
+    }
+    L.changed();
+    V.player.volume = 0;
+  });
+// Põe a música num segundo, pausada ou tocando, com a letra dela já lida.
+async function put(g, id, at, playing = false) {
+  await g.js(([id, order]) => V.player.current === id || V.player.playContext(order, order.indexOf(id), { type: 'playlist', id: 'x', name: 'Domingo' }), [id, ORDER]);
+  await g.until((id) => V.player.current === id && V.verso.id === id && V.player.duration() > 0, id, `“${id}” abrir`, 15000);
+  await g.js(([at, playing]) => (playing ? V.player.play() : V.player.pause(), V.player.seek(at)), [at, playing]);
+}
+const verseAt = (sec) => Math.floor((sec + 0.15 - FIRST) / STEP);
+const mode = (g, m) => g.js((m) => (V.ui.closeNp(), V.fluxo.show(m === 'fluxo', { instant: true }), m === 'agora' && V.ui.openNp()), m);
+
+/* ---------- o que está na tela ---------- */
+// O que há de errado com o verso cantado: '' se ele está à vista uma vez só, inteiro, sem nada por cima e embaixo da capa
+// e do nome da música.
+const wrong = (g) =>
+  g.js(() => {
+    const W = V.verso;
+    if (!W.lines || W.i < 0) return 'a música não está num verso';
+    const root = document.querySelector(V.fluxo.on ? '#fx' : document.querySelector('#np').hidden ? '#app' : '#np');
+    const want = W.lines[W.i].s || '♪';
+    const all = [...root.querySelectorAll('.ln.on, .v-now')].filter((x) => x.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && x.offsetWidth);
+    if (all.length !== 1) return `o verso aparece ${all.length} vezes`;
+    const x = all[0];
+    if (x.textContent !== want) return `mostra “${x.textContent}” em vez de “${want}”`;
+    const b = x.getBoundingClientRect();
+    const c = x.closest('.rolo, .verso').getBoundingClientRect();
+    const line = !!x.closest('.one'); // numa linha só, o que não cabe corre para o lado
+    if (c.top < 0 || c.bottom > innerHeight + 0.5 || c.left < -1 || c.right > innerWidth + 1) return 'a letra passa da tela';
+    if (b.top < c.top - 1 || b.bottom > c.bottom + 1) return `cortado: ${Math.round(b.top - c.top)} px em cima, ${Math.round(c.bottom - b.bottom)} px embaixo`;
+    if (!line && x.scrollWidth > x.clientWidth + 1) return 'mais largo do que a caixa';
+    const at = document.elementFromPoint(line ? c.left + c.width / 2 : b.left + Math.min(20, b.width / 2), (b.top + b.bottom) / 2);
+    if (!at || !(x.contains(at) || at.contains(x))) return 'debaixo de ' + (at ? at.id || at.className || at.tagName : 'nada');
+    for (const sel of { app: ['#bar-art', '#bar-title', '#bar-sub'], np: ['.np-art', '#np-title', '#np-artist'], fx: ['#fx-deck', '#fx-title', '#fx-sub'] }[root.id]) {
+      const r = root.querySelector(sel).getBoundingClientRect();
+      if (r.width && b.top < r.bottom - 1) return `devia ficar embaixo de ${sel}, e começa ${Math.round(r.bottom - b.top)} px antes do fim dele`;
+    }
+    return parseFloat(getComputedStyle(x).fontSize) < 14 ? 'letra pequena demais: ' + getComputedStyle(x).fontSize : '';
+  });
+const rect = (g, sel) =>
+  g.js((sel) => {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    return [r.left, r.top, r.width, r.height].map(Math.round).join();
+  }, sel);
+const np = (g) =>
+  g.js(() => {
+    const el = document.querySelector('#np');
+    return { open: !el.hidden, panel: el.classList.contains('panel'), tab: [...el.querySelectorAll('[role="tab"][aria-selected="true"]')].map((x) => x.textContent).join() };
+  });
+
+// Dos controles de cada seletor que estão inteiros à vista, os que respondem ao dedo em menos de 44 px de altura (um nome no
+// meio de um texto, entre dois botões: 32 px). Medido na tela, a partir do centro: conta também a área que passa do desenho.
+const small = (g, ...sels) =>
+  g.js((sels) => {
+    const bad = [];
+    for (const sel of sels) {
+      let n = 0;
+      for (const x of document.querySelectorAll(sel)) {
+        const r = x.getBoundingClientRect();
+        const [cx, cy] = [r.left + r.width / 2, (r.top + r.bottom) / 2];
+        const own = (y) => ((e) => !!e && (x === e || x.contains(e)))(document.elementFromPoint(cx, y));
+        const box = x.closest('.rolo');
+        if (!own(cy) || (box && r.bottom > box.getBoundingClientRect().bottom)) continue;
+        let [up, down] = [0, 0];
+        while (up < 30 && own(cy - up - 1)) up++;
+        while (down < 30 && own(cy + down + 1)) down++;
+        n++;
+        if (up + down + 1 < (x.matches('a') ? 32 : 43)) bad.push(`${sel} “${x.textContent.trim().slice(0, 16) || x.id}”: ${up + down + 1} px`);
+      }
+      if (!n) bad.push(sel + ' não está à vista');
+    }
+    return bad;
+  }, sels);
+
+/* =================== a capa não muda de tamanho =================== */
+async function tamanhos() {
+  const group = async (label, opts, sizes) => {
+    const g = await t.open(label, { ...opts, reducedMotion: 'reduce' });
+    await songs(g);
+    await g.step(`${sizes.length} janelas, na Clássica e no Fluxo: a capa e os botões não saem do lugar, e o verso fica inteiro embaixo dela`, async () => {
+      const bad = [];
+      for (const [width, height] of sizes) {
+        await g.p.setViewportSize({ width, height });
+        for (const [m, art, play] of [['agora', '.np-art', '#np-play'], ['fluxo', '#fx-deck', '#fx-play']]) {
+          await mode(g, m);
+          const boxes = new Map();
+          for (const [id, at] of [['mista', 1], ['mista', 8.5], ['mista', 16.5], ['longa', 12.5], ['sem', 5], ['texto', 5]]) {
+            await put(g, id, at);
+            await g.p.waitForTimeout(90);
+            const r = `${await rect(g, art)} e ${await rect(g, play)}`;
+            boxes.set(r, `${id} em ${at} s`);
+            const w = ['mista', 'longa'].includes(id) && at > FIRST ? await wrong(g) : '';
+            if (w) bad.push(`${width}×${height} ${m}, ${id} em ${at} s: ${w}`);
+          }
+          if (boxes.size > 1) bad.push(`${width}×${height} ${m}: a capa e o botão de tocar mudam: ${[...boxes].map(([r, q]) => `${r} (${q})`).join(' → ')}`);
+        }
+      }
+      ok(!bad.length, bad.join(' | '));
+    });
+    await g.close();
+  };
+  await Promise.all([
+    group('janelas do computador', { viewport: { width: 1246, height: 1015 } }, [[1246, 1015], [1360, 720], [1920, 1080], [1000, 650], [800, 600], [800, 450]]),
+    group('celulares e tablet', t.devices[PHONE], [[360, 740], [412, 915], [360, 600], [320, 568], [780, 360], [640, 320], [820, 1180]]),
+  ]);
+}
+
+/* =================== a letra em todas as telas da Clássica =================== */
+async function telas() {
+  // off, none, sing: a altura do player com "Letra no player" desligada, numa música sem letra e numa com letra.
+  const group = async (label, opts, { off, none, sing }) => {
+    const g = await t.open(label, { ...opts, reducedMotion: 'reduce' });
+    const { p, js, step, until } = g;
+    await songs(g);
+    const barH = () => js(() => document.querySelector('#bar').offsetHeight);
+
+    await step('em cada tela do app, o verso cantado aparece no player, embaixo da capa, e nada fica escondido atrás dele', async () => {
+      await js(() => (V.lib.createPlaylist('Domingo', ['mista', 'longa']), V.lib.toggleLike('mista', true)));
+      await put(g, 'mista', 8.5);
+      const routes = await js(() => {
+        const first = (m) => [...m.keys()][0];
+        const L = V.lib;
+        return [...['inicio', 'busca', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'retrospectiva', 'equalizador', 'ajustes'].map((v) => ({ v })), { v: 'album', id: first(L.albums) }, { v: 'artista', id: first(L.artists) }, { v: 'playlist', id: first(L.playlists) }, { v: 'genero', id: first(L.genres) }];
+      });
+      const bad = [];
+      for (const r of routes) {
+        await js((r) => V.ui.go(r), r);
+        await p.waitForTimeout(60);
+        const w = await wrong(g);
+        if (w) bad.push(`${r.v}: ${w}`);
+        const over = await js(() => {
+          const m = document.querySelector('#main');
+          m.scrollTop = 1e9;
+          const last = Math.max(...[...document.querySelectorAll('#view button, #view a, #view p')].filter((x) => x.offsetHeight).map((x) => x.getBoundingClientRect().bottom));
+          return Math.round(last - document.querySelector('#bar').getBoundingClientRect().top);
+        });
+        if (over > 0) bad.push(`${r.v}: o fim da tela fica ${over} px atrás do player`);
+      }
+      ok(!bad.length, bad.join(' | '));
+    });
+
+    await step(g.touches ? 'sem letra para acompanhar, o player do celular fica mais baixo' : 'sem letra para acompanhar, os botões do player ficam no mesmo lugar', async () => {
+      const seen = async (id) => {
+        await put(g, id, 8.5);
+        return [await barH(), await p.locator('#bar-verso').isVisible(), await rect(g, g.touches ? '#b-play-m' : '#bar [data-act="next"]')];
+      };
+      const [h, on, at] = await seen('mista');
+      ok(h === sing && on, `com letra: ${h} px`);
+      for (const id of ['sem', 'texto']) {
+        const [h1, on1, at1] = await seen(id);
+        ok(h1 === none && !on1, `“${id}”: o player com ${h1} px`);
+        ok(g.touches || at1 === at, `“${id}”: o botão Próxima foi de ${at} para ${at1}`);
+      }
+      await put(g, 'mista', 8.5);
+    });
+
+    await step('“Letra no player”, em Ajustes, tira o verso do player, e a escolha fica', async () => {
+      await js(() => V.ui.go('ajustes'));
+      const sw = p.locator('#view [data-act="toggle-verso"]');
+      await sw[g.touches ? 'tap' : 'click']();
+      await until(() => document.querySelector('#bar-verso').hidden, null, 'o verso sair');
+      ok((await barH()) === off, 'o player devia voltar a ' + off + ' px');
+      await p.waitForTimeout(500);
+      await p.reload();
+      await p.waitForSelector('html.ready', { timeout: 30000 });
+      await until(() => V.verso.id === 'mista' && V.verso.lines, null, 'a letra voltar');
+      ok(!(await p.locator('#bar-verso').isVisible()) && (await barH()) === off, 'depois de recarregar, a escolha se perdeu');
+      await js(() => V.ui.go('ajustes'));
+      await sw[g.touches ? 'tap' : 'click']();
+      await until(() => !document.querySelector('#bar-verso').hidden, null, 'o verso voltar');
+    });
+
+    await step('o verso é um botão com o nome do próprio verso, e abre a letra inteira', async () => {
+      await js(() => V.ui.go('musicas'));
+      await put(g, 'mista', 12.5);
+      const b = p.getByRole('button', { name: 'Eu volto', exact: true });
+      ok((await b.count()) === 1, 'o leitor de tela devia ouvir o verso');
+      const at = await b.boundingBox();
+      if (g.touches) await p.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+      else await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      await until(() => !document.querySelector('#np').hidden && document.querySelector('#np-panel .ln.on')?.textContent === 'Eu volto', null, 'a letra inteira');
+      await p.waitForTimeout(60);
+      ok((await wrong(g)) === '', await wrong(g));
+    });
+    await g.close();
+  };
+  await Promise.all([group('telas no computador', PC, { off: 88, none: 116, sing: 116 }), group('telas no celular', t.devices[PHONE], { off: 64, none: 64, sing: 96 })]);
+}
+
+/* =================== computador =================== */
+async function computador() {
+  const g = await t.open('computador', { viewport: { width: 1246, height: 1015 } });
+  const { p, js, step, until } = g;
+  await songs(g);
+  const playing = () => js(() => V.player.isPlaying());
+
+  await step('“Tocando agora” abre na capa, no meio da tela; o nome, a letra e a barra têm a largura dela', async () => {
+    await put(g, 'mista', 16.5);
+    await p.click('.bar-art');
+    await p.waitForTimeout(500);
+    const s = await np(g);
+    ok(s.open && !s.panel && s.tab === 'Capa', 'devia abrir na capa: ' + JSON.stringify(s));
+    ok(!(await wrong(g)), await wrong(g));
+    const side = await js(() => ['.np-art', '.np-head', '#np-lyr', '.np-prog'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)].join(); }));
+    ok(new Set(side).size === 1, 'capa, nome, letra e barra: ' + side.join(' / '));
+    const [l, r] = side[0].split(',').map(Number);
+    ok(Math.abs(l + r - 1246) <= 2, 'a coluna devia ficar no meio: ' + side[0]);
+  });
+
+  await step('a fila e os detalhes abrem ao lado, sem mexer na capa nem na letra; “Letra” abre a letra inteira; Esc volta', async () => {
+    const all = () => Promise.all(['.np-art', '.np-head', '#np-lyr', '#np-play'].map((s) => rect(g, s)));
+    const was = (await all()).join(' / ');
+    for (const tab of ['queue', 'info']) {
+      await p.click('#tab-' + tab);
+      await p.waitForTimeout(400);
+      const w = await wrong(g);
+      ok(!w, `aba ${tab}: ${w}`);
+      ok((await all()).join(' / ') === was, `aba ${tab}: a coluna se mexeu: ${was} → ${(await all()).join(' / ')}`);
+      const [art, side] = await js(() => ['.np-art', '#np-panel'].map((s) => document.querySelector(s).getBoundingClientRect().toJSON()));
+      ok(side.left >= art.right && side.width > 250 && side.right <= 1246, `aba ${tab}: o painel devia ficar ao lado: ${JSON.stringify(side)}`);
+    }
+    await p.click('#tab-lyrics');
+    await p.waitForTimeout(500);
+    let s = await np(g);
+    ok(s.panel && s.tab === 'Letra' && !(await p.locator('.np-art').isVisible()), 'a letra inteira: ' + JSON.stringify(s));
+    ok(!(await wrong(g)), 'letra inteira: ' + (await wrong(g)));
+    await p.keyboard.press('Escape');
+    s = await np(g);
+    ok(s.open && s.tab === 'Capa' && (await all()).join(' / ') === was, 'Esc devia voltar para a capa, no mesmo lugar: ' + JSON.stringify(s));
+    await p.keyboard.press('Escape');
+    ok(!(await np(g)).open, 'o segundo Esc devia fechar a tela');
+    await mode(g, 'agora');
+  });
+
+  await step('clicar num verso leva a música até ele, e a barra de espaço continua a pausar', async () => {
+    await put(g, 'mista', 5, true);
+    await p.locator('#np-lyr .ln').nth(6).click();
+    await until(() => document.querySelector('#np-lyr .ln.on')?.dataset.i === '6', null, 'o verso clicado acender', 3000);
+    ok(Math.abs((await js(() => V.player.time())) - (FIRST + 6 * STEP)) < 2, 'a música devia ir para o verso');
+    await p.keyboard.press('Space');
+    await until(() => !V.player.isPlaying(), null, 'a barra de espaço pausar', 2000);
+  });
+
+  await step('pelo teclado: Tab chega ao verso de agora, as setas andam, Enter leva a música', async () => {
+    await put(g, 'mista', 8.5);
+    await until(() => document.querySelector('#np-lyr .ln.on')?.dataset.i === '1', null, 'o verso acender');
+    await p.locator('#np-add').focus();
+    await p.keyboard.press('Tab');
+    const on = () => js(() => document.activeElement.dataset.i);
+    ok((await on()) === '1', 'o foco devia chegar ao verso cantado: ' + (await on()));
+    await p.keyboard.press('ArrowDown');
+    await p.keyboard.press('ArrowDown');
+    ok((await on()) === '3', 'duas setas para baixo: ' + (await on()));
+    await p.keyboard.press('Enter');
+    await until(() => document.querySelector('#np-lyr .ln.on')?.dataset.i === '3', null, 'Enter levar a música até o verso');
+  });
+
+  await step('com a música pausada, a letra acompanha o arrasto da barra, em “Tocando agora” e no player', async () => {
+    const drag = async (sel, seen) => {
+      const b = await p.locator(sel).boundingBox();
+      const y = b.y + b.height / 2;
+      await p.mouse.move(b.x + b.width * 0.05, y);
+      await p.mouse.down();
+      for (const f of [0.08, 0.12, 0.17]) await p.mouse.move(b.x + b.width * f, y);
+      await p.waitForTimeout(120);
+      const want = verseAt((await js((s) => +document.querySelector(s).value, sel)) * 0.24);
+      const got = await js((s) => V.verso.lines.findIndex((l) => (l.s || '♪') === document.querySelector(s).textContent), seen);
+      await p.mouse.up();
+      ok(want > 6 && got === want, `${sel}: no meio do arrasto, devia mostrar o verso ${want}, e mostra o ${got}`);
+      ok(verseAt(await js(() => V.player.time())) === want, 'solta, a música devia ficar onde o dedo parou');
+    };
+    await put(g, 'mista', 5);
+    await drag('#np-seek', '#np-lyr .ln.on');
+    await js(() => V.ui.closeNp());
+    await put(g, 'mista', 5);
+    await drag('#seek', '#bar-verso .v-now');
+  });
+
+  await step('depois de um clique na barra da música ou no volume, espaço, L e F continuam a valer', async () => {
+    await put(g, 'mista', 5, true);
+    for (const sel of ['#seek', '#vol']) {
+      const b = await p.locator(sel).boundingBox();
+      await p.mouse.click(b.x + b.width * 0.3, b.y + b.height / 2);
+      ok(await js((s) => document.activeElement.matches(s), sel), 'o foco devia estar em ' + sel);
+      ok(await playing(), 'devia estar tocando');
+      await p.keyboard.press('Space');
+      ok(!(await playing()), `espaço depois de clicar em ${sel} devia pausar`);
+      await p.keyboard.press('Space');
+      await until(() => V.player.isPlaying(), null, 'voltar a tocar');
+    }
+    // As setas continuam sendo do controle que está com o foco.
+    const [vol, at] = await js(() => [V.player.volume, V.player.time()]);
+    await p.keyboard.press('ArrowRight');
+    ok((await js(() => V.player.volume)) > vol && Math.abs((await js(() => V.player.time())) - at) < 2, 'no volume, a seta devia mudar o volume, e não a música');
+    await js(() => (V.player.volume = 0));
+    await p.keyboard.press('f');
+    await until(() => !document.querySelector('#np').hidden, null, 'F abrir “Tocando agora”');
+  });
+
+  await step('espaço: depois do mouse, pausa; no botão a que se chegou pelo teclado, aperta o botão', async () => {
+    const at = () => js(() => V.player.current);
+    const toggles = async (what) => {
+      const [id, was] = [await at(), await playing()];
+      await p.keyboard.press('Space');
+      ok((await at()) === id && (await playing()) === !was, `${what}: espaço devia só ${was ? 'pausar' : 'tocar'}`);
+    };
+    await js(() => V.ui.closeNp());
+    await put(g, 'mista', 5, true);
+    await p.click('#bar [data-act="next"]');
+    await until(() => V.player.current === 'longa' && V.player.isPlaying(), null, 'a próxima tocar');
+    await toggles('depois de clicar em “Próxima”');
+    await toggles('de novo');
+    await p.click('#bar-like');
+    ok(await js(() => V.lib.tracks.get('longa').liked > 0), 'devia curtir');
+    await toggles('depois de curtir');
+    ok(await js(() => V.lib.tracks.get('longa').liked > 0), 'espaço não devia descurtir');
+    await p.keyboard.press('l');
+    await toggles('depois de um clique e de outro atalho');
+    // Aberta pela tecla F, a tela também pausa com espaço, em vez de fechar.
+    await p.keyboard.press('f');
+    await until(() => !document.querySelector('#np').hidden, null, 'F abrir a tela');
+    await toggles('com “Tocando agora” aberto por F');
+    ok((await np(g)).open, 'espaço não devia fechar a tela');
+    // Pelo teclado, espaço aperta o botão em que a pessoa está.
+    await p.keyboard.press('Tab');
+    ok(await js(() => document.activeElement.dataset.act === 'next'), 'Tab devia ir para “Próxima”');
+    await p.keyboard.press('Space');
+    await until(() => V.player.current === 'sem', null, 'espaço em “Próxima”, pelo teclado, ir à próxima', 3000);
+    await p.keyboard.press('Escape');
+  });
+
+  await step('segurar uma tecla de atalho não repete a ação', async () => {
+    await put(g, 'mista', 5, true);
+    await js(() => document.activeElement.blur());
+    for (let i = 0; i < 4; i++) await p.keyboard.down('Space');
+    await p.keyboard.up('Space');
+    ok(!(await playing()), 'espaço segurado devia pausar uma vez só');
+    for (let i = 0; i < 4; i++) await p.keyboard.down('f');
+    await p.keyboard.up('f');
+    ok((await np(g)).open, 'F segurado devia abrir a tela uma vez só');
+  });
+
+  await step('rolar a letra segura o acompanhamento, e uma capa nova não a redesenha', async () => {
+    await put(g, 'mista', 5, true);
+    await p.waitForTimeout(500);
+    const b = await p.locator('#np-lyr').boundingBox();
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await p.mouse.wheel(0, 260);
+    await p.waitForTimeout(350);
+    const look = () => js(() => Math.round(document.querySelector('#np-lyr').scrollTop));
+    const was = await look();
+    ok(was > 100, 'a roda devia rolar a letra: ' + was);
+    await js(() => {
+      window.__ln = document.querySelector('#np-lyr .ln');
+      V.emit('art');
+      V.lib.changed();
+      V.player.seek(V.player.time() + 4);
+    });
+    await p.waitForTimeout(400);
+    ok(Math.abs((await look()) - was) < 3 && (await js(() => window.__ln.isConnected)), `a letra devia ficar onde a pessoa a deixou: ${was} → ${await look()}`);
+  });
+
+  await step('o relógio só escreve o que mudou: tocando, a página não é redesenhada a cada quadro', async () => {
+    await put(g, 'mista', 60, true);
+    await p.waitForTimeout(400); // o salto até ali troca o verso aceso: não conta
+    const count = () =>
+      js(async () => {
+        let n = 0;
+        const o = new MutationObserver((l) => (n += l.length));
+        o.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+        await new Promise((r) => setTimeout(r, 1500));
+        o.disconnect();
+        return n;
+      });
+    const open = await count();
+    await js(() => V.ui.closeNp());
+    await p.waitForTimeout(400);
+    const bar = await count();
+    ok(open < 60 && bar < 60, `mudanças na página em 1,5 s: ${open} com “Tocando agora” aberto, ${bar} com ele fechado`);
+  });
+
+  await step('uma letra que chega depois (pasta relida, outro aparelho) aparece na hora; e some quando sai', async () => {
+    await put(g, 'sem', 9, true);
+    ok(!(await p.locator('#bar-verso').isVisible()), 'ainda sem letra');
+    await js(async () => {
+      await V.store.put('lyrics', { id: 'sem', text: '[00:04.00]Chegou\n[00:08.00]A letra nova\n[03:00.00]Fim' });
+      V.lib.tracks.get('sem').lyr = 2;
+      V.lib.changed();
+    });
+    await until(() => document.querySelector('#bar-verso .v-now').textContent === 'A letra nova', null, 'o verso aparecer', 3000);
+    ok(!(await wrong(g)), await wrong(g));
+    await js(() => ((V.lib.tracks.get('sem').lyr = 0), V.lib.changed()));
+    await until(() => document.querySelector('#bar-verso').hidden, null, 'o verso sair', 3000);
+  });
+  await g.close();
+}
+
+/* =================== celular =================== */
+async function celular() {
+  const g = await t.open('celular', { ...t.devices[PHONE], viewport: { width: 360, height: 740 } });
+  const { p, js, step, until, swipe } = g;
+  await songs(g);
+  const open = async (tab) => {
+    await js((tab) => V.ui.openNp(tab), tab);
+    await p.waitForTimeout(400);
+  };
+  const tap = async (sel) => {
+    await p.locator(sel).tap();
+    await p.waitForTimeout(450);
+  };
+
+  await step('“Tocando agora” abre na capa, com o verso; o verso está à vista em cada aba, e “Capa” volta', async () => {
+    await put(g, 'mista', 16.5);
+    await open();
+    let s = await np(g);
+    ok(s.open && !s.panel && s.tab === 'Capa', 'devia abrir na capa: ' + JSON.stringify(s));
+    const art = await rect(g, '.np-art');
+    ok(!(await wrong(g)), 'na capa: ' + (await wrong(g)));
+    for (const [id, name] of [['lyrics', 'Letra'], ['queue', 'A seguir'], ['info', 'Detalhes']]) {
+      await tap('#tab-' + id);
+      s = await np(g);
+      const w = await wrong(g);
+      ok(s.panel && s.tab === name && !w, `aba ${name}: ${w || JSON.stringify(s)}`);
+    }
+    await tap('#tab-cover');
+    s = await np(g);
+    ok(!s.panel && s.tab === 'Capa' && (await rect(g, '.np-art')) === art, 'a capa devia voltar para o mesmo lugar');
+  });
+
+  await step('Voltar fecha uma coisa de cada vez: a letra, depois “Tocando agora”', async () => {
+    await tap('#np-verso');
+    let s = await np(g);
+    ok(s.panel && s.tab === 'Letra', 'tocar no verso devia abrir a letra inteira: ' + JSON.stringify(s));
+    await g.back();
+    s = await np(g);
+    ok(s.open && !s.panel, 'o primeiro Voltar devia mostrar a capa: ' + JSON.stringify(s));
+    await g.back();
+    s = await np(g);
+    ok(!s.open && (await js(() => location.hash.length < 2 || V.ui.route.v === 'inicio')), 'o segundo devia fechar a tela: ' + JSON.stringify(s));
+  });
+
+  await step('puxar a tela para baixo fecha; pouco, para cima, na barra da música ou na letra, não', async () => {
+    const still = async (what) => {
+      await p.waitForTimeout(350);
+      const s = await js(() => [document.querySelector('#np').hidden, document.querySelector('#np').style.transform]);
+      ok(!s[0] && !s[1], `${what}: ${JSON.stringify(s)}`);
+    };
+    await open();
+    let half = '';
+    await swipe(180, 200, 180, 300, { hold: 120, during: async () => (half = await js(() => document.querySelector('#np').style.transform)) });
+    ok(half === 'translateY(100px)', 'a tela devia acompanhar o dedo: ' + half);
+    await still('puxada só um pouco, devia voltar');
+    await swipe(180, 400, 180, 200);
+    await still('para cima, devia ficar');
+    const b = await p.locator('#np-seek').boundingBox();
+    await swipe(b.x + 60, b.y + b.height / 2, b.x + 80, b.y + 130);
+    await still('começando na barra da música, devia ficar');
+    await tap('#tab-lyrics');
+    await js(() => (document.querySelector('#np-panel').scrollTop = 400));
+    await swipe(180, 260, 180, 460);
+    await still('na letra, o dedo rola a letra');
+    await swipe(180, 90, 180, 420, { hold: 120 });
+    await until(() => document.querySelector('#np').hidden && !document.querySelector('#app').inert, null, 'puxada pelo alto, a tela fechar');
+    await open();
+    ok(!(await np(g)).panel, 'aberta de novo, devia começar na capa');
+    await swipe(180, 200, 184, 290, { steps: 4 });
+    await until(() => document.querySelector('#np').hidden, null, 'um peteleco para baixo fechar');
+    ok(await js(() => document.querySelector('#np').style.transform === ''), 'a tela devia voltar para o lugar dela');
+  });
+
+  await step('com o dedo, o verso e o que está em volta dele têm 44 px de altura', async () => {
+    await put(g, 'mista', 16.5);
+    await js(() => V.ui.closeNp());
+    let bad = await small(g, '#bar-verso');
+    await open('lyrics');
+    bad = bad.concat(await small(g, '#np-panel .ln', '#np-artist a'));
+    await tap('#tab-queue');
+    bad = bad.concat(await small(g, '#np-verso', '#np .seg button'));
+    await tap('#tab-cover');
+    bad = bad.concat(await small(g, '#np-verso', '#np-artist a'));
+    await js(() => V.ui.closeNp());
+    ok(!bad.length, bad.join(' | '));
+  });
+
+  await step('puxar a página para baixo não recarrega o app', async () => {
+    ok(await js(() => getComputedStyle(document.documentElement).overscrollBehaviorY === 'none'), 'o Chrome do Android recarregaria o app, e a música pararia');
+  });
+
+  await step('músicas selecionadas e avisos ficam acima do player, mesmo mais alto', async () => {
+    await put(g, 'mista', 8.5);
+    await js(() => V.ui.go('musicas'));
+    await p.locator('#view .tr').nth(1).locator('button').last().tap();
+    await p.locator('#layer .menu button', { hasText: 'Selecionar' }).tap();
+    await until(() => !document.querySelector('#selbar').hidden, null, 'a barra de seleção');
+    await js(() => V.ui.toast('Um aviso'));
+    await p.waitForTimeout(400);
+    const y = await js(() => ['#toasts .toast', '#selbar', '#bar'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; }));
+    ok(y[0][1] <= y[1][0] && y[1][1] <= y[2][0], 'aviso, seleção e player: ' + JSON.stringify(y));
+  });
+  await g.close();
+}
+
+/* =================== Fluxo =================== */
+async function fluxo() {
+  const pc = async () => {
+    const g = await t.open('Fluxo no computador', { viewport: { width: 1246, height: 1015 } });
+    const { p, js, step, until } = g;
+    await songs(g);
+    const parts = async () => (await Promise.all(['#fx-deck', '#fx-title', '#fx-wave'].map((s) => rect(g, s)))).join(' / ');
+
+    await step('a letra anda embaixo da capa e do título, tudo no meio da tela', async () => {
+      await put(g, 'mista', 16.5, true);
+      await mode(g, 'fluxo');
+      await p.waitForTimeout(900);
+      const w = await wrong(g);
+      ok(!w, w);
+      ok((await js(() => document.querySelectorAll('#fx-all .ln').length)) === 12, 'os doze versos deviam estar ali');
+      const x = await js(() => ['#fx-deck', '#fx-title', '#fx-sub', '#fx-all .ln.on'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(r.left + r.width / 2); }));
+      ok(x.every((v) => Math.abs(v - 623) <= 1), 'o meio da capa, do título, do artista e do verso: ' + x);
+    });
+
+    await step('“Letra inteira” põe a letra no lugar da capa; Esc e o mesmo botão voltam, com a capa onde estava', async () => {
+      const was = await parts();
+      for (const shut of [() => p.keyboard.press('Escape'), () => p.click('#fx-lyr-all')]) {
+        await p.click('#fx-lyr-all');
+        await p.waitForTimeout(700);
+        const w = await wrong(g);
+        ok((await js(() => V.fluxo.state().whole)) && !(await p.locator('#fx-deck').isVisible()) && !w, 'a letra inteira: ' + w);
+        await shut();
+        await p.waitForTimeout(700);
+        const s = await js(() => V.fluxo.state());
+        ok(s.on && !s.whole && s.lyrics && (await parts()) === was, `devia voltar como estava: ${JSON.stringify(s)}, ${was} → ${await parts()}`);
+      }
+    });
+
+    await step('sem ninguém mexer, os controles somem, e a capa, o título e a onda não saem do lugar', async () => {
+      const was = await parts();
+      await until(() => V.fluxo.state().idle, null, 'os controles saírem', 9000);
+      await p.waitForTimeout(500);
+      ok((await parts()) === was, `a tela se mexeu: ${was} → ${await parts()}`);
+      await p.mouse.move(600, 500);
+      await p.mouse.move(640, 520);
+      await until(() => !V.fluxo.state().idle, null, 'os controles voltarem');
+      ok((await parts()) === was, 'na volta também não devia se mexer');
+    });
+
+    await step('pausada, a letra acompanha o arrasto da onda; com o mouse em cima, a dica traz o verso daquele ponto', async () => {
+      await put(g, 'mista', 5);
+      const b = await p.locator('#fx-wave').boundingBox();
+      const y = b.y + b.height / 2;
+      const tip = () => js(() => { const x = document.querySelector('#fx-tip'); return x.hidden ? null : [x.textContent, x.dataset.line]; });
+      await p.mouse.move(b.x + b.width * 0.12, y);
+      await p.waitForTimeout(80);
+      ok((await tip())?.[1] === 'E a cidade inteira cabe dentro desta canção', 'a dica: ' + JSON.stringify(await tip()));
+      await p.mouse.down();
+      for (const f of [0.14, 0.16, 0.18]) await p.mouse.move(b.x + b.width * f, y);
+      await p.waitForTimeout(150);
+      const [seen, tipNow] = [await js(() => document.querySelector('#fx-all .ln.on').dataset.i), await tip()];
+      await p.mouse.up();
+      ok(+seen === verseAt(0.18 * 240), 'no meio do arrasto, o verso devia ser o daquele ponto: ' + seen);
+      ok(tipNow && !tipNow[1], 'no arrasto, a letra já mostra o verso: a dica devia ter só o tempo: ' + JSON.stringify(tipNow));
+    });
+
+    await step('com o rio aberto, o verso continua à vista', async () => {
+      await js(() => V.fluxo.rio.rise(true));
+      await p.waitForTimeout(700);
+      const w = await wrong(g);
+      ok(!w, w);
+      await js(() => V.fluxo.rio.rise(false));
+      await p.waitForTimeout(600);
+    });
+
+    await step('uma letra que chega depois aparece sem trocar de música', async () => {
+      await put(g, 'sem', 9);
+      ok(!(await js(() => V.fluxo.state().lyrics)), 'ainda sem letra');
+      const art = await rect(g, '#fx-deck');
+      await js(async () => {
+        await V.store.put('lyrics', { id: 'sem', text: '[00:04.00]Chegou\n[00:08.00]A letra nova\n[03:00.00]Fim' });
+        V.lib.tracks.get('sem').lyr = 2;
+        V.lib.changed();
+      });
+      await until(() => V.fluxo.state().lyrics && document.querySelector('#fx-all .ln.on')?.textContent === 'A letra nova', null, 'a letra aparecer', 3000);
+      ok((await rect(g, '#fx-deck')) === art, 'a capa devia ficar no mesmo lugar');
+    });
+    await g.close();
+  };
+
+  const phone = async () => {
+    const g = await t.open('Fluxo no celular', { ...t.devices[PHONE], viewport: { width: 360, height: 740 } });
+    const { p, js, step, until } = g;
+    await songs(g);
+
+    await step('o verso fica embaixo do título; tocar nele abre a letra inteira, e Voltar fecha só ela', async () => {
+      await put(g, 'mista', 16.5);
+      await js(() => V.fluxo.setLayout('fluxo'));
+      await p.waitForTimeout(900);
+      let w = await wrong(g);
+      ok(!w, 'embaixo do título: ' + w);
+      await p.locator('#fx-lyr').tap();
+      await until(() => V.fluxo.state().whole, null, 'a letra inteira');
+      await p.waitForTimeout(700);
+      w = await wrong(g);
+      ok(!w, 'na letra inteira: ' + w);
+      await g.back();
+      const s = await js(() => V.fluxo.state());
+      ok(s.on && !s.whole && s.lyrics, 'Voltar devia fechar só a letra: ' + JSON.stringify(s));
+    });
+
+    await step('com o rio aberto, uma linha com o verso', async () => {
+      await js(() => V.fluxo.rio.rise(true));
+      await p.waitForTimeout(700);
+      const w = await wrong(g);
+      ok(!w, w);
+      await js(() => V.fluxo.rio.rise(false));
+    });
+
+    await step('com o dedo, os versos, as abas do rio e o nome do artista têm 44 px de altura', async () => {
+      await put(g, 'mista', 16.5);
+      await p.waitForTimeout(500);
+      let bad = await small(g, '#fx-lyr', '#fx-lyr-all', '#fx-sub a', '#fx-chips [role="tab"]', '#fx-rise');
+      await js(() => V.fluxo.setWhole(true));
+      await p.waitForTimeout(700);
+      bad = bad.concat(await small(g, '#fx-all .ln'));
+      await js(() => (V.fluxo.setWhole(false), V.fluxo.rio.rise(true)));
+      await p.waitForTimeout(700);
+      bad = bad.concat(await small(g, '#fx-verso', '#fx-chips [role="tab"]', '#fx-rise'));
+      await js(() => V.fluxo.rio.rise(false));
+      await p.waitForTimeout(500);
+      ok(!bad.length, bad.join(' | '));
+    });
+
+    await step('uma letra sem tempos mostra o começo do texto, e abre inteira', async () => {
+      await put(g, 'texto', 5);
+      await p.waitForTimeout(500);
+      ok(await js(() => { const x = document.querySelector('#fx-lyr'); return !x.hidden && x.textContent.startsWith('Linha 1 de'); }), 'o começo da letra devia estar à vista');
+      await p.locator('#fx-lyr').tap();
+      await until(() => V.fluxo.state().whole && /Linha 30/.test(document.querySelector('#fx-all .plain')?.textContent), null, 'o texto inteiro');
+      ok(await js(() => { const x = document.querySelector('#fx-all'); return x.scrollHeight > x.clientHeight + 100; }), 'o texto comprido devia rolar');
+      await g.back();
+    });
+    await g.close();
+  };
+  await Promise.all([pc(), phone()]);
+}
+
+const groups = { tamanhos, telas, computador, celular, fluxo };
+const want = process.argv.slice(2);
+for (const n of want) ok(groups[n], `grupo desconhecido: ${n}`);
+const chosen = (want.length ? want : Object.keys(groups)).map((n) => groups[n]);
+// Dois de cada vez: os que medem o tempo não podem disputar o computador com todos.
+await Promise.all([0, 1].map(async () => { for (let f; (f = chosen.shift()); ) await f(); }));
+await t.done();

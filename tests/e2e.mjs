@@ -406,11 +406,11 @@ await step('tocando agora com letra sincronizada', async () => {
   await blur();
   await page.keyboard.press('f');
   await page.waitForSelector('#np:not([hidden])');
-  await page.waitForSelector('#np-panel .lyrics p');
-  ok((await page.locator('#np-panel .lyrics p').count()) === 8, 'esperava 8 versos');
+  await page.waitForSelector('#np-lyr .ln'); // embaixo da capa e do nome
+  ok((await page.locator('#np-lyr .ln').count()) === 8, 'esperava 8 versos');
   await js(() => V.player.seek(8.5));
-  await until(() => (document.querySelector('#np-panel .lyrics p.on') || { textContent: '' }).textContent.startsWith('O café'), null, 5000);
-  await page.locator('#np-panel .lyrics p').nth(4).click();
+  await until(() => (document.querySelector('#np-lyr .ln.on') || { textContent: '' }).textContent.startsWith('O café'), null, 5000);
+  await page.locator('#np-lyr .ln').nth(4).click();
   await until(() => V.player.time() >= 22.7 && V.player.time() < 26, null, 5000);
   await page.waitForTimeout(700);
   await shot('06-tocando-agora');
@@ -422,7 +422,9 @@ await step('abas do tocando agora', async () => {
   await page.click('#tab-info');
   ok((await page.textContent('#np-panel')).includes('Formato'), 'aba "Detalhes" vazia');
   await page.click('#tab-lyrics');
-  await page.waitForSelector('#np-panel .lyrics p');
+  await page.waitForSelector('#np-panel .ln');
+  await page.keyboard.press('Escape');
+  ok(await js(() => !document.querySelector('#np').hidden && document.querySelector('#tab-cover').getAttribute('aria-selected') === 'true'), 'Esc devia primeiro voltar para a capa');
   await page.keyboard.press('Escape');
   await until(() => document.querySelector('#np').hidden);
 });
@@ -557,9 +559,9 @@ if (FIX) {
       V.player.playContext([tr.id], 0, null);
     });
     await playingTitle('Canção do Mar');
-    await page.click('#bar [data-act="open-lyrics"]');
-    await page.waitForSelector('#np-panel .lyrics p');
-    ok((await page.locator('#np-panel .lyrics p').count()) >= 3, 'poucos versos');
+    await page.click('#bar .ib[data-act="open-lyrics"]');
+    await page.waitForSelector('#np-panel .ln');
+    ok((await page.locator('#np-panel .ln').count()) >= 3, 'poucos versos');
     await shot('09-tocando-agora-importado');
     await page.click('#np [data-act="close-np"]');
   });
@@ -1454,19 +1456,19 @@ await step('biblioteca guardada antes da correção ("A; B" num nome só) se arr
 await step('música lida antes da 1.3.1 numa pasta "Álbum - Artista" repetida se arruma ao abrir', async () => {
   await js(async () => {
     const t = [...V.lib.tracks.values()].find((x) => x.title === 'Sozinha');
-    const path = 'Música/Jean - Yebba/Jean - Yebba/Yebba - Earth, Wind & California.mp3';
-    await V.store.put('tracks', { ...t, id: 't-yebba-velha', path, name: path.split('/').pop(), title: 'Yebba - Earth, Wind & California', artists: ['Jean - Yebba'], album: 'Jean - Yebba', albumArtist: '' });
+    const path = 'Música/Jade - Yelva/Jade - Yelva/Yelva - Terra, Vento & Calmaria.mp3';
+    await V.store.put('tracks', { ...t, id: 't-yelva-velha', path, name: path.split('/').pop(), title: 'Yelva - Terra, Vento & Calmaria', artists: ['Jade - Yelva'], album: 'Jade - Yelva', albumArtist: '' });
     await V.store.del('kv', 'pathRules');
   });
   await page.reload();
   await page.waitForSelector('html.ready', { timeout: 20000 });
   for (let i = 0; i < 50 && (await js(() => V.store.kv('pathRules', 0))) !== 2; i++) await page.waitForTimeout(100);
   const r = await js(async () => {
-    const t = V.lib.tracks.get('t-yebba-velha');
-    const db = await V.store.get('tracks', 't-yebba-velha');
-    return { mem: [t.title, t.artists, t.album], db: [db.title, db.artists, db.album], marca: await V.store.kv('pathRules', 0), velho: [...V.lib.artists.values()].some((a) => /jean/i.test(a.name)) };
+    const t = V.lib.tracks.get('t-yelva-velha');
+    const db = await V.store.get('tracks', 't-yelva-velha');
+    return { mem: [t.title, t.artists, t.album], db: [db.title, db.artists, db.album], marca: await V.store.kv('pathRules', 0), velho: [...V.lib.artists.values()].some((a) => /jade/i.test(a.name)) };
   });
-  const certo = ['Earth, Wind & California', ['Yebba'], 'Jean'];
+  const certo = ['Terra, Vento & Calmaria', ['Yelva'], 'Jade'];
   ok(JSON.stringify(r) === JSON.stringify({ mem: certo, db: certo, marca: 2, velho: false }), 'obtido ' + JSON.stringify(r));
 });
 
@@ -1524,9 +1526,9 @@ function dzAnswer(url) {
   const x = new URL(url);
   const p = x.pathname.slice(1);
   const q = x.searchParams.get('q') || '';
-  const yebba = dzArtist(100, 'YEBBA');
-  if (p === 'search' && /^Yebba brilho$/i.test(q)) return { data: [{ type: 'track', id: 11, title: 'Brilho', artist: yebba, album: dzAlbum(500, 'Jean', yebba) }] };
-  if (p === 'search/album' && /^Yebba jean$/i.test(q)) return { data: [dzAlbum(500, 'Jean', yebba)] };
+  const yelva = dzArtist(100, 'YELVA');
+  if (p === 'search' && /^Yelva brilho$/i.test(q)) return { data: [{ type: 'track', id: 11, title: 'Brilho', artist: yelva, album: dzAlbum(500, 'Jade', yelva) }] };
+  if (p === 'search/album' && /^Yelva jade$/i.test(q)) return { data: [dzAlbum(500, 'Jade', yelva)] };
   if (p === 'search/artist') return { data: [dzArtist(700, 'Opção Um'), dzArtist(701, 'Opção Dois')] };
   return { data: [] };
 }
@@ -1542,14 +1544,14 @@ async function fakeDeezer(ctx, images = true) {
     log.img++;
     log.imgs.push(route.request().url());
     // Com CORS, como o servidor de imagens do Deezer: o app baixa a imagem e guarda uma cópia. Cada
-    // imagem tem uma cor (a foto de Yebba, id 100, é [40, 120, 200]): imagens iguais dariam uma cópia só.
+    // imagem tem uma cor (a foto de Yelva, id 100, é [40, 120, 200]): imagens iguais dariam uma cópia só.
     const id = parseInt((route.request().url().match(/\/images\/\w+\/([0-9a-f]{32})\//) || [])[1] || '0', 16);
     const cor = id === 100 ? [40, 120, 200] : [(id * 53) % 256, (id * 97) % 256, (id * 29) % 256];
     return images ? route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: png(8, 8, cor) }) : route.abort();
   });
   return log;
 }
-const artLib = (f) => [f('Brilho.wav', 'Brilho', 'Yebba', 'Jean', 1), f('Faroeste.wav', 'Faroeste', 'Carteiro', 'Bang', 1)];
+const artLib = (f) => [f('Brilho.wav', 'Brilho', 'Yelva', 'Jade', 1), f('Faroeste.wav', 'Faroeste', 'Carpinteiro', 'Duna', 1)];
 const wavFile = (name, title, artist, album, track) => ({ name, mimeType: 'audio/wav', buffer: wavID3({ TIT2: title, TPE1: artist, TALB: album, TRCK: String(track) }) });
 const cardImg = (name) => js((n) => {
   const c = [...document.querySelectorAll('#view .card')].find((x) => x.querySelector('.c-t').textContent === n);
@@ -1581,22 +1583,22 @@ await step('fotos e capas: o aviso em Artistas liga a busca, e as fotos e capas 
   await toastHas('Buscando fotos');
   await until(() => !document.querySelector('#art-offer') && document.activeElement && document.activeElement.matches('#view h1'), null, 5000);
   await until(() => !V.art.running && V.lib.art.r.size >= 2, null, 20000);
-  await showsCopy('Yebba', 'r', 'yebba');
+  await showsCopy('Yelva', 'r', 'yelva');
   const r = await js(async () => ({
     settings: await V.store.kv('settings', {}),
-    yebba: V.lib.art.r.get('yebba'),
-    carteiro: V.lib.art.r.get('carteiro'),
-    jean: V.lib.art.a.get([...V.lib.albums.values()].find((a) => a.title === 'Jean').id),
-    demo: [...V.lib.art.r.keys()].filter((k) => !['yebba', 'carteiro'].includes(k)),
+    yelva: V.lib.art.r.get('yelva'),
+    carpinteiro: V.lib.art.r.get('carpinteiro'),
+    jade: V.lib.art.a.get([...V.lib.albums.values()].find((a) => a.title === 'Jade').id),
+    demo: [...V.lib.art.r.keys()].filter((k) => !['yelva', 'carpinteiro'].includes(k)),
   }));
   ok(r.settings.webArt === true, 'a escolha não foi gravada: ' + JSON.stringify(r.settings));
-  ok(r.yebba && r.yebba.how === 'musica' && r.yebba.by === 'auto' && r.yebba.ref === 100, 'Yebba: ' + JSON.stringify(r.yebba));
-  ok(r.carteiro && r.carteiro.none, 'Carteiro devia ficar sem foto: ' + JSON.stringify(r.carteiro));
-  ok(r.jean && r.jean.how === 'album' && r.jean.ref === 500, 'capa de Jean: ' + JSON.stringify(r.jean));
+  ok(r.yelva && r.yelva.how === 'musica' && r.yelva.by === 'auto' && r.yelva.ref === 100, 'Yelva: ' + JSON.stringify(r.yelva));
+  ok(r.carpinteiro && r.carpinteiro.none, 'Carpinteiro devia ficar sem foto: ' + JSON.stringify(r.carpinteiro));
+  ok(r.jade && r.jade.how === 'album' && r.jade.ref === 500, 'capa de Jade: ' + JSON.stringify(r.jade));
   // A foto é baixada (a de 500 px) e guardada no aparelho, com a cor dela para o fundo da página.
   const copia = await js(async () => {
-    const e = V.lib.art.r.get('yebba');
-    return { cor: V.lib.coverColor(e.cover), banco: !!(await V.store.get('covers', e.cover)), gravada: (await V.store.get('kv', 'arte:r:yebba')).v.cover === e.cover };
+    const e = V.lib.art.r.get('yelva');
+    return { cor: V.lib.coverColor(e.cover), banco: !!(await V.store.get('covers', e.cover)), gravada: (await V.store.get('kv', 'arte:r:yelva')).v.cover === e.cover };
   });
   ok(JSON.stringify(copia) === JSON.stringify({ cor: [40, 120, 200], banco: true, gravada: true }), 'cópia da foto: ' + JSON.stringify(copia));
   ok(dzLog.imgs.includes(dz('artist', 100, 500)), 'a foto do artista devia ser baixada na versão de 500 px');
@@ -1604,7 +1606,7 @@ await step('fotos e capas: o aviso em Artistas liga a busca, e as fotos e capas 
   ok(dzLog.api.every((u) => u.startsWith('https://api.deezer.com/') && u.includes('output=jsonp')), 'pedido estranho: ' + dzLog.api.join(' '));
   await page.click('.side [data-nav="albuns"]');
   await page.waitForSelector('#view .card');
-  await showsCopy('Jean', 'a', null);
+  await showsCopy('Jade', 'a', null);
   ok(dzLog.imgs.includes(dz('cover', 500, 1000)), 'a capa do álbum devia ser baixada na versão de 1000 px');
   await page.click('.side [data-nav="artistas"]');
   await page.waitForSelector('#view .card');
@@ -1612,19 +1614,19 @@ await step('fotos e capas: o aviso em Artistas liga a busca, e as fotos e capas 
 });
 
 await step('fotos e capas: "Trocar foto…" busca, escolhe, e a escolha fica mesmo com a busca desligada', async () => {
-  await page.locator('#view .card', { hasText: 'Carteiro' }).locator('.c-t').click({ button: 'right' });
+  await page.locator('#view .card', { hasText: 'Carpinteiro' }).locator('.c-t').click({ button: 'right' });
   await menuClick('Trocar foto…');
   await page.waitForSelector('.dlg .pick');
-  ok((await page.locator('.dlg #pick-q').inputValue()) === 'Carteiro', 'a busca devia começar pelo nome do artista');
+  ok((await page.locator('.dlg #pick-q').inputValue()) === 'Carpinteiro', 'a busca devia começar pelo nome do artista');
   ok((await page.locator('.dlg .pick').count()) === 2, 'esperava 2 resultados');
   await shot('30-fotos-escolha');
   await page.locator('.dlg .pick', { hasText: 'Opção Dois' }).click();
   await toastHas('Foto trocada');
-  const e = await js(() => V.lib.art.r.get('carteiro'));
+  const e = await js(() => V.lib.art.r.get('carpinteiro'));
   ok(e && e.by === 'manual' && e.ref === 701 && e.how === 'escolha', 'escolha: ' + JSON.stringify(e));
-  await showsCopy('Carteiro', 'r', 'carteiro');
-  const escolhida = await js(() => V.lib.art.r.get('carteiro').cover);
-  // Desligar a busca tira a foto achada sozinha (Yebba) e deixa a escolhida (Carteiro).
+  await showsCopy('Carpinteiro', 'r', 'carpinteiro');
+  const escolhida = await js(() => V.lib.art.r.get('carpinteiro').cover);
+  // Desligar a busca tira a foto achada sozinha (Yelva) e deixa a escolhida (Carpinteiro).
   await page.click('.side [data-nav="ajustes"]');
   await page.waitForSelector('#art-set [data-act="toggle-art"][aria-checked="true"]');
   await page.click('#art-set [data-act="toggle-art"]');
@@ -1633,16 +1635,16 @@ await step('fotos e capas: "Trocar foto…" busca, escolhe, e a escolha fica mes
   ok((await js(async () => (await V.store.kv('settings', {})).webArt)) === false, 'desligar não foi gravado');
   await page.click('.side [data-nav="artistas"]');
   await page.waitForSelector('#view .card');
-  ok((await cardImg('Carteiro')) === (await js((id) => V.lib.coverURL(id), escolhida)), 'a foto escolhida sumiu');
-  const yebba = await cardImg('Yebba');
-  ok(yebba === 'ph', 'a foto automática (e a capa automática do álbum dela) devia sumir: ' + yebba);
+  ok((await cardImg('Carpinteiro')) === (await js((id) => V.lib.coverURL(id), escolhida)), 'a foto escolhida sumiu');
+  const yelva = await cardImg('Yelva');
+  ok(yelva === 'ph', 'a foto automática (e a capa automática do álbum dela) devia sumir: ' + yelva);
   ok(!(await page.locator('#art-offer').count()), 'quem já respondeu não vê o aviso de novo');
   // Voltar ao padrão: a capa do álbum.
-  await page.locator('#view .card', { hasText: 'Carteiro' }).locator('.c-t').click({ button: 'right' });
+  await page.locator('#view .card', { hasText: 'Carpinteiro' }).locator('.c-t').click({ button: 'right' });
   await menuClick('Trocar foto…');
   await page.locator('.dlg .acts button', { hasText: 'Usar a capa do álbum' }).click();
   await toastHas('Voltou a capa do álbum');
-  ok((await js(() => V.lib.art.r.get('carteiro').off)) === 1, 'devia ficar marcado como padrão');
+  ok((await js(() => V.lib.art.r.get('carpinteiro').off)) === 1, 'devia ficar marcado como padrão');
   const sobrou = await js(async (id) => !!(await V.store.get('covers', id)) || V.lib.covers.has(id), escolhida);
   ok(!sobrou, 'a cópia da foto que saiu devia ser apagada do aparelho');
   await page.click('.side [data-nav="ajustes"]');
@@ -1661,8 +1663,8 @@ await step('fotos e capas: guardadas no aparelho, aparecem sem internet, mesmo d
   await page.waitForSelector('#view .card');
   await page.waitForTimeout(3500); // a rodada que começa 3 s depois de abrir: nada a buscar nem a baixar
   const r = await js(async () => {
-    const e = V.lib.art.r.get('yebba');
-    const j = V.lib.art.a.get([...V.lib.albums.values()].find((a) => a.title === 'Jean').id);
+    const e = V.lib.art.r.get('yelva');
+    const j = V.lib.art.a.get([...V.lib.albums.values()].find((a) => a.title === 'Jade').id);
     return { e: !!e.cover, j: !!j.cover, banco: !!(await V.store.get('covers', e.cover)) && !!(await V.store.get('covers', j.cover)), url: V.lib.coverURL(e.cover), fila: V.art.saving };
   });
   ok(r.e && r.j && r.banco && r.fila === 0, 'cópias depois de recarregar: ' + JSON.stringify(r));
@@ -1670,14 +1672,14 @@ await step('fotos e capas: guardadas no aparelho, aparecem sem internet, mesmo d
   await page.context().setOffline(true);
   await js(() => V.ui.refresh());
   const diag = await js(() => {
-    const y = [...V.lib.artists.values()].find((x) => x.name === 'Yebba');
-    const e = V.lib.art.r.get('yebba');
+    const y = [...V.lib.artists.values()].find((x) => x.name === 'Yelva');
+    const e = V.lib.art.r.get('yelva');
     return { busca: V.art.on, rcover: y && y.cover, cover: e && e.cover, has: !!(e && V.lib.covers.has(e.cover)), online: navigator.onLine };
   });
-  ok((await cardImg('Yebba')) === r.url, 'sem internet, a foto guardada devia aparecer: ' + (await cardImg('Yebba')) + ' ' + r.url + ' ' + JSON.stringify(diag));
+  ok((await cardImg('Yelva')) === r.url, 'sem internet, a foto guardada devia aparecer: ' + (await cardImg('Yelva')) + ' ' + r.url + ' ' + JSON.stringify(diag));
   await page.click('.side [data-nav="albuns"]');
   await page.waitForSelector('#view .card');
-  await showsCopy('Jean', 'a', null, 3000);
+  await showsCopy('Jade', 'a', null, 3000);
   await page.click('.side [data-nav="ajustes"]');
   const st = await page.locator('#art-status').innerText();
   ok(st.includes('Todas guardadas no aparelho: aparecem mesmo sem internet.'), 'status: ' + st);
@@ -1705,9 +1707,9 @@ await step('fotos e capas: sem a imagem da internet, a tela volta para a capa do
   });
   await page.click('.side [data-nav="artistas"]');
   await page.waitForSelector('#view .card');
-  await until(() => [...V.lib.artists.values()].some((r) => r.name === 'Yebba' && r.photo), null, 10000);
+  await until(() => [...V.lib.artists.values()].some((r) => r.name === 'Yelva' && r.photo), null, 10000);
   await until(() => ![...document.querySelectorAll('#view img.cover')].some((i) => i.src.includes('dzcdn')), null, 8000);
-  ok((await cardImg('Yebba')) === 'ph', 'Yebba devia mostrar o desenho de capa vazia: ' + (await cardImg('Yebba')));
+  ok((await cardImg('Yelva')) === 'ph', 'Yelva devia mostrar o desenho de capa vazia: ' + (await cardImg('Yelva')));
   await ctx.setOffline(true);
   await js(() => V.ui.refresh());
   const sem = await js(() => [...document.querySelectorAll('img')].filter((i) => /dzcdn/.test(i.getAttribute('src') || '')).length);
@@ -1752,7 +1754,7 @@ await step('fotos e capas: dentro de outra página (como no Claude), a busca som
 
 /* =================== Fluxo, a interface alternativa =================== */
 console.log('\nFluxo (a interface alternativa)');
-await open();
+await open({ viewport: { width: 1440, height: 960 } }); // com menos de 920 px de altura, o rio parado mostra só as abas
 const fxState = () => js(() => V.fluxo.state());
 const savedLayout = () => js(async () => (await V.store.kv('settings', {})).layout);
 const fxCard = (label) => page.locator(`#fx-cards .fx-card[aria-label^="${label}"]`).first();
@@ -1789,8 +1791,8 @@ await step('Fluxo: toca um álbum pelo rio, com a onda tirada do arquivo e a let
   ok(/^hsl\(/.test(s.c1), 'o fundo devia ganhar a cor da capa: ' + s.c1);
   await until(() => V.fluxo.state().lyrics, null, 5000);
   await js(() => V.player.seek(8.5));
-  await until(() => document.querySelector('#fx-lyr p:nth-child(2)').textContent.startsWith('O café'), null, 5000);
-  ok((await page.textContent('#fx-lyr p:nth-child(3)')).startsWith('Ninguém tem pressa'), 'a próxima linha da letra devia aparecer embaixo');
+  await until(() => (document.querySelector('#fx-all .ln.on') || { textContent: '' }).textContent.startsWith('O café'), null, 5000);
+  ok((await page.textContent('#fx-all .ln.on + .ln')).startsWith('Ninguém tem pressa'), 'o próximo verso devia aparecer embaixo');
   await page.click('#fx-like');
   await until(() => V.lib.tracks.get(V.player.current).liked > 0 && document.querySelector('#fx-like').getAttribute('aria-pressed') === 'true');
   await toastHas('Adicionada às Curtidas');
@@ -1997,11 +1999,11 @@ await step('Fila aberta numa tela média (1100×800): o Fluxo e a tela cheia fic
   await page.keyboard.press('q');
   await until(() => document.querySelector('#tab-queue').getAttribute('aria-selected') === 'true');
   ok(await js(() => document.activeElement.id === 'tab-queue' && /Tocando agora/.test(document.querySelector('#np-panel').textContent)), 'Q na tela cheia devia mostrar a aba "A seguir", com o foco nela');
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape'); // a aba
+  await page.keyboard.press('Escape'); // a tela cheia
   await until(() => document.querySelector('#np').hidden);
   await page.keyboard.press('Escape');
   await until(() => document.querySelector('#queue').hidden);
-  await js(() => (V.ui.npTab = 'lyrics'));
 });
 await page.context().close();
 

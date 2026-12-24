@@ -870,6 +870,7 @@
         ${row('Normalizar volume', 'Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.', sw('toggle-rg', P.rg, 'Normalizar volume'))}
       </section>
       <section id="lyr-set"><h2>Letras</h2>
+        ${row('Letra no player', 'O verso que está sendo cantado aparece no player, embaixo da capa e do nome da música, em todas as telas.', sw('toggle-verso', UI.settings.verso, 'Letra no player'))}
         ${V.letras.available ? `<div class="set-row"><div><b>Buscar letras na internet</b><p class="d">Procura no LRCLIB, um acervo aberto, as letras que faltam e guarda no aparelho: elas acompanham a música mesmo sem internet. ${V.letras.SENT}</p></div>${sw('toggle-lyr', V.letras.on, 'Buscar letras na internet')}</div>` : ''}
         <p class="muted lyr-state"><span id="lyr-status" aria-live="polite">${esc(V.letras.statusText())}</span> <button class="link" id="lyr-again" data-act="lyr-again"${V.letras.lacking() ? '' : ' hidden'}>Procurar de novo</button></p>
       </section>

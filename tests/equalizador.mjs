@@ -497,7 +497,8 @@ async function computador() {
 
   await step('aba Arquivo: Espaço em “Como escrever o texto” abre a ajuda, e não mexe na música', async () => {
     await p.click('#ez-t-arquivo');
-    await p.locator('#ez-file summary').focus();
+    // Pelo teclado: só o foco que chega com Tab faz do Espaço o "apertar" (depois do mouse, ele pausa a música).
+    for (let i = 0; i < 40 && !(await js(() => document.activeElement.matches('#ez-file summary'))); i++) await p.keyboard.press('Tab');
     const on = await js(() => V.player.isPlaying());
     for (const open of [true, false]) {
       await p.keyboard.press(' ');

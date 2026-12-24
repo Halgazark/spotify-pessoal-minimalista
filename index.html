@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.2">
+<meta name="versao" content="1.9.3">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -93,6 +93,7 @@
       <button class="ib like" id="bar-like" data-act="like-current" aria-label="Curtir" aria-pressed="false" hidden><i data-ic="heart"></i></button>
       <button class="ib" id="bar-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu" title="Adicionar à playlist (A)" hidden><i data-ic="plus"></i></button>
     </div>
+    <button class="verso one" id="bar-verso" data-act="open-lyrics" title="Ver a letra" hidden></button>
     <div class="bar-ctl">
       <div class="btns">
         <button class="ib mode" id="b-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false" title="Aleatório (S)"><i data-ic="shuffle"></i></button>
@@ -137,40 +138,41 @@
     </div>
   </header>
   <div class="np-body">
-    <div class="np-main">
-      <div class="np-art"><span class="cover ph" id="np-art"></span></div>
-      <div class="np-head">
-        <div class="np-names">
-          <h2 id="np-title">Nada tocando</h2>
-          <p id="np-artist"></p>
-        </div>
-        <button class="ib like" id="np-like" data-act="like-current" aria-label="Curtir" aria-pressed="false"><i data-ic="heart"></i></button>
-        <button class="ib" id="np-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu"><i data-ic="plus"></i></button>
+    <div class="np-art"><span class="cover ph" id="np-art"></span></div>
+    <div class="np-head">
+      <div class="np-names">
+        <h2 id="np-title">Nada tocando</h2>
+        <p id="np-artist"></p>
       </div>
-      <div class="prog np-prog">
-        <input class="range" type="range" id="np-seek" min="0" max="1000" step="1" value="0" aria-label="Posição na música">
-        <div class="np-times"><span class="t" id="np-cur">0:00</span><span class="np-tags"><span class="badge" id="np-q"></span><button class="badge" id="np-eq" data-act="eq" data-key="now" hidden></button></span><span class="t" id="np-dur">0:00</span></div>
-      </div>
-      <div class="btns np-btns">
-        <button class="ib mode" id="np-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false"><i data-ic="shuffle"></i></button>
-        <button class="ib" data-act="prev" aria-label="Anterior"><i data-ic="prev"></i></button>
-        <button class="play big" id="np-play" data-act="toggle" aria-label="Tocar"><i data-ic="play"></i></button>
-        <button class="ib" data-act="next" aria-label="Próxima"><i data-ic="next"></i></button>
-        <button class="ib mode" id="np-repeat" data-act="repeat-cycle" aria-label="Repetir: desligado"><i data-ic="repeat"></i></button>
-      </div>
-      <div class="np-loud">
-        <button class="ib" id="np-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
-        <input class="range vol" type="range" id="np-vol" min="0" max="100" step="1" value="100" aria-label="Volume">
-      </div>
+      <button class="ib like" id="np-like" data-act="like-current" aria-label="Curtir" aria-pressed="false"><i data-ic="heart"></i></button>
+      <button class="ib" id="np-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu"><i data-ic="plus"></i></button>
     </div>
-    <div class="np-side">
-      <div class="seg" role="tablist" aria-label="Painel">
-        <button role="tab" id="tab-lyrics" data-act="np-tab" data-tab="lyrics" aria-selected="true">Letra</button>
-        <button role="tab" id="tab-queue" data-act="np-tab" data-tab="queue" aria-selected="false">A seguir</button>
-        <button role="tab" id="tab-info" data-act="np-tab" data-tab="info" aria-selected="false">Detalhes</button>
-      </div>
-      <div class="np-panel" id="np-panel" role="tabpanel" tabindex="0"></div>
+    <!-- Embaixo do nome, a letra: o rolo (computador), o verso de agora e os próximos (celular) ou por que não há letra. -->
+    <div class="rolo" id="np-lyr" role="group" aria-label="Letra"></div>
+    <button class="verso" id="np-verso" data-act="np-tab" data-tab="lyrics" title="Ver a letra inteira" hidden></button>
+    <button class="np-none" id="np-none" data-act="np-tab" data-tab="lyrics" hidden></button>
+    <div class="prog np-prog">
+      <input class="range" type="range" id="np-seek" min="0" max="1000" step="1" value="0" aria-label="Posição na música">
+      <div class="np-times"><span class="t" id="np-cur">0:00</span><span class="np-tags"><span class="badge" id="np-q"></span><button class="badge" id="np-eq" data-act="eq" data-key="now" hidden></button></span><span class="t" id="np-dur">0:00</span></div>
     </div>
+    <div class="btns np-btns">
+      <button class="ib mode" id="np-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false"><i data-ic="shuffle"></i></button>
+      <button class="ib" data-act="prev" aria-label="Anterior"><i data-ic="prev"></i></button>
+      <button class="play big" id="np-play" data-act="toggle" aria-label="Tocar"><i data-ic="play"></i></button>
+      <button class="ib" data-act="next" aria-label="Próxima"><i data-ic="next"></i></button>
+      <button class="ib mode" id="np-repeat" data-act="repeat-cycle" aria-label="Repetir: desligado"><i data-ic="repeat"></i></button>
+    </div>
+    <div class="np-loud">
+      <button class="ib" id="np-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
+      <input class="range vol" type="range" id="np-vol" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+    <div class="seg" role="tablist" aria-label="O que mostrar">
+      <button role="tab" id="tab-cover" data-act="np-tab" data-tab="cover" aria-selected="true">Capa</button>
+      <button role="tab" id="tab-lyrics" data-act="np-tab" data-tab="lyrics" aria-selected="false">Letra</button>
+      <button role="tab" id="tab-queue" data-act="np-tab" data-tab="queue" aria-selected="false">A seguir</button>
+      <button role="tab" id="tab-info" data-act="np-tab" data-tab="info" aria-selected="false">Detalhes</button>
+    </div>
+    <div class="np-panel rolo" id="np-panel" role="tabpanel" tabindex="0"></div>
   </div>
 </section>
 
@@ -191,14 +193,15 @@
     <div class="fx-type">
       <h2 class="fx-title" id="fx-title">Nada tocando</h2>
       <p class="fx-sub" id="fx-sub"></p>
-      <div class="fx-lyr" id="fx-lyr" hidden><p></p><p></p><p></p></div>
-      <div class="fx-all" id="fx-all" role="group" aria-label="Letra" hidden></div>
+      <button class="verso" id="fx-lyr" title="Ver a letra inteira" hidden></button>
+      <div class="rolo" id="fx-all" role="group" aria-label="Letra" hidden></div>
     </div>
   </div>
   <div class="fx-wave" id="fx-wave" role="slider" tabindex="0" aria-label="Posição na música" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00 de 0:00">
     <canvas id="fx-cv" aria-hidden="true"></canvas>
     <span class="fx-tip" id="fx-tip" hidden></span>
   </div>
+  <button class="verso one" id="fx-verso" title="Ver a letra" hidden></button>
   <div class="fx-times">
     <span class="t" id="fx-cur">0:00</span>
     <div class="fx-pills">
@@ -275,6 +278,7 @@
 <script src="js/rede.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/player.js"></script>
+<script src="js/verso.js"></script>
 <script src="js/curvas.js"></script>
 <script src="js/som.js"></script>
 <script src="js/equalizador.js"></script>

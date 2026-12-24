@@ -196,7 +196,7 @@
     C.dormant = true;
     const P = V.player;
     try {
-      if (P && P.isPlaying && P.isPlaying()) P.pause();
+      if (P && P.isOn && P.isOn()) P.pause(); // vale também para a que ainda está abrindo
     } catch {}
     // Antes de parar de gravar: o ponto da música e a escuta em andamento (só depois de abrir; antes,
     // o player ainda não tem o estado guardado).

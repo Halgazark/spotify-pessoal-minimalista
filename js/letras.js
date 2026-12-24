@@ -321,6 +321,9 @@
     if (!A.on) return 'oferta';
     return offline() ? 'rede' : 'busca';
   }
+  // O mesmo, em poucas palavras, para o lugar da letra embaixo do nome da música (ui.js).
+  const WHY = { oferta: 'Buscar letras na internet', busca: 'Buscando a letra…', rede: 'Sem internet para buscar a letra', fora: 'A busca de letras não respondeu', disco: 'Sem espaço para guardar a letra', inst: 'Instrumental', nada: 'Letra não encontrada' };
+  const whyNot = (t) => WHY[stateOf(t)] || 'Sem letra';
   // O painel "Letra" de uma música sem letra (ui.js).
   function emptyHTML(t) {
     const btn = (act, label, ic, cls = '') => `<button class="btn${cls}" data-act="${act}">${u.icon(ic)}${label}</button>`;
@@ -451,6 +454,6 @@
     input.click();
   }
 
-  Object.assign(A, { init, start, setOn, lacking, run, retry, look, find, judge, split, sameArtist, needs, todo, stateOf, statusText, emptyHTML, sourceHTML, ask, pick, send, get, SENT });
+  Object.assign(A, { init, start, setOn, lacking, run, retry, look, find, judge, split, sameArtist, needs, todo, stateOf, statusText, whyNot, emptyHTML, sourceHTML, ask, pick, send, get, SENT });
   V.letras = A;
 })();

@@ -104,12 +104,12 @@ async function computador() {
     await act(g, 'lyr-on');
     await has(g, verse('Manhã', 0));
     ok(await g.js(() => document.querySelector('#np').contains(document.activeElement)), 'o foco devia ficar na tela “Tocando agora”');
-    eq(await g.js(() => document.querySelectorAll('#np-panel .lyrics p').length), 12, 'versos');
+    eq(await g.js(() => document.querySelectorAll('#np-panel .ln').length), 12, 'versos');
     for (const [at, i] of [[13, 2], [41, 8], [1, 0]]) {
       await g.js((at) => V.player.seek(at), at);
-      await g.until((x) => document.querySelector('#np-panel .lyrics p.on')?.textContent === x, verse('Manhã', i), `a linha dos ${at} s acender`);
+      await g.until((x) => document.querySelector('#np-panel .ln.on')?.textContent === x, verse('Manhã', i), `a linha dos ${at} s acender`);
     }
-    await g.p.locator('#np-panel .lyrics p').nth(5).click();
+    await g.p.locator('#np-panel .ln').nth(5).click();
     await g.until(() => Math.abs(V.player.time() - 25) < 1.5, null, 'o clique num verso levar a música até ele');
     ok(/Letra do LRCLIB/.test(await panel(g)), 'faltou dizer de onde veio');
     await g.shot('2 letra');
@@ -150,7 +150,7 @@ async function computador() {
     await g.js(() => V.ui.openNp('lyrics'));
     await has(g, verse('Manhã', 11));
     await g.js(() => V.player.seek(31));
-    await g.until((x) => document.querySelector('#np-panel .lyrics p.on')?.textContent === x, verse('Manhã', 6), 'a letra acompanhar sem internet');
+    await g.until((x) => document.querySelector('#np-panel .ln.on')?.textContent === x, verse('Manhã', 6), 'a letra acompanhar sem internet');
     ok(await g.js(() => V.letras.on), 'a escolha de ligar não foi guardada');
     fake.mode = 'ok';
   });
@@ -230,7 +230,7 @@ async function computador() {
     await idle(g);
     ok(fake.calls.length > n, '“Procurar de novo” não procurou');
     ok(fake.calls.slice(n).every((c) => /Vento Norte|Areia/.test(c)), 'só as que não têm letra que acompanhe: ' + fake.calls.slice(n).join('  '));
-    await g.p.click('#lyr-set [role="switch"]');
+    await g.p.click('#lyr-set [data-act="toggle-lyr"]');
     await g.until(() => /^Desligado/.test(document.querySelector('#lyr-status').textContent) && document.querySelector('#lyr-again').hidden, null, 'desligar');
     ok(await g.js(() => document.activeElement.getAttribute('role') === 'switch'), 'o foco devia continuar no botão');
     await reload(g);
@@ -379,15 +379,17 @@ async function volume() {
   });
 
   await g.step('em toda altura de janela, a capa e todos os botões cabem sem rolar e sem um cobrir o outro', async () => {
+    await g.p.click('#tab-cover');
     const bad = [];
     for (const [width, height] of [[1246, 970], [1246, 700], [1360, 600], [1000, 640], [1018, 760], [1920, 1040], [2560, 1300], [900, 700], [780, 620]]) {
       await g.p.setViewportSize({ width, height });
       await g.p.waitForTimeout(250);
       bad.push(...(await g.js(() => {
         const out = [];
-        const all = ['.np-art', '.np-head', '.np-prog', '.np-btns', '.np-loud'].map((s) => ({ s, r: document.querySelector(s).getBoundingClientRect() }));
+        const all = ['.np-art', '.np-head', '.np-prog', '.np-btns', '.np-loud', '#np-none', '.np .seg', '.np-from', '.np-acts'].map((s) => ({ s, r: document.querySelector(s).getBoundingClientRect() }));
         for (const { s, r } of all) if (r.width < 20 || r.height < 10 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${innerWidth}×${innerHeight}: ${s} fora da tela (${Math.round(r.top)} a ${Math.round(r.bottom)})`);
-        for (let i = 1; i < all.length; i++) if (all[i].r.top < all[i - 1].r.bottom - 11) out.push(`${innerWidth}×${innerHeight}: ${all[i].s} cobre ${all[i - 1].s}`);
+        const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5;
+        all.forEach((a, i) => all.slice(i + 1).forEach((b) => cross(a.r, b.r) && out.push(`${innerWidth}×${innerHeight}: ${b.s} cobre ${a.s}`)));
         return out;
       })));
     }
@@ -410,7 +412,6 @@ async function celular() {
 
   await g.step('o painel e os botões cabem na tela, com altura para o dedo', async () => {
     await has(g, 'Buscar letras na internet');
-    await g.js(() => document.querySelector('.np-side').scrollIntoView());
     eq(await fits(g), [], 'a oferta');
     await g.shot('celular 1 oferta');
     await act(g, 'lyr-on');
@@ -437,6 +438,7 @@ async function celular() {
       await V.store.del('lyrics', x.id);
       x.lyr = 0;
       delete x.lyrWeb;
+      V.emit('lyrics', x.id);
       V.ui.closeNp();
       V.fluxo.show(true);
     });
@@ -447,7 +449,7 @@ async function celular() {
     await g.p.tap('.dlg .btn.primary');
     await g.until(() => V.fluxo.state().lyrics, null, 'a letra aparecer');
     await g.js(() => V.player.seek(21));
-    await g.until((x) => document.querySelector('#fx-lyr').children[1].textContent === x, verse('Manhã', 4), 'a linha do momento');
+    await g.until((x) => document.querySelector('#fx-lyr .v-now').textContent === x, verse('Manhã', 4), 'o verso do momento');
     await g.shot('celular 3 fluxo');
   });
 
@@ -474,7 +476,7 @@ async function dentro() {
     const f = await (await g.p.waitForSelector('iframe')).contentFrame();
     await f.waitForSelector('html.ready', { timeout: 30000 });
     await f.waitForSelector('#lyr-set');
-    const s = await f.evaluate(() => [V.letras.available, !!document.querySelector('#lyr-set [role="switch"]'), document.querySelector('#lyr-set').textContent]);
+    const s = await f.evaluate(() => [V.letras.available, !!document.querySelector('#lyr-set [data-act="toggle-lyr"]'), document.querySelector('#lyr-set').textContent]);
     ok(!s[0] && !s[1] && /use o site ou o app instalado/.test(s[2]), 'Ajustes: ' + JSON.stringify(s));
     await fill({ js: (a, b) => f.evaluate(a, b), until: (fn, arg, msg, timeout) => f.waitForFunction(fn, arg, { timeout }) });
     await f.evaluate(() => {

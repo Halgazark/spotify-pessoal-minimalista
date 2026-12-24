@@ -172,7 +172,7 @@ async function ilegivel() {
 // Três jeitos de encher. 'cota': o limite do site, imposto pelo navegador de verdade; cabe só uma parte das músicas.
 // Ele entra antes de a Trilha abrir (depois disso o Chromium só confere o espaço de vez em quando) e vale enquanto a
 // aba vazia existir. 'disco': o celular encheu antes da cota, com fotos e outros apps. Aí o erro é outro, imitado como
-// foi medido num disco de 260 MB quase cheio: o pedido dá certo, e a transação é cancelada no fim (AGENTS.md, 1.7.2).
+// foi medido num disco de 260 MB quase cheio: o pedido dá certo, e a transação é cancelada no fim (docs/HISTORICO.md, 1.7.2).
 // 'letra': o disco enche entre o áudio e a letra da mesma música.
 async function cheio(jeito) {
   const total = disk.reduce((a, f) => a + fs.statSync(path.join(f.parentPath || f.path, f.name)).size, 0);

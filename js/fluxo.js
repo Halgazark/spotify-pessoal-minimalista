@@ -3,8 +3,8 @@
  *   - o fundo é um campo de cor tirado da capa, que se move devagar e "respira" com o volume da música;
  *   - a capa é um baralho: arrastar para o lado troca de música;
  *   - a onda da música é a barra de progresso: clique ou arraste nela para ir a qualquer ponto;
- *   - o título entra palavra por palavra e, com letra sincronizada, a linha cantada vira o destaque; a
- *     letra também abre inteira;
+ *   - o título entra palavra por palavra, e a letra acompanha a música (verso.js), sempre embaixo da capa e do
+ *     título. O tamanho da capa só depende da janela, nunca da letra;
  *   - sem ninguém mexer, os controles saem de cena e fica só a música;
  *   - embaixo, o "rio" do que ouvir (rio.js), que sobe e vira uma lista.
  * A escolha fica em Ajustes, "Interface" (UI.settings.layout: 'classica' ou 'fluxo'), e vale ao abrir o app.
@@ -13,7 +13,7 @@
  * A onda de verdade vem do próprio arquivo: só para a música que está tocando, só com o Fluxo aberto,
  * decodificada em baixa resolução (8 kHz) e guardada em memória (as últimas 30). Até ficar pronta, ou se o
  * formato não abrir neste navegador, aparece uma ondulação regular, que não finge ser a música.
- * As contas (peaks, calmWave, sample, lineAt, fieldColors) não usam o DOM e têm teste no Node
+ * As contas (peaks, calmWave, sample, fieldColors) não usam o DOM e têm teste no Node
  * (tests/fluxo.test.mjs); a tela só é montada no navegador, com o #fx do index.html.
  */
 (() => {
@@ -65,22 +65,6 @@
     for (; i < j; i++) if (d[i] > m) m = d[i];
     return m;
   }
-  // Linha da letra sincronizada no tempo t (segundos): a última que já começou; -1 antes da primeira.
-  // lines vem de L.lyricsOf (ordenada por tempo).
-  function lineAt(lines, t) {
-    if (!lines || !lines.length) return -1;
-    let lo = 0;
-    let hi = lines.length - 1;
-    let ans = -1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (lines[mid].t <= t) {
-        ans = mid;
-        lo = mid + 1;
-      } else hi = mid - 1;
-    }
-    return ans;
-  }
   // As três cores do campo de fundo: a da capa ([r, g, b]) e duas vizinhas no círculo das cores.
   // Capa cinza dá um campo cinza; sem cor de capa, o tom sai do nome (o mesmo do desenho de capa vazia).
   function fieldColors(rgb, name) {
@@ -102,7 +86,7 @@
     return out;
   }
 
-  const F = { on: false, N, peaks, calmWave, sample, lineAt, fieldColors, titleSize, blend };
+  const F = { on: false, N, peaks, calmWave, sample, fieldColors, titleSize, blend };
   V.fluxo = F;
   if (typeof document === 'undefined' || !document.getElementById('fx')) return;
 
@@ -111,6 +95,7 @@
   const L = V.lib;
   const P = V.player;
   const UI = V.ui;
+  const W = V.verso;
   const fx = $('#fx');
   const field = fx.querySelector('.fx-field');
   const deck = $('#fx-deck');
@@ -165,13 +150,7 @@
     wave.setAttribute('aria-disabled', String(!t));
     if (changed) {
       setWave(calmWave(), null, true);
-      lyr = null;
-      text = '';
-      lyrIdx = -2;
       if (t) loadPeaks(t);
-      // Com letra, a de antes fica até a nova chegar (é logo): senão a letra inteira piscaria na troca.
-      if (t && t.lyr) loadLyrics(t);
-      else paintLyr();
     }
     kick();
   }
@@ -486,7 +465,7 @@
       ampShown = amp;
       field.style.setProperty('--amp', String(amp));
     }
-    syncLyr(cur);
+    W.tick(cur); // no meio de um arrasto, a letra mostra o verso daquele ponto
     if (playing || busy || dragging) raf = requestAnimationFrame(frame);
   }
   const kick = () => {
@@ -504,8 +483,9 @@
     if (!P.current || !dur) return (tip.hidden = true);
     tip.hidden = false;
     tip.textContent = u.fmtTime(frac * dur);
-    const i = lineAt(lyr, frac * dur);
-    tip.dataset.line = i >= 0 ? lyr[i].s : '';
+    // O verso daquele ponto. No meio de um arrasto, a letra que está na tela já o mostra.
+    const i = W.id === P.current && !(dragging && lyrOn) ? W.at(frac * dur) : -1;
+    tip.dataset.line = i >= 0 ? W.lines[i].s : '';
     const half = tip.offsetWidth / 2;
     tip.style.left = u.clamp(frac * wave.clientWidth, half, Math.max(half, wave.clientWidth - half)) + 'px';
   }
@@ -571,53 +551,39 @@
   new MutationObserver(() => F.on && readColors()).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => F.on && readColors());
 
-  /* ---------- letra ---------- */
-  // Sincronizada: três linhas no palco (a cantada em destaque) ou inteira, que rola sozinha e em que tocar
-  // num verso leva até ele. Sem tempos, só inteira. A escolha vale para as próximas músicas.
-  let lyr = null; // linhas com tempo, ou null
-  let text = ''; // a letra sem tempos
-  let lyrIdx = -2;
+  /* ---------- letra (verso.js) ---------- */
+  // Sempre embaixo da capa e do título. Na tela larga, a letra rolando; no celular, o verso de agora e os próximos, e
+  // tocar neles abre a letra inteira. Ela ocupa o lugar da capa (whole), em qualquer tela, também pelo botão ao lado de
+  // "Letra". Com o rio aberto, uma linha com o verso. "Letra" esconde e mostra; as escolhas valem para as próximas músicas.
+  const tight = matchMedia('(max-width: 759px), (max-height: 560px) and (orientation: landscape)');
   let lyrOn = true;
   let whole = false;
-  let hold = 0; // a pessoa rolou a letra: não acompanhar a música até este instante
   let offWhole = null;
-  const lines = $('#fx-lyr');
   const all = $('#fx-all');
-  let turnLyr = 0;
-  async function loadLyrics(t) {
-    const my = ++turnLyr;
-    const d = await L.lyricsOf(t);
-    if (my !== turnLyr || !t || painted !== t.id) return;
-    lyr = d && d.synced ? d.synced : null;
-    text = d && !d.synced ? String(d.text || '').trim() : '';
-    paintLyr();
-    kick();
-  }
+  W.rolo(all, { on: () => F.on && !F.open && (whole || (lyrOn && !tight.matches)), lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
+  W.legenda($('#fx-lyr'), { ahead: 4, text: () => true, on: () => F.on && !F.open && tight.matches && lyrOn && !whole });
+  W.legenda($('#fx-verso'), { on: () => F.on && F.open && lyrOn });
   function paintLyr() {
-    const has = !!lyr || !!text;
-    const open = has && whole;
-    const show = !!lyr && lyrOn && !open;
+    const has = W.has();
+    const open = F.on && has && whole;
+    const show = has && lyrOn && !open;
     const b = $('#fx-lyr-btn');
     b.hidden = !has && !V.letras.stateOf(current()); // sem letra, o botão leva à busca na internet (letras.js)
     b.setAttribute('aria-pressed', String(open || show));
     const w = $('#fx-lyr-all');
-    w.hidden = !lyr;
+    w.hidden = !has;
     w.setAttribute('aria-pressed', String(open));
-    lines.hidden = !show;
-    all.hidden = !open;
+    all.hidden = F.open || !(open || (show && !tight.matches));
     // Voltar (Android) fecha a letra só enquanto ela está à vista (a próxima música pode não ter letra).
     if (open && !offWhole) offWhole = UI.onBack(() => setWhole(false));
     else if (!open && offWhole) offWhole = void offWhole();
-    all.innerHTML = !open ? '' : lyr ? lyr.map((l, i) => `<button type="button" class="fx-line" data-i="${i}" tabindex="${i ? -1 : 0}">${esc(l.s) || '♪'}</button>`).join('') : `<p class="fx-plain" tabindex="0">${esc(text)}</p>`;
-    all.scrollTop = 0;
     fx.classList.toggle('with-lyr', show);
     fx.classList.toggle('lyr-all', open);
-    lyrIdx = -2;
-    hold = 0;
-    awake();
+    W.paint();
   }
   // Abre ou fecha a letra inteira.
   function setWhole(on) {
+    on = !!on;
     if (whole === on) return;
     if (on && F.open) F.rio.rise(false);
     whole = on;
@@ -625,92 +591,27 @@
     flip(paintLyr);
     kick();
   }
-  function syncLyr(t) {
-    if (!lyr || !(whole || lyrOn)) return;
-    const i = lineAt(lyr, t + 0.15);
-    if (i === lyrIdx) return;
-    const forward = i === lyrIdx + 1;
-    const start = lyrIdx === -2;
-    lyrIdx = i;
-    if (whole) {
-      const el = all.children;
-      for (let k = 0; k < el.length; k++) {
-        el[k].classList.toggle('on', k === i);
-        el[k].classList.toggle('past', k < i);
-        if (!all.contains(document.activeElement)) el[k].tabIndex = k === Math.max(0, i) ? 0 : -1;
-      }
-      if (performance.now() >= hold) center(Math.max(0, i), start);
-      return;
-    }
-    const line = (k) => (k >= 0 && k < lyr.length ? lyr[k].s || '♪' : '');
-    const [a, b, c] = lines.children;
-    a.textContent = line(i - 1);
-    b.textContent = i < 0 ? '♪' : line(i);
-    c.textContent = line(i + 1);
-    if (forward && !reduce.matches && b.animate) {
-      [a, b, c].forEach((el, k) => el.animate([{ transform: 'translateY(0.6em)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 460, delay: k * 50, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
-    }
-  }
-  function center(i, now) {
-    const el = all.children[i];
-    if (el) all.scrollTo({ top: el.offsetTop - all.clientHeight * 0.36, behavior: now || reduce.matches ? 'auto' : 'smooth' });
-  }
-  // "Letra" mostra e esconde. Sem tempos, não há as três linhas: abre logo a letra inteira.
+  tight.addEventListener('change', () => F.on && paintLyr());
   $('#fx-lyr-btn').addEventListener('click', () => {
-    if (!lyr && !text) return void V.letras.ask(painted);
-    if (!lyr) return setWhole(!whole);
+    if (!W.has()) return void V.letras.ask(painted);
     lyrOn = whole ? false : !lyrOn;
     if (whole) return setWhole(false);
-    paintLyr();
+    flip(paintLyr);
     kick();
   });
   $('#fx-lyr-all').addEventListener('click', () => {
-    if (whole) lyrOn = true; // volta para as três linhas
+    if (whole) lyrOn = true; // volta para a letra embaixo do título
     setWhole(!whole);
   });
-  lines.addEventListener('click', () => setWhole(true));
-  all.addEventListener('click', (e) => {
-    const b = e.target.closest('.fx-line');
-    if (!b || !lyr) return;
-    P.seek(lyr[+b.dataset.i].t);
-    hold = 0;
-    lyrIdx = -3;
-    kick();
-  });
-  const holdOn = () => (hold = performance.now() + 4000);
-  all.addEventListener('wheel', holdOn, { passive: true });
-  all.addEventListener('touchmove', holdOn, { passive: true });
-  all.addEventListener('keydown', (e) => {
-    const b = e.target.closest('.fx-line');
-    const to = b && { ArrowDown: b.nextElementSibling, ArrowUp: b.previousElementSibling }[e.key];
-    if (!to || e.shiftKey) return;
-    e.preventDefault();
-    holdOn();
-    b.tabIndex = -1;
-    to.tabIndex = 0;
-    to.focus({ preventScroll: true });
-    center(+to.dataset.i);
-  });
-  // Com a letra inteira aberta e a música tocando, a tela do aparelho não apaga sozinha.
-  let lock = null;
-  let asking = false;
-  async function awake() {
-    const want = () => F.on && whole && !!(lyr || text) && P.isPlaying() && !document.hidden && !(V.copia && V.copia.dormant);
-    if (!want()) {
-      if (lock) lock.release().catch(() => {});
-      lock = null;
-      return;
-    }
-    if (lock || asking || !navigator.wakeLock) return;
-    asking = true;
-    try {
-      const l = await navigator.wakeLock.request('screen');
-      l.addEventListener('release', () => lock === l && (lock = null));
-      lock = l;
-    } catch {} // bateria fraca, ou o navegador não deixa: a tela apaga como sempre
-    asking = false;
-    if (!want()) awake();
-  }
+  // Os versos também são botões: abrem a letra inteira; com o rio aberto, descem o rio. Pelo teclado, o foco vai para o
+  // botão que continua à vista.
+  const toLyr = (e) => {
+    F.rio.rise(false);
+    setWhole(true);
+    if (!e.detail) $('#fx-lyr-all').focus();
+  };
+  $('#fx-lyr').addEventListener('click', toLyr);
+  $('#fx-verso').addEventListener('click', toLyr);
 
   /* ---------- só a música: sem ninguém mexer, os controles saem de cena ---------- */
   // Tocando, depois de um tempo parado, ficam a capa, o título, a letra e a onda (no toque, também tocar,
@@ -732,8 +633,6 @@
     clearTimeout(restT);
     if (!F.on || (asked !== true && !P.isPlaying())) return;
     if (busy()) return arm();
-    // No computador saem também os botões do meio: a onda pode descer mais.
-    fx.style.setProperty('--drop', Math.round(river.offsetHeight * (UI.FINE ? 0.8 : 0.6)) + 'px');
     fx.classList.add('idle');
   }
   function stir() {
@@ -829,6 +728,7 @@
       readColors();
       paint();
       F.rio.start();
+      paintLyr();
       const t = current();
       if (t && waveId !== t.id) loadPeaks(t);
       if (!o.instant) $('#fx-play').focus({ preventScroll: true });
@@ -837,7 +737,8 @@
       stir();
     } else {
       F.rio.reset();
-      if (whole) (whole = false), paintLyr();
+      whole = false;
+      paintLyr();
       if (offShow) offShow = void offShow();
       if (mine && document.fullscreenElement) document.exitFullscreen().catch(() => {});
       clearTimeout(restT);
@@ -853,7 +754,6 @@
       dragging = false;
       hoverFrac = null;
       tip.hidden = true;
-      awake();
       UI.paintTime();
       if (P.isPlaying()) UI.startLoop();
       if (o.restore !== false) {
@@ -881,17 +781,17 @@
     paintChoice();
   };
   // Esc: fecha só o que está aberto dentro do Fluxo (a letra inteira, um álbum, o rio). false: não havia nada.
-  F.back = () => (all.hidden ? F.rio.back() : (setWhole(false), true));
+  F.back = () => (offWhole ? (setWhole(false), true) : F.rio.back());
   // Esta cópia parou (copias.js): nada de tela acesa nem relógio correndo.
   F.sleep = () => {
     clearTimeout(restT);
-    awake();
+    W.awake();
   };
   // Para o rio.js.
-  Object.assign(F, { flip, stir, setWhole });
+  Object.assign(F, { flip, stir, setWhole, paintLyr });
   Object.defineProperty(F, 'whole', { get: () => whole });
   // Para os testes: o que está na tela agora.
-  F.state = () => ({ on: F.on, wave: waveId && waveId === painted ? 'arquivo' : 'regular', lyrics: !lines.hidden, whole: !all.hidden, idle: fx.classList.contains('idle'), awake: !!lock, ...F.rio.state() });
+  F.state = () => ({ on: F.on, wave: waveId && waveId === painted ? 'arquivo' : 'regular', lyrics: fx.classList.contains('with-lyr'), whole: fx.classList.contains('lyr-all'), idle: fx.classList.contains('idle'), awake: W.lit, ...F.rio.state() });
   // Os dois botões de "Interface" em Ajustes.
   function paintChoice() {
     for (const b of document.querySelectorAll('[data-act="layout"]')) b.setAttribute('aria-pressed', String(b.dataset.val === (UI.settings.layout || 'classica')));
@@ -909,7 +809,6 @@
   let quietT = 0;
   V.on('state', () => {
     kick();
-    awake();
     clearTimeout(quietT);
     if (!F.on) return;
     // Entre uma música e outra há um instante sem tocar (maior, se o arquivo demora a abrir): só uma pausa
@@ -920,7 +819,7 @@
   V.on('time', kick);
   V.on('library', () => F.on && paint());
   V.on('art', () => F.on && paint());
-  V.on('lyrics', (id) => F.on && id === painted && loadLyrics(current()));
+  V.on('letra', () => F.on && (paintLyr(), kick()));
+  V.on('lyrics', (id) => F.on && id === painted && paintLyr()); // a busca na internet começou ou acabou: o botão "Letra"
   V.on('view', paintChoice);
-  document.addEventListener('visibilitychange', awake);
 })();

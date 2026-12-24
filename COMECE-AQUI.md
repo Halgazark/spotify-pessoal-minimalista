@@ -1,0 +1,169 @@
+# Comece aqui
+
+A Trilha é um player de música pessoal: toca os arquivos da própria pessoa, no computador e no celular, com a cara de um app de streaming. É feita em HTML, CSS e JavaScript puros, sem servidor e sem nada para instalar.
+
+- **O app:** <https://halgazark.github.io/spotify-pessoal-minimalista/>
+- **O projeto:** <https://github.com/Halgazark/spotify-pessoal-minimalista>
+
+Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudança, e [para a IA](#para-a-ia), que vai fazer a mudança.
+
+---
+
+## Para você
+
+### 1. Mande o projeto para a IA
+
+| Se a IA… | Mande |
+| --- | --- |
+| trabalha ligada ao GitHub (Claude Code, Codex, Copilot, Cursor) | o endereço do projeto, acima. Ela lê, muda e grava lá mesmo |
+| aceita anexar um `.zip` | o `trilha-<versão>.zip`, com tudo |
+| só aceita texto | o `trilha-<versão>-para-ia.md`. Se for grande demais para ela, mande este guia, o `AGENTS.md` e os arquivos que ela pedir |
+
+### 2. Cole o pedido
+
+> Este é o projeto da Trilha, o meu player de música. Leia primeiro o `COMECE-AQUI.md`, a parte "Para a IA", e depois o `AGENTS.md` inteiro. Faça a mudança direto nos arquivos do projeto, seguindo as regras de lá, e rode os testes da parte que mudou.
+>
+> No fim, me entregue o `trilha-<versão>-mudou.zip` (só os arquivos que mudaram) e o `trilha-<versão>.zip` (o projeto inteiro), e me diga em poucas linhas o que mudou, o que você testou e o que não deu para testar.
+>
+> O que eu quero: …
+
+Com uma IA ligada ao GitHub, troque o segundo parágrafo por: *No fim, grave a mudança no projeto e me diga em poucas linhas o que mudou, o que você testou e o que não deu para testar.*
+
+### 3. Experimente antes de pôr no ar
+
+Extraia o `.zip` do projeto inteiro e dê dois cliques no `index.html`. A Trilha abre no navegador com músicas de exemplo, **separada da sua**: pode mexer à vontade, que a sua biblioteca não é tocada.
+
+### 4. Ponha no ar
+
+Se a IA gravou a mudança na parte principal do GitHub (`main`), ela já está no ar: vá para o passo 5 da lista. Se ela entregou o `.zip`:
+
+1. Na Trilha, faça uma cópia do que é seu: **Ajustes → Exportar backup**.
+2. Extraia o `trilha-<versão>-mudou.zip` numa pasta.
+3. Abra a [página de envio do projeto](https://github.com/Halgazark/spotify-pessoal-minimalista/upload/main), com a sua conta do GitHub, e arraste para lá **tudo o que está dentro da pasta** (as pastas `js`, `css` e as outras, e os arquivos soltos). Na lista que aparece, os nomes têm de vir com a pasta na frente, como `js/player.js`.
+4. Clique em **Commit changes**.
+5. Espere uns 2 minutos, feche a Trilha e abra de novo com internet, no computador e no celular. Não precisa reinstalar nada. O número da versão aparece em **Ajustes → Sobre**.
+
+### Se algo der errado
+
+- **Suas músicas, playlists e curtidas ficam nos seus aparelhos,** não no projeto. Pôr uma versão no ar não apaga nada; o backup é para o caso de a versão nova ter um defeito.
+- **Para voltar à versão de antes,** repita os passos 3 a 5 com estas partes do `.zip` anterior: `index.html`, `sw.js`, `manifest.json` e as pastas `css` e `js`. Guarde sempre o último `.zip` que funcionou. Uma IA ligada ao GitHub faz o mesmo com o pedido "desfaça a última mudança".
+- **Nunca mande para uma IA** senhas nem a chave do app para Android (`trilha.jks` e `keystore.properties`). Elas não estão no pacote, e nenhuma mudança no app precisa delas.
+
+---
+
+## Para a IA
+
+O app que você vai mudar está em uso todos os dias, num computador com Windows e num celular Android. A biblioteca da pessoa (músicas, playlists, curtidas, histórico) vive no navegador dela, sem cópia em servidor nenhum: **um defeito no banco de dados não tem volta.**
+
+Escreva para a pessoa em português, com palavras simples: o que mudou, o que fazer agora e o que ficou sem testar.
+
+### Leia, nesta ordem
+
+1. Esta parte.
+2. **`AGENTS.md`, inteiro:** as regras de ouro, o mapa dos arquivos, o modelo de dados, os eventos, as receitas e os testes. É longo; se a sua ferramenta cortou o texto, leia o resto do disco.
+3. Na tabela abaixo, o que ler sobre a parte que vai mudar.
+4. **`docs/HISTORICO.md`:** procure nele o nome dessa parte, sobretudo em "Decisões que não devem mudar sem motivo". O que parece estranho no código costuma ter o motivo escrito ali.
+
+### Veja o app funcionando
+
+Não há build. Abra o `index.html` no navegador, ou sirva a pasta:
+
+```bash
+python3 -m http.server 8000
+```
+
+Sem uma tela, use as fotos: um computador e um celular, com as músicas de exemplo, nas 22 telas principais. `claro` troca o tema, `1000x650` ou `780x360t` (toque) escolhe a janela, e `so:agora,fluxo`, as telas.
+
+```bash
+node tests/fotos.mjs /tmp/fotos
+```
+
+### Onde mexer
+
+As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão depois de `node tests/todos.mjs`.
+
+| Para mudar | Leia | Mexa em | Teste com |
+| --- | --- | --- | --- |
+| Cores, tamanhos, espaços | `docs/DESIGN.md` | `css/app.css` | `situacoes:telas,contraste navegar verso` e as fotos |
+| As telas da Clássica: Início, Buscar, Biblioteca, álbum, artista, Ajustes | 6 e 7 | `js/views.js` | `navegar inicio situacoes e2e` |
+| "Tocando agora", o player embaixo, a fila, menus e janelas | 6.3 e 6.5 | `js/ui.js`, `index.html` | `verso situacoes navegar` |
+| A letra na tela | 21 | `js/verso.js` | `verso letras` |
+| A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
+| O Fluxo | 15 | `js/fluxo.js` (o palco), `js/rio.js` (as listas embaixo) | `fluxo.test fluxo verso:fluxo` |
+| Tocar, fila, aleatório, repetir, volume | 5 | `js/player.js` | `situacoes:volume,abrir verso e2e` |
+| Importar, tags, álbuns, artistas | 2, 3 e 4 | `js/library.js`, `js/tags.js` | `library.test tags.test e2e` |
+| Montar playlists, sugestões | 7.2 e 7.3 | `js/montar.js`, `js/library.js` | `playlists library.test` |
+| Equalizador | 19 | `js/curvas.js` (o texto), `js/som.js`, `js/equalizador.js`, `js/equalizador-tela.js` | `curvas.test equalizador` |
+| Retrospectiva | 5.5 e 7.1 | `js/retro.js`, `js/views.js` | `retro.test e2e` |
+| Fotos e capas da internet | 14 | `js/artwork.js` | `artwork.test imagens` |
+| Aparelhos conectados | 16 | `js/sync.js`, `js/aparelhos.js`, `js/nostr.js`, `js/rede.js`, `js/qr.js` | `sync.test permissao.test qr.test aparelhos envio duas-copias` |
+| App instalado, atualização, atalhos | 13 e 18 | `sw.js`, `js/pwa.js`, `js/copias.js`, `manifest.json` | `atualizacao duas-copias e2e` |
+| Os apps para Android | `android/LEIA-ME.md` | `android/` | os comandos de lá |
+
+As receitas passo a passo (uma tela nova, um ajuste, um atalho, uma camada por cima da tela, a letra em mais um lugar) estão no `AGENTS.md`.
+
+### Teste
+
+```bash
+node tests/todos.mjs                         # os que não precisam de navegador: segundos
+node tests/todos.mjs verso situacoes:telas   # os da tabela
+node tests/todos.mjs tudo                    # todos, antes de uma mudança grande ir para o ar
+```
+
+Precisa do Node 20 ou mais novo. Os de tela usam o Playwright, que fica **fora** da pasta do projeto:
+
+```bash
+npm install --prefix /tmp/pw playwright
+```
+
+```bash
+npx --prefix /tmp/pw playwright install chromium
+```
+
+```bash
+export PLAYWRIGHT=/tmp/pw/node_modules/playwright
+```
+
+Os que importam áudio pedem também `ffmpeg` e `pip install mutagen pillow`. Se você só lê e escreve texto, sem rodar nada, diga isso na entrega e liste o que a pessoa deve conferir à mão.
+
+### Antes de entregar
+
+1. Os testes da parte que mudou passam, e um defeito corrigido ganhou um teste que falhava antes.
+2. Você olhou as telas que mudou: no computador e no celular, no claro e no escuro, com um título comprido.
+3. **O número da versão mudou nos dois lugares:** `V.versao`, em `js/util.js`, e `<meta name="versao">`, no `index.html`. É por ele que o app instalado percebe a versão nova e a baixa inteira. Sem isso, uma conexão lenta pode juntar arquivos velhos e novos na mesma página.
+4. Um arquivo novo do app está no `index.html` e na lista `SHELL` do `sw.js`.
+5. A documentação acompanha: uma seção nova no fim de `docs/HISTORICO.md`; o mapa, os eventos e o que mais mudou no `AGENTS.md`; o `README.md`, se a pessoa vê a diferença.
+6. O pacote sai com:
+   ```bash
+   python3 tools/empacotar.py --desde <o .zip que você recebeu>
+   ```
+   Ele cria em `dist/` o projeto inteiro e o `-mudou.zip`, só com os arquivos que mudaram, e avisa se você esqueceu o número da versão. **Entregue os dois.** Se só puder escrever texto, mande cada arquivo mudado inteiro, com o caminho.
+7. Ligada ao GitHub: a mensagem do commit em português, e **o que entra na `main` vai para o ar em uns 2 minutos**, nos aparelhos da pessoa. Na dúvida, abra um pull request.
+
+### O que já foi decidido
+
+A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem ela pedir:
+
+- **A letra fica sempre embaixo da capa e do nome da música,** nunca ao lado, nas duas interfaces. E aparece em toda tela, se a música tem letra que acompanha.
+- **A capa tem sempre o mesmo tamanho,** com ou sem letra. Nenhum botão sai do lugar de uma música para outra.
+- **Minimalismo:** um caminho à vista para cada coisa, telas arrumadas, nada repetido, texto simples. Tudo em português do Brasil.
+- **O botão de aleatório só liga o modo:** ele não começa a tocar por conta própria.
+- **A busca de fotos, capas e letras só preenche o que falta:** nunca troca o que veio no arquivo nem o que a pessoa escolheu. E só liga quando ela pede.
+- **Os artistas são separados como no Spotify,** mas o app não usa a marca, o logo nem o verde dele, e não fala de vinil.
+- **O computador e o celular ficam iguais** pela conexão direta entre eles. Nada de Google Drive.
+
+### Nunca
+
+- **Trocar o nome do banco `vitrola`,** apagar os stores dele ou mudar o que há neles sem uma migração com teste: apagaria a biblioteca da pessoa. Os nomes internos `vitrola` ficaram de propósito.
+- **Acrescentar rede:** outro servidor, conta, estatística de uso, CDN ou fonte de fora. As três exceções que existem estão na regra 9 do `AGENTS.md`.
+- **Pôr no projeto algo da pessoa:** nome, e-mail, títulos da coleção dela, fotos da tela. O repositório é público. Nos testes e nos documentos, use nomes inventados e versos inventados (letra de verdade tem dono).
+- **Copiar código de outros projetos.** Vários dos que serviram de inspiração são GPL ou AGPL.
+- **Acrescentar build, npm ou framework** ao app.
+- **Pedir ou gravar a chave de assinatura do APK,** ou qualquer senha.
+- **Fazer um teste falar com serviços de verdade** (Deezer, LRCLIB, relays). Há versões de mentira deles em `tests/`.
+
+### Onde o projeto está
+
+- **A versão atual** está em `js/util.js`, e o que ela trouxe, no fim de `docs/HISTORICO.md`.
+- **O que nunca foi testado:** um celular e um Windows de verdade (só emulados, no Chromium), iPhone, Firefox e Safari. O resto está em "Limitações conhecidas", no `AGENTS.md`.
+- **Ideias guardadas:** o fim do `AGENTS.md`. Pergunte antes de começar uma.

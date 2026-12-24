@@ -28,6 +28,8 @@ equalizador-tela.js                   equalizador: a página, a janela de uma m�
 views.js ── ui.js ── platform.js      telas · peças de interface · integração opcional
      │        │       pwa.js ── sw.js   app instalável: instalar, "Abrir com", sem internet
      │        │
+     ├──── verso.js                   a letra que acompanha a música, em todas as telas (21)
+     │        │
      │    player.js ──────────────┐   um <audio>, contexto, fila, estado salvo
      │        │                   │
      ├──── equalizador.js         │   a curva de cada música, o que fica gravado (19)
@@ -63,7 +65,7 @@ Enquanto os scripts carregam e o boot roda, `#view` mostra o logo da onda pulsan
    - Num navegador que não deixa guardar nada (modo privado, página sem armazenamento), a recusa vem na hora: a Trilha usa `Map`s em memória, e `V.store.persistent` fica `false`.
    - **Quem já tem biblioteca** (há um `vitrola:player` no `localStorage`) não cai na memória por um banco lento (1.7.1): a espera vai a 45 s, com até 3 tentativas, e a tela explica a demora. Se nem assim abrir, aparece "A biblioteca não abriu", com "Tentar de novo" e "Abrir sem ela, só por agora" (`V.store.skip()`). Até a 1.7, passados 5 s, a Trilha abria vazia, como se a biblioteca tivesse sumido, e ainda gravava por cima do estado do player.
    - Se o navegador fechar o banco no meio do uso (falta de memória, limpeza), a próxima leitura ou gravação abre outro.
-3. Lê os ajustes (`settings`: cor dinâmica, busca de fotos e capas, interface; e `sorts`) do store `kv`.
+3. Lê os ajustes (`settings`: cor dinâmica, busca de fotos e capas, busca de letras, letra no player, interface; e `sorts`) do store `kv`.
 4. `L.load()` carrega tracks, capas, playlists, pastas vinculadas e histórico, e chama `rebuild()`. Na primeira abertura da 1.3.1, também refaz o que tinha vindo do caminho nas músicas lidas antes (seção 4.3). Logo depois, `V.art.init()` diz se as fotos e capas achadas pela busca valem (só com ela ligada), antes da primeira tela (seção 14).
 5. Se a biblioteca está vazia e `demoDone` não existe, `V.demo.install()` cria os 6 álbuns de exemplo.
 6. `V.eq.load()` lê as curvas do equalizador (seção 19) e, depois dele, `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar. Nesta ordem, a música restaurada já aparece com a curva dela.
@@ -123,7 +125,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
       Os endereços (`blob:`) das que saíram são soltos só um minuto depois (`dropUrls`, 1.8.1): a tela ainda as mostra até se refazer, e uma que não tivesse carregado apareceria em branco.
 
       As sobras de uma importação ou de um envio interrompido saem com `sweepCovers()`, que `sync.js` chama uma vez, ao abrir, e só quando não há nada para receber. Se alguma leitura do banco falhou ao abrir, ela não apaga nada: sem a lista inteira de músicas, uma capa em uso pareceria sobra.
-   5. **Letra:** a embutida (USLT, `LYRICS`, `©lyr`) ou um `.lrc` com o mesmo nome ao lado. O `.lrc` vence se for sincronizado ou se não houver letra embutida, e é lido com `u.readText` (UTF-8, UTF-16 ou, sem nenhum dos dois, Windows-1252, 1.9). `lyr` fica 2 para sincronizada e 1 para texto simples. Quem grava é `fileLyrics`, que numa releitura não perde a letra escolhida pela pessoa nem a achada na internet (20.4).
+   5. **Letra:** a embutida (USLT, `LYRICS`, `©lyr`) ou um `.lrc` com o mesmo nome ao lado. O `.lrc` vence se for sincronizado ou se não houver letra embutida, e é lido com `u.readText` (UTF-8, UTF-16 ou, sem nenhum dos dois, Windows-1252, 1.9). `lyr` fica 2 para sincronizada e 1 para texto simples. Quem grava é `fileLyrics`, que numa releitura não perde a letra escolhida pela pessoa nem a achada na internet (20.4). `L.parseLRC` aceita as variações que aparecem por aí (1.9.3): várias marcas por linha, `[offset:]`, `[mm:ss:xx]` com dois-pontos, marcas por palavra (`<mm:ss.xx>`, que saem), e o verso com a tradução no mesmo instante, que viram um verso de duas linhas. Com menos de 3 tempos diferentes, não dá para acompanhar: vira texto, sem as marcas.
    6. Guarda o áudio conforme o modo:
       - `copy` → `media: { id, blob }`;
       - `link` → `media: { id, handle }`;
@@ -192,7 +194,7 @@ No Spotify, cada artista de uma faixa (principal ou participação) é listado �
 **Onde cada regra roda:**
 - 1 a 3 dependem só da música: `creditsOf` roda na importação e em `L.load()` (que também arruma as bibliotecas gravadas antes da 1.3, sem precisar importar de novo) e o resultado fica em `t.artists`.
 - 4 depende da biblioteca inteira: `rebuild()` refaz `known` (todos os nomes de `t.artists` e dos artistas do álbum), limpa os caches e grava em `L.credits` (id → nomes) só as músicas que mudam.
-- Antes de calcular os créditos, `known` perde os nomes compostos de outros nomes conhecidos. Sem isso, "(feat. Biffe & Hakuro)" no título de uma música punha "Biffe & Hakuro" em `known`, e "Massaru, Biffe & Hakuro", no título de outra, virava Massaru e "Biffe & Hakuro" (a divisão em menos partes), que aparecia repetido nos créditos e ganhava página na tela Artistas. Uma passada basta: as partes de um composto são mais curtas e também se dividem em nomes que ficam. Depois dela, o cache `parts` é limpo.
+- Antes de calcular os créditos, `known` perde os nomes compostos de outros nomes conhecidos. Sem isso, "(feat. Birel & Hamiro)" no título de uma música punha "Birel & Hamiro" em `known`, e "Masoro, Birel & Hamiro", no título de outra, virava Masoro e "Birel & Hamiro" (a divisão em menos partes), que aparecia repetido nos créditos e ganhava página na tela Artistas. Uma passada basta: as partes de um composto são mais curtas e também se dividem em nomes que ficam. Depois dela, o cache `parts` é limpo.
 - `L.artistsOf(t)` devolve `L.credits.get(id)` ou `t.artists`. É o que a interface, a busca de artistas, o player (Media Session) e a Retrospectiva usam. A exibição junta os nomes com ", ", e cada nome é um link para a página do artista. Quando há mais de um, "Ir para o artista" no menu abre um submenu com cada um.
 
 ### 4.2 Artista do álbum
@@ -253,12 +255,18 @@ A conta não lê arquivos e não depende de permissão, então vale para os trê
    - `session`: pega da memória;
    - `blob`: lê do IndexedDB;
    - `handle`: confere a permissão e lê o arquivo.
-3. Cria o `blob:` URL (o anterior é revogado), aplica o volume e, se houver `at`, posiciona depois do `loadedmetadata`. Com alguma curva do equalizador em uso, `V.som.ready()` vem antes (até meio segundo, só na primeira música), e `V.eq.swap()` troca a curva junto com o arquivo (19.6).
+3. Cria o `blob:` URL (o anterior é revogado), aplica o volume e, depois do `loadedmetadata`, posiciona no ponto pedido (`P.pendingTime`: o `at`, ou o que a pessoa escolheu na barra enquanto a música abria). Com alguma curva do equalizador em uso, `V.som.ready()` vem antes (até meio segundo, só na primeira música), e `V.eq.swap()` troca a curva junto com o arquivo (19.6).
 4. **Erros:** o código (`session`, `codec`, `missing`, `permission`, `error`) vai no evento `play-error`, e `ui.js` mostra o toast certo. Em reprodução automática, pula até 3 falhas seguidas; com `permission`, espera a pessoa.
 5. **Safari:** no primeiro clique, `unlock()` toca um WAV silencioso para liberar o áudio.
-6. **Pausar enquanto abre** (1.7.1): a música termina de carregar e fica pronta, mas não começa (`halt`). Antes, a pausa se perdia, e ela tocava assim mesmo.
+6. **Pausar enquanto abre** (1.7.1): a música termina de carregar e fica pronta, mas não começa (`halt`). Antes, a pausa se perdia, e ela tocava assim mesmo. Tocar de novo antes de ela abrir só desfaz o `halt` (1.9.3).
+7. **A música que já está no `<audio>`** não é buscada de novo (`reused`, 1.9.3): próxima e anterior em seguida, ou tocar a mesma outra vez, só voltam ao ponto pedido. Se o arquivo mudou desde que foi aberto, o erro do `<audio>` faz buscar de novo.
 
-**O som é o do arquivo.** O `<audio>` recebe o `Blob` original: a importação copia os bytes, a conexão entre aparelhos manda os mesmos bytes, e, sem equalizador, não há Web Audio nem conversão no caminho. A única coisa que muda o som é `audio.volume`. O que foi medido está no `AGENTS.md`, seção "Versão 1.7.1". Com uma curva em uso (1.8), o som passa pelo `som.js`, onde uma música sem curva continua saindo igual (19.5).
+**Entre uma música e outra,** o `<audio>` ainda é o da de antes. Por isso (1.9.3):
+- `loadedId` é a música que está no `<audio>`; `P.current`, a escolhida. O `ended` e o `error` da de antes não valem mais: quem manda é a que está abrindo;
+- `placed` diz que o `<audio>` já está no ponto pedido. Antes disso, `P.time()` devolve `P.pendingTime`, e não o 0 que o `<audio>` marca;
+- `P.isPlaying()` é o que está soando agora. **`P.isOn()`** é o que a pessoa pediu: tocando, ou abrindo para tocar. Os botões de tocar e pausar, o teclado e a trava entre cópias usam `isOn()`, e por isso o botão não pisca de uma música para outra.
+
+**O som é o do arquivo.** O `<audio>` recebe o `Blob` original: a importação copia os bytes, a conexão entre aparelhos manda os mesmos bytes, e, sem equalizador, não há Web Audio nem conversão no caminho. A única coisa que muda o som é `audio.volume`. O que foi medido está em `docs/HISTORICO.md`, seção "Versão 1.7.1". Com uma curva em uso (1.8), o som passa pelo `som.js`, onde uma música sem curva continua saindo igual (19.5).
 
 ### 5.3 Detalhes
 - **Pré-carga:** com menos de 15 s para acabar, já pede o `Blob` da próxima música (`prefetchNext`).
@@ -346,15 +354,28 @@ valor  { id, at, s, ti, ar, al }
 ### 6.3 Tocando agora
 - `#np` é um diálogo modal (`aria-modal`). Ao abrir, o resto do app fica `inert` e o foco vai para dentro; ao fechar, volta ao botão que abriu.
 - Não abre com o Fluxo na frente, e abrir o Fluxo fecha a tela cheia (seção 15). A fila flutuante das telas médias fica por baixo dela.
-- A tecla Q, com a tela cheia aberta, mostra a aba A seguir.
-- Três abas:
-  - **Letra** (`paintLyrics`): sem letra, o painel diz por quê e oferece a busca (`V.letras.emptyHTML`, 20.5). Sincronizada, com o verso atual destacado, rolagem suave e clique num verso para pular até ele. No computador quem rola é o painel; no celular a letra fica embaixo dos botões, e quem rola é a tela inteira, só depois de a pessoa descer até a letra (`followLyric`, 1.7.1);
-  - **A seguir;**
-  - **Detalhes.**
-- **Volume** (1.9, só no computador): `#np-mute` e `#np-vol`, embaixo dos botões. A tela cheia cobre a barra do player, onde fica o outro. `UI.paintVolume` pinta os três (barra, tela cheia e Fluxo).
-- **Celular deitado** (altura até 480 px, 1.7.1): a capa de um lado, o nome, a barra e os botões do outro, tudo na primeira tela; as abas ficam embaixo.
-- Um único `requestAnimationFrame` atualiza o tempo e a letra enquanto toca. Pausado, nada roda.
+- **Uma coluna só, em qualquer janela** (1.9.3): a capa, o nome, a letra, o tempo e os botões. A letra fica sempre embaixo do nome. `--np-art` (a capa) e `--np-lyr` (o lugar da letra) saem só do tamanho da janela, e o lugar fica guardado também sem letra: de uma música para outra, nada muda de tamanho nem de lugar. Medidas em `docs/DESIGN.md`.
+- A tela abre sempre na aba **Capa**, com o foco no botão de tocar. `npGo(aba)` troca de aba. Esc (`UI.npUp`) e Voltar desfazem uma coisa por vez: primeiro voltam para a capa, depois fecham. No celular, puxar a tela para baixo também fecha (o começo do gesto não pode ser numa faixa, numa letra que rola nem num painel). A tecla Q mostra a aba A seguir.
+- Quatro abas:
+  - **Capa:** a capa e, embaixo do nome, a letra andando (`#np-lyr`, um rolo) ou, no celular (`npSlim`), o verso de agora e os próximos (`#np-verso`, uma legenda). Sem letra, `#np-none` diz o motivo em poucas palavras (`V.letras.whyNot`), e clicar leva à aba Letra;
+  - **Letra:** a letra inteira, no lugar da capa (`#np-panel`, um rolo; seção 21). Sem letra, o painel diz por quê e oferece a busca (`V.letras.emptyHTML`, 20.5);
+  - **A seguir** e **Detalhes:** a partir de 1000 px de largura (`npWide`), abrem ao lado da coluna, que não se mexe (`.beside`). Abaixo disso, no lugar da capa (`.panel`), com uma linha do verso embaixo.
+- **Volume** (1.9, só no computador): `#np-mute` e `#np-vol`, no canto de baixo à direita. A tela cheia cobre a barra do player, onde fica o outro. `UI.paintVolume` pinta os três (barra, tela cheia e Fluxo).
+- **Celular deitado** (altura até 480 px, 1.7.1): a capa de um lado, o nome, a barra e os botões do outro; embaixo dos dois, de ponta a ponta, o verso. As abas ficam no alto, e nada rola (1.9.3).
+- Um único `requestAnimationFrame` atualiza o tempo e a letra (`V.verso.tick`) enquanto toca, e só escreve na página o que mudou (1.9.3: antes, eram os mesmos textos, 60 vezes por segundo). Pausado, nada roda.
 - **Arrastar a barra de tempo** (1.8.1): o ponto escolhido é da música em que o arrasto começou (`bar.track`). Se ela acabar com a barra ainda na mão, soltar não mexe na que entrou. Um toque que o sistema toma no meio (gesto de voltar, ligação) termina o arrasto sem mudar nada, e a barra volta a andar. A onda do Fluxo faz igual.
+
+### 6.3.1 O verso no player
+
+`#bar-verso`, uma legenda de uma linha embaixo da capa, do nome e dos botões da barra do player, em todas as telas da Clássica (1.9.3). `UI.paintVerso()` liga a classe `sing` no `<html>`, que dá à barra a altura a mais (`--bar-h`): no computador, em todas as músicas, se a biblioteca tem alguma letra que acompanhe, para os botões não saírem do lugar; no celular, só nas músicas com verso. A chave é `UI.settings.verso` (Ajustes → Letras → "Letra no player").
+
+### 6.3.2 O teclado
+
+O ouvinte geral fica em `js/app.js`. Desde a 1.9.3:
+
+- **Espaço** toca e pausa. Só aperta o botão que tem o foco se a pessoa chegou a ele pelo teclado (`viaKeys`: a última coisa usada quando o foco chegou ali). Depois de um clique em "próxima", espaço pausa, e não pula outra.
+- **Numa faixa** (a barra da música, o volume), as setas, Home, End e PageUp/PageDown são dela; as outras teclas continuam sendo atalhos.
+- **Segurar uma tecla** não repete a ação (`e.repeat`), a não ser as setas.
 
 ### 6.4 Cor dinâmica
 `UI.applyAccent(track)` pega a cor dominante da capa (calculada na importação) e gera duas variações com contraste suficiente, uma para o tema claro e outra para o escuro (`u.accentFrom`). Elas entram em `--dyn-l` / `--dyn-d` com a classe `dyn` no `<html>`. Sem capa, ou com a opção desligada em Ajustes, volta ao coral. Veja `docs/DESIGN.md`.
@@ -555,7 +576,7 @@ O IndexedDB é por origem. O app no endereço `https` não vê a biblioteca do a
 
 ## 14. Fotos e capas da internet (`js/artwork.js`)
 
-Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busca, opcional, traz fotos de artistas e capas para álbuns sem capa nos arquivos. Resumo e regras no AGENTS.md ("Fotos e capas da internet"); fontes e limites em `docs/REFERENCIAS.md`.
+Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busca, opcional, traz fotos de artistas e capas para álbuns sem capa nos arquivos. Resumo e regras em `docs/HISTORICO.md` ("Fotos e capas da internet"); fontes e limites em `docs/REFERENCIAS.md`.
 
 ### 14.1 Pedidos à API do Deezer
 - **JSONP num iframe isolado.** A API não manda `Access-Control-Allow-Origin` (conferido em 21 de dezembro de 2026), então o navegador não deixa ler a resposta de um `fetch`, e ela vem como script (`&output=jsonp&callback=...`). Um iframe `sandbox="allow-scripts"` (sem `allow-same-origin`, com `srcdoc`) carrega esse script e devolve os dados por `postMessage`. O app só aceita mensagens desse iframe, com o número do pedido, e confere cada campo que usa.
@@ -591,7 +612,7 @@ Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busc
 
 ## 15. Fluxo (`js/fluxo.js`, `js/rio.js`)
 
-A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua igual por baixo. São duas partes: o **palco** (`fluxo.js`: capa, título, letra, onda, controles) e o **rio** (`rio.js`, 1.7: o que ouvir em seguida). Visual em `docs/DESIGN.md` ("Fluxo"); regras no AGENTS.md ("Fluxo, a interface alternativa").
+A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua igual por baixo. São duas partes: o **palco** (`fluxo.js`: capa, título, letra, onda, controles) e o **rio** (`rio.js`, 1.7: o que ouvir em seguida). Visual em `docs/DESIGN.md` ("Fluxo"); regras em `docs/HISTORICO.md` ("Fluxo, a interface alternativa").
 
 ### 15.1 Camadas e estados
 - `#fx` (`z-index` 44) cobre a tela inteira, e `#app` fica `inert`. Menus, diálogos e avisos ficam em `#layer` e `#toasts`, fora do `#app`, e aparecem por cima. A tela cheia (`#np`, 40) e o Fluxo nunca ficam abertos juntos. A fila flutuante das telas médias (30) fica por baixo dos dois.
@@ -609,9 +630,10 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - **Volume do trecho:** `sample(onda, fração)` dá o volume perto do ponto que toca; vira `--amp`, que aumenta o campo de cor em até 6%.
 - **Título:** `titleSize` escolhe o tamanho pelo comprimento; cada palavra entra com um atraso de 60 ms.
 - **A capa é um baralho** (1.7): arrastada para o lado, com o dedo ou o mouse, ela troca a música. A que vem aparece por baixo (`P.peek`), e solta depois de 28% da largura, ou num peteleco, ela sai da tela. Para a direita, `P.prev(true)`: a anterior de verdade, e não o começo desta. Sem música daquele lado, a capa resiste e volta.
-- **Letra em linhas:** `lineAt(linhas, tempo)` escolhe a linha cantada; três linhas na tela (a anterior, a atual e a próxima). Tocar nelas abre a letra inteira. Numa música sem letra (1.9), o botão "Letra" leva à busca na internet (`V.letras.ask`, 20.5).
-- **Letra inteira** (`setWhole`, `#fx-all`, 1.7): o rio sai, a linha cantada fica no alto, e as outras rolam. Tocar num verso leva a música até ele. Rolar com o dedo ou a roda pausa o acompanhamento por 4 s. Sem os tempos, o texto corrido só existe assim. Enquanto ela está aberta e a música toca, a tela não apaga (`navigator.wakeLock`).
-- **Descanso** (classe `idle`, 1.7): com a música tocando e ninguém mexendo por 5 s (10 s no toque), ou com um toque na capa, saem a barra de cima, o rio e os botões, e ficam a capa, o título, a letra e a onda; no toque, também os três botões do meio. Tudo isso é `opacity` e `transform`: `--drop`, medido pelo `fluxo.js`, é quanto a onda desce para o lugar que ficou livre. Mexer o mouse, uma tecla ou um toque traz de volta. O toque que acorda não aperta o que estava escondido; usar o que ficou à vista não acorda. Não descansa sozinho com a música pausada, nem com um diálogo, um menu ou o rio aberto, ou com o teclado num cartão do rio ou na busca.
+- **O palco é uma coluna no meio** (1.9.3): a capa, o título, o artista, a letra e a onda. `--art` (a capa) e `--lyr` (o lugar da letra) saem só da janela, com ou sem letra. Só com o celular deitado o título e os botões vão para o lado da capa; a letra continua embaixo.
+- **Letra** (`paintLyr`, seção 21): no computador, `#fx-all`, um rolo embaixo do artista; no celular (`tight`), `#fx-lyr`, uma legenda; com o rio aberto, `#fx-verso`, uma linha embaixo da onda. O botão "Letra" (`lyrOn`) mostra e esconde. Numa música sem letra (1.9), ele leva à busca na internet (`V.letras.ask`, 20.5).
+- **Letra inteira** (`setWhole`, 1.7): o botão das linhas (`#fx-lyr-all`) põe o mesmo `#fx-all` no lugar da capa e do rio (`.lyr-all`). No celular, tocar nos versos também abre. O mesmo botão, Esc ou Voltar fecham.
+- **Descanso** (classe `idle`, 1.7): com a música tocando e ninguém mexendo por 5 s (10 s no toque), ou com um toque na capa, saem a barra de cima, o rio e os botões, e ficam a capa, o título, a letra e a onda; no toque, também os três botões do meio. É só `opacity`: nada muda de lugar nem de tamanho (1.9.3; antes, a onda descia e a capa crescia). Mexer o mouse, uma tecla ou um toque traz de volta. O toque que acorda não aperta o que estava escondido; usar o que ficou à vista não acorda. Não descansa sozinho com a música pausada, nem com um diálogo, um menu ou o rio aberto, ou com o teclado num cartão do rio ou na busca.
 - **Mudanças grandes** (abrir o rio, a letra inteira): `flip(mudança)` mede antes e depois e anima a diferença só com `transform` (440 ms), sem refazer o layout a cada quadro. Com `prefers-reduced-motion`, troca direto.
 - **Tela inteira de verdade** (`F.screen`, 1.7, só no computador): F ou o botão `#fx-screen`; sair do Fluxo sai dela.
 - **Teclado do celular:** `fit()` acompanha o `visualViewport`, para a busca do rio não ficar embaixo do teclado.
@@ -621,7 +643,7 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - `L.getFile` → `decodeAudioData` num `OfflineAudioContext` de 8 kHz (ou 22,05 kHz, ou 44,1 kHz, o menor que o navegador aceitar) → `peaks`: 480 pontos de volume (RMS) de 0 a 1, com no máximo ~400 amostras lidas por ponto.
 - Guardadas em memória, as últimas 30 (`cache`, um mapa em ordem de uso).
 - **Limites:** 12 minutos e 64 MB; no celular ou com menos de 4 GB de memória (`navigator.deviceMemory`), 6 minutos e 24 MB. Fora deles, ou num formato que o navegador não abre, fica `calmWave`, a ondulação regular.
-- **Passar o mouse ou arrastar** mostra o tempo daquele ponto e, com letra sincronizada, o verso cantado ali.
+- **Passar o mouse** mostra o tempo daquele ponto e o verso cantado ali. **Arrastando,** a dica diz só o tempo: a letra, embaixo do título, já acompanha o dedo (1.9.3).
 - **No toque**, o arrasto só vale de lado (1.8.1): se o dedo sair para cima ou para baixo antes disso (`dragAt`), a música fica onde está.
 
 ### 15.4 O rio (`js/rio.js`, 1.7)
@@ -629,7 +651,7 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - **Aberto** (`F.open`): sobe até quase o topo e vira uma lista, com o palco numa faixa em cima. Aí tocar num álbum abre, e ▶ toca. Sobe pelo botão ⌃, puxando 40 px para cima no toque, ou ao abrir um álbum; recolhe pelo mesmo botão, tocando na faixa, puxando 70 px para baixo no começo da lista, por Esc ou pelo Voltar.
 - **Um álbum, artista ou playlist aberto** (`F.into`): toma o lugar das abas, com voltar, tocar, o modo aleatório, + (uma playlist: a tela de montar, 7.2) e ⋯. Se foi ele que fez o rio subir, sair dele recolhe.
 - **Dados:** cada aba (`TABS`) é uma lista `{ n, item(k) }` (`listFor`, `found` para a busca, `inside` para o que está aberto), e os cartões são montados de 40 em 40, conforme a rolagem (`grow`). `render()` refaz quando a biblioteca, a fila, as curtidas ou as playlists mudam, sem perder a rolagem nem o foco; trocar de música só passa a marca para outro cartão (`mark`). `reveal(lista, cartão)` rola só a lista: `scrollIntoView` rolaria também o Fluxo.
-- **Celular pequeno ou deitado:** baixo, só cabem as abas; tocar numa delas abre a lista.
+- **Janela baixa** (`low`: menos de 920 px de altura no computador, menos de 830 px no celular em pé, ou o celular deitado): com o rio baixo, ficam só as abas, e o lugar dos cartões vai para a capa e a letra (1.9.3). Tocar numa aba abre a lista.
 - **A busca** põe primeiro o melhor resultado, se for um artista ou álbum, e depois as músicas (12 com o rio baixo, até 200 com ele aberto), os artistas e os álbuns. No celular, abrir a busca já sobe o rio: o teclado cobriria os resultados.
 - API para o resto do app: `F.chip(aba, foco)`, `F.openInto(chave)` (`'album:<id>'`), `F.goTo(rota)` e `F.rio { start, reset, rise, back, state }`.
 
@@ -640,7 +662,7 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 
 ## 16. Aparelhos conectados (`js/sync.js`, `js/nostr.js`, `js/qr.js`, `js/aparelhos.js`)
 
-Versão 1.5 (com a 1.6: o leitor de código no celular e a conexão direta em roteadores sem multicast, seção 16.11; e a 1.7: as novas tentativas sozinhas e o caminho entre dois roteadores da casa, 16.13). O celular com as mesmas músicas do computador e, nos dois, as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva. Resumo, regras e limites no AGENTS.md ("Aparelhos conectados"); visual em `docs/DESIGN.md`; fontes em `docs/REFERENCIAS.md`.
+Versão 1.5 (com a 1.6: o leitor de código no celular e a conexão direta em roteadores sem multicast, seção 16.11; e a 1.7: as novas tentativas sozinhas e o caminho entre dois roteadores da casa, 16.13). O celular com as mesmas músicas do computador e, nos dois, as mesmas curtidas, playlists, contagens, tocadas recentemente e Retrospectiva. Resumo, regras e limites em `docs/HISTORICO.md` ("Aparelhos conectados"); visual em `docs/DESIGN.md`; fontes em `docs/REFERENCIAS.md`.
 
 ### 16.1 Três caminhos
 
@@ -1213,7 +1235,7 @@ Dadas as regras, os artistas e o título, na ordem:
 - **O limitador começa abaixado** e leva uns 100 ms para soltar. Um som constante de −160 dB o acorda antes de a música chegar: em silêncio, o navegador nem o põe para trabalhar.
 - **A intensidade** multiplica os 10 valores (`scale`). 0 é o mesmo que desligar.
 
-As medidas estão no `AGENTS.md`, "Versão 1.8".
+As medidas estão em `docs/HISTORICO.md`, "Versão 1.8".
 
 ### 19.6 Quando o caminho existe
 
@@ -1282,7 +1304,7 @@ A busca, opcional e desligada no começo, preenche as letras que faltam. A fonte
 - **Quando:** ao ligar, 5 s depois de abrir o app, 9 s depois de a biblioteca mudar e quando a internet volta (`online`).
 - **Quando não dá:** sem resposta, a busca para na primeira música; com três respostas estranhas seguidas, também. Nada fica marcado, e ela tenta de novo em 2 minutos (`PAUSE`). Se a letra não couber no aparelho, para e diz por quê, até a pessoa pedir ou abrir o app de novo.
 - **Uma cópia parada** (18) não busca.
-- **Evento `lyrics`** (id da música): a procura começou ou terminou, ou a letra mudou. `ui.js` e `fluxo.js` redesenham se for a música da tela.
+- **Evento `lyrics`** (id da música): a procura começou ou terminou, ou a letra mudou. Se for a da música atual, `verso.js` lê a letra de novo e avisa as telas com o evento `letra` (seção 21).
 
 ### 20.4 O que fica guardado (`L.setLyrics`, `fileLyrics`, em `js/library.js`)
 
@@ -1321,7 +1343,8 @@ A busca, opcional e desligada no começo, preenche as letras que faltam. A fonte
 
 - **Diálogo** (`pick`): "Trocar", embaixo da letra; "Trocar letra…" ou "Buscar letra…", no ⋯ da música que está tocando. A lista vem com as que acompanham na frente e, entre elas, a de duração mais parecida; a duração igual à do arquivo fica em destaque. Também abre um `.lrc`, volta à do arquivo (`own`) e tira a letra. Funciona com a busca desligada: é um pedido da pessoa.
 - **Fluxo:** o botão "Letra" aparece também sem letra. Com a busca desligada, pergunta se quer ligar; senão, abre o diálogo.
-- **Ajustes → Letras:** a chave, o andamento (`#lyr-status`; o leitor de tela só lê o fim, não cada número) e "Procurar de novo", que aparece quando falta alguma letra.
+- **Embaixo do nome da música,** em "Tocando agora" (1.9.3): o mesmo motivo, em poucas palavras (`whyNot`): "Buscar letras na internet", "Letra não encontrada", "Instrumental". Clicar abre o painel.
+- **Ajustes → Letras:** a chave da busca, a chave "Letra no player" (6.3.1), o andamento (`#lyr-status`; o leitor de tela só lê o fim, não cada número) e "Procurar de novo", que aparece quando falta alguma letra.
 
 ### 20.6 Dentro do artefato
 
@@ -1331,3 +1354,64 @@ A busca, opcional e desligada no começo, preenche as letras que faltam. A fonte
 
 - As letras são escritas pela comunidade do LRCLIB: uma ou outra vem com erro ou fora do tempo. O caminho é "Trocar". Ainda não dá para adiantar ou atrasar uma letra.
 - Uma versão com a mesma duração e outra gravação pode vir com os tempos um pouco fora.
+
+## 21. A letra na tela (`js/verso.js`, 1.9.3)
+
+Tudo o que é da letra que acompanha a música mora aqui: que letra é a da música atual, que verso está sendo cantado e como ela se desenha. As telas só dizem **onde** e **quando** querem a letra. Até a 1.9.2, `ui.js` e `fluxo.js` liam a letra e procuravam a linha cada um por conta própria, e as duas telas discordavam.
+
+`verso.js` é carregado depois de `player.js` e antes de `ui.js` e `fluxo.js`. Sem `document` (no Node), só exporta as contas.
+
+### 21.1 O que ele sabe
+
+| Em `V.verso` | O que é |
+| --- | --- |
+| `id` | A música desta letra. Entre uma música e outra, ainda é a de antes: a tela não pisca vazia |
+| `lines` | Os versos, `[{ t, s }]`, ou `null` se a letra não tem os tempos. `s` pode ter duas linhas (o verso e a tradução) |
+| `text` | A letra sem os tempos |
+| `i` | O verso que está sendo cantado; −1 antes do primeiro |
+| `has()` | A música atual tem letra, de um jeito ou de outro |
+| `at(t)`, `lineAt(linhas, t)` | O verso no instante `t`. `at` acende 0,15 s antes, que é como o ouvido espera |
+| `lit` | A tela do aparelho está presa acesa por causa da letra |
+
+**Quando ela é lida:** no `track`; no `lyrics` da música atual; e no `library`, se o que se sabe da letra da música atual mudou (pasta relida, outro aparelho). Depois de ler, emite **`letra`** (id), e cada tela arruma o que está em volta: `paintVerso` em `ui.js`, `paintLyr` em `fluxo.js`.
+
+**O relógio é de quem está na frente:** o laço de `ui.js` ou o de `fluxo.js` chama `tick()`, que só redesenha quando o verso muda. No meio de um arrasto, chamam `tick(t)` com o ponto em que o dedo está; por isso a letra acompanha a barra também com a música pausada.
+
+### 21.2 O rolo: `V.verso.rolo(caixa, { on, none, end, lit })`
+
+A letra inteira, que anda sozinha.
+
+- `on()`: a caixa está à vista e, agora, é da letra (em "Tocando agora", o mesmo `#np-panel` serve à fila e aos detalhes). `none(música)` e `end(música)`: o HTML para quando não há letra e o que vem depois do último verso. `lit()`: com ela aberta, a tela não apaga.
+- **Cada verso é um botão** (`.ln`) que leva a música até ele. Só um entra no Tab; ↑ e ↓ andam entre eles.
+- **Rolar com o dedo, a roda ou o teclado** pausa o acompanhamento por 4 s.
+- **Onde o verso cantado fica** (`center`): numa caixa baixa, até uns 260 px, no alto; numa alta, a um terço dela. Quando a caixa muda de tamanho, ele volta ao lugar.
+- **O tamanho da letra** é do CSS: `--ln`, limitado pela altura da caixa (`min(--ln, max(17px, 13.5cqh))`).
+
+### 21.3 A legenda: `V.verso.legenda(elemento, { on, ahead, text })`
+
+O verso de agora e, se couberem **inteiros**, os `ahead` próximos. O elemento é um botão, que abre a letra inteira.
+
+- **A caixa tem altura fixa, no CSS.** O verso comprido diminui até 14 px; se nem assim couber, vira uma linha só.
+- **Uma linha só** (a classe `one`, no HTML, ou uma caixa em que não cabem duas): o verso que passa da largura corre para o lado enquanto é cantado, com a duração do próprio verso, e para quando a música pausa.
+- `text()`: serve também o começo de uma letra sem os tempos.
+
+### 21.4 Onde cada uma está
+
+| Elemento | Tela | Tipo |
+| --- | --- | --- |
+| `#np-lyr` | "Tocando agora", embaixo do nome, no computador | rolo |
+| `#np-verso` | O mesmo lugar, no celular; e, com a fila ou os detalhes no lugar da capa, uma linha embaixo deles | legenda |
+| `#np-panel` | "Tocando agora", aba Letra | rolo |
+| `#bar-verso` | O player, em todas as outras telas | legenda, uma linha |
+| `#fx-all` | Fluxo, embaixo do artista, no computador; e a letra inteira | rolo |
+| `#fx-lyr` | Fluxo, embaixo do artista, no celular | legenda |
+| `#fx-verso` | Fluxo com o rio aberto, embaixo da onda | legenda, uma linha |
+
+**Para pôr a letra em mais um lugar:** uma caixa de tamanho fixo no HTML e no CSS, uma chamada de `rolo` ou de `legenda`, e o grupo certo em `tests/verso.mjs`. O passo a passo está nas receitas do `AGENTS.md`.
+
+### 21.5 Regras
+
+- **Embaixo da capa e do nome, nunca ao lado.** Foi a pessoa que pediu.
+- **A letra nunca empurra nada.** A caixa tem tamanho fixo, que sai da janela; o texto é que se ajeita dentro dela. `tests/verso.mjs tamanhos` confere em 13 tamanhos de janela, com versos de uma palavra a várias linhas.
+- **Um botão da letra não tem `aria-label`:** o nome dele, para o leitor de tela, é o próprio verso.
+- **A tela acesa** (`awake`, com `navigator.wakeLock`): só com a música tocando, a página à vista e uma letra aberta de um jeito que peça isso (`lit`). No player, não.

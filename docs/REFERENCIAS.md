@@ -133,7 +133,7 @@ Antes de propor nomes, em 20 de dezembro de 2026, buscamos apps e serviços de m
 ### Fotos e capas (versão 1.4)
 
 - **Deezer, a fonte escolhida.** A [API pública](https://developers.deezer.com/api) responde sem conta e sem chave, busca por nome e traz fotos de artistas e capas de álbuns em vários tamanhos (até 1000 px).
-- **Regras do Deezer:** a [FAQ de desenvolvedores](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers) diz que as imagens não podem ser guardadas ("No, images are not allowed to be stored for legal reasons"), que nomes de artistas e músicas podem, e que uso comercial precisa de um acordo com o Deezer. A Trilha guarda cópias das imagens mesmo assim, a pedido do dono, por ser um app pessoal (AGENTS.md, "Fotos e capas da internet").
+- **Regras do Deezer:** a [FAQ de desenvolvedores](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers) diz que as imagens não podem ser guardadas ("No, images are not allowed to be stored for legal reasons"), que nomes de artistas e músicas podem, e que uso comercial precisa de um acordo com o Deezer. A Trilha guarda cópias das imagens mesmo assim, a pedido do dono, por ser um app pessoal (`docs/HISTORICO.md`, "Fotos e capas da internet").
 - **Limite de pedidos:** o Deezer não publica um número. Bibliotecas da comunidade citam 50 pedidos a cada 5 segundos ([deezer-ts](https://guiepi.github.io/deezer-ts/documents/Usage.html)). A Trilha faz no máximo 4 por segundo e espera quando a API responde com o erro de limite (código 4).
 - **Outras fontes consideradas:**
   - [Cover Art Archive](https://wiki.musicbrainz.org/Cover_Art_Archive/API), do MusicBrainz: aberta e sem chave, mas só tem capas de lançamentos, sem fotos de artistas, e pede o identificador MusicBrainz de cada álbum;
@@ -223,11 +223,11 @@ Consultado em 22 e 23 de dezembro de 2026.
 - **Ler o QR code no app:** [ZXing](https://github.com/zxing/zxing) core 3.5.3 (Apache 2.0). O leitor do Chromium (`BarcodeDetector`) depende dos serviços do Google e, dentro de um app sem o `meta-data` deles, derruba o WebView.
 - **Permissão de rede local:** a [página do Android](https://developer.android.com/privacy-and-security/local-network-permission) diz que a exigência vale para apps feitos para a API 37. O app novo é feito para a 36.
 - **O espaço livre que o navegador inventa:** o [aviso do Chromium](https://groups.google.com/a/chromium.org/g/blink-dev/c/7q0YGQNVkjs): desde a versão 133, `navigator.storage.estimate()` responde uma cota fixa, "o usado mais 10 GB", para um site não reconhecer a pessoa pelo tamanho do disco.
-- **O som:** medido, não lido. O método e os números estão no `AGENTS.md`, "Versão 1.7.1". A referência de cada arquivo saiu do `ffmpeg`, com o conversor de taxa soxr quando a placa tinha outra taxa. As músicas de teste foram feitas para isso: ruído rosa, acordes e batidas, com pico em −3 dB.
+- **O som:** medido, não lido. O método e os números estão em `docs/HISTORICO.md`, "Versão 1.7.1". A referência de cada arquivo saiu do `ffmpeg`, com o conversor de taxa soxr quando a placa tinha outra taxa. As músicas de teste foram feitas para isso: ruído rosa, acordes e batidas, com pico em −3 dB.
 
 ### Falta de espaço (versão 1.7.2)
 
-Lido no código do Chromium 145 em 23 de dezembro de 2026, e conferido em aparelhos simulados (`AGENTS.md`, "Versão 1.7.2").
+Lido no código do Chromium 145 em 23 de dezembro de 2026, e conferido em aparelhos simulados (`docs/HISTORICO.md`, "Versão 1.7.2").
 
 - **Quando o navegador apaga dados:** [`quota_settings.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/storage/browser/quota/quota_settings.cc): deve sobrar no disco o menor entre 2 GB e 10%. Abaixo disso, [`quota_temporary_storage_evictor.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/storage/browser/quota/quota_temporary_storage_evictor.cc) apaga dados sem a marca de permanentes, 5 minutos depois de abrir e, daí em diante, a cada 30.
 - **Quem o Chrome protege:** [`durable_storage_permission_context.cc`](https://github.com/chromium/chromium/blob/145.0.7632.218/chrome/browser/storage/durable_storage_permission_context.cc): sites instalados como app (no Android, também por um TWA) e os mais usados. Sem pergunta.
@@ -236,7 +236,7 @@ Lido no código do Chromium 145 em 23 de dezembro de 2026, e conferido em aparel
 
 ### Equalizador (versão 1.8)
 
-- **As funções e o formato do texto** vêm de um equalizador que a própria pessoa fez em outro projeto e já usa: as 10 faixas, as curvas com nome, as regras por música e por artista, os blocos, colar com resumo e as cópias. O texto precisava ser o mesmo, para ela colar o que já tem. O código da Trilha foi escrito do zero, e as respostas dos dois foram comparadas (`AGENTS.md`, "Versão 1.8").
+- **As funções e o formato do texto** vêm de um equalizador que a própria pessoa fez em outro projeto e já usa: as 10 faixas, as curvas com nome, as regras por música e por artista, os blocos, colar com resumo e as cópias. O texto precisava ser o mesmo, para ela colar o que já tem. O código da Trilha foi escrito do zero, e as respostas dos dois foram comparadas (`docs/HISTORICO.md`, "Versão 1.8").
 - **A norma:** [Web Audio API, do W3C](https://webaudio.github.io/web-audio-api/). Lido no [texto-fonte dela](https://github.com/WebAudio/web-audio-api) em 23 de dezembro de 2026:
   - `createMediaElementSource` tira o som do `<audio>` do caminho normal, de vez;
   - os filtros do `BiquadFilterNode` seguem o [Audio EQ Cookbook](https://webaudio.github.io/Audio-EQ-Cookbook/audio-eq-cookbook.html), de Robert Bristow-Johnson. É a conta que `V.curvas.response` repete para desenhar a curva;
@@ -254,6 +254,13 @@ Lido no código do Chromium 145 em 23 de dezembro de 2026, e conferido em aparel
   - qualquer site pode ler as respostas (`Access-Control-Allow-Origin: *`), e o `Retry-After` do 503, que vem quando ele está cheio, também.
 - **Direitos:** as letras são de quem as escreveu. A Trilha guarda no aparelho só as das músicas que a pessoa já tem, para uso dela, e nenhuma letra de verdade está no código, nos testes ou nestes documentos: as dos exemplos e dos testes foram escritas para isso.
 - **Outras fontes consideradas:** [Musixmatch](https://apis.guru/apis/musixmatch-com) e [Genius](https://github.com/johnwmillr/LyricsGenius) pedem cadastro e uma chave, que ficaria à mostra num app que é só uma página da web.
+
+### A letra na tela (versão 1.9.3)
+
+A pessoa pediu a letra "sempre embaixo da capa/título", "tipo do spotify mesmo". Como o Spotify faz, segundo a busca na web de 24 de dezembro de 2026 (as páginas não abriram daqui; vale o que os resultados mostraram):
+
+- **No celular,** os versos aparecem ao vivo logo abaixo da capa, na tela da música, e dali se abre a letra inteira. Vem ligado, e dá para desligar no menu ⋯: [anúncio do Spotify](https://newsroom.spotify.com/2026-02-04/lyric-translations-offline-previews/), [ajuda do Spotify](https://support.spotify.com/ao-en/article/lyrics/), [GSMArena](https://m.gsmarena.com/spotify_update_puts_lyrics_right_in_your_now_playing_screen-news-71340.php) e [Android Authority](https://www.androidauthority.com/spotify-now-playing-interface-lyrics-update-3636643/).
+- **O que veio daí:** a ordem (a capa, o nome, a letra), os versos à vista sem abrir nada e a chave para desligar. O desenho, o texto e o código são da Trilha.
 
 ### App para Android (versão 1.6)
 

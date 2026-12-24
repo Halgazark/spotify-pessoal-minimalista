@@ -242,7 +242,7 @@
       if (s.length === 2 && !v1) while (g >= 0 && same(parts[g], parent)) g--;
       const gp = g >= 0 && !GENERIC.test(parts[g]) ? parts[g].trim() : '';
       // Qual lado de "X - Y" é o artista: o que está nas tags do arquivo, o do nome do arquivo ou o
-      // da pasta de cima, nessa ordem ("Jean - Yebba/Yebba - Música.mp3" → Yebba, álbum Jean).
+      // da pasta de cima, nessa ordem ("Jade - Yelva/Yelva - Música.mp3" → Yelva, álbum Jade).
       let side = -1;
       if (s.length === 2 && !v1) {
         for (const is of [tagged, (n) => same(n, out.fileArtist || lead), (n) => same(n, gp)]) {
@@ -285,23 +285,33 @@
   }
 
   /* ---------- letras ---------- */
-  // LRC: "[01:02.50]verso" (várias marcas por linha e [offset:] aceitos).
+  // LRC: "[01:02.50]verso" (várias marcas por linha e [offset:] aceitos). As marcas de cada palavra (<01:02.80>) saem, e
+  // as linhas do mesmo instante (o verso e a tradução dele) viram um verso só.
   function parseLRC(text) {
     const lines = [];
     let offset = 0;
     for (const raw of String(text || '').split(/\r?\n/)) {
       const off = raw.match(/^\[offset:\s*([+-]?\d+)\]/i);
       if (off) offset = +off[1] / 1000;
-      const stamps = [...raw.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.,]\d{1,3})?)\]/g)];
+      const stamps = [...raw.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.,:](\d{1,3}))?\]/g)];
       if (!stamps.length) continue;
-      const words = raw.replace(/\[[^\]]*\]/g, '').trim();
-      for (const s of stamps) lines.push({ t: +s[1] * 60 + parseFloat(s[2].replace(',', '.')), s: words });
+      const words = raw.replace(/\[[^\]]*\]|<\d{1,3}:\d{1,2}(?:[.,:]\d{1,3})?>/g, '').replace(/\s+/g, ' ').trim();
+      for (const s of stamps) lines.push({ t: +s[1] * 60 + parseFloat(`${s[2]}.${s[3] || 0}`), s: words });
     }
-    if (lines.length < 3) return null;
     lines.sort((a, b) => a.t - b.t);
-    lines.forEach((l) => (l.t = Math.max(0, l.t - offset)));
-    return lines;
+    const out = [];
+    for (const l of lines) {
+      const last = out[out.length - 1];
+      if (!last || last.t !== l.t) out.push(l);
+      else if (l.s && l.s !== last.s) last.s = last.s ? `${last.s}\n${l.s}` : l.s;
+    }
+    if (out.length < 3) return null;
+    out.forEach((l) => (l.t = Math.max(0, l.t - offset)));
+    return out;
   }
+  // Um LRC que não serve para acompanhar (poucas marcas, ou todas iguais) aparece como texto, sem as marcas.
+  const LRC_MARKS = /\[(?:ar|ti|al|au|by|re|ve|la|tool|length|offset):[^\]\n]*\]|[[<]\d{1,3}:\d{1,2}(?:[.,:]\d{1,3})?[\]>]/gi;
+  const bareLRC = (text) => (/\[\d{1,3}:\d{1,2}(?:[.,:]\d{1,3})?\]/.test(text) ? text.replace(LRC_MARKS, '').trim() : text);
 
   /* ---------- capas ---------- */
   const pendingCovers = new Map();
@@ -593,9 +603,9 @@
         for (const n of splitNames(t.albumArtist)) known.add(u.norm(n));
       }
     }
-    // Nomes compostos de outros nomes conhecidos saem: "(feat. Biffe & Hakuro)" no título de uma
-    // música põe "Biffe & Hakuro" na lista dela, e com ele "Massaru, Biffe & Hakuro" viraria
-    // Massaru e "Biffe & Hakuro" (a divisão em menos partes), em vez de Massaru, Biffe e Hakuro.
+    // Nomes compostos de outros nomes conhecidos saem: "(feat. Birel & Hamiro)" no título de uma
+    // música põe "Birel & Hamiro" na lista dela, e com ele "Masoro, Birel & Hamiro" viraria
+    // Masoro e "Birel & Hamiro" (a divisão em menos partes), em vez de Masoro, Birel e Hamiro.
     // Uma passada basta: as partes de um composto também se dividem em nomes que ficam.
     const compound = [];
     for (const k of known) if (JOIN.test(k) && segment(k)) compound.push(k);
@@ -792,7 +802,8 @@
     try {
       const r = await store.get('lyrics', t.id);
       if (!r) return null;
-      return { text: r.text, synced: parseLRC(r.text), own: r.own || '' };
+      const synced = parseLRC(r.text);
+      return { text: synced ? r.text : bareLRC(String(r.text || '')), synced, own: r.own || '' };
     } catch {
       return null;
     }
@@ -1694,8 +1705,8 @@
   const PATH_RULES = 2;
   const sameNames = (a, b) => a.length === b.length && a.every((n, i) => u.norm(n) === u.norm(b[i]));
   // Música lida antes da 1.3.1, com as regras antigas de pasta: refaz o título, os artistas e o álbum
-  // que vieram do caminho, sem reler o arquivo ("Jean - Yebba/Jean - Yebba/Yebba - Música.mp3" dava
-  // artista e álbum "Jean - Yebba"; agora Yebba, álbum Jean). Um campo veio do caminho quando é igual
+  // que vieram do caminho, sem reler o arquivo ("Jade - Yelva/Jade - Yelva/Yelva - Música.mp3" dava
+  // artista e álbum "Jade - Yelva"; agora Yelva, álbum Jade). Um campo veio do caminho quando é igual
   // ao que as regras antigas tiravam dele; os que vieram das tags ficam. Devolve true se mudou.
   function repath(t) {
     if (!t.path || !DASH.test(t.path)) return false;

@@ -10,6 +10,7 @@
   const { $, $$, esc, icon } = u;
   const L = V.lib;
   const P = V.player;
+  const W = V.verso;
   const main = $('#main');
   const view = $('#view');
 
@@ -20,7 +21,7 @@
     lists: new Set(),
     q: '',
     mobile: matchMedia('(max-width: 759px)'),
-    settings: { dynColor: true, webArt: undefined, sorts: {} },
+    settings: { dynColor: true, webArt: undefined, sorts: {}, verso: true },
   };
 
   // Ícones do HTML estático: <i data-ic="nome"> vira SVG.
@@ -1431,20 +1432,24 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   function setRange(el, frac) {
     el.style.setProperty('--p', u.clamp(frac, 0, 1) * 100 + '%');
   }
+  // Roda a cada quadro: só escreve o que mudou. Reescrever o mesmo texto já faz o navegador refazer a tela, e eram 60
+  // vezes por segundo, a música inteira.
+  const put = (el, text) => el.textContent !== text && (el.textContent = text);
+  let line = -1;
   function paintTime() {
     const dur = P.duration();
     const cur = P.time();
-    const frac = dur ? cur / dur : 0;
+    const at = dur ? Math.round((cur / dur) * 1000) : 0;
     if (!bar.dragging) {
+      const said = `${u.fmtTime(cur)} de ${u.fmtTime(dur)}`;
       for (const el of [bar.seek, $('#np-seek')]) {
-        el.value = Math.round(frac * 1000);
-        setRange(el, frac);
-        el.setAttribute('aria-valuetext', `${u.fmtTime(cur)} de ${u.fmtTime(dur)}`);
+        if (+el.value !== at) (el.value = at), setRange(el, at / 1000);
+        if (el.getAttribute('aria-valuetext') !== said) el.setAttribute('aria-valuetext', said);
       }
-      $('#t-cur').textContent = $('#np-cur').textContent = u.fmtTime(cur);
+      for (const id of ['#t-cur', '#np-cur']) put($(id), u.fmtTime(cur));
     }
-    $('#t-dur').textContent = $('#np-dur').textContent = u.fmtTime(dur);
-    $('#bar-line').style.width = frac * 100 + '%';
+    for (const id of ['#t-dur', '#np-dur']) put($(id), u.fmtTime(dur));
+    if (at !== line) $('#bar-line').style.width = (line = at) / 10 + '%';
   }
   let raf = 0;
   const fluxoOn = () => !!(V.fluxo && V.fluxo.on);
@@ -1453,7 +1458,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     raf = 0;
     if (fluxoOn()) return;
     paintTime();
-    if (!$('#np').hidden) syncLyrics();
+    if (!bar.dragging) W.tick();
     if (P.isPlaying()) raf = requestAnimationFrame(loop);
   }
   function startLoop() {
@@ -1466,6 +1471,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       const t = (el.value / 1000) * P.duration();
       setRange(el, el.value / 1000);
       $('#t-cur').textContent = $('#np-cur').textContent = u.fmtTime(t);
+      W.tick(t); // a letra mostra o verso daquele ponto
     });
     el.addEventListener('change', () => {
       // Se a música do arrasto acabou no meio dele, o ponto escolhido era dela, e não da que entrou.
@@ -1517,9 +1523,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function paintState() {
     const playing = P.isPlaying();
-    const label = playing ? 'Pausar' : 'Tocar';
+    const label = P.isOn() ? 'Pausar' : 'Tocar';
     for (const b of els('b-play', 'np-play', 'b-play-m', 'fx-play')) {
-      b.innerHTML = icon(playing ? 'pause' : 'play');
+      b.innerHTML = icon(P.isOn() ? 'pause' : 'play');
       b.setAttribute('aria-label', label);
     }
     $('#bar').classList.toggle('loading', P.loading);
@@ -1573,7 +1579,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function paintQueue() {
     if (!$('#queue').hidden) $('#queue-b').innerHTML = queueHTML();
-    if (!$('#np').hidden && UI.npTab === 'queue') $('#np-panel').innerHTML = queueHTML();
+    if (npAt('queue')) $('#np-panel').innerHTML = queueHTML();
   }
   let queueBack = null;
   function toggleQueue(force) {
@@ -1596,28 +1602,116 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
 
   /* ---------- tocando agora ---------- */
-  UI.npTab = 'lyrics';
-  let lyr = null;
-  let lyrLine = -1;
-  function openNp(tab) {
+  // Uma coluna só, na mesma ordem em qualquer janela: a capa (sempre do mesmo tamanho), o nome, a letra embaixo dele, o
+  // tempo e os botões. É a aba "Capa", em que a tela sempre abre. "Letra" abre a letra inteira no lugar da capa; "A
+  // seguir" e "Detalhes" abrem ao lado da coluna, se a janela for larga (npWide), ou também no lugar da capa.
+  const npSlim = matchMedia('(max-width: 759px), (max-height: 480px) and (orientation: landscape)');
+  const npWide = matchMedia('(min-width: 1000px) and (min-height: 481px)');
+  let npTab = 'cover';
+  let npBack = null;
+  let tabBack = null;
+  const npOn = () => !$('#np').hidden;
+  const npAt = (tab) => npOn() && npTab === tab;
+  const npBeside = () => npWide.matches && (npTab === 'queue' || npTab === 'info');
+  // A letra que acompanha a música (verso.js), sempre embaixo da capa e do nome. Em "Tocando agora": a letra inteira, no
+  // painel; embaixo do nome, a letra rolando ou, no celular, o verso de agora e os próximos (com a fila ou os detalhes no
+  // lugar da capa, uma linha embaixo deles). Nas outras telas, o verso no player.
+  W.rolo($('#np-panel'), { on: () => npAt('lyrics'), lit: () => npSlim.matches || !FINE, none: (t) => V.letras.emptyHTML(t), end: (t) => V.letras.sourceHTML(t) });
+  W.rolo($('#np-lyr'), { on: () => npOn() && !npSlim.matches && (npTab === 'cover' || npBeside()) });
+  W.legenda($('#np-verso'), { ahead: 4, text: () => npTab === 'cover', on: () => npOn() && npTab !== 'lyrics' && (npSlim.matches || (npTab !== 'cover' && !npBeside())) });
+  W.legenda($('#bar-verso'), { on: () => UI.settings.verso && !npOn() && !fluxoOn() });
+  function paintVerso() {
+    // sing: o player tem o lugar do verso (--bar-h). No computador, em todas as músicas, se a biblioteca tem letra que
+    // acompanhe: os botões de pular não podem sair do lugar de uma música para outra. No celular, só quando há verso.
+    let room = !!W.lines;
+    if (!UI.mobile.matches) for (const t of L.tracks.values()) if ((room = room || t.lyr === 2)) break;
+    document.documentElement.classList.toggle('sing', room && UI.settings.verso);
+    // Sem letra, embaixo do nome fica o motivo; tocar nele leva ao painel, que explica e deixa procurar.
+    const t = L.tracks.get(P.current);
+    const has = !!W.lines || !!W.text;
+    $('#np').classList.toggle('has-lyr', has);
+    $('#np-none').hidden = has || !t;
+    $('#np-none').textContent = has || !t ? '' : V.letras.whyNot(t);
+  }
+  V.on('letra', paintVerso);
+  V.on('library', paintVerso);
+  UI.mobile.addEventListener('change', paintVerso);
+  // tab: 'cover', 'lyrics', 'queue' ou 'info'.
+  function npGo(tab) {
+    npTab = tab;
+    if (tab !== 'cover' && !tabBack) tabBack = onBack(() => ((tabBack = null), npGo('cover')));
+    else if (tab === 'cover' && tabBack) tabBack = void tabBack();
+    $('#np-panel').scrollTop = 0;
+    paintNp();
+    W.paint();
+  }
+  // Esc: primeiro volta para a capa.
+  UI.npUp = () => (npTab === 'cover' ? closeNp() : npGo('cover'));
+  for (const m of [npSlim, npWide]) m.addEventListener('change', () => npOn() && npGo(npTab));
+  function openNp(tab = 'cover') {
     if (fluxoOn()) return;
     const np = $('#np');
-    if (tab) UI.npTab = tab;
+    if (!np.hidden) return npGo(tab);
     np.hidden = false;
     $('#app').inert = true; // o resto do app fica fora do alcance do Tab enquanto a tela cheia está aberta
     UI.npOpener = document.activeElement;
-    paintNp();
-    np.querySelector('[data-act="close-np"]').focus();
     if (!npBack) npBack = onBack(closeNp);
+    npGo(tab);
+    $('#np-play').focus({ preventScroll: true }); // como no Fluxo: espaço pausa, e não fecha a tela
     startLoop();
   }
-  let npBack = null;
   function closeNp() {
+    if (tabBack) tabBack = void tabBack();
     if (npBack) npBack = void npBack();
+    npTab = 'cover';
     $('#np').hidden = true;
     $('#app').inert = fluxoOn();
+    W.paint();
     if (UI.npOpener && UI.npOpener.isConnected) UI.npOpener.focus({ preventScroll: true });
   }
+  // Com o dedo, puxar a tela para baixo fecha: ela vai junto e, solta depois de um pedaço ou num peteleco, sai. As barras
+  // de arrastar, a letra e o painel, que rolam, ficam de fora.
+  (() => {
+    const np = $('#np');
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    let s = null;
+    const settle = (shut) => {
+      const from = np.style.transform;
+      const done = () => ((np.style.transform = ''), shut && closeNp());
+      if (!from || still.matches || !np.animate) return done();
+      const a = np.animate([{ transform: from }, { transform: shut ? 'translateY(100%)' : 'none' }], { duration: shut ? 180 : 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      a.onfinish = a.oncancel = done;
+    };
+    np.addEventListener('touchstart', (e) => {
+      if (s && s.on) settle(false); // um segundo dedo: desiste
+      const f = e.touches[0];
+      s = e.touches.length > 1 || e.target.closest('input, .rolo') || np.querySelector('.np-body').scrollTop > 0 ? null : { x: f.clientX, y: f.clientY, on: false, hist: [[e.timeStamp, 0]] };
+    }, { passive: true });
+    np.addEventListener('touchmove', (e) => {
+      if (!s) return;
+      const dy = e.touches[0].clientY - s.y;
+      const dx = Math.abs(e.touches[0].clientX - s.x);
+      if (!s.on) {
+        if (Math.max(dx, Math.abs(dy)) < 8) return;
+        if (dy < dx * 1.5) return void (s = null);
+        s.on = true;
+      }
+      if (e.cancelable) e.preventDefault();
+      s.hist.push([e.timeStamp, dy]);
+      if (s.hist.length > 5) s.hist.shift();
+      np.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    }, { passive: false });
+    const end = (e) => {
+      if (!s || !s.on) return void (s = null);
+      const [t0, y0] = s.hist[0];
+      const [t1, y1] = s.hist[s.hist.length - 1];
+      const speed = t1 > t0 && e.timeStamp - t1 < 90 ? (y1 - y0) / (t1 - t0) : 0; // px por ms, no fim do gesto
+      s = null;
+      settle(e.type === 'touchend' && speed > -0.2 && (y1 > np.offsetHeight * 0.2 || (speed > 0.5 && y1 > 40)));
+    };
+    np.addEventListener('touchend', end);
+    np.addEventListener('touchcancel', end);
+  })();
   // De onde vem a música: "Tocando de Álbum · Faróis", "Tocando de Curtidas", "Tocando da fila". No celular, só o nome.
   function fromHTML() {
     const src = P.fromQueue ? { type: 'queue' } : P.ctx && P.ctx.src;
@@ -1634,7 +1728,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (np.hidden) return;
     const t = L.tracks.get(P.current);
     np.style.setProperty('--tint', t ? tintOf(L.coverOf(t), t.album) : 'var(--accent)');
-    $('#np-art').outerHTML = (t ? cover(L.coverOf(t), { full: true, hue: u.hueOf(t.album), alt: t.album ? `Capa de ${t.album}` : '', fb: t.cover }) : cover(null)).replace('class="cover', 'id="np-art" class="cover');
+    // Só troca a imagem quando é outra: refeita a cada aba, ela piscaria.
+    const art = document.createElement('div');
+    art.innerHTML = (t ? cover(L.coverOf(t), { full: true, hue: u.hueOf(t.album), alt: t.album ? `Capa de ${t.album}` : '', fb: t.cover }) : cover(null)).replace('class="cover', 'id="np-art" class="cover');
+    if (!art.firstChild.isEqualNode($('#np-art'))) $('#np-art').replaceWith(art.firstChild);
     $('#np-title').textContent = t ? t.title : 'Nada tocando';
     $('#np-artist').innerHTML = t ? artistLinks(t, 0) : '';
     const q = t ? L.quality(t) : '';
@@ -1642,32 +1739,14 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#np-q').innerHTML = `<span class="t-wide">${esc(q)}</span><span class="t-slim">${esc(q.replace(' · ', ' ').replace('-bit', '').replace(/ (kHz|kbps)/, ''))}</span>`;
     $('#np-q').hidden = !q;
     $('#np-from').innerHTML = fromHTML();
-    for (const b of $$('#np .seg button')) b.setAttribute('aria-selected', String(b.dataset.tab === UI.npTab));
+    // beside: o painel ao lado da coluna. panel: o painel no lugar da capa.
+    np.classList.toggle('beside', npBeside());
+    np.classList.toggle('panel', npTab !== 'cover' && !npBeside());
+    for (const b of $$('#np .seg button')) b.setAttribute('aria-selected', String(b.dataset.tab === npTab));
     const panel = $('#np-panel');
-    panel.setAttribute('aria-labelledby', 'tab-' + UI.npTab);
-    if (UI.npTab === 'queue') panel.innerHTML = queueHTML();
-    else if (UI.npTab === 'info') panel.innerHTML = t ? infoHTML(t) : '';
-    else {
-      panel.innerHTML = '';
-      paintLyrics();
-    }
-  }
-  // O painel "Letra": a que acompanha a música, a que é só texto, ou o que dá para fazer sem letra (letras.js).
-  let lyrTurn = 0;
-  async function paintLyrics() {
-    const my = ++lyrTurn;
-    const t = L.tracks.get(P.current);
-    lyr = null;
-    lyrLine = -1;
-    const data = t ? await L.lyricsOf(t) : null;
-    if (my !== lyrTurn || UI.npTab !== 'lyrics') return;
-    const panel = $('#np-panel');
-    if (data && data.synced) {
-      lyr = data.synced;
-      panel.innerHTML = `<div class="lyrics">${lyr.map((l, i) => `<p data-act="lyric" data-i="${i}">${esc(l.s) || '♪'}</p>`).join('')}${V.letras.sourceHTML(t)}</div>`;
-      syncLyrics(true);
-    } else if (data && data.text.trim()) panel.innerHTML = `<div class="lyrics plain"><p>${esc(data.text.trim())}</p>${V.letras.sourceHTML(t)}</div>`;
-    else panel.innerHTML = V.letras.emptyHTML(t);
+    panel.setAttribute('aria-labelledby', 'tab-' + npTab);
+    if (npTab === 'queue') panel.innerHTML = queueHTML();
+    else if (npTab === 'info') panel.innerHTML = t ? infoHTML(t) : '';
   }
   function infoHTML(t) {
     const rows = [
@@ -1680,48 +1759,6 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       ['Arquivo', t.path],
     ];
     return `<div class="info"><dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p style="margin-top:16px"><button class="btn sm" data-act="details-current">Mais detalhes</button></p></div>`;
-  }
-  UI.seekLyric = (i) => {
-    if (lyr && lyr[i]) {
-      P.seek(lyr[i].t);
-      UI.lyricHold = false;
-      syncLyrics(true);
-    }
-  };
-  function syncLyrics(force) {
-    if (!lyr || UI.npTab !== 'lyrics') return;
-    const t = P.time() + 0.15;
-    let i = -1;
-    for (let k = 0; k < lyr.length && lyr[k].t <= t; k++) i = k;
-    if (i === lyrLine && !force) return;
-    lyrLine = i;
-    const ps = $$('#np-panel .lyrics p');
-    ps.forEach((p, k) => {
-      p.classList.toggle('on', k === i);
-      p.classList.toggle('past', k < i);
-    });
-    if (ps[i] && !UI.lyricHold) followLyric(ps[i]);
-  }
-  // Põe a linha que está sendo cantada a um terço da altura. No computador quem rola é o painel da letra; no
-  // celular a letra fica embaixo dos botões e quem rola é a tela inteira. Ali ela só acompanha quando a pessoa
-  // já desceu até a letra: com os botões à vista, nada se mexe.
-  function followLyric(line) {
-    const panel = $('#np-panel');
-    const own = getComputedStyle(panel).overflowY !== 'visible';
-    const box = own ? panel : $('.np-body');
-    const b = box.getBoundingClientRect();
-    if (!own && panel.getBoundingClientRect().top > b.top + b.height / 2) return;
-    const top = box.scrollTop + line.getBoundingClientRect().top - b.top - b.height * 0.35;
-    box.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }
-  // Rolar com a roda ou o dedo pausa esse acompanhamento por alguns segundos.
-  let holdT = 0;
-  for (const type of ['wheel', 'touchmove']) {
-    $('.np-body').addEventListener(type, () => {
-      UI.lyricHold = true;
-      clearTimeout(holdT);
-      holdT = setTimeout(() => (UI.lyricHold = false), 4000);
-    }, { passive: true });
   }
 
   /* ---------- barra lateral: playlists ---------- */
@@ -1891,10 +1928,11 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     paintQueue();
   });
   V.on('volume', paintVolume);
-  V.on('lyrics', (id) => id === P.current && !$('#np').hidden && UI.npTab === 'lyrics' && paintLyrics());
   V.on('queue', paintQueue);
   V.on('time', () => {
-    if (!raf && !fluxoOn()) paintTime();
+    if (raf || fluxoOn()) return;
+    paintTime();
+    if (!bar.dragging) W.tick();
   });
   V.on('like', (id) => {
     if (id === P.current) paintLike();
@@ -1964,7 +2002,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     cover, mosaic, card, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
     mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, rowMenu, ctxMenu, playlistSub, addTo, newPlaylist, nextName,
     renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
-    paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, paintNp, fromHTML,
+    paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, npGo, paintNp, paintVerso, fromHTML,
     addFolder, addFiles, askGone, importFlow, showTask, hideTask, likedIds, artistTracks,
   });
   V.ui = UI;

@@ -4,7 +4,7 @@
 //
 //   node tests/situacoes.mjs
 //   node tests/situacoes.mjs deitado telas    só alguns grupos (computador, pasta, volume, disco, dedo,
-//                                             abertura, deitado, contraste, telas)
+//                                             abertura, deitado, contraste, abrir, telas)
 //   CAPTURAS=pasta node tests/situacoes.mjs   guarda uma foto de cada etapa que falhar
 //
 // Cada etapa nasceu de um defeito que existia na 1.7 (as do disco, na 1.7.1). O envio entre aparelhos em situações ruins fica em
@@ -826,17 +826,15 @@ async function dedo() {
       ok(b.at < 0.25 && Math.abs(b.at - b.shown) < 0.02, `${ms} ms depois, a barra não acompanha a música: ${JSON.stringify(b)}`);
     }
   });
-  await m.step('rolar a tela com o dedo em cima da barra de tempo não pula a música; tocar nela e arrastar de lado, sim', async () => {
+  await m.step('deslizar o dedo para cima a partir da barra de tempo não pula a música; tocar nela e arrastar de lado, sim', async () => {
     const r = await m.p.locator('#np-seek').boundingBox();
     const y = r.y + r.height / 2;
     const was = (await bar()).at;
     await m.swipe(r.x + r.width * 0.7, y, r.x + r.width * 0.7 + 6, y - 190, { steps: 12 });
     await m.p.waitForTimeout(400);
     const now = await bar();
-    ok(now.scroll > 20, 'a tela devia ter rolado: ' + JSON.stringify(now));
-    ok(now.at - was < 0.1, `rolar levou a música de ${Math.round(was * 100)}% para ${Math.round(now.at * 100)}%`);
-    await m.js(() => (document.querySelector('.np-body').scrollTop = 0));
-    await m.p.waitForTimeout(150);
+    ok(now.at - was < 0.1, `o gesto levou a música de ${Math.round(was * 100)}% para ${Math.round(now.at * 100)}%`);
+    ok(!now.scroll, 'a tela cabe inteira: não devia rolar: ' + JSON.stringify(now));
     await m.p.touchscreen.tap(r.x + r.width * 0.5, y);
     await m.p.waitForTimeout(250);
     ok(Math.abs((await bar()).at - 0.5) < 0.05, 'um toque no meio da barra: ' + JSON.stringify(await bar()));
@@ -1221,7 +1219,7 @@ async function deitado() {
   await g.js(async () => {
     const [a] = V.lib.tracks.keys();
     await V.store.put('lyrics', { id: a, text: Array.from({ length: 40 }, (_, i) => `[00:${String(i).padStart(2, '0')}.00]Linha ${i + 1} da letra`).join('\n') });
-    Object.assign(V.lib.tracks.get(a), { lyr: true });
+    Object.assign(V.lib.tracks.get(a), { lyr: 2 });
     V.player.playContext([...V.lib.tracks.keys()], 0, null);
     V.ui.openNp();
   });
@@ -1235,7 +1233,7 @@ async function deitado() {
           const e = document.querySelector(s).getBoundingClientRect();
           return { s, l: Math.round(e.left), t: Math.round(e.top), r: Math.round(e.right), b: Math.round(e.bottom) };
         };
-        return ['.np-top button', '.np-art', '.np-head', '.np-prog', '.np-btns'].map(box);
+        return ['.np-top button', '.np-acts', '.np .seg', '.np-art', '.np-head', '.np-prog', '.np-btns', '#np-verso'].map(box);
       });
       for (const a of r) {
         ok(a.r - a.l > 20 && a.b - a.t > 10 && a.l >= 0 && a.t >= 0 && a.r <= width && a.b <= height, 'fora da tela: ' + JSON.stringify(a));
@@ -1244,28 +1242,26 @@ async function deitado() {
     });
   }
   for (const [nome, width, height] of [['deitado', 800, 360], ['em pé', 360, 700]]) {
-    await g.step(`${nome}: a letra acompanha a música quando a pessoa desce até ela, e nada se mexe antes disso`, async () => {
+    await g.step(`${nome}: a letra anda dentro do painel, com os botões sempre no lugar`, async () => {
       await g.p.setViewportSize({ width, height });
-      // A letra da volta anterior pode ainda estar rolando: fica no alto antes de começar.
-      await g.until(async () => {
-        const b = document.querySelector('.np-body');
-        b.scrollTop = 0;
-        await new Promise((r) => setTimeout(r, 150));
-        return b.scrollTop === 0;
-      }, null, 'a tela parar no alto');
       await g.js(() => document.querySelector('#tab-lyrics').click());
-      await g.until(() => document.querySelectorAll('#np-panel .lyrics p').length === 40, null, 'a letra aparecer');
+      await g.until(() => document.querySelectorAll('#np-panel .ln').length === 40, null, 'a letra aparecer');
+      await g.p.waitForTimeout(400);
+      const place = () => g.js(() => ['.np-head', '.np-prog', '.np-btns'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); }).join(' / '));
+      const was = await place();
       const line = async (s) => {
         await g.js((s) => V.player.seek(s), s);
-        await g.until((s) => /Linha (\d+)/.exec((document.querySelector('#np-panel .lyrics p.on') || {}).textContent || '')?.[1] >= s, s, `a letra chegar aos ${s} s`);
+        await g.until((s) => /Linha (\d+)/.exec((document.querySelector('#np-panel .ln.on') || {}).textContent || '')?.[1] >= s, s, `a letra chegar aos ${s} s`);
         await g.p.waitForTimeout(700);
-        return g.js(() => ({ top: document.querySelector('#np-panel .lyrics p.on').getBoundingClientRect().top, scroll: document.querySelector('.np-body').scrollTop }));
+        return g.js(() => {
+          const [a, b] = ['#np-panel', '#np-panel .ln.on'].map((s) => document.querySelector(s).getBoundingClientRect());
+          return { at: (b.top - a.top) / a.height, end: a.bottom - b.bottom, scroll: document.querySelector('.np-body').scrollTop };
+        });
       };
-      eq((await line(8)).scroll, 0, 'com os botões à vista, a tela rolou');
-      await g.js(() => (document.querySelector('.np-body').scrollTop += document.querySelector('#np-panel').getBoundingClientRect().top - 100));
-      for (const s of [14, 30]) {
+      for (const s of [8, 14, 30]) {
         const r = await line(s);
-        ok(r.top > 40 && r.top < height * 0.7, `aos ${s} s a linha está em ${Math.round(r.top)} de ${height}`);
+        ok(r.at >= 0 && r.at < 0.5 && r.end > 0, `aos ${s} s, a linha está em ${Math.round(r.at * 100)}% do painel`);
+        ok(!r.scroll && (await place()) === was, `aos ${s} s, a tela se mexeu: ${was} → ${await place()}`);
       }
     });
   }
@@ -1348,11 +1344,142 @@ async function contraste() {
   await g.close();
 }
 
+// O arquivo demora a abrir (disco lento, pasta na rede): até lá, a música de antes ainda está no <audio>. O que a pessoa faz
+// nesse intervalo tem de valer.
+async function abrir() {
+  const g = await t.open('música que demora a abrir', PC);
+  const { p, js, until, step } = g;
+  // Quatro músicas já prontas: só a espera pedida em slow() conta, e não o tempo de compor as de exemplo.
+  await js(async () => {
+    const L = V.lib;
+    window.__ids = [...L.tracks.keys()].slice(0, 4);
+    const get = L.getFile;
+    const files = new Map(await Promise.all(window.__ids.map(async (id) => [id, await get(L.tracks.get(id))])));
+    window.__ms = window.__asked = 0;
+    L.getFile = async (t) => (window.__asked++, window.__ms && (await new Promise((r) => setTimeout(r, window.__ms))), files.get(t.id));
+    window.__errors = [];
+    V.on('play-error', (e) => window.__errors.push(e.code));
+  });
+  const slow = (ms) => js((ms) => ((window.__ms = ms), (window.__asked = 0), (window.__errors.length = 0)), ms);
+  const now = () => js(() => ({ n: window.__ids.indexOf(V.player.current), at: V.player.time(), playing: V.player.isPlaying(), asked: window.__asked, errors: window.__errors.length, button: document.querySelector('#b-play').getAttribute('aria-label') }));
+  // Toca a música k das quatro, já no segundo at.
+  const from = async (k, at) => {
+    await slow(0);
+    await js((k) => V.player.playContext(window.__ids, k, null), k);
+    await until((k) => V.player.current === window.__ids[k] && V.player.isPlaying() && !V.player.loading, k, 'a música começar');
+    await js((at) => V.player.seek(at), at);
+    await until((at) => V.player.time() > at + 0.05, at, 'a música seguir dali');
+  };
+  const press = (id) => p.locator(id).click();
+
+  await step('“próxima” e “anterior” em seguida voltam à música de antes, do começo, e ela não recomeça sozinha depois', async () => {
+    await from(0, 8);
+    await slow(900);
+    await press('#bar [data-act="next"]');
+    await press('#bar [data-act="prev"]');
+    await p.waitForTimeout(200);
+    const a = await now();
+    ok(a.n === 0 && a.playing && a.at < 1.2, 'a de antes devia estar tocando do começo: ' + JSON.stringify(a));
+    await p.waitForTimeout(1300);
+    const b = await now();
+    ok(b.n === 0 && b.at - a.at > 1, 'a música recomeçou sozinha: ' + JSON.stringify([a, b]));
+  });
+
+  await step('o ponto escolhido na barra enquanto a música abre é onde ela começa', async () => {
+    await from(0, 2);
+    await slow(700);
+    await press('#bar [data-act="next"]');
+    const r = await p.locator('#seek').boundingBox();
+    await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2);
+    const part = () => js(() => V.player.time() / V.player.duration());
+    ok(Math.abs((await part()) - 0.5) < 0.03, 'a barra não ficou onde a pessoa tocou');
+    await until(() => V.player.isPlaying(), null, 'a próxima abrir');
+    await p.waitForTimeout(250);
+    ok((await now()).n === 1 && Math.abs((await part()) - 0.5) < 0.05, `a música começou em ${Math.round((await part()) * 100)}% dela`);
+  });
+
+  await step('a música de antes acaba, ou falha, com a escolhida ainda abrindo: a escolhida não é pulada', async () => {
+    const len = await js(() => V.lib.tracks.get(window.__ids[0]).duration);
+    await from(0, len - 0.9);
+    await slow(1500);
+    await js(() => V.player.playContext(window.__ids, 2, null));
+    await until(() => V.player.isPlaying(), null, 'a escolhida abrir');
+    let s = await now();
+    ok(s.n === 2 && s.asked === 1, 'a de antes acabou e levou a escolhida junto: ' + JSON.stringify(s));
+    await slow(500);
+    await js(() => V.player.playContext(window.__ids, 1, null));
+    await js(() => {
+      const a = V.player.audio;
+      Object.defineProperty(a, 'error', { configurable: true, get: () => ({ code: 2 }) });
+      a.dispatchEvent(new Event('error'));
+      delete a.error;
+    });
+    await until(() => V.player.isPlaying(), null, 'a escolhida abrir');
+    s = await now();
+    ok(s.n === 1 && !s.errors, 'o erro da música de antes valeu para a escolhida: ' + JSON.stringify(s));
+  });
+
+  await step('pausar com a música ainda abrindo a deixa pronta e parada; tocar de novo não recomeça a espera', async () => {
+    await from(0, 2);
+    await slow(700);
+    await press('#bar [data-act="next"]');
+    await press('#b-play');
+    let s = await now();
+    ok(s.button === 'Tocar', 'pausada, o botão devia oferecer tocar: ' + JSON.stringify(s));
+    await until(() => V.player.isLoaded() && !V.player.loading, null, 'a música ficar pronta');
+    await p.waitForTimeout(150);
+    s = await now();
+    ok(s.n === 1 && !s.playing && s.at === 0, 'pausada, ela não devia começar: ' + JSON.stringify(s));
+    await press('#b-play');
+    await until(() => V.player.isPlaying(), null, 'a música tocar', 1000);
+    await press('#bar [data-act="next"]');
+    await press('#b-play');
+    await press('#b-play');
+    await until(() => V.player.isPlaying(), null, 'a música tocar');
+    s = await now();
+    ok(s.n === 2 && s.asked === 2, 'uma espera por música devia bastar: ' + JSON.stringify(s));
+  });
+
+  await step('entre uma música e outra, o botão de tocar não pisca', async () => {
+    await from(0, 2);
+    await slow(300);
+    await js(() => {
+      window.__labels = [];
+      const b = document.querySelector('#b-play');
+      new MutationObserver(() => window.__labels.push(b.getAttribute('aria-label'))).observe(b, { attributes: true, attributeFilter: ['aria-label'] });
+    });
+    await js(() => V.player.next());
+    await until(() => V.player.isPlaying() && V.player.time() > 0.2, null, 'a próxima tocar');
+    const seen = [...new Set(await js(() => window.__labels))];
+    eq(seen, ['Pausar'], 'o que o botão mostrou');
+  });
+
+  await step('tocar de novo a mesma música é na hora; se o arquivo dela mudou no disco, ele é buscado outra vez', async () => {
+    await from(3, 6);
+    await slow(400);
+    await js(() => V.player.playContext(window.__ids, 3, null));
+    await p.waitForTimeout(150);
+    let s = await now();
+    ok(s.n === 3 && s.playing && s.at < 1 && !s.asked, 'devia recomeçar na hora: ' + JSON.stringify(s));
+    await js(() => {
+      const a = V.player.audio;
+      Object.defineProperty(a, 'error', { configurable: true, get: () => ({ code: 2 }) });
+      a.dispatchEvent(new Event('error'));
+      delete a.error;
+    });
+    await until(() => window.__asked === 1 && V.player.isPlaying(), null, 'o arquivo ser buscado de novo');
+    s = await now();
+    ok(s.n === 3 && !s.errors, 'a música devia continuar a mesma, sem aviso de erro: ' + JSON.stringify(s));
+  });
+  await g.close();
+}
+
 console.log('Situações ruins e cantos da interface');
 const phone = (width, height) => ({ ...t.devices[PHONE], viewport: { width, height }, deviceScaleFactor: 1 });
 const only = process.argv.slice(2);
 const run = (groups) => Promise.all(Object.entries(groups).filter(([name]) => !only.length || only.includes(name)).map(([, fn]) => fn()));
 await run({ computador, pasta, volume, disco });
 await run({ dedo, abertura, deitado, contraste });
+await run({ abrir });
 await run({ telas: () => Promise.all([telas('telas do computador', PC, [[1440, 900], [860, 600]]), telas('telas do celular', phone(360, 700), [[360, 700], [320, 568], [280, 600], [760, 340]])]) });
 await t.done();
