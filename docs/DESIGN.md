@@ -94,9 +94,9 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | Prateleira | no computador, um número inteiro de capas: 3, e 4, 5, 6, 7 ou 8 a partir de 680, 905, 1090, 1275 e 1460 px de largura da seção, com 20 px entre elas. No celular, capas de 136 px a 40vw, com 14 px entre elas, até a borda da tela |
 | Cantos | 6 px nas capas, 8 px nos itens de menu lateral, 10 px (`--r`) em painéis, 12 px em cartões, pílula (999 px) em botões, chips e busca |
 | Barra do player (`--bar-h`) | 88 px; 64 px no celular. Com o verso (`html.sing`), 116 px no computador, 123 px numa tela de toque larga e 96 px no celular |
-| Capa em "Tocando agora" (`--np-art`) | a altura da janela, menos 324 px e o lugar da letra, de 120 a 520 px; no celular, a largura da tela menos as margens, se couber |
+| Capa em "Tocando agora" (`--np-art`) | No computador, a altura disponível descontando 324 px, a reserva do verso, duas margens extras e as áreas seguras. A largura disponível limita o quadrado. No celular em pé, a largura da tela menos as margens, se couber |
 | Capa no Fluxo (`--art`) | a mesma ideia, até 480 px e 42% da largura |
-| Lugar da letra | "Tocando agora" (`--np-lyr`), `clamp(104px, 30dvh - 90px, 260px)`; Fluxo (`--lyr`), `clamp(104px, 17dvh, 230px)`. Fica guardado também sem letra |
+| Lugar da letra | "Tocando agora" (`--np-lyr`), `clamp(64px, 6.6dvh, 80px)` no computador; Fluxo (`--lyr`), `clamp(104px, 17dvh, 230px)`. Fica guardado também sem letra |
 | Linha de música | 56 px |
 
 ## Quebras de tela
@@ -105,7 +105,7 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | --- | --- |
 | A partir de 1200 px | Barra lateral completa (248 px) e conteúdo; a fila, quando aberta, vira uma terceira coluna de 340 px |
 | 1000 a 1199 px | Barra lateral completa; a fila abre por cima, à direita (abaixo da tela cheia e do Fluxo) |
-| Até 1239 px | Em "Tocando agora", com a fila ou os detalhes abertos ao lado, a coluna da música encosta na esquerda |
+| A partir de 1000 px | Em "Tocando agora", a fila ou os detalhes ficam à direita. A coluna da música só se desloca se o painel precisar de espaço para manter 256 px de largura |
 | Até 999 px | Em "Tocando agora", a fila e os detalhes abrem no lugar da capa, com uma linha do verso embaixo |
 | Janela com menos de 920 px de altura (celular em pé, menos de 830 px) | No Fluxo, do rio parado ficam só as abas, e o lugar dos cartões vai para a capa e a letra; clicar numa aba abre a lista |
 | 760 a 999 px | Barra lateral vira trilho de ícones (76 px); o atalho da letra some da barra do player |
@@ -234,10 +234,11 @@ Só a Retrospectiva tem gráficos. As regras valem para qualquer gráfico novo:
 
 ## Letra
 
-### Onde fica (1.9.4)
+### Onde fica (1.9.7)
 
 Em qualquer janela, a capa vem primeiro, depois o título, o artista e **somente o verso atual**. Esse verso pode ocupar várias linhas. Tocar nele abre a letra inteira no lugar da capa.
 
+- **Aba Capa no computador.** A área que antes sobrava depois do verso permite ampliar a capa e centralizar o conjunto entre as abas e a base. As margens de cima e de baixo aumentam igualmente com a altura da janela (`--np-inset`, de 0 a 52 px). O verso mantém espaço para quebrar a linha e a barra continua logo abaixo dele. O celular em pé usa o limite de largura da tela.
 - **O lugar dela é fixo.** A altura sai da janela, e a letra se ajeita dentro dela. Um verso de uma palavra ou de quatro linhas não empurra a capa, o título nem um botão.
 - **Tamanho:** o que o lugar permitir, sem passar de um limite. Um verso comprido diminui até 14 px; se nem assim couber, corre para o lado enquanto é cantado, e para com a música.
 - **Na letra inteira**, o verso cantado está em `--ink`, os próximos em 61% da tinta e os anteriores em 48%.
@@ -253,6 +254,12 @@ O menu da música abre a mesma janela na Clássica e no Fluxo. A prévia aparece
 Nas duas abas, a lista deixa visíveis as marcas dos versos escolhidos e a contagem até cinco. Trocar de aba preserva a escolha. Em **Vídeo com áudio**, a prévia começa no primeiro verso marcado. Com letra sincronizada, o intervalo aparece abaixo da lista e o botão de gerar mostra a duração. Ao lado do intervalo, **−** e **+** ajustam a margem **Final** em passos de 0,25 s. Cada botão tem 44 px de área de toque. O ajuste some quando não há espaço para estender o canto. Sem marcações de tempo, aparecem os controles de início e fim.
 
 A última legenda continua na tela durante a margem. Trocar de aba conserva a margem. Escolher outros versos refaz o cálculo automático. Mudar os versos ou a margem descarta a prévia gravada.
+
+Na prévia pronta, **Baixar vídeo** permite guardar o arquivo sem enviar. Quando o aparelho aceita compartilhar arquivos, **Compartilhar** é o botão principal e um aviso explica o download junto com o envio. A mensagem de estado informa separadamente se a Trilha solicitou o download e se conseguiu guardar a cópia.
+
+### Meus vídeos
+
+O menu da música e **Ajustes** abrem a mesma lista, do vídeo mais recente para o mais antigo. Cada linha reúne o botão de assistir, o título, o artista, o intervalo, a data e o tamanho. A lixeira fica separada e pede confirmação. Abrir um vídeo permite assistir, baixar ou compartilhar. Em telas baixas e largas, o vídeo fica à esquerda dos controles. A lista vazia explica como guardar o primeiro vídeo.
 
 ### Sem letra
 

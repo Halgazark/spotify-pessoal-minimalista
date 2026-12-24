@@ -286,7 +286,7 @@ excluir Trio Garoa | Outra Música
 
 A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na mesma pasta. Desde a 1.9, ela também pode buscar as que faltam no [LRCLIB](https://lrclib.net), um acervo aberto e gratuito de letras com os tempos de cada verso.
 
-- Em **Tocando agora** e no **Fluxo**, a capa mantém o tamanho e só o verso atual aparece embaixo do nome. Se a letra não tem tempos, aparece a primeira linha. Toque no texto para abrir a letra inteira. Você também pode usar a aba **Letra** ou o botão das linhas no Fluxo. Nas demais telas, desligue o verso do player em **Ajustes → Letras → Letra no player**.
+- Em **Tocando agora** e no **Fluxo**, só o verso atual aparece embaixo do nome. No computador, a aba **Capa** aproveita a altura disponível para ampliar a capa e aproximar a barra do verso. Os botões ficam na parte de baixo. O tamanho da capa e a posição dos botões se mantêm ao trocar de música. Se a letra não tem tempos, aparece a primeira linha. Toque no texto para abrir a letra inteira. Você também pode usar a aba **Letra** ou o botão das linhas no Fluxo. Nas demais telas, desligue o verso do player em **Ajustes → Letras → Letra no player**.
 - **Ligar a busca:** numa música sem letra, abra **Tocando agora** e escolha **Buscar letras na internet**, ou ligue em **Ajustes → Letras**. No Fluxo, é o botão **Letra**. Começa desligado.
 - **O que acontece:** a Trilha procura primeiro a letra da música que está tocando e depois passa pela coleção inteira, uma música por vez, sem atrapalhar o que você ouve. **Ajustes → Letras** mostra quantas já têm letra.
 - **O que sai do aparelho:** só o nome da música, o do artista e a duração. Nenhum arquivo, nenhuma conta.
@@ -297,7 +297,7 @@ A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na me
 - **Com o celular conectado:** as músicas novas chegam nele já com a letra. As que ele já tinha, ele mesmo busca. Uma letra trocada à mão num aparelho não muda no outro.
 - **Dentro do Claude** (aberta como artefato), o navegador bloqueia a busca: ficam as letras dos arquivos e a opção de abrir um `.lrc`.
 
-### Compartilhar um trecho (1.9.6)
+### Compartilhar um trecho (1.9.7)
 
 Em **Tocando agora** ou no **Fluxo**, abra **⋯ → Compartilhar trecho…**. Escolha **Cartão** ou **Vídeo com áudio**.
 
@@ -314,7 +314,13 @@ Sem tempos na letra, os versos escolhidos ficam fixos e você ajusta **Início**
 
 O cartão e o vídeo incluem título, artista e a capa disponível no aparelho. Sem capa local, aparece a onda da Trilha. O vídeo usa o áudio do arquivo original. Quem recebe consegue abrir o arquivo sem instalar a Trilha.
 
-Use **Compartilhar** quando disponível ou salve o arquivo e envie pelo aplicativo de sua escolha. O navegador define o formato do vídeo, MP4 ou WebM. Se ele não puder gravar, tente outro navegador atualizado. Nos APKs Android 2.0 e 2.1, toque em **Salvar página**, abra o HTML salvo no navegador e use o botão de salvar. O 2.1 também permite enviar o texto do cartão.
+**Gerar vídeo** só prepara a prévia. No primeiro toque em **Compartilhar**, a Trilha pede ao navegador que baixe o vídeo e abre a lista de aplicativos. Mesmo que você cancele a escolha do aplicativo, o pedido de download já foi feito. Enviar de novo sem fechar essa prévia evita downloads repetidos. Isso vale só para vídeos.
+
+Para salvar sem enviar, toque em **Baixar vídeo**. Use esse botão também se o navegador bloquear o download ou se não aparecer **Compartilhar**. Confira a pasta **Downloads** ou o local que você escolheu. O navegador define o formato, MP4 ou WebM, e pode pedir confirmação.
+
+**Para ver o vídeo depois**, abra **⋯ → Meus vídeos** na música atual ou **Ajustes → Meus vídeos**. Toque num trecho para assistir, baixar outra vez ou compartilhar. A Trilha guarda uma cópia local ao compartilhar ou baixar, se houver espaço. A lixeira remove só a cópia da Trilha. O arquivo baixado e a música original continuam no aparelho.
+
+Se o navegador não conseguir gravar, tente outro navegador atualizado. Nos APKs Android 2.0 e 2.1, toque em **Salvar página**, abra o HTML salvo no navegador e use o botão de baixar. O 2.1 também permite enviar o texto do cartão.
 
 ### Fotos e capas da internet
 
@@ -480,6 +486,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 
 - Tudo fica no banco IndexedDB `vitrola` deste navegador, neste endereço (o banco manteve o nome antigo do app, para ninguém perder a biblioteca na troca de nome). Outro navegador ou outro endereço tem a própria biblioteca (veja "Cuidados", acima).
 - **Compartilhar trecho** prepara o cartão ou vídeo no próprio aparelho. Só o arquivo ou texto escolhido vai para o destino que você indicar. A Trilha não publica o trecho na internet.
+- **Meus vídeos** fica neste navegador e neste aparelho. Os vídeos ficam fora da sincronização e do backup em JSON. Limpar a biblioteca mantém os vídeos, mas apagar os dados do site pode removê-los. Guarde também o arquivo baixado.
 - **Fotos e capas** (opcional, começa desligado): com a busca ligada, a Trilha manda ao Deezer só nomes (artista, álbum, título de música) e baixa as imagens que aparecem na tela. Os pedidos saem de uma moldura isolada (um `iframe` com `sandbox`), sem acesso à biblioteca, e só entram endereços de imagem do próprio Deezer. As cópias ficam no mesmo banco das capas.
 - **Letras** (opcional, começa desligado): com a busca ligada, a Trilha manda ao LRCLIB o nome da música, o do artista e a duração, e recebe a letra. O pedido vai sem cookies e sem nada que identifique você ou o app; o servidor vê o endereço IP e o endereço do site, como em qualquer site. Sem ligar, só saem os pedidos que você mesmo fizer em "Buscar letra…" ou "Trocar letra…". As letras ficam no banco do aparelho.
 - **Aparelhos conectados** (só liga quando você conecta um aparelho):
@@ -521,7 +528,7 @@ js/nostr.js         cliente mínimo da rede Nostr (V.nostr): chaves e assinatura
 js/rede.js          permissão de rede local do Android 17 (V.rede): descobre se falta e pede
 js/sync.js          aparelhos conectados (V.sync): pareamento, recados cifrados, conexão direta, junção
 js/player.js        player (V.player): um <audio>, contexto, fila, modos, Media Session, estado salvo
-js/trecho.js        compartilhar cartão ou vídeo com áudio e versos (V.trecho)
+js/trecho.js        compartilhar cartão ou vídeo com áudio e versos, baixar e abrir Meus vídeos (V.trecho)
 js/verso.js         a letra que acompanha a música (V.verso), em todas as telas
 js/curvas.js        equalizador (V.curvas): o formato de texto, as regras e as contas, sem tela e sem som
 js/som.js           equalizador (V.som): o caminho do som (10 filtros, ganho de entrada, limitador)
@@ -560,13 +567,13 @@ O que cada teste cobre, e quando rodar cada um, está no [`AGENTS.md`](AGENTS.md
 
 ## Compartilhar com outra IA
 
-O [`COMECE-AQUI.md`](COMECE-AQUI.md) explica passo a passo o que enviar, o pedido pronto para colar e como pôr a mudança no ar. Em resumo:
+**Envie o `trilha-<versão>.zip` mais recente.** Ele inclui a documentação completa, o código editável do app e dos dois projetos Android, os testes, as ferramentas, as fontes e os ícones. Em [`COMECE-AQUI.md`](COMECE-AQUI.md) há um pedido pronto para colar e instruções para testar e publicar.
 
-- **IA ligada ao GitHub:** só o endereço do projeto.
-- **IA que aceita `.zip`:** o `trilha-1.9.3.zip`, com o projeto inteiro: código, documentação, testes, fontes, ícones e os apps para Android.
-- **IA que só aceita texto:** o `trilha-1.9.3-para-ia.md`, com a documentação e o app num arquivo só (por volta de 480 mil tokens). Se for grande demais para ela, o `COMECE-AQUI.md`, o `AGENTS.md` e os arquivos da parte que vai mudar.
+Para editar e publicar diretamente no [GitHub](https://github.com/Halgazark/spotify-pessoal-minimalista), a IA precisa de acesso de escrita ao repositório. Peça que ela confira primeiro a versão da `main` e entregue um novo ZIP completo ao terminar, mesmo que já tenha publicado.
 
-Para gerar os dois de novo, depois de uma mudança (precisa só do Python 3.8 ou mais novo):
+Se a IA só aceitar texto, envie o `trilha-<versão>-para-ia.md`. Se o tamanho ultrapassar o limite da ferramenta, comece pelo `COMECE-AQUI.md`, pelo `AGENTS.md` e pelos arquivos que ela vai alterar.
+
+Para gerar os pacotes depois de uma mudança, use Python 3.8 ou mais recente.
 
 ```bash
 python3 tools/empacotar.py

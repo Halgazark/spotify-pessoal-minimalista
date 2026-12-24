@@ -857,7 +857,7 @@
         <p class="lib-sum">${st.tracks ? `${whole(u.plural(st.tracks, 'música', 'músicas'))} em ${whole(u.plural(st.albums, 'álbum', 'álbuns'))} de ${whole(u.plural(st.artists, 'artista', 'artistas'))}, ${whole(u.fmtLong(st.duration))} ao todo.` : 'Nenhuma música ainda.'}</p>
         <div id="storage"><p class="muted">Calculando o espaço usado…</p></div>
         <p class="hint" style="margin:6px 0 16px">${linkText}</p>
-        <div class="row"><button class="btn" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
+        <div class="row"><button class="btn" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button><button class="btn" data-act="my-videos">${icon('folder')}Meus vídeos</button></div>
       </section>
       ${roots.length ? `<section><h2>Pastas vinculadas</h2><div class="roots">${roots.map((r) => `<div class="root">${icon('folder')}<div><b>${esc(r.name)}</b><p class="muted" data-perm="${esc(r.id)}">${u.plural([...L.tracks.values()].filter((t) => t.rootId === r.id).length, 'música', 'músicas')}</p></div><button class="btn sm" data-act="rescan" data-id="${esc(r.id)}">${icon('refresh')}Ler de novo</button><button class="btn sm ghost danger" data-act="unlink" data-id="${esc(r.id)}">Desvincular</button></div>`).join('')}</div></section>` : ''}
       ${V.devices ? V.devices.section() : ''}
@@ -890,7 +890,7 @@
       <section><h2>Apagar dados</h2>
         ${demo ? row('Músicas de exemplo', 'Seis álbuns fictícios, compostos no próprio aparelho para testar o app.', '<button class="btn" data-act="remove-demo">Remover exemplos</button>') : ''}
         ${row('Histórico de escuta', `Sai a retrospectiva, as contagens de plays e as tocadas recentemente${paired ? ', aqui e nos aparelhos conectados' : ''}. Músicas, curtidas e playlists continuam.`, `<button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button>`)}
-        ${row('Biblioteca', 'Saem músicas, capas, playlists, curtidas e histórico deste aparelho. Os arquivos originais e as curvas do equalizador continuam.', `<button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button>`)}
+        ${row('Biblioteca', 'Saem músicas, capas, playlists, curtidas e histórico deste aparelho. Os arquivos originais, os vídeos guardados e as curvas do equalizador continuam.', `<button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button>`)}
       </section>
       <section class="credits"><h2>Sobre</h2>
         <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do aparelho, sem servidor e sem conta. Só usam a internet as buscas de letras, fotos e capas, se você ligar, e a conexão entre os seus aparelhos.</p>

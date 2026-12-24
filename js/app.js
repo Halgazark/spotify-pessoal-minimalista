@@ -219,6 +219,7 @@
       UI.refresh();
     },
     'lyr-again': () => (V.letras.running ? UI.toast('A busca já está em andamento.') : V.letras.run(true)),
+    'my-videos': () => V.trecho.videos(),
     export: () => V.plat.exportBackup(),
     'import-backup': () => $('#in-backup').click(),
     'remove-demo': async () => {
@@ -241,7 +242,7 @@
     },
     'clear-all': async () => {
       const devs = V.devices.paired() ? ' Os aparelhos conectados são desconectados e ficam com o que já receberam.' : '';
-      if (!(await UI.confirmDlg('Limpar a biblioteca?', `Apaga músicas, capas, playlists, curtidas e histórico guardados neste aparelho.${devs} Os arquivos originais não são tocados. Não dá para desfazer.`, 'Limpar tudo', true))) return;
+      if (!(await UI.confirmDlg('Limpar a biblioteca?', `Apaga músicas, capas, playlists, curtidas e histórico guardados neste aparelho.${devs} Os arquivos originais e os vídeos guardados continuam. Não dá para desfazer.`, 'Limpar tudo', true))) return;
       P.pause();
       await L.clearAll();
       UI.toast('Biblioteca limpa');

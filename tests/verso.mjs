@@ -10,6 +10,7 @@
 // Voltar fecha uma coisa de cada vez, e puxar a tela para baixo fecha "Tocando agora"; uma letra que chega depois
 // aparece na hora; e o relógio da música não redesenha a tela sem parar.
 
+import { readFile } from 'node:fs/promises';
 import { start, ok, PC, PHONE } from './navegador.mjs';
 
 const t = await start();
@@ -271,6 +272,34 @@ async function computador() {
     ok(new Set(side).size === 1, 'capa, nome, letra e barra: ' + side.join(' / '));
     const [l, r] = side[0].split(',').map(Number);
     ok(Math.abs(l + r - 1246) <= 2, 'a coluna devia ficar no meio: ' + side[0]);
+  });
+
+  await step('a capa cresce e o conjunto fica centralizado entre as abas e a base', async () => {
+    const size = p.viewportSize();
+    try {
+      for (const [width, height] of [[1366, 970], [1920, 1080], [1360, 720]]) {
+        await p.setViewportSize({ width, height });
+        await put(g, 'mista', 12.5);
+        const layout = () => js(async () => {
+          await Promise.allSettled(document.querySelector('#np-verso .v-now').getAnimations().map((a) => a.finished));
+          const rect = (sel) => document.querySelector(sel).getBoundingClientRect();
+          const art = rect('.np-art'), seek = rect('#np-seek'), play = rect('#np-play'), tabs = rect('.np .seg');
+          return { art: art.width, top: art.top - tabs.bottom, gap: seek.top - rect('#np-verso .v-now').bottom, bar: seek.top, base: innerHeight - play.bottom };
+        });
+        await until(() => document.querySelector('#np-verso .v-now').textContent === 'Eu volto', null, 'o verso curto');
+        const short = await layout();
+        ok(short.art >= height * .42 && short.gap > 0 && short.gap < 85, 'lugar sem uso em ' + width + '×' + height + ': ' + JSON.stringify(short));
+        ok(short.base >= 30 && short.base <= 80 && Math.abs(short.top - short.base) < 15, 'margens em cima e embaixo: ' + JSON.stringify(short));
+        if (height === 970) ok(short.art >= 500 && short.art <= 530 && short.base >= 50, 'o ganho de espaço deve ser dividido entre capa e margens');
+        await put(g, 'mista', 16.5);
+        await until(() => document.querySelector('#np-verso .v-now').textContent.startsWith('Conto os passos'), null, 'o verso longo');
+        const long = await layout();
+        ok(long.gap >= 0 && long.bar === short.bar && long.art === short.art && long.base === short.base, 'o verso longo mexeu no player ou cobriu a barra em ' + width + '×' + height + ': ' + JSON.stringify({ short, long }));
+        ok(!(await wrong(g)), await wrong(g));
+      }
+    } finally {
+      await p.setViewportSize(size);
+    }
   });
 
   await step('a fila e os detalhes abrem ao lado, sem mexer na capa nem na letra; “Letra” abre a letra inteira; Esc volta', async () => {
@@ -721,7 +750,7 @@ async function trechos() {
   // O seletor de apps e a área de transferência ficam dentro do teste. A imagem e o vídeo são reais.
   const g = await t.open('trechos', { ...t.devices[PHONE], reducedMotion: 'reduce' }, (ctx) => ctx.addInitScript(() => {
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!d.files?.length });
-    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => (window.saida = d) });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => { window.ativado = navigator.userActivation.isActive; window.saida = d; } });
     Object.defineProperty(navigator.clipboard, 'writeText', { value: async (s) => (window.copia = s) });
   }));
   const { p, js, step, until } = g;
@@ -743,6 +772,9 @@ async function trechos() {
     x.value = n;
     x.dispatchEvent(new Event('input'));
   }, [sel, n]);
+  const downloads = [];
+  p.on('download', (d) => downloads.push(d));
+  const downloaded = async (d) => readFile(await d.path());
   await step('Clássica abre no verso atual, escolhe só vizinhos e envia só o PNG ou o texto', async () => {
     await open('mista');
     await p.waitForSelector('.tr-save');
@@ -758,6 +790,7 @@ async function trechos() {
       return [Object.keys(window.saida).join(), files.length, files[0].type, pic.width, pic.height];
     });
     ok(image.join() === 'files,1,image/png,1080,1080', image.join());
+    ok(!downloads.length, 'compartilhar o cartão não deve iniciar um download');
     await p.click('[data-line="7"]');
     ok((await p.textContent('.tr-count')) === '1 / 5', 'verso distante devia recomeçar a escolha');
     await g.shot('cartão');
@@ -771,6 +804,7 @@ async function trechos() {
     ok((await p.textContent('.tr-msg')).includes('cinco versos'), 'faltou explicar o limite');
     await close();
   });
+  let original;
   const interval = () => p.textContent('.tr-cut output');
   await step('o vídeo usa a escolha do cartão e permite mudar os versos na própria aba', async () => {
     await open('mista');
@@ -831,6 +865,15 @@ async function trechos() {
     ok(await js(() => window.quadros.includes('Outro passo') && !window.quadros.some((s) => ['Antes', 'Depois'].includes(s))), 'a legenda deve mudar com o áudio sem mostrar versos de fora');
     ok(await js(() => window.corte[0] === 8.25 && Math.abs(window.corte[1] - 3.2) < .0001), 'a origem do áudio deve receber o início e a duração exatos');
     await until(() => document.querySelector('.trecho video').videoWidth > 0, null, 'as medidas do vídeo');
+    ok(!downloads.length, 'a prévia não deve baixar nada');
+    ok(await js(async () => !(await V.store.range('kv', 'video:', 'video:\uffff')).length), 'a prévia não deve ir para Meus vídeos');
+    const auto = p.waitForEvent('download', { timeout: 2500 }).catch(() => null);
+    await p.locator('.tr-share').tap();
+    const d = await auto;
+    ok(d, 'Compartilhar devia iniciar o download do vídeo');
+    original = await downloaded(d);
+    ok(await js(() => window.ativado), 'o seletor de apps precisa do próprio toque');
+    ok(original.equals(Buffer.from(await js(async () => Array.from(new Uint8Array(await window.saida.files[0].arrayBuffer()))))), 'o download e o vídeo enviado diferem');
     await p.click('.tr-share');
     const data = await js(async () => {
       const v = document.querySelector('.trecho video');
@@ -856,6 +899,12 @@ async function trechos() {
     await until(() => /cancelada/.test(document.querySelector('.tr-msg').textContent), null, 'parar a gravação');
     ok(await js(([q, pos]) => JSON.stringify(V.player.queue) === q && !V.player.isPlaying() && Math.abs(V.player.time() - pos) < .1, [queue, pos]), 'o player devia ficar como estava');
     await close();
+    ok(downloads.length === 1, 'não duplicar o download no reenvio nem baixar ao cancelar');
+    await p.click('#fx-menu');
+    await g.menu('Meus vídeos');
+    await p.waitForSelector('.tv-open');
+    ok(await p.locator('.tv-open').count() === 1, 'só o vídeo compartilhado deve estar na lista');
+    await p.click('.tv-close');
   });
   await step('letra sem tempos, texto fixo no vídeo, salvar sem Web Share e sem perder a escolha ao trocar de música', async () => {
     await js(() => { delete navigator.share; delete navigator.canShare; });
@@ -896,6 +945,37 @@ async function trechos() {
     ok(await interval() === '3:57 – 4:00' && await p.isDisabled('.tr-more'), 'não pode ultrapassar o fim da faixa');
     await close();
   });
+  await step('sem espaço em Meus vídeos, avisa e permite repetir um download recusado', async () => {
+    await js(() => V.lib.setLyrics('mista', 'mine', '[00:01]Antes\n[00:08]Teste\n[00:09.2]Depois'));
+    await open('mista');
+    await p.click('.tr-clip');
+    await p.click('.tr-make');
+    await p.waitForSelector('.trecho video:visible');
+    ok(!await p.isVisible('.tr-share'), 'não há seletor de apps neste navegador');
+    await js(() => {
+      window.guardar = V.store.putMany;
+      window.baixar = V.plat.saveFile;
+      V.plat.saveFile = async () => 'unavailable';
+      V.store.putMany = async (table, rows) => {
+        if (rows.some((r) => r.k?.startsWith('video:'))) throw new DOMException('Sem espaço', 'QuotaExceededError');
+        return window.guardar(table, rows);
+      };
+    });
+    try {
+      await p.click('.tr-save');
+      await p.locator('.tr-msg').filter({ hasText: 'Não foi possível baixar' }).waitFor();
+      await js(() => { V.plat.saveFile = window.baixar; });
+      const d = p.waitForEvent('download');
+      await p.click('.tr-save');
+      ok((await downloaded(await d)).length > 0, 'o download deve funcionar sem espaço no banco');
+      const msg = await p.textContent('.tr-msg');
+      ok(msg.includes('Download solicitado') && msg.includes('Não foi possível guardar'), 'o aviso deve distinguir o download da cópia local');
+      ok(await js(async () => (await V.store.range('kv', 'video:', 'video:\uffff')).length === 2), 'o vídeo anterior deve continuar sozinho no banco');
+    } finally {
+      await js(() => { V.store.putMany = window.guardar; V.plat.saveFile = window.baixar; });
+      await close();
+    }
+  });
   await step('no APK, a página salva contém o trecho e deixa baixar o cartão sem servidor', async () => {
     await js(() => {
       V.nativo.on = true;
@@ -914,6 +994,34 @@ async function trechos() {
     ok(await local.evaluate(() => document.querySelector('img').naturalWidth === 1080 && document.querySelector('a').href.startsWith('data:image/png;')), 'não preparou o PNG para salvar');
     await local.close();
     await close();
+  });
+  await step('Meus vídeos conserva o arquivo após recarregar, deixa baixar e só exclui com confirmação', async () => {
+    await p.reload();
+    await p.waitForSelector('html.ready');
+    await js(async () => {
+      V.fluxo.show(false, { instant: true });
+      V.player.pause();
+      await V.lib.clearAll();
+      V.ui.go('ajustes');
+    });
+    ok(await p.locator('[data-act="my-videos"]').count() === 1, 'faltou Meus vídeos em Ajustes');
+    const before = downloads.length;
+    await p.click('[data-act="my-videos"]');
+    await p.click('.tv-open');
+    await until(() => document.querySelector('.tv-view video')?.videoWidth > 0, null, 'vídeo reaberto');
+    ok(downloads.length === before, 'abrir a lista e assistir não deve baixar');
+    const again = p.waitForEvent('download');
+    await p.click('.tv-view .tr-save');
+    ok(original.equals(await downloaded(await again)), 'baixar depois de reabrir precisa preservar o arquivo inteiro');
+    await p.click('.tv-view .tr-close');
+    await p.click('.tv-remove');
+    await p.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    ok(await p.locator('.tv-open').count() === 1, 'cancelar deve manter o vídeo');
+    await p.click('.tv-remove');
+    await p.getByRole('button', { name: 'Excluir', exact: true }).click();
+    await p.waitForSelector('.tv-empty:visible');
+    ok((await js(() => V.store.range('kv', 'video:', 'video:\uffff'))).length === 0, 'sobrou um registro do vídeo');
+    await p.click('.tv-close');
   });
   await g.close();
 }

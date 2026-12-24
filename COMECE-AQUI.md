@@ -13,9 +13,13 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ### 1. Mande o projeto para a IA
 
+**Envie o `trilha-<versão>.zip` mais recente.** Ele contém a documentação completa, o código que a IA pode editar, os testes e as ferramentas. Você não precisa separar os arquivos. A biblioteca pessoal e as chaves de assinatura ficam fora do pacote.
+
+Se quiser que a IA altere o projeto diretamente no GitHub, conecte o repositório à ferramenta com permissão de escrita. O ZIP permite editar uma cópia do app. Para publicar no site, a mudança precisa chegar à `main`. Se mais alguém colaborou desde o último ZIP, peça à IA que confira a versão atual do repositório antes de editar.
+
 | Se a IA… | Mande |
 | --- | --- |
-| trabalha ligada ao GitHub (Claude Code, Codex, Copilot, Cursor) | o endereço do projeto, acima. Ela lê, muda e grava lá mesmo |
+| trabalha ligada ao GitHub | o endereço do projeto, acima, e o ZIP para referência. Use a versão mais recente do repositório como base |
 | aceita anexar um `.zip` | o `trilha-<versão>.zip`, com tudo |
 | só aceita texto | o `trilha-<versão>-para-ia.md`. Se for grande demais para ela, mande este guia, o `AGENTS.md` e os arquivos que ela pedir |
 
@@ -27,7 +31,7 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 >
 > O que eu quero: …
 
-Com uma IA ligada ao GitHub, troque o segundo parágrafo por: *No fim, grave a mudança no projeto e me diga em poucas linhas o que mudou, o que você testou e o que não deu para testar.*
+Se a IA estiver ligada ao GitHub e você quiser publicar, acrescente ao pedido *“Grave a mudança no projeto, confira se a versão nova entrou no ar e me envie também o ZIP completo atualizado.”*
 
 ### 3. Experimente antes de pôr no ar
 
@@ -87,7 +91,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | Cores, tamanhos, espaços | `docs/DESIGN.md` | `css/app.css` | `situacoes:telas,contraste navegar verso` e as fotos |
 | As telas da Clássica: Início, Buscar, Biblioteca, álbum, artista, Ajustes | 6 e 7 | `js/views.js` | `navegar inicio situacoes e2e` |
 | "Tocando agora", o player embaixo, a fila, menus e janelas | 6.3 e 6.5 | `js/ui.js`, `index.html` | `verso situacoes navegar` |
-| Compartilhar trechos | 22 | `js/trecho.js` | `verso:trechos` |
+| Compartilhar trechos, baixar e abrir Meus vídeos | 22 | `js/trecho.js` | `verso:trechos` |
 | A letra na tela | 21 | `js/verso.js` | `verso letras` |
 | A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
 | O Fluxo | 15 | `js/fluxo.js` (o palco), `js/rio.js` (as listas embaixo) | `fluxo.test fluxo verso:fluxo` |
@@ -138,7 +142,7 @@ Os que importam áudio pedem também `ffmpeg` e `pip install mutagen pillow`. Se
    ```bash
    python3 tools/empacotar.py --desde <o .zip que você recebeu>
    ```
-   Ele cria em `dist/` o projeto inteiro e o `-mudou.zip`, só com os arquivos que mudaram, e avisa se você esqueceu o número da versão. **Entregue os dois.** Se só puder escrever texto, mande cada arquivo mudado inteiro, com o caminho.
+   Ele cria em `dist/` o projeto inteiro e o `-mudou.zip`, só com os arquivos que mudaram, e avisa se você esqueceu o número da versão. **Entregue sempre o ZIP completo, mesmo que já tenha alterado o projeto diretamente no GitHub.** Inclua o `-mudou.zip` quando houver uma versão anterior para comparação. Confira se o pacote completo abre e se traz a documentação atualizada e os arquivos que você editou.
 7. Ligada ao GitHub: a mensagem do commit em português, e **o que entra na `main` vai para o ar em uns 2 minutos**, nos aparelhos da pessoa. Na dúvida, abra um pull request.
 
 ### O que já foi decidido
@@ -146,7 +150,8 @@ Os que importam áudio pedem também `ffmpeg` e `pip install mutagen pillow`. Se
 A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem ela pedir:
 
 - **A letra fica sempre embaixo da capa e do nome da música,** nunca ao lado, nas duas interfaces. Com a capa, só o verso atual. Um toque nele abre a letra inteira.
-- **A capa tem sempre o mesmo tamanho,** com ou sem letra. Nenhum botão sai do lugar de uma música para outra.
+- **O download automático do vídeo acontece ao tocar em Compartilhar.** Gerar a prévia, assistir ou mudar a seleção não deve iniciar downloads. A pessoa pode baixar de novo em **Meus vídeos**.
+- **A capa tem sempre o mesmo tamanho na mesma janela,** com ou sem letra. Na aba Capa do computador, divida a altura disponível entre uma capa maior e as margens do conjunto. A barra fica perto do verso e os botões permanecem na parte de baixo. Nenhum botão sai do lugar de uma música para outra.
 - **Minimalismo:** um caminho à vista para cada coisa, telas arrumadas, nada repetido, texto simples. Tudo em português do Brasil.
 - **O botão de aleatório só liga o modo:** ele não começa a tocar por conta própria.
 - **A busca de fotos, capas e letras só preenche o que falta:** nunca troca o que veio no arquivo nem o que a pessoa escolheu. E só liga quando ela pede.

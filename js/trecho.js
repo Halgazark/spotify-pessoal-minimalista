@@ -216,27 +216,201 @@
     }
   }
 
-  // A ponte dos APKs 2.0 e 2.1 só grava texto. Uma página local leva o próprio trecho e um link para
-  // salvá-lo no navegador. O arquivo de música e o caminho dele nunca entram na página.
-  function savePage(file) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const src = reader.result;
-      const media = file.type === 'image/png' ? `<img alt="Cartão com letra" src="${src}">` : `<video controls playsinline src="${src}"></video>`;
-      const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trecho · Trilha</title>
-        <style>body{font:18px system-ui;text-align:center;color-scheme:light dark;background:Canvas;color:CanvasText}img,video{display:block;width:min(100%,72vh);margin:1em auto}a{display:inline-block;padding:1em}</style>
-        ${media}<a download="${esc(file.name)}" id="salvar">Salvar ${file.type.split('/')[1].toUpperCase()}</a>
-        <script>document.getElementById('salvar').href=document.querySelector('video,img').src<\/script></html>`;
-      V.plat.saveFile('trilha-trecho.html', html, 'text/html');
-    };
-    reader.onerror = () => UI.toast('Não foi possível salvar o trecho.');
-    reader.readAsDataURL(file);
+  // A lista lê só os dados de cada vídeo. O arquivo fica numa chave separada.
+  const META = 'video:info:';
+  const DATA = 'video:arquivo:';
+  async function remember(file, info) {
+    if (!V.store.persistent || V.copia?.mute) return false;
+    const at = Date.now();
+    const id = at + '-' + Math.random().toString(36).slice(2, 8);
+    await V.store.putMany('kv', [
+      { k: META + id, v: { ...info, id, at, name: file.name, size: file.size } },
+      { k: DATA + id, v: file },
+    ]);
+    return true;
   }
 
-  // Uma prévia por vez. Pausar ou fechar a prévia devolve a música que ela pausou, se continua sendo a mesma.
+  // Os APKs 2.0 e 2.1 só gravam texto. A página local contém o próprio trecho.
+  async function download(file) {
+    if (!V.nativo.on) return V.plat.saveFile(file.name, file, file.type);
+    const src = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    const png = file.type === 'image/png';
+    const media = png ? `<img alt="Cartão com letra" src="${src}">` : `<video controls playsinline src="${src}"></video>`;
+    const html = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trecho · Trilha</title>
+      <style>body{font:18px system-ui;text-align:center;color-scheme:light dark;background:Canvas;color:CanvasText}img,video{display:block;width:min(100%,72vh);margin:1em auto}a{display:inline-block;padding:1em}</style>
+      ${media}<a download="${esc(file.name)}" id="salvar">${png ? 'Salvar PNG' : 'Baixar vídeo'}</a>
+      <script>document.getElementById('salvar').href=document.querySelector('video,img').src<\/script></html>`;
+    return V.plat.saveFile(png ? 'trilha-trecho.html' : file.name + '.html', html, 'text/html');
+  }
+
+  // Cada prévia tem seu próprio arquivo. Tocar em Compartilhar dispara o download no
+  // mesmo gesto, sem esperar o banco ou o navegador e sem perder a ativação do toque.
+  function actions(box, file, info, quote, archived = false) {
+    const video = file.type.startsWith('video/');
+    const native = V.nativo.on;
+    const save = $('.tr-save', box);
+    const share = $('.tr-share', box);
+    const msg = $('.tr-msg', box);
+    let direct = false;
+    try {
+      direct = !native && !!navigator.share && !!navigator.canShare?.({ files: [file] });
+    } catch {}
+    share.hidden = !direct && (video || !navigator.share);
+    share.textContent = direct ? 'Compartilhar' : 'Enviar texto';
+    save.hidden = false;
+    save.classList.toggle('primary', share.hidden);
+    save.textContent = native ? 'Salvar página' : video ? 'Baixar vídeo' : 'Salvar PNG';
+    if (native) msg.textContent = 'Abra a página salva no navegador para baixar o arquivo.';
+    else if (video && !share.hidden) msg.textContent = 'Compartilhar também solicita o download.';
+
+    let requested = false, copy, shareError = '';
+    const keep = () => {
+      if (!copy) copy = archived ? Promise.resolve(true) : remember(file, info).catch(() => false);
+      return copy;
+    };
+    let statusText = msg.textContent;
+    function report() {
+      if (box.isConnected && save.onclick === manual) msg.textContent = [statusText, shareError].filter(Boolean).join(' ');
+    }
+    async function saveFile() {
+      requested = true;
+      const result = download(file).catch(() => 'error');
+      const stored = video && await keep();
+      const status = await result;
+      if (!stored) copy = null;
+      if (status !== 'saved') requested = false;
+      const note = status === 'declined' ? 'Download cancelado.' : status !== 'saved' ? 'Não foi possível baixar. Tente de novo.'
+        : native ? 'Abra a página salva no navegador para baixar o arquivo.' : 'Download solicitado.';
+      const extra = !video || archived ? '' : stored ? ' Cópia em Meus vídeos.' : ' Não foi possível guardar em Meus vídeos. Confira o download antes de fechar.';
+      statusText = note + extra;
+      report();
+    }
+    const manual = () => void saveFile();
+    save.onclick = manual;
+    share.onclick = async () => {
+      shareError = '';
+      report();
+      if (video && !requested) void saveFile();
+      try {
+        await navigator.share(direct ? { files: [file] } : { title: info.title, text: quote() });
+      } catch (e) {
+        if (e.name !== 'AbortError') {
+          shareError = 'Não foi possível compartilhar.';
+          report();
+        }
+      }
+    };
+  }
+
+  // Uma prévia por vez. Ao parar, devolve a música que pausou, se ainda for a mesma.
   let preview = null;
   V.on('state', () => preview && P.isPlaying() && preview.pause());
   V.on('track', () => preview && preview.pause());
+  function showVideo(player, file, track) {
+    let playing, returnTo;
+    const stop = () => {
+      if (preview !== player) return;
+      preview = null;
+      if (playing && returnTo === P.current && !P.isPlaying()) P.play();
+    };
+    player.onplay = () => {
+      preview = player;
+      playing = P.isPlaying();
+      returnTo = P.current;
+      if (playing) P.pause();
+      player.volume = P.level(track);
+      player.muted = P.audio.muted;
+    };
+    player.onpause = stop;
+    const url = URL.createObjectURL(file);
+    player.src = url;
+    player.hidden = false;
+    return () => {
+      player.onplay = player.onpause = null;
+      player.pause();
+      stop();
+      player.removeAttribute('src');
+      URL.revokeObjectURL(url);
+    };
+  }
+
+  async function watch(info) {
+    let release;
+    await UI.dialog({
+      title: info.title, cls: 'tv-view', focus: '.tr-close',
+      body: `<button class="ib tr-close" aria-label="Fechar" data-choice="fechar">${icon('x')}</button>
+        <p>${esc(info.artist)} · ${esc(info.span)}</p>
+        <video controls playsinline hidden aria-label="Vídeo guardado"></video>
+        <p class="tr-msg" role="status">Abrindo vídeo…</p>
+        <div class="tr-actions"><button class="btn tr-save" hidden></button><button class="btn primary tr-share" hidden></button></div>`,
+      onOpen: async (box) => {
+        const item = await V.store.get('kv', DATA + info.id).catch(() => null);
+        if (!box.isConnected) return;
+        if (!item?.v?.size) {
+          $('.tr-msg', box).textContent = 'Não foi possível abrir este vídeo. Confira também a pasta de downloads.';
+          return;
+        }
+        const file = new File([item.v], info.name, { type: item.v.type });
+        $('.tr-msg', box).textContent = '';
+        release = showVideo($('video', box), file);
+        actions(box, file, info, null, true);
+      },
+    });
+    release?.();
+  }
+
+  function videos() {
+    return UI.dialog({
+      title: 'Meus vídeos', cls: 'tv-list', focus: '.tv-close',
+      body: `<button class="ib tr-close tv-close" aria-label="Fechar" data-choice="fechar">${icon('x')}</button>
+        <p class="tv-intro">Só neste aparelho. Toque em um vídeo para assistir ou baixar.</p>
+        <div class="tv-items"></div><p class="tv-empty" role="status">Abrindo vídeos…</p>`,
+      onOpen: async (box) => {
+        const items = $('.tv-items', box);
+        const empty = $('.tv-empty', box);
+        const rows = await V.store.range('kv', META, META + '\uffff').catch(() => null);
+        if (!box.isConnected) return;
+        if (!rows) {
+          empty.textContent = 'Não foi possível consultar os vídeos deste aparelho.';
+          return;
+        }
+        const sync = () => {
+          empty.hidden = !!items.childElementCount;
+          $('.tv-intro', box).hidden = !empty.hidden;
+          if (!empty.hidden) empty.textContent = 'Os vídeos que você compartilhar ou baixar na Trilha vão aparecer aqui.';
+        };
+        const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+        for (const { v } of rows.reverse()) {
+          const row = document.createElement('div');
+          row.className = 'tv-row';
+          row.innerHTML = `<button class="tv-open">${icon('play')}<span>
+            <b>${esc(v.title)}</b><span>${esc(v.artist)} · ${esc(v.span)}</span>
+            <span>${date.format(v.at)} · ${V.u.fmtBytes(v.size)}</span></span></button>
+            <button class="ib tv-remove" aria-label="Excluir vídeo de ${esc(v.title)}">${icon('trash')}</button>`;
+          $('.tv-open', row).onclick = () => void watch(v);
+          $('.tv-remove', row).onclick = async () => {
+            if (!await UI.confirmDlg('Excluir vídeo?', `O trecho de “${v.title}” sai de Meus vídeos. Os arquivos baixados e a música continuam no aparelho.`, 'Excluir', true)) return;
+            try {
+              await V.store.delMany('kv', [META + v.id, DATA + v.id]);
+              const next = row.nextElementSibling || row.previousElementSibling;
+              row.remove();
+              sync();
+              (next ? $('.tv-open', next) : $('.tv-close', box)).focus();
+            } catch {
+              UI.toast('Não foi possível excluir o vídeo.');
+            }
+          };
+          items.append(row);
+        }
+        sync();
+      },
+    });
+  }
 
   async function open(t) {
     if (!t || P.current !== t.id) return;
@@ -249,7 +423,6 @@
     const lines = (timed || String(lyr?.text || '').split(/\r?\n/).map((s) => ({ s }))).filter((l) => l.s.trim());
     const title = t.title || t.name || 'Sem título';
     const artist = L.artistName(t);
-    const native = V.nativo.on;
     const has = !!lines.length;
     const canClip = isFinite(duration) && (timed ? duration > 0 : duration >= 1);
     let video = !has;
@@ -258,7 +431,7 @@
     let start = 0, end = 0;
     let tail = null; // volta ao ajuste automático ao mudar os versos
     let cues = null; // só as marcas entre os versos escolhidos, incluindo pausas instrumentais
-    let frame, box, file, controller, url, playing, returnTo;
+    let frame, box, controller, release;
     let serial = 0;
     const find = (s) => $(s, box);
     const at = (time) => cues[V.verso.lineAt(cues, time)]?.s || '♪';
@@ -266,22 +439,11 @@
     const quote = () => `${selection()}\n\n${title} — ${artist}${timed ? ' · ' + fmtTime(lines[first].t) : ''}`;
     const announce = (s) => (find('.tr-msg').textContent = s);
     const label = (s) => (find('.tr-make').innerHTML = icon('play') + esc(s));
-    const playerStop = () => {
-      const player = find('video');
-      player.pause();
-      if (preview === player) preview = null;
-      if (playing && returnTo === P.current && !P.isPlaying()) P.play();
-      playing = false;
-    };
     function clear() {
       serial++;
-      file = null;
-      if (url) {
-        playerStop();
-        find('video').removeAttribute('src');
-        URL.revokeObjectURL(url);
-        url = null;
-      }
+      release?.();
+      release = null;
+      find('.tr-save').onclick = find('.tr-share').onclick = null;
       find('video').hidden = true;
       find('canvas').hidden = false;
       find('.tr-share').hidden = find('.tr-save').hidden = true;
@@ -293,26 +455,14 @@
       if (!blob || !blob.size) return announce('Não foi possível preparar o arquivo.');
       const ext = blob.type.split('/')[1];
       const name = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 64) || 'Trilha';
-      file = new File([blob], `${name} - trecho.${ext}`, { type: blob.type });
-      let direct = false;
-      try {
-        direct = !native && !!navigator.share && !!navigator.canShare?.({ files: [file] });
-      } catch {}
-      const share = find('.tr-share');
-      share.hidden = !direct && (video || !navigator.share);
-      share.dataset.text = direct ? '' : '1';
-      share.textContent = direct ? 'Compartilhar' : 'Enviar texto';
-      const save = find('.tr-save');
-      save.hidden = false;
-      save.classList.toggle('primary', share.hidden);
-      save.textContent = native ? 'Salvar página' : 'Salvar ' + (ext === 'webm' ? 'WebM' : ext.toUpperCase());
-      if (native) announce('Abra a página salva no navegador para baixar o ' + ext.toUpperCase() + '.');
+      const span = video ? clock(start) + ' – ' + clock(end) : '';
+      const suffix = video ? ' ' + span.replace(/:/g, '-') : '';
+      const file = new File([blob], `${name} - trecho${suffix}.${ext}`, { type: blob.type });
+      actions(box, file, { title, artist, span }, quote);
       if (video) {
         find('.tr-make').hidden = true;
         find('canvas').hidden = true;
-        const player = find('video');
-        player.src = url = URL.createObjectURL(file);
-        player.hidden = false;
+        release = showVideo(find('video'), file, t);
       }
     }
     // A marca seguinte indica quando entra a próxima linha, não quando termina a voz.
@@ -452,15 +602,6 @@
       if (blob && !signal.aborted) ready(blob);
       else announce(message);
     }
-    async function share() {
-      const text = !!find('.tr-share').dataset.text;
-      if (!file) return;
-      try {
-        await navigator.share(text ? { title, text: quote() } : { files: [file] });
-      } catch (e) {
-        if (e.name !== 'AbortError') announce('Não foi possível compartilhar. Use o botão de salvar.');
-      }
-    }
     async function copy() {
       const text = quote();
       try {
@@ -514,16 +655,6 @@
         box = el;
         const canvas = find('canvas');
         canvas.style.setProperty('--tint', UI.tintOf(L.coverOf(t), t.album || title));
-        const player = find('video');
-        player.addEventListener('play', () => {
-          preview = player;
-          playing = P.isPlaying();
-          returnTo = P.current;
-          if (playing) P.pause();
-          player.volume = P.level(t);
-          player.muted = P.audio.muted;
-        });
-        player.addEventListener('pause', () => preview === player && playerStop());
         find('.tr-card').onclick = () => video && mode(false);
         find('.tr-clip').onclick = () => !video && mode(true);
         find('.tr-lines').onclick = (e) => {
@@ -576,13 +707,6 @@
         };
         find('.tr-make').onclick = make;
         find('.tr-copy').onclick = copy;
-        find('.tr-share').onclick = share;
-        find('.tr-save').onclick = async () => {
-          if (!file) return;
-          if (native) return savePage(file);
-          const r = await V.plat.saveFile(file.name, file, file.type);
-          if (r !== 'saved') announce('Não foi possível salvar neste navegador.');
-        };
         document.addEventListener('visibilitychange', onHide);
         choose();
         mode(video);
@@ -597,5 +721,5 @@
     document.removeEventListener('visibilitychange', onHide);
     clear();
   }
-  V.trecho = { open };
+  V.trecho = { open, videos };
 })();

@@ -1178,7 +1178,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         ...(albumId && t.album && !(at.v === 'album' && at.id === albumId) ? [{ label: 'Ir para o álbum', icon: 'album', run: () => go({ v: 'album', id: albumId }) }] : []),
         ...artistItems(L.artistsOf(t), at.v === 'artista' ? at.id : null),
         ...(pl ? [{ label: 'Remover desta playlist', icon: 'x', run: () => removeFromPlaylist(pl, list.items[k]) }] : []),
-        ...(now && V.trecho ? [{ label: 'Compartilhar trecho…', icon: 'share', run: () => void V.trecho.open(t) }] : []),
+        ...(now && V.trecho ? [
+          { label: 'Compartilhar trecho…', icon: 'share', run: () => void V.trecho.open(t) },
+          { label: 'Meus vídeos', icon: 'folder', run: () => void V.trecho.videos() },
+        ] : []),
         ...(now && t.src !== 'demo' ? [{ label: t.lyr ? 'Trocar letra…' : 'Buscar letra…', icon: 'mic', run: () => void V.letras.pick(id) }] : []),
         { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('t:' + id) },
         ...(now && !$('#np').hidden ? [] : [{ label: 'Detalhes do arquivo', icon: 'info', run: () => void details(t) }]), // em "Tocando agora", é uma das abas

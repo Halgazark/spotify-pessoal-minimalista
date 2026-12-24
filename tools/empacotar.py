@@ -136,7 +136,8 @@ def em_texto(destino, versao, lista):
         'A pessoa adiciona os próprios MP3 e FLAC, e as músicas e os dados ficam no navegador, nos aparelhos dela.\n',
         '**Se você é uma IA que vai mudar este projeto,** comece pelo primeiro arquivo, `COMECE-AQUI.md`, na parte '
         '"Para a IA", e leia depois o `AGENTS.md`. Para uma parte do app, procure o nome dela em `docs/ARQUITETURA.md` e em '
-        '`docs/HISTORICO.md`. Ao devolver a mudança, mande cada arquivo inteiro, com o caminho dele.\n',
+        '`docs/HISTORICO.md`. Entregue sempre o ZIP completo com a documentação atualizada e o código editável, '
+        'mesmo depois de publicar. Para gerar o pacote completo, use o repositório ou o ZIP original como base.\n',
         '## Arquivos\n',
         '\n'.join(f'- `{c}` ({kb(n)})' for c, _, n in textos) + '\n',
         f'Só no `trilha-{versao}.zip`, para este texto caber em mais IAs:\n',
@@ -169,6 +170,10 @@ def main():
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.\-]*', versao):
         sys.exit('Versão inválida. Use algo como 1.0, 1.1 ou 2.0-beta.')
     lista = ordenar(arquivos())
+    # O arquivo único para IA não tem todos os arquivos necessários para reconstruir o projeto.
+    faltam = [c for c in PRIMEIROS + ordem_dos_scripts() + ['android/LEIA-ME.md'] if c not in lista]
+    if faltam:
+        sys.exit('Projeto incompleto. Faltam arquivos para o ZIP completo: ' + ', '.join(faltam))
     dist = os.path.join(RAIZ, 'dist')
     os.makedirs(dist, exist_ok=True)
     zipar(os.path.join(dist, f'trilha-{versao}.zip'), lista, 'trilha/')

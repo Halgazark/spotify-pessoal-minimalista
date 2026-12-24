@@ -781,3 +781,35 @@ A fonte de áudio para no tempo escolhido. Uma entrada silenciosa permanece ativ
 ### Limites da conferência
 
 Os arquivos eram de teste. A posição real da voz depende da gravação e da letra disponíveis no aparelho. A margem pode incluir o começo do próximo verso no áudio. A prévia permite reduzir a margem e gerar de novo. O teste de arquivo usou WebM com VP8 e Opus no Chromium. Faltam o envio em telefone físico e a gravação em MP4, Safari e Firefox.
+
+## Versão 1.9.7
+
+### Capa maior com a barra mais próxima do verso
+
+A aba **Capa** mostrava só o verso atual, mas o espaço para a letra ainda crescia como quando apareciam várias linhas seguintes. A pessoa pediu um meio-termo entre aumentar a capa e centralizar o conjunto. No computador, parte do espaço vira capa e o restante se divide entre as margens de cima e de baixo. A barra fica próxima ao verso e os controles permanecem na parte de baixo.
+
+A reserva para a letra considera a área de toque da barra. O verso longo pode ocupar mais de uma linha sem empurrar os controles. A fila e os detalhes abrem ao lado quando há largura para isso. O celular em pé continua usando a largura disponível para a capa.
+
+### Baixar o vídeo ao compartilhar
+
+A pessoa queria ter acesso ao vídeo depois de enviá-lo. Até a 1.9.6, fechar a prévia liberava o arquivo temporário usado para compartilhar. A Trilha não apagava o que já tinha sido baixado. Não é possível saber, por um aviso do aplicativo de destino, o que aconteceu com a cópia dele.
+
+Depois de experimentar a seleção dos versos, a pessoa quer baixar apenas quando tocar em **Compartilhar**. Por isso **Gerar vídeo** prepara a prévia em memória. O primeiro toque em **Compartilhar** solicita o download e abre o seletor de aplicativos com o mesmo vídeo. Se a pessoa cancelar o seletor, o pedido de download continua. Reenviar a mesma prévia aberta evita downloads automáticos repetidos. **Baixar vídeo** continua disponível para salvar sem enviar ou tentar outra vez.
+
+**Meus vídeos** abre pelo menu da música e por Ajustes. Cada vídeo compartilhado ou baixado ganha uma cópia neste aparelho, se houver espaço. A lista carrega só os dados de apresentação. Abrir um trecho permite ver, baixar ou enviar o arquivo, mesmo sem a música original. A lixeira pede confirmação e remove só a cópia local da Trilha. Os vídeos ficam fora do backup e da sincronização. Apagar os dados do site pode removê-los. A atualização não recupera prévias antigas já fechadas.
+
+### Projeto completo para colaborar
+
+Toda entrega inclui o ZIP com a documentação completa e o código editável, inclusive quando publicada diretamente no GitHub. O guia explica como outra IA pode trabalhar nos arquivos ou no repositório. A ferramenta de empacotar verifica se os documentos principais e os scripts carregados pelo app estão presentes.
+
+### Como foi conferido
+
+- Passaram as 1.075 verificações sem navegador e 165 etapas no Chromium, incluindo 47 de versos, 39 de telas, contraste e uso na horizontal, 31 de Fluxo, 26 de letras, 17 de navegação e 5 de atualização.
+- No teste de 1366 × 970, a capa passou de 445 para 514 px de lado. Para um verso curto, a distância até o centro da barra caiu de 201 para 64 px. As margens entre as abas e a capa e entre o botão de tocar e a base ficaram em 52 e 60 px. Além do teste com versos curtos e longos, os painéis de fila e detalhes foram medidos em seis janelas de 1000 a 1920 px de largura.
+- Os nove testes de trechos cobrem o download no primeiro toque, o reenvio sem duplicação e a falta de espaço simulada. Em uma biblioteca de teste, o arquivo baixado foi idêntico ao enviado para o seletor simulado e ao baixado de novo depois de recarregar e limpar a biblioteca. Cancelar a exclusão manteve o vídeo. Confirmar removeu os dois registros.
+- Uma conferência separada com MP3 de teste e o seletor simulado cancelado produziu um download WebM. A lista e o vídeo guardado foram conferidos com títulos longos em 320 × 568, 390 × 844, 844 × 390 e 1280 × 800, incluindo os temas claro e escuro.
+- Na cópia de teste sem `docs/DESIGN.md`, o empacotador avisou qual documento faltava. No pacote completo, o conteúdo de cada arquivo foi comparado com a versão entregue.
+
+### Limites da conferência
+
+O navegador pode pedir confirmação ou bloquear um download sem avisar a página. O teste simulou o seletor de aplicativos e a ponte dos APKs. Faltam o envio pelo WhatsApp em telefone físico, o download nos APKs reais, a gravação em MP4 e os testes em Safari e Firefox.

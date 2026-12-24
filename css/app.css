@@ -649,13 +649,24 @@ button.r-ar:hover { background: var(--hover); }
 /* Uma coluna só: a capa, o nome, a letra embaixo dele, o tempo e os botões. O tamanho da capa (--np-art) depende só da
    janela: é o que sobra da altura, tirando o resto da coluna (--rest) e o lugar da letra (--np-lyr), que fica guardado
    também nas músicas sem letra. Assim, nem a capa nem os botões saem do lugar de uma música para outra. */
-.np { --rest: 324px; --np-lyr: clamp(104px, 30dvh - 90px, 260px); --np-art: max(120px, min(520px, 100dvh - var(--rest) - var(--np-lyr))); --np-col: max(var(--np-art), 400px); }
-.np-body { flex: 1; min-height: 0; display: grid; grid-template: ". art side" auto ". head side" auto ". lyr side" minmax(0, 1fr) ". prog side" auto ". btns btns" auto / minmax(0, 1fr) minmax(0, var(--np-col)) minmax(0, 1fr); column-gap: clamp(16px, 3vw, 48px); padding: 6px clamp(16px, 4vw, 64px) 26px; }
+.np {
+  --rest: 324px;
+  --np-lyr: clamp(64px, 6.6dvh, 80px);
+  /* A capa cresce com a janela. Em telas altas, distribua parte da altura acima e abaixo do conjunto. */
+  --np-inset: clamp(0px, 10dvh - 63px, 52px);
+  --np-side: 0px;
+  --np-space: 24px;
+  --np-edge: 20px;
+  --np-width: calc(100vw - 2 * (var(--np-edge) + var(--np-space)) - var(--np-side) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  --np-art: max(120px, min(var(--np-width), 100dvh - var(--rest) - var(--np-lyr) - 2 * var(--np-inset) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  --np-col: max(var(--np-art), 400px);
+}
+.np-body { flex: 1; min-height: 0; display: grid; grid-template: ". art side" auto ". head side" auto ". lyr side" minmax(0, 1fr) ". prog side" auto ". btns btns" auto / minmax(0, 1fr) minmax(0, var(--np-col)) minmax(0, 1fr); column-gap: var(--np-space); padding: calc(6px + var(--np-inset)) var(--np-edge) calc(26px + var(--np-inset)); }
 .np-art { grid-area: art; justify-self: center; width: var(--np-art); }
 .np-art .cover { border-radius: 10px; box-shadow: 0 30px 80px rgb(0 0 0 / 38%); }
 .np-head { grid-area: head; display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .np-names { flex: 1; min-width: 0; }
-#np-verso, .np-none { grid-area: lyr; min-height: 0; margin-block: 8px; }
+#np-verso, .np-none { grid-area: lyr; min-height: 0; margin-block: 8px 12px; } /* a área de toque da barra sobe 11 px */
 #np-verso { font-size: clamp(20px, 2.6dvh, 28px); }
 .np-none { font-size: 15px; font-weight: 600; color: var(--mute); }
 .np-none:hover { color: var(--ink); }
@@ -690,8 +701,12 @@ button.r-ar:hover { background: var(--hover); }
 .np.panel .np-panel { display: block; grid-area: panel; margin-top: 12px; }
 .np.panel #np-verso { height: 44px; margin-block: 4px 0; padding-block: 10px 9px; font-size: 18px; } /* uma linha só (verso.js) */
 @media (max-width: 999px) { .np-from .t-wide { display: none; } }
-/* Sem largura para a capa no meio e o painel ao lado dela, a coluna encosta na esquerda enquanto ele está aberto. */
-@media (max-width: 1239px) { .np.beside .np-body { grid-template-columns: 0 minmax(0, var(--np-col)) minmax(0, 1fr); } }
+/* Fila e detalhes só abrem ao lado a partir de 1000 px. A capa fica do mesmo tamanho ao abrir
+   o painel e só sai do centro se faltar espaço para ele. */
+@media (min-width: 1000px) {
+  .np { --np-side: 256px; }
+  .np.beside .np-body { grid-template-columns: minmax(0, 1fr) minmax(0, var(--np-col)) minmax(var(--np-side), 1fr); }
+}
 
 /* ---------- letra (verso.js) ---------- */
 /* O rolo: a letra inteira, que anda sozinha. Cada tela diz o espaço e o tamanho da letra (--ln). As pontas somem num
@@ -1439,6 +1454,37 @@ button.r-ar:hover { background: var(--hover); }
 .choice .ic { margin-top: 2px; color: var(--accent); }
 .choice b { display: block; }
 .choice span { color: var(--mute); font-size: 14.5px; }
+/* Meus vídeos */
+.dlg.tv-list, .dlg.tv-view { position: relative; max-height: 100%; }
+.tv-list h2, .tv-view h2 { padding-right: 40px; overflow-wrap: anywhere; }
+.tv-intro, .tv-empty, .tv-view p { font-size: 15px; overflow-wrap: anywhere; }
+.tv-items { margin-top: 12px; }
+.tv-row { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); padding-block: 6px; }
+.tv-open { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; text-align: left; padding-block: 8px; border-radius: var(--r); }
+.tv-open:hover { background: var(--hover); }
+.tv-open > .ic { width: 38px; height: 38px; padding: 9px; background: var(--panel); color: var(--accent); border-radius: 50%; flex: none; }
+.tv-open > span { display: grid; min-width: 0; gap: 2px; }
+.tv-open span span { color: var(--mute); font-size: 14px; }
+.tv-open b, .tv-open span span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-view video { display: block; margin: 14px auto 0; width: min(100%, 54dvh); aspect-ratio: 1; border-radius: var(--r); }
+.tv-view .tr-actions .btn { flex: auto; }
+.tv-list > .acts, .tv-view > .acts { display: none; }
+@media (max-width: 639px) {
+  .dlg.tv-list, .dlg.tv-view { padding: 16px; }
+  .tv-view h2 { font-size: 20px; }
+}
+@media (max-width: 360px) {
+  .tv-open { gap: 6px; }
+  .tv-open span span:last-child { white-space: normal; }
+}
+@media (max-height: 650px) {
+  .tv-view h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (min-width: 560px) and (max-height: 560px) {
+  .dlg.tv-view { display: grid; width: min(100%, 744px); padding: 16px; gap: 10px 20px; grid-template-columns: minmax(0, min(40%, 100dvh - 72px)) minmax(0, 1fr); }
+  .tv-view video { grid-column: 1; grid-row: 1 / 5; width: 100%; align-self: center; margin: 0; }
+  .tv-view h2, .tv-view p, .tv-view .tr-actions { grid-column: 2; margin: 0; }
+}
 /* Trecho: a imagem e o vídeo têm o mesmo tamanho. As cores do arquivo vêm do tema e da capa. */
 .dlg.trecho { position: relative; width: min(100%, 744px); max-height: 100%; }
 .trecho > .acts { display: none; }
@@ -1490,7 +1536,7 @@ button.r-ar:hover { background: var(--hover); }
   .tr-lines { max-height: clamp(106px, 65dvh - 336px, 236px); }
   .tr-actions { margin-top: 14px; }
   .tr-actions .btn { flex: auto; padding-inline: 10px; }
-  .tr-actions .tr-share { flex-basis: 100%; }
+  .tr-actions:has(.tr-copy:not([hidden])) .tr-share { flex-basis: 100%; }
 }
 @media (max-width: 639px) and (max-height: 700px) {
   .scrim:has(.trecho) { padding: 6px; }
