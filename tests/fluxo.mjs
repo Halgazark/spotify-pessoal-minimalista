@@ -321,14 +321,17 @@ async function computador() {
     await until(() => V.fluxo.state().lyrics, null, 'a letra aparecer');
     await calm(g);
     let s = await state(g);
-    ok(!s.whole && (await js(() => document.querySelectorAll('#fx-all .ln').length === 8 && document.querySelector('#fx-river').offsetHeight > 0)), 'os oito versos embaixo do título, com o rio à vista: ' + JSON.stringify(s));
+    ok(!s.whole && (await js(() => document.querySelector('#fx-all').hidden && document.querySelector('#fx-lyr .v-now').offsetHeight > 0 && document.querySelector('#fx-river').offsetHeight > 0)), 'um verso com o rio à vista: ' + JSON.stringify(s));
+    const order = await js(() => ['#fx-deck', '#fx-title', '#fx-sub', '#fx-lyr'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [Math.round(r.top), Math.round(r.bottom)]));
+    ok(order.every((r, i) => !i || r[0] >= order[i - 1][1] - 1), 'capa, título, artista e letra, um embaixo do outro: ' + JSON.stringify(order));
+    await p.click('#fx-lyr');
+    await calm(g);
+    ok(await p.locator('#fx-all .ln').count() === 8, 'a letra inteira tem oito versos');
     await p.locator('#fx-all .ln').nth(5).click();
     await until(() => document.querySelector('#fx-all .ln.on')?.dataset.i === '5', null, 'o verso clicado ser o cantado', 3000);
     await p.waitForTimeout(650);
     const pos = await js(() => { const a = document.querySelector('#fx-all').getBoundingClientRect(); return (document.querySelector('#fx-all .ln.on').getBoundingClientRect().top - a.top) / a.height; });
     ok(pos >= 0 && pos < 0.45, 'o verso cantado devia ficar no alto da caixa: ' + pos.toFixed(2));
-    const order = await js(() => ['#fx-deck', '#fx-title', '#fx-sub', '#fx-all'].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [Math.round(r.top), Math.round(r.bottom)]));
-    ok(order.every((r, i) => !i || r[0] >= order[i - 1][1] - 1), 'capa, título, artista e letra, um embaixo do outro: ' + JSON.stringify(order));
     await g.shot('fluxo letra');
     const all = await p.locator('#fx-all').boundingBox();
     await p.mouse.move(all.x + all.width / 2, all.y + all.height / 2);
@@ -339,6 +342,8 @@ async function computador() {
     await js(() => V.player.seek(V.player.time() + 6));
     await p.waitForTimeout(600);
     ok(Math.abs((await top()) - was) < 3, 'depois de rolar, a letra devia esperar antes de voltar a acompanhar');
+    await p.click('#fx-lyr-all');
+    await calm(g);
     const art = () => js(() => { const r = document.querySelector('#fx-deck').getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); });
     const cover = await art();
     for (const on of [false, true]) {
@@ -677,7 +682,7 @@ async function telas(label, touch, sizes) {
     });
     await g.album('Janela Aberta', 2);
     await until(() => !document.querySelector('#fx-lyr-btn').hidden && document.querySelector('#fx-title').dataset.text === 'Bicicleta', null, 'o botão “Letra” aparecer');
-    // Embaixo do título, o texto: no celular, o começo dele; na tela larga, ele todo, rolando. O botão das linhas o abre inteiro.
+    // Embaixo do título, o texto: só a primeira linha. O botão das linhas o abre inteiro.
     ok(await js(() => { const x = ['#fx-lyr', '#fx-all'].map((s) => document.querySelector(s)).find((e) => e.offsetHeight); return x && x.textContent.startsWith('Primeira linha') && x.getBoundingClientRect().top > document.querySelector('#fx-title').getBoundingClientRect().bottom; }), 'o começo do texto devia estar à vista, embaixo do título');
     await tap('#fx-lyr-all');
     await until(() => document.querySelector('#fx-all .plain')?.textContent.includes('Refrão') && document.querySelector('#fx-all').offsetHeight, null, 'o texto da letra à vista');

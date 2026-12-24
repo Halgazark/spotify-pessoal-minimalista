@@ -713,3 +713,31 @@ O tamanho da capa sai só da janela: `--np-art`, em "Tocando agora", e `--art`, 
 ### Não conferido
 
 - Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. O gesto de puxar para fechar e a tela que não apaga foram testados só no Chrome que imita um celular. No artefato do Claude, a aparência.
+
+## Versão 1.9.4
+
+### O verso atual junto da capa
+
+Na Clássica e no Fluxo a pessoa pediu que aparecesse só o verso que está sendo cantado, no celular e no computador. A legenda de `js/verso.js` agora tem apenas um verso. Ele pode ocupar mais de uma linha. A área reservada para a letra continua fixa e a capa e os controles mantêm seus tamanhos. Sem tempos, a primeira linha dá acesso ao restante.
+
+Tocar na legenda abre a letra inteira no lugar da capa. Nela, clicar num verso ainda leva a música até aquele ponto. No computador, abrir a letra pelo teclado na Clássica leva o foco ao verso atual.
+
+### Compartilhar trecho
+
+A pessoa pediu as duas formas de compartilhar e quis que os versos acompanhassem também o recorte de áudio. O menu **⋯** da música abre a mesma janela nas duas interfaces. O cartão PNG aceita até cinco versos seguidos. A escolha sugere os tempos do vídeo, que pode durar até 30 segundos. Cada quadro mostra o verso daquele instante. Sem marcações de tempo, os versos ficam fixos. Na falta da letra, a pessoa pode digitar o trecho sem cadastrar uma letra nova.
+
+O vídeo quadrado reúne capa, título, artista, versos e som em um arquivo só. Ele usa o arquivo já aberto no player ou lê a faixa local. A gravação ocorre no aparelho, em tempo real, e pode ser cancelada. Não exige conta, servidor ou acesso à biblioteca de quem recebe. `js/trecho.js` está na lista de arquivos para abrir sem internet. O formato de saída depende do navegador. Os APKs 2.0 e 2.1, cuja ponte só salva texto, recebem uma página local para abrir e salvar o trecho pelo navegador. O APK não mudou.
+
+### Restauração
+
+A segunda conferência da versão 1.9.3 confirmou que restaurar o backup antes de adicionar as músicas deixa de fora curtidas e contagens. O manual agora orienta a adicionar os áudios no destino primeiro. A lógica de restauração, identificação das faixas, sincronização e atualização permaneceu igual.
+
+### Como foi conferido
+
+- Passaram as 1.075 verificações sem navegador e as 42 etapas de `tests/verso.mjs`. A conferência das duas interfaces em 13 tamanhos inclui o verso único, a letra inteira, o foco, o toque e os controles. As cinco etapas de trechos cobrem cartão, vídeo, cancelamento, troca de música, salvamento, ausência de letra e página do Android.
+- Passaram Fluxo (31), letras (26), navegação (17), situações de tela, volume e abertura (50) e atualização (5). No teste de ponta a ponta, passaram 106 de 107 etapas.
+- Com um MP3 fictício dos testes, o corte de 0,5 a 6 segundos produziu um WebM de 1080 × 1080 com vídeo VP8, áudio Opus audível pela medição de nível e mudança de verso conferida nos quadros. O tempo do player ficou no lugar. As capturas incluíram tema claro e escuro, computador e celular, em pé e deitado.
+
+### Limites da conferência
+
+O Chromium gerenciado aqui bloqueou a abertura em `file://` com `ERR_BLOCKED_BY_ADMINISTRATOR`, inclusive na versão de partida. O trecho da mesma etapa que abre dentro de uma página passou isoladamente. O seletor de compartilhamento e a ponte Android foram simulados. Faltam a entrega para outros aplicativos em telefone físico, a gravação em MP4, o APK real, o iPhone, Safari e Firefox.

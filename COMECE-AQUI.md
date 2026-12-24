@@ -87,6 +87,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | Cores, tamanhos, espaços | `docs/DESIGN.md` | `css/app.css` | `situacoes:telas,contraste navegar verso` e as fotos |
 | As telas da Clássica: Início, Buscar, Biblioteca, álbum, artista, Ajustes | 6 e 7 | `js/views.js` | `navegar inicio situacoes e2e` |
 | "Tocando agora", o player embaixo, a fila, menus e janelas | 6.3 e 6.5 | `js/ui.js`, `index.html` | `verso situacoes navegar` |
+| Compartilhar trechos | 22 | `js/trecho.js` | `verso:trechos` |
 | A letra na tela | 21 | `js/verso.js` | `verso letras` |
 | A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
 | O Fluxo | 15 | `js/fluxo.js` (o palco), `js/rio.js` (as listas embaixo) | `fluxo.test fluxo verso:fluxo` |
@@ -144,7 +145,7 @@ Os que importam áudio pedem também `ffmpeg` e `pip install mutagen pillow`. Se
 
 A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem ela pedir:
 
-- **A letra fica sempre embaixo da capa e do nome da música,** nunca ao lado, nas duas interfaces. E aparece em toda tela, se a música tem letra que acompanha.
+- **A letra fica sempre embaixo da capa e do nome da música,** nunca ao lado, nas duas interfaces. Com a capa, só o verso atual. Um toque nele abre a letra inteira.
 - **A capa tem sempre o mesmo tamanho,** com ou sem letra. Nenhum botão sai do lugar de uma música para outra.
 - **Minimalismo:** um caminho à vista para cada coisa, telas arrumadas, nada repetido, texto simples. Tudo em português do Brasil.
 - **O botão de aleatório só liga o modo:** ele não começa a tocar por conta própria.

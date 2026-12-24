@@ -406,11 +406,13 @@ await step('tocando agora com letra sincronizada', async () => {
   await blur();
   await page.keyboard.press('f');
   await page.waitForSelector('#np:not([hidden])');
-  await page.waitForSelector('#np-lyr .ln'); // embaixo da capa e do nome
-  ok((await page.locator('#np-lyr .ln').count()) === 8, 'esperava 8 versos');
+  await page.waitForSelector('#np-verso .v-now');
   await js(() => V.player.seek(8.5));
-  await until(() => (document.querySelector('#np-lyr .ln.on') || { textContent: '' }).textContent.startsWith('O café'), null, 5000);
-  await page.locator('#np-lyr .ln').nth(4).click();
+  await until(() => (document.querySelector('#np-verso .v-now') || { textContent: '' }).textContent.startsWith('O café'), null, 5000);
+  ok(await js(() => document.querySelector('#np-verso').textContent === V.verso.lines[V.verso.i].s), 'só o verso atual na capa');
+  await page.click('#np-verso');
+  ok((await page.locator('#np-panel .ln').count()) === 8, 'esperava 8 versos');
+  await page.locator('#np-panel .ln').nth(4).click();
   await until(() => V.player.time() >= 22.7 && V.player.time() < 26, null, 5000);
   await page.waitForTimeout(700);
   await shot('06-tocando-agora');
@@ -1791,8 +1793,8 @@ await step('Fluxo: toca um álbum pelo rio, com a onda tirada do arquivo e a let
   ok(/^hsl\(/.test(s.c1), 'o fundo devia ganhar a cor da capa: ' + s.c1);
   await until(() => V.fluxo.state().lyrics, null, 5000);
   await js(() => V.player.seek(8.5));
-  await until(() => (document.querySelector('#fx-all .ln.on') || { textContent: '' }).textContent.startsWith('O café'), null, 5000);
-  ok((await page.textContent('#fx-all .ln.on + .ln')).startsWith('Ninguém tem pressa'), 'o próximo verso devia aparecer embaixo');
+  await until(() => (document.querySelector('#fx-lyr .v-now') || { textContent: '' }).textContent.startsWith('O café'), null, 5000);
+  ok(await js(() => document.querySelector('#fx-lyr').textContent === V.verso.lines[V.verso.i].s), 'só o verso atual na capa');
   await page.click('#fx-like');
   await until(() => V.lib.tracks.get(V.player.current).liked > 0 && document.querySelector('#fx-like').getAttribute('aria-pressed') === 'true');
   await toastHas('Adicionada às Curtidas');

@@ -3,7 +3,7 @@
  * está sendo cantado (V.verso.lines e V.verso.i), e só aqui ela é desenhada, de dois jeitos:
  *   - o rolo: a letra inteira, que anda sozinha com o verso cantado em destaque. Tocar num verso leva a música
  *     até ele; rolar com a roda ou o dedo pausa o acompanhamento por alguns segundos;
- *   - a legenda: o verso de agora e, se couberem inteiros, os próximos.
+ *   - a legenda: só o verso de agora.
  * As duas vivem num espaço de tamanho fixo, que o CSS de cada tela define. Um verso comprido diminui até caber
  * ou, numa linha só, corre para o lado: nunca empurra a capa nem os botões.
  *
@@ -165,24 +165,19 @@
   };
 
   /* ---------- a legenda ---------- */
-  // on(): esta tela quer a legenda agora. ahead: quantos dos próximos versos tentar mostrar. text(): serve também o
-  // começo de uma letra sem tempos (tocar nela abre a letra inteira). Numa caixa em que só cabe uma linha (ou com a classe
-  // "one" no HTML), o verso não quebra: corre para o lado.
-  W.legenda = (el, { on, ahead = 0, text = () => false }) => {
+  // text(): sem tempos, a primeira linha é um atalho para a letra inteira.
+  W.legenda = (el, { on, text = () => false }) => {
     const single = el.classList.contains('one');
-    const span = (cls) => Object.assign(document.createElement('span'), { className: cls });
-    const now = span('v-now');
-    const next = Array.from({ length: ahead }, () => span('v-next'));
-    el.replaceChildren(now, ...next);
+    const now = Object.assign(document.createElement('span'), { className: 'v-now' });
+    el.replaceChildren(now);
     let run = null;
     let line = single;
     // A altura que o texto pode usar: a da caixa sem a margem de dentro, que no celular aumenta só a área do dedo.
     const room = (css) => el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
     function write() {
       if (run) run = void run.cancel();
-      const s = W.lines ? say(W.lines[W.i]) : W.text;
+      const s = W.lines ? say(W.lines[W.i]) : W.text.split(/\r?\n/, 1)[0];
       now.textContent = s;
-      next.forEach((n, k) => (n.textContent = W.lines && W.lines[W.i + 1 + k] ? say(W.lines[W.i + 1 + k]) : ''));
       now.style.fontSize = '';
       const css = getComputedStyle(el);
       const high = room(css);
@@ -191,7 +186,7 @@
       el.classList.toggle('one', line);
       el.classList.remove('long');
       // O verso comprido diminui até caber; se nem com 14 px couber, vira a linha que corre.
-      while (!line && W.lines && now.offsetHeight > high) px > 14 ? (now.style.fontSize = (px = Math.max(14, px - 1.5)) + 'px') : (line = true);
+      while (!line && now.offsetHeight > high) px > 14 ? (now.style.fontSize = (px = Math.max(14, px - 1.5)) + 'px') : (line = true);
       if (!line) return;
       el.classList.add('one');
       now.style.fontSize = '';
@@ -224,8 +219,7 @@
         if (el.hidden) return;
         write();
         if (W.i !== was + 1 || still.matches || !el.animate) return;
-        // O próximo vira o de agora: tudo sobe um pouco, uma linha logo depois da outra.
-        [now, ...next].forEach((x, k) => x.animate(line ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'translateY(.6em)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: k * 50, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+        now.animate(line ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'translateY(.6em)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
       },
     };
     new ResizeObserver(() => el.hidden || write()).observe(el);

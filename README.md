@@ -31,9 +31,10 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Sem tags? | Título, faixa, disco, álbum, ano e artista tirados do caminho (`Artista/Álbum (2003)/CD2/03 - Título.mp3`), inclusive pastas "Artista - Álbum" e "Álbum - Artista" |
 | Reprodução | Fila "a seguir", aleatório, repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
 | Playlists | Uma tela para montar, com sugestões, busca, álbuns e artistas inteiros, um trecho de cada música e "Desfazer"; seleção de várias músicas; arrastar até uma playlist da barra lateral; ordenar, embaralhar, duplicar; salvar a fila como playlist; sugestões embaixo de cada playlist |
-| Tocando agora | Tela cheia com a capa grande e, embaixo dela e do nome da música, a letra que acompanha (clique num verso para pular); em abas, a letra inteira, a fila e os detalhes do arquivo; no computador, também o volume. No celular, puxe para baixo para fechar |
+| Tocando agora | Tela cheia com a capa grande e, embaixo dela e do nome da música, só o verso atual (toque para abrir a letra inteira); em abas, a letra inteira, a fila e os detalhes do arquivo; no computador, também o volume. No celular, puxe para baixo para fechar |
+| Compartilhar trecho | Em **⋯** na tela da música, faça um cartão com até cinco versos ou um vídeo com a capa, o áudio e a letra. Tudo no aparelho |
 | Letras | Se a música tem letra que acompanha, o verso aparece em toda tela, sempre embaixo da capa e do nome da música. Valem as que vêm no arquivo ou num `.lrc` ao lado e, se você ligar, as do LRCLIB para as que faltam, guardadas no aparelho. "Trocar letra…", no menu da música que está tocando, mostra outras opções, abre um `.lrc` do aparelho ou tira a letra |
-| Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a capa que se arrasta para trocar de música; a letra andando embaixo da capa e do título, ou inteira no lugar da capa, e um verso leva a música até ele; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam e abrem álbuns, artistas e playlists sem sair do Fluxo. Parado, some tudo menos a música |
+| Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a capa que se arrasta para trocar de música; o verso atual embaixo da capa e do título, ou a letra inteira no lugar da capa; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam e abrem álbuns, artistas e playlists sem sair do Fluxo. Parado, some tudo menos a música |
 | Equalizador | 10 faixas, de 31 Hz a 16 kHz, de −15 a +15 dB. Curvas com nome e regras por música ou por artista, que trocam a curva sozinhas; intensidade; editor em que se ouve enquanto ajusta; colar, copiar, compartilhar e salvar em texto; cópia antes de cada mudança. Sem curva, a música toca como está no arquivo |
 | Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do aparelho. A busca só preenche o que falta: nunca troca uma imagem que você escolheu nem a capa que veio no arquivo |
 | Aparelhos | O celular (ou outro computador) conectado por QR code: as músicas passam direto pelo Wi-Fi e ficam guardadas nele; curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva, curvas do equalizador e imagens escolhidas iguais nos dois, também quando um deles está fechado. Pergunta quais músicas trazer (todas, ou só as curtidas e as das playlists), mostra o andamento e dá para parar e continuar |
@@ -103,7 +104,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 **Cuidados**
 
 - **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app. É uma limitação antiga do iOS com apps da web ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Para ouvir com a tela bloqueada, use a Trilha numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra a Trilha por lá pelo menos uma vez por semana e mantenha um backup.
-- **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para conectar o celular ao computador, use a Trilha pelo site nos dois. Para levar curtidas, playlists e histórico: **Ajustes → Exportar backup** no antigo e **Restaurar backup** no novo; depois adicione as músicas de novo, e elas são reconhecidas pelo caminho e pelo tamanho do arquivo. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
+- **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para conectar o celular ao computador, use a Trilha pelo site nos dois. Para levar curtidas, playlists e histórico, use **Ajustes → Exportar backup** no antigo. No novo, **primeiro adicione as músicas** e só então use **Restaurar backup**. Confira o total de faixas reconhecidas. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
 - **Firefox no computador** não instala apps da web: use o Chrome ou o Edge.
 - **No Android, o `trilha.apk`** (seção seguinte) divide a biblioteca com o Chrome: ele, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. O `trilha-2.1.apk` tem a dele.
 - **Alternativa no computador:** aberta como artefato no app do Claude para computador, a Trilha também oferece **Ajustes → Aplicativo → Instalar como app** (com controles na barra de menus). Esse app tem a biblioteca separada da do navegador.
@@ -224,7 +225,7 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
   - O fundo é um campo de cor tirado da capa, que se move devagar e acompanha o volume da música.
   - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
   - Arraste a capa para o lado, com o mouse ou o dedo, para trocar de música: a próxima já aparece por baixo.
-  - A letra anda embaixo da capa, do título e do artista. O botão "Letra" a esconde; o das linhas, ao lado dele, põe a letra inteira no lugar da capa (no celular, também tocando nos versos). Clicar num verso leva a música até ele. Enquanto você lê, a tela não apaga.
+  - Só o verso atual aparece embaixo da capa, do título e do artista. O botão "Letra" o esconde. Toque no verso ou no botão das linhas para abrir a letra inteira. Ali, clicar num verso leva a música até ele. Enquanto você lê, a tela não apaga.
   - Embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar tocam sem sair do Fluxo. O **⌃** no canto (no celular, puxar para cima) abre a lista toda; ali, tocar num álbum, artista ou playlist mostra as músicas dele. O botão direito (ou a tecla de menu) num cartão abre o menu dele.
   - Sem ninguém mexer por alguns segundos, ficam só a capa, o título, a letra e a onda. Tocar na capa faz o mesmo na hora. No computador, **F** ocupa a tela inteira.
 
@@ -285,7 +286,7 @@ excluir Trio Garoa | Outra Música
 
 A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na mesma pasta. Desde a 1.9, ela também pode buscar as que faltam no [LRCLIB](https://lrclib.net), um acervo aberto e gratuito de letras com os tempos de cada verso.
 
-- **Onde a letra aparece** (1.9.3): em toda tela, sempre embaixo da capa e do nome da música, se ela tem os tempos de cada verso. Em **Tocando agora**, a letra anda embaixo da capa, e a aba **Letra** a mostra inteira; no **Fluxo**, igual, com o botão das linhas; nas outras telas, o verso que está sendo cantado fica no player. Se não quiser o verso no player, desligue **Letra no player** em **Ajustes → Letras**. A capa tem sempre o mesmo tamanho, com ou sem letra.
+- Em **Tocando agora** e no **Fluxo**, a capa mantém o tamanho e só o verso atual aparece embaixo do nome. Se a letra não tem tempos, aparece a primeira linha. Toque no texto para abrir a letra inteira. Você também pode usar a aba **Letra** ou o botão das linhas no Fluxo. Nas demais telas, desligue o verso do player em **Ajustes → Letras → Letra no player**.
 - **Ligar a busca:** numa música sem letra, abra **Tocando agora** e escolha **Buscar letras na internet**, ou ligue em **Ajustes → Letras**. No Fluxo, é o botão **Letra**. Começa desligado.
 - **O que acontece:** a Trilha procura primeiro a letra da música que está tocando e depois passa pela coleção inteira, uma música por vez, sem atrapalhar o que você ouve. **Ajustes → Letras** mostra quantas já têm letra.
 - **O que sai do aparelho:** só o nome da música, o do artista e a duração. Nenhum arquivo, nenhuma conta.
@@ -295,6 +296,17 @@ A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na me
 - **O que já existe fica:** uma letra com os tempos que veio no arquivo nunca é trocada sozinha. A que veio só com o texto dá lugar a uma que acompanha, e o texto do arquivo continua guardado, para voltar quando quiser.
 - **Com o celular conectado:** as músicas novas chegam nele já com a letra. As que ele já tinha, ele mesmo busca. Uma letra trocada à mão num aparelho não muda no outro.
 - **Dentro do Claude** (aberta como artefato), o navegador bloqueia a busca: ficam as letras dos arquivos e a opção de abrir um `.lrc`.
+
+### Compartilhar um trecho (1.9.4)
+
+Abra uma música da sua biblioteca. Em **Tocando agora** ou no **Fluxo**, toque em **⋯ → Compartilhar trecho…**.
+
+- **Cartão** começa no verso atual. Toque nos vizinhos para juntar até cinco versos seguidos. Toque numa ponta para encurtar a seleção ou num verso distante para recomeçar. Você pode copiar o texto ou salvar a imagem em PNG.
+- **Vídeo com áudio** começa com o intervalo dos versos escolhidos. Ajuste **Início** e **Fim** para recortar até 30 segundos. Toque em **Gerar vídeo** e mantenha a tela aberta até a prévia aparecer. Confira o resultado antes de enviar. A letra muda com o áudio. Sem tempos na letra, os versos escolhidos ficam fixos. Se a faixa não tiver letra, digite os versos só para esse vídeo.
+
+O cartão e o vídeo incluem título, artista e a capa disponível no aparelho. Sem capa local, aparece a onda da Trilha. O vídeo usa o áudio do arquivo original. Quem recebe consegue abrir o arquivo sem instalar a Trilha.
+
+Use **Compartilhar** quando disponível ou salve o arquivo e envie pelo aplicativo de sua escolha. O navegador define o formato do vídeo, MP4 ou WebM. Se ele não puder gravar, tente outro navegador atualizado. Nos APKs Android 2.0 e 2.1, toque em **Salvar página**, abra o HTML salvo no navegador e use o botão de salvar. O 2.1 também permite enviar o texto do cartão.
 
 ### Fotos e capas da internet
 
@@ -459,6 +471,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 ## Privacidade e armazenamento
 
 - Tudo fica no banco IndexedDB `vitrola` deste navegador, neste endereço (o banco manteve o nome antigo do app, para ninguém perder a biblioteca na troca de nome). Outro navegador ou outro endereço tem a própria biblioteca (veja "Cuidados", acima).
+- **Compartilhar trecho** prepara o cartão ou vídeo no próprio aparelho. Só o arquivo ou texto escolhido vai para o destino que você indicar. A Trilha não publica o trecho na internet.
 - **Fotos e capas** (opcional, começa desligado): com a busca ligada, a Trilha manda ao Deezer só nomes (artista, álbum, título de música) e baixa as imagens que aparecem na tela. Os pedidos saem de uma moldura isolada (um `iframe` com `sandbox`), sem acesso à biblioteca, e só entram endereços de imagem do próprio Deezer. As cópias ficam no mesmo banco das capas.
 - **Letras** (opcional, começa desligado): com a busca ligada, a Trilha manda ao LRCLIB o nome da música, o do artista e a duração, e recebe a letra. O pedido vai sem cookies e sem nada que identifique você ou o app; o servidor vê o endereço IP e o endereço do site, como em qualquer site. Sem ligar, só saem os pedidos que você mesmo fizer em "Buscar letra…" ou "Trocar letra…". As letras ficam no banco do aparelho.
 - **Aparelhos conectados** (só liga quando você conecta um aparelho):
@@ -471,7 +484,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 - **Com o disco quase cheio** (menos de 2 GB livres), o navegador pode apagar os dados dos sites que não pediram proteção. A Trilha pede a cada abertura, e o Chrome e o Edge aceitam quando ela está instalada como app; o `trilha-2.1.apk` protege a biblioteca dele sozinho, no Android 14 ou mais novo. **Ajustes → Sua biblioteca** diz se ela está protegida.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai dos seus aparelhos.
-- O backup em JSON não leva o áudio. Ao restaurar, as músicas são reconhecidas pelo id, pelo caminho e tamanho do arquivo ou, em outro aparelho, pelo nome e tamanho.
+- O backup em JSON não leva o áudio. Adicione os arquivos antes de restaurar o backup. Na restauração, as músicas são reconhecidas pelo id, pelo caminho e tamanho do arquivo ou, em outro aparelho, pelo nome e tamanho.
 - Títulos e nomes vindos dos arquivos são sempre tratados como texto (escapados). Um título como `<script>` aparece escrito, sem executar.
 
 ## Estrutura do projeto
@@ -500,6 +513,7 @@ js/nostr.js         cliente mínimo da rede Nostr (V.nostr): chaves e assinatura
 js/rede.js          permissão de rede local do Android 17 (V.rede): descobre se falta e pede
 js/sync.js          aparelhos conectados (V.sync): pareamento, recados cifrados, conexão direta, junção
 js/player.js        player (V.player): um <audio>, contexto, fila, modos, Media Session, estado salvo
+js/trecho.js        compartilhar cartão ou vídeo com áudio e versos (V.trecho)
 js/verso.js         a letra que acompanha a música (V.verso), em todas as telas
 js/curvas.js        equalizador (V.curvas): o formato de texto, as regras e as contas, sem tela e sem som
 js/som.js           equalizador (V.som): o caminho do som (10 filtros, ganho de entrada, limitador)

@@ -1,7 +1,7 @@
 // A letra que acompanha a música e a capa que não muda de tamanho (1.9.3), na Clássica e no Fluxo, com músicas fictícias.
 //
 //   node tests/verso.mjs
-//   node tests/verso.mjs celular fluxo    só alguns grupos (tamanhos, telas, computador, celular, fluxo)
+//   node tests/verso.mjs celular fluxo    só alguns grupos (tamanhos, telas, computador, celular, fluxo, trechos)
 //
 // O que ele guarda: em qualquer janela, a capa e o botão de tocar ficam no mesmo lugar e do mesmo tamanho com versos
 // curtos, compridos, letra sem tempos ou nenhuma letra; o verso cantado está sempre à vista, uma vez só, inteiro, sem nada
@@ -85,6 +85,9 @@ const wrong = (g) =>
     const all = [...root.querySelectorAll('.ln.on, .v-now')].filter((x) => x.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && x.offsetWidth);
     if (all.length !== 1) return `o verso aparece ${all.length} vezes`;
     const x = all[0];
+    const caption = x.closest('.verso');
+    if (caption && caption.textContent !== want) return 'a legenda mostra mais de um verso';
+    if (root.querySelector('.np-art, #fx-deck')?.offsetWidth && !caption) return 'há uma lista de versos junto da capa';
     if (x.textContent !== want) return `mostra “${x.textContent}” em vez de “${want}”`;
     const b = x.getBoundingClientRect();
     const c = x.closest('.rolo, .verso').getBoundingClientRect();
@@ -264,14 +267,14 @@ async function computador() {
     const s = await np(g);
     ok(s.open && !s.panel && s.tab === 'Capa', 'devia abrir na capa: ' + JSON.stringify(s));
     ok(!(await wrong(g)), await wrong(g));
-    const side = await js(() => ['.np-art', '.np-head', '#np-lyr', '.np-prog'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)].join(); }));
+    const side = await js(() => ['.np-art', '.np-head', '#np-verso', '.np-prog'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)].join(); }));
     ok(new Set(side).size === 1, 'capa, nome, letra e barra: ' + side.join(' / '));
     const [l, r] = side[0].split(',').map(Number);
     ok(Math.abs(l + r - 1246) <= 2, 'a coluna devia ficar no meio: ' + side[0]);
   });
 
   await step('a fila e os detalhes abrem ao lado, sem mexer na capa nem na letra; “Letra” abre a letra inteira; Esc volta', async () => {
-    const all = () => Promise.all(['.np-art', '.np-head', '#np-lyr', '#np-play'].map((s) => rect(g, s)));
+    const all = () => Promise.all(['.np-art', '.np-head', '#np-verso', '#np-play'].map((s) => rect(g, s)));
     const was = (await all()).join(' / ');
     for (const tab of ['queue', 'info']) {
       await p.click('#tab-' + tab);
@@ -297,8 +300,9 @@ async function computador() {
 
   await step('clicar num verso leva a música até ele, e a barra de espaço continua a pausar', async () => {
     await put(g, 'mista', 5, true);
-    await p.locator('#np-lyr .ln').nth(6).click();
-    await until(() => document.querySelector('#np-lyr .ln.on')?.dataset.i === '6', null, 'o verso clicado acender', 3000);
+    await p.click('#np-verso');
+    await p.locator('#np-panel .ln').nth(6).click();
+    await until(() => document.querySelector('#np-panel .ln.on')?.dataset.i === '6', null, 'o verso clicado acender', 3000);
     ok(Math.abs((await js(() => V.player.time())) - (FIRST + 6 * STEP)) < 2, 'a música devia ir para o verso');
     await p.keyboard.press('Space');
     await until(() => !V.player.isPlaying(), null, 'a barra de espaço pausar', 2000);
@@ -306,16 +310,19 @@ async function computador() {
 
   await step('pelo teclado: Tab chega ao verso de agora, as setas andam, Enter leva a música', async () => {
     await put(g, 'mista', 8.5);
-    await until(() => document.querySelector('#np-lyr .ln.on')?.dataset.i === '1', null, 'o verso acender');
+    await p.click('#tab-cover');
+    await until(() => document.querySelector('#np-verso').textContent.startsWith('A rua'), null, 'o verso acender');
     await p.locator('#np-add').focus();
     await p.keyboard.press('Tab');
+    ok(await js(() => document.activeElement.id === 'np-verso'), 'Tab devia chegar à legenda');
+    await p.keyboard.press('Enter');
     const on = () => js(() => document.activeElement.dataset.i);
     ok((await on()) === '1', 'o foco devia chegar ao verso cantado: ' + (await on()));
     await p.keyboard.press('ArrowDown');
     await p.keyboard.press('ArrowDown');
     ok((await on()) === '3', 'duas setas para baixo: ' + (await on()));
     await p.keyboard.press('Enter');
-    await until(() => document.querySelector('#np-lyr .ln.on')?.dataset.i === '3', null, 'Enter levar a música até o verso');
+    await until(() => document.querySelector('#np-panel .ln.on')?.dataset.i === '3', null, 'Enter levar a música até o verso');
   });
 
   await step('com a música pausada, a letra acompanha o arrasto da barra, em “Tocando agora” e no player', async () => {
@@ -333,7 +340,8 @@ async function computador() {
       ok(verseAt(await js(() => V.player.time())) === want, 'solta, a música devia ficar onde o dedo parou');
     };
     await put(g, 'mista', 5);
-    await drag('#np-seek', '#np-lyr .ln.on');
+    await p.click('#tab-cover');
+    await drag('#np-seek', '#np-verso .v-now');
     await js(() => V.ui.closeNp());
     await put(g, 'mista', 5);
     await drag('#seek', '#bar-verso .v-now');
@@ -406,15 +414,16 @@ async function computador() {
   await step('rolar a letra segura o acompanhamento, e uma capa nova não a redesenha', async () => {
     await put(g, 'mista', 5, true);
     await p.waitForTimeout(500);
-    const b = await p.locator('#np-lyr').boundingBox();
+    await p.click('#np-verso');
+    const b = await p.locator('#np-panel').boundingBox();
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await p.mouse.wheel(0, 260);
     await p.waitForTimeout(350);
-    const look = () => js(() => Math.round(document.querySelector('#np-lyr').scrollTop));
+    const look = () => js(() => Math.round(document.querySelector('#np-panel').scrollTop));
     const was = await look();
     ok(was > 100, 'a roda devia rolar a letra: ' + was);
     await js(() => {
-      window.__ln = document.querySelector('#np-lyr .ln');
+      window.__ln = document.querySelector('#np-panel .ln');
       V.emit('art');
       V.lib.changed();
       V.player.seek(V.player.time() + 4);
@@ -577,15 +586,16 @@ async function fluxo() {
       await p.waitForTimeout(900);
       const w = await wrong(g);
       ok(!w, w);
-      ok((await js(() => document.querySelectorAll('#fx-all .ln').length)) === 12, 'os doze versos deviam estar ali');
-      const x = await js(() => ['#fx-deck', '#fx-title', '#fx-sub', '#fx-all .ln.on'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(r.left + r.width / 2); }));
+      ok(!(await p.locator('#fx-all').isVisible()), 'a lista só abre ao pedir a letra inteira');
+      const x = await js(() => ['#fx-deck', '#fx-title', '#fx-sub', '#fx-lyr .v-now'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(r.left + r.width / 2); }));
       ok(x.every((v) => Math.abs(v - 623) <= 1), 'o meio da capa, do título, do artista e do verso: ' + x);
     });
 
     await step('“Letra inteira” põe a letra no lugar da capa; Esc e o mesmo botão voltam, com a capa onde estava', async () => {
       const was = await parts();
-      for (const shut of [() => p.keyboard.press('Escape'), () => p.click('#fx-lyr-all')]) {
-        await p.click('#fx-lyr-all');
+      for (const [i, shut] of [() => p.keyboard.press('Escape'), () => p.click('#fx-lyr-all')].entries()) {
+        await p.click(i ? '#fx-lyr-all' : '#fx-lyr');
+        ok(await p.locator('#fx-all .ln').count() === 12, 'os doze versos deviam estar ali');
         await p.waitForTimeout(700);
         const w = await wrong(g);
         ok((await js(() => V.fluxo.state().whole)) && !(await p.locator('#fx-deck').isVisible()) && !w, 'a letra inteira: ' + w);
@@ -618,7 +628,7 @@ async function fluxo() {
       await p.mouse.down();
       for (const f of [0.14, 0.16, 0.18]) await p.mouse.move(b.x + b.width * f, y);
       await p.waitForTimeout(150);
-      const [seen, tipNow] = [await js(() => document.querySelector('#fx-all .ln.on').dataset.i), await tip()];
+      const [seen, tipNow] = [await js(() => V.verso.lines.findIndex((l) => l.s === document.querySelector('#fx-lyr .v-now').textContent)), await tip()];
       await p.mouse.up();
       ok(+seen === verseAt(0.18 * 240), 'no meio do arrasto, o verso devia ser o daquele ponto: ' + seen);
       ok(tipNow && !tipNow[1], 'no arrasto, a letra já mostra o verso: a dica devia ter só o tempo: ' + JSON.stringify(tipNow));
@@ -642,7 +652,7 @@ async function fluxo() {
         V.lib.tracks.get('sem').lyr = 2;
         V.lib.changed();
       });
-      await until(() => V.fluxo.state().lyrics && document.querySelector('#fx-all .ln.on')?.textContent === 'A letra nova', null, 'a letra aparecer', 3000);
+      await until(() => V.fluxo.state().lyrics && document.querySelector('#fx-lyr .v-now')?.textContent === 'A letra nova', null, 'a letra aparecer', 3000);
       ok((await rect(g, '#fx-deck')) === art, 'a capa devia ficar no mesmo lugar');
     });
     await g.close();
@@ -706,7 +716,146 @@ async function fluxo() {
   await Promise.all([pc(), phone()]);
 }
 
-const groups = { tamanhos, telas, computador, celular, fluxo };
+/* =================== compartilhar trechos =================== */
+async function trechos() {
+  // O seletor de apps e a área de transferência ficam dentro do teste. A imagem e o vídeo são reais.
+  const g = await t.open('trechos', { ...t.devices[PHONE], reducedMotion: 'reduce' }, (ctx) => ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d) => !!d.files?.length });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (d) => (window.saida = d) });
+    Object.defineProperty(navigator.clipboard, 'writeText', { value: async (s) => (window.copia = s) });
+  }));
+  const { p, js, step, until } = g;
+  await songs(g);
+  const open = async (id, view = 'agora') => {
+    await put(g, id, 8.5);
+    await mode(g, view);
+    await p.locator(view === 'agora' ? '#np [data-act="np-menu"]' : '#fx-menu').tap();
+    await g.menu('Compartilhar trecho');
+    await p.waitForSelector('.trecho');
+  };
+  const close = async () => {
+    await p.click('.tr-close');
+    await p.waitForSelector('.trecho', { state: 'detached' });
+  };
+  const caption = () => p.locator('.tr-art canvas').getAttribute('aria-label');
+  const input = (sel, n) => js(([sel, n]) => {
+    const x = document.querySelector(sel);
+    x.value = n;
+    x.dispatchEvent(new Event('input'));
+  }, [sel, n]);
+  await step('Clássica abre no verso atual, escolhe só vizinhos e envia só o PNG ou o texto', async () => {
+    await open('mista');
+    await p.waitForSelector('.tr-save');
+    ok((await caption()).includes('A rua') && !(await caption()).includes('Eu volto'), 'o cartão devia começar no verso atual');
+    await p.locator('[data-line="2"]').tap();
+    await p.click('.tr-copy');
+    const text = await js(() => window.copia);
+    ok(text.includes('sol\nEu volto') && text.includes('Janela Acesa — Trio Garoa · 0:08') && !text.includes('Conto os passos'), text);
+    await p.click('.tr-share');
+    const image = await js(async () => {
+      const { files } = window.saida;
+      const pic = await createImageBitmap(files[0]);
+      return [Object.keys(window.saida).join(), files.length, files[0].type, pic.width, pic.height];
+    });
+    ok(image.join() === 'files,1,image/png,1080,1080', image.join());
+    await p.click('[data-line="7"]');
+    ok((await p.textContent('.tr-count')) === '1 / 5', 'verso distante devia recomeçar a escolha');
+    await g.shot('cartão');
+    await p.click('[data-line="0"]');
+    await p.focus('[data-line="0"]');
+    for (let i = 0; i < 5; i++) {
+      await p.keyboard.press('ArrowDown');
+      await p.keyboard.press('Enter');
+    }
+    ok(await p.locator('.tr-lines [aria-pressed="true"]').count() === 5, 'o sexto verso não devia apagar a escolha');
+    ok((await p.textContent('.tr-msg')).includes('cinco versos'), 'faltou explicar o limite');
+    await close();
+  });
+  await step('Fluxo grava o intervalo, muda o verso, deixa ouvir e envia o vídeo sem mudar a fila', async () => {
+    await open('mista', 'fluxo');
+    await p.click('.tr-clip');
+    const value = (sel) => p.inputValue(sel);
+    ok(await value('.tr-start') === '8' && await value('.tr-end') === '12', 'os tempos deviam vir da letra');
+    await input('.tr-start', 11);
+    ok(await value('.tr-end') === '15', 'mudar o começo mantém a duração');
+    await input('.tr-end', 14);
+    const pos = await js(() => V.player.time());
+    const queue = await js(() => JSON.stringify(V.player.queue));
+    await js(() => {
+      window.quadros = [];
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (s, ...rest) {
+        if (this.canvas.closest('.tr-art')) window.quadros.push(s);
+        return draw.call(this, s, ...rest);
+      };
+    });
+    await p.click('.tr-make');
+    await until(() => !document.querySelector('.trecho video').hidden, null, 'a prévia do vídeo', 16000);
+    ok(await js(() => window.quadros.includes('Eu volto') && !window.quadros.includes('Meia-noite')), 'a legenda devia mudar com o áudio');
+    await until(() => document.querySelector('.trecho video').videoWidth > 0, null, 'as medidas do vídeo');
+    await p.click('.tr-share');
+    const data = await js(() => {
+      const v = document.querySelector('.trecho video');
+      const f = window.saida.files[0];
+      return [v.videoWidth, v.videoHeight, f.type, f.size, window.saida.files.length, v.duration];
+    });
+    ok(data[0] === 1080 && data[1] === 1080 && /^video\/(webm|mp4)$/.test(data[2]) && data[3] > 5000 && data[4] === 1, 'o arquivo ' + data);
+    await js(() => document.querySelector('.trecho video').play());
+    await until(() => document.querySelector('.trecho video').currentTime > .25, null, 'a prévia tocar');
+    await input('.tr-end', 100);
+    ok(await value('.tr-end') === '41' && !(await p.isVisible('.tr-share')), 'máximo de 30 s e sem arquivo antigo');
+    await p.click('.tr-make');
+    await p.click('.tr-make');
+    await until(() => /cancelada/.test(document.querySelector('.tr-msg').textContent), null, 'parar a gravação');
+    ok(await js(([q, pos]) => JSON.stringify(V.player.queue) === q && !V.player.isPlaying() && Math.abs(V.player.time() - pos) < .1, [queue, pos]), 'o player devia ficar como estava');
+    await close();
+  });
+  await step('letra sem tempos, texto fixo no vídeo, salvar sem Web Share e sem perder a escolha ao trocar de música', async () => {
+    await js(() => { delete navigator.share; delete navigator.canShare; });
+    await open('texto');
+    await p.click('[data-line="1"]');
+    await p.click('.tr-clip');
+    ok((await caption()).includes('Linha 2') && !(await caption()).includes('Linha 3'), 'só a escolha');
+    await put(g, 'mista', 10);
+    await p.click('.tr-card');
+    ok((await caption()).includes('Só o Texto'), 'a janela trocou de música sozinha');
+    const d = p.waitForEvent('download');
+    await p.click('.tr-save');
+    ok((await d).suggestedFilename().endsWith('.png'), 'salvar a imagem');
+    await close();
+  });
+  await step('sem letra, inclui versos digitados só no trecho, sem interpretar HTML', async () => {
+    await open('sem');
+    ok(!(await p.isVisible('.tr-make')), 'o trecho precisa de versos');
+    await p.fill('.tr-note', '<b>Trecho de teste</b>');
+    await p.waitForSelector('.tr-make');
+    ok((await caption()).includes('<b>Trecho de teste</b>') && !await p.locator('.tr-art b').count(), 'o verso digitado');
+    await close();
+    ok(await js(() => !V.verso.has()), 'a música devia continuar sem letra');
+  });
+  await step('no APK, a página salva contém o trecho e deixa baixar o cartão sem servidor', async () => {
+    await js(() => {
+      V.nativo.on = true;
+      V.nativo.save = async (name, type, text) => {
+        window.pagina = { name, type, text };
+        return true;
+      };
+    });
+    await open('mista');
+    await p.click('.tr-save');
+    await until(() => window.pagina, null, 'o pedido de salvar a página');
+    const page = await js(() => window.pagina);
+    ok(page.type === 'text/html' && !page.text.includes('Música/'), 'a página não deve levar caminhos locais');
+    const local = await p.context().newPage();
+    await local.setContent(page.text);
+    ok(await local.evaluate(() => document.querySelector('img').naturalWidth === 1080 && document.querySelector('a').href.startsWith('data:image/png;')), 'não preparou o PNG para salvar');
+    await local.close();
+    await close();
+  });
+  await g.close();
+}
+
+const groups = { tamanhos, telas, computador, celular, fluxo, trechos };
 const want = process.argv.slice(2);
 for (const n of want) ok(groups[n], `grupo desconhecido: ${n}`);
 const chosen = (want.length ? want : Object.keys(groups)).map((n) => groups[n]);

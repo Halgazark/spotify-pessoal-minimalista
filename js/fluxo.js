@@ -552,16 +552,14 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => F.on && readColors());
 
   /* ---------- letra (verso.js) ---------- */
-  // Sempre embaixo da capa e do título. Na tela larga, a letra rolando; no celular, o verso de agora e os próximos, e
-  // tocar neles abre a letra inteira. Ela ocupa o lugar da capa (whole), em qualquer tela, também pelo botão ao lado de
-  // "Letra". Com o rio aberto, uma linha com o verso. "Letra" esconde e mostra; as escolhas valem para as próximas músicas.
+  // Com a capa ou o rio aberto, só o verso atual. Tocar nele abre a letra inteira no lugar da capa.
   const tight = matchMedia('(max-width: 759px), (max-height: 560px) and (orientation: landscape)');
   let lyrOn = true;
   let whole = false;
   let offWhole = null;
   const all = $('#fx-all');
-  W.rolo(all, { on: () => F.on && !F.open && (whole || (lyrOn && !tight.matches)), lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
-  W.legenda($('#fx-lyr'), { ahead: 4, text: () => true, on: () => F.on && !F.open && tight.matches && lyrOn && !whole });
+  W.rolo(all, { on: () => F.on && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
+  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !F.open && lyrOn && !whole });
   W.legenda($('#fx-verso'), { on: () => F.on && F.open && lyrOn });
   function paintLyr() {
     const has = W.has();
@@ -573,7 +571,7 @@
     const w = $('#fx-lyr-all');
     w.hidden = !has;
     w.setAttribute('aria-pressed', String(open));
-    all.hidden = F.open || !(open || (show && !tight.matches));
+    all.hidden = F.open || !open;
     // Voltar (Android) fecha a letra só enquanto ela está à vista (a próxima música pode não ter letra).
     if (open && !offWhole) offWhole = UI.onBack(() => setWhole(false));
     else if (!open && offWhole) offWhole = void offWhole();

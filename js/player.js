@@ -31,6 +31,7 @@
   let token = 0;
   let halt = false; // pausada enquanto ainda abria
   let url = null;
+  let loadedFile = null; // a mesma referência usada na URL. O trecho pode usar o áudio já aberto.
   let loadedId = null; // a música que está no <audio>: até a nova abrir, ainda é a de antes
   let reused = false; // a atual já estava no <audio>, e o arquivo dela não foi buscado de novo
   let placed = false; // o <audio> já está no ponto pedido: antes disso, o tempo que ele marca (0) não vale
@@ -137,6 +138,7 @@
         if (my !== token) return false;
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(blob);
+        loadedFile = blob;
         loadedId = id;
         placed = false;
         audio.src = url;
@@ -177,6 +179,7 @@
     if (!loadedId || audio.src === silent || !audio.error) return;
     const id = loadedId;
     loadedId = null;
+    loadedFile = null;
     if (id !== P.current) return; // a de antes, que ainda soava enquanto a nova abre
     if (reused) return void load(id, !halt, P.pendingTime, false); // o arquivo mudou desde que foi aberto: busca de novo
     fail(L.tracks.get(id), err(audio.error.code === 4 ? 'codec' : 'error'), true);
@@ -626,6 +629,7 @@
       audio.removeAttribute('src');
       audio.load(); // sem isso o elemento guarda a duração e o tempo da música antiga
       loadedId = null;
+      loadedFile = null;
       P.current = null;
       P.loading = false;
       try {
@@ -654,6 +658,7 @@
     unlock, load, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, removeQueued, clearQueue,
     playQueued, playUpcoming, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, level, restore, isPlaying, isOn, time, duration, retry, flush,
     isLoaded: () => loadedId === P.current,
+    currentFile: () => loadedId === P.current ? loadedFile : null,
   });
   V.player = P;
 })();

@@ -1178,6 +1178,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         ...(albumId && t.album && !(at.v === 'album' && at.id === albumId) ? [{ label: 'Ir para o álbum', icon: 'album', run: () => go({ v: 'album', id: albumId }) }] : []),
         ...artistItems(L.artistsOf(t), at.v === 'artista' ? at.id : null),
         ...(pl ? [{ label: 'Remover desta playlist', icon: 'x', run: () => removeFromPlaylist(pl, list.items[k]) }] : []),
+        ...(now && V.trecho ? [{ label: 'Compartilhar trecho…', icon: 'share', run: () => void V.trecho.open(t) }] : []),
         ...(now && t.src !== 'demo' ? [{ label: t.lyr ? 'Trocar letra…' : 'Buscar letra…', icon: 'mic', run: () => void V.letras.pick(id) }] : []),
         { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('t:' + id) },
         ...(now && !$('#np').hidden ? [] : [{ label: 'Detalhes do arquivo', icon: 'info', run: () => void details(t) }]), // em "Tocando agora", é uma das abas
@@ -1613,12 +1614,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const npOn = () => !$('#np').hidden;
   const npAt = (tab) => npOn() && npTab === tab;
   const npBeside = () => npWide.matches && (npTab === 'queue' || npTab === 'info');
-  // A letra que acompanha a música (verso.js), sempre embaixo da capa e do nome. Em "Tocando agora": a letra inteira, no
-  // painel; embaixo do nome, a letra rolando ou, no celular, o verso de agora e os próximos (com a fila ou os detalhes no
-  // lugar da capa, uma linha embaixo deles). Nas outras telas, o verso no player.
+  // Com a capa, só o verso atual. Tocar nele abre a letra inteira no painel.
   W.rolo($('#np-panel'), { on: () => npAt('lyrics'), lit: () => npSlim.matches || !FINE, none: (t) => V.letras.emptyHTML(t), end: (t) => V.letras.sourceHTML(t) });
-  W.rolo($('#np-lyr'), { on: () => npOn() && !npSlim.matches && (npTab === 'cover' || npBeside()) });
-  W.legenda($('#np-verso'), { ahead: 4, text: () => npTab === 'cover', on: () => npOn() && npTab !== 'lyrics' && (npSlim.matches || (npTab !== 'cover' && !npBeside())) });
+  W.legenda($('#np-verso'), { text: () => npTab === 'cover' || npBeside(), on: () => npOn() && npTab !== 'lyrics' });
   W.legenda($('#bar-verso'), { on: () => UI.settings.verso && !npOn() && !fluxoOn() });
   function paintVerso() {
     // sing: o player tem o lugar do verso (--bar-h). No computador, em todas as músicas, se a biblioteca tem letra que
@@ -1629,7 +1627,6 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     // Sem letra, embaixo do nome fica o motivo; tocar nele leva ao painel, que explica e deixa procurar.
     const t = L.tracks.get(P.current);
     const has = !!W.lines || !!W.text;
-    $('#np').classList.toggle('has-lyr', has);
     $('#np-none').hidden = has || !t;
     $('#np-none').textContent = has || !t ? '' : V.letras.whyNot(t);
   }

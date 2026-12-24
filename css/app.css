@@ -655,11 +655,11 @@ button.r-ar:hover { background: var(--hover); }
 .np-art .cover { border-radius: 10px; box-shadow: 0 30px 80px rgb(0 0 0 / 38%); }
 .np-head { grid-area: head; display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .np-names { flex: 1; min-width: 0; }
-#np-lyr, #np-verso, .np-none { grid-area: lyr; min-height: 0; margin-block: 8px; }
-#np-lyr { --ln: clamp(20px, 2.6dvh, 28px); }
+#np-verso, .np-none { grid-area: lyr; min-height: 0; margin-block: 8px; }
+#np-verso { font-size: clamp(20px, 2.6dvh, 28px); }
 .np-none { font-size: 15px; font-weight: 600; color: var(--mute); }
 .np-none:hover { color: var(--ink); }
-.np:is(:not(.has-lyr), .panel) #np-lyr, .np.panel .np-none { display: none; }
+.np.panel .np-none { display: none; }
 .np-head h2 { font-size: clamp(22px, 3vw, 32px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-head p { color: var(--mute); font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-head p a:hover { color: var(--ink); text-decoration: underline; }
@@ -707,14 +707,9 @@ button.r-ar:hover { background: var(--hover); }
 .ln.on { color: var(--ink); }
 .ln:focus-visible { outline-offset: -2px; }
 .lyrics.plain p { font-size: 18px; font-weight: 600; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* A legenda: o verso de agora e os próximos, numa caixa de altura fixa. O próximo que não couber inteiro passa para uma
-   segunda coluna, que fica fora da caixa. Verso comprido diminui até caber (verso.js). */
-.verso { display: flex; flex-flow: column wrap; align-content: flex-start; gap: .24em 0; width: 100%; overflow: hidden; overflow: clip; text-align: left; font-weight: 800; letter-spacing: -0.015em; line-height: 1.24; }
+/* O verso atual encolhe até caber na altura reservada (verso.js). */
+.verso { display: flex; flex-direction: column; width: 100%; overflow: hidden; overflow: clip; text-align: left; font-weight: 800; letter-spacing: -0.015em; line-height: 1.24; }
 .verso > span { flex: none; width: 100%; white-space: pre-line; overflow-wrap: anywhere; }
-.v-next { font-size: .74em; color: color-mix(in srgb, var(--ink) 61%, transparent); }
-.v-next:empty, .verso.one > .v-next { display: none; }
-/* Sem os tempos: o começo da letra, que some embaixo; tocar nela abre o resto. */
-.verso.plain { -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); }
 .verso.plain > .v-now { font-size: 16px; font-weight: 600; letter-spacing: 0; line-height: 1.5; }
 /* Uma linha só: o verso que não cabe corre para o lado e some nas pontas. */
 .verso.one { --pad: 16px; display: block; padding-inline: var(--pad); font-weight: 700; letter-spacing: -0.005em; line-height: 1.4; white-space: nowrap; }
@@ -1150,9 +1145,9 @@ button.r-ar:hover { background: var(--hover); }
 @keyframes fx-word { from { opacity: 0; transform: translateY(.42em); filter: blur(8px); } }
 .fx-sub { flex: none; max-width: 100%; color: var(--fx-soft); font-size: clamp(16px, 1.6vw, 21px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-sub a:hover { color: var(--ink); text-decoration: underline; }
-#fx-all { flex: 1 1 0; width: 100%; min-height: 0; margin-top: 4px; --ln: clamp(22px, min(2.7vw, 3.6dvh), 38px); --ln-h: 16cqh; }
+#fx-all { flex: 1 1 0; width: 100%; min-height: 0; margin-top: 4px; --ln-h: 16cqh; }
 #fx-all :is(.ln, .plain) { text-align: center; text-wrap: balance; }
-#fx-lyr { flex: 1 1 0; min-height: 0; margin-top: 10px; }
+#fx-lyr { flex: 1 1 0; min-height: 0; margin-top: 10px; text-align: center; text-wrap: balance; font-size: clamp(22px, min(2.7vw, 3.6dvh), 38px); }
 #fx-verso { grid-area: verso; width: calc(100% - 2 * var(--fx-gut) + 32px); margin: 8px calc(var(--fx-gut) - 16px) 0; font-size: 18px; }
 /* A letra inteira ocupa a tela, sem a capa e sem o rio. */
 .fx.lyr-all { grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top" "stage" "wave" "times" "ctl"; }
@@ -1313,7 +1308,7 @@ button.r-ar:hover { background: var(--hover); }
   .fx.with-lyr .fx-title { font-size: clamp(19px, 5.4vw, 24px); }
   .fx-sub { font-size: 16px; }
   .fx.with-lyr .fx-sub { font-size: 15px; }
-  #fx-lyr { margin-bottom: 6px; text-align: center; text-wrap: balance; font-size: clamp(20px, 6vw, 25px); }
+  #fx-lyr { margin-bottom: 6px; font-size: clamp(20px, 6vw, 25px); }
   #fx-verso { font-size: 16px; }
   .fx-wave { height: 54px; }
   /* Sete botões numa linha só; o volume fica com as teclas do aparelho. */
@@ -1444,6 +1439,69 @@ button.r-ar:hover { background: var(--hover); }
 .choice .ic { margin-top: 2px; color: var(--accent); }
 .choice b { display: block; }
 .choice span { color: var(--mute); font-size: 14.5px; }
+/* Trecho: a imagem e o vídeo têm o mesmo tamanho. As cores do arquivo vêm do tema e da capa. */
+.dlg.trecho { position: relative; width: min(100%, 744px); max-height: 100%; }
+.trecho > .acts { display: none; }
+.trecho h2 { padding-right: 40px; }
+.tr-close { position: absolute; top: 16px; right: 14px; }
+.tr-modes { margin-block: 14px 20px; width: fit-content; }
+.tr-modes button { min-height: 44px; }
+.tr-modes button[aria-pressed="true"] { color: var(--ink); background: var(--bg); }
+.tr-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center; }
+.tr-art { width: 100%; aspect-ratio: 1; }
+.tr-art canvas, .tr-art video { display: block; width: 100%; height: 100%; aspect-ratio: 1; border-radius: 14px; }
+.tr-art canvas { background-color: color-mix(in srgb, var(--tint) 34%, var(--bg)); border-color: color-mix(in srgb, var(--tint) 60%, var(--bg)) transparent color-mix(in srgb, var(--tint) 12%, var(--bg)); color: var(--ink); font-family: var(--font); }
+.tr-help { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+.tr-count { color: var(--mute); white-space: nowrap; }
+.tr-lines { position: relative; max-height: 284px; margin-top: 10px; overflow-y: auto; overscroll-behavior: contain; }
+.tr-lines button { display: flex; align-items: center; width: 100%; gap: 10px; text-align: left; border-radius: 10px; padding: 10px; min-height: 48px; font-weight: 650; outline-offset: -2px; }
+.tr-lines span { overflow-wrap: anywhere; white-space: pre-line; }
+.tr-lines .ic { width: 20px; height: 20px; flex: none; border: 1px solid var(--track); border-radius: 50%; color: transparent; padding: 2px; }
+.tr-lines button:hover { background: var(--hover); }
+.tr-lines button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 13%, transparent); }
+.tr-lines [aria-pressed="true"] .ic { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.tr-choose:has(.tr-fixed:not([hidden])) .tr-lines { max-height: 140px; }
+.tr-times label { display: block; font-weight: 700; margin-top: 12px; }
+.tr-times b { float: right; font-variant-numeric: tabular-nums; }
+.tr-times .range { display: block; margin: 0; --fill: var(--accent); }
+.tr-times .range::-webkit-slider-thumb { opacity: 1; }
+.tr-times .range::-moz-range-thumb { opacity: 1; }
+.tr-msg, .tr-fixed { font-size: 14px; margin-top: 10px; }
+.tr-msg:empty { display: none; }
+.tr-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.tr-actions .btn { padding-inline: 14px; }
+@media (max-width: 639px) {
+  .dlg.trecho { padding: 16px; }
+  .trecho h2 { font-size: 20px; }
+  .tr-close { top: 8px; right: 6px; }
+  .tr-modes { width: 100%; margin-block: 10px 14px; }
+  .tr-modes button { flex: auto; padding-inline: 6px; }
+  .tr-main { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .tr-art { width: min(100%, clamp(160px, 35dvh, 320px)); justify-self: center; }
+  .tr-lines { max-height: clamp(106px, 65dvh - 336px, 236px); }
+  .tr-actions { margin-top: 14px; }
+  .tr-actions .btn { flex: auto; padding-inline: 10px; }
+  .tr-actions .tr-share { flex-basis: 100%; }
+}
+@media (max-width: 639px) and (max-height: 700px) {
+  .scrim:has(.trecho) { padding: 6px; }
+  .tr-art { width: min(100%, 28dvh); }
+  .tr-times label { margin-top: 2px; }
+  .tr-modes, .tr-actions { margin-block: 6px; }
+  .tr-main { gap: 8px; }
+}
+@media (min-width: 640px) and (max-height: 560px) {
+  .scrim:has(.trecho) { padding: 4px; }
+  .dlg.trecho { padding: 8px 16px; }
+  .trecho h2 { font-size: 18px; padding: 6px 0; margin: 0; }
+  .tr-close { right: 4px; top: 4px; }
+  .tr-modes { position: absolute; top: 4px; right: 56px; padding: 0; margin: 0; }
+  .tr-main { grid-template-columns: minmax(0, min(40%, 100dvh - 128px)) minmax(0, 1fr); margin-top: 6px; }
+  .tr-lines { max-height: max(125px, 100dvh - 168px); margin: 0; }
+  .tr-times label { margin-top: 0; }
+  .tr-actions { margin-top: 6px; }
+}
+.tr-note { height: 96px; padding-block: 10px; resize: vertical; }
 /* Ajustes, "Interface": as duas opções com um desenho pequeno de cada uma. */
 .lays { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
 .lays .choice { margin-top: 0; align-items: center; }
@@ -1619,7 +1677,6 @@ button.r-ar:hover { background: var(--hover); }
   .np-acts { justify-content: flex-end; margin: 0; }
   .np-body { grid-template: "art" auto "head" auto "lyr" minmax(84px, 1fr) "prog" auto "btns" auto "loud" auto "seg" auto / minmax(0, 1fr); padding: 4px calc(16px + clamp(0px, (100vw - 32px - var(--np-art)) / 2, 14px)) 14px; overflow-y: auto; overscroll-behavior: contain; }
   .np-head { margin-top: 16px; }
-  #np-lyr { display: none; }
   #np-verso { height: auto; margin-block: 8px 10px; font-size: clamp(20px, 5.8vw, 24px); }
   .np-btns { grid-area: btns; }
   .np-loud { grid-area: loud; justify-self: center; width: min(100%, 250px); margin-top: -2px; }
@@ -1665,7 +1722,6 @@ button.r-ar:hover { background: var(--hover); }
   .np-art { align-self: center; }
   .np-head { margin: 0; }
   .np-head h2 { font-size: 22px; }
-  #np-lyr { display: none; }
   #np-verso { height: auto; margin-block: 8px 0; font-size: clamp(20px, 6.4dvh, 24px); }
   .np-none { margin-block: 0; }
   .np-btns { grid-area: btns; margin: 0; }
@@ -1705,6 +1761,8 @@ button.r-ar:hover { background: var(--hover); }
 /* Alto contraste do Windows: o sistema tira os fundos e as sombras, e sumia o que só existe assim (a barra de tempo,
    os botões de ligar, a aba escolhida, os gráficos). Aqui eles voltam, nas cores que a pessoa escolheu no sistema. */
 @media (forced-colors: active) {
+  .tr-modes button[aria-pressed="true"], .tr-lines [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
+  .tr-lines [aria-pressed="false"] .ic { visibility: hidden; }
   .range, .sw, .eq i, .meter i, .task-bar i, .bar-line, .bar-line i, .r-bar i, .viz-col i, .ib.mode::before, .mt-add[aria-pressed="true"]::before,
   .chip[aria-pressed="true"], .chip.on, .seg button[aria-selected="true"], .fx-chips button[aria-selected="true"],
   .nav a.on, .tabs a.on, .tr.on .tn, .qi.on .tn, .ln.on, .tr.drop-before, .tr.drop-after {

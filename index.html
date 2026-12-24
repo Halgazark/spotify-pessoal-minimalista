@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.3">
+<meta name="versao" content="1.9.4">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -147,8 +147,7 @@
       <button class="ib like" id="np-like" data-act="like-current" aria-label="Curtir" aria-pressed="false"><i data-ic="heart"></i></button>
       <button class="ib" id="np-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu"><i data-ic="plus"></i></button>
     </div>
-    <!-- Embaixo do nome, a letra: o rolo (computador), o verso de agora e os próximos (celular) ou por que não há letra. -->
-    <div class="rolo" id="np-lyr" role="group" aria-label="Letra"></div>
+    <!-- Embaixo do nome, a letra: o verso de agora ou por que não há letra. -->
     <button class="verso" id="np-verso" data-act="np-tab" data-tab="lyrics" title="Ver a letra inteira" hidden></button>
     <button class="np-none" id="np-none" data-act="np-tab" data-tab="lyrics" hidden></button>
     <div class="prog np-prog">
@@ -289,6 +288,7 @@
 <script src="js/fluxo.js"></script>
 <script src="js/rio.js"></script>
 <script src="js/platform.js"></script>
+<script src="js/trecho.js"></script>
 <script src="js/pwa.js"></script>
 <script src="js/aparelhos.js"></script>
 <script src="js/copias.js"></script>

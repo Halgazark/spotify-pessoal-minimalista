@@ -357,7 +357,7 @@ valor  { id, at, s, ti, ar, al }
 - **Uma coluna só, em qualquer janela** (1.9.3): a capa, o nome, a letra, o tempo e os botões. A letra fica sempre embaixo do nome. `--np-art` (a capa) e `--np-lyr` (o lugar da letra) saem só do tamanho da janela, e o lugar fica guardado também sem letra: de uma música para outra, nada muda de tamanho nem de lugar. Medidas em `docs/DESIGN.md`.
 - A tela abre sempre na aba **Capa**, com o foco no botão de tocar. `npGo(aba)` troca de aba. Esc (`UI.npUp`) e Voltar desfazem uma coisa por vez: primeiro voltam para a capa, depois fecham. No celular, puxar a tela para baixo também fecha (o começo do gesto não pode ser numa faixa, numa letra que rola nem num painel). A tecla Q mostra a aba A seguir.
 - Quatro abas:
-  - **Capa:** a capa e, embaixo do nome, a letra andando (`#np-lyr`, um rolo) ou, no celular (`npSlim`), o verso de agora e os próximos (`#np-verso`, uma legenda). Sem letra, `#np-none` diz o motivo em poucas palavras (`V.letras.whyNot`), e clicar leva à aba Letra;
+  - **Capa:** a capa e, embaixo do nome, apenas o verso atual (`#np-verso`). Um toque abre a letra inteira. Sem letra, `#np-none` diz o motivo em poucas palavras (`V.letras.whyNot`), e clicar leva à aba Letra;
   - **Letra:** a letra inteira, no lugar da capa (`#np-panel`, um rolo; seção 21). Sem letra, o painel diz por quê e oferece a busca (`V.letras.emptyHTML`, 20.5);
   - **A seguir** e **Detalhes:** a partir de 1000 px de largura (`npWide`), abrem ao lado da coluna, que não se mexe (`.beside`). Abaixo disso, no lugar da capa (`.panel`), com uma linha do verso embaixo.
 - **Volume** (1.9, só no computador): `#np-mute` e `#np-vol`, no canto de baixo à direita. A tela cheia cobre a barra do player, onde fica o outro. `UI.paintVolume` pinta os três (barra, tela cheia e Fluxo).
@@ -631,8 +631,8 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - **Título:** `titleSize` escolhe o tamanho pelo comprimento; cada palavra entra com um atraso de 60 ms.
 - **A capa é um baralho** (1.7): arrastada para o lado, com o dedo ou o mouse, ela troca a música. A que vem aparece por baixo (`P.peek`), e solta depois de 28% da largura, ou num peteleco, ela sai da tela. Para a direita, `P.prev(true)`: a anterior de verdade, e não o começo desta. Sem música daquele lado, a capa resiste e volta.
 - **O palco é uma coluna no meio** (1.9.3): a capa, o título, o artista, a letra e a onda. `--art` (a capa) e `--lyr` (o lugar da letra) saem só da janela, com ou sem letra. Só com o celular deitado o título e os botões vão para o lado da capa; a letra continua embaixo.
-- **Letra** (`paintLyr`, seção 21): no computador, `#fx-all`, um rolo embaixo do artista; no celular (`tight`), `#fx-lyr`, uma legenda; com o rio aberto, `#fx-verso`, uma linha embaixo da onda. O botão "Letra" (`lyrOn`) mostra e esconde. Numa música sem letra (1.9), ele leva à busca na internet (`V.letras.ask`, 20.5).
-- **Letra inteira** (`setWhole`, 1.7): o botão das linhas (`#fx-lyr-all`) põe o mesmo `#fx-all` no lugar da capa e do rio (`.lyr-all`). No celular, tocar nos versos também abre. O mesmo botão, Esc ou Voltar fecham.
+- **Letra** (`paintLyr`, seção 21): `#fx-lyr` mostra o verso atual embaixo do artista em qualquer janela, com o rio aberto, `#fx-verso`, uma linha embaixo da onda. O botão "Letra" (`lyrOn`) mostra e esconde. Numa música sem letra (1.9), ele leva à busca na internet (`V.letras.ask`, 20.5).
+- **Letra inteira** (`setWhole`, 1.7): o botão das linhas (`#fx-lyr-all`) põe `#fx-all` no lugar da capa e do rio (`.lyr-all`). Tocar na legenda também abre. O mesmo botão, Esc ou Voltar fecham.
 - **Descanso** (classe `idle`, 1.7): com a música tocando e ninguém mexendo por 5 s (10 s no toque), ou com um toque na capa, saem a barra de cima, o rio e os botões, e ficam a capa, o título, a letra e a onda; no toque, também os três botões do meio. É só `opacity`: nada muda de lugar nem de tamanho (1.9.3; antes, a onda descia e a capa crescia). Mexer o mouse, uma tecla ou um toque traz de volta. O toque que acorda não aperta o que estava escondido; usar o que ficou à vista não acorda. Não descansa sozinho com a música pausada, nem com um diálogo, um menu ou o rio aberto, ou com o teclado num cartão do rio ou na busca.
 - **Mudanças grandes** (abrir o rio, a letra inteira): `flip(mudança)` mede antes e depois e anima a diferença só com `transform` (440 ms), sem refazer o layout a cada quadro. Com `prefers-reduced-motion`, troca direto.
 - **Tela inteira de verdade** (`F.screen`, 1.7, só no computador): F ou o botão `#fx-screen`; sair do Fluxo sai dela.
@@ -1387,24 +1387,23 @@ A letra inteira, que anda sozinha.
 - **Onde o verso cantado fica** (`center`): numa caixa baixa, até uns 260 px, no alto; numa alta, a um terço dela. Quando a caixa muda de tamanho, ele volta ao lugar.
 - **O tamanho da letra** é do CSS: `--ln`, limitado pela altura da caixa (`min(--ln, max(17px, 13.5cqh))`).
 
-### 21.3 A legenda: `V.verso.legenda(elemento, { on, ahead, text })`
+### 21.3 A legenda: `V.verso.legenda(elemento, { on, text })`
 
-O verso de agora e, se couberem **inteiros**, os `ahead` próximos. O elemento é um botão, que abre a letra inteira.
+A legenda tem só o verso atual (`.v-now`). É um botão que abre a letra inteira.
 
 - **A caixa tem altura fixa, no CSS.** O verso comprido diminui até 14 px; se nem assim couber, vira uma linha só.
 - **Uma linha só** (a classe `one`, no HTML, ou uma caixa em que não cabem duas): o verso que passa da largura corre para o lado enquanto é cantado, com a duração do próprio verso, e para quando a música pausa.
-- `text()`: serve também o começo de uma letra sem os tempos.
+- `text()`: exibe a primeira linha se a letra não tiver tempos.
 
 ### 21.4 Onde cada uma está
 
 | Elemento | Tela | Tipo |
 | --- | --- | --- |
-| `#np-lyr` | "Tocando agora", embaixo do nome, no computador | rolo |
-| `#np-verso` | O mesmo lugar, no celular; e, com a fila ou os detalhes no lugar da capa, uma linha embaixo deles | legenda |
+| `#np-verso` | Embaixo do nome ou, com fila ou detalhes no lugar da capa, embaixo do painel | legenda |
 | `#np-panel` | "Tocando agora", aba Letra | rolo |
 | `#bar-verso` | O player, em todas as outras telas | legenda, uma linha |
-| `#fx-all` | Fluxo, embaixo do artista, no computador; e a letra inteira | rolo |
-| `#fx-lyr` | Fluxo, embaixo do artista, no celular | legenda |
+| `#fx-all` | Fluxo, letra inteira no lugar da capa | rolo |
+| `#fx-lyr` | Fluxo, embaixo do artista | legenda |
 | `#fx-verso` | Fluxo com o rio aberto, embaixo da onda | legenda, uma linha |
 
 **Para pôr a letra em mais um lugar:** uma caixa de tamanho fixo no HTML e no CSS, uma chamada de `rolo` ou de `legenda`, e o grupo certo em `tests/verso.mjs`. O passo a passo está nas receitas do `AGENTS.md`.
@@ -1415,3 +1414,12 @@ O verso de agora e, se couberem **inteiros**, os `ahead` próximos. O elemento �
 - **A letra nunca empurra nada.** A caixa tem tamanho fixo, que sai da janela; o texto é que se ajeita dentro dela. `tests/verso.mjs tamanhos` confere em 13 tamanhos de janela, com versos de uma palavra a várias linhas.
 - **Um botão da letra não tem `aria-label`:** o nome dele, para o leitor de tela, é o próprio verso.
 - **A tela acesa** (`awake`, com `navigator.wakeLock`): só com a música tocando, a página à vista e uma letra aberta de um jeito que peça isso (`lit`). No player, não.
+
+## 22. Compartilhar trecho (`js/trecho.js`)
+
+O menu da faixa atual chama `V.trecho.open(t)` nas duas interfaces. O diálogo guarda título, artista, capa local e letra para a faixa escolhida. A reprodução pode continuar. O recorte usa `V.verso.lineAt` com o relógio do próprio áudio, sem alterar o verso do player.
+
+- O cartão tem até cinco versos vizinhos. `canvas.toBlob` produz o PNG. A seleção sugere o intervalo do vídeo, do início do primeiro verso até a próxima marca depois do último. O intervalo pode ser ajustado entre 1 e 30 segundos.
+- `V.player.currentFile()` dá a mesma referência usada pelo player. Se a música ainda não abriu, `L.getFile` lê o arquivo da biblioteca quando a pessoa pede o vídeo. `decodeAudioData` precisa abrir a faixa toda em memória. Por isso o limite é de 64 MiB e 8 minutos em celular ou aparelho de pouca memória, 128 MiB e 15 minutos nos demais. `AudioBufferSourceNode.start` recorta o áudio na origem. O destino da gravação recebe apenas esse recorte e os quadros do canvas. Não há microfone, câmera ou captura de tela.
+- `MediaRecorder` escolhe um formato compatível entre MP4 e WebM. O vídeo com os versos já desenhados pode ser visto antes de enviar. Abrir a prévia pausa a música. Ao parar, ela volta se ainda for a mesma. Mudar o intervalo descarta o vídeo anterior. Cancelar, ocultar a página ou fechar o diálogo interrompe a gravação.
+- A saída é um `File` para `navigator.share` quando `canShare` aceita arquivos ou um download por `V.plat.saveFile`. Os APKs 2.0 e 2.1 recebem uma página HTML local com o arquivo em base64 e um botão de download. O compartilhamento de texto continua disponível no 2.1. Nenhuma escolha é persistida na biblioteca.

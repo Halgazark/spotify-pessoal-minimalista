@@ -259,6 +259,7 @@
     wave: '<path d="M3 12C6 6.7 9 6.7 12 12s6 5.3 9 0"/>', // a onda do logo
     layout: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v11M3.5 15.5h17"/>', // a Clássica: barra lateral e player embaixo
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    share: '<circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/>',
     download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
     upload: '<path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -292,7 +293,7 @@
   // completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.9.3';
+  V.versao = '1.9.4';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));
