@@ -155,7 +155,7 @@
       }
     },
   });
-  const genreTile = (g, kind) => `<button class="genre" style="--h:${u.hueOf(g.name + kind)}" data-go="${kind}" data-id="${esc(g.id)}"><span>${esc(g.name)}</span></button>`;
+  const genreTile = (g, kind) => `<button class="genre" style="--h:${u.hueOf(g.name)}" data-go="${kind}" data-id="${esc(g.id)}" aria-label="${esc(`${g.name}, ${u.plural(g.tracks.length, 'música', 'músicas')}`)}">${icon('wave')}<span>${esc(g.name)}</span><i>${u.num(g.tracks.length)}</i></button>`;
   UI.renderResults = () => {
     const box = $('#results');
     if (!box) return;
@@ -390,7 +390,7 @@
   function groupView(kind, g, ctx, label) {
     const ids = L.sorted(g.tracks, 'artist');
     const albums = [...new Set(ids.map((id) => L.albumOf.get(id)))].map((id) => L.albums.get(id)).filter((a) => a && !a.loose);
-    const hue = u.hueOf(g.name + kind);
+    const hue = u.hueOf(g.name); // a mesma cor em Buscar, no Início e no rio do Fluxo
     return {
       title: g.name,
       html: `<div class="view">${hero({ cls: 'genre-h', hue, tint: `hsl(${hue} 50% 45%)`, art: `<div class="mix-art" style="--h:${hue}">${icon('note')}</div>`, kind: label, title: g.name, meta: `<span>${u.plural(ids.length, 'música', 'músicas')}, ${dur(ids)}</span>${albums.length ? `<span>${u.plural(albums.length, 'álbum', 'álbuns')}</span>` : ''}` })}

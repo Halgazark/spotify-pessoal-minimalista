@@ -21,7 +21,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 14. **Versão 1.8.1:** outra busca por defeitos no app inteiro, com um teste para cada um dos 31 corrigidos. Os que mais importam: no celular, rolar a tela com o dedo em cima de um controle mudava o valor dele, e tocar no nome do artista numa lista não tocava a música; Enter ao colar o link de conexão a cancelava; e, ao limpar a biblioteca no meio de um envio, algumas músicas voltavam. Seção "Versão 1.8.1", no fim deste arquivo.
 15. **Versão 1.9:** a busca de letras na internet (`js/letras.js`, `V.letras`), no LRCLIB, opcional e desligada no começo: ligada, preenche as letras que faltam na coleção inteira e as guarda no aparelho. E o volume em "Tocando agora", no computador. Seção "Versão 1.9", no fim deste arquivo.
 16. **Versão 1.9.1:** o equalizador conta também as curvas próprias, e uma limpeza das telas: um nome por tela, menus sem o que já está à vista, a ordem das listas num botão só no celular, a seta de voltar que sempre leva a algum lugar e Ajustes mais curto. Seção "Versão 1.9.1", no fim deste arquivo.
-17. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
+17. **Versão 1.9.2:** a barra do player sem o botão de tela cheia (a capa faz o mesmo) e sem nada por cima do tempo da música, e os gêneros em cartões neutros, com a mesma cor em todos os lugares. Seção "Versão 1.9.2", no fim deste arquivo.
+18. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
@@ -136,7 +137,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/fluxo.mjs` | | O Fluxo no navegador: o rio, a capa que se arrasta, a letra inteira, o descanso, o Voltar, e 7 estados em muitas formas de tela | |
 | `tests/imagens.mjs` | | Fotos e capas entre dois aparelhos: a mesma imagem nos dois, e a busca que nunca troca uma que já existia | |
 | `tests/inicio.mjs` | | O Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura, as setas, a prateleira que fica no lugar e a Trilha aberta de um dia para o outro (o relógio é simulado) | |
-| `tests/navegar.mjs` | | As telas e o caminho entre elas (1.9.1): um título por tela, a seta de voltar do celular, a ordem das listas, a Biblioteca, o campo de busca e os menus sem repetição | |
+| `tests/navegar.mjs` | | As telas e o caminho entre elas (1.9.1): um título por tela, a seta de voltar do celular, a ordem das listas, a Biblioteca, o campo de busca e os menus sem repetição. E (1.9.2) a barra do player em todas as larguras e os cartões de gênero | |
 | `tests/situacoes.mjs` | | Situações ruins e cantos da interface (1.7.1 em diante): banco lento ou que não abre, pasta que volta vazia, disco cheio e a proteção dos dados, volume, foco do teclado, dedo na tela, alto contraste; e, com nomes difíceis, todas as telas, menus e janelas em seis tamanhos, o celular deitado e a letra que acompanha | Grupos: `computador`, `pasta`, `volume`, `disco`, `dedo`, `abertura`, `deitado`, `contraste`, `telas` |
 | `tests/envio.mjs` | | O envio entre aparelhos (1.7.1, 1.7.2 e 1.8.1): as músicas chegam iguais, byte por byte; o arquivo que sumiu lá e volta; o celular que enche no meio, pela cota e pelo disco; limpar a biblioteca ou desconectar no meio | |
 | `tests/atualizacao.mjs` | | A troca de versão do app instalado (1.7.1), com a rede boa, lenta ou caindo e sem internet: uma página nunca mistura versões. Confere também o número da versão | |
@@ -549,7 +550,7 @@ Os testes de tela, todos sobre `tests/navegador.mjs`: um computador (mouse e tec
 - `playlists.mjs`, 18 etapas: montar uma playlist (sugestões, busca, álbum inteiro, ouvir um trecho, mudar a ordem com o mouse, o dedo e o teclado, desfazer, fechar sem escolher nada), selecionar várias, arrastar até a barra lateral, o menu com ✓, as sugestões na tela da playlist, a fila que vira playlist e o Voltar;
 - `fluxo.mjs`, 31 etapas: 23 de uso (o rio, a fila, a busca, o teclado, arrastar a capa e a onda, a letra inteira, o descanso, a tela inteira, o Voltar, uma camada por vez) e 8 de telas (muitas formas de tela em 7 estados cada, sem nada sobreposto, cortado ou fora; "reduzir movimento"; letra sem os tempos; biblioteca vazia);
 - `inicio.mjs`, 14 etapas: com uma coleção montada no teste, o que cada cartão diz, os atalhos, nenhuma capa cortada de 760 a 2000 px, as setas, a prateleira que fica no lugar, o toque e o Voltar; e, com o relógio do Playwright (`ctx.clock`), a saudação e o Mix do dia que trocam sozinhos de um dia para o outro;
-- `navegar.mjs`, 13 etapas (1.9.1): em cada tela, um `<h1>` só e o nome uma vez só à vista; a seta de voltar numa tela aberta direto; a ordem das listas em botões (computador) e num menu (celular); a Biblioteca com a conta de cada parte; o clique no campo de busca; "Suas playlists"; "Ver atalhos"; e os menus, que não repetem o que está à vista;
+- `navegar.mjs`, 17 etapas (1.9.1 e 1.9.2): em cada tela, um `<h1>` só e o nome uma vez só à vista; a seta de voltar numa tela aberta direto; a ordem das listas em botões (computador) e num menu (celular); a Biblioteca com a conta de cada parte; o clique no campo de busca; "Suas playlists"; "Ver atalhos"; e os menus, que não repetem o que está à vista; e, na 1.9.2, a capa do player que abre "Tocando agora", os botões da barra sem passar por cima do tempo da música em 18 larguras, de 760 a 1920 px, e os gêneros em cartões neutros, com a conta e a mesma cor em Buscar, na página, no Início e no Fluxo;
 - `letras.mjs`, 26 etapas (1.9), com o LRCLIB de mentira: ligar pelo painel "Letra" e ver a letra chegar e acompanhar; o que sai do aparelho, pedido por pedido (só título, artista e duração; sem cookie, sem referrer, sem nome do app); a coleção inteira; sem internet, depois de recarregar; não encontrada, trocar, tirar, abrir um `.lrc` antigo, voltar para a do arquivo; Ajustes; o serviço fora do ar, sem internet e a resposta que chega depois de trocar de música; o arquivo lido de novo, ou trocado por outra gravação; o Fluxo; o celular; dentro de um iframe; e o volume em "Tocando agora", em nove tamanhos de janela, sem um botão cobrir o outro;
 - `imagens.mjs`, 11 etapas: 5 com o celular vazio e 6 com o celular que já tinha as músicas. Um Deezer de mentira dá a cada aparelho imagens diferentes para o mesmo nome, para se ver de quem é cada uma. Com o código da 1.6.2, passam 2 das 5 e 4 das 6.
 
@@ -1304,6 +1305,32 @@ Todas as telas foram olhadas com uma biblioteca grande, no computador e no celul
 
 - **`tests/navegar.mjs`** (13 etapas), novo, mais uma etapa em `tests/equalizador.mjs` e uma em `tests/playlists.mjs`, e a bateria inteira, sem erros no console.
 - Fotos de todas as telas, antes e depois, em 1360, 1018 e 360 px.
+
+### Não conferido
+
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. No artefato do Claude, a aparência.
+
+## Versão 1.9.2
+
+Depois da 1.9.1, a pergunta para a pessoa foi se o botão de tela cheia saía do player e se os cartões de gênero ficavam mais discretos. Ela respondeu: "Fazer as mudanças".
+
+### O que mudou
+
+- **O botão de tela cheia saiu da barra do player** (computador). Ele fazia o mesmo que clicar na capa ou no nome da música. A tecla F continua. Para a capa não ser um segredo, ela mostra o ícone de abrir com o mouse em cima, e a dica diz "Tocando agora (F)".
+- **Nada passa por cima do tempo da música.** Entre 1240 e 1390 px de largura, e entre 1000 e 1120, os botões da direita eram mais largos do que a coluna deles e cobriam a ponta da barra de tempo (até 43 px, numa janela de 1240). A coluna agora nunca é menor do que os botões; quem cede é o nome da música.
+- **Os gêneros e as décadas, em Buscar, são cartões neutros,** baixos, com uma onda pequena na cor do gênero, o nome e quantas músicas há. Antes, cada um era um retângulo de cor forte, com ondas brancas: a parte mais chamativa do app, sem dizer mais do que o nome. Numa janela de 1246 × 900, 18 gêneros e 4 décadas cabem sem rolar.
+- **A mesma cor em todo lugar.** A cor de um gênero em Buscar e na página dele não era a do cartão dele no Início nem no Fluxo: uma conta usava o nome e o tipo, e a outra, só o nome. Agora é sempre `u.hueOf(nome)`.
+
+### Decisões que não devem mudar sem motivo
+
+- **Um caminho à vista para cada coisa.** Se a capa já abre "Tocando agora", a barra não tem outro botão para isso. O que um botão faz sem dizer ganha um sinal no próprio lugar, e não um segundo botão.
+- **As capas são a cor da tela.** Um cartão sem capa é neutro e leva a cor num detalhe só.
+
+### Como foi conferido
+
+- **Quatro etapas novas em `tests/navegar.mjs`** (17 agora), que falham na 1.9.1, e a bateria inteira, sem erros no console.
+- A barra do player medida em 23 larguras, de 760 a 1920 px: a folga até o tempo da música é de pelo menos 16 px.
+- Fotos de Buscar, da página de um gênero e da barra em 1246, 1000, 900, 360 e 320 px, nos dois temas, com nomes de gênero enormes.
 
 ### Não conferido
 

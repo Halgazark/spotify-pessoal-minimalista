@@ -183,11 +183,15 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .range:focus-visible { outline-offset: 4px; }
 
 /* ---------- player embaixo ---------- */
-.bar { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr) minmax(0, 1.25fr); align-items: center; gap: 16px; height: var(--bar-h); padding: 0 16px; background: var(--side); border-top: 1px solid var(--line); position: relative; }
+.bar { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 2fr) minmax(max-content, 1.25fr); /* os botões da direita nunca passam por cima do tempo da música */ align-items: center; gap: 16px; height: var(--bar-h); padding: 0 16px; background: var(--side); border-top: 1px solid var(--line); position: relative; }
 .bar-line { display: none; }
 .bar-now { display: flex; align-items: center; }
-.bar-art { width: 56px; height: 56px; margin-right: 12px; flex: none; border-radius: 6px; overflow: hidden; }
+.bar-art { position: relative; width: 56px; height: 56px; margin-right: 12px; flex: none; border-radius: 6px; overflow: hidden; }
 .bar-art .cover { width: 100%; height: 100%; border-radius: 6px; }
+/* Com o mouse em cima, a capa mostra que abre "Tocando agora". Com o foco, não: ele volta para cá quando a tela
+   fecha, e a capa ficaria escura (o contorno do foco já basta). */
+.bar-art > .ic { position: absolute; inset: 0; width: 100%; height: 100%; padding: 16px; color: #fff; background: rgb(0 0 0 / 52%); opacity: 0; transition: opacity .15s; }
+@media (hover: hover) { .bar-art:hover > .ic { opacity: 1; } }
 .bar-meta { display: flex; flex-direction: column; margin-right: 4px; overflow: hidden; }
 .bar-title { font-weight: 700; font-size: 15px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-title:hover { text-decoration: underline; }
@@ -197,12 +201,12 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .btns { display: flex; align-items: center; gap: 8px; position: relative; z-index: 1; } /* acima da área de toque da faixa de progresso */
 .prog { display: flex; align-items: center; gap: 10px; width: 100%; }
 .t { font-size: 13px; color: var(--mute); font-variant-numeric: tabular-nums; min-width: 40px; text-align: center; }
-/* As colunas dos lados têm (largura − 64) / 3,6 px. Abaixo de 1240 px some o "tela cheia" (a capa e o título
-   também abrem); abaixo de 1000 px, o atalho da letra; abaixo de 900 px, o + (que está na tela cheia, no menu
-   da música e na tecla A), para o nome da música caber. */
-.bar-side { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; }
+/* As colunas dos lados têm (largura − 64) / 3,6 px, ou o tamanho dos botões da direita, se for maior. O volume
+   encurta abaixo de 1240 px. Abaixo de 1000 px some o atalho da letra; abaixo de 900 px, o + (que está em "Tocando
+   agora", no menu da música e na tecla A), para o nome da música caber. */
+.bar-side { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
 .vol { width: 110px; flex: none; }
-@media (max-width: 1239px) { .bar-side .x-np { display: none; } .vol { width: 80px; } }
+@media (max-width: 1239px) { .vol { width: 80px; } }
 @media (max-width: 999px) { .bar-side .x-lyr { display: none; } .vol { width: 72px; } }
 @media (min-width: 760px) and (max-width: 899px) { #bar-add { display: none; } }
 /* No toque, o volume é o das teclas do aparelho (player.js): sem controle de som em lugar nenhum. */
@@ -296,12 +300,13 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .card .tag { position: absolute; left: 8px; top: 8px; z-index: 2; font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: rgb(0 0 0 / 55%); color: #fff; }
 .new-card .art { display: grid; place-items: center; aspect-ratio: 1; border-radius: 6px; border: 1.5px dashed var(--track); color: var(--mute); }
 .new-card .art .ic { width: 40px; height: 40px; }
-.genre { position: relative; overflow: hidden; height: 110px; border-radius: 10px; padding: 14px 16px; color: #fff; font-weight: 800; font-size: 20px; letter-spacing: -0.01em; text-align: left; background: hsl(var(--h) 48% 40%); display: flex; align-items: flex-start; }
-.genres { --card: 190px; }
-.genre span { position: relative; z-index: 1; text-shadow: 0 1px 2px rgb(0 0 0 / 25%); }
-/* três ondas brancas saindo pelo canto (só enfeite) */
-.genre::after { content: ""; position: absolute; width: 170px; height: 170px; right: -40px; bottom: -70px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cg fill='none' stroke='%23fff' stroke-width='34' stroke-linecap='round'%3E%3Cpath d='M40 176C86 96 130 96 176 176S266 256 312 176S402 96 448 176' stroke-opacity='.34'/%3E%3Cpath d='M40 256C86 176 130 176 176 256S266 336 312 256S402 176 448 256' stroke-opacity='.22'/%3E%3Cpath d='M40 336C86 256 130 256 176 336S266 416 312 336S402 256 448 336' stroke-opacity='.12'/%3E%3C/g%3E%3C/svg%3E") center / 100% no-repeat; }
-.genre:hover { filter: brightness(1.08); }
+/* Gênero e década: um fundo neutro, e a cor só na onda pequena. É a mesma cor da página dele (--h). */
+.genres { --card: 200px; gap: 10px; }
+.genre { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; border-radius: 10px; background: var(--panel); font-weight: 700; font-size: 15px; line-height: 1.25; text-align: left; transition: background-color .15s; }
+.genre:hover { background: var(--press); }
+.genre .ic { flex: none; width: 20px; height: 20px; color: color-mix(in srgb, hsl(var(--h) 72% 50%) 78%, var(--ink)); }
+.genre span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.genre i { flex: none; margin-left: auto; color: var(--mute); font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* cabeçalho de álbum, artista, playlist */
 .hero { position: relative; display: flex; align-items: flex-end; gap: 28px; margin: 0 calc(-1 * var(--gut)); padding: 40px var(--gut) 28px; background: linear-gradient(to bottom, color-mix(in srgb, var(--tint, var(--accent)) 42%, var(--bg)) 0%, color-mix(in srgb, var(--tint, var(--accent)) 14%, var(--bg)) 70%, var(--bg) 100%); }
@@ -1548,9 +1553,9 @@ button.r-ar:hover { background: var(--hover); }
   .start i { margin-left: auto; color: var(--mute); font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
   .shelf { grid-auto-columns: minmax(136px, 40vw); --gap: 14px; margin-inline: calc(-1 * var(--gut)); padding-inline: var(--gut); scroll-padding-inline: calc(var(--gut) - 10px); }
   .grid { --card: 140px; gap: 20px 14px; }
-  .genres { gap: 10px; }
-  .genre { height: 72px; padding: 12px 14px; font-size: 16px; }
-  .genre::after { width: 112px; height: 112px; right: -30px; bottom: -48px; }
+  .genres { --card: 140px; gap: 8px; }
+  .genre { padding: 8px 14px; gap: 10px; font-size: 14px; }
+  .genre i { display: none; } /* duas colunas: o nome precisa do lugar */
   .fab { opacity: 1; transform: none; width: 44px; height: 44px; right: 8px; bottom: 8px; }
   .card .fab { display: none; }
   .mobile-search { display: flex; max-width: none; height: 48px; position: sticky; top: 0; z-index: 3; }

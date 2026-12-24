@@ -603,7 +603,7 @@ Os testes da 1.7 e o das letras (1.9), no computador e num celular Android emula
 node tests/navegar.mjs
 ```
 
-As telas e o caminho entre elas, desde a 1.9.1 (13 etapas): cada tela com um título só, a seta de voltar do celular, a ordem das listas, a Biblioteca, o campo de busca e os menus, que não repetem o que já está à vista.
+As telas e o caminho entre elas, desde a 1.9.1 (17 etapas): cada tela com um título só, a seta de voltar do celular, a ordem das listas, a Biblioteca, o campo de busca, os menus, que não repetem o que já está à vista, a barra do player em todas as larguras e os cartões de gênero.
 
 ```bash
 node tests/equalizador.mjs
@@ -669,8 +669,8 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.9.1.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
-- `trilha-1.9.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 737 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.9.2.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
+- `trilha-1.9.2-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 740 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 O número da versão sai de `js/util.js`.
 

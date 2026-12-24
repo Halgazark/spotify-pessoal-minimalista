@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.1">
+<meta name="versao" content="1.9.2">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -85,7 +85,7 @@
   <footer class="bar" id="bar" aria-label="Player">
     <div class="bar-line" aria-hidden="true"><i id="bar-line"></i></div>
     <div class="bar-now">
-      <button class="bar-art" data-act="open-np" aria-label="Abrir tocando agora"><span class="cover ph" id="bar-art"></span></button>
+      <button class="bar-art" data-act="open-np" aria-label="Abrir tocando agora" title="Tocando agora (F)"><span class="cover ph" id="bar-art"></span><i data-ic="expand"></i></button>
       <div class="bar-meta">
         <button class="bar-title" data-act="open-np" id="bar-title">Nada tocando</button>
         <div class="bar-sub" id="bar-sub">Escolha uma música</div>
@@ -114,7 +114,6 @@
       <input class="range vol" type="range" id="vol" min="0" max="100" step="1" value="100" aria-label="Volume">
       <button class="ib mode x-eq" id="b-eq" data-act="eq" data-key="now" aria-label="Equalizador" aria-pressed="false" title="Equalizador"><i data-ic="eq"></i></button>
       <button class="ib x-fx" data-act="fluxo" aria-label="Abrir o Fluxo" title="Fluxo (V)"><i data-ic="wave"></i></button>
-      <button class="ib x-np" data-act="open-np" aria-label="Tocando agora em tela cheia" title="Tela cheia (F)"><i data-ic="expand"></i></button>
     </div>
     <button class="play mini" data-act="toggle" aria-label="Tocar" id="b-play-m"><i data-ic="play"></i></button>
   </footer>

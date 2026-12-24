@@ -369,7 +369,7 @@ valor  { id, at, s, ti, ar, al }
 | Tela | Conteúdo |
 | --- | --- |
 | Início | Saudação pela hora e os atalhos, em botões sem capa: Mix do dia (a partir de 12 músicas) e "Tocar tudo no aleatório"; no celular, também Curtidas e Retrospectiva, que no computador já estão na barra lateral. Depois, uma prateleira por tipo de coisa: Continue ouvindo (o que foi ouvido por último, cada cartão dizendo o que é), Novos na coleção, Mais tocados, Redescubra (a partir de 12 álbuns) e Seus artistas |
-| Busca | Sem texto: "Navegue por gênero" e "Por década". Com texto: Melhor resultado, Músicas, Artistas e Álbuns |
+| Busca | Sem texto: "Navegue por gênero" e "Por década", em cartões com a conta de músicas (`genreTile`). A cor de um gênero ou de uma década é sempre `u.hueOf(nome)`, aqui, na página dele (`groupView`), em "Continue ouvindo" (`UI.sourceCard`) e no rio do Fluxo. Com texto: Melhor resultado, Músicas, Artistas e Álbuns |
 | Biblioteca (celular) | Cinco botões com a conta de cada um (Curtidas, Álbuns, Artistas, Músicas) e Retrospectiva, e a lista "Suas playlists", que começa por "Nova playlist" |
 | Álbuns / Artistas / Músicas | Grade ou lista com ordenação lembrada (`kv.sorts`). As ordens ficam em `SORTS` (`views.js`); no computador são chips lado a lado, no celular um botão que abre um menu (`UI.sortItems`) |
 | Álbum, Artista, Playlist, Gênero, Década, Mix | Telas de detalhe com cabeçalho tingido pela capa. A de playlist tem também "Adicionar músicas" e "Editar playlist" (7.2) e, embaixo, as sugestões (7.3) |

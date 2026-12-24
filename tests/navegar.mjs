@@ -1,11 +1,13 @@
-// As telas e o caminho entre elas (1.9.1), no computador e num celular Android emulado, com as músicas de exemplo.
+// As telas e o caminho entre elas (1.9.1 e 1.9.2), no computador e num celular Android emulado, com as músicas de exemplo.
 //
 //   node tests/navegar.mjs
 //
 // O que ele guarda: em cada tela, um título só para o leitor de tela e um nome só à vista; a seta de voltar do
 // celular, que sempre leva a algum lugar, mesmo numa tela aberta direto; a ordem das listas, em botões lado a lado no
 // computador e num menu no celular; os atalhos da Biblioteca com a conta de cada um; o + só onde ele é usado; o clique
-// no campo de busca; e os menus, que não repetem o que já está à vista nem levam para a tela em que a pessoa está.
+// no campo de busca; os menus, que não repetem o que já está à vista nem levam para a tela em que a pessoa está; a
+// barra do player, em que a capa abre "Tocando agora" e nada passa por cima de nada, em nenhuma largura; e os gêneros,
+// em cartões neutros, com a mesma cor em todos os lugares.
 
 import { start, ok, PC, PHONE } from './navegador.mjs';
 
@@ -30,6 +32,20 @@ const seed = (g) =>
     V.lib.createPlaylist('Para correr', ids.slice(3, 9));
     for (const id of ids.slice(0, 3)) V.lib.toggleLike(id, true);
   });
+// Os cartões de gênero e década à vista em Buscar: o fundo, a conta e o que o leitor de tela diz.
+const tiles = (g) =>
+  g.js(() => {
+    V.ui.go('busca');
+    const all = (kind) => (kind === 'genero' ? V.lib.genres : V.lib.decades);
+    return [...document.querySelectorAll('.genres .genre')].map((b) => {
+      const x = [...all(b.dataset.go).values()].find((y) => String(y.id) === b.dataset.id);
+      const i = b.querySelector('i');
+      const span = b.querySelector('span');
+      const r = b.getBoundingClientRect();
+      return { name: x.name, n: x.tracks.length, text: span.textContent, count: i && i.offsetWidth ? i.textContent : '', label: b.getAttribute('aria-label') || '', bg: getComputedStyle(b).backgroundColor, x: Math.round(r.x), w: r.width, h: r.height, cut: span.scrollHeight > span.clientHeight + 1 || span.scrollWidth > span.clientWidth + 1 };
+    });
+  });
+const spoken = (x) => `${x.name}, ${x.n} ${x.n === 1 ? 'música' : 'músicas'}`;
 // Onde o nome da tela aparece: na barra do alto (celular) e no título da página.
 const names = (g, r) =>
   g.js(async (r) => {
@@ -126,6 +142,85 @@ async function computador() {
     await js(() => V.ui.closeNp());
     const twice = ['Tocar', 'Tocar a seguir', 'Adicionar à fila', 'Adicionar à playlist', 'Curtir', 'Descurtir', 'Selecionar', 'Detalhes do arquivo'].filter((x) => l.includes(x));
     ok(!twice.length && l.includes('Equalização…') && l.includes('Ir para o álbum') && l.includes('Remover da biblioteca'), 'o menu: ' + l);
+  });
+
+  await step('a capa do player abre “Tocando agora” e mostra isso com o mouse em cima; nenhum outro botão da barra faz o mesmo', async () => {
+    ok((await p.locator('.bar-side [data-act="open-np"]').count()) === 0, 'os botões da direita não deviam repetir o que a capa faz');
+    const art = p.locator('.bar-art');
+    const sign = (o, msg) => until((o) => getComputedStyle(document.querySelector('.bar-art > .ic')).opacity === o, o, msg);
+    const open = (yes, msg) => until((yes) => document.querySelector('#np').hidden !== yes, yes, msg);
+    await p.mouse.move(700, 300);
+    await sign('0', 'a capa aparecer inteira');
+    await art.hover();
+    await sign('1', 'com o mouse em cima, a capa mostrar que abre');
+    ok(/\(F\)/.test(await art.getAttribute('title')), 'a dica devia dizer a tecla: ' + (await art.getAttribute('title')));
+    await art.click();
+    await open(true, 'a capa abrir “Tocando agora”');
+    await p.keyboard.press('f');
+    await open(false, 'F fechar');
+    ok(await js(() => document.activeElement.matches('.bar-art')), 'o foco devia voltar para a capa');
+    await p.mouse.move(700, 300);
+    await sign('0', 'a capa voltar a aparecer inteira depois de fechar');
+    await p.keyboard.press('f');
+    await open(true, 'F abrir');
+    await p.keyboard.press('Escape');
+    await open(false, 'Esc fechar');
+    await js(() => document.activeElement.blur());
+  });
+
+  await step('na barra do player, nenhum botão passa por cima do tempo da música, de 760 a 1920 px', async () => {
+    // Um nome comprido, para a coluna da esquerda também ficar cheia.
+    const name = await js(() => { const b = document.querySelector('#bar-title'); const was = b.textContent; b.textContent = 'Um nome de música bem mais comprido do que o lugar que existe para ele'; return was; });
+    const bad = [];
+    for (const width of [760, 800, 899, 900, 999, 1000, 1040, 1100, 1199, 1200, 1239, 1240, 1246, 1280, 1360, 1440, 1600, 1920]) {
+      await p.setViewportSize({ width, height: 820 });
+      const x = await js(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const shown = (s) => [...document.querySelectorAll(s)].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect());
+        return {
+          left: Math.round(box('#t-cur').left - Math.max(...shown('.bar-now > *').map((r) => r.right))),
+          right: Math.round(Math.min(...shown('.bar-side > *').map((r) => r.left)) - box('#t-dur').right),
+          end: Math.round(innerWidth - Math.max(...shown('.bar-side > *').map((r) => r.right))),
+          name: Math.round(box('#bar-title').width),
+        };
+      });
+      if (x.left < 8 || x.right < 8 || x.end < 8 || x.name < 60) bad.push(`${width} px: ${JSON.stringify(x)}`);
+    }
+    await p.setViewportSize(PC.viewport);
+    await js((name) => (document.querySelector('#bar-title').textContent = name), name);
+    ok(!bad.length, bad.join(' | '));
+  });
+
+  await step('os gêneros são cartões neutros, com a conta, e cada um tem a mesma cor em Buscar, na página dele, no Início e no Fluxo', async () => {
+    const all = await tiles(g);
+    ok(all.length === 7, 'esperava 5 gêneros e 2 décadas: ' + all.length);
+    const bad = all.filter((x) => x.text !== x.name || x.count !== String(x.n) || x.label !== spoken(x) || x.cut || x.h < 44);
+    ok(!bad.length, 'nome, conta e texto: ' + JSON.stringify(bad));
+    const bg = await js(() => { const d = document.body.appendChild(document.createElement('div')); d.style.background = 'var(--panel)'; const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
+    ok(all.every((x) => x.bg === bg), `o fundo de todos devia ser ${bg}: ${[...new Set(all.map((x) => x.bg))]}`);
+    const hue = (sel) => js((sel) => { const e = document.querySelector(sel); return e ? e.style.getPropertyValue('--h').trim() : 'nada em ' + sel; }, sel);
+    for (const kind of ['genero', 'decada']) {
+      const id = await js((kind) => {
+        const [type, m] = kind === 'genero' ? ['genre', V.lib.genres] : ['decade', V.lib.decades];
+        const x = [...m.values()][0];
+        V.lib.history = [{ id: x.tracks[0], at: Date.now(), src: { type, id: x.id, name: x.name } }];
+        V.ui.go('busca');
+        return String(x.id);
+      }, kind);
+      const at = { busca: await hue(`.genre[data-go="${kind}"][data-id="${id}"]`) };
+      await p.locator(`.genre[data-go="${kind}"][data-id="${id}"]`).click();
+      await until((k) => V.ui.route.v === k, kind, 'o cartão abrir a página dele');
+      at.pagina = await hue('.hero');
+      await js(() => V.ui.go('inicio'));
+      at.inicio = await hue('.shelf .card .mix-art');
+      await p.keyboard.press('v');
+      await p.click('#fx-chip-recent');
+      await p.waitForSelector('#fx-cards .cover');
+      at.fluxo = await hue('#fx-cards .cover');
+      await p.keyboard.press('v');
+      await until(() => !V.fluxo.on, null, 'voltar à Clássica');
+      ok(/^\d+$/.test(at.busca) && new Set(Object.values(at)).size === 1, `${kind}: ${JSON.stringify(at)}`);
+    }
   });
 
   await step('“Ver atalhos”, em Ajustes, abre a lista, e o foco volta para o botão', async () => {
@@ -229,6 +324,14 @@ async function celular() {
     await p.locator('#add-btn').tap();
     ok(!/arraste/i.test(await p.locator('.menu').innerText()), 'não há mouse no celular');
     await shut(g);
+  });
+
+  await step('os gêneros, em duas colunas: só o nome à vista, inteiro, e a conta para o leitor de tela', async () => {
+    const all = await tiles(g);
+    ok(all.length === 7 && new Set(all.map((x) => x.x)).size === 2, 'sete cartões em duas colunas: ' + JSON.stringify(all.map((x) => x.x)));
+    ok(new Set(all.map((x) => x.bg)).size === 1, 'um fundo só: ' + [...new Set(all.map((x) => x.bg))]);
+    const bad = all.filter((x) => x.text !== x.name || x.count || x.label !== spoken(x) || x.cut || x.h < 44);
+    ok(!bad.length, JSON.stringify(bad));
   });
   await g.close();
 }

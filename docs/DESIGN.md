@@ -11,7 +11,7 @@ Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. S
 - O motivo visual é uma linha em onda, sempre o mesmo traço. Ela é ao mesmo tempo onda sonora e o caminho de uma trilha (o nome vem de trilha sonora). Aparece em:
   - o logo e o ícone do app instalado: a onda branca sobre o coral;
   - as capas que faltam;
-  - os enfeites dos cartões de gênero e do resumo da Retrospectiva.
+  - a onda pequena dos cartões de gênero e o enfeite do resumo da Retrospectiva.
 - Duas interfaces (versão 1.4): a **Clássica**, que é a biblioteca, e o **Fluxo**, que é a música em tela cheia (seção "Fluxo"). As regras deste guia valem para as duas; o Fluxo tem as dele por cima.
 - Até a versão 1.2 o app se chamava Vitrola e o motivo era o disco de vinil. Na 1.3 a pessoa pediu um nome moderno, porque não ouve vinil: saíram o nome e todos os discos. O app se chamou Onda por algumas horas e ficou Trilha; o desenho da onda continuou.
 
@@ -101,7 +101,7 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | 760 a 999 px | Barra lateral vira trilho de ícones (76 px); o atalho da letra some da barra do player |
 | 760 a 899 px | O + (pôr a música numa playlist) também some da barra do player; continua no menu ⋯ e na tecla A |
 | Até 1100 px | A coluna "Álbum" das listas some |
-| Até 1239 px | O botão "tela cheia" some da barra do player (a capa e o título também abrem a tela cheia) |
+| Até 1239 px | A faixa do volume da barra do player encurta de 110 para 80 px (72 px abaixo de 1000) |
 | Abaixo de 760 px | Celular: barra no alto de 60 px, com o nome da tela (veja "Barra do alto"); abas embaixo (Início, Buscar, Biblioteca, Ajustes); mini player de 64 px com uma linha de progresso de 2 px no topo, que abre "Tocando agora" em qualquer ponto fora dos botões; cabeçalhos centralizados; atalhos do Início em 2 colunas; a tela de montar uma playlist ocupa tudo, com duas abas |
 | Até 349 px (celular pequeno, zoom do Android no máximo, duas janelas lado a lado) | Os botões dos cabeçalhos perdem o ícone e podem quebrar de linha; some a etiqueta "Fluxo" ao lado do nome; até 340 px, os números da curva ficam em 12 px, mais juntos |
 | Altura até 480 px, deitado (1.7.1) | "Tocando agora": a capa à esquerda (até 38% da largura), o nome, a barra e os botões à direita, tudo na primeira tela; as abas ficam embaixo, e a tela inteira rola |
@@ -122,7 +122,8 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Cartão (`.card`) | Grades e prateleiras | Capa quadrada, nome (1 linha), apoio (até 2 linhas). O cartão todo é clicável (`.c-link::after`) |
 | Barra do alto (`.top`), no celular | Todas as telas | O nome da tela aparece uma vez só (1.9.1): na barra, com o `<h1>` da página escondido, mas presente para o leitor de tela; numa tela com cabeçalho de capa, embaixo da capa, e a barra fica sem o nome e com a cor em que o cabeçalho começa (`.on-hero`, 42% do `--tint`) até o nome sair da tela. A seta de voltar aparece em toda tela que não é uma das quatro abas. O + de adicionar músicas só aparece na Biblioteca |
 | Atalho (`.start`) | Topo do Início; Biblioteca, no celular | Botão de 44 px em pílula, sem borda, fundo `--panel`, ícone em `--mute`. Fica na linha da saudação, à direita. No celular, grade de 2 colunas, 48 px de altura e cantos de 10 px, com Curtidas e Retrospectiva junto (no computador, elas estão na barra lateral); se sobrar um sozinho, ele ocupa a linha. Na Biblioteca do celular (1.9.1), os mesmos botões, com a conta de cada um à direita, em `--mute` |
-| Capa com ícone (`.src-art`) | Prateleira "Continue ouvindo" | Curtidas e Mix do dia, que não têm capa própria: as capas das músicas deles, escurecidas em 46%, com um ícone branco de 32% no meio. Um gênero ou uma década é um quadrado na cor do nome, com o ícone de nota |
+| Capa com ícone (`.src-art`) | Prateleira "Continue ouvindo" | Curtidas e Mix do dia, que não têm capa própria: as capas das músicas deles, escurecidas em 46%, com um ícone branco de 32% no meio. Um gênero ou uma década é um quadrado na cor do nome (a mesma do cartão dele em Buscar), com o ícone de nota |
+| Gênero e década (`.genre`) | Buscar, sem texto (1.9.2) | Um cartão baixo (56 px) e neutro, em `--panel`: uma onda de 20 px na cor do nome (`u.hueOf(nome)`), o nome, em até 2 linhas, e quantas músicas há. No celular, duas colunas e sem o número, que o leitor de tela diz. A cor é a mesma na página do gênero, em "Continue ouvindo" e no rio do Fluxo |
 | Cabeçalho (`.hero`) | Telas de detalhe | Capa grande com sombra, tipo ("Álbum"), título enorme, metadados separados por "·" |
 | Lista de músicas (`.tl`) | Álbuns, playlists, busca | Colunas: número (vira ▶ ao passar o mouse, vira barrinhas de equalizador na música tocando), título e artista, álbum, curtir, duração, mais. Linha tocando com título no destaque. Linha selecionada com 14% do destaque no fundo e um ✓ depois do nome. Com o mouse, os nomes do artista e do álbum são links; com o dedo, a linha inteira toca a música, e as páginas deles ficam no menu ⋯ |
 | Seleção (`.selbar`) | Listas de músicas, com uma ou mais selecionadas | Pílula flutuante em `--raise`, 16 px acima da barra do player: quantas são, "Adicionar à playlist" (principal; no celular, "Playlist"), "Remover" (só dentro de uma playlist, no computador; Delete faz o mesmo) e, só com o ícone, adicionar à fila, ⋯ e × |
@@ -147,6 +148,8 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Barras de artista (`.r-bar`) | Retrospectiva | Barra de 8 px em `--coral`, proporcional ao primeiro, com o número ao lado |
 | Destaque (`.r-fact`) | Retrospectiva | Ícone, frase em negrito ("12 dias seguidos") e uma linha de contexto. No máximo 4 |
 | Gráfico de colunas (`.viz`) | Retrospectiva | Veja "Gráficos" |
+| Capa do player (`.bar-art`) | Barra do player | A capa e o nome da música abrem "Tocando agora"; não há um botão só para isso (1.9.2). Com o mouse em cima, um véu preto de 52% mostra o ícone `expand`, e a dica diz a tecla (F). Com o foco, só o contorno: ele volta para a capa quando a tela fecha, e ela não pode ficar escura |
+| Lado direito do player (`.bar-side`) | Barra do player | Letra, fila, volume, equalizador e Fluxo. A coluna nunca é menor do que os botões (`max-content`): numa janela estreita, quem cede lugar é o nome da música, e nada passa por cima do tempo (1.9.2) |
 | Volume na tela cheia (`.np-loud`) | "Tocando agora", só no computador (1.9) | O alto-falante, que silencia, e a faixa, numa linha de até 250 px embaixo dos botões. Mais discreto que eles: sem número e sem rótulo à vista |
 | Letra (`.lyrics`) | "Tocando agora" → Letra | Os versos, com o cantado em `--ink` e os outros mais apagados. Só com o texto (`.plain`), 18 px e tudo em `--ink`. Veja "Letra", abaixo |
 | Escolha de letra (`.lyr-hit`) | Diálogo "Letra de …" (1.9) | Linhas de pelo menos 56 px: o título em negrito, artista e álbum em `--mute` e, à direita, a duração e "Acompanha", "Só o texto" ou "Atual". A duração igual à da música fica em `--ink` e negrito: é ela que diz qual letra vai acompanhar. A atual tem borda de 2 px no destaque |
@@ -318,7 +321,7 @@ A linha em onda é onda sonora e é o caminho da trilha. É um desenho só, um p
 
 - **Logo** (`.logo`): quadrado arredondado (cantos de 22%) em coral fixo `#f2555a`, com a onda branca no meio, desenhada por um SVG em `data:` no próprio CSS. O logo não acompanha a cor da capa. `.logo.big` (96 px) aparece na abertura (respira devagar enquanto carrega) e no véu de arrastar arquivos; na biblioteca vazia ele cresce até 136 px, com uma sombra coral.
 - **Capa que falta** (`.cover.ph`): degradê diagonal no tom do álbum (`--h`, um hash do nome; coral quando não há tom, como em "Nada tocando") com a onda branca translúcida no centro.
-- **Cartões de gênero e década** (`.genre::after`): três ondas brancas paralelas, cada uma mais transparente, saindo pelo canto de baixo à direita.
+- **Cartões de gênero e década** (`.genre .ic`): a onda sozinha, com 20 px, ao lado do nome. É a única cor do cartão. Até a 1.9.1, o cartão inteiro era colorido, com três ondas brancas no canto: vários deles juntos chamavam mais atenção do que as capas.
 - **Retrospectiva** (`.r-hero::after`): quatro ondas finas saindo pela direita, na cor do destaque. A cor vem de `--accent` através de uma máscara (`mask` com o SVG), por isso acompanha a capa que está tocando.
 - **Ícone do app do Claude para computador:** o mesmo ícone do app instalável, desenhado em canvas (`platform.js`, `drawIcon`). Na barra de menus, só a onda em preto (`trayIcon`).
 - **Ícone do app instalável:** os arquivos de `icons/` (seção seguinte).
