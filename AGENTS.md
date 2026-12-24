@@ -1082,7 +1082,7 @@ A última parte da busca por defeitos, antes de entregar o app novo para Android
 
 ## Versão 1.8
 
-A pessoa pediu "um equalizador embutido", com as mesmas funções do programa de equalização que ela já usa em outro projeto, e disse o que mais importa: "aceitar esse texto, para eu colar as equalizações que já tenho". Pediu também telas "pensadas para celular", com "textos simples, sem termos técnicos de áudio". Sincronizar pelo Google Drive ficou como opcional, "me pergunte antes": **não foi feito**.
+A pessoa pediu "um equalizador embutido", com as mesmas funções do programa de equalização que ela já usa em outro projeto, e disse o que mais importa: "aceitar esse texto, para eu colar as equalizações que já tenho". Pediu também telas "pensadas para celular", com "textos simples, sem termos técnicos de áudio". Sincronizar pelo Google Drive ficou como opcional, "me pergunte antes". **Não foi feito:** perguntada na entrega da 1.8.1, a pessoa escolheu ficar sem. As curvas já passam sozinhas entre os aparelhos conectados. Não proponha de novo.
 
 Por dentro, em `docs/ARQUITETURA.md`, seção 19. O visual, em `docs/DESIGN.md`, "Equalizador". Para usar, no README, "Equalizador".
 
