@@ -761,3 +761,23 @@ Mantivemos o limite de 30 segundos. Se o conjunto passar disso, a janela pede me
 ### Limites da conferência
 
 O teste de envio simulou o seletor de compartilhamento e a ponte do Android. Faltam conferir o envio a outros aplicativos em aparelho físico, o APK real, a gravação em MP4 e o funcionamento no Safari e no Firefox. A precisão do corte depende das marcas da letra da gravação local.
+
+## Versão 1.9.6
+
+### O fim do canto no vídeo
+
+A pessoa relatou que o vídeo terminava antes da última palavra. A versão anterior parava na marca da próxima linha da letra. Essa marca indica quando a linha entra e pode chegar antes do fim do canto. A gravação também podia perder parte do último pacote de áudio ao parar junto com a fonte.
+
+Agora a Trilha deixa até meio segundo de margem. Em versos muito rápidos ela começa em zero, para evitar trazer o verso seguinte inteiro. Em **Final**, a pessoa pode ajustar a margem de zero a três segundos com **−** e **+**, em passos de 0,25 s. O ajuste respeita o limite de 30 segundos de áudio e o fim da música. A última legenda escolhida permanece na tela. Ajustar o final descarta a prévia anterior e mantém os versos selecionados.
+
+A fonte de áudio para no tempo escolhido. Uma entrada silenciosa permanece ativa por mais 120 ms para o gravador terminar o último pacote. Só adiar a parada do gravador deixava o pacote incompleto no Chromium.
+
+### Como foi conferido
+
+- Os testes novos falharam na versão 1.9.5. Passaram as 1.075 verificações sem navegador e as 44 etapas de `tests/verso.mjs`, incluindo sete de compartilhamento. A conferência decodifica o áudio do vídeo enviado ao seletor simulado e mede a duração. Também cobre passagens rápidas, limite de tempo, último verso, teclado, toque e troca de aba.
+- O mesmo MP3 de teste usado na versão anterior permitiu medir o som gravado acima de −40 dB. Para 5,5 s de recorte, o WebM da versão anterior tinha cerca de 5,453 s de sinal. Na 1.9.6, com margens de 0, 0,5 e 1,25 s, os três vídeos tiveram cerca de 5,502, 6,000 e 6,750 s de sinal. Mesmo no mais longo, só os dois versos escolhidos apareceram.
+- Também passaram as 26 etapas de letras, as 5 de atualização e as 39 de telas, contraste e uso na horizontal. A janela foi conferida em sete tamanhos, incluindo 320 × 568 e 760 × 340, com temas claro e escuro e textos longos.
+
+### Limites da conferência
+
+Os arquivos eram de teste. A posição real da voz depende da gravação e da letra disponíveis no aparelho. A margem pode incluir o começo do próximo verso no áudio. A prévia permite reduzir a margem e gerar de novo. O teste de arquivo usou WebM com VP8 e Opus no Chromium. Faltam o envio em telefone físico e a gravação em MP4, Safari e Firefox.

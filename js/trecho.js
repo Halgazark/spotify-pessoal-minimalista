@@ -10,6 +10,8 @@
   const UI = V.ui;
   const MAX = 30; // segundos
   const LIMIT = 5; // versos seguidos
+  const TAIL = .5; // margem para o fim do canto, em segundos
+  const STEP = .25;
   const SIZE = 1080;
   const seconds = (x) => +x.toFixed(3);
   const clock = (x) => {
@@ -184,10 +186,17 @@
         writer.ondataavailable = (e) => e.data.size && chunks.push(e.data);
         writer.onerror = () => reject(Error('O navegador interrompeu a gravação. Tente um trecho menor.'));
         writer.onstop = resolve;
-        source.onended = stop;
+        // O gravador só entrega pacotes completos. Mantenha a entrada ativa com silêncio
+        // por mais dois pacotes de Opus (60 ms cada), sem ler nada além do recorte.
+        const silence = ctx.createConstantSource();
+        silence.offset.value = 0;
+        silence.connect(dest);
+        silence.onended = stop;
         writer.start();
         const began = ctx.currentTime;
         source.start(began, start, length);
+        silence.start(began + length);
+        silence.stop(began + length + .12);
         timer = setInterval(() => {
           try {
             draw(Math.min(length, ctx.currentTime - began));
@@ -247,6 +256,7 @@
     let first = timed ? Math.max(0, V.verso.lineAt(lines, current?.t ?? position)) : 0;
     let last = first;
     let start = 0, end = 0;
+    let tail = null; // volta ao ajuste automático ao mudar os versos
     let cues = null; // só as marcas entre os versos escolhidos, incluindo pausas instrumentais
     let frame, box, file, controller, url, playing, returnTo;
     let serial = 0;
@@ -305,8 +315,8 @@
         player.hidden = false;
       }
     }
-    // A próxima marca da letra original limita o áudio, mesmo se for uma linha vazia.
-    // Não arredondar para o segundo nem completar um verso curto com parte do seguinte.
+    // A marca seguinte indica quando entra a próxima linha, não quando termina a voz.
+    // O áudio pode ir um pouco além da marca. A legenda fica no último verso escolhido.
     function cutFromLyrics() {
       const from = timed.indexOf(lines[first]);
       const until = timed.indexOf(lines[last]) + 1;
@@ -316,6 +326,19 @@
       const tooLong = seconds(end - start) > MAX;
       if (tooLong && first === last) end = start + MAX;
       const valid = lines[last].t < end;
+      const room = clamp(seconds(Math.min(duration, start + MAX) - end), 0, 3);
+      // Em passagens rápidas a margem pode trazer uma palavra inteira do próximo verso.
+      if (tail == null) {
+        const nextSpan = seconds((timed[until + 1]?.t ?? duration) - end);
+        const quick = seconds(end - lines[last].t) < 1 || (timed[until]?.s && nextSpan < 1);
+        tail = quick ? 0 : Math.min(TAIL, nextSpan);
+      }
+      tail = clamp(seconds(tail), 0, room);
+      end = seconds(end + tail);
+      find('.tr-final').hidden = !valid || !room;
+      find('.tr-final b').textContent = 'Final +' + String(tail).replace('.', ',') + ' s';
+      find('.tr-less').disabled = !tail;
+      find('.tr-more').disabled = tail >= room;
       find('.tr-cut output').textContent = valid ? clock(start) + ' – ' + clock(end) : '';
       if (!valid || (tooLong && first !== last)) {
         find('.tr-make').hidden = true;
@@ -402,7 +425,7 @@
       controller = new AbortController();
       const { signal } = controller;
       const lock = (on) => {
-        for (const el of $$('.tr-modes button, .tr-lines button, input, textarea', box)) el.disabled = on;
+        for (const el of $$('.tr-modes button, .tr-lines button, .tr-final button, input, textarea', box)) el.disabled = on;
       };
       lock(true);
       label('Cancelar');
@@ -462,7 +485,14 @@
             <div class="tr-choose" hidden>
               <div class="tr-help"><span>Até ${LIMIT} versos seguidos</span><b class="tr-count" aria-live="polite"></b></div>
               <div class="tr-lines" role="group" aria-label="Escolher versos">${lines.map((l, i) => `<button data-line="${i}">${icon('check')}<span>${esc(l.s)}</span></button>`).join('')}</div>
-              <div class="tr-cut" hidden>${icon('clock')}<output aria-label="Intervalo do vídeo"></output></div>
+              <div class="tr-cut" hidden>
+                <span>${icon('clock')}<output aria-label="Intervalo do vídeo"></output></span>
+                <div class="tr-final" role="group" aria-label="Ajustar o final do canto" hidden>
+                  <button class="ib tr-less" aria-label="Diminuir a margem final em 0,25 segundo">${icon('minus')}</button>
+                  <b></b>
+                  <button class="ib tr-more" aria-label="Aumentar a margem final em 0,25 segundo">${icon('plus')}</button>
+                </div>
+              </div>
               <p class="tr-fixed" hidden>Sem tempos na letra, os versos ficam fixos.</p>
             </div>
             <label class="tr-none" hidden>Sem letra na música. Digite os versos para o vídeo.<textarea class="field tr-note" maxlength="320" aria-label="Versos para o vídeo"></textarea></label>
@@ -507,8 +537,11 @@
           else if (i === first - 1) first = i;
           else if (i === last + 1) last = i;
           else first = last = i;
+          tail = null;
           choose();
         };
+        find('.tr-less').onclick = () => { tail -= STEP; paint(); };
+        find('.tr-more').onclick = () => { tail += STEP; paint(); };
         find('.tr-lines').onkeydown = (e) => {
           const b = e.target.closest('button');
           if (!b || !['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;

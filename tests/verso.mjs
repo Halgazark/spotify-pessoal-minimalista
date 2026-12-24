@@ -777,10 +777,20 @@ async function trechos() {
     await p.click('[data-line="2"]');
     await p.click('.tr-clip');
     ok(await p.isVisible('.tr-lines') && !(await p.isVisible('.tr-times')), 'o vídeo sincronizado deve permitir escolher os versos sem arrastar os tempos');
-    ok(await interval() === '0:08 – 0:16', 'a seleção do cartão deve valer para o vídeo');
+    ok(await interval() === '0:08 – 0:16,5', 'a seleção do cartão deve incluir a margem para terminar o canto');
+    await p.locator('.tr-more').tap();
+    ok(await interval() === '0:08 – 0:16,75', 'só o fim deve mudar ao estender o canto');
+    await p.click('.tr-card');
+    await p.click('.tr-clip');
+    ok(await interval() === '0:08 – 0:16,75', 'trocar de aba deve manter o ajuste');
+    for (let i = 0; i < 3; i++) await p.click('.tr-less');
+    ok(await interval() === '0:08 – 0:16' && await p.isDisabled('.tr-less'), 'é possível voltar à marca da letra');
     await p.click('[data-line="1"]');
     await p.click('[data-line="3"]');
-    ok(await interval() === '0:12 – 0:20', 'a primeira marca vazia deve encerrar o trecho');
+    ok(await interval() === '0:12 – 0:20,5', 'o novo trecho deve acrescentar a margem à primeira marca vazia');
+    await p.focus('.tr-more');
+    for (let i = 0; i < 10; i++) await p.keyboard.press('Enter');
+    ok(await interval() === '0:12 – 0:23' && await p.isDisabled('.tr-more'), 'a margem pelo teclado chega a três segundos');
     await p.click('.tr-card');
     ok((await caption()).includes('Eu volto') && (await caption()).includes('Conto') && !(await caption()).includes('A rua'), 'o cartão também deve preservar a escolha do vídeo');
     await close();
@@ -795,7 +805,10 @@ async function trechos() {
     ok(await p.isVisible('.tr-lines'), 'faltou a seleção de versos');
     ok(await interval() === '0:08,25 – 0:08,85', 'um verso curto não pode avançar sobre o próximo');
     await p.locator('[data-line="2"]').tap();
-    ok(await interval() === '0:08,25 – 0:11,2', 'a seleção deve manter as frações de segundo');
+    ok(await interval() === '0:08,25 – 0:11,2', 'não avançar automaticamente sobre o próximo verso muito curto');
+    ok(await p.isVisible('.tr-more'), 'faltou ajustar o final');
+    await p.click('.tr-more');
+    ok(await interval() === '0:08,25 – 0:11,45', 'o ajuste deve manter as frações de segundo');
     ok((await caption()).includes('Um passo') && !(await caption()).includes('Outro passo'), 'o vídeo começa só no primeiro verso escolhido');
     const pos = await js(() => V.player.time());
     const queue = await js(() => JSON.stringify(V.player.queue));
@@ -813,21 +826,27 @@ async function trechos() {
       };
     });
     await p.click('.tr-make');
+    ok(await p.isDisabled('.tr-more') && await p.isDisabled('.tr-less'), 'não mudar o final no meio da gravação');
     await until(() => !document.querySelector('.trecho video').hidden, null, 'a prévia do vídeo', 16000);
     ok(await js(() => window.quadros.includes('Outro passo') && !window.quadros.some((s) => ['Antes', 'Depois'].includes(s))), 'a legenda deve mudar com o áudio sem mostrar versos de fora');
-    ok(await js(() => window.corte[0] === 8.25 && Math.abs(window.corte[1] - 2.95) < .0001), 'a origem do áudio deve receber o início e a duração exatos');
+    ok(await js(() => window.corte[0] === 8.25 && Math.abs(window.corte[1] - 3.2) < .0001), 'a origem do áudio deve receber o início e a duração exatos');
     await until(() => document.querySelector('.trecho video').videoWidth > 0, null, 'as medidas do vídeo');
     await p.click('.tr-share');
-    const data = await js(() => {
+    const data = await js(async () => {
       const v = document.querySelector('.trecho video');
       const f = window.saida.files[0];
-      return [v.videoWidth, v.videoHeight, f.type, f.size, window.saida.files.length, v.duration];
+      const audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await f.arrayBuffer());
+      return [v.videoWidth, v.videoHeight, f.type, f.size, window.saida.files.length, audio.duration];
     });
     ok(data[0] === 1080 && data[1] === 1080 && /^video\/(webm|mp4)$/.test(data[2]) && data[3] > 5000 && data[4] === 1, 'o arquivo ' + data);
+    ok(data[5] >= 3.2 && data[5] < 3.6, 'a trilha de áudio exportada deve chegar ao último pacote, duração ' + data[5]);
     await js(() => document.querySelector('.trecho video').play());
     await until(() => document.querySelector('.trecho video').currentTime > .25, null, 'a prévia tocar');
+    ok(await p.isVisible('.tr-more'), 'faltou ajustar o final');
+    await p.click('.tr-more');
+    ok(await interval() === '0:08,25 – 0:11,7' && !await p.isVisible('.tr-share') && await p.isVisible('.tr-make'), 'mudar o fim descarta o vídeo antigo');
     await p.click('[data-line="6"]');
-    ok(await interval() === '3:56 – 4:00' && !(await p.isVisible('.tr-share')), 'o último verso vai até o fim da música, sem reaproveitar o vídeo antigo');
+    ok(await interval() === '3:56 – 4:00' && !await p.isVisible('.tr-final'), 'o último verso vai até o fim da música, sem ajuste além dele');
     await p.click('[data-line="5"]');
     ok(!await p.isVisible('.tr-make') && (await p.textContent('.tr-msg')).includes('30'), 'não cortar a seleção longa sem avisar');
     await p.click('[data-line="6"]');
@@ -865,6 +884,17 @@ async function trechos() {
     ok((await caption()).includes('<b>Trecho de teste</b>') && !await p.locator('.tr-art b').count(), 'o verso digitado');
     await close();
     ok(await js(() => !V.verso.has()), 'a música devia continuar sem letra');
+  });
+  await step('o ajuste de final respeita o fim do áudio e o limite de 30 segundos', async () => {
+    await js(() => V.lib.setLyrics('longa', 'mine', [
+      '[00:08.000]Início', '[00:37.900]Perto do limite', '[03:57.000]Perto do fim', '[03:59.850]',
+    ].join('\n')));
+    await open('longa');
+    await p.click('.tr-clip');
+    ok(await interval() === '0:08 – 0:38' && await p.isDisabled('.tr-more'), 'a margem só pode usar o que resta dos 30 segundos');
+    await p.click('[data-line="2"]');
+    ok(await interval() === '3:57 – 4:00' && await p.isDisabled('.tr-more'), 'não pode ultrapassar o fim da faixa');
+    await close();
   });
   await step('no APK, a página salva contém o trecho e deixa baixar o cartão sem servidor', async () => {
     await js(() => {

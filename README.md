@@ -297,16 +297,18 @@ A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na me
 - **Com o celular conectado:** as músicas novas chegam nele já com a letra. As que ele já tinha, ele mesmo busca. Uma letra trocada à mão num aparelho não muda no outro.
 - **Dentro do Claude** (aberta como artefato), o navegador bloqueia a busca: ficam as letras dos arquivos e a opção de abrir um `.lrc`.
 
-### Compartilhar um trecho (1.9.5)
+### Compartilhar um trecho (1.9.6)
 
 Em **Tocando agora** ou no **Fluxo**, abra **⋯ → Compartilhar trecho…**. Escolha **Cartão** ou **Vídeo com áudio**.
 
 O verso atual já vem marcado quando a letra é sincronizada. Toque nos versos vizinhos para juntar até cinco versos seguidos. Toque numa ponta para encurtar a seleção ou num verso distante para recomeçar. A seleção continua a mesma quando você troca de aba.
 
 - No **Cartão**, copie o texto ou salve a imagem em PNG.
-- Em **Vídeo com áudio**, a Trilha recorta a música do começo do primeiro verso escolhido até a marca seguinte ao último. Confira o intervalo abaixo da letra. Toque em **Gerar vídeo** e mantenha a tela aberta até a prévia aparecer. Assista antes de enviar. Para mudar o trecho, toque nos versos e gere o vídeo de novo.
+- Em **Vídeo com áudio**, a Trilha começa no primeiro verso marcado e deixa até meio segundo a mais para o fim do canto. Em passagens rápidas, a margem começa em zero. Toque em **Gerar vídeo** e mantenha a tela aberta até a prévia aparecer.
 
-O vídeo pode durar até 30 segundos. Se a seleção passar desse limite, escolha menos versos. Se um verso sozinho passar do limite, a Trilha avisa e usa os primeiros 30 segundos dele.
+Ouça o final na prévia. Se faltar o fim da palavra, toque em **+** ao lado de **Final**. Se já der para ouvir o próximo verso, toque em **−**. Cada toque ajusta 0,25 segundo, até o limite disponível. Gere o vídeo novamente para ouvir o resultado. A legenda continua no último verso escolhido.
+
+A margem vai de zero a três segundos, respeitando o fim da música e o limite de 30 segundos de áudio. Se não houver espaço, o ajuste fica oculto. Se a seleção passar de 30 segundos, escolha menos versos. Se um verso sozinho passar do limite, a Trilha avisa e usa os primeiros 30 segundos dele.
 
 Sem tempos na letra, os versos escolhidos ficam fixos e você ajusta **Início** e **Fim**. Se a música não tiver letra, digite os versos só para esse vídeo.
 

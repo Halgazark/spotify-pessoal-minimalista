@@ -1461,8 +1461,15 @@ button.r-ar:hover { background: var(--hover); }
 .tr-lines button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 13%, transparent); }
 .tr-lines [aria-pressed="true"] .ic { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .tr-choose:has(.tr-fixed:not([hidden])) .tr-lines { max-height: 140px; }
-.tr-cut { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--mute); font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tr-cut { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; color: var(--mute); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tr-cut > span { display: flex; align-items: center; gap: 5px; }
 .tr-cut .ic { width: 17px; height: 17px; }
+.tr-final { display: flex; align-items: center; margin-left: auto; background: var(--hover); border-radius: 24px; color: var(--ink); }
+.tr-final b { min-width: 80px; text-align: center; }
+.tr-final .ib { color: inherit; }
+@media (max-width: 359px) {
+  .tr-cut > span .ic { display: none; }
+}
 .tr-times label { display: block; font-weight: 700; margin-top: 12px; }
 .tr-times b { float: right; font-variant-numeric: tabular-nums; }
 .tr-times .range { display: block; margin: 0; --fill: var(--accent); }
@@ -1500,7 +1507,7 @@ button.r-ar:hover { background: var(--hover); }
   .tr-modes { position: absolute; top: 4px; right: 56px; padding: 0; margin: 0; }
   .tr-main { grid-template-columns: minmax(0, min(40%, 100dvh - 128px)) minmax(0, 1fr); margin-top: 6px; }
   .tr-lines { max-height: max(125px, 100dvh - 168px); margin: 0; }
-  .tr-choose:has(.tr-cut:not([hidden])) .tr-lines { max-height: max(100px, 100dvh - 200px); }
+  .tr-choose:has(.tr-cut:not([hidden])) .tr-lines { max-height: max(90px, 100dvh - 222px); }
   .tr-times label { margin-top: 0; }
   .tr-actions { margin-top: 6px; }
 }
