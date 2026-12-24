@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.8.1">
+<meta name="versao" content="1.9">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -160,6 +160,10 @@
         <button class="ib" data-act="next" aria-label="Próxima"><i data-ic="next"></i></button>
         <button class="ib mode" id="np-repeat" data-act="repeat-cycle" aria-label="Repetir: desligado"><i data-ic="repeat"></i></button>
       </div>
+      <div class="np-loud">
+        <button class="ib" id="np-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
+        <input class="range vol" type="range" id="np-vol" min="0" max="100" step="1" value="100" aria-label="Volume">
+      </div>
     </div>
     <div class="np-side">
       <div class="seg" role="tablist" aria-label="Painel">
@@ -266,6 +270,7 @@
 <script src="js/tags.js"></script>
 <script src="js/library.js"></script>
 <script src="js/artwork.js"></script>
+<script src="js/letras.js"></script>
 <script src="js/retro.js"></script>
 <script src="js/qr.js"></script>
 <script src="js/nostr.js"></script>

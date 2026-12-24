@@ -774,15 +774,76 @@
     throw Object.assign(new Error('arquivo não encontrado'), { code: 'missing' });
   }
 
+  // Letra de uma música. No banco: { id, text, own }, e own é o texto que veio no arquivo, guardado quando outra
+  // letra toma o lugar dele. Na música: lyr (0 sem letra, 1 só o texto, 2 com os tempos) e lyrWeb, o que a busca na
+  // internet ou a pessoa decidiu (letras.js): { k, at, d, ref }, com d a duração que a música tinha na procura.
+  const LYR_KINDS = ['auto', 'mine', 'own', 'off', 'none', 'inst'];
+  const LYR_OURS = ['auto', 'mine', 'off']; // a letra guardada não é a do arquivo
+  function cleanLyrWeb(w) {
+    if (!w || typeof w !== 'object' || !LYR_KINDS.includes(w.k) || !(w.at > 0)) return null;
+    const out = { k: w.k, at: +w.at };
+    if (w.d > 0) out.d = Math.round(w.d);
+    if (Number.isSafeInteger(w.ref) && w.ref > 0) out.ref = w.ref;
+    return out;
+  }
+  const lyrOf = (text) => (!text ? 0 : parseLRC(text) ? 2 : 1);
   async function lyricsOf(t) {
-    if (!t || !t.lyr) return null;
+    if (!t || !(t.lyr || t.lyrWeb)) return null;
     try {
       const r = await store.get('lyrics', t.id);
       if (!r) return null;
-      return { text: r.text, synced: parseLRC(r.text) };
+      return { text: r.text, synced: parseLRC(r.text), own: r.own || '' };
     } catch {
       return null;
     }
+  }
+  // k: 'auto' e 'mine' trocam a letra por text; 'own' volta a do arquivo; 'off' tira; 'none' e 'inst' só anotam que
+  // não há outra. Devolve false se não deu para gravar.
+  async function setLyrics(id, k, text = '', ref = 0) {
+    const t = L.tracks.get(id);
+    if (!t) return false;
+    const web = cleanLyrWeb({ k, at: Date.now(), d: t.duration, ref });
+    if (k === 'none' || k === 'inst') {
+      t.lyrWeb = t.lyrWeb && LYR_OURS.includes(t.lyrWeb.k) ? { ...web, k: t.lyrWeb.k, ref: t.lyrWeb.ref } : web;
+      await saveTrack(t);
+      return true;
+    }
+    // Enquanto o banco trabalha, a música pode sair da biblioteca: gravada depois disso, ela voltaria, sem o arquivo.
+    const here = () => L.tracks.get(id) === t;
+    let next = '';
+    try {
+      const r = await store.get('lyrics', id);
+      if (!here()) return true;
+      const own = !r ? '' : r.own || (t.lyrWeb && LYR_OURS.includes(t.lyrWeb.k) ? '' : r.text);
+      next = k === 'own' ? own : k === 'off' ? '' : text;
+      await store.put('lyrics', k !== 'own' && own ? { id, text: next, own } : { id, text: next });
+    } catch {
+      return false;
+    }
+    if (!here()) return true;
+    t.lyr = lyrOf(next);
+    t.lyrWeb = web;
+    await saveTrack(t);
+    return true;
+  }
+  // A letra que veio no arquivo t, lido agora (text pode ser vazio). Quando é uma releitura (old), continuam a que a
+  // pessoa escolheu ou tirou e a que a busca achou, esta só se a música é a mesma e o arquivo não traz os tempos.
+  async function fileLyrics(t, text, old) {
+    const w = old && old.lyrWeb;
+    const same = w && u.norm(old.title) === u.norm(t.title) && u.norm(old.artists[0]) === u.norm(t.artists[0]) && Math.abs((old.duration || 0) - t.duration) <= 3;
+    try {
+      if (w && (w.k === 'mine' || w.k === 'off' || (w.k === 'auto' && same && lyrOf(text) < 2))) {
+        const r = (await store.get('lyrics', t.id)) || { text: '' };
+        await store.put('lyrics', text ? { id: t.id, text: r.text, own: text } : { id: t.id, text: r.text });
+        t.lyr = lyrOf(r.text);
+        t.lyrWeb = w;
+        return;
+      }
+      if (text) await store.put('lyrics', { id: t.id, text });
+      else if (old && (old.lyr || w)) await store.del('lyrics', t.id); // a da leitura anterior passaria por "a do arquivo"
+      t.lyr = lyrOf(text);
+      if (same && !LYR_OURS.includes(w.k)) t.lyrWeb = w; // já se sabe que a internet não tem, ou que a pessoa prefere a do arquivo
+    } catch {} // sem lugar no disco: a música entra sem a letra
   }
 
   /* ---------- importação ---------- */
@@ -907,18 +968,13 @@
         if (meta.picture) cover = await coverFromBytes(meta.picture.data, meta.picture.mime);
         if (!cover) cover = await dirCover(dirOf(e.path));
         if (cover) claimed.add(cover);
-        let lyr = 0;
         let lyrics = meta.lyrics;
         const side = lrcs.get(dirOf(e.path) + '/' + baseOf(e.path));
         if (side) {
           try {
-            const txt = await (await fileOf(side)).text();
+            const txt = await u.readText(await fileOf(side));
             if (parseLRC(txt) || !lyrics) lyrics = txt;
           } catch {}
-        }
-        if (lyrics && lyrics.trim()) {
-          lyr = parseLRC(lyrics) ? 2 : 1;
-          await store.put('lyrics', { id, text: lyrics }).catch(() => (lyr = 0));
         }
         t = {
           id,
@@ -948,11 +1004,12 @@
           rgTrack: meta.rgTrack,
           rgAlbum: meta.rgAlbum,
           cover,
-          lyr,
+          lyr: 0,
           plays: (old && old.plays) || 0,
           lastPlayed: (old && old.lastPlayed) || 0,
           liked: (old && old.liked) || 0,
         };
+        await fileLyrics(t, lyrics && lyrics.trim() ? lyrics : '', old);
       }
       // A pasta foi desvinculada (ou a biblioteca limpa) durante a leitura: para sem pôr a música.
       if (job.mode === 'link' && !L.roots.has(opts.rootId)) {
@@ -1707,7 +1764,7 @@
   Object.assign(L, {
     VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, fileTitle, repath, parseLRC, coverFromBytes, coverURL, coverColor,
     coverOf, setArt, keepArt, applyArt, cleanArt, webOk, artSaved,
-    rebuild, changed, sorted, playable, available, getFile, lyricsOf, rootPermission, needsPermission,
+    rebuild, changed, sorted, playable, available, getFile, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     saveTrack, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
     createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,

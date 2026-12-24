@@ -136,13 +136,16 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada ("Desfazer", "Abrir"), até 2 ao mesmo tempo, sobe acima da barra do player. Um aviso novo do mesmo assunto toma o lugar do anterior: tocar várias vezes seguidas no mesmo botão não pode cobrir a tela. No celular, com um diálogo aberto, vai para o topo: embaixo, cobriria os botões do diálogo |
 | Progresso (`#task`) | Importação, envio entre aparelhos | Canto inferior direito, com título, "12 de 340" e barra fina no destaque. No envio entre aparelhos, "Recebendo do Computador Windows" ou "Enviando para o Celular Android", o tamanho que já passou e o botão "Parar". A importação tem a vez. Em Ajustes, o envio não aparece aqui: o cartão do aparelho já mostra o mesmo |
 | Arrastar arquivos (`#drop`) | Janela inteira | Véu translúcido com desfoque e a mensagem para soltar |
-| Faixas (`.range`) | Progresso e, só no computador, volume (1.7.1: no celular quem manda é o botão do aparelho, e a Trilha toca no máximo dela) | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia). Alvo de 44 px de altura |
+| Faixas (`.range`) | Progresso e, só no computador, volume (1.7.1: no celular quem manda é o botão do aparelho, e a Trilha toca no máximo dela) | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia, no progresso e no volume). Alvo de 44 px de altura |
 | Resumo (`.r-hero`) | Retrospectiva | Painel tingido com o destaque (segue a cor da capa), frase curta, o tempo ouvido em número enorme e quatro ondas finas saindo pela direita (`::after`), na cor do destaque. No celular, as ondas ficam menores, no canto de cima |
 | Número (`.stat`) | Retrospectiva, Ajustes | Cartão `--panel` com o número em negrito e a legenda embaixo. 4 colunas; 2 no celular |
 | Ranking (`.r-song`) | Retrospectiva | Posição, capa, título e artista, "N vezes". A linha inteira toca; ao passar o mouse, a posição vira ▶. Música que saiu da biblioteca fica apagada, com "fora da biblioteca" |
 | Barras de artista (`.r-bar`) | Retrospectiva | Barra de 8 px em `--coral`, proporcional ao primeiro, com o número ao lado |
 | Destaque (`.r-fact`) | Retrospectiva | Ícone, frase em negrito ("12 dias seguidos") e uma linha de contexto. No máximo 4 |
 | Gráfico de colunas (`.viz`) | Retrospectiva | Veja "Gráficos" |
+| Volume na tela cheia (`.np-loud`) | "Tocando agora", só no computador (1.9) | O alto-falante, que silencia, e a faixa, numa linha de até 250 px embaixo dos botões. Mais discreto que eles: sem número e sem rótulo à vista |
+| Letra (`.lyrics`) | "Tocando agora" → Letra | Os versos, com o cantado em `--ink` e os outros mais apagados. Só com o texto (`.plain`), 18 px e tudo em `--ink`. Veja "Letra", abaixo |
+| Escolha de letra (`.lyr-hit`) | Diálogo "Letra de …" (1.9) | Linhas de pelo menos 56 px: o título em negrito, artista e álbum em `--mute` e, à direita, a duração e "Acompanha", "Só o texto" ou "Atual". A duração igual à da música fica em `--ink` e negrito: é ela que diz qual letra vai acompanhar. A atual tem borda de 2 px no destaque |
 | Escolha de interface (`.choice.lay`) | Ajustes → Interface | Dois cartões lado a lado, cada um com um desenho pequeno da interface (`.lay-pv`, 92 × 64 px): a Clássica com barra lateral e player, o Fluxo com o campo de cor e a onda. O escolhido (`aria-pressed`) tem borda e um fundo leve no destaque |
 | Aparelho (`.dev`) | Ajustes → Seus aparelhos | Cartão `--panel`, cantos de 12 px: o ícone (`computer` ou `phone`, em `--mute`), o nome em negrito, o estado e "N músicas vieram de lá" em `--mute`, a barra de progresso (`.meter`, 6 px, trilho `--bg`) durante o envio e, se houver, um aviso, com os botões que resolvem a falha logo embaixo (`.dev-fix`: "Permitir a câmera", principal e pequeno, com o ícone `camera`, e "Copiar detalhes", fantasma e pequeno; o fantasma que começa a linha recua 15 px, para o ícone ficar alinhado ao texto do aviso, e no celular os dois ficam um embaixo do outro). Num computador sem câmera, "Permitir o microfone", com o ícone `mic`. "Trazer músicas de lá" (`.dev-rule`) são chips com fundo `--bg`; o escolhido, fundo `--ink`. À direita, "Sincronizar agora", que vira "Parar" enquanto as músicas passam, e "Desconectar" (fantasma, em coral). No celular (até 559 px), a regra e os botões descem para a largura toda, o rótulo da regra fica numa linha só dele e os dois botões vão para as pontas |
 | QR code do pareamento (`.pair`) | Diálogo "Conectar um celular" | Diálogo largo: o QR à esquerda (`.pair-qr`) e, à direita, três passos numerados (`.pair-steps`, números em `--ink`), o estado em negrito (`.pair-st`, `aria-live`) e "Copiar link". O QR é preto sobre branco nos dois temas (as câmeras leem escuro sobre claro), com a margem de 4 módulos da norma e módulos de 5 px inteiros (`--qr` = módulos com a margem; o link dá 49, ou 245 px). Enquanto o código não fica pronto, um quadrado `--panel` pulsa no lugar (`.pair-ph`). No celular, o QR fica centralizado em cima e o texto embaixo |
@@ -209,6 +212,19 @@ Só a Retrospectiva tem gráficos. As regras valem para qualquer gráfico novo:
   - cada coluna é `role="img"` com `aria-label` completo;
   - cada gráfico tem o botão "Ver como tabela" (`aria-pressed`), que troca o desenho por uma tabela de verdade.
 - **Largura:** a tela usa *container queries* (`.r-body`): duas colunas a partir de 880 px; números em 2 colunas abaixo de 640 px.
+
+## Letra
+
+Em "Tocando agora", a aba **Letra** (1.9) nunca é um beco sem saída. Sem letra, ela diz por quê numa frase e, se houver o que fazer, mostra um botão só:
+
+- **Busca desligada:** "Sem letra", o que a Trilha pode fazer, o que vai para a internet e "Buscar letras na internet" (principal). É o único convite do app para ligar a busca: nada de aviso por cima da música.
+- **Buscando:** uma linha, "Buscando a letra…", e a letra entra no lugar quando chega. Sem animação de espera.
+- **Não achou, instrumental, sem internet, sem resposta:** o motivo em poucas palavras e a saída ("Procurar com outro nome", "Tentar agora"), sem o destaque.
+- **De onde veio:** depois do último verso, "Letra do LRCLIB" em `--mute`, com "Trocar" ao lado. Fica no fim para não disputar com a letra.
+- **O diálogo** já abre com a busca feita. As que acompanham a música vêm primeiro. "Abrir arquivo .lrc…", "Usar a do arquivo" e "Tirar a letra" só aparecem quando servem. No toque, o teclado não sobe sozinho.
+- **Palavras:** "acompanha" e "só o texto". Nunca "sincronizada", "LRC" (fora do nome do arquivo), "timestamp" nem "metadados".
+
+No Fluxo, o botão "Letra" fica no lugar de sempre também sem letra, e leva à mesma busca.
 
 ## Fluxo
 
@@ -369,7 +385,7 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
 - **Confirmações** só para o que não tem volta ("Limpar a biblioteca?", "Desvincular pasta?"). Elas explicam o que acontece com os arquivos: "Os arquivos originais não são tocados."
 - **Números** com plural certo (`u.plural`: "1 música", "12 músicas") e separador de milhar brasileiro.
 - **Aspas curvas** (“ ”) em nomes vindos da biblioteca.
-- **Termos técnicos** só onde ajudam quem procura, como na dica "Letras embutidas no arquivo (USLT, LYRICS) ou um .lrc com o mesmo nome". Nunca em mensagens de erro, nem no equalizador (veja "Equalizador", em "Palavras").
+- **Termos técnicos** só onde ajudam quem procura, como em "um .lrc com o mesmo nome da música, na mesma pasta". Nunca em mensagens de erro, nem no equalizador (veja "Equalizador", em "Palavras").
 - **Sem** caixa alta com espaçamento, sem emojis como ícone, sem slogans.
 
 ## O que não fazer

@@ -25,8 +25,8 @@ const eq = (got, want, label) => {
   }
 };
 
-// Um aparelho: um contexto separado, com as mesmas peças do navegador que os módulos usam.
-async function device(name) {
+// Um aparelho: um contexto separado, com as mesmas peças do navegador que os módulos usam. more: outros módulos.
+async function device(name, more = []) {
   const ctx = {
     console, setTimeout, clearTimeout, setInterval, clearInterval, TextEncoder, TextDecoder, Blob, Response, CompressionStream, DecompressionStream, EventTarget, CustomEvent, btoa, atob, URL, structuredClone,
     crypto: globalThis.crypto,
@@ -35,7 +35,7 @@ async function device(name) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const [f, src] of code) {
+  for (const [f, src] of [...code, ...more.map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8')])]) {
     if (f === 'js/curvas.js') Object.assign(ctx.V, { player: { current: null }, som: { use: false, set() {}, start() {} } }); // o equalizador, sem som
     vm.runInContext(src, ctx, { filename: f });
   }
@@ -591,6 +591,45 @@ eq([pc.retro.log.length, cel.retro.log.length], [cel.retro.log.length, pc.retro.
     await b.sync._t.mergeState(y, await a.sync._t.buildState(x));
     eq([a.eq.data.curves.has('voz'), holds(a) === holds(b)], [true, true], 'curvas: conectar de novo junta as dos dois');
   }
+}
+
+/* ---------- letras da internet (letras.js) ---------- */
+{
+  const LRC = '[00:01.00]Um\n[00:05.00]Dois\n[00:09.00]Três';
+  const load = async (name, webLyr) => {
+    const V = await device(name, ['js/artwork.js', 'js/letras.js']);
+    V.ui = { settings: { webLyr }, saveSettings() {} };
+    Object.assign(V.letras, { available: true, send: async () => null }); // nenhum teste fala com o LRCLIB
+    return V;
+  };
+  const a = await load('computador', true);
+  const b = await load('celular');
+  const [pa, pb] = [pairOf('par', 'bbbb000000000002'), pairOf('par', 'aaaa000000000001')];
+  const ts = ['Achada', 'Sem Letra', 'Instrumental', 'Escolhida', 'Do Arquivo'].map((title, i) => T(a, { id: 'ty' + i, title, artists: ['Lua'], path: `m/${i}.mp3`, size: 4 }));
+  await a.lib.setLyrics('ty0', 'auto', LRC, 77);
+  await a.lib.setLyrics('ty1', 'none');
+  await a.lib.setLyrics('ty2', 'inst');
+  await a.lib.setLyrics('ty3', 'mine', 'só o texto', 78);
+  Object.assign(ts[4], { lyr: 2 });
+  await a.store.put('lyrics', { id: 'ty4', text: LRC });
+  const st = await a.sync._t.buildState(pa);
+  await b.sync._t.mergeState(pb, st);
+  eq([b.letras.on, b.ui.settings.webLyr], [true, true], 'letras: ligadas num aparelho, ligam no outro que nunca respondeu');
+  const no = await load('celular', false);
+  await no.sync._t.mergeState(pb, st);
+  eq([no.letras.on, no.ui.settings.webLyr], [false, false], 'letras: quem desligou continua desligado');
+  const got = { pair: pb, recv: { n: 0, miss: 0, bytes: 0 }, result: {}, counts: null, countsN: -1 };
+  const send = async (t, change = {}) => {
+    const { src, rootId, from, plays, ...rec } = t;
+    const r = await a.store.get('lyrics', t.id);
+    await b.sync._t.takeTrack(got, { rec: { ...rec, extra: 0, ...change }, lyr: t.lyr && r ? r.text : null, mime: 'audio/mpeg', bytes: 4 }, [new Uint8Array(4).buffer], 4);
+  };
+  for (const t of ts) await send(t);
+  eq(ts.map(({ id }) => b.lib.tracks.get(id)).map((t) => [t.lyr, t.lyrWeb ? [t.lyrWeb.k, t.lyrWeb.ref || 0] : null]), [[2, ['auto', 77]], [0, ['none', 0]], [0, ['inst', 0]], [1, ['mine', 78]], [2, null]], 'letras: a música chega com a letra e com o que a busca já sabe dela');
+  eq(ts.map(({ id }) => b.letras.needs(b.lib.tracks.get(id))), [false, false, false, false, false], 'letras: o outro aparelho não procura tudo de novo');
+  const strange = T(a, { id: 'ty9', title: 'Estranha', artists: ['Lua'], path: 'm/9.mp3', size: 4 });
+  await send(strange, { lyrWeb: { k: 'auto', at: 5, ref: 1 } }); // diz que tem letra, e ela não veio
+  eq([b.lib.tracks.get('ty9').lyr, b.lib.tracks.get('ty9').lyrWeb], [0, undefined], 'letras: um registro que não bate com a letra recebida não entra');
 }
 
 /* ---------- par guardado ---------- */

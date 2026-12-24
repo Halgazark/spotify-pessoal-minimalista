@@ -17,9 +17,12 @@
     const r = el.closest('[data-k]');
     return l && l._list && r ? { list: l._list, k: +r.dataset.k, id: r.dataset.id } : null;
   };
-  // webArt: busca de fotos e capas ligada (true), recusada (false) ou ainda sem resposta (undefined).
-  // layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js).
-  const saveSettings = () => V.store.setKv('settings', { dynColor: UI.settings.dynColor, webArt: UI.settings.webArt, layout: UI.settings.layout });
+  // webArt e webLyr: a busca de fotos e capas e a de letras, ligada (true), recusada (false) ou ainda sem
+  // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js).
+  const saveSettings = () => {
+    const { dynColor, webArt, webLyr, layout } = UI.settings;
+    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout });
+  };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
   // vai para o título.
@@ -194,6 +197,20 @@
       if (V.art.running) return UI.toast('A busca já está em andamento.');
       V.art.run(true);
     },
+    // Letras pela internet (letras.js): ligar no painel "Letra" ou em Ajustes, e procurar a da música que toca.
+    'lyr-on': () => {
+      V.letras.setOn(true);
+      const panel = $('#np-panel');
+      if (panel.offsetParent) panel.focus({ preventScroll: true }); // o botão que tinha o foco sumiu
+    },
+    'lyr-retry': () => V.letras.retry(),
+    'lyr-pick': () => P.current && V.letras.pick(P.current),
+    'toggle-lyr': (el) => {
+      V.letras.setOn(!V.letras.on);
+      el.setAttribute('aria-checked', String(V.letras.on));
+      UI.refresh();
+    },
+    'lyr-again': () => (V.letras.running ? UI.toast('A busca já está em andamento.') : V.letras.run(true)),
     export: () => V.plat.exportBackup(),
     'import-backup': () => $('#in-backup').click(),
     'remove-demo': async () => {
@@ -411,11 +428,12 @@
     }
     const settings = await V.store.kv('settings', {});
     UI.settings.dynColor = settings.dynColor !== false;
-    UI.settings.webArt = typeof settings.webArt === 'boolean' ? settings.webArt : undefined;
+    for (const k of ['webArt', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
     UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
     UI.settings.sorts = (await V.store.kv('sorts', {})) || {};
     await L.load();
     V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada
+    V.letras.init(UI.settings.webLyr === true);
     if (!L.tracks.size && !(await V.store.kv('demoDone', false))) await V.demo.install().catch((e) => console.warn('Trilha: exemplos', e));
     await V.eq.load(); // antes do player: a música restaurada já aparece com a curva dela
     await P.restore();
@@ -438,6 +456,7 @@
     V.plat.initDesktop();
     V.pwa.start();
     V.art.start();
+    V.letras.start();
     V.devices.start(); // aparelhos conectados; e o link do QR, se a Trilha abriu por ele
     // Com o disco quase cheio, o navegador apaga os dados de quem não pediu proteção, e só atende ao pedido de um app
     // instalado ou de um site muito usado: a Trilha pede a cada abertura, até conseguir. Com uma pasta vinculada, são as

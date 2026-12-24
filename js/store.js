@@ -8,7 +8,7 @@
  *   tracks    metadados de cada música
  *   media     { id, blob } (cópia) ou { id, handle } (arquivo vinculado)
  *   covers    { id, thumb: Blob, full: Blob|null, color: [r,g,b] }
- *   lyrics    { id, text }
+ *   lyrics    { id, text, own? } own: a letra do arquivo, quando text veio da internet
  *   playlists { id, name, ids[], created, updated }
  *   roots     { id, name, handle, added } pastas vinculadas
  *   kv        { k, v } ajustes, estado do player, histórico e o diário de escuta

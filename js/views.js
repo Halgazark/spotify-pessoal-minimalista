@@ -870,6 +870,10 @@
         <div class="set-row"><div><b>Normalizar volume</b><p class="d">Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.</p></div>${sw('toggle-rg', P.rg, 'Normalizar volume')}</div>
         <div class="set-row"><div><b>Cor da capa no destaque</b><p class="d">Botões e barra de progresso ganham a cor do álbum que está tocando.</p></div>${sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque')}</div>
       </section>
+      <section id="lyr-set"><h2>Letras</h2>
+        ${V.letras.available ? `<div class="set-row"><div><b>Buscar letras na internet</b><p class="d">Procura no LRCLIB, um acervo aberto, as letras que faltam e guarda no aparelho: elas acompanham a música mesmo sem internet. ${V.letras.SENT}</p></div>${sw('toggle-lyr', V.letras.on, 'Buscar letras na internet')}</div>` : ''}
+        <p class="muted lyr-state"><span id="lyr-status" aria-live="polite">${esc(V.letras.statusText())}</span> <button class="link" id="lyr-again" data-act="lyr-again"${V.letras.lacking() ? '' : ' hidden'}>Procurar de novo</button></p>
+      </section>
       <section id="art-set"><h2>Fotos e capas</h2>
         ${V.art.available ? `<div class="set-row"><div><b>Buscar fotos e capas na internet</b><p class="d">Procura no Deezer fotos para os artistas e capas para os álbuns sem capa nos arquivos. Vão para a internet só os nomes de artistas, álbuns e músicas. As imagens ficam guardadas no aparelho e aparecem mesmo sem internet.</p></div>${sw('toggle-art', V.art.on, 'Buscar fotos e capas na internet')}</div>` : ''}
         <p class="muted art-status" id="art-status" aria-live="polite">${esc(V.art.statusText())}</p>
@@ -892,7 +896,7 @@
         <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste aparelho. Os arquivos originais não são tocados, e as curvas do equalizador continuam.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
       </section>
       <section class="credits"><h2>Sobre</h2>
-        <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do aparelho, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de fotos e capas, se você ligar, e o que vai para os aparelhos que você conectar. Feito com HTML, CSS e JavaScript puros.</p>
+        <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do aparelho, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de letras, fotos e capas, se você ligar, e o que vai para os aparelhos que você conectar. Feito com HTML, CSS e JavaScript puros.</p>
         <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
       </section></div>`,
       async mount(el) {

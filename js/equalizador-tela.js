@@ -899,15 +899,6 @@ excluir Trio Garoa | Outra Música`;
       },
     }).then((ok) => ok && UI.route && UI.route.v !== 'equalizador' && UI.go('equalizador'));
   }
-  // O texto de um arquivo. Quase todos são UTF-8; o Bloco de Notas antigo salvava de outros dois jeitos.
-  async function readText(file) {
-    const b = new Uint8Array(await file.arrayBuffer());
-    try {
-      return new TextDecoder(b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : 'utf-8', { fatal: true }).decode(b);
-    } catch {
-      return new TextDecoder('windows-1252').decode(b);
-    }
-  }
   // Um arquivo .txt escolhido pela pessoa → o texto dele, ou null.
   const openText = () =>
     new Promise((res) => {
@@ -915,7 +906,7 @@ excluir Trio Garoa | Outra Música`;
       inp.onchange = async () => {
         const f = inp.files[0];
         inp.value = '';
-        res(f ? await readText(f).catch(() => null) : null);
+        res(f ? await u.readText(f).catch(() => null) : null);
       };
       inp.oncancel = () => res(null);
       inp.click();

@@ -701,6 +701,7 @@
       zera,
       eq: [...eqs],
       webArt: V.ui && V.ui.settings ? V.ui.settings.webArt : undefined,
+      webLyr: V.ui && V.ui.settings ? V.ui.settings.webLyr : undefined,
     };
   }
   async function mergeState(pair, st) {
@@ -743,6 +744,7 @@
       if (V.ui.saveSettings) V.ui.saveSettings();
       if (V.art && V.art.setOn) V.art.setOn(true);
     }
+    if (st.webLyr === true && V.letras && V.letras.available && V.ui && V.ui.settings && V.ui.settings.webLyr === undefined) V.letras.setOn(true); // as letras, do mesmo jeito
     await finish(pair, fx);
     if (V.art && V.art.keepAll) V.art.keepAll(); // cópias das imagens da internet escolhidas lá
     return fx;
@@ -1876,6 +1878,9 @@
         await store.put('lyrics', { id: t.id, text: lyr });
         t.lyr = L.parseLRC(lyr) ? 2 : 1;
       }
+      // O que a busca de letras (letras.js) já sabe da música vem junto: aqui ela não é procurada de novo.
+      const web = L.cleanLyrWeb(r.lyrWeb);
+      if (web && (web.k === 'none' || (t.lyr > 0) === ['auto', 'mine', 'own'].includes(web.k))) t.lyrWeb = web;
       // Plays: os de antes do diário (extra) + as escutas desta música no diário daqui, que já é a
       // junção dos dois aparelhos.
       const c = await counts(s);

@@ -4,12 +4,13 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 - **Sem instalação e sem build:** é HTML, CSS e JavaScript puros. Abra o `index.html` e pronto.
 - **App de celular e de computador:** publicado num endereço `https` (o GitHub Pages é grátis), vira um app instalável no Android, no iPhone e no Windows, com ícone próprio, janela só sua e funcionando sem internet. Veja [Instalar no celular e no Windows](#instalar-no-celular-e-no-windows). No Android, também há APKs, um deles com a própria Trilha tocando a música: veja [App para Android (APK)](#app-para-android-apk).
-- **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Até a fonte (Figtree) vem junto. Só duas coisas usam a internet, e as duas só ligam quando você pede: a busca de fotos e capas, que manda só nomes de artistas, álbuns e músicas, e a conexão entre os seus aparelhos, cifrada de ponta a ponta.
+- **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Até a fonte (Figtree) vem junto. Só três coisas usam a internet, e as três só ligam quando você pede: a busca de letras, que manda só o nome da música, o do artista e a duração; a de fotos e capas, que manda só nomes de artistas, álbuns e músicas; e a conexão entre os seus aparelhos, cifrada de ponta a ponta.
 - **O som do arquivo, sem perda:** a Trilha entrega ao aparelho o arquivo original, sem converter nem mexer no som, também depois de passar de um aparelho para o outro. Veja [Qualidade do som](#qualidade-do-som).
 - **Equalizador que troca sozinho (1.8):** dê uma curva de som a cada música ou a todas de um artista, e a Trilha troca de uma para outra enquanto toca. Aceita as curvas prontas em texto: cole tudo de uma vez, e ela mostra o que vai mudar antes de aplicar. Veja [Equalizador](#equalizador).
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
 - **Duas interfaces:** a **Clássica**, com a barra lateral, as telas da biblioteca e o player embaixo, e o **Fluxo**, em tela cheia: o fundo ganha as cores da capa e se move devagar, a onda da própria música é a barra de progresso, a letra vira o destaque, a capa se arrasta para trocar de música e o que ouvir em seguida fica logo embaixo. Troque em Ajustes ou pela tecla V.
 - **Playlists fáceis de montar (1.7):** uma tela só, com de onde tirar as músicas de um lado e a playlist do outro, sugestões da sua própria biblioteca que combinam com o que você já pôs e um trecho para ouvir antes de escolher. Também dá para selecionar várias músicas de uma vez ou arrastá-las para a barra lateral. Veja [Montar playlists](#montar-playlists).
+- **Letras que acompanham a música (1.9, opcional):** ligue uma vez, e a Trilha busca no LRCLIB, um acervo aberto, as letras que faltam na sua coleção. Elas ficam guardadas no aparelho, seguem a música verso por verso e aparecem mesmo sem internet. Veja [Letras da internet](#letras-da-internet).
 - **Fotos e capas da internet (opcional):** fotos para os artistas e capas para os álbuns que não têm, buscadas no Deezer e guardadas no aparelho, para aparecer mesmo sem internet. No menu de cada artista ou álbum dá para escolher outra imagem, ou uma do aparelho.
 - **Celular e computador com as mesmas músicas (1.5):** conecte o celular lendo, pela própria Trilha, um QR code na tela do computador. As músicas passam direto de um para o outro pelo Wi-Fi e ficam guardadas no celular, para tocar sem internet. Curtidas, playlists, contagens de plays, tocadas recentemente e a Retrospectiva ficam iguais nos dois, sozinhas, mesmo que um deles esteja desligado na hora. Desde a 1.6, quando as músicas não passam, a Trilha diz por quê e o que fazer; no caso mais comum (um roteador que não deixa os aparelhos se acharem), um toque em **Permitir a câmera** resolve. Desde a 1.7, ela tenta de novo sozinha. Veja [como conectar](#celular-e-computador-com-as-mesmas-músicas).
 - **Artistas como no Spotify:** "A; B", "A feat. B" e participações no título viram artistas separados, cada um com página; duplas como "Jorge & Mateus" ficam inteiras.
@@ -30,7 +31,8 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Sem tags? | Título, faixa, disco, álbum, ano e artista tirados do caminho (`Artista/Álbum (2003)/CD2/03 - Título.mp3`), inclusive pastas "Artista - Álbum" e "Álbum - Artista" |
 | Reprodução | Fila "a seguir", aleatório, repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
 | Playlists | Uma tela para montar, com sugestões, busca, álbuns e artistas inteiros, um trecho de cada música e "Desfazer"; seleção de várias músicas; arrastar até uma playlist da barra lateral; ordenar, embaralhar, duplicar; salvar a fila como playlist; sugestões embaixo de cada playlist |
-| Tocando agora | Tela cheia com capa grande, letra sincronizada (clique num verso para pular), fila e detalhes do arquivo |
+| Tocando agora | Tela cheia com capa grande, letra sincronizada (clique num verso para pular), fila e detalhes do arquivo; no computador, também o volume |
+| Letras | As que vêm no arquivo ou num `.lrc` ao lado e, se você ligar, as do LRCLIB para as que faltam, guardadas no aparelho. "Trocar letra…", no menu da música que está tocando, mostra outras opções, abre um `.lrc` do aparelho ou tira a letra |
 | Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a capa que se arrasta para trocar de música; a letra sincronizada em destaque, ou inteira, e um verso leva a música até ele; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam e abrem álbuns, artistas e playlists sem sair do Fluxo. Parado, some tudo menos a música |
 | Equalizador | 10 faixas, de 31 Hz a 16 kHz, de −15 a +15 dB. Curvas com nome e regras por música ou por artista, que trocam a curva sozinhas; intensidade; editor em que se ouve enquanto ajusta; colar, copiar, compartilhar e salvar em texto; cópia antes de cada mudança. Sem curva, a música toca como está no arquivo |
 | Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do aparelho. A busca só preenche o que falta: nunca troca uma imagem que você escolheu nem a capa que veio no arquivo |
@@ -279,6 +281,20 @@ excluir Trio Garoa | Outra Música
 
 **Levar para outro lugar:** em **Arquivo**, **Copiar**, **Compartilhar** (onde o aparelho oferece) e **Salvar arquivo** dão o texto inteiro, no mesmo formato. Entre os [aparelhos conectados](#celular-e-computador-com-as-mesmas-músicas), as curvas passam sozinhas, e o backup também as leva.
 
+### Letras da internet
+
+A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na mesma pasta. Desde a 1.9, ela também pode buscar as que faltam no [LRCLIB](https://lrclib.net), um acervo aberto e gratuito de letras com os tempos de cada verso.
+
+- **Ligar:** abra **Tocando agora → Letra** numa música sem letra e escolha **Buscar letras na internet**, ou ligue em **Ajustes → Letras**. No Fluxo, é o botão **Letra**. Começa desligado.
+- **O que acontece:** a Trilha procura primeiro a letra da música que está tocando e depois passa pela coleção inteira, uma música por vez, sem atrapalhar o que você ouve. **Ajustes → Letras** mostra quantas já têm letra.
+- **O que sai do aparelho:** só o nome da música, o do artista e a duração. Nenhum arquivo, nenhuma conta.
+- **Sem internet:** a letra achada fica guardada no aparelho e aparece sempre.
+- **Como confere:** o título e o artista têm de ser os mesmos, na mesma versão (ao vivo, acústica, remix...). A letra só acompanha a música quando a duração também bate, com até 3 segundos de diferença; com outra duração, entra só o texto. O que não achou é procurado de novo depois de 30 dias, ou na hora em **Procurar de novo**.
+- **Trocar:** **Trocar**, embaixo da letra, ou **Trocar letra…**, no menu ⋯ da música que está tocando, mostra outras letras (com a duração de cada uma), abre um arquivo `.lrc` do aparelho, volta para a letra do arquivo ou tira a letra. A sua escolha não é trocada pela busca.
+- **O que já existe fica:** uma letra com os tempos que veio no arquivo nunca é trocada sozinha. A que veio só com o texto dá lugar a uma que acompanha, e o texto do arquivo continua guardado, para voltar quando quiser.
+- **Com o celular conectado:** as músicas novas chegam nele já com a letra. As que ele já tinha, ele mesmo busca. Uma letra trocada à mão num aparelho não muda no outro.
+- **Dentro do Claude** (aberta como artefato), o navegador bloqueia a busca: ficam as letras dos arquivos e a opção de abrir um `.lrc`.
+
 ### Fotos e capas da internet
 
 Sem foto, cada artista aparece com a capa de um álbum dele. A Trilha pode buscar no Deezer fotos para os artistas e capas para os álbuns que não têm capa nos arquivos:
@@ -443,6 +459,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 
 - Tudo fica no banco IndexedDB `vitrola` deste navegador, neste endereço (o banco manteve o nome antigo do app, para ninguém perder a biblioteca na troca de nome). Outro navegador ou outro endereço tem a própria biblioteca (veja "Cuidados", acima).
 - **Fotos e capas** (opcional, começa desligado): com a busca ligada, a Trilha manda ao Deezer só nomes (artista, álbum, título de música) e baixa as imagens que aparecem na tela. Os pedidos saem de uma moldura isolada (um `iframe` com `sandbox`), sem acesso à biblioteca, e só entram endereços de imagem do próprio Deezer. As cópias ficam no mesmo banco das capas.
+- **Letras** (opcional, começa desligado): com a busca ligada, a Trilha manda ao LRCLIB o nome da música, o do artista e a duração, e recebe a letra. O pedido vai sem cookies e sem nada que identifique você ou o app; o servidor vê o endereço IP e o endereço do site, como em qualquer site. Sem ligar, só saem os pedidos que você mesmo fizer em "Buscar letra…" ou "Trocar letra…". As letras ficam no banco do aparelho.
 - **Aparelhos conectados** (só liga quando você conecta um aparelho):
   - as músicas vão direto de um aparelho para o outro (WebRTC, que o navegador sempre cifra) e não passam por servidor nenhum;
   - para os dois se acharem, e para guardar as mudanças enquanto um deles está fechado, a Trilha usa servidores públicos e gratuitos da rede Nostr (`relay.damus.io`, `nos.lol`, `relay.primal.net` e `nostr.mom`). O que vai para lá é cifrado (AES-GCM) com uma chave que só os seus aparelhos têm: os servidores veem uma chave pública aleatória, a hora e o tamanho dos recados e o endereço IP, nunca nomes de músicas, playlists ou aparelhos;
@@ -473,6 +490,7 @@ js/store.js         IndexedDB (V.store), com reserva em memória
 js/tags.js          leitor de tags e duração (V.tags): MP3, FLAC, OGG/Opus, MP4/M4A, WAV
 js/library.js       biblioteca (V.lib): importação, índices, busca, curtidas, playlists, backup
 js/artwork.js       fotos e capas pela internet (V.art): busca no Deezer, escolha, cópia no aparelho
+js/letras.js        letras pela internet (V.letras): busca no LRCLIB, escolha, o painel sem letra
 js/retro.js         Retrospectiva (V.retro): diário de escuta, períodos e as contas do resumo
 js/qr.js            gerador de QR code (V.qr), código próprio, sem dependências
 js/nostr.js         cliente mínimo da rede Nostr (V.nostr): chaves e assinaturas BIP-340, eventos, relays
@@ -518,6 +536,10 @@ node tests/artwork.test.mjs
 ```
 
 ```bash
+node tests/letras.test.mjs
+```
+
+```bash
 node tests/fluxo.test.mjs
 ```
 
@@ -537,7 +559,7 @@ node tests/permissao.test.mjs
 node tests/curvas.test.mjs
 ```
 
-O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags, a correção das músicas lidas antes da 1.3.1, as sugestões e as mudanças de ordem numa playlist e a limpeza das capas (127 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos e o restaurado em outro aparelho) e as corridas entre carregar, apagar e ouvir (62 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). O quinto confere o gerador de QR code contra códigos de referência (32 verificações). O sexto simula dois aparelhos e confere a sincronização: cifra e chaves, as assinaturas contra os vetores oficiais do BIP-340, as operações, a primeira conexão, os recados, a junção do estado completo, o repasse com três aparelhos, desconectar e conectar de novo, qual imagem vale entre dois aparelhos e as curvas do equalizador (128 verificações). O sétimo confere a permissão de rede local do Android 17: como a Trilha descobre que ela falta e como a pede (51 verificações, uns 7 s). O oitavo confere o texto do equalizador: ler, escrever, colar, excluir, escolher a regra de cada música, os nomes esquisitos e a junção entre aparelhos (204 verificações). Precisam só do Node 18+ (o do QR code, do Node 20+).
+O primeiro confere funções puras da biblioteca: leitura do caminho (inclusive as pastas "Álbum - Artista"), LRC, qualidade, agrupamento de álbuns, separação de artistas, coletâneas, uma biblioteca enorme sem tags, a correção das músicas lidas antes da 1.3.1, as sugestões e as mudanças de ordem numa playlist e a limpeza das capas (127 verificações). O segundo confere a Retrospectiva: diário de escuta, períodos, as contas do resumo, backup (inclusive os feitos com os nomes antigos e o restaurado em outro aparelho) e as corridas entre carregar, apagar e ouvir (62 verificações). O terceiro confere a busca de fotos e capas com respostas do Deezer simuladas: como ele confere o artista e o álbum, a fila de pedidos, as escolhas, as cópias no aparelho e o backup (86 verificações). O quarto confere a busca de letras com um LRCLIB de mentira: como compara título, versão, artista e duração, o que pede, os erros e o que fica guardado (123 verificações). O quinto confere as contas do Fluxo: a onda tirada do áudio, a ondulação regular, a linha da letra no tempo certo e as cores do fundo (42 verificações). O sexto confere o gerador de QR code contra códigos de referência (32 verificações). O sétimo simula dois aparelhos e confere a sincronização: cifra e chaves, as assinaturas contra os vetores oficiais do BIP-340, as operações, a primeira conexão, os recados, a junção do estado completo, o repasse com três aparelhos, desconectar e conectar de novo, qual imagem vale entre dois aparelhos, as curvas do equalizador e as letras (134 verificações). O oitavo confere a permissão de rede local do Android 17: como a Trilha descobre que ela falta e como a pede (51 verificações, uns 7 s). O nono confere o texto do equalizador: ler, escrever, colar, excluir, escolher a regra de cada música, os nomes esquisitos e a junção entre aparelhos (204 verificações). Precisam só do Node 18+ (o do QR code, do Node 20+).
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -571,7 +593,11 @@ node tests/inicio.mjs
 node tests/imagens.mjs /tmp/fixtures
 ```
 
-Os testes da 1.7, no computador e num celular Android emulado ao mesmo tempo (toques de verdade e o botão Voltar). O primeiro monta playlists de todos os jeitos (17 etapas). O segundo usa o Fluxo inteiro (23 etapas) e depois o abre em muitas formas de tela, à procura de algo sobreposto, cortado ou fora (8 etapas). O terceiro confere o Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura e a saudação que troca de um dia para o outro (14 etapas). O quarto conecta dois aparelhos com um Deezer de mentira, que dá imagens diferentes a cada um, e confere que a busca nunca troca uma imagem que já existia (11 etapas; com o código da 1.6.2, 4 delas falham).
+```bash
+node tests/letras.mjs
+```
+
+Os testes da 1.7 e o das letras (1.9), no computador e num celular Android emulado ao mesmo tempo (toques de verdade e o botão Voltar). O primeiro monta playlists de todos os jeitos (17 etapas). O segundo usa o Fluxo inteiro (23 etapas) e depois o abre em muitas formas de tela, à procura de algo sobreposto, cortado ou fora (8 etapas). O terceiro confere o Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura e a saudação que troca de um dia para o outro (14 etapas). O quarto conecta dois aparelhos com um Deezer de mentira, que dá imagens diferentes a cada um, e confere que a busca nunca troca uma imagem que já existia (11 etapas; com o código da 1.6.2, 4 delas falham). O quinto liga a busca de letras com um LRCLIB de mentira e confere o que sai do aparelho, a letra que acompanha a música, sem internet, a troca à mão, as falhas do serviço e o volume em "Tocando agora" (26 etapas).
 
 ```bash
 node tests/equalizador.mjs
@@ -637,8 +663,8 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.8.1.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
-- `trilha-1.8.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 695 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.9.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
+- `trilha-1.9-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 727 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 O número da versão sai de `js/util.js`.
 

@@ -1136,6 +1136,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!t) return;
     const albumId = L.albumOf.get(id);
     const pl = list && list.o.playlist;
+    const now = !list && id === P.current && t.src !== 'demo'; // o ⋯ da música que está tocando
     menu(
       anchor,
       [
@@ -1149,6 +1150,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         ...(albumId && t.album ? [{ label: 'Ir para o álbum', icon: 'album', run: () => go({ v: 'album', id: albumId }) }] : []),
         ...artistItems(L.artistsOf(t)),
         ...(pl ? [{ label: 'Remover desta playlist', icon: 'x', run: () => removeFromPlaylist(pl, list.items[k]) }] : []),
+        ...(now ? [{ label: t.lyr ? 'Trocar letra…' : 'Buscar letra…', icon: 'mic', run: () => void V.letras.pick(id) }] : []),
         { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('t:' + id) },
         { label: 'Detalhes do arquivo', icon: 'info', run: () => void details(t) },
         '-',
@@ -1461,7 +1463,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       }
     });
   }
-  for (const el of [$('#vol'), $('#fx-vol')]) if (el) el.addEventListener('input', () => P.setVolume(el.value / 100));
+  for (const el of [$('#vol'), $('#np-vol'), $('#fx-vol')]) if (el) el.addEventListener('input', () => P.setVolume(el.value / 100));
 
   let painted = null; // a música desenhada na barra
   function paintTrack(t) {
@@ -1511,12 +1513,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function paintVolume() {
     const v = P.muted ? 0 : P.volume;
-    for (const el of els('vol', 'fx-vol')) {
+    for (const el of els('vol', 'np-vol', 'fx-vol')) {
       el.value = Math.round(v * 100);
       setRange(el, v);
       el.setAttribute('aria-valuetext', Math.round(v * 100) + '%');
     }
-    for (const b of els('b-mute', 'fx-mute')) {
+    for (const b of els('b-mute', 'np-mute', 'fx-mute')) {
       b.innerHTML = icon(v === 0 ? 'mute' : v < 0.5 ? 'vol1' : 'vol');
       b.setAttribute('aria-label', P.muted ? 'Ativar som' : 'Silenciar');
     }
@@ -1599,7 +1601,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!kind) return name ? `Tocando de <b>${esc(name)}</b>` : '';
     return name ? `Tocando de ${esc(kind)} · <b>${esc(name)}</b>` : `Tocando de <b>${esc(kind)}</b>`;
   }
-  async function paintNp() {
+  function paintNp() {
     const np = $('#np');
     if (np.hidden) return;
     const t = L.tracks.get(P.current);
@@ -1616,19 +1618,26 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (UI.npTab === 'queue') panel.innerHTML = queueHTML();
     else if (UI.npTab === 'info') panel.innerHTML = t ? infoHTML(t) : '';
     else {
-      const id = P.current;
       panel.innerHTML = '';
-      lyr = null;
-      lyrLine = -1;
-      const data = t ? await L.lyricsOf(t) : null;
-      if (id !== P.current || UI.npTab !== 'lyrics') return;
-      if (data && data.synced) {
-        lyr = data.synced;
-        panel.innerHTML = `<div class="lyrics">${lyr.map((l, i) => `<p data-act="lyric" data-i="${i}">${esc(l.s) || '♪'}</p>`).join('')}</div>`;
-        syncLyrics(true);
-      } else if (data && data.text) panel.innerHTML = `<div class="lyrics plain"><p>${esc(data.text.trim())}</p></div>`;
-      else panel.innerHTML = `<div class="empty">${icon('mic')}<h2>Sem letra</h2><p>Letras embutidas no arquivo (USLT, LYRICS) ou um .lrc com o mesmo nome da música, na mesma pasta, aparecem aqui.</p></div>`;
+      paintLyrics();
     }
+  }
+  // O painel "Letra": a que acompanha a música, a que é só texto, ou o que dá para fazer sem letra (letras.js).
+  let lyrTurn = 0;
+  async function paintLyrics() {
+    const my = ++lyrTurn;
+    const t = L.tracks.get(P.current);
+    lyr = null;
+    lyrLine = -1;
+    const data = t ? await L.lyricsOf(t) : null;
+    if (my !== lyrTurn || UI.npTab !== 'lyrics') return;
+    const panel = $('#np-panel');
+    if (data && data.synced) {
+      lyr = data.synced;
+      panel.innerHTML = `<div class="lyrics">${lyr.map((l, i) => `<p data-act="lyric" data-i="${i}">${esc(l.s) || '♪'}</p>`).join('')}${V.letras.sourceHTML(t)}</div>`;
+      syncLyrics(true);
+    } else if (data && data.text.trim()) panel.innerHTML = `<div class="lyrics plain"><p>${esc(data.text.trim())}</p>${V.letras.sourceHTML(t)}</div>`;
+    else panel.innerHTML = V.letras.emptyHTML(t);
   }
   function infoHTML(t) {
     const rows = [
@@ -1852,6 +1861,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     paintQueue();
   });
   V.on('volume', paintVolume);
+  V.on('lyrics', (id) => id === P.current && !$('#np').hidden && UI.npTab === 'lyrics' && paintLyrics());
   V.on('queue', paintQueue);
   V.on('time', () => {
     if (!raf && !fluxoOn()) paintTime();

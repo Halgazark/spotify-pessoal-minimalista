@@ -40,6 +40,8 @@ views.js ── ui.js ── platform.js      telas · peças de interface · in
      │        │                   │
      ├──── artwork.js             │   fotos e capas da internet (opcional, num iframe isolado)
      │        │                   │
+     ├──── letras.js              │   letras da internet (opcional, 20)
+     │        │                   │
      └──── library.js ── tags.js  │   importação, índices, busca · leitor de tags
               │     └── demo.js   │   álbuns de exemplo (canvas + áudio sintetizado)
               │                   │
@@ -121,7 +123,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
       Os endereços (`blob:`) das que saíram são soltos só um minuto depois (`dropUrls`, 1.8.1): a tela ainda as mostra até se refazer, e uma que não tivesse carregado apareceria em branco.
 
       As sobras de uma importação ou de um envio interrompido saem com `sweepCovers()`, que `sync.js` chama uma vez, ao abrir, e só quando não há nada para receber. Se alguma leitura do banco falhou ao abrir, ela não apaga nada: sem a lista inteira de músicas, uma capa em uso pareceria sobra.
-   5. **Letra:** a embutida (USLT, `LYRICS`, `©lyr`) ou um `.lrc` com o mesmo nome ao lado. O `.lrc` vence se for sincronizado ou se não houver letra embutida. `lyr` fica 2 para sincronizada e 1 para texto simples.
+   5. **Letra:** a embutida (USLT, `LYRICS`, `©lyr`) ou um `.lrc` com o mesmo nome ao lado. O `.lrc` vence se for sincronizado ou se não houver letra embutida, e é lido com `u.readText` (UTF-8, UTF-16 ou, sem nenhum dos dois, Windows-1252, 1.9). `lyr` fica 2 para sincronizada e 1 para texto simples. Quem grava é `fileLyrics`, que numa releitura não perde a letra escolhida pela pessoa nem a achada na internet (20.4).
    6. Guarda o áudio conforme o modo:
       - `copy` → `media: { id, blob }`;
       - `link` → `media: { id, handle }`;
@@ -343,9 +345,10 @@ valor  { id, at, s, ti, ar, al }
 - Não abre com o Fluxo na frente, e abrir o Fluxo fecha a tela cheia (seção 15). A fila flutuante das telas médias fica por baixo dela.
 - A tecla Q, com a tela cheia aberta, mostra a aba A seguir.
 - Três abas:
-  - **Letra:** sincronizada, com o verso atual destacado, rolagem suave e clique num verso para pular até ele. No computador quem rola é o painel; no celular a letra fica embaixo dos botões, e quem rola é a tela inteira, só depois de a pessoa descer até a letra (`followLyric`, 1.7.1);
+  - **Letra** (`paintLyrics`): sem letra, o painel diz por quê e oferece a busca (`V.letras.emptyHTML`, 20.5). Sincronizada, com o verso atual destacado, rolagem suave e clique num verso para pular até ele. No computador quem rola é o painel; no celular a letra fica embaixo dos botões, e quem rola é a tela inteira, só depois de a pessoa descer até a letra (`followLyric`, 1.7.1);
   - **A seguir;**
   - **Detalhes.**
+- **Volume** (1.9, só no computador): `#np-mute` e `#np-vol`, embaixo dos botões. A tela cheia cobre a barra do player, onde fica o outro. `UI.paintVolume` pinta os três (barra, tela cheia e Fluxo).
 - **Celular deitado** (altura até 480 px, 1.7.1): a capa de um lado, o nome, a barra e os botões do outro, tudo na primeira tela; as abas ficam embaixo.
 - Um único `requestAnimationFrame` atualiza o tempo e a letra enquanto toca. Pausado, nada roda.
 - **Arrastar a barra de tempo** (1.8.1): o ponto escolhido é da música em que o arrasto começou (`bar.track`). Se ela acabar com a barra ainda na mão, soltar não mexe na que entrou. Um toque que o sistema toma no meio (gesto de voltar, ligação) termina o arrasto sem mudar nada, e a barra volta a andar. A onda do Fluxo faz igual.
@@ -369,7 +372,7 @@ valor  { id, at, s, ti, ar, al }
 | Álbum, Artista, Playlist, Gênero, Década, Mix | Telas de detalhe com cabeçalho tingido pela capa. A de playlist tem também "Adicionar músicas" e "Editar playlist" (7.2) e, embaixo, as sugestões (7.3) |
 | Retrospectiva | Escolha do período, tempo ouvido, números, mais ouvidas, artistas, destaques, álbuns favoritos e gráficos. Veja 7.1 |
 | Equalizador (1.8) | Agora (a música atual, a curva dela, trocar, intensidade, últimas músicas), Curvas (busca, cartões e onde cada uma toca) e Arquivo (colar, levar, editar, cópias, apagar). Sem nenhuma curva, um convite para colar ou criar. Veja a seção 19 |
-| Ajustes | Sua biblioteca (números e espaço usado), Pastas vinculadas, Reprodução (normalizar volume, cor da capa no destaque; no celular, o caminho para o equalizador), Aplicativo (só na plataforma), Backup, Atalhos de teclado (escondidos no celular), Exemplos, Histórico de escuta, Começar do zero, Sobre |
+| Ajustes | Sua biblioteca (números e espaço usado), Pastas vinculadas, Reprodução (normalizar volume, cor da capa no destaque; no celular, o caminho para o equalizador), Letras (ligar a busca na internet, o andamento e quantas músicas já têm letra), Fotos e capas, Aplicativo (só na plataforma), Backup, Atalhos de teclado (escondidos no celular), Exemplos, Histórico de escuta, Começar do zero, Sobre |
 
 - **`L.recentSources(n)`:** percorre o histórico e devolve as últimas origens distintas que ainda existem (álbum, artista, playlist, curtidas, mix...). `UI.sourceCard` desenha cada uma, com o tipo embaixo do nome ("Playlist · 23 músicas", "Álbum · Ana Lume").
 - **Prateleiras** (`UI.shelf(título, cartões, "Mostrar tudo", classe)`): no computador, cabe sempre um número inteiro de capas, e as setas andam uma página exata, apagam nas pontas e somem quando cabe tudo; no celular, rolam com o dedo, de uma borda à outra da tela. Medidas em `docs/DESIGN.md`.
@@ -463,7 +466,8 @@ Tudo depende de `window.claude`. Fora da plataforma, cada recurso some sem erro.
 
 ## 12. Segurança e privacidade
 
-- Não há telemetria, e a fonte vem junto, em `fonts/`. O service worker só guarda e serve os arquivos do próprio app; as músicas e as imagens da internet nunca passam por ele. Só duas coisas saem do navegador, as duas por escolha da pessoa:
+- Não há telemetria, e a fonte vem junto, em `fonts/`. O service worker só guarda e serve os arquivos do próprio app; as músicas e as imagens da internet nunca passam por ele. Só três coisas saem do navegador, as três por escolha da pessoa:
+  - a busca de letras, desligada até a pessoa ligar: saem só o título, o artista principal e a duração da música (seção 20);
   - a busca de fotos e capas, desligada até a pessoa ligar: saem só nomes de artistas, álbuns e músicas (seção 14);
   - a conexão entre os aparelhos dela (seção 16): as músicas vão direto de um aparelho ao outro (WebRTC, cifrado pelo próprio navegador com DTLS), e os recados e convites passam pelos relays Nostr cifrados com AES-GCM, pela chave do par. Os relays veem só uma chave pública aleatória, a hora, o tamanho e o IP; os servidores STUN, o IP. Na rede de casa, num Android que pode exigir a permissão de rede local, a Trilha também tenta abrir conexões com alguns endereços vazios, só para saber se o sistema deixa (16.12): nenhum dado vai junto.
 - **Scripts de fora:** a resposta JSONP do Deezer roda num iframe `sandbox="allow-scripts"`, sem `allow-same-origin`, longe do IndexedDB e do DOM do app; só os dados voltam, por `postMessage`, e cada campo é conferido. Endereço de imagem só entra se passar em `L.webOk`.
@@ -602,7 +606,7 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - **Volume do trecho:** `sample(onda, fração)` dá o volume perto do ponto que toca; vira `--amp`, que aumenta o campo de cor em até 6%.
 - **Título:** `titleSize` escolhe o tamanho pelo comprimento; cada palavra entra com um atraso de 60 ms.
 - **A capa é um baralho** (1.7): arrastada para o lado, com o dedo ou o mouse, ela troca a música. A que vem aparece por baixo (`P.peek`), e solta depois de 28% da largura, ou num peteleco, ela sai da tela. Para a direita, `P.prev(true)`: a anterior de verdade, e não o começo desta. Sem música daquele lado, a capa resiste e volta.
-- **Letra em linhas:** `lineAt(linhas, tempo)` escolhe a linha cantada; três linhas na tela (a anterior, a atual e a próxima). Tocar nelas abre a letra inteira.
+- **Letra em linhas:** `lineAt(linhas, tempo)` escolhe a linha cantada; três linhas na tela (a anterior, a atual e a próxima). Tocar nelas abre a letra inteira. Numa música sem letra (1.9), o botão "Letra" leva à busca na internet (`V.letras.ask`, 20.5).
 - **Letra inteira** (`setWhole`, `#fx-all`, 1.7): o rio sai, a linha cantada fica no alto, e as outras rolam. Tocar num verso leva a música até ele. Rolar com o dedo ou a roda pausa o acompanhamento por 4 s. Sem os tempos, o texto corrido só existe assim. Enquanto ela está aberta e a música toca, a tela não apaga (`navigator.wakeLock`).
 - **Descanso** (classe `idle`, 1.7): com a música tocando e ninguém mexendo por 5 s (10 s no toque), ou com um toque na capa, saem a barra de cima, o rio e os botões, e ficam a capa, o título, a letra e a onda; no toque, também os três botões do meio. Tudo isso é `opacity` e `transform`: `--drop`, medido pelo `fluxo.js`, é quanto a onda desce para o lugar que ficou livre. Mexer o mouse, uma tecla ou um toque traz de volta. O toque que acorda não aperta o que estava escondido; usar o que ficou à vista não acorda. Não descansa sozinho com a música pausada, nem com um diálogo, um menu ou o rio aberto, ou com o teclado num cartão do rio ou na busca.
 - **Mudanças grandes** (abrir o rio, a letra inteira): `flip(mudança)` mede antes e depois e anima a diferença só com `transform` (440 ms), sem refazer o layout a cada quadro. Com `prefers-reduced-motion`, troca direto.
@@ -742,7 +746,7 @@ Mensagens no canal (texto JSON; arquivos em binário):
 - **Tempo:** sem nada no canal por 60 s (30 s antes de abrir), a sessão acaba, e o outro lado fica sabendo na hora (`fim`, 16.5). `connectionState === 'failed'` também acaba. O motivo (`lost()`) depende de o canal ter aberto alguma vez (`s.net.opened`): "parou de responder" se abriu, "sem conexão direta" se nunca abriu. Antes da 1.6, quem abre a conexão dizia sempre "parou de responder", porque cria o canal antes de ele abrir.
 - **Plano** (`plan`): espera o estado e o manifesto. Sem regra: se não há nada a trazer, a regra vira `'tudo'` sem perguntar; senão, `S.ui.ask` (só uma pergunta por par). Depois: `wanted(regra)` (sem o que está aqui pelo id ou pela `tkey` e sem `sync:excl`; as curtidas lá e as das playlists vêm primeiro) → nada no 4G/5G → só o que cabe em 95% do espaço livre (`V.store.free()`, que devolve `null` quando o navegador não diz a verdade: desde o Chrome 133, ele responde sempre "o usado mais 10 GB") → `navigator.storage.persist()` e Wake Lock.
 - **Capas** (`plan`, 1.7): chegam todas antes das músicas. Até a música delas chegar, ninguém as usa: ficam em `s.held` (`L.held`), e nenhuma limpeza leva (2.3). O plano pede também as que faltam para músicas que já estão aqui (`s.fix`). `pair.bare` guarda quantas músicas vindas do par ficaram sem a capa na última comparação completa (o outro também não tem). Ao abrir, se há mais do que isso, `need` pede uma comparação inteira. É assim que as capas perdidas até a 1.6.2 voltam sozinhas: um par antigo começa com `bare = -1` e compara tudo uma vez.
-- **Receber uma música** (`takeTrack`): `rec.id` no formato `t…`; ainda não existe aqui; tamanho igual a `bytes`; os campos de texto e número da música, um por um (`STR`, `NUM`), artistas refeitos com `L.creditsOf`; grava `media`, `lyrics` (se houver) e `tracks`; se a letra ou a música não couber, o áudio sai também. Os índices são refeitos no máximo a cada 2,5 s durante a recepção; as telas se redesenham com calma, como numa importação (`V.sync.receiving`).
+- **Receber uma música** (`takeTrack`): `rec.id` no formato `t…`; ainda não existe aqui; tamanho igual a `bytes`; os campos de texto e número da música, um por um (`STR`, `NUM`), artistas refeitos com `L.creditsOf`; grava `media`, `lyrics` (se houver) e `tracks`; se a letra ou a música não couber, o áudio sai também. O que a busca de letras sabe da música (`lyrWeb`, 1.9) vem junto, se combinar com a letra que veio: assim o outro aparelho não a procura de novo. Os índices são refeitos no máximo a cada 2,5 s durante a recepção; as telas se redesenham com calma, como numa importação (`V.sync.receiving`).
 - **Fim** (`endSession(s, ok, why)`): completa (`ok`, `myDone`, sem 4G, sem falta de espaço, de permissão ou de arquivo) → `syncedLib = hello.lib` e `more = false` (a não ser que um pedido tenha chegado no meio: `stale`). Terminou mas faltou algo → `more = true`. Terminou → `renew`. Falhou → `later` (a espera e a nova tentativa) e `lastFail { at, why, net }` (a tela mostra; `net` = `netSummary(s)` quando o canal nunca abriu, 16.11). O `sid` vai para `rt.ended`. "Parar" aqui ou lá (`parado`, `pausado lá`), convite trocado (`trocada`) e par desfeito (`fechado`) não são falhas. `path` guarda em `pair.via` como a última conexão abriu (o tipo de endereço de cada lado e quantas falhas vieram antes), para "Copiar detalhes". Sempre agenda um recado (a confirmação) e chama `S.ui.done`; com o canal fechado no meio (`canal fechado`), espera 2 s antes: se o `hold` do outro chegou, a tela recebe `pausado lá`.
 - **O que falha sem travar o resto** (1.7.1):
   - **Um arquivo ilegível** (movido, trocado, com defeito) é lido no começo e no fim antes de ser anunciado (`readable`) e vira um `miss`. Se falhar no meio de um envio, a sessão acaba, o arquivo entra em `broken`, e na conexão seguinte só ele fica de fora. Antes, um arquivo assim derrubava todas as conexões, e nenhuma música depois dele passava.
@@ -759,7 +763,7 @@ Mensagens no canal (texto JSON; arquivos em binário):
 3. Tocadas recentemente (`hist`), unidas pelo momento e pela música.
 4. O diário inteiro (`listens`) → `applyListens`: `R.upsert` diz o que é novo e o que cresceu; cada escuta nova soma um play.
 5. Curtidas (`likedAt` maior), playlists apagadas (`pd`), playlists (`updated` maior), imagens (`beats`, 14.3). Uma escolha cuja imagem ainda não está aqui espera a capa em `pendArt`, e só entra se ainda valer quando a capa chegar.
-6. Busca de fotos e capas ligada lá e nunca respondida aqui → liga aqui.
+6. Busca de fotos e capas, ou a de letras (1.9), ligada lá e nunca respondida aqui → liga aqui.
 7. As curvas do equalizador (`eq`), juntadas de uma vez no fim (`mergeEq`, 19.8).
 8. `finish`: grava as tocadas recentemente (até 300), refaz os índices, avisa as telas (`playlists`, `like`, `synced`) e repassa aos outros pares o que mudou (`forward`).
 
@@ -1246,3 +1250,80 @@ O texto inteiro não serve para juntar: com os dois lados mudando, um apagaria o
 - Safari e Firefox não foram testados. Sem Web Audio, a música toca, e a curva não.
 - O desenho é o de 48 kHz. Noutras taxas da placa de som, os agudos saem um pouco diferentes dele: em 44,1 kHz, até 0,5 dB numa curva comum e 2,1 dB com +15 em todas as faixas.
 - O equalizador é da Trilha: não muda o som de outros apps nem o do sistema.
+
+## 20. Letras da internet (`js/letras.js`, 1.9)
+
+A busca, opcional e desligada no começo, preenche as letras que faltam. A fonte é o [LRCLIB](https://lrclib.net), um acervo aberto, sem conta nem chave, feito para players. Fontes e limites em `docs/REFERENCIAS.md`.
+
+### 20.1 Pedidos
+
+- **`fetch` direto:** o LRCLIB manda `Access-Control-Allow-Origin: *`, então não precisa do iframe das capas (14.1). Os pedidos vão com `credentials: 'omit'` e `referrerPolicy: 'no-referrer'`, e sem cabeçalho nenhum a mais. O navegador acrescenta sozinho o `Origin` (o endereço do site). O servidor do LRCLIB anota o nome do programa, se ele vier num cabeçalho (`Lrclib-Client`); a Trilha não manda, de propósito.
+- **Só saem** o título, o artista principal e a duração em segundos. O álbum não vai: não faz falta.
+- **`/api/get`** (título, artista e duração): uma resposta curta, com o registro mais antigo que tem o mesmo título e o mesmo artista e até 2 s de diferença. **`/api/search`** (título e artista, ou `q`, no diálogo): até 20 registros.
+- **`send(url)`** devolve os dados, ou `null` quando o LRCLIB não tem. Um 404 só vale como "não tem" se vier em JSON com `name`: a página de erro de um proxy ou a de entrada de um Wi-Fi não pode marcar a biblioteca inteira como sem letra. Os outros erros são `'rede'` (sem resposta), `'fora'` (resposta estranha ou erro do servidor) e `'limite'` (429 ou 503). No `'limite'`, `get` espera o que o servidor pediu (`Retry-After`), tenta três vezes e desiste com `'fora'`.
+- **Os testes** trocam `V.letras.send` ou respondem por `https://lrclib.net/**` (`tests/lrclib.mjs`). Nenhum fala com o serviço de verdade.
+
+### 20.2 Qual letra serve (`split`, `judge`, `find`)
+
+- **`split(título, artista)`** separa o que muda a letra do que não muda. "Sol (feat. Lua) [Ao Vivo] - 2011 Remaster" vira `{ base: 'Sol', full: 'Sol [Ao Vivo]', ver: 'vivo' }`. `VERSIONS` são as versões com outra letra ou outros tempos (ao vivo, acústica, remix, demo, instrumental, karaokê, acelerada, lenta, reprise); `NOISE`, o que se joga fora (participações, remasterização, edição do disco, "clipe oficial", ano). "(Part. 2)" fica: é outra música.
+- **`judge(registro, música)`** exige o mesmo título (`base`), a mesma versão e o mesmo artista principal (`sameArtist`: "Lua", "Sol feat. Lua" e "Sol, Lua" servem para Lua; "Lua e Sol" e "Lua & Sol" são a mesma dupla). Devolve `lyr` 2 (com os tempos), 1 (só o texto) ou 0 (instrumental).
+  - **Os tempos só valem** com a duração a até 3 s da do arquivo (`NEAR`) e com o último verso antes do fim da música. Fora disso, entra só o texto.
+  - **Com outra duração,** o título tem de ser igual por inteiro (`full`): "Sol (Parte 2)" não pode dar o texto de "Sol".
+- **`find(música)`** pergunta primeiro ao `/api/get`. Se a resposta tem os tempos, acabou. Senão (não achou, só o texto, ou um crédito escrito de outro jeito), pede a lista ao `/api/search` e fica com a melhor: com tempos, depois do mesmo álbum, depois a de duração mais parecida.
+
+### 20.3 Busca da biblioteca (`run`, `look`)
+
+- **Ordem:** a música que está tocando, as mais ouvidas, as curtidas e o resto. Uma de cada vez, com 250 ms entre elas (`GAP`). A música que começa a tocar no meio da busca passa na frente (`playing`, meio segundo depois do evento `track`, para quem pula várias seguidas não gerar um pedido para cada uma).
+- **Quem é procurada** (`needs`): as que não têm letra ou têm só o texto. Não entram os exemplos, as que já acompanham, as que a pessoa decidiu (`mine`, `own`, `off`) e as procuradas há menos de 30 dias (`AGAIN`), a não ser que a duração tenha mudado: a das tags pode estar errada, e o player a corrige ao tocar.
+- **Quando:** ao ligar, 5 s depois de abrir o app, 9 s depois de a biblioteca mudar e quando a internet volta (`online`).
+- **Quando não dá:** sem resposta, a busca para na primeira música; com três respostas estranhas seguidas, também. Nada fica marcado, e ela tenta de novo em 2 minutos (`PAUSE`). Se a letra não couber no aparelho, para e diz por quê, até a pessoa pedir ou abrir o app de novo.
+- **Uma cópia parada** (18) não busca.
+- **Evento `lyrics`** (id da música): a procura começou ou terminou, ou a letra mudou. `ui.js` e `fluxo.js` redesenham se for a música da tela.
+
+### 20.4 O que fica guardado (`L.setLyrics`, `fileLyrics`, em `js/library.js`)
+
+- **No store `lyrics`:** `{ id, text, own? }`. `own` é o texto que veio no arquivo, guardado quando outra letra toma o lugar dele.
+- **Na música:** `lyr` (0, 1 ou 2) e `lyrWeb` `{ k, at, d, ref }`: o que se sabe, quando, a duração que a música tinha na procura e o número do registro no LRCLIB.
+
+| `k` | Significa | A busca mexe? |
+| --- | --- | --- |
+| (sem `lyrWeb`) | nunca foi procurada | sim, se `lyr` for menor que 2 |
+| `auto` | a busca achou | só se veio sem os tempos, depois de 30 dias |
+| `none` | o LRCLIB não tem (ou não tem uma melhor que o texto do arquivo) | depois de 30 dias |
+| `inst` | é instrumental, segundo o LRCLIB | depois de 30 dias |
+| `mine` | a pessoa escolheu, na lista ou num `.lrc` | nunca |
+| `own` | a pessoa preferiu a do arquivo | nunca |
+| `off` | a pessoa tirou a letra | nunca |
+
+- **Reler o arquivo** (`fileLyrics`: a pasta adicionada de novo, um arquivo editado): `mine` e `off` ficam; `auto` fica se a música é a mesma e o arquivo não traz uma letra com os tempos. O texto do arquivo vai para `own`. Fora disso, vale o arquivo: sem letra nele, a que estava guardada sai, para não passar por "a do arquivo".
+- **A música pode sair no meio:** `setLyrics` confere de novo, depois de cada espera do banco, se ela continua na biblioteca. Gravada depois de apagada, ela voltaria ao reabrir, sem o arquivo.
+- **Entre aparelhos:** uma música nova leva a letra e o `lyrWeb` (16.6). As que o outro já tem ele mesmo busca, e uma letra trocada à mão não passa. O backup não leva letras.
+
+### 20.5 Telas
+
+- **Painel "Letra" sem letra** (`emptyHTML`), pelo estado da música (`stateOf`):
+
+| Estado | O que diz | Botão |
+| --- | --- | --- |
+| `oferta` (busca desligada) | Sem letra; o que a Trilha pode fazer e o que vai para a internet | Buscar letras na internet |
+| `busca` | Buscando a letra… | |
+| `rede` | Sem internet | |
+| `fora` | A busca não respondeu | Tentar agora |
+| `disco` | Falta espaço | Tentar de novo |
+| `nada` | Letra não encontrada | Procurar com outro nome |
+| `inst` | Instrumental | Procurar com outro nome |
+| `off` | Você tirou a letra desta música | Buscar letra |
+| `''` (exemplos, artefato) | De onde vêm as letras dos arquivos | |
+
+- **Diálogo** (`pick`): "Trocar", embaixo da letra; "Trocar letra…" ou "Buscar letra…", no ⋯ da música que está tocando. A lista vem com as que acompanham na frente e, entre elas, a de duração mais parecida; a duração igual à do arquivo fica em destaque. Também abre um `.lrc`, volta à do arquivo (`own`) e tira a letra. Funciona com a busca desligada: é um pedido da pessoa.
+- **Fluxo:** o botão "Letra" aparece também sem letra. Com a busca desligada, pergunta se quer ligar; senão, abre o diálogo.
+- **Ajustes → Letras:** a chave, o andamento (`#lyr-status`; o leitor de tela só lê o fim, não cada número) e "Procurar de novo", que aparece quando falta alguma letra.
+
+### 20.6 Dentro do artefato
+
+`V.letras.available` é o mesmo `V.art.available` (14.5): `false` dentro de um iframe ou com `window.claude`, onde o navegador bloqueia os pedidos. Nada é oferecido, Ajustes explica, e o diálogo só abre um `.lrc`.
+
+### 20.7 Limites
+
+- As letras são escritas pela comunidade do LRCLIB: uma ou outra vem com erro ou fora do tempo. O caminho é "Trocar". Ainda não dá para adiantar ou atrasar uma letra.
+- Uma versão com a mesma duração e outra gravação pode vir com os tempos um pouco fora.

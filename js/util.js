@@ -42,6 +42,16 @@
     return (i > 2 ? NUM1 : NUM0).format(b / 1024 ** i) + ' ' + u[i];
   };
   const num = (n) => NUM.format(Number(n || 0));
+  // O texto de um arquivo. Quase todos são UTF-8; programas antigos do Windows salvavam de outros dois jeitos.
+  async function readText(file) {
+    const b = new Uint8Array(await file.arrayBuffer());
+    const wide = b[0] === 0xff && b[1] === 0xfe ? 'utf-16le' : b[0] === 0xfe && b[1] === 0xff ? 'utf-16be' : '';
+    try {
+      return new TextDecoder(wide || 'utf-8', { fatal: true }).decode(b);
+    } catch {
+      return new TextDecoder('windows-1252').decode(b);
+    }
+  }
   const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 
   // Normaliza para busca: sem acento, minúsculas ("Canção" → "cancao").
@@ -271,7 +281,7 @@
 
   V.u = {
     $, $$, esc, clamp, sleep, fmtTime, fmtLong, fmtBytes, num, plural, norm, cmp, hashId, hashBytes, debounce, throttle,
-    rng, shuffle, daySeed, greeting, isTyping, rgbToHsl, hslToRgb, accentFrom, luminance, contrast, dominantColor, hueOf, icon,
+    rng, shuffle, daySeed, greeting, isTyping, rgbToHsl, hslToRgb, accentFrom, luminance, contrast, dominantColor, hueOf, icon, readText,
   };
 
   // Barramento de eventos entre módulos: V.on('track', fn) / V.emit('track', dados).
@@ -281,7 +291,7 @@
   // completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.8.1';
+  V.versao = '1.9';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

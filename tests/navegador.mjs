@@ -57,6 +57,8 @@ export async function start({ args = [], expected = null } = {}) {
     const ctx = await browser.newContext({ serviceWorkers: 'block', colorScheme: 'dark', ...opts });
     // A conexão entre aparelhos só fala com o relay de mentira daqui: um teste nunca toca nos servidores públicos.
     await ctx.addInitScript((relay) => (window.__trilhaSync = { relays: [relay], ice: [] }), `ws://127.0.0.1:${port}/relay`);
+    // Nem nos serviços de imagens e de letras: quem testa uma busca põe a rota dela por cima, em before.
+    await ctx.route(/^https:\/\/(?:lrclib\.net|api\.deezer\.com|[^/]+\.dzcdn\.net)\//, (route) => route.abort());
     if (before) await before(ctx);
     const p = await ctx.newPage();
     p.setDefaultTimeout(8000);

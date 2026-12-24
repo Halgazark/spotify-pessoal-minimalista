@@ -6,9 +6,9 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 
 1. **O que é:** um player de música pessoal que roda no navegador. A pessoa adiciona os próprios MP3/FLAC/M4A/OGG/Opus/WAV e ouve por álbuns, artistas, playlists e busca.
 2. **Como é feito:** HTML, CSS e JavaScript puros, **sem build, sem dependências e sem servidor**. Abre direto do `index.html` (inclusive por `file://`). Num endereço `https` (GitHub Pages, por exemplo), vira app instalável (PWA) no celular e no computador, que abre sem internet: `manifest.json`, `sw.js` e `js/pwa.js`.
-3. **Onde ficam os dados:** no IndexedDB `vitrola` do navegador (metadados, capas, letras, playlists e, no modo cópia, o próprio áudio). Nada sai do aparelho, com duas exceções, as duas ligadas só pela pessoa: os nomes usados na busca de fotos e capas (versão 1.4, desligada no começo) e a conexão entre os aparelhos dela (versão 1.5), cifrada de ponta a ponta.
+3. **Onde ficam os dados:** no IndexedDB `vitrola` do navegador (metadados, capas, letras, playlists e, no modo cópia, o próprio áudio). Nada sai do aparelho, com três exceções, as três ligadas só pela pessoa: os nomes usados na busca de fotos e capas (versão 1.4, desligada no começo); a conexão entre os aparelhos dela (versão 1.5), cifrada de ponta a ponta; e o título, o artista e a duração usados na busca de letras (versão 1.9, desligada no começo).
    - O app se chamava **Vitrola** até a versão 1.2 e virou **Trilha** na 1.3 (a primeira publicação da 1.3, por algumas horas, se chamou **Onda**). Os nomes internos `vitrola` ficaram de propósito: o banco IndexedDB, a chave `localStorage` `vitrola:player`, o cache do service worker e o id `vitrola-musica` do seletor de pasta. **Não troque:** a pessoa perderia a biblioteca, o estado do player ou a pasta lembrada. Backups com `app: 'vitrola'` ou `'onda'` continuam aceitos.
-4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.nativo`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.retro`, `V.qr`, `V.nostr`, `V.rede`, `V.sync`, `V.player`, `V.curvas`, `V.som`, `V.eq`, `V.demo`, `V.ui`, `V.views`, `V.montar`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`, `V.copia`, `V.eqTela`; `js/rio.js` completa `V.fluxo`). Os módulos conversam por eventos (`V.on` / `V.emit`).
+4. **Como o código se fala:** cada arquivo de `js/` pendura um módulo em `window.V` (`V.u`, `V.nativo`, `V.store`, `V.tags`, `V.lib`, `V.art`, `V.letras`, `V.retro`, `V.qr`, `V.nostr`, `V.rede`, `V.sync`, `V.player`, `V.curvas`, `V.som`, `V.eq`, `V.demo`, `V.ui`, `V.views`, `V.montar`, `V.fluxo`, `V.plat`, `V.pwa`, `V.devices`, `V.copia`, `V.eqTela`; `js/rio.js` completa `V.fluxo`). Os módulos conversam por eventos (`V.on` / `V.emit`).
 5. **Duas interfaces (versão 1.4):** a **Clássica** (barra lateral, telas, player embaixo) e o **Fluxo** (`js/fluxo.js` e `js/rio.js`), em tela cheia por cima dela. A pessoa escolhe em Ajustes, pela tecla V ou pelos botões de onda e "Clássica".
 6. **Aparelhos conectados (versão 1.5):** o celular (Android) com as mesmas músicas do computador, pareado por QR code, e as mesmas curtidas, playlists, contagens, tocadas recentemente, Retrospectiva e, na 1.8, curvas do equalizador nos dois. Motor em `js/sync.js`, telas em `js/aparelhos.js`. Seção "Aparelhos conectados (versão 1.5)", no fim deste arquivo. Na 1.6: o celular lê o código pela própria Trilha ("Ler código") e, quando a conexão direta não abre, a tela diz por quê e o que fazer (o caso comum, um roteador sem multicast, se resolve com a permissão da câmera).
 7. **Apps para Android (APK):** são dois, em `android/`. O de `android/app` (versão 1.6, APK 1.0.1) não tem código: abre o site num Trusted Web Activity do Chrome (biblioteca androidbrowserhelper do Google) e divide a biblioteca com ele. O de `android/player` (versão 1.7.1; hoje, APK 2.1) abre o mesmo site num WebView e toca a música ele mesmo, para o Android mostrar o símbolo da Trilha, e não o do Chrome; a biblioteca dele é outra. Os dois se atualizam com o site. Seções "App para Android (APK, versão 1.6)" e "Versão 1.7.1", no fim deste arquivo, e `android/LEIA-ME.md`.
@@ -19,12 +19,13 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 12. **Versão 1.7.2:** o que acontece com a biblioteca quando o aparelho fica sem espaço. Seção "Versão 1.7.2", no fim deste arquivo.
 13. **Versão 1.8:** o equalizador. As curvas e as regras ficam num texto só, o mesmo que a pessoa cola e exporta, e a curva troca sozinha a cada música. O texto e as regras em `js/curvas.js`, o som em `js/som.js`, o estado em `js/equalizador.js` e as telas em `js/equalizador-tela.js`. Seção "Versão 1.8", no fim deste arquivo.
 14. **Versão 1.8.1:** outra busca por defeitos no app inteiro, com um teste para cada um dos 31 corrigidos. Os que mais importam: no celular, rolar a tela com o dedo em cima de um controle mudava o valor dele, e tocar no nome do artista numa lista não tocava a música; Enter ao colar o link de conexão a cancelava; e, ao limpar a biblioteca no meio de um envio, algumas músicas voltavam. Seção "Versão 1.8.1", no fim deste arquivo.
-15. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
+15. **Versão 1.9:** a busca de letras na internet (`js/letras.js`, `V.letras`), no LRCLIB, opcional e desligada no começo: ligada, preenche as letras que faltam na coleção inteira e as guarda no aparelho. E o volume em "Tocando agora", no computador. Seção "Versão 1.9", no fim deste arquivo.
+16. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
 1. **Sem build e sem dependências.** Nada de npm, bundler, framework ou `import`/`export` no app: módulos ES não carregam por `file://`. Cada arquivo de `js/` é uma função autoexecutável no formato `(() => { const V = window.V; ... V.algo = {...}; })();`.
-2. **Ordem de carregamento** (no fim do `index.html`): `util → nativo → store → tags → library → artwork → retro → qr → nostr → rede → sync → player → curvas → som → equalizador → demo → ui → views → montar → fluxo → rio → platform → pwa → aparelhos → copias → equalizador-tela → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
+2. **Ordem de carregamento** (no fim do `index.html`): `util → nativo → store → tags → library → artwork → letras → retro → qr → nostr → rede → sync → player → curvas → som → equalizador → demo → ui → views → montar → fluxo → rio → platform → pwa → aparelhos → copias → equalizador-tela → app`. No topo de um arquivo (na hora em que ele carrega) só se pode usar os módulos que vieram antes. Dentro de funções chamadas depois do boot, qualquer módulo pode ser usado.
 3. **Escape de HTML.** Todo texto que vem de arquivo ou da pessoa (título, artista, álbum, nome de arquivo, nome de playlist, letra) passa por `u.esc()` antes de entrar em `innerHTML`, ou vai por `textContent`. O teste de ponta a ponta importa um arquivo com título `<img src=x onerror=...>` e falha se ele executar.
 4. **Sem `alert`, `confirm` e `prompt`** (a plataforma de artefatos bloqueia). Use `UI.dialog`, `UI.confirmDlg`, `UI.promptDlg` e `UI.toast`.
 5. **Texto da interface em pt-BR**, direto e simples, sem jargão técnico (veja "Tom do texto" em `docs/DESIGN.md`).
@@ -41,13 +42,14 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
    - Telas de detalhe (álbum, artista, playlist, gênero, década, mix) **não** ganham âncora própria: ficam no histórico interno `UI.hist`.
    - Numa tela de detalhe, a âncora é a da seção dela (um álbum: `#albuns`). Quem sabe é `UI.hashName()`, e o ouvinte de `hashchange` só navega quando a âncora é outra. Não compare com "a última que o app escreveu": o aviso chega atrasado, e dois Voltar seguidos paravam na tela errada (até a 1.6.2).
    - Motivo: a plataforma de artefatos só aceita `#nome` simples.
-9. **Local-first e sem rede.** Fora as duas exceções abaixo, nenhuma requisição leva dados da biblioteca, e o app não pede nada de fora para funcionar: a fonte Figtree está em `fonts/` (licença SIL OFL, em `fonts/OFL.txt`). Não acrescente CDN, fonte ou script de outro endereço: além da privacidade, o app instalado precisa abrir sem internet.
-   - **A única exceção é a busca de fotos e capas** (`js/artwork.js`, versão 1.4): opcional e desligada no começo. Ela manda ao Deezer só nomes (artista, álbum, título de música), de dentro de um `iframe` com `sandbox="allow-scripts"` (outra origem, sem acesso ao IndexedDB nem ao DOM do app), e só aceita endereços de imagem do servidor de imagens do Deezer (`L.webOk`). Detalhes em "Fotos e capas da internet (versão 1.4)", no fim deste arquivo.
+9. **Local-first e sem rede.** Fora as três exceções abaixo, nenhuma requisição leva dados da biblioteca, e o app não pede nada de fora para funcionar: a fonte Figtree está em `fonts/` (licença SIL OFL, em `fonts/OFL.txt`). Não acrescente CDN, fonte ou script de outro endereço: além da privacidade, o app instalado precisa abrir sem internet.
+   - **A primeira exceção é a busca de fotos e capas** (`js/artwork.js`, versão 1.4): opcional e desligada no começo. Ela manda ao Deezer só nomes (artista, álbum, título de música), de dentro de um `iframe` com `sandbox="allow-scripts"` (outra origem, sem acesso ao IndexedDB nem ao DOM do app), e só aceita endereços de imagem do servidor de imagens do Deezer (`L.webOk`). Detalhes em "Fotos e capas da internet (versão 1.4)", no fim deste arquivo.
    - **A segunda exceção são os aparelhos conectados** (`js/sync.js` e `js/nostr.js`, versão 1.5), que só usam a rede quando a pessoa conecta um aparelho (o QR code) e enquanto houver um conectado. As músicas vão direto de um aparelho ao outro (WebRTC). Curtidas, playlists, escutas, as curvas do equalizador (1.8) e os convites da conexão passam por relays públicos da rede Nostr, sempre cifrados com AES-GCM pela chave do par (`seal`): nenhum nome de música, playlist, curva ou aparelho sai em texto aberto. O teste `tests/aparelhos.mjs` confere isso no relay. Os servidores STUN (Google e Cloudflare) só ajudam a achar o caminho da conexão direta. A câmera (1.6) só liga no celular, no leitor de código e, por um instante, no botão "Permitir a câmera": nenhuma imagem é gravada ou enviada; com a permissão, o Chrome põe o endereço do celular no Wi-Fi nos candidatos da conexão direta, que vão cifrados só para o outro aparelho do par. Detalhes em "Aparelhos conectados (versão 1.5)", no fim deste arquivo.
    - **A conferência da permissão de rede local** (`js/rede.js` e `sw.js`, versão 1.6.2) faz parte dessa segunda exceção: com um aparelho conectado, num Android que pode exigir a permissão, o `sw.js` tenta abrir uma conexão com 9 endereços de rede de casa onde quase nunca há um aparelho. Nenhum dado vai junto, e nada disso sai para a internet.
-   - Não acrescente outra fonte de imagens ou de dados, nem outro servidor, sem a pessoa pedir.
+   - **A terceira exceção é a busca de letras** (`js/letras.js`, versão 1.9): opcional e desligada no começo. Ela manda ao LRCLIB só o título, o artista principal e a duração, por `fetch`, sem cookies, sem referrer e sem cabeçalho a mais: nada diz que é a Trilha nem quem é a pessoa. Não acrescente identificação ao pedido. Detalhes em "Versão 1.9", no fim deste arquivo.
+   - Não acrescente outra fonte de imagens, de letras ou de dados, nem outro servidor, sem a pessoa pedir.
 10. **Código original.** Os projetos de `docs/REFERENCIAS.md` foram só inspiração, e vários são GPL ou AGPL: **não copie código deles**.
-11. **Testes passando antes e depois.** Mudou leitura de caminho, LRC ou agrupamento de álbuns? Acrescente um caso em `tests/library.test.mjs`. Mudou o leitor de tags? Acrescente um arquivo em `tests/make_fixtures.py`. Mudou o texto das curvas ou a escolha da curva de uma música? Acrescente um caso em `tests/curvas.test.mjs`. Mudou qualquer tela? `node tests/situacoes.mjs telas` passa por todas, com nomes difíceis e em seis tamanhos, e acusa também o texto que passa da borda. **Nenhum teste fala com servidores de fora:** a conexão entre aparelhos usa o relay de `tests/servidor.mjs`, e o Deezer é simulado.
+11. **Testes passando antes e depois.** Mudou leitura de caminho, LRC ou agrupamento de álbuns? Acrescente um caso em `tests/library.test.mjs`. Mudou o leitor de tags? Acrescente um arquivo em `tests/make_fixtures.py`. Mudou o texto das curvas ou a escolha da curva de uma música? Acrescente um caso em `tests/curvas.test.mjs`. Mudou qualquer tela? `node tests/situacoes.mjs telas` passa por todas, com nomes difíceis e em seis tamanhos, e acusa também o texto que passa da borda. **Nenhum teste fala com servidores de fora:** a conexão entre aparelhos usa o relay de `tests/servidor.mjs`, e o Deezer e o LRCLIB são simulados (`tests/navegador.mjs` bloqueia os dois em toda página que abre; quem precisa deles põe a própria resposta por cima). **Nenhuma letra de verdade** entra no código, nos testes ou nos documentos: elas têm dono.
 12. **Chromium em contêiner precisa de locale UTF-8** (`LANG=C.UTF-8`). Sem isso, arquivos com acento no caminho chegam com tamanho 0. O `tests/e2e.mjs` já cuida disso, e o app recusa arquivos de 0 byte com erro.
 13. **Bibliotecas grandes (20 mil músicas ou mais) precisam continuar leves.** Meça com `node tests/perf.mjs` antes e depois de mexer em `L.rebuild`, na busca, nas ordenações ou nas contas da Retrospectiva.
     - Nunca chame `toLocaleString` com opções (nem crie `Intl.*`) em código que roda uma vez por música: crie o formatador uma vez só, fora da função. Um único `toLocaleString` em `quality()` custava mais que todo o resto de `L.rebuild`.
@@ -82,12 +84,13 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `css/app.css` | | Todo o visual: tokens, layout, componentes, quebras de tela. No topo, o `@font-face` da Figtree | |
 | `fonts/` | | Figtree variável em dois recortes woff2: `latin` e `latin-ext`. O `@font-face` declara os pesos de 400 a 800; os arquivos vão de 300 a 900, se um dia precisar (amplie a faixa no CSS). Licença em `OFL.txt` | |
 | `icons/` | | Ícones do app: `icon.svg` e `favicon-32.png` (aba), `icon-192/512.png` (normal), `maskable-192/512.png` (com fundo, para recorte do Android), `apple-touch-icon.png` (iPhone). Desenho em `docs/DESIGN.md`, "Ícone do app" | |
-| `js/util.js` | `V.u`, `V.on`, `V.emit`, `V.versao` | DOM, escape, formatação, hashes, aleatoriedade com semente, cores, ícones SVG e o barramento de eventos. `V.versao` é o número da versão (também no `<meta name="versao">` do `index.html`) | `$`, `$$`, `esc`, `fmtTime`, `fmtBytes`, `plural`, `norm` (sem acento e minúsculo), `cmp`, `hashId`, `hashBytes`, `debounce`, `throttle`, `rng`, `shuffle`, `daySeed`, `dominantColor`, `accentFrom`, `icon(nome)` |
+| `js/util.js` | `V.u`, `V.on`, `V.emit`, `V.versao` | DOM, escape, formatação, hashes, aleatoriedade com semente, cores, ícones SVG e o barramento de eventos. `V.versao` é o número da versão (também no `<meta name="versao">` do `index.html`) | `$`, `$$`, `esc`, `fmtTime`, `fmtBytes`, `plural`, `norm` (sem acento e minúsculo), `cmp`, `hashId`, `hashBytes`, `debounce`, `throttle`, `rng`, `shuffle`, `daySeed`, `dominantColor`, `accentFrom`, `readText(arquivo)` (um texto em UTF-8, UTF-16 ou Windows-1252, 1.9), `icon(nome)` |
 | `js/nativo.js` | `V.nativo` | A ponte com o app para Android que toca a música ele mesmo (1.7.1, `android/player`). Só liga quando existe `window.trilhaApp`. Imita a parte da Media Session que o WebView não tem, conta ao app o que toca, recebe os botões da notificação e do fone, o Voltar e o QR lido pelo app, guarda arquivos pelo Android e, no app 2.1 em diante, imita o `navigator.share`, que o WebView não tem | `on`, `save(nome, tipo, texto)`, `open`; as mensagens estão no topo do arquivo |
 | `js/store.js` | `V.store` | IndexedDB com reserva em memória. Quem já tem biblioteca espera um banco lento (até 45 s) e tenta 3 vezes antes de desistir, com uma tela que explica (1.7.1); um banco fechado pelo navegador no meio do uso é reaberto. Com `V.copia.mute` (cópia parada), recusa as gravações, menos as com `force` | `init`, `all`, `get`, `put`, `putMany`, `del`, `delMany`, `clear`, `range(store, de, até)`, `delRange`, `kv(k, padrão)`, `setKv`, `estimate`, `free` (espaço livre, ou `null` quando o navegador não diz a verdade), `isFull(erro)` (a cota do site ou o disco cheio de verdade: são dois erros), `skip` (abre sem a biblioteca, só por agora), `persist`, `persisted`, `persistent` |
 | `js/tags.js` | `V.tags` | Leitor de tags e duração sem dependências (ID3, Vorbis, MP4, RIFF). Com o campo `ARTISTS` (um valor por artista), ele substitui `ARTIST` | `parse(blob) → Meta`, `genreName`, `GENRES` |
-| `js/library.js` | `V.lib` | Importação, capas, letras, separação de artistas (o critério do Spotify), índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `splitNames`, `creditsOf`, `creditNames`, `artistsOf`, `artistName`, `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot(root, ask)` (`ask`: a pergunta quando some quase tudo da pasta), `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `suggest` (sugestões para uma playlist), `getFile`, `lyricsOf`, `toggleLike`, `countPlay`, `createPlaylist`, `addToPlaylist`, `removeFromPlaylist`, `movePlaylistItems`, `setPlaylistIds`..., `held` e `sweepCovers` (limpeza de capas), `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
+| `js/library.js` | `V.lib` | Importação, capas, letras, separação de artistas (o critério do Spotify), índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `splitNames`, `creditsOf`, `creditNames`, `artistsOf`, `artistName`, `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot(root, ask)` (`ask`: a pergunta quando some quase tudo da pasta), `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `suggest` (sugestões para uma playlist), `getFile`, `lyricsOf`, `setLyrics` (a única porta para gravar uma letra que não veio do arquivo, 1.9), `cleanLyrWeb`, `toggleLike`, `countPlay`, `createPlaylist`, `addToPlaylist`, `removeFromPlaylist`, `movePlaylistItems`, `setPlaylistIds`..., `held` e `sweepCovers` (limpeza de capas), `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
 | `js/artwork.js` | `V.art` | Fotos de artistas e capas de álbuns pela internet (Deezer), opcional: busca automática, escolha manual ("Trocar foto…", "Trocar capa…"), imagem deste aparelho e as cópias guardadas no aparelho. Os pedidos saem de um `iframe` isolado, em JSONP | `init`, `start`, `setOn`, `run`, `offer`, `statusText`, `pick`, `keep`, `keepAll`, `findArtist`, `findAlbum`, `get`, `fetchBytes`, `available`, `on` |
+| `js/letras.js` | `V.letras` | Letras pela internet (LRCLIB), opcional (1.9): a busca da biblioteca inteira, a escolha manual ("Buscar letra…", "Trocar letra…"), abrir um `.lrc`, o que o painel "Letra" diz numa música sem letra e o andamento em Ajustes | `init`, `start`, `setOn`, `run(de novo)`, `retry`, `look(música)`, `find`, `judge`, `split`, `sameArtist`, `needs`, `todo`, `stateOf`, `statusText`, `emptyHTML`, `sourceHTML`, `ask`, `pick`, `send` (os testes trocam), `available`, `on` |
 | `js/retro.js` | `V.retro` | Diário de escuta (um registro por música ouvida, no store `kv`) e as contas da Retrospectiva, puras e testadas | `start`, `progress`, `end`, `flush`, `live`, `resume`, `load`, `clear`, `forget`, `exportData`, `importData`, `periods`, `defaultPeriod`, `bounds`, `topName`, `summarize` |
 | `js/qr.js` | `V.qr` | Gerador de QR code, código próprio (ISO/IEC 18004): modo byte (UTF-8), níveis L, M, Q e H, versões 1 a 40, máscara escolhida pela pontuação da norma. Desenha em SVG, preto no branco, com `role="img"` e rótulo | `svg(texto, { ecl, border, label })`, `matrix(texto, { ecl, mask, version })` → `{ size, version, ecl, mask, get(linha, coluna) }` |
 | `js/nostr.js` | `V.nostr` | Cliente mínimo da rede Nostr: chaves secp256k1 e assinaturas Schnorr (BIP-340) em `BigInt`, eventos (NIP-01), resposta ao `AUTH` (NIP-42) e um conjunto de relays com reconexão, fila de eventos e confirmação (`OK`) | `keys(semente)` → `{ sk, pub }`, `sign(sk, mensagem)`, `event(chaves, tipo, etiquetas, texto, criado)`, `pool(urls, { key, onEvent, onStatus, onEose })` → `{ sub, unsub, publish, wake, close, open }` |
@@ -112,6 +115,9 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/library.test.mjs` | | Funções puras: caminho, LRC, qualidade, agrupamento de álbuns, separação de artistas e coletâneas | |
 | `tests/retro.test.mjs` | | Diário e contas da Retrospectiva: totais, rankings, destaques, fusos e horário de verão, backup (também restaurado em outro aparelho), apagar e as corridas entre leitura, gravação e retomada | |
 | `tests/artwork.test.mjs` | | Fotos e capas com respostas do Deezer simuladas: como confere artista e álbum, fila de pedidos, escolhas, cópias no aparelho (fila, falhas, pausa) e backup | |
+| `tests/letras.test.mjs` | | A busca de letras sem navegador, com respostas prontas: título e versão, artista, duração, o que pede, os erros, o que fica guardado e o que nunca é trocado | |
+| `tests/letras.mjs` | | As letras no navegador, num computador e num Android emulado (1.9): ligar, ver a letra chegar e acompanhar, sem internet, trocar, `.lrc`, Ajustes, Fluxo, falhas, e o volume em "Tocando agora" | Grupos: `computador`, `falhas`, `volume`, `celular`, `dentro` |
+| `tests/lrclib.mjs` | | O LRCLIB de mentira dos testes, com a mesma forma das respostas do de verdade, e versos inventados | `lrclib(registros)`, `lrc`, `verse` |
 | `tests/fluxo.test.mjs` | | As contas do Fluxo: onda (`peaks`), ondulação regular, `sample`, linha da letra (`lineAt`), cores do fundo e tamanho do título | |
 | `tests/qr.test.mjs` | | O gerador de QR code: matrizes iguais, módulo a módulo, às de outro gerador (segno, em Python), capacidades, alinhamento, Reed-Solomon e o SVG | |
 | `tests/sync.test.mjs` | | A sincronização sem navegador: dois (e três) aparelhos simulados em contextos `vm` separados, trocando operações e o estado completo | |
@@ -124,7 +130,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/make_fixtures.py` | | Gera 21 arquivos de áudio de teste e `expected.json` | |
 | `tests/tags.test.mjs` | | Confere `V.tags.parse` contra os arquivos gerados, e o campo `ARTISTS` em MP3, FLAC e M4A montados byte a byte | |
 | `tests/e2e.mjs` | | Ponta a ponta no Chromium via Playwright | |
-| `tests/navegador.mjs` | | A base dos testes de tela abaixo: acha o Playwright, entrega o app, abre um computador e um Android emulado (toques de verdade e o botão Voltar), prende a conexão entre aparelhos ao relay local e conta as etapas | `start`, `ok`, `PC`, `PHONE` |
+| `tests/navegador.mjs` | | A base dos testes de tela abaixo: acha o Playwright, entrega o app, abre um computador e um Android emulado (toques de verdade e o botão Voltar), prende a conexão entre aparelhos ao relay local, bloqueia o Deezer e o LRCLIB e conta as etapas | `start`, `ok`, `PC`, `PHONE` |
 | `tests/playlists.mjs` | | Criar e montar playlists: a tela de montar, a seleção, arrastar, o menu com ✓, as sugestões, a fila que vira playlist | |
 | `tests/fluxo.mjs` | | O Fluxo no navegador: o rio, a capa que se arrasta, a letra inteira, o descanso, o Voltar, e 7 estados em muitas formas de tela | |
 | `tests/imagens.mjs` | | Fotos e capas entre dois aparelhos: a mesma imagem nos dois, e a busca que nunca troca uma que já existia | |
@@ -164,6 +170,7 @@ Guardada no store `tracks` e mantida em `L.tracks` (um `Map` de id para track).
 | `rgTrack`, `rgAlbum` | number ou undefined | ReplayGain em dB |
 | `cover` | string ou null | Id da capa (`'c' + hashBytes`), no store `covers`. Faixas com a mesma imagem dividem o registro |
 | `lyr` | 0, 1 ou 2 | 0 sem letra, 1 letra simples, 2 letra sincronizada (LRC). O texto fica no store `lyrics` |
+| `lyrWeb` | `{ k, at, d?, ref? }` ou nada | O que a busca de letras sabe da música (1.9). `k`: `'auto'` (a busca achou), `'mine'` (a pessoa escolheu), `'own'` (ela preferiu a do arquivo), `'off'` (ela tirou), `'none'` (o LRCLIB não tem) ou `'inst'` (é instrumental). `at`, quando; `d`, a duração que a música tinha na procura; `ref`, o registro no LRCLIB. A busca nunca mexe numa música com `mine`, `own` ou `off`. Só `L.setLyrics` e `fileLyrics` escrevem aqui |
 | `plays`, `lastPlayed` | number | Uma música conta como ouvida depois de min(30 s, max(5 s, metade da duração)) |
 | `liked` | number | 0 ou o momento da curtida (ordena as Curtidas) |
 | `likedAt` | number | Quando a curtida mudou pela última vez (curtir ou descurtir). Sempre cresce, mesmo no mesmo milissegundo. A sincronização fica com a mudança de `likedAt` maior |
@@ -238,7 +245,7 @@ Mexeu nessas regras de novo? A comparação precisa do resultado da versão ante
 | `tracks` | `id` | A música (acima) |
 | `media` | `id` | `{ id, blob }` (cópia) ou `{ id, handle }` (`FileSystemFileHandle`) |
 | `covers` | `id` | `{ id, thumb: Blob 360 px, full: Blob 960 px ou null, color: [r, g, b] }`. Também guarda as cópias das imagens da internet e as imagens escolhidas do computador (`L.coverFromBytes`) |
-| `lyrics` | `id` | `{ id, text }` (LRC ou texto simples) |
+| `lyrics` | `id` | `{ id, text, own? }`: a letra que aparece (LRC ou texto simples) e, quando outra tomou o lugar dela, a que veio no arquivo (`own`, 1.9) |
 | `playlists` | `id` | `{ id, name, ids[], created, updated }`. A ordem de `ids` é a ordem da playlist; repetições são permitidas |
 | `roots` | `id` | `{ id, name, handle, added }`: pastas vinculadas |
 | `kv` | `k` | `{ k, v }`: chaves na tabela abaixo |
@@ -247,7 +254,7 @@ Num navegador que não deixa guardar nada (modo privado, frame sem armazenamento
 
 | Chave `kv` | Valor |
 | --- | --- |
-| `settings` | `{ dynColor, webArt, layout }`: destaque com a cor da capa; busca de fotos e capas (`true`, `false` ou ausente, enquanto a pessoa não decidiu: aí a tela Artistas oferece a busca); a interface que abre com o app (`'classica'` ou `'fluxo'`) |
+| `settings` | `{ dynColor, webArt, webLyr, layout }`: destaque com a cor da capa; busca de fotos e capas (`true`, `false` ou ausente, enquanto a pessoa não decidiu: aí a tela Artistas oferece a busca); busca de letras (1.9, os mesmos três valores); a interface que abre com o app (`'classica'` ou `'fluxo'`) |
 | `sorts` | `{ albuns, artistas, musicas }`: ordenação escolhida em cada tela |
 | `player` | `{ v, ctx, queue, fromQueue, current, shuffle, repeat, volume, muted, rg, pos, heard, at }`. `v: 2` desde a 1.7.1: sem ele, um volume de 0,8 é o padrão antigo e passa para 1. `heard = { id, at, s }` é a audição da música atual que já contou: ao recarregar, ela continua em vez de contar de novo |
 | `pos` | `{ id, t }`: posição na música atual, gravada a cada 5 s |
@@ -279,7 +286,7 @@ Num navegador que não deixa guardar nada (modo privado, frame sem armazenamento
 
 | Evento | Dados | Emitido por | Ouvido por |
 | --- | --- | --- | --- |
-| `library` | | `library.js` (`changed`, agrupado em 60 ms) | `ui.js` (redesenha a tela), `player.js` (some a música atual se foi removida), `equalizador.js` (a música pode ter mudado de nome ou de artista) e `equalizador-tela.js`, `fluxo.js`, `rio.js` e `montar.js` (se redesenham), `artwork.js` (procura o que falta), `sync.js` (conta ao outro que há músicas novas) |
+| `library` | | `library.js` (`changed`, agrupado em 60 ms) | `ui.js` (redesenha a tela), `player.js` (some a música atual se foi removida), `equalizador.js` (a música pode ter mudado de nome ou de artista) e `equalizador-tela.js`, `fluxo.js`, `rio.js` e `montar.js` (se redesenham), `artwork.js` e `letras.js` (procuram o que falta), `sync.js` (conta ao outro que há músicas novas) |
 | `import` | `job` = `{ total, done, added, updated, failed, removed?, cancel, quota, mode, rootId, finished? }` | `library.js` (`importEntries`) | `ui.js` (barra de progresso `#task`) |
 | `like` | `id` | `library.js` (`toggleLike`), `sync.js` (curtida vinda de outro aparelho) | `ui.js`, `rio.js`, `sync.js` (vira operação) |
 | `playlists` | `{ id, del? }` ou nada | `library.js` (qualquer mudança em playlist), `sync.js` | `ui.js` (barra lateral e telas de playlist), `montar.js`, `rio.js`, `sync.js` (vira operação) |
@@ -291,7 +298,8 @@ Num navegador que não deixa guardar nada (modo privado, frame sem armazenamento
 | `sync` | | `sync.js` (estado de um par mudou, agrupado em 80 ms) | `aparelhos.js` (redesenha a seção) |
 | `synced` | `{ pair }` | `sync.js` (chegou algo de outro aparelho: músicas, curtidas, playlists, escutas) | `aparelhos.js` (redesenha Início e Retrospectiva) |
 | `rede` | `{ was, now }`: o `V.rede.state` de antes e o de agora | `rede.js` (mudou o estado, ou a permissão "Rede local" do site) | `sync.js` (conta ao outro aparelho, no `hi`), `aparelhos.js` (redesenha, oferece a permissão e tenta de novo quando ela chega) |
-| `track` | track ou `null` | `player.js` (ao carregar e ao restaurar) | `equalizador.js` (a curva da música; vem antes de todos) e `equalizador-tela.js`, `ui.js` (barra, cartões, fila), `fluxo.js`, `rio.js`, `platform.js` (bandeja) |
+| `lyrics` | id da música | `letras.js` (a procura começou ou acabou, ou a letra mudou) | `ui.js` (o painel "Letra") e `fluxo.js` (as três linhas), se for a música da tela |
+| `track` | track ou `null` | `player.js` (ao carregar e ao restaurar) | `equalizador.js` (a curva da música; vem antes de todos) e `equalizador-tela.js`, `ui.js` (barra, cartões, fila), `fluxo.js`, `rio.js`, `letras.js` (procura a letra dela antes das outras), `platform.js` (bandeja) |
 | `state` | | `player.js` (tocar, pausar, carregando) | `ui.js`, `platform.js`, `equalizador-tela.js` (o editor) |
 | `time` | | `player.js` (`seek`, `timeupdate`) | `ui.js` |
 | `volume` | | `player.js` | `ui.js` |
@@ -405,7 +413,7 @@ Não adicione `addEventListener` por botão: um único ouvinte de clique em `doc
 
 ### Adicionar um ajuste
 1. Valor padrão em `UI.settings` (`js/ui.js`).
-2. Leitura no `boot()` e gravação em `saveSettings()` (`js/app.js`, também em `UI.saveSettings`). Hoje `saveSettings` grava `dynColor`, `webArt` e `layout`: inclua o campo novo.
+2. Leitura no `boot()` e gravação em `saveSettings()` (`js/app.js`, também em `UI.saveSettings`). Hoje `saveSettings` grava `dynColor`, `webArt`, `webLyr` e `layout`: inclua o campo novo.
 3. Linha na tela `views.ajustes` com `.set-row` e uma chave `<button class="sw" role="switch" data-act="toggle-x" aria-checked="...">`.
 4. A ação em `ACT` inverte o valor, grava e atualiza `aria-checked`.
 
@@ -453,6 +461,12 @@ node tests/artwork.test.mjs
 Fotos e capas, sem rede e sem navegador, com respostas do Deezer simuladas: a conferência de artistas e álbuns, a regra do nome sozinho, os valores guardados (`L.cleanArt`, que só aceita endereços do Deezer), o que aparece na tela, as cópias no aparelho, os erros (limite de pedidos, sem internet, resposta estranha), a busca desligada e o backup. Resultado atual: 86 de 86.
 
 ```bash
+node tests/letras.test.mjs
+```
+
+A busca de letras (1.9), sem rede e sem navegador, com o LRCLIB de mentira de `tests/lrclib.mjs`: separar o título do que não muda a letra, a versão (ao vivo, acústica, remix...), o artista entre vários, a duração, o que vai no pedido, a ordem da busca, os erros (sem internet, limite de pedidos, resposta estranha, disco cheio), o que fica guardado, o que a busca nunca troca e a releitura do arquivo. Resultado atual: 123 de 123.
+
+```bash
 node tests/fluxo.test.mjs
 ```
 
@@ -474,7 +488,7 @@ O texto do equalizador (1.8), sem navegador e sem som: ler curvas, regras, bloco
 node tests/sync.test.mjs
 ```
 
-A sincronização sem navegador: cifra e chaves do par, as assinaturas de `js/nostr.js` contra os 8 vetores de assinatura do BIP-340 e o id dos eventos (NIP-01), operações locais, a primeira conexão (estado completo), os recados, a junção que conserta diferenças, o repasse com três aparelhos, desconectar e conectar de novo, o par guardado e, desde a 1.7, qual imagem vale entre dois aparelhos, as capas que não podem sumir e a playlist montada música por música; e, desde a 1.8, as curvas do equalizador (a mudança mais nova vence, o apagado não volta, três aparelhos, recados perdidos ou tortos, um aparelho sem espaço, um par numa versão anterior). Resultado atual: 129 verificações.
+A sincronização sem navegador: cifra e chaves do par, as assinaturas de `js/nostr.js` contra os 8 vetores de assinatura do BIP-340 e o id dos eventos (NIP-01), operações locais, a primeira conexão (estado completo), os recados, a junção que conserta diferenças, o repasse com três aparelhos, desconectar e conectar de novo, o par guardado e, desde a 1.7, qual imagem vale entre dois aparelhos, as capas que não podem sumir e a playlist montada música por música; e, desde a 1.8, as curvas do equalizador (a mudança mais nova vence, o apagado não volta, três aparelhos, recados perdidos ou tortos, um aparelho sem espaço, um par numa versão anterior); e, desde a 1.9, as letras (a música nova chega com a dela, e ligar a busca num aparelho liga no outro). Resultado atual: 134 verificações.
 
 ```bash
 node tests/permissao.test.mjs
@@ -523,6 +537,7 @@ Depois de mudar algo visual, olhe as capturas da segunda pasta.
 node tests/playlists.mjs
 node tests/fluxo.mjs            # ou "uso" (computador e celular) e "telas" (formas de tela), separados
 node tests/inicio.mjs
+node tests/letras.mjs           # ou só alguns grupos: computador, falhas, volume, celular, dentro
 node tests/imagens.mjs /tmp/fixtures        # ou "vazio" e "cheio" no fim, separados
 ```
 
@@ -530,6 +545,7 @@ Os testes de tela, todos sobre `tests/navegador.mjs`: um computador (mouse e tec
 - `playlists.mjs`, 17 etapas: montar uma playlist (sugestões, busca, álbum inteiro, ouvir um trecho, mudar a ordem com o mouse, o dedo e o teclado, desfazer, fechar sem escolher nada), selecionar várias, arrastar até a barra lateral, o menu com ✓, as sugestões na tela da playlist, a fila que vira playlist e o Voltar;
 - `fluxo.mjs`, 31 etapas: 23 de uso (o rio, a fila, a busca, o teclado, arrastar a capa e a onda, a letra inteira, o descanso, a tela inteira, o Voltar, uma camada por vez) e 8 de telas (muitas formas de tela em 7 estados cada, sem nada sobreposto, cortado ou fora; "reduzir movimento"; letra sem os tempos; biblioteca vazia);
 - `inicio.mjs`, 14 etapas: com uma coleção montada no teste, o que cada cartão diz, os atalhos, nenhuma capa cortada de 760 a 2000 px, as setas, a prateleira que fica no lugar, o toque e o Voltar; e, com o relógio do Playwright (`ctx.clock`), a saudação e o Mix do dia que trocam sozinhos de um dia para o outro;
+- `letras.mjs`, 26 etapas (1.9), com o LRCLIB de mentira: ligar pelo painel "Letra" e ver a letra chegar e acompanhar; o que sai do aparelho, pedido por pedido (só título, artista e duração; sem cookie, sem referrer, sem nome do app); a coleção inteira; sem internet, depois de recarregar; não encontrada, trocar, tirar, abrir um `.lrc` antigo, voltar para a do arquivo; Ajustes; o serviço fora do ar, sem internet e a resposta que chega depois de trocar de música; o arquivo lido de novo, ou trocado por outra gravação; o Fluxo; o celular; dentro de um iframe; e o volume em "Tocando agora", em nove tamanhos de janela, sem um botão cobrir o outro;
 - `imagens.mjs`, 11 etapas: 5 com o celular vazio e 6 com o celular que já tinha as músicas. Um Deezer de mentira dá a cada aparelho imagens diferentes para o mesmo nome, para se ver de quem é cada uma. Com o código da 1.6.2, passam 2 das 5 e 4 das 6.
 
 ```bash
@@ -655,6 +671,7 @@ Tudo em `js/platform.js`, e tudo opcional. Sem `window.claude` (arquivo local, o
 | Exportar a página | Ouve `claude:export` e entrega todas as linhas da lista atual, não só as desenhadas | Nada |
 | Recarga a quente | `claude.hot.snapshot` / `ready` guardam a tela, a busca e se a tela cheia ou o Fluxo estava aberto | Nada |
 | Fotos e capas da internet | A busca some: dentro do artefato o navegador bloqueia scripts e imagens de fora (`V.art.available` fica `false`, em `js/artwork.js`). Sobra a troca por uma imagem deste aparelho | Busca no Deezer, se a pessoa ligar |
+| Letras da internet (1.9) | A busca some, pelo mesmo motivo (`V.letras.available`). Ficam as letras dos arquivos e "Abrir arquivo .lrc…" | Busca no LRCLIB, se a pessoa ligar |
 | Compartilhar | `<claude-share>` no topo | O elemento fica vazio |
 
 O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Claude e não liga dentro do artefato.
@@ -671,6 +688,7 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 - **Tags:** o app só lê; não edita as tags dos arquivos.
 - **Transições:** sem transição sem pausa (gapless) nem crossfade, porque o player usa um único `<audio>`.
 - **Fotos e capas da internet:** dependem do Deezer (API pública, sem chave e sem contrato). As cópias dependem de o servidor de imagens permitir o download pelo navegador (CORS): hoje ele permite (conferido em 21 de dezembro de 2026, `docs/REFERENCIAS.md`); se mudar, as imagens continuam aparecendo pelo endereço, só que sem cópia. O Deezer não publica um limite de pedidos; a Trilha faz no máximo 4 por segundo. A regra prefere deixar um artista sem foto a mostrar a pessoa errada: nomes curtos ou muito comuns podem ficar sem foto (dá para escolher em "Trocar foto…").
+- **Letras da internet (1.9):** dependem do LRCLIB (aberto, sem chave e sem contrato), e são escritas pela comunidade dele: uma ou outra vem com erro ou fora do tempo, e o que não está lá não aparece. A regra prefere não mostrar os tempos a mostrar tempos errados: com a duração mais de 3 s diferente, entra só o texto. Não dá para adiantar nem atrasar uma letra. Uma letra trocada à mão não passa para o outro aparelho, e o backup não leva letras.
 - **Onda do Fluxo:** só de arquivos que o navegador decodifica, com até 12 minutos e 64 MB (6 minutos e 24 MB no celular e em aparelhos com menos de 4 GB de memória). Fora disso, fica a ondulação regular.
 - **Aparelhos conectados:** veja "Limites" na seção "Aparelhos conectados (versão 1.5)" e a seção "Permissão de rede local do Android (versão 1.6.2)", no fim deste arquivo.
 - **Uma Trilha por vez:** vale só dentro de um navegador (perfil). O Chrome e o Edge no mesmo computador já têm bibliotecas separadas e contam como aparelhos diferentes. Sem a Web Locks API e dentro do artefato, não há trava. A cópia parada que assume recarrega a página, em cerca de 1 s.
@@ -1217,3 +1235,35 @@ A pessoa pediu, logo depois do equalizador: "Procure bugs, erros ou problemas no
 
 - Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. O alto contraste foi conferido com o modo do Chromium que o imita, e o dedo, com os toques do Chromium.
 - No artefato do Claude, a aparência.
+
+## Versão 1.9
+
+A pessoa perguntou: "teria alguma forma de procurar por letras das músicas na internet e baixar para elas acompanharem a música?", e em seguida: "quero prioridade em buscar letras na internet, faça isso e lance logo para eu testar, depois proceda com as demais demandas". No meio do caminho, com uma foto de "Tocando agora" no computador: "outra coisa, cadê o controle de volume?".
+
+### Letras da internet
+
+Por dentro, em `docs/ARQUITETURA.md`, seção 20. Aqui, o que decide:
+
+- **Fonte: LRCLIB.** Aberto, sem conta nem chave, feito para players, com os tempos de cada verso. Não acrescente outra fonte sem perguntar (regra 9).
+- **Desligada até a pessoa ligar**, no painel "Letra" de uma música sem letra, no botão "Letra" do Fluxo ou em Ajustes → Letras. O convite só aparece ali, onde a letra faz falta: nada de aviso por cima da música. "Buscar letra…" e "Trocar letra…", no menu, funcionam também com a busca desligada, porque são um pedido.
+- **Liga uma vez, vale para a coleção inteira,** e para as músicas que entrarem depois. Uma música por vez, a que toca na frente.
+- **Saem só o título, o artista principal e a duração.** O pedido não diz que é a Trilha. O LRCLIB aceita um cabeçalho com o nome do programa; a Trilha não manda, porque o repositório é público e leva à pessoa.
+- **Certo antes de cheio:** título, artista e versão têm de bater, e os tempos só valem com a duração quase igual (3 s). Uma letra que anda fora da música incomoda mais do que a falta dela. O texto sem os tempos entra quando é o que há.
+- **O que já existe fica:** uma letra com os tempos que veio no arquivo nunca é trocada sozinha. A que veio só com o texto dá lugar a uma que acompanha, e o texto do arquivo continua guardado (`own`). A escolha da pessoa (`mine`, `own`, `off`) vale para sempre.
+- **Um erro do serviço não é uma resposta:** só um 404 em JSON, com `name`, quer dizer "não tem". Marcar por engano a coleção inteira esconderia as letras por 30 dias.
+- **Entre aparelhos:** a música nova chega com a letra. As que o outro já tinha, ele mesmo busca (ligar num aparelho liga no outro, se lá ninguém decidiu). Mandar a escolha de letra de um para o outro ficou de fora.
+- **`u.readText`** (`js/util.js`): os `.lrc` antigos, em Windows-1252, e os em UTF-16 agora são lidos com os acentos certos, também na importação. Era do equalizador, e passou a ser de todos.
+
+### Volume em "Tocando agora"
+
+A tela cheia cobre a barra do player, onde ficava o único controle. Agora há um embaixo dos botões (`#np-mute`, `#np-vol`), só no computador: no celular quem manda são os botões do aparelho (classe `keys-vol`). A linha a mais não pode empurrar os botões para fora em janelas baixas: a capa cede o lugar (`--rest`, em `css/app.css`), e `tests/letras.mjs volume` confere nove tamanhos.
+
+### Como foi conferido
+
+- **`tests/letras.test.mjs`** (123 verificações) e **`tests/letras.mjs`** (26 etapas), novos, e a bateria inteira, sem erros no console.
+- **O formato das respostas** foi lido no código do servidor do LRCLIB, na versão de 12 de dezembro de 2026 (`docs/REFERENCIAS.md`), e o LRCLIB de mentira dos testes o imita.
+
+### Não conferido
+
+- O LRCLIB de verdade: a rede em que a versão foi feita não o alcança.
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. No artefato do Claude, a aparência.

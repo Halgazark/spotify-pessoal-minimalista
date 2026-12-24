@@ -607,7 +607,7 @@
     const q0 = kind === 'r' ? it.name : [it.artists[0] || '', it.title].filter(Boolean).join(' ');
     let found = [];
     const body = A.available
-      ? `<form class="pick-q" role="search"><input class="field" id="pick-q" type="search" aria-label="Buscar no Deezer" value="${u.esc(q0)}" maxlength="120" enterkeyhint="search" autocomplete="off"><button class="btn" type="submit">${u.icon('search')}Buscar</button></form>
+      ? `<form class="pick-q" role="search"><input class="field" id="pick-q" type="search" aria-label="Buscar no Deezer" value="${u.esc(q0)}" maxlength="120" enterkeyhint="search" autocomplete="off"><button class="btn" type="submit" aria-label="Buscar">${u.icon('search')}<span>Buscar</span></button></form>
         <div class="picks" id="picks" aria-live="polite"></div>
         <p class="src">Imagens do Deezer. A escolhida fica guardada no aparelho e aparece mesmo sem internet.</p>`
       : `<p>${u.esc(statusText())}</p>`;

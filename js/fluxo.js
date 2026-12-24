@@ -583,10 +583,11 @@
   let offWhole = null;
   const lines = $('#fx-lyr');
   const all = $('#fx-all');
+  let turnLyr = 0;
   async function loadLyrics(t) {
-    const id = t.id;
+    const my = ++turnLyr;
     const d = await L.lyricsOf(t);
-    if (painted !== id) return;
+    if (my !== turnLyr || !t || painted !== t.id) return;
     lyr = d && d.synced ? d.synced : null;
     text = d && !d.synced ? String(d.text || '').trim() : '';
     paintLyr();
@@ -597,7 +598,7 @@
     const open = has && whole;
     const show = !!lyr && lyrOn && !open;
     const b = $('#fx-lyr-btn');
-    b.hidden = !has;
+    b.hidden = !has && !V.letras.stateOf(current()); // sem letra, o botão leva à busca na internet (letras.js)
     b.setAttribute('aria-pressed', String(open || show));
     const w = $('#fx-lyr-all');
     w.hidden = !lyr;
@@ -656,6 +657,7 @@
   }
   // "Letra" mostra e esconde. Sem tempos, não há as três linhas: abre logo a letra inteira.
   $('#fx-lyr-btn').addEventListener('click', () => {
+    if (!lyr && !text) return void V.letras.ask(painted);
     if (!lyr) return setWhole(!whole);
     lyrOn = whole ? false : !lyrOn;
     if (whole) return setWhole(false);
@@ -918,6 +920,7 @@
   V.on('time', kick);
   V.on('library', () => F.on && paint());
   V.on('art', () => F.on && paint());
+  V.on('lyrics', (id) => F.on && id === painted && loadLyrics(current()));
   V.on('view', paintChoice);
   document.addEventListener('visibilitychange', awake);
 })();

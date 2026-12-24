@@ -244,6 +244,17 @@ Lido no código do Chromium 145 em 23 de dezembro de 2026, e conferido em aparel
 - **O limitador no Chromium:** [`dynamics_compressor.cc`](https://github.com/chromium/chromium/blob/158.0.8127.88/third_party/blink/renderer/platform/audio/dynamics_compressor.cc), do Chromium 158: o atraso (`kPreDelay`, 0,006 s, até 1.023 amostras) e o ganho automático, que é o inverso do que ele faz com um som no máximo, elevado a 0,6. São os números que `js/som.js` desconta.
 - **O som só começa depois de um toque:** [Chrome, "Autoplay policy"](https://developer.chrome.com/blog/autoplay/#web_audio).
 
+### Letras (versão 1.9)
+
+- **LRCLIB, a fonte escolhida:** [lrclib.net](https://lrclib.net), um acervo de letras com os tempos de cada verso, mantido pela comunidade e feito para players. Não pede conta nem chave. O programa do servidor é aberto ([GitHub](https://github.com/tranxuanthang/lrclib), licença MIT).
+- **Como ele responde** foi lido no código do servidor, na versão de 12 de dezembro de 2026 ([`router.rs`](https://github.com/tranxuanthang/lrclib/blob/main/server/src/router.rs), [`get_lyrics_by_metadata.rs`](https://github.com/tranxuanthang/lrclib/blob/main/server/src/routes/get_lyrics_by_metadata.rs), [`search_lyrics.rs`](https://github.com/tranxuanthang/lrclib/blob/main/server/src/routes/search_lyrics.rs) e [`errors.rs`](https://github.com/tranxuanthang/lrclib/blob/main/server/src/errors.rs)). Nenhum código foi copiado:
+  - `/api/get`, com título, artista e duração: compara o texto normalizado e aceita até 2 s de diferença; sem resultado, 404 com `{ "name": "TrackNotFound" }`;
+  - `/api/search`, com título e artista ou com `q`: no máximo 20 registros;
+  - cada registro tem `trackName`, `artistName`, `albumName`, `duration`, `instrumental`, `plainLyrics` e `syncedLyrics` (LRC);
+  - qualquer site pode ler as respostas (`Access-Control-Allow-Origin: *`), e o `Retry-After` do 503, que vem quando ele está cheio, também.
+- **Direitos:** as letras são de quem as escreveu. A Trilha guarda no aparelho só as das músicas que a pessoa já tem, para uso dela, e nenhuma letra de verdade está no código, nos testes ou nestes documentos: as dos exemplos e dos testes foram escritas para isso.
+- **Outras fontes consideradas:** [Musixmatch](https://apis.guru/apis/musixmatch-com) e [Genius](https://github.com/johnwmillr/LyricsGenius) pedem cadastro e uma chave, que ficaria à mostra num app que é só uma página da web.
+
 ### App para Android (versão 1.6)
 
 - **O pedido:** "um app mesmo, tipo um APK no celular", para usar e para mandar a um amigo. A primeira resposta, que um APK de desenvolvedor sem cadastro não instalaria no Brasil, estava errada. A pessoa tinha instalado um APK próprio sem cadastro. A correção, com as fontes, está no item da verificação, abaixo.
