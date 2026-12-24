@@ -1,5 +1,5 @@
 /* Trilha · trecho.js
- * Cartão com os versos escolhidos ou vídeo com um intervalo do arquivo local. A seleção pertence à música
+ * Cartão e vídeo com os versos escolhidos. Na letra sincronizada, as marcas dos versos recortam o áudio. A seleção pertence à música
  * que abriu a janela. Trocar de faixa não troca o conteúdo que vai sair. Nada é enviado por conta própria.
  */
 (() => {
@@ -9,7 +9,7 @@
   const P = V.player;
   const UI = V.ui;
   const MAX = 30; // segundos
-  const LIMIT = 5; // versos no cartão ou na legenda fixa
+  const LIMIT = 5; // versos seguidos
   const SIZE = 1080;
   const seconds = (x) => +x.toFixed(3);
   const clock = (x) => {
@@ -242,15 +242,16 @@
     const artist = L.artistName(t);
     const native = V.nativo.on;
     const has = !!lines.length;
-    const canClip = duration >= 1 && isFinite(duration);
+    const canClip = isFinite(duration) && (timed ? duration > 0 : duration >= 1);
     let video = !has;
     let first = timed ? Math.max(0, V.verso.lineAt(lines, current?.t ?? position)) : 0;
     let last = first;
     let start = 0, end = 0;
+    let cues = null; // só as marcas entre os versos escolhidos, incluindo pausas instrumentais
     let frame, box, file, controller, url, playing, returnTo;
     let serial = 0;
     const find = (s) => $(s, box);
-    const at = (time) => timed[V.verso.lineAt(timed, time)]?.s || '♪';
+    const at = (time) => cues[V.verso.lineAt(cues, time)]?.s || '♪';
     const selection = () => has ? lines.slice(first, last + 1).map((l) => l.s).join('\n') : find('.tr-note').value.trim();
     const quote = () => `${selection()}\n\n${title} — ${artist}${timed ? ' · ' + fmtTime(lines[first].t) : ''}`;
     const announce = (s) => (find('.tr-msg').textContent = s);
@@ -304,25 +305,43 @@
         player.hidden = false;
       }
     }
+    // A próxima marca da letra original limita o áudio, mesmo se for uma linha vazia.
+    // Não arredondar para o segundo nem completar um verso curto com parte do seguinte.
+    function cutFromLyrics() {
+      const from = timed.indexOf(lines[first]);
+      const until = timed.indexOf(lines[last]) + 1;
+      cues = timed.slice(from, until);
+      start = cues[0].t;
+      end = Math.min(timed[until]?.t ?? duration, duration);
+      const tooLong = seconds(end - start) > MAX;
+      if (tooLong && first === last) end = start + MAX;
+      const valid = lines[last].t < end;
+      find('.tr-cut output').textContent = valid ? clock(start) + ' – ' + clock(end) : '';
+      if (!valid || (tooLong && first !== last)) {
+        find('.tr-make').hidden = true;
+        if (!draw()) frame('♪', '', null);
+        announce(valid ? 'A seleção passa de 30 segundos. Escolha menos versos.' : 'Os tempos desses versos estão fora da música. Escolha outro trecho.');
+        return false;
+      }
+      if (tooLong) announce('O vídeo inclui os primeiros 30 segundos deste verso.');
+      return true;
+    }
     function draw(dt = 0) {
-      const time = video ? Math.min(start + dt, end - .001) : lines[first]?.t;
+      const time = video ? start + dt : lines[first]?.t;
       const text = video && timed ? at(time) : selection() || '♪';
       const stamp = time == null ? '' : video ? fmtTime(time) : clock(time);
       if (!dt) find('canvas').setAttribute('aria-label', [title, artist, text, stamp].join(' · '));
-      return frame(text, stamp, video ? dt / (end - start) : null);
+      return frame(text, stamp, video && end > start ? dt / (end - start) : null);
     }
     function paint() {
       clear();
       if (controller || !frame) return;
       if (video && !canClip) return announce('Abra uma música com duração conhecida para recortar o áudio.');
+      if (video && timed && !cutFromLyrics()) return;
       if (!draw()) {
         frame('♪', '', null);
         find('.tr-make').hidden = true;
         return announce('O texto não cabe. Escolha um trecho menor.');
-      }
-      if (video && timed && at(start) === '♪' && !lines.some((l) => l.t > start && l.t < end)) {
-        find('.tr-make').hidden = true;
-        return announce('Não há versos nesse intervalo. Ajuste o início ou o fim.');
       }
       if (video) return label(`Gerar vídeo de ${String(seconds(end - start)).replace('.', ',')} s`);
       const my = serial;
@@ -354,20 +373,19 @@
       find('.tr-count').textContent = `${last - first + 1} / ${LIMIT}`;
       paint();
     }
-    // Do começo do primeiro verso até a marca seguinte ao último, inclusive quando ela indica silêncio.
+    // Sem tempos na letra, a pessoa escolhe o intervalo de áudio na mão.
     function mode(toVideo) {
       video = toVideo;
       find('.tr-card').setAttribute('aria-pressed', String(!video));
       find('.tr-clip').setAttribute('aria-pressed', String(video));
-      find('.tr-choose').hidden = !has || (video && !!timed);
-      find('.tr-times').hidden = !video || !canClip;
+      find('.tr-choose').hidden = !has;
+      find('.tr-cut').hidden = !video || !timed || !canClip;
+      find('.tr-times').hidden = !video || !!timed || !canClip;
       find('.tr-fixed').hidden = !video || !!timed || !has;
       find('.tr-none').hidden = !video || has;
-      if (video && canClip) {
-        const chosen = timed && lines[first];
-        start = clamp(chosen ? chosen.t : Math.floor(position), 0, duration - 1);
-        const stop = chosen && timed[timed.indexOf(lines[last]) + 1]?.t;
-        end = clamp(stop || start + 15, start + 1, Math.min(duration, start + MAX));
+      if (video && canClip && !timed) {
+        start = clamp(Math.floor(position), 0, duration - 1);
+        end = Math.min(duration, start + 15);
         range();
       } else paint();
       if (!find('.tr-choose').hidden) {
@@ -380,7 +398,7 @@
     const onHide = () => document.hidden && abort();
     async function make() {
       if (controller) return abort();
-      if (!video || !frame || !canClip || document.hidden) return;
+      if (!video || !frame || !canClip || document.hidden || find('.tr-make').hidden) return;
       controller = new AbortController();
       const { signal } = controller;
       const lock = (on) => {
@@ -394,7 +412,7 @@
       try {
         let second = -1;
         blob = await record(t, loaded, find('canvas'), start, end, (dt) => {
-          if (!draw(dt)) throw Error('Um verso não cabe no vídeo. Escolha outro intervalo.');
+          if (!draw(dt)) throw Error('Um verso não cabe no vídeo. Escolha outro trecho.');
           if (Math.floor(dt) !== second) {
             second = Math.floor(dt);
             announce(`Mantenha a tela aberta · ${second} de ${Math.ceil(seconds(end - start))} s`);
@@ -444,6 +462,7 @@
             <div class="tr-choose" hidden>
               <div class="tr-help"><span>Até ${LIMIT} versos seguidos</span><b class="tr-count" aria-live="polite"></b></div>
               <div class="tr-lines" role="group" aria-label="Escolher versos">${lines.map((l, i) => `<button data-line="${i}">${icon('check')}<span>${esc(l.s)}</span></button>`).join('')}</div>
+              <div class="tr-cut" hidden>${icon('clock')}<output aria-label="Intervalo do vídeo"></output></div>
               <p class="tr-fixed" hidden>Sem tempos na letra, os versos ficam fixos.</p>
             </div>
             <label class="tr-none" hidden>Sem letra na música. Digite os versos para o vídeo.<textarea class="field tr-note" maxlength="320" aria-label="Versos para o vídeo"></textarea></label>

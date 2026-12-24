@@ -250,6 +250,8 @@ Em qualquer janela, a capa vem primeiro, depois o título, o artista e **somente
 
 O menu da música abre a mesma janela na Clássica e no Fluxo. A prévia aparece acima dos controles no celular e ao lado deles em telas largas. A seleção tem marcas de confirmação e aceita as setas do teclado. O cartão e o vídeo têm 1080 × 1080 px, com título e artista ao lado da capa local, versos em destaque e a marca da Trilha no rodapé. O fundo combina a cor da capa com `--bg`. Sem capa, aparece a onda da Trilha.
 
+Nas duas abas, a lista deixa visíveis as marcas dos versos escolhidos e a contagem até cinco. Trocar de aba preserva a escolha. Em **Vídeo com áudio**, a prévia começa no primeiro verso marcado. Com letra sincronizada, o intervalo aparece abaixo da lista, junto a um relógio, e o botão de gerar mostra a duração. Sem marcações de tempo, aparecem os controles de início e fim. Mudar a seleção descarta a prévia gravada.
+
 ### Sem letra
 
 Em "Tocando agora", a aba **Letra** (1.9) nunca é um beco sem saída. Sem letra, ela diz por quê numa frase e, se houver o que fazer, mostra um botão só:

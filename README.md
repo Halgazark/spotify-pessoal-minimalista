@@ -32,7 +32,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Reprodução | Fila "a seguir", aleatório, repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
 | Playlists | Uma tela para montar, com sugestões, busca, álbuns e artistas inteiros, um trecho de cada música e "Desfazer"; seleção de várias músicas; arrastar até uma playlist da barra lateral; ordenar, embaralhar, duplicar; salvar a fila como playlist; sugestões embaixo de cada playlist |
 | Tocando agora | Tela cheia com a capa grande e, embaixo dela e do nome da música, só o verso atual (toque para abrir a letra inteira); em abas, a letra inteira, a fila e os detalhes do arquivo; no computador, também o volume. No celular, puxe para baixo para fechar |
-| Compartilhar trecho | Em **⋯** na tela da música, faça um cartão com até cinco versos ou um vídeo com a capa, o áudio e a letra. Tudo no aparelho |
+| Compartilhar trecho | Em **⋯** na tela da música, escolha até cinco versos para criar um cartão ou um vídeo com a capa, o áudio e a letra. Tudo no aparelho |
 | Letras | Se a música tem letra que acompanha, o verso aparece em toda tela, sempre embaixo da capa e do nome da música. Valem as que vêm no arquivo ou num `.lrc` ao lado e, se você ligar, as do LRCLIB para as que faltam, guardadas no aparelho. "Trocar letra…", no menu da música que está tocando, mostra outras opções, abre um `.lrc` do aparelho ou tira a letra |
 | Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a capa que se arrasta para trocar de música; o verso atual embaixo da capa e do título, ou a letra inteira no lugar da capa; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam e abrem álbuns, artistas e playlists sem sair do Fluxo. Parado, some tudo menos a música |
 | Equalizador | 10 faixas, de 31 Hz a 16 kHz, de −15 a +15 dB. Curvas com nome e regras por música ou por artista, que trocam a curva sozinhas; intensidade; editor em que se ouve enquanto ajusta; colar, copiar, compartilhar e salvar em texto; cópia antes de cada mudança. Sem curva, a música toca como está no arquivo |
@@ -297,12 +297,18 @@ A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na me
 - **Com o celular conectado:** as músicas novas chegam nele já com a letra. As que ele já tinha, ele mesmo busca. Uma letra trocada à mão num aparelho não muda no outro.
 - **Dentro do Claude** (aberta como artefato), o navegador bloqueia a busca: ficam as letras dos arquivos e a opção de abrir um `.lrc`.
 
-### Compartilhar um trecho (1.9.4)
+### Compartilhar um trecho (1.9.5)
 
-Abra uma música da sua biblioteca. Em **Tocando agora** ou no **Fluxo**, toque em **⋯ → Compartilhar trecho…**.
+Em **Tocando agora** ou no **Fluxo**, abra **⋯ → Compartilhar trecho…**. Escolha **Cartão** ou **Vídeo com áudio**.
 
-- **Cartão** começa no verso atual. Toque nos vizinhos para juntar até cinco versos seguidos. Toque numa ponta para encurtar a seleção ou num verso distante para recomeçar. Você pode copiar o texto ou salvar a imagem em PNG.
-- **Vídeo com áudio** começa com o intervalo dos versos escolhidos. Ajuste **Início** e **Fim** para recortar até 30 segundos. Toque em **Gerar vídeo** e mantenha a tela aberta até a prévia aparecer. Confira o resultado antes de enviar. A letra muda com o áudio. Sem tempos na letra, os versos escolhidos ficam fixos. Se a faixa não tiver letra, digite os versos só para esse vídeo.
+O verso atual já vem marcado quando a letra é sincronizada. Toque nos versos vizinhos para juntar até cinco versos seguidos. Toque numa ponta para encurtar a seleção ou num verso distante para recomeçar. A seleção continua a mesma quando você troca de aba.
+
+- No **Cartão**, copie o texto ou salve a imagem em PNG.
+- Em **Vídeo com áudio**, a Trilha recorta a música do começo do primeiro verso escolhido até a marca seguinte ao último. Confira o intervalo abaixo da letra. Toque em **Gerar vídeo** e mantenha a tela aberta até a prévia aparecer. Assista antes de enviar. Para mudar o trecho, toque nos versos e gere o vídeo de novo.
+
+O vídeo pode durar até 30 segundos. Se a seleção passar desse limite, escolha menos versos. Se um verso sozinho passar do limite, a Trilha avisa e usa os primeiros 30 segundos dele.
+
+Sem tempos na letra, os versos escolhidos ficam fixos e você ajusta **Início** e **Fim**. Se a música não tiver letra, digite os versos só para esse vídeo.
 
 O cartão e o vídeo incluem título, artista e a capa disponível no aparelho. Sem capa local, aparece a onda da Trilha. O vídeo usa o áudio do arquivo original. Quem recebe consegue abrir o arquivo sem instalar a Trilha.
 

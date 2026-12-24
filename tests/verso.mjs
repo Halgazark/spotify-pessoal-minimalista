@@ -771,18 +771,41 @@ async function trechos() {
     ok((await p.textContent('.tr-msg')).includes('cinco versos'), 'faltou explicar o limite');
     await close();
   });
-  await step('Fluxo grava o intervalo, muda o verso, deixa ouvir e envia o vídeo sem mudar a fila', async () => {
-    await open('mista', 'fluxo');
+  const interval = () => p.textContent('.tr-cut output');
+  await step('o vídeo usa a escolha do cartão e permite mudar os versos na própria aba', async () => {
+    await open('mista');
+    await p.click('[data-line="2"]');
     await p.click('.tr-clip');
-    const value = (sel) => p.inputValue(sel);
-    ok(await value('.tr-start') === '8' && await value('.tr-end') === '12', 'os tempos deviam vir da letra');
-    await input('.tr-start', 11);
-    ok(await value('.tr-end') === '15', 'mudar o começo mantém a duração');
-    await input('.tr-end', 14);
+    ok(await p.isVisible('.tr-lines') && !(await p.isVisible('.tr-times')), 'o vídeo sincronizado deve permitir escolher os versos sem arrastar os tempos');
+    ok(await interval() === '0:08 – 0:16', 'a seleção do cartão deve valer para o vídeo');
+    await p.click('[data-line="1"]');
+    await p.click('[data-line="3"]');
+    ok(await interval() === '0:12 – 0:20', 'a primeira marca vazia deve encerrar o trecho');
+    await p.click('.tr-card');
+    ok((await caption()).includes('Eu volto') && (await caption()).includes('Conto') && !(await caption()).includes('A rua'), 'o cartão também deve preservar a escolha do vídeo');
+    await close();
+  });
+  await step('Fluxo grava só os versos escolhidos, com áudio e legenda, e deixa ouvir sem mudar a fila', async () => {
+    await js(() => V.store.put('lyrics', { id: 'longa', text: [
+      '[00:07.210]Antes', '[00:08.250]Um passo', '[00:08.850]Outro passo', '[00:11.200]Depois',
+      '[00:11.750]', '[00:16.000]Uma pausa longa', '[00:52.000]Longe', '[03:56.000]Fim',
+    ].join('\n') }));
+    await open('longa', 'fluxo');
+    await p.click('.tr-clip');
+    ok(await p.isVisible('.tr-lines'), 'faltou a seleção de versos');
+    ok(await interval() === '0:08,25 – 0:08,85', 'um verso curto não pode avançar sobre o próximo');
+    await p.locator('[data-line="2"]').tap();
+    ok(await interval() === '0:08,25 – 0:11,2', 'a seleção deve manter as frações de segundo');
+    ok((await caption()).includes('Um passo') && !(await caption()).includes('Outro passo'), 'o vídeo começa só no primeiro verso escolhido');
     const pos = await js(() => V.player.time());
     const queue = await js(() => JSON.stringify(V.player.queue));
     await js(() => {
       window.quadros = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        window.corte = args.slice(1);
+        return start.apply(this, args);
+      };
       const draw = CanvasRenderingContext2D.prototype.fillText;
       CanvasRenderingContext2D.prototype.fillText = function (s, ...rest) {
         if (this.canvas.closest('.tr-art')) window.quadros.push(s);
@@ -791,7 +814,8 @@ async function trechos() {
     });
     await p.click('.tr-make');
     await until(() => !document.querySelector('.trecho video').hidden, null, 'a prévia do vídeo', 16000);
-    ok(await js(() => window.quadros.includes('Eu volto') && !window.quadros.includes('Meia-noite')), 'a legenda devia mudar com o áudio');
+    ok(await js(() => window.quadros.includes('Outro passo') && !window.quadros.some((s) => ['Antes', 'Depois'].includes(s))), 'a legenda deve mudar com o áudio sem mostrar versos de fora');
+    ok(await js(() => window.corte[0] === 8.25 && Math.abs(window.corte[1] - 2.95) < .0001), 'a origem do áudio deve receber o início e a duração exatos');
     await until(() => document.querySelector('.trecho video').videoWidth > 0, null, 'as medidas do vídeo');
     await p.click('.tr-share');
     const data = await js(() => {
@@ -802,8 +826,12 @@ async function trechos() {
     ok(data[0] === 1080 && data[1] === 1080 && /^video\/(webm|mp4)$/.test(data[2]) && data[3] > 5000 && data[4] === 1, 'o arquivo ' + data);
     await js(() => document.querySelector('.trecho video').play());
     await until(() => document.querySelector('.trecho video').currentTime > .25, null, 'a prévia tocar');
-    await input('.tr-end', 100);
-    ok(await value('.tr-end') === '41' && !(await p.isVisible('.tr-share')), 'máximo de 30 s e sem arquivo antigo');
+    await p.click('[data-line="6"]');
+    ok(await interval() === '3:56 – 4:00' && !(await p.isVisible('.tr-share')), 'o último verso vai até o fim da música, sem reaproveitar o vídeo antigo');
+    await p.click('[data-line="5"]');
+    ok(!await p.isVisible('.tr-make') && (await p.textContent('.tr-msg')).includes('30'), 'não cortar a seleção longa sem avisar');
+    await p.click('[data-line="6"]');
+    ok(await interval() === '0:52 – 1:22' && (await p.textContent('.tr-msg')).includes('primeiros 30'), 'um verso longo deve indicar o limite de 30 segundos');
     await p.click('.tr-make');
     await p.click('.tr-make');
     await until(() => /cancelada/.test(document.querySelector('.tr-msg').textContent), null, 'parar a gravação');
@@ -816,6 +844,11 @@ async function trechos() {
     await p.click('[data-line="1"]');
     await p.click('.tr-clip');
     ok((await caption()).includes('Linha 2') && !(await caption()).includes('Linha 3'), 'só a escolha');
+    ok(await p.isVisible('.tr-times') && !await p.isVisible('.tr-cut'), 'só sem marcações de tempo o corte é manual');
+    await input('.tr-start', 11);
+    ok(await p.inputValue('.tr-end') === '26', 'mudar o começo mantém a duração');
+    await input('.tr-end', 100);
+    ok(await p.inputValue('.tr-end') === '41', 'máximo de 30 s');
     await put(g, 'mista', 10);
     await p.click('.tr-card');
     ok((await caption()).includes('Só o Texto'), 'a janela trocou de música sozinha');

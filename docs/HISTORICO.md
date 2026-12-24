@@ -741,3 +741,23 @@ A segunda conferência da versão 1.9.3 confirmou que restaurar o backup antes d
 ### Limites da conferência
 
 O Chromium gerenciado aqui bloqueou a abertura em `file://` com `ERR_BLOCKED_BY_ADMINISTRATOR`, inclusive na versão de partida. O trecho da mesma etapa que abre dentro de uma página passou isoladamente. O seletor de compartilhamento e a ponte Android foram simulados. Faltam a entrega para outros aplicativos em telefone físico, a gravação em MP4, o APK real, o iPhone, Safari e Firefox.
+
+## Versão 1.9.5
+
+### O vídeo começa pela escolha dos versos
+
+A pessoa pediu que os versos escolhidos determinassem o vídeo compartilhado. Na 1.9.4, ao abrir **Vídeo com áudio** com a letra sincronizada, a lista sumia e a pessoa podia mudar os tempos sem perceber que outros versos entrariam no vídeo.
+
+Agora a lista fica nas duas abas. A seleção de até cinco versos seguidos vale para o cartão e para o vídeo. A Trilha recorta o áudio do começo do primeiro verso até a marca que vem depois do último, inclusive quando ela indica uma pausa. Se não houver outra marca, o trecho vai até o fim da música. O vídeo mostra só os versos marcados, um de cada vez. Mudar a escolha descarta a gravação anterior.
+
+Mantivemos o limite de 30 segundos. Se o conjunto passar disso, a janela pede menos versos. Se um único verso for longo demais, a janela avisa que entram os primeiros 30 segundos. Só as músicas sem letra sincronizada têm controles manuais de início e fim.
+
+### Como foi conferido
+
+- Passaram as 1.075 verificações sem navegador e as 43 etapas de `tests/verso.mjs`, incluindo seis de compartilhamento. Os testes novos falhavam na 1.9.4. A seleção de 8,250 a 11,200 segundos entregou ao nó de áudio o início de 8,250 e a duração de 2,950 segundos. Também foram conferidos um verso com menos de um segundo, uma pausa, o fim da música e o limite de duração.
+- Com um MP3 de teste, a seleção de dois versos gerou um WebM de 1080 × 1080 com vídeo VP8 e som Opus. A conferência dos quadros mostrou os dois versos na ordem escolhida, sem o seguinte. No Chromium, o arquivo teve cerca de 5,44 segundos para uma seleção de 5,5 segundos.
+- Também passaram as 26 etapas de letras, as 5 de atualização e as 39 de telas, contraste e uso na horizontal. A janela foi conferida em temas claro e escuro, com títulos e versos compridos e com seleção por toque em 320 × 568.
+
+### Limites da conferência
+
+O teste de envio simulou o seletor de compartilhamento e a ponte do Android. Faltam conferir o envio a outros aplicativos em aparelho físico, o APK real, a gravação em MP4 e o funcionamento no Safari e no Firefox. A precisão do corte depende das marcas da letra da gravação local.
