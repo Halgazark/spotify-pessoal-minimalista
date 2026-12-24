@@ -40,6 +40,7 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
     private static final int ARQUIVOS = 1;
     private static final int SALVAR = 2;
     private static final int CAMERA = 3;
+    private static final int AVISOS = 4;
     private static final int PASTA = 2; // FileChooserParams.MODE_OPEN_FOLDER, que só tem nome desde o Android 16
 
     private FrameLayout raiz;
@@ -125,6 +126,10 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
     }
 
     private final class Paginas extends WebViewClient {
+        @Override public void onPageStarted(WebView w, String url, android.graphics.Bitmap icone) {
+            if (recebendo) recebendo(false);
+        }
+
         @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
             if (nosso(r.getUrl())) return false;
             try {
@@ -140,6 +145,7 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
 
         // O Android derrubou a página (memória): abre outra, em vez de fechar o app.
         @Override public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) {
+            if (recebendo) recebendo(false);
             raiz.removeView(w);
             w.destroy();
             ponte.esquece();
@@ -325,7 +331,23 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
         startActivity(Intent.createChooser(i, null));
     }
 
+    private boolean recebendo;
+
+    @Override public void recebendo(boolean ativo) {
+        if (ativo && (isFinishing() || isDestroyed())) return;
+        recebendo = ativo;
+        RecebendoService.atualiza(this, ativo);
+        // A permissão só controla a exibição do aviso. Recusar não cancela o recebimento.
+        if (ativo && Build.VERSION.SDK_INT >= 33 && hasWindowFocus() && pedido == null
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && !getPreferences(MODE_PRIVATE).getBoolean("pediuAvisos", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("pediuAvisos", true).apply();
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, AVISOS);
+        }
+    }
+
     @Override protected void onDestroy() {
+        if (recebendo) recebendo(false);
         Midia.de(this).fim();
         Midia.de(this).ouvir(null);
         raiz.removeAllViews();

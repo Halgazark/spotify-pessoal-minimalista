@@ -124,6 +124,66 @@ public class PlayerTest {
         return n;
     }
 
+    private ServiceController<RecebendoService> recebe() {
+        abre(new Intent());
+        PaginaFalsa.manda("{'t':'recebendo','ativo':true}");
+        Intent i = shadowOf(app).getNextStartedService();
+        assertNotNull(i);
+        assertEquals(RecebendoService.class.getName(), i.getComponent().getClassName());
+        return Robolectric.buildService(RecebendoService.class, i).create().startCommand(0, 1);
+    }
+
+    @Test public void recebeMesmoSemTocarAteParar() {
+        ServiceController<RecebendoService> c = recebe();
+        try {
+            Notification n = shadowOf(c.get()).getLastForegroundNotification();
+            assertEquals("Recebendo músicas", n.extras.getString(Notification.EXTRA_TITLE));
+            assertNotNull(n.contentIntent);
+            assertTrue((n.flags & Notification.FLAG_ONGOING_EVENT) != 0);
+            tela.pause().stop();
+            assertFalse(shadowOf(c.get()).isStoppedBySelf());
+            PaginaFalsa.manda("{'t':'recebendo','ativo':false}");
+            assertTrue(shadowOf(c.get()).isStoppedBySelf());
+            tela.restart().start().resume();
+        } finally {
+            c.destroy();
+        }
+    }
+
+    @Test public void oServicoEsperaDadosMasNaoFicaParaSempre() {
+        ServiceController<RecebendoService> c = recebe();
+        try {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(90));
+            PaginaFalsa.manda("{'t':'recebendo','ativo':true}");
+            assertNull(shadowOf(app).getNextStartedService());
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(90));
+            assertFalse(shadowOf(c.get()).isStoppedBySelf());
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(31));
+            assertTrue(shadowOf(c.get()).isStoppedBySelf());
+        } finally {
+            c.destroy();
+        }
+    }
+
+    @Test public void oLimiteDoSistemaEAFaltaDaPaginaEncerramORecebimento() {
+        ServiceController<RecebendoService> c = recebe();
+        try {
+            if (Build.VERSION.SDK_INT >= 35) c.get().onTimeout(1, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            else tela.get().recebendo(false);
+            assertTrue(shadowOf(c.get()).isStoppedBySelf());
+        } finally {
+            c.destroy();
+        }
+        c = recebe();
+        try {
+            tela.pause().stop().destroy();
+            tela = null;
+            assertTrue(shadowOf(c.get()).isStoppedBySelf());
+        } finally {
+            c.destroy();
+        }
+    }
+
     private Notification sobrou() {
         List<Notification> l = shadowOf(app.getSystemService(NotificationManager.class)).getAllNotifications();
         return l.isEmpty() ? null : l.get(0);

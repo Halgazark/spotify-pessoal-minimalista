@@ -826,6 +826,8 @@
   function detach(rt) {
     rt.off = true;
     live.delete(rt.pair.id);
+    clearTimeout(rt.grace);
+    if (rt.grace) updateReceiving();
     clearTimeout(rt.pubTimer);
     clearTimeout(rt.again);
     if (rt.session) endSession(rt.session, false, 'fechado');
@@ -1013,6 +1015,7 @@
       // O outro aparelho tocou em "Parar": não insiste até ele pedir de novo. A conexão direta
       // costuma fechar antes deste aviso chegar: aquele fim foi a pausa, não uma falha.
       rt.heldAt = Date.now();
+      finishGrace(rt);
       rt.holdAt = Math.max(rt.holdAt || 0, m.at);
       renew(rt);
       if (rt.lastFail && Date.now() - rt.lastFail.at < 15000) rt.lastFail = null;
@@ -1296,7 +1299,7 @@
       site: V.rede.site,
     };
   }
-  // Depois de uma falha: marca a espera e, no fim dela, tenta de novo (com a página à vista). As esperas
+  // Depois de uma falha: marca a espera e, no fim dela, tenta de novo enquanto o app estiver aberto. As esperas
   // crescem, e voltam ao começo quando algo passou de um lado para o outro. Se o outro nem respondeu ao
   // convite, ele deve ter saído: em vez de insistir, espera o próximo "estou aqui" dele (onLive).
   function later(rt, s) {
@@ -1308,7 +1311,7 @@
     clearTimeout(rt.again);
     if (rt.absent) return;
     rt.again = setTimeout(() => {
-      if (live.get(rt.pair.id) !== rt || rt.session || document.visibilityState !== 'visible') return;
+      if (live.get(rt.pair.id) !== rt || rt.session || rt.paused || rt.off) return;
       hi(rt); // a resposta dele diz o que ele quer, e quem abre a conexão é o de id menor
       maybeSession(rt, false);
     }, rt.failWait + 300);
@@ -1492,7 +1495,11 @@
         if (!b) return;
         b.parts.push(e.data);
         b.got += e.data.byteLength;
-        if (b.kind === 'track') s.recv.bytes += e.data.byteLength, progress(s);
+        if (b.kind === 'track') {
+          s.recv.bytes += e.data.byteLength;
+          if (V.nativo?.receiving && Date.now() - lastSignal >= 20000) updateReceiving(true);
+          progress(s);
+        }
         if (b.got >= b.size) bigDone(s);
       }
     });
@@ -1733,6 +1740,7 @@
     const pair = s.pair;
     let rule = pair.rule;
     const free = await store.free(); // null: o navegador não diz (noRoom cuida da falta de espaço)
+    if (s.closed) return;
     if (!rule) {
       const w = wanted(s, 'nada');
       if (!w.all.n) rule = 'tudo';
@@ -1788,11 +1796,18 @@
     s.wantCovers = [...needCovers];
     if (list.length) {
       s.phase = 'recebendo';
-      keepAwake(true);
+      // Se o sistema encerrar a página, na próxima abertura o par compara de novo o que falta.
+      // Não use wantMore aqui: o pedido pertence a este plano, não ao seguinte.
+      pair.more = true;
+      s.rt.tried = '';
+      savePairs();
+      updateReceiving(true);
       try {
-        if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
+        // Uma decisão do navegador sobre armazenamento não deve segurar a primeira música.
+        navigator.storage?.persist?.().catch(() => {});
       } catch {}
     }
+    finishGrace(s.rt);
     progress(s);
     next(s);
   }
@@ -1817,7 +1832,7 @@
     }
     if (!s.myDone) {
       s.myDone = true;
-      keepAwake(false);
+      updateReceiving();
       if (s.recv.n) L.changed();
       sendCtl(s, { t: 'done', got: s.pair.got });
       progress(s);
@@ -1922,7 +1937,6 @@
     if (s.closed) return;
     s.closed = true;
     clearInterval(s.timer);
-    keepAwake(false);
     L.held.delete(s.held);
     try {
       if (s.ch) s.ch.close();
@@ -1940,6 +1954,12 @@
     // "Parar" (aqui ou no outro aparelho), convite trocado e par desfeito não são falhas: não fazem
     // esperar antes de tentar de novo.
     const calm = ['parado', 'pausado lá', 'trocada', 'fechado'].includes(why);
+    if (!ok && !calm && s.recv.total && !s.myDone && !s.result.full) {
+      // Dá tempo às primeiras tentativas de reconexão, sem deixar o serviço ligado indefinidamente.
+      clearTimeout(rt.grace);
+      rt.grace = setTimeout(() => finishGrace(rt), 60000);
+    } else if (calm || ok) finishGrace(rt);
+    updateReceiving();
     if (!(ok && s.myDone) && !calm) rt.lastFail = { at: Date.now(), why, net: s.net.opened ? null : netSummary(s) };
     if (ok && s.myDone) {
       renew(rt);
@@ -1972,17 +1992,36 @@
     setTimeout(() => live.has(pair.id) && S.ui.done(pair, (rt.heldAt || 0) >= at - 2000 ? { ...res, why: 'pausado lá' } : res), 2000);
   }
 
-  // Tela ligada enquanto recebe (o Android pausa a página com a tela apagada).
-  let wake = null;
-  let wakeWanted = false;
-  async function keepAwake(on) {
-    wakeWanted = on;
-    if (on && !wake && typeof navigator !== 'undefined' && navigator.wakeLock && document.visibilityState === 'visible') {
+  // A tela só fica acesa à vista. O serviço do APK 2.2 também funciona sem a tela e é
+  // compartilhado entre os pares. Só o início, a volta e os dados recebidos renovam o prazo.
+  let wake = null, requesting = false, signaled = false, lastSignal = 0;
+  function finishGrace(rt) {
+    if (!rt.grace) return;
+    clearTimeout(rt.grace);
+    rt.grace = 0;
+    updateReceiving();
+  }
+  async function updateReceiving(renewSignal = false) {
+    const on = S.receiving;
+    const keep = on || (signaled && [...live.values()].some((rt) => rt.grace));
+    if (V.nativo?.receiving && (keep !== signaled || (on && renewSignal))) {
       try {
-        wake = await navigator.wakeLock.request('screen');
-        wake.addEventListener('release', () => (wake = null));
+        V.nativo.receiving(keep);
+        signaled = keep;
+        lastSignal = Date.now();
       } catch {}
-    } else if (!on && wake) {
+    }
+    if (on && document.visibilityState === 'visible' && navigator.wakeLock && !wake && !requesting) {
+      requesting = true;
+      try {
+        const w = await navigator.wakeLock.request('screen');
+        if (!S.receiving || document.visibilityState !== 'visible') return void w.release().catch(() => {});
+        wake = w;
+        w.addEventListener('release', () => { if (wake === w) wake = null; });
+      } catch {} finally {
+        requesting = false;
+      }
+    } else if (wake && (!on || document.visibilityState !== 'visible')) {
       const w = wake;
       wake = null;
       w.release().catch(() => {});
@@ -2021,29 +2060,37 @@
         if (!S.pairs.some(wants)) L.sweepCovers(); // nada para receber: capa sem música é sobra
         for (const p of S.pairs) await connect(p);
         if (S.pairs.length) V.rede.check();
+        let away = false;
         addEventListener('pagehide', () => {
+          away = true;
           for (const rt of live.values()) {
             if (dirty(rt)) publishBox(rt).catch(() => {});
             if (rt.relays) sendLive(rt, { t: 'bye' }).catch(() => {});
           }
         });
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState !== 'visible') {
-            for (const rt of live.values()) if (dirty(rt)) publishBox(rt).catch(() => {});
-            return;
-          }
-          if (wakeWanted) keepAwake(true);
+        const reconnect = () => {
+          if (away) return;
+          updateReceiving(true);
           for (const rt of live.values()) {
-            rt.pool.wake(); // relay que caiu com a tela apagada: reconecta já, sem a espera crescente
-            if (rt.relays) hi(rt, false, renew(rt)); // sem relay, o aviso sai quando um ligar (onStatus)
+            rt.pool.wake();
+            if (rt.relays) hi(rt, false, renew(rt));
           }
+        };
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') return reconnect();
+          updateReceiving();
+          for (const rt of live.values()) if (dirty(rt)) publishBox(rt).catch(() => {});
         });
-        addEventListener('online', () => {
-          for (const rt of live.values()) rt.pool.wake();
+        addEventListener('pageshow', () => {
+          if (!away) return;
+          away = false;
+          reconnect();
         });
-        // De tempos em tempos, "estou aqui" (para o outro saber que dá para conectar direto).
+        document.addEventListener('resume', reconnect);
+        addEventListener('online', reconnect);
+        // Trocar de app não é sair. Mesmo em segundo plano o outro precisa saber que estamos aqui.
         setInterval(() => {
-          if (document.visibilityState === 'visible') for (const rt of live.values()) hi(rt);
+          if (!away) for (const rt of live.values()) hi(rt);
         }, 120000);
         // Biblioteca mudou (músicas novas): o par fica sabendo pelo recado.
         V.on('library', u.debounce(() => {
@@ -2112,6 +2159,8 @@
     const rt = live.get(id);
     if (!rt) return;
     rt.paused = true;
+    finishGrace(rt);
+    clearTimeout(rt.again);
     rt.pair.manual = false;
     if (rt.session) endSession(rt.session, false, 'parado');
     sendLive(rt, { t: 'hold' }).catch(() => {});

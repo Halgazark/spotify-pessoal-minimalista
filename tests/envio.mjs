@@ -3,10 +3,12 @@
 //
 //   python3 tests/make_fixtures.py /tmp/trilha-fixtures    (uma vez; precisa do ffmpeg)
 //   FIXTURES=/tmp/trilha-fixtures node tests/envio.mjs
+//   FIXTURES=/tmp/trilha-fixtures node tests/envio.mjs segundo-plano   (só a queda induzida, sem UDP)
 //   CAPTURAS=pasta …   guarda fotos das telas
 //
 // A sincronização inteira (curtidas, playlists, escutas, "Parar", relays que caem) fica em aparelhos.mjs.
 
+import { canalSimulado } from './canal-simulado.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -25,8 +27,9 @@ const t = await start({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns', 
 const CFG = { relays: [`ws://127.0.0.1:${t.port}/relay`], ice: [] };
 
 // Um computador com a pasta de teste e um celular vazio, ainda sem conexão entre eles.
-async function pair(label, { onPc, onPhone, before } = {}) {
+async function pair(label, { onPc, onPhone, before, canal } = {}) {
   const set = (init, before) => async (ctx) => {
+    if (canal) await canal(ctx);
     if (before) await before(ctx);
     await ctx.addInitScript((c) => (window.__trilhaSync = c), CFG);
     if (init) await ctx.addInitScript(init);
@@ -295,7 +298,78 @@ async function noMeio() {
   await close();
 }
 
-console.log('Envio entre aparelhos: qualidade, arquivo com defeito, falta de espaço e sair no meio');
-await Promise.all([qualidade(), ilegivel(), cheio('cota')]);
-await Promise.all([cheio('disco'), cheio('letra'), noMeio()]);
+async function segundoPlano(parar) {
+  const { cel, join, close } = await pair('segundo plano', {
+    canal: canalSimulado(),
+    onPhone: () => {
+      Object.defineProperty(navigator, 'userAgent', { value: navigator.userAgent + ' TrilhaAndroid/2.2' });
+      // Dispara o anúncio periódico à mão e conta os avisos que saem pelo WebSocket local.
+      const intervalo = window.setInterval, mandar = WebSocket.prototype.send;
+      window.setInterval = (fn, ms, ...args) => {
+        if (ms === 120000) window.__pulso = fn;
+        return intervalo(fn, ms, ...args);
+      };
+      window.__vivos = 0;
+      WebSocket.prototype.send = function (s) {
+        const m = JSON.parse(s);
+        if (m[0] === 'EVENT' && m[1].kind === 21088) window.__vivos++;
+        return mandar.call(this, s);
+      };
+      window.__sinais = [];
+      window.trilhaApp = { postMessage: (s) => {
+        const m = JSON.parse(s);
+        if (m.t === 'recebendo') window.__sinais.push(m.ativo);
+      } };
+      Object.defineProperty(navigator.storage, 'persist', { value: () => new Promise(() => {}) });
+    },
+  });
+  await cel.step(parar ? 'Parar durante a reconexão cancela a proteção e novas tentativas' : 'minimizar sem tocar música, perder a conexão e receber o restante sem voltar à tela', async () => {
+    await cel.js(() => {
+      const put = V.store.put;
+      V.store.put = async (s, v) => {
+        if (s === 'media') await new Promise((r) => setTimeout(r, 110));
+        return put(s, v);
+      };
+    });
+    await join();
+    await cel.until(() => V.sync.receiving && V.sync.list()[0].session.recv.n >= 2, null, 'começar a receber', 20000);
+    await cel.js(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
+      Object.defineProperty(document, 'hidden', { value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      for (const canal of window.__canais.values()) canal.close();
+    });
+    await cel.until(() => !!V.sync.list()[0].fail, null, 'registrar a queda');
+    eq(await cel.js(() => window.__sinais.at(-1)), true, 'proteção durante a reconexão');
+    if (parar) {
+      await cel.js(() => {
+        V.sync.stop(V.sync.list()[0].id);
+        window.dispatchEvent(new Event('online'));
+        document.dispatchEvent(new Event('resume'));
+      });
+      await cel.p.waitForTimeout(6000); // passou a primeira tentativa automática
+      eq(await cel.js(() => [V.sync.list()[0].paused, V.sync.list()[0].session, window.__sinais.at(-1)]), [true, null, false], 'pausa preservada');
+      ok((await got(cel)) < N, 'voltou a receber sem autorização');
+      return;
+    }
+    await arrive(cel, N, 35000);
+    eq(await cel.js(() => [document.hidden, V.sync.receiving, window.__sinais[0], window.__sinais.at(-1)]), [true, false, true, false], 'recebimento concluído fora da tela');
+    eq(await cel.js(async () => (await V.store.all('media')).length), N, 'uma cópia de cada música no disco');
+    const antes = await cel.js(() => {
+      const n = window.__vivos;
+      window.__pulso();
+      return n;
+    });
+    await cel.until((n) => window.__vivos > n, antes, 'anunciar a presença mesmo fora da tela', 2000);
+  });
+  await close();
+}
+
+if (!process.argv.includes('segundo-plano')) {
+  console.log('Envio entre aparelhos: qualidade, arquivo com defeito, falta de espaço e sair no meio');
+  await Promise.all([qualidade(), ilegivel(), cheio('cota')]);
+  await Promise.all([cheio('disco'), cheio('letra'), noMeio()]);
+}
+await segundoPlano(false);
+await segundoPlano(true);
 await t.done();

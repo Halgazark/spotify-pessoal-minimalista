@@ -232,6 +232,9 @@ await novo.step('Compartilhar abre a lista de apps do Android, com o texto das c
   const r = await novo.js(() => navigator.share({ title: 'x', text: 'y'.repeat(200001) }).then(() => 'foi', (e) => e.name));
   ok(r === 'DataError' && (await novo.js(() => window.__app.of('compartilhar').length)) === 1, 'texto grande demais: ' + r);
 });
+await novo.step('o serviço de recebimento só está disponível a partir do 2.2', async () => {
+  for (const tela of [g, novo]) ok(await tela.js(() => !V.nativo.receiving), 'o app antigo recebeu uma função nova');
+});
 await novo.close();
 
 /* ---------- o QR do computador, lido pelo app ---------- */

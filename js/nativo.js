@@ -14,6 +14,7 @@
  *                  qr {n, w, h, luz}                      um quadro da câmera, em tons de cinza (base64)
  *                  salvar {nome, tipo, texto}             um arquivo para a pessoa guardar
  *                  compartilhar {titulo, texto}           a lista de apps do Android (app 2.1 em diante)
+ *                  recebendo {ativo}                     transferência em andamento (app 2.2 em diante)
  *                  sair                                   Voltar, sem nada para fechar
  *   para a página  acao {acao, tempo}                     play, pause, nexttrack, previoustrack, seekto
  *                  voltar                                 o Voltar do Android
@@ -166,6 +167,7 @@
   // O WebView não tem navigator.share. O app sabe mandar um texto para outro a partir da 2.1; num mais antigo o
   // botão Compartilhar não aparece, e Copiar e Salvar fazem o serviço.
   const [, big, small] = /TrilhaAndroid\/(\d+)\.(\d+)/.exec(navigator.userAgent) || [];
+  if (big > 2 || (big === '2' && small >= 2)) N.receiving = (ativo) => send({ t: 'recebendo', ativo });
   if (!navigator.share && (big > 2 || (big === '2' && small >= 1)))
     Object.defineProperty(navigator, 'share', {
       configurable: true,

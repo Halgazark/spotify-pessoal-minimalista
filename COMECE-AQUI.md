@@ -11,6 +11,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+O instalador Android é entregue à parte. Para instalar o **Trilha 2.2** no tablet ou celular e receber músicas em segundo plano, veja [App para Android](README.md#app-para-android-apk). A edição independente tem biblioteca própria. Não desinstale a versão anterior para abrir a nova.
+
 ### 1. Mande o projeto para a IA
 
 **Envie o `trilha-<versão>.zip` mais recente.** Ele contém a documentação completa, o código que a IA pode editar, os testes e as ferramentas. Você não precisa separar os arquivos. A biblioteca pessoal e as chaves de assinatura ficam fora do pacote.

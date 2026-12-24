@@ -813,3 +813,25 @@ Toda entrega inclui o ZIP com a documentação completa e o código editável, i
 ### Limites da conferência
 
 O navegador pode pedir confirmação ou bloquear um download sem avisar a página. O teste simulou o seletor de aplicativos e a ponte dos APKs. Faltam o envio pelo WhatsApp em telefone físico, o download nos APKs reais, a gravação em MP4 e os testes em Safari e Firefox.
+
+## Versão 1.9.8 e APK 2.2
+
+### Continuar recebendo músicas ao trocar de app
+
+No Android, a pessoa percebia que a transferência parava ao abrir outro aplicativo. A versão anterior só anunciava a presença a cada dois minutos e tentava a reconexão automática com a página visível. Além disso, o serviço do APK cuidava da reprodução e podia não existir com o player pausado.
+
+A página continua anunciando e tentando a conexão enquanto o sistema permitir, mesmo oculta. Reage à recuperação da rede, à volta da página e à saída da suspensão. A solicitação de armazenamento persistente não atrasa a primeira música. O plano marca o que ainda precisa ser comparado na próxima abertura. Cada música já salva fica na biblioteca e um arquivo incompleto é pedido de novo.
+
+O APK 2.2 acompanha as transferências por um serviço Android de tipo `dataSync` separado da reprodução. A ponte só recebe um indicador de atividade. Nenhum título de música vai no aviso. A tela só é mantida acesa com a Trilha visível. O processador pode continuar ativo ao trocar de aplicativo. Concluir, tocar em **Parar** ou sair da última transferência encerra a proteção. Uma queda durante o recebimento dá até um minuto para reconectar. Sem renovação, o serviço tem prazo de dois minutos para sair.
+
+### Instalar também no tablet
+
+A assinatura original não estava disponível. Para preservar as instalações existentes, a edição entregue usa outro identificador, atalhos próprios, o nome **Trilha 2.2** e uma chave independente. Instalar lado a lado não transfere os dados. Cada aparelho deve ler um novo código pelo app. O modo de compilação e o teste manual estão em `android/LEIA-ME.md`.
+
+### Como foi conferido
+
+- Dez grupos de testes de Node passaram, incluindo as 134 verificações da sincronização. O teste de atualização do site passou nas cinco etapas.
+- Dois contextos do Chromium, relay local e canal de dados simulado pelo Playwright. A página perdeu a conexão depois de começar a receber, continuou oculta e terminou com as 21 músicas de teste, sem duplicação. A solicitação de armazenamento não respondeu de propósito. A presença continuou sendo anunciada. Em outra rodada, **Parar** durante a reconexão encerrou a proteção e impediu uma nova tentativa. Para repetir, use `FIXTURES=/tmp/trilha-fixtures node tests/envio.mjs segundo-plano` com as amostras de teste.
+- Com o canal simulado, passaram também as verificações de envio, dos pares em janelas duplicadas e da ponte com o Android. Com WebRTC real, o Chromium deste ambiente não obteve candidatos para a conexão direta. A limitação também apareceu na versão anterior. A simulação não comprova a passagem pelo Wi-Fi real.
+- Os dois módulos compilaram em release. Passaram 88 testes do player nas APIs 26, 29, 34 e 36 e nove do app que abre o Chrome. Foram conferidos os nomes das classes no R8, os três atalhos do pacote independente, a versão mínima 26, o alinhamento e as assinaturas v2 e v3 do instalador.
+- Ainda falta conferir em aparelho físico a transferência com outro aplicativo na frente, o bloqueio de tela e as políticas de bateria do fabricante. O serviço depende de o WebView continuar vivo e o Android pode limitar a duração ou negar o início em segundo plano. Comece a receber com a Trilha aberta.

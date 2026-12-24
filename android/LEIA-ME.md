@@ -4,7 +4,7 @@ São dois apps, e os dois abrem o mesmo site
 ([halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/)) em
 tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam junto. A diferença é quem toca a música.
 
-| | Trilha 1.0.1 (pasta `app/`) | Trilha 2.1 (pasta `player/`) |
+| | Trilha 1.0.1 (pasta `app/`) | Trilha 2.2 (pasta `player/`) |
 | --- | --- | --- |
 | Quem abre o site e toca | O Chrome, num *Trusted Web Activity* (TWA) | O próprio app, num WebView |
 | Símbolo na barra de cima e na notificação | O do Chrome | **O da Trilha** |
@@ -13,11 +13,40 @@ tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam jun
 | Ícone | Onda branca no coral | Onda coral no escuro |
 | Android | 7 ou mais novo, com o Chrome | 8 ou mais novo, com o Android System WebView em dia |
 
-Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.1 conecta
+Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.2 conecta
 o app novo ao computador e recebe as músicas de novo.
 
-Como instalar, e como mandar para outra pessoa: README, seção "App para Android (APK)". A chave de assinatura é a
-mesma nos dois.
+Como instalar, e como mandar para outra pessoa: README, seção "App para Android (APK)". Os dois pacotes originais usam a mesma chave. A edição independente abaixo usa outra chave.
+
+## Trilha 2.2 para celular e tablet
+
+O site precisa estar na **1.9.8** ou mais recente. O suporte a recebimento em segundo plano entra no módulo `player`.
+Abra o app com internet, conecte ao computador, escolha as músicas e espere o envio começar antes de trocar de aplicativo.
+O sistema pode negar a criação do serviço depois que o app já saiu da tela. A notificação é opcional no Android 13 ou mais novo.
+
+O instalador independente usa `io.github.halgazark.trilha.player.independente`, tem o nome **Trilha 2.2** e seus
+próprios atalhos. O pacote original não muda. O Android mantém os dados separados. Use **Ler código** dentro
+da Trilha nova. Para fazer uma atualização sobre o instalador independente, é preciso repetir esse pacote,
+a mesma chave independente e aumentar o código da versão. O ZIP não inclui chaves nem senhas.
+
+Na pasta `android/`, para testar e gerar o APK independente sem assinatura, use
+
+```bash
+./gradlew -Pindependente=true :player:testDebugUnitTest :app:testDebugUnitTest :player:assembleRelease :app:assembleRelease
+```
+
+O módulo `player` ignora a assinatura original com essa opção. Assine o arquivo
+`player/build/outputs/apk/release/player-release-unsigned.apk` fora do projeto com `apksigner` e a chave da edição.
+Confira com `apksigner verify --verbose --print-certs trilha-2.2.apk`. A impressão SHA-256 do certificado público da edição independente entregue é
+`c86a395604e0f7ec5732b9839e4d0747b0b10896a67ac8dbaf3e905ea6002536`.
+
+### Como verificar o recebimento no aparelho
+
+1. Com o computador aberto, inicie uma transferência com várias músicas no Wi-Fi. Deixe o player pausado.
+2. Permita notificações e confira o aviso **Recebendo músicas**. Vá à tela inicial, abra outro app, espere e volte. Confira se a contagem avançou. Repita com a tela bloqueada.
+3. Interrompa o Wi-Fi brevemente. Quando a conexão voltar, as músicas já salvas devem ser preservadas. Um arquivo incompleto pode voltar ao início.
+4. Experimente **Parar**. O aviso de recebimento deve sair ao encerrar a última transferência. O aviso de reprodução é independente.
+5. O serviço não mantém um app encerrado à força, não impede todos os limites de bateria do fabricante e respeita a cota de tempo de `dataSync` do Android. Para retomar após encerramento, reabra o app com o computador conectado.
 
 ## O app que toca a música (`player/`)
 
@@ -69,7 +98,7 @@ a tela cheia, a permissão da câmera, pedida só na hora de ler o código, e, d
   (Trilha 1.7.1). Com um site mais antigo, a música tocaria sem notificação e pararia fora da tela.
 - **A janela não é recriada** ao girar a tela, trocar o tema ou o tamanho da letra (`configChanges`): recriar pararia
   a música.
-- **A página sabe com qual versão está falando** pelo nome do navegador (`TrilhaAndroid/2.1`). Uma mensagem nova só pode
+- **A página sabe com qual versão está falando** pelo nome do navegador (`TrilhaAndroid/2.2`). Uma mensagem nova só pode
   sair quando o app a entende: o celular pode ficar anos com o app antigo e o site novo (`js/nativo.js`).
 - **Nada de guardar o endereço do site no código.** Ele vem de `BuildConfig.ENDERECO` (`player/build.gradle.kts`).
 - **O registro do WebView só com o WebView fechado.** O `Cofre` mexe nele antes de criar o primeiro, e nunca depois. Se
@@ -80,12 +109,12 @@ a tela cheia, a permissão da câmera, pedida só na hora de ler o código, e, d
 
 ### Testar
 
-Os 19 testes (`player/src/test/`) rodam num Android simulado ([Robolectric](https://robolectric.org)), nas APIs 26, 29,
-34 e 36 (76 ao todo), com uma página de mentira (`PaginaFalsa.java`) que manda as mesmas mensagens de `js/nativo.js`: a
+Os 22 testes (`player/src/test/`) rodam num Android simulado ([Robolectric](https://robolectric.org)), nas APIs 26, 29,
+34 e 36 (88 ao todo), com uma página de mentira (`PaginaFalsa.java`) que manda as mesmas mensagens de `js/nativo.js`: a
 notificação é a da Trilha, com o símbolo dela; os botões chegam à página; tirado dos recentes, tudo para; um botão que
 sobrou de um app encerrado não mostra uma notificação vazia; links de fora não entram; a página fica entre as barras do
 Android e acima do teclado; o código QR é lido com chuvisco de câmera; Compartilhar abre a lista de apps com o texto; e
-a biblioteca ganha a marca do `Cofre` na primeira abertura e nas outras, sem que um registro estranho seja tocado.
+o serviço de recebimento termina ao parar, no limite do Android ou sem progresso. A biblioteca ganha a marca do `Cofre` na primeira abertura e nas outras, sem que um registro estranho seja tocado.
 
 ```bash
 cd android
@@ -291,6 +320,7 @@ menor.
 | `app/` | 1.0.1 (`versionCode` 2) | Declara a `ManageDataLauncherActivity`. Mesma chave: instala por cima do 1.0 |
 | `player/` | 2.0 (`versionCode` 1) | O app que toca a música ele mesmo. Outro pacote: instala ao lado, não por cima |
 | `player/` | 2.1 (`versionCode` 2) | "Compartilhar", na aba Arquivo do equalizador (Trilha 1.8). Mesma chave: instala por cima do 2.0, sem perder nada |
+| `player/` | 2.2 (`versionCode` 3) | Recebimento em segundo plano com o site 1.9.8. A edição independente tem outro pacote |
 
 ## Testar a abertura
 
@@ -387,6 +417,7 @@ pedido ao Chrome. O resto foi visto no celular da pessoa: o site abre, sem a bar
 | `player/src/main/java/…/TelaActivity.java` | A janela: o WebView, as barras, o Voltar, os arquivos, a câmera, os links e os atalhos |
 | `player/src/main/java/…/Ponte.java` | A conversa com a página (`js/nativo.js`) |
 | `player/src/main/java/…/Midia.java`, `TocandoService.java` | A sessão de mídia e a notificação, com o símbolo da Trilha |
+| `player/src/main/java/…/RecebendoService.java` | Serviço de transferência com aviso próprio, prazo para desligar e trava temporária do processador |
 | `player/src/main/java/…/Leitor.java` | Lê o QR code num quadro da câmera |
 | `player/src/main/java/…/Cofre.java`, `Preparo.java` | A proteção da biblioteca com o celular quase cheio, e a preparação dela na primeira abertura |
 | `player/src/main/res/drawable/ic_trilha.xml` | O símbolo da barra de cima: a onda, numa cor só (o Android pinta) |
