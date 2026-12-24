@@ -884,10 +884,11 @@ async function dedo() {
   });
   await m.step('os botões que só têm símbolo no celular dizem o nome a um leitor de tela', async () => {
     const bad = [];
-    for (const v of ['inicio', 'musicas', 'ajustes']) {
+    for (const v of ['inicio', 'musicas', 'biblioteca', 'ajustes']) {
       await m.js((v) => V.ui.go(v), v);
       await m.p.waitForTimeout(350);
-      if ((await m.p.getByRole('button', { name: 'Adicionar', exact: true }).count()) !== 1) bad.push(`${v}: o botão + do alto está sem nome`);
+      // O + do alto só existe na Biblioteca.
+      if ((await m.p.getByRole('button', { name: 'Adicionar', exact: true }).count()) !== +(v === 'biblioteca')) bad.push(`${v}: o botão + do alto está sem nome, ou fora do lugar`);
       if (await m.p.getByRole('button', { name: /^$/ }).count()) bad.push(`${v}: ${await m.p.getByRole('button', { name: /^$/ }).evaluateAll((l) => l.map((b) => b.outerHTML.slice(0, 80)).join(' '))}`);
     }
     ok(!bad.length, bad.join(' | '));
@@ -1245,10 +1246,14 @@ async function deitado() {
   for (const [nome, width, height] of [['deitado', 800, 360], ['em pé', 360, 700]]) {
     await g.step(`${nome}: a letra acompanha a música quando a pessoa desce até ela, e nada se mexe antes disso`, async () => {
       await g.p.setViewportSize({ width, height });
-      await g.js(() => {
-        document.querySelector('.np-body').scrollTop = 0;
-        document.querySelector('#tab-lyrics').click();
-      });
+      // A letra da volta anterior pode ainda estar rolando: fica no alto antes de começar.
+      await g.until(async () => {
+        const b = document.querySelector('.np-body');
+        b.scrollTop = 0;
+        await new Promise((r) => setTimeout(r, 150));
+        return b.scrollTop === 0;
+      }, null, 'a tela parar no alto');
+      await g.js(() => document.querySelector('#tab-lyrics').click());
       await g.until(() => document.querySelectorAll('#np-panel .lyrics p').length === 40, null, 'a letra aparecer');
       const line = async (s) => {
         await g.js((s) => V.player.seek(s), s);

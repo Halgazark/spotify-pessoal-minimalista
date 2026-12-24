@@ -561,7 +561,7 @@
   }
   function statusText() {
     if (!A.available) return 'Aberta dentro de outra página, como no Claude, a Trilha não consegue buscar na internet: use o site ou o app instalado. Aqui dá para trocar a foto de um artista ou a capa de um álbum por uma imagem deste aparelho, no menu dele.';
-    if (!A.on) return 'Desligado. A troca manual, no menu de cada artista ou álbum, continua funcionando.';
+    if (!A.on) return ''; // a chave ao lado já diz que está desligada
     if (A.running) return `Procurando: ${A.done} de ${A.total}…`;
     if (A.error === 'rede') return 'Sem internet agora. A busca continua quando a conexão voltar.';
     if (A.error === 'limite') return 'O Deezer pediu uma pausa. A busca continua em 2 minutos.';

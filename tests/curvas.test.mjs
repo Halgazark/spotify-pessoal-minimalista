@@ -167,7 +167,7 @@ eq([wrong(() => C.save(F, 'rock', C.BANDS.map(() => 1), true)), wrong(() => C.sa
 let plan = C.dropCurve(F, 'voz');
 eq([plan.uses, [...plan.at]], [['Trio Garoa · Chuva', 'Maré Alta ; Ana Lume · Farol'], [3, 7, 12]], 'excluir uma curva diz que regras saem junto');
 x = C.drop(F, plan);
-eq([C.parse(x).errors, C.count(x)], [[], { curves: 1, rules: 3 }], 'saíram a curva e as regras dela, sem deixar erro');
+eq([C.parse(x).errors, C.count(x)], [[], { curves: 1, own: 1, rules: 3 }], 'saíram a curva e as regras dela, sem deixar erro');
 plan = C.dropCurve(F, 'linha-10-manha-de-sol');
 eq([plan.own, plan.label, [...plan.at]], [true, 'Manhã de Sol · Trio Garoa', [9]], 'excluir uma curva escrita na regra tira a regra');
 eq(C.dropRule(F, 14, 'Maré Alta | * | plano').label, 'Maré Alta · todas as músicas', 'excluir uma regra pela linha');
@@ -190,7 +190,7 @@ eq([x.lines.slice(-2), curve(x.lines, 'Banda Nova, Maré Alta', 'x'), curve(x.li
 x = C.paste(L('Um ; Dois | Lua | plano\nUm | * | plano'), 'curva a = 1 0 0 0 0 0 0 0 0 0\nDois | Lua | a');
 eq([curve(x.lines, 'Dois', 'Lua'), curve(x.lines, 'Um', 'Lua')], ['a', 'plano'], 'regra nova que perderia para uma de cima entra antes dela');
 x = C.paste([], FILE);
-eq([C.count(x.lines), x.lines.filter((l) => l.startsWith('# ===== '))], [{ curves: 2, rules: 5 }, ['# ===== Playlist Garoa =====', '# ===== Playlist Maré =====']], 'colar o arquivo todo num vazio: os blocos continuam');
+eq([C.count(x.lines), x.lines.filter((l) => l.startsWith('# ===== '))], [{ curves: 2, own: 1, rules: 5 }, ['# ===== Playlist Garoa =====', '# ===== Playlist Maré =====']], 'colar o arquivo todo num vazio: os blocos continuam');
 for (const [a, t] of [['Trio Garoa', 'x'], ['Trio Garoa', 'Chuva - Ao Vivo'], ['Trio Garoa', 'Manhã de Sol'], ['Ana Lume', 'Farol'], ['Maré Alta', 'x'], ['Ninguém', 'x']]) eq(curve(x.lines, a, t), curve(F, a, t), `  e a curva é a mesma: ${a} · ${t}`);
 eq(x.lines.some((l) => l.includes('mais grave')), false, 'os comentários do texto colado não vêm');
 const panelText = `${C.MARK} (valem antes das de baixo) =====\nSolo | Uma | plano\n\n# ===== Lista =====\nSolo | * | plano`;
@@ -255,7 +255,7 @@ const messy = [...F, '', '# ===== Soltas =====', 'linha quebrada', 'curva dupla 
 e = C.exportText(messy, 'x');
 eq(L(e).slice(-4), ['# ===== Soltas =====', 'curva dupla = 2 2 2 2 2 2 2 2 2 2', 'Solo | * | dupla', 'Copia | * | -7 -2 +1 0 0 0 0 0 0 0'], 'sem linhas com erro nem repetidas; a curva de outra linha vai com os valores');
 eq(C.parse(L(e)).errors, [], 'o texto exportado não tem erro');
-eq(C.count(messy), { curves: 3, rules: 8 }, 'contagem');
+eq(C.count(messy), { curves: 3, own: 2, rules: 8 }, 'contagem');
 
 /* ---------- a conta dos filtros ---------- */
 const near = (a, b, label, tol = 1e-4) => ok(Math.abs(a - b) < tol, `${label}: ${a} ≈ ${b}`);

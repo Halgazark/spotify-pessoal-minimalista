@@ -247,41 +247,61 @@
   }
 
   /* Curvas */
+  // As próprias têm os valores escritos na regra de uma música (ou de um artista) e por isso não têm nome. Elas são
+  // contadas ao lado das que têm nome, e um toque na conta troca os cartões (UI.route.own).
+  const ownRules = () => E.data.rules.filter((r) => isOwn(r.curve));
+  let allRules = false; // a lista inteira, depois de “Mostrar todas”
+  const nothing = () => `<p class="muted">Nada encontrado para “${esc((UI.route.q || '').trim())}”.</p>`;
+  const onlyOwn = () => !!UI.route.own && E.data.rules.some((r) => isOwn(r.curve)); // a última própria saiu: voltam as com nome
+  const allRow = (n) => `<div class="row ez-all"><button class="btn" data-act="eq" data-key="rules">Mostrar todas (${u.num(n)})</button></div>`;
+  const short = (list, q) => (!allRules && !q && list.length > ROWS + 20 ? list.slice(0, ROWS) : list);
+  // Um toque no cartão edita a curva. menu: a ação dos três pontos ('curve' ou 'rule'), e val, com o quê.
+  const cardHTML = (name, title, sub, menu, val, away) => {
+    const on = E.on && E.now && E.now.track && E.now.name === name;
+    return `<div class="ez-card${on ? ' on' : ''}${away ? ' away' : ''}"><button class="ez-go" data-act="eq" data-key="edit" data-val="${esc(name)}" aria-label="Editar ${esc(title)}">${graph(gainsOf(name))}<b>${esc(title)}</b><span>${on ? 'tocando agora' : esc(sub)}</span></button><button class="ib" data-act="eq" data-key="${menu}" data-val="${esc(val)}" aria-haspopup="menu" aria-label="Mais opções de ${esc(title)}">${icon('more')}</button></div>`;
+  };
   function curvesHTML(q) {
     const uses = E.usage();
+    const own = ownRules();
+    const all = named();
+    const head = (title, n, of, other, text) =>
+      `<div class="sec-h ez-h"><h2>${title}</h2><span class="muted">${q ? `${n}<i> de ${of}</i>` : of}</span>${other ? `<button class="more" data-act="eq" data-key="kind"><span>${u.num(other)} <i>${other === 1 ? 'curva' : 'curvas'} </i>${text}</span>${icon('right')}</button>` : ''}</div>`;
+    if (onlyOwn()) {
+      const list = q ? own.filter((r) => C.norm(`${r.artists.join(' ')} ${r.title}`).includes(q)) : own;
+      const see = short(list, q);
+      const card = (r) => {
+        const who = names(r.artists);
+        return cardHTML(r.curve, r.song == null ? who : r.title, r.song == null ? 'todas as músicas' : who, 'rule', r.line, !(uses.get(r.line) || []).length);
+      };
+      return `${head('Curvas próprias', list.length, own.length, all.length, 'com nome')}${q ? '' : '<p class="muted ez-note">Cada uma foi feita para uma música, ou para um artista, e só vale ali.</p>'}${list.length ? `<div class="ez-cards">${see.map(card).join('')}</div>${see.length < list.length ? allRow(list.length) : ''}` : nothing()}`;
+    }
     const count = new Map(); // curva → [regras, músicas da biblioteca]
     for (const r of E.data.rules) {
       const c = count.get(r.curve) || count.set(r.curve, [0, 0]).get(r.curve);
       c[0]++;
       c[1] += (uses.get(r.line) || []).length;
     }
-    const all = named();
     const list = all.filter((n) => !q || C.norm(n).includes(q));
-    const now = E.on && E.now && E.now.track ? E.now.name : null;
+    if (q && !list.length) return ''; // o que a busca achou está nas regras, embaixo
     const sub = (n) => {
       const [rules, songs] = count.get(n) || [0, 0];
-      return songs ? u.plural(songs, 'música sua', 'músicas suas') : rules ? u.plural(rules, 'regra', 'regras') : 'sem uso';
+      return songs ? u.plural(songs, 'música', 'músicas') : rules ? u.plural(rules, 'regra', 'regras') : 'sem uso';
     };
-    const head = `<div class="sec-h ez-h"><h2>Curvas</h2><span class="muted">${q ? `${list.length} de ${all.length}` : all.length}</span></div>`;
-    if (!list.length) return head + `<p class="muted">${q ? 'Nenhuma curva com esse nome.' : 'Nenhuma curva com nome ainda.'}</p>`;
-    return `${head}<div class="ez-cards">${list
-      .map((n) => `<div class="ez-card${n === now ? ' on' : ''}"><button class="ez-go" data-act="eq" data-key="edit" data-val="${esc(n)}" aria-label="Editar ${esc(n)}">${graph(gainsOf(n))}<b>${esc(n)}</b><span>${n === now ? 'tocando agora' : sub(n)}</span></button><button class="ib" data-act="eq" data-key="curve" data-val="${esc(n)}" aria-haspopup="menu" aria-label="Mais opções de ${esc(n)}">${icon('more')}</button></div>`)
-      .join('')}</div>`;
+    return `${head('Curvas com nome', list.length, all.length, own.length, own.length === 1 ? 'própria' : 'próprias')}${list.length ? `<div class="ez-cards">${list.map((n) => cardHTML(n, n, sub(n), 'curve', n)).join('')}</div>` : '<p class="muted">Nenhuma curva com nome ainda.</p>'}`;
   }
-  let allRules = false;
-  // Cada regra: a música (ou "todas as músicas" do artista), a curva e quantas músicas da biblioteca ela pega.
   function rulesHTML(q) {
+    if (onlyOwn()) return '';
     const uses = E.usage();
     const all = E.data.rules;
     const hit = (r) => C.norm(`${r.artists.join(' ')} ${r.title} ${E.labelOf(r.curve)} ${r.block === C.PANEL ? '' : r.block}`).includes(q);
     const list = q ? all.filter(hit) : all;
-    const cut = !allRules && !q && list.length > ROWS + 20 ? list.length - ROWS : 0;
+    const see = short(list, q);
     const head = `<div class="sec-h ez-h"><h2>Onde cada curva toca</h2><span class="muted">${q ? `${list.length} de ${all.length}` : all.length}</span></div>`;
-    if (!all.length) return `${head}<p class="muted">Nenhuma ainda. Numa música, abra o menu ⋯ e toque em “Equalização…” para escolher a curva dela ou a de todas do artista.</p>`;
-    if (!list.length) return `${head}<p class="muted">Nada encontrado.</p>`;
+    if (!all.length && !q) return `${head}<p class="muted">Nenhuma ainda. Numa música, abra o menu ⋯ e toque em “Equalização…” para escolher a curva dela ou a de todas do artista.</p>`;
+    if (!list.length) return named().some((n) => C.norm(n).includes(q)) ? '' : nothing();
     let block = null;
-    let h = `${head}<p class="muted ez-note">A curva da música vale mais que a do artista. Se duas servem, vale a de cima.</p><div class="ez-rows">`;
-    for (const r of cut ? list.slice(0, ROWS) : list) {
+    let h = `${head}${q ? '' : '<p class="muted ez-note">A curva da música vale mais que a do artista. Se duas servem, vale a de cima.</p>'}<div class="ez-rows">`;
+    for (const r of see) {
       if (r.block !== block) {
         block = r.block;
         if (block) h += `<h3>${esc(block === C.PANEL ? 'Escolhas feitas aqui' : block)}</h3>`;
@@ -299,11 +319,11 @@
       const sub = r.song == null ? `Todas as músicas${ids.length ? ` (${u.num(ids.length)})` : ''}` : who;
       h += `<button class="ez-row${ids.length ? '' : ' away'}" data-act="eq" data-key="rule" data-val="${r.line}" aria-haspopup="menu">${art}<span class="tx"><b>${esc(r.song == null ? who : r.title)}</b><span>${esc(sub)}</span></span><span class="cv${r.curve === C.FLAT ? ' none' : ''}">${esc(E.labelOf(r.curve))}</span>${icon('more')}</button>`;
     }
-    return `${h}</div>${cut ? `<div class="row ez-all"><button class="btn" data-act="eq" data-key="rules">Mostrar todas (${u.num(all.length)})</button></div>` : ''}`;
+    return `${h}</div>${see.length < list.length ? allRow(list.length) : ''}`;
   }
 
   /* Arquivo */
-  const total = (n) => `${u.plural(n.curves, 'curva', 'curvas')} e ${u.plural(n.rules, 'regra', 'regras')}`;
+  const total = (n) => `${u.plural(n.curves, 'curva', 'curvas')}${n.own ? ` com nome, ${u.plural(n.own, 'própria', 'próprias')}` : ''} e ${u.plural(n.rules, 'regra', 'regras')}`;
   const HOWTO = `curva rock = +4 +3 +1 0 -1 0 +1 +2 +3 +3
 Trio Garoa | Garoa Fina | rock
 Maré Alta | * | rock
@@ -1051,6 +1071,7 @@ excluir Trio Garoa | Outra Música`;
     pick: (val, id) => choosePick(id, val),
     tiles: () => ((allTiles = true), paint()),
     rules: () => ((allRules = true), paint()),
+    kind: () => ((UI.route.own = !onlyOwn()), paint()),
     song: (val, id) => use(target(id), false, target(id).names[0] || target(id).who[0]),
     all: (val, id, el) => (target(id).names.length > 1 ? artistMenu(el, target(id)) : use(target(id), true, target(id).names[0])),
     unrule: (val, id) => unrule(target(id)),
@@ -1090,7 +1111,7 @@ excluir Trio Garoa | Outra Música`;
     UI.toast(!E.on ? 'Equalizador desligado' : E.now && E.now.real ? `Equalizador ligado: ${E.now.label}` : 'Equalizador ligado', { key: 'eq' });
   }
   // Em Ajustes, no celular (lá não há barra lateral): o caminho para esta página.
-  const link = () => `<a class="lib-item ez-link" href="#equalizador" data-go="equalizador"><span class="art acc">${icon('eq')}</span><div><div class="nm">Equalizador</div><div class="sb">${E.empty() ? 'Uma curva de som para cada música' : `${E.on ? 'Ligado' : 'Desligado'} · ${esc(total(C.count(E.lines)))}`}</div></div>${icon('right')}</a>`;
+  const link = () => `<a class="lib-item ez-link" href="#equalizador" data-go="equalizador"><span class="art acc">${icon('eq')}</span><div><div class="nm">Equalizador</div><div class="sb">${E.empty() ? 'Uma curva de som para cada música' : `${E.on ? 'Ligado' : 'Desligado'} · ${u.plural(named().length + ownRules().length, 'curva', 'curvas')}`}</div></div>${icon('right')}</a>`;
 
   V.eqTela = { act, open, toggle, paint, sayOf, link, edit, paste };
 })();

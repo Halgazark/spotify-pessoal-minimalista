@@ -186,11 +186,12 @@
         else this.body.insertBefore(el, this.rows.get(k + 1) || null); // na ordem, para leitores de tela
         this.rows.set(k, el);
       }
-      // A linha com o foco foi trocada: ele volta para a mesma, no mesmo botão.
+      // A linha com o foco foi trocada: ele volta para a mesma, no mesmo botão. Se a lista esvaziou (o "Desfazer" de um
+      // aviso tirou a única música), vai para "Pronto", e não para a página que está por baixo da janela.
       if (fk >= 0 && !this.body.contains(document.activeElement)) {
         const el = this.rows.get(Math.min(fk, this.n - 1));
-        const t = el && ((fa && el.querySelector(`[data-mt="${fa}"]`)) || el);
-        if (t) t.focus({ preventScroll: true });
+        const t = el ? (fa && el.querySelector(`[data-mt="${fa}"]`)) || el : this.scroll.closest('.dlg').querySelector('[data-mt="done"]');
+        t.focus({ preventScroll: true });
       }
     }
     focusRow(k) {

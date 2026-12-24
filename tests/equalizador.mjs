@@ -425,6 +425,40 @@ async function computador() {
     ok(!(await text()).includes('Banda Lume') && (await text()).includes('voz-da-manha'), 'só a regra sai:\n' + (await text()));
   });
 
+  await step('aba Curvas: as próprias (os valores escritos na regra de uma música) são contadas, e um toque mostra só elas', async () => {
+    const own = ['curva calma = 0 0 0 0 0 -1 -2 -3 -4 -4', 'curva rock = +4 +3 +1 0 -1 0 +1 +2 +3 +3', 'Trio Garoa | Garoa Fina | -1 0 0 0 0 0 0 0 0 +1', 'Maré Alta | * | +2 0 0 0 0 0 0 0 0 -1', 'Banda Lume | Voz | calma'];
+    await js((x) => V.eq.commit(V.curvas.lines(x), 'arquivo'), own.join('\n'));
+    await p.click('#ez-t-curvas');
+    const head = () => js(() => document.querySelector('#ez-cards .ez-h').innerText.replace(/\s+/g, ' ').trim());
+    const cards = () => js(() => [...document.querySelectorAll('.ez-card')].map((c) => c.querySelector('b').textContent + ' / ' + c.querySelector('b + span').textContent).join(' | '));
+    ok((await head()) === 'Curvas com nome 2 2 curvas próprias', 'a conta: ' + (await head()));
+    // A busca por "própria" acha as regras delas, sem trocar de lista.
+    await p.fill('#ez-q', 'própria');
+    await until(() => document.querySelectorAll('#ez-rules .ez-row').length === 2, null, 'a busca por “própria” achar as duas regras');
+    await p.fill('#ez-q', '');
+    await until(() => document.querySelectorAll('.ez-card').length === 2, null, 'limpar a busca');
+    await p.click('[data-key="kind"]');
+    ok((await head()) === 'Curvas próprias 2 2 curvas com nome' && (await cards()) === 'Garoa Fina / Trio Garoa | Maré Alta / todas as músicas', (await head()) + ' → ' + (await cards()));
+    ok(!(await p.locator('#ez-rules .ez-row').count()) && (await js(() => document.activeElement.dataset.key === 'kind')), 'só elas na tela, e o foco no mesmo botão');
+    await p.fill('#ez-q', 'mare');
+    await until(() => document.querySelectorAll('.ez-card').length === 1, null, 'a busca procurar nelas');
+    ok((await head()).startsWith('Curvas próprias 1 de 2'), 'a conta da busca: ' + (await head()));
+    await p.fill('#ez-q', 'xyz');
+    await until(() => /Nada encontrado para “xyz”/.test(document.querySelector('#ez-cards').textContent), null, 'dizer que não achou');
+    await p.fill('#ez-q', '');
+    // O cartão edita a curva daquela música; a última que sai devolve a lista das com nome.
+    await p.locator('.ez-card .ez-go').first().click();
+    await p.waitForSelector('.ez-ed');
+    ok((await p.textContent('.ez-ed')).includes('Garoa Fina'), 'o editor da curva de Garoa Fina');
+    await p.keyboard.press('Escape');
+    await g.closed('.dlg');
+    await js((x) => V.eq.commit(V.curvas.lines(x), 'arquivo'), [...own.slice(0, 2), own[4]].join('\n'));
+    await until(() => document.querySelector('#ez-cards .ez-h').innerText.replace(/\s+/g, ' ').trim() === 'Curvas com nome 2', null, 'sem próprias, voltar às com nome');
+    await js((x) => V.eq.commit(V.curvas.lines(x), 'arquivo'), own.join('\n'));
+    await p.click('#ez-t-arquivo');
+    ok((await p.textContent('#ez-file')).includes('2 curvas com nome, 2 próprias e 3 regras'), 'a conta na aba Arquivo');
+  });
+
   await step('músicas chegando com a tela aberta: a busca, a ajuda e o controle na mão continuam como estavam', async () => {
     await js((x) => V.eq.commit(V.curvas.lines(x), 'arquivo'), TEXT);
     // O que chega sozinho (uma música de outro aparelho, uma capa) avisa as telas, que se redesenham um instante depois.

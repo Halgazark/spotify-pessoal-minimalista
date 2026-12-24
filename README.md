@@ -44,7 +44,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Desempenho | Feito para coleções grandes: com 20 mil músicas, abre em menos de 1 s, cada tela desenha em menos de um décimo de segundo e a busca responde enquanto você digita |
 | Acessibilidade | Tudo funciona pelo teclado, alvos de toque de 44 px, rótulos para leitores de tela, respeita "reduzir movimento" |
 
-Na primeira visita aparecem **6 álbuns de exemplo** com capas desenhadas e músicas sintetizadas no próprio aparelho (nada é baixado). Eles saem sozinhos quando você adiciona suas músicas e podem voltar em Ajustes.
+Na primeira visita aparecem **6 álbuns de exemplo** com capas desenhadas e músicas sintetizadas no próprio aparelho (nada é baixado). Eles saem sozinhos quando você adiciona suas músicas. Com a biblioteca vazia, **Ver músicas de exemplo** traz de volta.
 
 ## Como usar
 
@@ -264,7 +264,7 @@ excluir Trio Garoa | Outra Música
 ```
 
 - Uma **curva** tem 10 valores, do som mais grave ao mais agudo (31, 62, 125, 250 e 500 Hz, 1, 2, 4, 8 e 16 kHz), de −15 a +15.
-- Uma **regra** é `Artista | Música | curva`. `*` no lugar da música vale para todas do artista. No lugar da curva dá para escrever os 10 valores, ou `plano`, para deixar sem equalização.
+- Uma **regra** é `Artista | Música | curva`. `*` no lugar da música vale para todas do artista. No lugar da curva dá para escrever os 10 valores, ou `plano`, para deixar sem equalização. Os valores escritos na regra são uma **curva própria** daquela música: na aba **Curvas**, ela é contada ao lado das que têm nome, e um toque na conta mostra só elas.
 - A curva da música vale mais que a do artista. Se duas servem, vale a de cima. Sem regra, a música toca sem equalização.
 - Vários artistas vão separados por `;`, e basta um deles bater. Maiúsculas e acentos não fazem diferença.
 - Versões como (feat. …), Ao Vivo, Single e Radio Version, Edit, Mono, Bonus Track, Explicit e Live Session usam a curva da música. Remix e Deluxe usam a do artista.
@@ -597,13 +597,19 @@ node tests/imagens.mjs /tmp/fixtures
 node tests/letras.mjs
 ```
 
-Os testes da 1.7 e o das letras (1.9), no computador e num celular Android emulado ao mesmo tempo (toques de verdade e o botão Voltar). O primeiro monta playlists de todos os jeitos (17 etapas). O segundo usa o Fluxo inteiro (23 etapas) e depois o abre em muitas formas de tela, à procura de algo sobreposto, cortado ou fora (8 etapas). O terceiro confere o Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura e a saudação que troca de um dia para o outro (14 etapas). O quarto conecta dois aparelhos com um Deezer de mentira, que dá imagens diferentes a cada um, e confere que a busca nunca troca uma imagem que já existia (11 etapas; com o código da 1.6.2, 4 delas falham). O quinto liga a busca de letras com um LRCLIB de mentira e confere o que sai do aparelho, a letra que acompanha a música, sem internet, a troca à mão, as falhas do serviço e o volume em "Tocando agora" (26 etapas).
+Os testes da 1.7 e o das letras (1.9), no computador e num celular Android emulado ao mesmo tempo (toques de verdade e o botão Voltar). O primeiro monta playlists de todos os jeitos (18 etapas). O segundo usa o Fluxo inteiro (23 etapas) e depois o abre em muitas formas de tela, à procura de algo sobreposto, cortado ou fora (8 etapas). O terceiro confere o Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura e a saudação que troca de um dia para o outro (14 etapas). O quarto conecta dois aparelhos com um Deezer de mentira, que dá imagens diferentes a cada um, e confere que a busca nunca troca uma imagem que já existia (11 etapas; com o código da 1.6.2, 4 delas falham). O quinto liga a busca de letras com um LRCLIB de mentira e confere o que sai do aparelho, a letra que acompanha a música, sem internet, a troca à mão, as falhas do serviço e o volume em "Tocando agora" (26 etapas).
+
+```bash
+node tests/navegar.mjs
+```
+
+As telas e o caminho entre elas, desde a 1.9.1 (13 etapas): cada tela com um título só, a seta de voltar do celular, a ordem das listas, a Biblioteca, o campo de busca e os menus, que não repetem o que já está à vista.
 
 ```bash
 node tests/equalizador.mjs
 ```
 
-O equalizador no computador e num celular Android emulado (30 etapas): colar as curvas e ver o resumo, a curva que troca junto com a música, o som que sai do app, medido de verdade, escolher para uma música ou para o artista, o editor (mouse, dedo e teclado), renomear, excluir, desfazer, as cópias anteriores, editar o arquivo, copiar, compartilhar e salvar, o backup e o que fica gravado.
+O equalizador no computador e num celular Android emulado (31 etapas): colar as curvas e ver o resumo, a conta das curvas com nome e das próprias, a curva que troca junto com a música, o som que sai do app, medido de verdade, escolher para uma música ou para o artista, o editor (mouse, dedo e teclado), renomear, excluir, desfazer, as cópias anteriores, editar o arquivo, copiar, compartilhar e salvar, o backup e o que fica gravado.
 
 ```bash
 node tests/situacoes.mjs
@@ -663,8 +669,8 @@ python3 tools/empacotar.py
 
 Ele cria dois arquivos em `dist/`:
 
-- `trilha-1.9.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
-- `trilha-1.9-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 727 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
+- `trilha-1.9.1.zip`: o projeto inteiro (código, documentação, testes, fontes, ícones e o projeto dos APKs), para quem aceita `.zip`;
+- `trilha-1.9.1-para-ia.md`: a documentação e todo o código num arquivo de texto só, para IAs que não aceitam `.zip` (as imagens e as fontes ficam só no `.zip`). O script mostra o tamanho em tokens (hoje, por volta de 737 mil). Se a IA tiver um limite menor, mande o `AGENTS.md` e só os arquivos da parte que vai mudar.
 
 O número da versão sai de `js/util.js`.
 

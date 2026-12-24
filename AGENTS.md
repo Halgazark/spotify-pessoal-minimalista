@@ -20,7 +20,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 13. **Versão 1.8:** o equalizador. As curvas e as regras ficam num texto só, o mesmo que a pessoa cola e exporta, e a curva troca sozinha a cada música. O texto e as regras em `js/curvas.js`, o som em `js/som.js`, o estado em `js/equalizador.js` e as telas em `js/equalizador-tela.js`. Seção "Versão 1.8", no fim deste arquivo.
 14. **Versão 1.8.1:** outra busca por defeitos no app inteiro, com um teste para cada um dos 31 corrigidos. Os que mais importam: no celular, rolar a tela com o dedo em cima de um controle mudava o valor dele, e tocar no nome do artista numa lista não tocava a música; Enter ao colar o link de conexão a cancelava; e, ao limpar a biblioteca no meio de um envio, algumas músicas voltavam. Seção "Versão 1.8.1", no fim deste arquivo.
 15. **Versão 1.9:** a busca de letras na internet (`js/letras.js`, `V.letras`), no LRCLIB, opcional e desligada no começo: ligada, preenche as letras que faltam na coleção inteira e as guarda no aparelho. E o volume em "Tocando agora", no computador. Seção "Versão 1.9", no fim deste arquivo.
-16. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
+16. **Versão 1.9.1:** o equalizador conta também as curvas próprias, e uma limpeza das telas: um nome por tela, menus sem o que já está à vista, a ordem das listas num botão só no celular, a seta de voltar que sempre leva a algum lugar e Ajustes mais curto. Seção "Versão 1.9.1", no fim deste arquivo.
+17. **Idioma:** toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
@@ -102,7 +103,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `js/equalizador.js` | `V.eq` | O estado do equalizador (1.8): o texto gravado, a curva da música atual, ligar e desligar, a intensidade, a prévia do editor, as cópias anteriores | `load`, `commit(linhas, motivo)` (a única porta para mudar o texto), `of(música)`, `ofArtist(nome)`, `usage()`, `attempt(valores)`, `setOn`, `setPct`, `swap`, `restore`, `text`; estado em `lines`, `data`, `now`, `trying`, `copies` |
 | `js/demo.js` | `V.demo` | 6 álbuns de exemplo fictícios: capas desenhadas em canvas e áudio sintetizado na hora; letra sincronizada em "Manhã de Domingo" | `install`, `render`, `ALBUMS` |
 | `js/ui.js` | `V.ui` (`UI`) | Navegação e histórico, o Voltar do Android, lista virtual de músicas (`VList`), seleção de várias, arrastar, cartões e prateleiras, menus, diálogos, toasts, barra do player, fila, tela "tocando agora", cor dinâmica, fluxo de importação, erros de reprodução | `go`, `step`, `hashName`, `onBack`, `goBack`, `render`, `refresh`, `resolve`, `playCtx`, `mountList`, `sel`, `selIds`, `shelf`, `sourceCard`, `menu`, `trackMenu`, `ctxMenu`, `playlistSub`, `newPlaylist`, `addTo`, `dialog`, `confirmDlg`, `promptDlg`, `closeDialogs`, `toast`, `details`, `applyAccent`, `openNp`, `closeNp`, `importFlow`, `addFolder` |
-| `js/views.js` | `V.views` | As telas. Cada uma é `views.nome = (route) => ({ title, html, mount(el) })` | `inicio`, `busca`, `retrospectiva`, `biblioteca`, `albuns`, `album`, `artistas`, `artista`, `musicas`, `curtidas`, `playlists`, `playlist`, `genero`, `decada`, `mix`, `ajustes`; também define `UI.setSort`, `UI.setQuery`, `UI.KEYS`, `UI.keysHTML`, `UI.retroPeriod`, `UI.retroSave`, `UI.retroIds`, `UI.vizTable` |
+| `js/views.js` | `V.views` | As telas. Cada uma é `views.nome = (route) => ({ title, html, mount(el) })` | `inicio`, `busca`, `retrospectiva`, `biblioteca`, `albuns`, `album`, `artistas`, `artista`, `musicas`, `curtidas`, `playlists`, `playlist`, `genero`, `decada`, `mix`, `ajustes`; também define `UI.setSort`, `UI.sortItems` (as ordens de uma lista, para o menu), `UI.setQuery`, `UI.KEYS`, `UI.keysHTML`, `UI.retroPeriod`, `UI.retroSave`, `UI.retroIds`, `UI.vizTable` |
 | `js/montar.js` | `V.montar` | A tela de montar uma playlist (1.7), um diálogo que abre também por cima do Fluxo: nome, de onde tirar músicas (sugestões, recentes, novas, curtidas, álbuns, artistas, busca), a ordem, ouvir um trecho e desfazer. Também desenha as sugestões da tela de uma playlist | `open(pid, aba)`, `sugHTML(playlist, rota)`, `hear`, `hearStop` |
 | `js/fluxo.js` | `V.fluxo` | O palco do Fluxo, a interface alternativa em tela cheia: campo de cor tirado da capa, a capa que se arrasta para trocar de música, a onda da música como barra de progresso (decodificada do arquivo), título, letra em linhas ou inteira, o descanso e a tela inteira. As contas não usam o DOM e têm teste no Node | `show(on, { instant, restore })`, `setLayout(v, { tell })`, `back()`, `setWhole(on)`, `screen()`, `sleep()`, `flip(mudança)`, `state()`, `on`, `tab`; contas: `peaks`, `calmWave`, `sample`, `lineAt`, `fieldColors`, `titleSize`, `blend` |
 | `js/rio.js` | (em `V.fluxo`) | O rio do Fluxo (1.7), o que ouvir em seguida: as abas, os cartões, a lista aberta, um álbum, artista ou playlist aberto ali mesmo, a busca e o teclado | `chip(aba, foco)`, `openInto('album:<id>')`, `goTo(rota)`, `rio` (`start`, `reset`, `rise`, `back`, `state`) |
@@ -135,6 +136,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa. Ele é a fonte de verda
 | `tests/fluxo.mjs` | | O Fluxo no navegador: o rio, a capa que se arrasta, a letra inteira, o descanso, o Voltar, e 7 estados em muitas formas de tela | |
 | `tests/imagens.mjs` | | Fotos e capas entre dois aparelhos: a mesma imagem nos dois, e a busca que nunca troca uma que já existia | |
 | `tests/inicio.mjs` | | O Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura, as setas, a prateleira que fica no lugar e a Trilha aberta de um dia para o outro (o relógio é simulado) | |
+| `tests/navegar.mjs` | | As telas e o caminho entre elas (1.9.1): um título por tela, a seta de voltar do celular, a ordem das listas, a Biblioteca, o campo de busca e os menus sem repetição | |
 | `tests/situacoes.mjs` | | Situações ruins e cantos da interface (1.7.1 em diante): banco lento ou que não abre, pasta que volta vazia, disco cheio e a proteção dos dados, volume, foco do teclado, dedo na tela, alto contraste; e, com nomes difíceis, todas as telas, menus e janelas em seis tamanhos, o celular deitado e a letra que acompanha | Grupos: `computador`, `pasta`, `volume`, `disco`, `dedo`, `abertura`, `deitado`, `contraste`, `telas` |
 | `tests/envio.mjs` | | O envio entre aparelhos (1.7.1, 1.7.2 e 1.8.1): as músicas chegam iguais, byte por byte; o arquivo que sumiu lá e volta; o celular que enche no meio, pela cota e pelo disco; limpar a biblioteca ou desconectar no meio | |
 | `tests/atualizacao.mjs` | | A troca de versão do app instalado (1.7.1), com a rede boa, lenta ou caindo e sem internet: uma página nunca mistura versões. Confere também o número da versão | |
@@ -380,10 +382,11 @@ Os detalhes estão em `docs/ARQUITETURA.md`.
 3. Se for tela de primeiro nível:
    - acrescente o nome em `TOP` (existe em `js/ui.js` **e** em `js/app.js`);
    - crie o link no `index.html` com `data-go` e `data-nav`;
-   - no celular só há 4 abas: diga em `TAB` (`js/ui.js`) qual delas acende.
+   - no celular só há 4 abas: diga em `TAB` (`js/ui.js`) qual delas acende. É também para onde a seta de voltar leva quando não há tela anterior.
 
    Se for tela de detalhe: acrescente em `SECTION` (`ui.js`) qual item do menu deve ficar aceso.
-4. Link para ela: `<button class="c-link" data-go="minhaTela" data-id="...">`. Não use `href="#..."` em links internos: só as telas de primeiro nível têm âncora.
+4. **Um `<h1>` por tela, dentro do `html` dela**, com `pageH(título, contagem, botões)` ou `hero(...)`. No celular, o `title` já aparece na barra do alto: `pageH` esconde o `<h1>` ali, e o `hero` esconde o da barra. Numa tela sem nenhum dos dois, `<h1 class="sr">`. Acrescente-a em `routes`, de `tests/navegar.mjs`.
+5. Link para ela: `<button class="c-link" data-go="minhaTela" data-id="...">`. Não use `href="#..."` em links internos: só as telas de primeiro nível têm âncora.
 
 ### Adicionar uma ação de clique
 1. Em `js/app.js`, acrescente uma entrada no mapa `ACT`: `'minha-acao': (el, evento) => { ... }`.
@@ -429,7 +432,7 @@ Não adicione `addEventListener` por botão: um único ouvinte de clique em `doc
 
 ### Adicionar um atalho de teclado
 1. `js/app.js`: um `case` no `switch` do `keydown`. Ele já ignora teclas digitadas em campos de texto.
-2. `js/views.js`: uma linha em `KEYS`, que alimenta o diálogo "?" e a tela de Ajustes.
+2. `js/views.js`: uma linha em `KEYS`, que alimenta o diálogo da tecla "?" (e do botão "Ver atalhos", em Ajustes).
 3. `README.md`: a tabela de atalhos.
 
 ### Mexer no equalizador
@@ -537,14 +540,16 @@ Depois de mudar algo visual, olhe as capturas da segunda pasta.
 node tests/playlists.mjs
 node tests/fluxo.mjs            # ou "uso" (computador e celular) e "telas" (formas de tela), separados
 node tests/inicio.mjs
+node tests/navegar.mjs
 node tests/letras.mjs           # ou só alguns grupos: computador, falhas, volume, celular, dentro
 node tests/imagens.mjs /tmp/fixtures        # ou "vazio" e "cheio" no fim, separados
 ```
 
 Os testes de tela, todos sobre `tests/navegador.mjs`: um computador (mouse e teclado) e um Android emulado ("Galaxy S24": toques de verdade e o botão Voltar), ao mesmo tempo. `CAPTURAS=pasta` guarda uma foto de cada etapa que falhar. Resultado atual, sem erros no console:
-- `playlists.mjs`, 17 etapas: montar uma playlist (sugestões, busca, álbum inteiro, ouvir um trecho, mudar a ordem com o mouse, o dedo e o teclado, desfazer, fechar sem escolher nada), selecionar várias, arrastar até a barra lateral, o menu com ✓, as sugestões na tela da playlist, a fila que vira playlist e o Voltar;
+- `playlists.mjs`, 18 etapas: montar uma playlist (sugestões, busca, álbum inteiro, ouvir um trecho, mudar a ordem com o mouse, o dedo e o teclado, desfazer, fechar sem escolher nada), selecionar várias, arrastar até a barra lateral, o menu com ✓, as sugestões na tela da playlist, a fila que vira playlist e o Voltar;
 - `fluxo.mjs`, 31 etapas: 23 de uso (o rio, a fila, a busca, o teclado, arrastar a capa e a onda, a letra inteira, o descanso, a tela inteira, o Voltar, uma camada por vez) e 8 de telas (muitas formas de tela em 7 estados cada, sem nada sobreposto, cortado ou fora; "reduzir movimento"; letra sem os tempos; biblioteca vazia);
 - `inicio.mjs`, 14 etapas: com uma coleção montada no teste, o que cada cartão diz, os atalhos, nenhuma capa cortada de 760 a 2000 px, as setas, a prateleira que fica no lugar, o toque e o Voltar; e, com o relógio do Playwright (`ctx.clock`), a saudação e o Mix do dia que trocam sozinhos de um dia para o outro;
+- `navegar.mjs`, 13 etapas (1.9.1): em cada tela, um `<h1>` só e o nome uma vez só à vista; a seta de voltar numa tela aberta direto; a ordem das listas em botões (computador) e num menu (celular); a Biblioteca com a conta de cada parte; o clique no campo de busca; "Suas playlists"; "Ver atalhos"; e os menus, que não repetem o que está à vista;
 - `letras.mjs`, 26 etapas (1.9), com o LRCLIB de mentira: ligar pelo painel "Letra" e ver a letra chegar e acompanhar; o que sai do aparelho, pedido por pedido (só título, artista e duração; sem cookie, sem referrer, sem nome do app); a coleção inteira; sem internet, depois de recarregar; não encontrada, trocar, tirar, abrir um `.lrc` antigo, voltar para a do arquivo; Ajustes; o serviço fora do ar, sem internet e a resposta que chega depois de trocar de música; o arquivo lido de novo, ou trocado por outra gravação; o Fluxo; o celular; dentro de um iframe; e o volume em "Tocando agora", em nove tamanhos de janela, sem um botão cobrir o outro;
 - `imagens.mjs`, 11 etapas: 5 com o celular vazio e 6 com o celular que já tinha as músicas. Um Deezer de mentira dá a cada aparelho imagens diferentes para o mesmo nome, para se ver de quem é cada uma. Com o código da 1.6.2, passam 2 das 5 e 4 das 6.
 
@@ -552,7 +557,7 @@ Os testes de tela, todos sobre `tests/navegador.mjs`: um computador (mouse e tec
 node tests/equalizador.mjs
 ```
 
-O equalizador no navegador (1.8), num computador e num Android emulado ao mesmo tempo. Resultado atual: 30 etapas, sem erros no console. O som é medido de verdade: as músicas do teste são tons puros criados na hora, e o volume que sai do app em cada frequência tem que ser o da conta (`V.curvas.response`). Cobre colar com o resumo e os erros, a curva que troca junto com a música, a música sem curva que sai igual, escolher para a música ou para o artista, o editor (mouse, dedo, teclado, segurar − e +, sair sem salvar), renomear, excluir uma curva em uso, Desfazer, as cópias, editar o arquivo inteiro, Copiar, Compartilhar e Salvar, a intensidade, o liga e desliga, o backup e o que continua gravado depois de recarregar. Desde a 1.8.1, também: músicas chegando com a tela em uso, rolar com o dedo em cima de um controle, o editor aberto com a música pausada, um arquivo que começa com linha em branco e uma cópia estragada na lista.
+O equalizador no navegador (1.8), num computador e num Android emulado ao mesmo tempo. Resultado atual: 31 etapas, sem erros no console. O som é medido de verdade: as músicas do teste são tons puros criados na hora, e o volume que sai do app em cada frequência tem que ser o da conta (`V.curvas.response`). Cobre colar com o resumo e os erros, a curva que troca junto com a música, a música sem curva que sai igual, escolher para a música ou para o artista, o editor (mouse, dedo, teclado, segurar − e +, sair sem salvar), renomear, excluir uma curva em uso, Desfazer, as cópias, editar o arquivo inteiro, Copiar, Compartilhar e Salvar, a intensidade, o liga e desliga, o backup e o que continua gravado depois de recarregar. Desde a 1.8.1, também: músicas chegando com a tela em uso, rolar com o dedo em cima de um controle, o editor aberto com a música pausada, um arquivo que começa com linha em branco e uma cópia estragada na lista.
 
 ```bash
 node tests/situacoes.mjs                    # ou só alguns grupos: node tests/situacoes.mjs deitado telas
@@ -1262,8 +1267,44 @@ A tela cheia cobre a barra do player, onde ficava o único controle. Agora há u
 
 - **`tests/letras.test.mjs`** (123 verificações) e **`tests/letras.mjs`** (26 etapas), novos, e a bateria inteira, sem erros no console.
 - **O formato das respostas** foi lido no código do servidor do LRCLIB, na versão de 12 de dezembro de 2026 (`docs/REFERENCIAS.md`), e o LRCLIB de mentira dos testes o imita.
+- **O LRCLIB de verdade** foi conferido no dia do lançamento (24 de dezembro de 2026), à parte dos testes, que nunca tocam na internet. As respostas têm exatamente os campos que o código espera. De 122 músicas conhecidas, de paradas públicas, 110 vieram com a letra que acompanha, 4 só com o texto, 5 marcadas como instrumentais e 3 sem nada, em 142 pedidos e sem nenhum erro. Uma tinha os tempos de outra gravação (o último verso depois do fim da música), e a Trilha usou só o texto, como deve. No site publicado, a letra apareceu, acendeu a linha certa e continuou lá sem internet.
 
 ### Não conferido
 
-- O LRCLIB de verdade: a rede em que a versão foi feita não o alcança.
+- Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. No artefato do Claude, a aparência.
+
+## Versão 1.9.1
+
+A pessoa olhou a aba Curvas do equalizador e perguntou: "não entendi, como só tem 5 curvas se também tem as curvas de músicas individuais?". Pediu então: "Contar curvas próprias" e "procure melhorias gerais de usabilidade, interface e minimalismo".
+
+### As curvas próprias
+
+A tela contava só as curvas com nome. As próprias (os valores escritos na regra de uma música) existiam apenas na lista de regras. Agora o título diz quantas há de cada tipo, e um toque troca os cartões. Por dentro, em `docs/ARQUITETURA.md`, 19.7. **"Curva própria"** é o nome que a pessoa lê, aqui e em toda a interface.
+
+### A limpeza das telas
+
+Todas as telas foram olhadas com uma biblioteca grande, no computador e no celular, nos dois temas. Mudou o que era repetido, desalinhado ou sem uso ali; o jeito de usar o app e a cara dele ficaram.
+
+- **O nome da tela, uma vez.** No celular, ele aparecia na barra do alto e de novo, enorme, logo embaixo.
+- **A seta de voltar** (celular) agora existe em toda tela que não é uma das quatro abas. Álbuns, Curtidas e o equalizador não tinham.
+- **Menos botões iguais.** A barra lateral tinha "Buscar" ao lado do campo de busca, e "Playlists" ao lado de "Suas playlists". O menu ⋯ da música que toca repetia tocar, curtir e a playlist, que já estão à vista no player, e oferecia pôr na fila a própria música. O + do celular aparecia em todas as telas.
+- **A ordem das listas** (celular) ocupava duas linhas de botões, antes da primeira capa. Virou um botão, com a ordem de agora escrita.
+- **A Biblioteca** (celular) mostra a conta de cada parte.
+- **Ajustes** perdeu os quatro cartões de números (uma frase diz o mesmo), a tabela de atalhos (está em "Ver atalhos" e na tecla ?) e a seção de exemplos para quem não os tem. O que apaga dados ficou junto, no fim.
+- **Alinhamento** (celular): as listas começam na mesma margem dos títulos.
+- **Um defeito antigo**, achado pelo teste de estresse: com a tela de montar uma playlist aberta, o "Desfazer" de um aviso que tirava a única música deixava o foco do teclado na página de baixo.
+
+### Decisões que não devem mudar sem motivo
+
+- **"Curvas com nome" e "curvas próprias" nunca somam caladas:** onde aparece um número só (Ajustes), ele é a soma das duas; onde há espaço, os dois.
+- **Um item de menu não repete um botão que está na mesma tela,** nem leva para a tela em que a pessoa já está.
+- **O computador e o celular podem mostrar a mesma escolha de jeitos diferentes** (chips e menu), mas nunca os dois ao mesmo tempo.
+
+### Como foi conferido
+
+- **`tests/navegar.mjs`** (13 etapas), novo, mais uma etapa em `tests/equalizador.mjs` e uma em `tests/playlists.mjs`, e a bateria inteira, sem erros no console.
+- Fotos de todas as telas, antes e depois, em 1360, 1018 e 360 px.
+
+### Não conferido
+
 - Um celular de verdade, o Windows, o iPhone, o Firefox e o Safari. No artefato do Claude, a aparência.

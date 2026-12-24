@@ -419,10 +419,11 @@
     });
     return toText(out);
   }
-  // Quantas curvas com nome e quantas regras valem.
+  // Quantas curvas com nome, quantas próprias (os valores escritos na regra de uma música) e quantas regras valem.
   function count(lines) {
     const d = parse(lines);
-    return { curves: [...d.info.values()].filter((x) => !x.own).length, rules: d.rules.length };
+    const own = (name) => !!(d.info.get(name) || {}).own;
+    return { curves: [...d.info.keys()].filter((n) => !own(n)).length, own: d.rules.filter((r) => own(r.curve)).length, rules: d.rules.length };
   }
 
   /* ---------- colar ---------- */

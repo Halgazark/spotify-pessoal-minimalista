@@ -130,8 +130,8 @@
   const under = (sub, usual) => esc(typeof sub === 'string' ? sub : usual);
   const albumCard = (a, sub) =>
     card({ go: 'album', id: a.id, title: a.title, sub: under(sub, [a.artist, a.year || ''].filter(Boolean).join(' · ')), art: cover(a.cover, { hue: u.hueOf(a.title), fb: a.cover0 }), ctx: 'album:' + a.id, menu: 'album:' + a.id, on: P.current && L.albumOf.get(P.current) === a.id });
-  const artistCard = (r) =>
-    card({ go: 'artista', id: r.id, title: r.name, sub: 'Artista', art: cover(r.cover, { cls: 'round', hue: u.hueOf(r.name), fb: r.cover0 }), ctx: 'artist:' + r.id, menu: 'artist:' + r.id, round: true });
+  const artistCard = (r, sub) =>
+    card({ go: 'artista', id: r.id, title: r.name, sub: under(sub, songsIn(r.tracks)), art: cover(r.cover, { cls: 'round', hue: u.hueOf(r.name), fb: r.cover0 }), ctx: 'artist:' + r.id, menu: 'artist:' + r.id, round: true });
   const playlistCard = (p, sub) =>
     card({ go: 'playlist', id: p.id, title: p.name, sub: under(sub, songsIn(L.playlistTracks(p))), art: mosaic(L.playlistCovers(p), u.hueOf(p.name)), ctx: 'playlist:' + p.id, menu: 'playlist:' + p.id });
   const songsIn = (ids) => u.plural(ids.length, 'música', 'músicas');
@@ -148,7 +148,7 @@
     const it = { album: L.albums, artist: L.artists, playlist: L.playlists, genre: L.genres, decade: L.decades }[s.type]?.get(s.type === 'decade' ? +s.id : s.id);
     if (!it) return '';
     if (s.type === 'album') return albumCard(it, it.loose ? it.artist : `${kind} · ${it.artist}`);
-    if (s.type === 'artist') return artistCard(it);
+    if (s.type === 'artist') return artistCard(it, kind);
     if (s.type === 'playlist') return playlistCard(it, `${kind} · ${songsIn(L.playlistTracks(it))}`);
     return card({ go: s.type === 'genre' ? 'genero' : 'decada', id: it.id, title: it.name, sub: `${kind} · ${songsIn(it.tracks)}`, art: `<div class="mix-art" style="--h:${u.hueOf(it.name)}">${icon('note')}</div>`, ctx: `${s.type}:${it.id}` });
   }
@@ -716,6 +716,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
 
   /* ---------- navegação ---------- */
   const TOP = ['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'equalizador', 'ajustes'];
+  // As quatro abas do celular. As outras telas ficam dentro de uma delas (TAB, abaixo) e têm a seta de voltar.
+  const ROOT = ['inicio', 'busca', 'biblioteca', 'ajustes'];
   const SECTION = { album: 'albuns', artista: 'artistas', playlist: 'playlists', genero: 'busca', decada: 'busca', mix: 'inicio' };
   // No celular só há 4 abas: o que mora na Biblioteca acende a aba Biblioteca.
   const TAB = { albuns: 'biblioteca', artistas: 'biblioteca', musicas: 'biblioteca', curtidas: 'biblioteca', playlists: 'biblioteca', retrospectiva: 'biblioteca', album: 'biblioteca', artista: 'biblioteca', playlist: 'biblioteca', genero: 'busca', decada: 'busca', mix: 'inicio', equalizador: 'ajustes' };
@@ -749,8 +751,11 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     UI.route = route;
     render({ scroll: 0, focus: !opts.silent });
   }
+  // Aberta direto (pelo endereço, ou ao reabrir o app), uma tela do celular não tem anterior: Voltar leva à aba dela.
+  const upper = () => (UI.mobile.matches && !ROOT.includes(UI.route.v) ? TAB[UI.route.v] || 'inicio' : '');
   function step(d) {
     const i = UI.hi + d;
+    if (i < 0 && upper()) return go(upper(), { replace: true });
     if (i < 0 || i >= UI.hist.length) return;
     keepPlace();
     UI.hi = i;
@@ -769,6 +774,19 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       location.replace('#' + name);
     } catch {}
   }
+  // No celular, com a capa e o nome à vista, a barra do alto não repete o nome e continua a cor da capa. O nome entra
+  // nela quando o da página sobe para fora da tela.
+  const heroSeen = new IntersectionObserver((es) => $('.top').classList.toggle('on-hero', es.pop().isIntersecting), { root: main });
+  function seeHero() {
+    const top = $('.top');
+    const hero = view.querySelector('.hero');
+    const h1 = hero && hero.querySelector('h1');
+    heroSeen.disconnect();
+    top.classList.toggle('on-hero', !!h1 && h1.getBoundingClientRect().bottom > main.getBoundingClientRect().top);
+    if (!h1) return;
+    top.style.setProperty('--tint', getComputedStyle(hero).getPropertyValue('--tint'));
+    heroSeen.observe(h1);
+  }
   function render(o = {}) {
     const r = UI.route;
     for (const l of [...UI.lists]) l.destroy();
@@ -777,10 +795,13 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const pos = o.keep ? shelfPos() : o.shelves;
     view.innerHTML = out.html || '';
     $('#top-title').textContent = out.bar || out.title || '';
-    $('.top').classList.toggle('sub', !TOP.includes(r.v));
+    const top = $('.top');
+    top.classList.toggle('sub', !ROOT.includes(r.v));
+    top.dataset.v = r.v;
     if (out.mount) out.mount(view);
     if (o.keep) main.scrollTop = o.keep;
     else main.scrollTop = o.scroll || 0;
+    seeHero();
     if (pos && pos.size) for (const sh of shelves()) if (pos.has(shelfName(sh))) sh.scrollLeft = pos.get(shelfName(sh));
     for (const l of UI.lists) l.draw();
     const nav = TOP.includes(r.v) ? r.v : SECTION[r.v] || '';
@@ -792,7 +813,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       else a.removeAttribute('aria-current');
     }
     for (const a of $$('#side-pls a')) a.classList.toggle('on', r.v === 'playlist' && r.id === a.dataset.id);
-    $('#back').disabled = UI.hi <= 0;
+    $('#back').disabled = UI.hi <= 0 && !upper();
     $('#fwd').disabled = UI.hi >= UI.hist.length - 1;
     syncHash();
     // No título, para o leitor de tela dizer qual é a tela; mas não se ela já pôs o foco num campo (a busca do celular).
@@ -969,7 +990,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         b.setAttribute('role', it.on === undefined ? 'menuitem' : 'menuitemcheckbox');
         if (it.on !== undefined) b.setAttribute('aria-checked', String(it.on));
         if (it.danger) b.className = 'danger';
-        b.innerHTML = `${icon(it.icon || 'note')}<span>${esc(it.label)}</span>${it.sub ? `<span class="k">${icon('right')}</span>` : it.on ? `<span class="k on">${icon('check')}</span>` : it.key ? `<span class="k">${esc(it.key)}</span>` : ''}`;
+        b.innerHTML = `${it.icon === '' ? '' : icon(it.icon || 'note')}<span>${esc(it.label)}</span>${it.sub ? `<span class="k">${icon('right')}</span>` : it.on ? `<span class="k on">${icon('check')}</span>` : it.key ? `<span class="k">${esc(it.key)}</span>` : ''}`;
         b.onclick = () => {
           if (it.sub) return fill(it.sub(), { list, back });
           const keep = it.run && it.run() === false;
@@ -1124,11 +1145,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
 
   // "Ir para o artista": com mais de um artista, abre a lista deles (como no Spotify).
-  function artistItems(names) {
-    const seen = new Set();
+  function artistItems(names, but) {
+    const seen = new Set([but]);
     const list = names.map((n) => ({ n, id: artistId(n) })).filter((x) => x.id && !seen.has(x.id) && seen.add(x.id));
     const to = (x) => () => go({ v: 'artista', id: x.id });
-    if (list.length < 2) return list.map((x) => ({ label: 'Ir para o artista', icon: 'artist', run: to(x) }));
+    // Na página de um deles (`but`), "o artista" não diria qual.
+    if (list.length < 2) return list.map((x) => ({ label: but && names.length > 1 ? `Ir para ${x.n}` : 'Ir para o artista', icon: 'artist', run: to(x) }));
     return [{ label: 'Ir para o artista', icon: 'artist', sub: () => list.map((x) => ({ label: x.n, icon: 'artist', run: to(x) })) }];
   }
   function trackMenu(anchor, id, list, k) {
@@ -1136,23 +1158,28 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!t) return;
     const albumId = L.albumOf.get(id);
     const pl = list && list.o.playlist;
-    const now = !list && id === P.current && t.src !== 'demo'; // o ⋯ da música que está tocando
+    const now = !list && id === P.current; // o ⋯ da música que está tocando: ali, tocar, curtir e + já estão à vista
+    const at = (list && !fluxoOn() && UI.route) || {}; // a página em que a lista está: "Ir para" ela não leva a lugar nenhum
     menu(
       anchor,
       [
-        { label: 'Tocar', icon: 'play', run: () => (list ? list.play(k) : P.playContext([id], 0, null)) },
-        { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext([id]), toast('Vai tocar a seguir', { key: 'fila' })) },
-        { label: 'Adicionar à fila', icon: 'list', run: () => queueMany([id]) },
-        { label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub([id]) },
-        { label: t.liked ? 'Descurtir' : 'Curtir', icon: t.liked ? 'heartf' : 'heart', run: () => like(id) },
-        ...(list && list.paintSel && list.items.length > 1 ? [{ label: 'Selecionar', icon: 'check', key: FINE ? 'Ctrl + clique' : '', run: () => selStart(id) }] : []),
-        '-',
-        ...(albumId && t.album ? [{ label: 'Ir para o álbum', icon: 'album', run: () => go({ v: 'album', id: albumId }) }] : []),
-        ...artistItems(L.artistsOf(t)),
+        ...(now
+          ? []
+          : [
+              { label: 'Tocar', icon: 'play', run: () => (list ? list.play(k) : P.playContext([id], 0, null)) },
+              { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext([id]), toast('Vai tocar a seguir', { key: 'fila' })) },
+              { label: 'Adicionar à fila', icon: 'list', run: () => queueMany([id]) },
+              { label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub([id]) },
+              { label: t.liked ? 'Descurtir' : 'Curtir', icon: t.liked ? 'heartf' : 'heart', run: () => like(id) },
+              ...(list && list.paintSel && list.items.length > 1 ? [{ label: 'Selecionar', icon: 'check', key: FINE ? 'Ctrl + clique' : '', run: () => selStart(id) }] : []),
+              '-',
+            ]),
+        ...(albumId && t.album && !(at.v === 'album' && at.id === albumId) ? [{ label: 'Ir para o álbum', icon: 'album', run: () => go({ v: 'album', id: albumId }) }] : []),
+        ...artistItems(L.artistsOf(t), at.v === 'artista' ? at.id : null),
         ...(pl ? [{ label: 'Remover desta playlist', icon: 'x', run: () => removeFromPlaylist(pl, list.items[k]) }] : []),
-        ...(now ? [{ label: t.lyr ? 'Trocar letra…' : 'Buscar letra…', icon: 'mic', run: () => void V.letras.pick(id) }] : []),
+        ...(now && t.src !== 'demo' ? [{ label: t.lyr ? 'Trocar letra…' : 'Buscar letra…', icon: 'mic', run: () => void V.letras.pick(id) }] : []),
         { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('t:' + id) },
-        { label: 'Detalhes do arquivo', icon: 'info', run: () => void details(t) },
+        ...(now && !$('#np').hidden ? [] : [{ label: 'Detalhes do arquivo', icon: 'info', run: () => void details(t) }]), // em "Tocando agora", é uma das abas
         '-',
         { label: 'Remover da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk([id]) },
       ],
@@ -1591,15 +1618,16 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#app').inert = fluxoOn();
     if (UI.npOpener && UI.npOpener.isConnected) UI.npOpener.focus({ preventScroll: true });
   }
-  // De onde vem a música: "Tocando de Álbum · Faróis", "Tocando de Curtidas", "Tocando da fila".
+  // De onde vem a música: "Tocando de Álbum · Faróis", "Tocando de Curtidas", "Tocando da fila". No celular, só o nome.
   function fromHTML() {
     const src = P.fromQueue ? { type: 'queue' } : P.ctx && P.ctx.src;
     if (!src || !P.current) return '';
-    if (src.type === 'queue') return 'Tocando da <b>fila</b>';
+    const pre = (s) => `<span class="t-wide">${s} </span>`;
+    if (src.type === 'queue') return pre('Tocando da') + '<b>fila</b>';
     const kind = SRC_NAMES[src.type];
     const name = src.name && src.name !== kind ? String(src.name) : '';
-    if (!kind) return name ? `Tocando de <b>${esc(name)}</b>` : '';
-    return name ? `Tocando de ${esc(kind)} · <b>${esc(name)}</b>` : `Tocando de <b>${esc(kind)}</b>`;
+    if (!kind) return name ? `${pre('Tocando de')}<b>${esc(name)}</b>` : '';
+    return name ? `${pre(`Tocando de ${esc(kind)} ·`)}<b>${esc(name)}</b>` : `${pre('Tocando de')}<b>${esc(kind)}</b>`;
   }
   function paintNp() {
     const np = $('#np');
@@ -1609,8 +1637,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#np-art').outerHTML = (t ? cover(L.coverOf(t), { full: true, hue: u.hueOf(t.album), alt: t.album ? `Capa de ${t.album}` : '', fb: t.cover }) : cover(null)).replace('class="cover', 'id="np-art" class="cover');
     $('#np-title').textContent = t ? t.title : 'Nada tocando';
     $('#np-artist').innerHTML = t ? artistLinks(t, 0) : '';
-    $('#np-q').textContent = t ? L.quality(t) : '';
-    $('#np-q').hidden = !(t && L.quality(t));
+    const q = t ? L.quality(t) : '';
+    // No celular, o formato divide a linha com os tempos e com a curva: "FLAC 24/96", "MP3 320".
+    $('#np-q').innerHTML = `<span class="t-wide">${esc(q)}</span><span class="t-slim">${esc(q.replace(' · ', ' ').replace('-bit', '').replace(/ (kHz|kbps)/, ''))}</span>`;
+    $('#np-q').hidden = !q;
     $('#np-from').innerHTML = fromHTML();
     for (const b of $$('#np .seg button')) b.setAttribute('aria-selected', String(b.dataset.tab === UI.npTab));
     const panel = $('#np-panel');

@@ -21,6 +21,7 @@ Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. S
 2. **Um destaque por vez.** O destaque marca o que está ativo (a música tocando, o botão principal, o modo ligado). Nunca é decoração.
 3. **Separar por espaço, não por linha.** Linhas só em divisões estruturais: barra lateral, barra do player, cabeçalho de lista.
 4. **Texto curto.** Títulos grandes e diretos, sem frases de efeito.
+   - **Uma vez cada coisa** (1.9.1): o nome da tela, um botão, uma explicação. O que já está à vista não se repete num menu, nem em outro canto da mesma tela.
 5. **Pronto para teclado e toque.** Todo controle tem foco visível e área de toque de 44 px.
 
 ## Cores
@@ -101,7 +102,7 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | 760 a 899 px | O + (pôr a música numa playlist) também some da barra do player; continua no menu ⋯ e na tecla A |
 | Até 1100 px | A coluna "Álbum" das listas some |
 | Até 1239 px | O botão "tela cheia" some da barra do player (a capa e o título também abrem a tela cheia) |
-| Abaixo de 760 px | Celular: abas embaixo (Início, Buscar, Biblioteca, Ajustes); mini player de 64 px com uma linha de progresso de 2 px no topo, que abre "Tocando agora" em qualquer ponto fora dos botões; cabeçalhos centralizados; atalhos do Início em 2 colunas; a tela de montar uma playlist ocupa tudo, com duas abas |
+| Abaixo de 760 px | Celular: barra no alto de 60 px, com o nome da tela (veja "Barra do alto"); abas embaixo (Início, Buscar, Biblioteca, Ajustes); mini player de 64 px com uma linha de progresso de 2 px no topo, que abre "Tocando agora" em qualquer ponto fora dos botões; cabeçalhos centralizados; atalhos do Início em 2 colunas; a tela de montar uma playlist ocupa tudo, com duas abas |
 | Até 349 px (celular pequeno, zoom do Android no máximo, duas janelas lado a lado) | Os botões dos cabeçalhos perdem o ícone e podem quebrar de linha; some a etiqueta "Fluxo" ao lado do nome; até 340 px, os números da curva ficam em 12 px, mais juntos |
 | Altura até 480 px, deitado (1.7.1) | "Tocando agora": a capa à esquerda (até 38% da largura), o nome, a barra e os botões à direita, tudo na primeira tela; as abas ficam embaixo, e a tela inteira rola |
 
@@ -119,7 +120,8 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Tocar (`.play`) | Barra, cabeçalhos | Círculo `--ink` com ícone `--bg`; `.big` tem 64 px e `.accent` usa o destaque. Pulsa enquanto carrega |
 | Botão flutuante (`.fab`) | Sobre capas | 48 px, aparece ao passar o mouse; escondido em telas de toque |
 | Cartão (`.card`) | Grades e prateleiras | Capa quadrada, nome (1 linha), apoio (até 2 linhas). O cartão todo é clicável (`.c-link::after`) |
-| Atalho (`.start`) | Topo do Início | Botão de 44 px em pílula, sem borda, fundo `--panel`, ícone em `--mute`. Fica na linha da saudação, à direita. No celular, grade de 2 colunas, 48 px de altura e cantos de 10 px, com Curtidas e Retrospectiva junto (no computador, elas estão na barra lateral); se sobrar um sozinho, ele ocupa a linha |
+| Barra do alto (`.top`), no celular | Todas as telas | O nome da tela aparece uma vez só (1.9.1): na barra, com o `<h1>` da página escondido, mas presente para o leitor de tela; numa tela com cabeçalho de capa, embaixo da capa, e a barra fica sem o nome e com a cor em que o cabeçalho começa (`.on-hero`, 42% do `--tint`) até o nome sair da tela. A seta de voltar aparece em toda tela que não é uma das quatro abas. O + de adicionar músicas só aparece na Biblioteca |
+| Atalho (`.start`) | Topo do Início; Biblioteca, no celular | Botão de 44 px em pílula, sem borda, fundo `--panel`, ícone em `--mute`. Fica na linha da saudação, à direita. No celular, grade de 2 colunas, 48 px de altura e cantos de 10 px, com Curtidas e Retrospectiva junto (no computador, elas estão na barra lateral); se sobrar um sozinho, ele ocupa a linha. Na Biblioteca do celular (1.9.1), os mesmos botões, com a conta de cada um à direita, em `--mute` |
 | Capa com ícone (`.src-art`) | Prateleira "Continue ouvindo" | Curtidas e Mix do dia, que não têm capa própria: as capas das músicas deles, escurecidas em 46%, com um ícone branco de 32% no meio. Um gênero ou uma década é um quadrado na cor do nome, com o ícone de nota |
 | Cabeçalho (`.hero`) | Telas de detalhe | Capa grande com sombra, tipo ("Álbum"), título enorme, metadados separados por "·" |
 | Lista de músicas (`.tl`) | Álbuns, playlists, busca | Colunas: número (vira ▶ ao passar o mouse, vira barrinhas de equalizador na música tocando), título e artista, álbum, curtir, duração, mais. Linha tocando com título no destaque. Linha selecionada com 14% do destaque no fundo e um ✓ depois do nome. Com o mouse, os nomes do artista e do álbum são links; com o dedo, a linha inteira toca a música, e as páginas deles ficam no menu ⋯ |
@@ -128,7 +130,9 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Montar uma playlist (`.dlg.montar`) | "Nova playlist", "Adicionar músicas", "Editar playlist" | Diálogo de até 980 × 780 px em duas colunas: à esquerda, de onde tirar (busca, chips e a lista); à direita, a playlist (até 400 px, com 3% de `--ink` no fundo). O nome, com 26 px, se edita no lugar. Linhas de 60 px com capa de 44 px; tocar na capa ouve um trecho. O + é um círculo de 28 px (alvo de 44 px), que vira ✓ no destaque quando a música entra. No celular, tela cheia com duas abas ("Adicionar" e "Na playlist 12"), e o × no lugar do voltar |
 | Sugestões (`.mt-sug`) | Embaixo de cada playlist | As mesmas linhas, em colunas de pelo menos 340 px, com o + e "Mostrar outras" no cabeçalho |
 | Prateleira (`.shelf`) | Início, artista | Nenhuma capa cortada no computador: a coluna cresce para caber um número inteiro. Setas ‹ › no cabeçalho, que somem quando cabe tudo, e setas do teclado entre cartões. Cada uma tem um tipo de coisa só; "Continue ouvindo" mistura, e por isso o apoio diz o que cada cartão é ("Playlist · 23 músicas", "Álbum · Artista"). A que a pessoa rolou fica no lugar quando a tela se refaz |
-| Chips (`.chip`) | Ordenação | Pílula de 36 px (alvo de 44 px); escolhido = fundo `--ink` |
+| Chips (`.chip`) | Ordenação, no computador | Pílula de 36 px (alvo de 44 px); escolhido = fundo `--ink` |
+| Botão de ordem (`.sort-b`) | Álbuns, Artistas e Músicas, no celular (1.9.1) | No lugar dos chips, que ocupariam duas linhas: um botão com o ícone `sort` e a ordem de agora, na linha da contagem. Abre um menu com as outras e um ✓ na atual |
+| Explicação (`.hint`) | Ajustes, Artistas, playlist, biblioteca vazia | 14 px em `--mute`, embaixo do que explica. É o tamanho de toda nota pequena |
 | Chave (`.sw`) | Ajustes | 52 × 30 px (alvo de 44 px de altura), `role="switch"` |
 | Abas (`.seg`) | Tela cheia, Equalizador | Segmentos em pílula: Letra, A seguir, Detalhes; Agora, Curvas, Arquivo |
 | Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu (com "Voltar"). "Ir para o artista" de uma música com vários artistas abre um submenu com cada um |
@@ -138,7 +142,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Arrastar arquivos (`#drop`) | Janela inteira | Véu translúcido com desfoque e a mensagem para soltar |
 | Faixas (`.range`) | Progresso e, só no computador, volume (1.7.1: no celular quem manda é o botão do aparelho, e a Trilha toca no máximo dela) | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia, no progresso e no volume). Alvo de 44 px de altura |
 | Resumo (`.r-hero`) | Retrospectiva | Painel tingido com o destaque (segue a cor da capa), frase curta, o tempo ouvido em número enorme e quatro ondas finas saindo pela direita (`::after`), na cor do destaque. No celular, as ondas ficam menores, no canto de cima |
-| Número (`.stat`) | Retrospectiva, Ajustes | Cartão `--panel` com o número em negrito e a legenda embaixo. 4 colunas; 2 no celular |
+| Número (`.stat`) | Retrospectiva | Cartão `--panel` com o número em negrito e a legenda embaixo. 4 colunas; 2 no celular |
 | Ranking (`.r-song`) | Retrospectiva | Posição, capa, título e artista, "N vezes". A linha inteira toca; ao passar o mouse, a posição vira ▶. Música que saiu da biblioteca fica apagada, com "fora da biblioteca" |
 | Barras de artista (`.r-bar`) | Retrospectiva | Barra de 8 px em `--coral`, proporcional ao primeiro, com o número ao lado |
 | Destaque (`.r-fact`) | Retrospectiva | Ícone, frase em negrito ("12 dias seguidos") e uma linha de contexto. No máximo 4 |
@@ -261,6 +265,7 @@ Versão 1.8. A ideia é uma só: **cada música tem o som dela, e quem troca é 
 - **A página** tem três abas:
   - **Agora:** um cartão `--panel` com a música, o nome da curva em 24 px, de onde ela vem ("Escolhida para esta música", "Escolhida para todas de Maré Alta") e o desenho. Ao lado (embaixo, no celular), "Trocar a curva". Depois, "Intensidade" e "Últimas músicas", com o nome da curva de cada uma no destaque.
   - **Curvas:** "Criar curva" e "Colar equalizações", a busca em pílula, os cartões e "Onde cada curva toca". A regra de uma música que não está na biblioteca fica com a capa em 45%.
+    - **Todas as curvas são contadas** (1.9.1). O título diz "Curvas com nome 5" e, na mesma linha, à direita, "32 curvas próprias ›" ("32 próprias ›" no celular). Um toque troca os cartões pelas próprias, que são os valores escritos na regra de uma música: o cartão leva o nome da música e do artista. O mesmo lugar, então, diz "5 com nome ›" e volta. Até a 1.9, a tela dizia só "Curvas 5", e quem tinha curvas em músicas achava que elas não contavam.
   - **Arquivo:** linhas como as de Ajustes (`.set-row`): o que faz, em negrito, uma frase e o botão. "Como escrever o texto" abre ali mesmo, com uma seta ao lado que gira.
   - **Sem nenhuma curva**, nada de abas: uma frase, "Colar equalizações" (principal) e "Criar curva".
 - **Escolher uma curva** (`.ez-tile`): botões de pelo menos 124 × 90 px com o desenho e o nome. O escolhido tem borda de 2 px no destaque e 7% dele no fundo. Com o mouse em cima, a borda fica em `--ink`; no toque, não, porque ficaria presa no último botão tocado. Tocar num deles já faz ouvir, e nada fica salvo: o cartão diz "Ouvindo, sem salvar ainda", e **"Só esta música"** e **"Todas deste artista"** sobem para o pé da tela, sempre à vista (`.ez-use.on`), até a pessoa decidir. O que já vale tem um ✓.
@@ -271,6 +276,7 @@ Versão 1.8. A ideia é uma só: **cada música tem o som dela, e quem troca é 
 - **No player:** o botão `eq` na barra (a partir de 1000 px), ligado quando há uma curva tocando; em "Tocando agora" e no Fluxo, uma etiqueta com o nome da curva ("Sem curva", "Experimentando", "Desligado"). A etiqueta só existe para quem tem alguma curva: quem não usa o equalizador não vê nada de novo.
 - **Palavras.** A pessoa lê "curva", "regra", "intensidade", "grave" e "agudo". Não lê dB, ganho, banda, preamp, limitador nem Q. Quando o volume baixa para a curva caber, o cartão diz "toca mais baixo, para não distorcer". Hz aparece só como nome da faixa. "Sem equalização" é a curva plana; `plano` só no texto.
 - **Excluir** pergunta antes e lista as regras que saem junto. Toda mudança tem "Desfazer" no aviso.
+- **Uma busca sem resultado** diz isso uma vez só, com o que foi procurado (Nada encontrado para “xyz”).
 
 ## Aparelhos conectados
 

@@ -247,6 +247,7 @@
     minus: '<path d="M5 12h14"/>',
     undo: '<path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    sort: '<path d="M7 5v14M3.5 15.5 7 19l3.5-3.5M13 7h7.5M13 12h5.5M13 17h3"/>',
     sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     eq: '<path d="M6 4v9M6 17.5V20M12 4v2.5M12 11v9M18 4v6.5M18 15v5"/><circle cx="6" cy="15.2" r="2.2"/><circle cx="12" cy="8.8" r="2.2"/><circle cx="18" cy="12.8" r="2.2"/>', // equalizador: três controles em pé
     folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
@@ -291,7 +292,7 @@
   // completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.9';
+  V.versao = '1.9.1';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

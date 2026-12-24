@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9">
+<meta name="versao" content="1.9.1">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -27,7 +27,6 @@
     <a class="brand" href="#inicio" data-go="inicio" aria-label="Trilha, início"><span class="logo" aria-hidden="true"></span><span class="label">Trilha</span></a>
     <nav class="nav" aria-label="Principal">
       <a href="#inicio" data-go="inicio" data-nav="inicio" title="Início"><i data-ic="home"></i><span class="label">Início</span></a>
-      <a href="#busca" data-go="busca" data-nav="busca" title="Buscar"><i data-ic="search"></i><span class="label">Buscar</span></a>
       <a href="#retrospectiva" data-go="retrospectiva" data-nav="retrospectiva" title="Retrospectiva"><i data-ic="stats"></i><span class="label">Retrospectiva</span></a>
     </nav>
     <p class="side-h label">Sua coleção</p>
@@ -36,10 +35,10 @@
       <a href="#albuns" data-go="albuns" data-nav="albuns" title="Álbuns"><i data-ic="album"></i><span class="label">Álbuns</span></a>
       <a href="#artistas" data-go="artistas" data-nav="artistas" title="Artistas"><i data-ic="artist"></i><span class="label">Artistas</span></a>
       <a href="#musicas" data-go="musicas" data-nav="musicas" title="Músicas"><i data-ic="note"></i><span class="label">Músicas</span></a>
-      <a href="#playlists" data-go="playlists" data-nav="playlists" title="Playlists"><i data-ic="list"></i><span class="label">Playlists</span></a>
+      <a class="rail" href="#playlists" data-go="playlists" data-nav="playlists" title="Playlists"><i data-ic="list"></i><span class="label">Playlists</span></a>
     </nav>
     <div class="side-pl">
-      <div class="side-row"><p class="side-h label">Suas playlists</p><button class="ib sm label" data-act="new-playlist" aria-label="Nova playlist" title="Nova playlist"><i data-ic="plus"></i></button></div>
+      <div class="side-row"><a class="side-h label" href="#playlists" data-go="playlists" data-nav="playlists" title="Ver todas as playlists">Suas playlists</a><button class="ib sm label" data-act="new-playlist" aria-label="Nova playlist" title="Nova playlist"><i data-ic="plus"></i></button></div>
       <div class="side-new" id="side-new" aria-hidden="true"><i data-ic="plus"></i><span class="label">Nova playlist</span></div>
       <nav class="nav pls" id="side-pls" aria-label="Suas playlists"></nav>
     </div>
@@ -54,7 +53,7 @@
       <button class="ib" id="back" aria-label="Voltar" title="Voltar (Alt+←)"><i data-ic="left"></i></button>
       <button class="ib" id="fwd" aria-label="Avançar" title="Avançar (Alt+→)"><i data-ic="right"></i></button>
     </div>
-    <h1 class="top-title" id="top-title"></h1>
+    <p class="top-title" id="top-title" aria-hidden="true"></p>
     <label class="search" id="topsearch">
       <i data-ic="search"></i>
       <input id="q" type="search" placeholder="O que você quer ouvir?" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca">

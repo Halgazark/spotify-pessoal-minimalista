@@ -19,16 +19,29 @@
     UI.refresh();
   };
   UI.setSort = setSort;
-  const chips = (key, options, current) =>
-    `<div class="chips" role="group" aria-label="Ordenar">${options
-      .map(([v, label]) => `<button class="chip" data-act="sort" data-key="${key}" data-val="${v}" aria-pressed="${v === current}">${esc(label)}</button>`)
+  // A ordem de cada lista, com a de costume primeiro. No computador, os botões ficam lado a lado (chips); no celular,
+  // onde ocupariam duas linhas, um só mostra a ordem de agora e abre as outras num menu (sortBtn).
+  const SORTS = {
+    albuns: [['added', 'Recentes'], ['title', 'A–Z'], ['artist', 'Artista'], ['year', 'Ano'], ['plays', 'Mais tocados']],
+    artistas: [['name', 'A–Z'], ['plays', 'Mais tocados'], ['tracks', 'Mais músicas']],
+    musicas: [['artist', 'Artista'], ['title', 'Título'], ['album', 'Álbum'], ['added', 'Adicionadas'], ['plays', 'Mais tocadas'], ['duration', 'Duração']],
+  };
+  const sortOf = (key) => (SORTS[key].find(([v]) => v === S()[key]) || SORTS[key][0])[0];
+  const chips = (key) =>
+    `<div class="chips sorts" role="group" aria-label="Ordenar">${SORTS[key]
+      .map(([v, label]) => `<button class="chip" data-act="sort" data-key="${key}" data-val="${v}" aria-pressed="${v === sortOf(key)}">${esc(label)}</button>`)
       .join('')}</div>`;
+  const sortBtn = (key) => {
+    const label = SORTS[key].find(([v]) => v === sortOf(key))[1];
+    return `<button class="btn sm sort-b" data-act="sort-menu" data-key="${key}" aria-haspopup="menu" aria-label="Ordenar: ${esc(label)}">${icon('sort')}${esc(label)}</button>`;
+  };
+  UI.sortItems = (key) => SORTS[key].map(([v, label]) => ({ label, icon: '', on: v === sortOf(key), run: () => setSort(key, v) }));
   const dur = (ids) => u.fmtLong(ids.reduce((s, id) => s + ((L.tracks.get(id) || {}).duration || 0), 0));
   const actions = (ctx, extra = '') =>
     `<div class="actions"><button class="play big accent" data-act="play" data-ctx="${esc(ctx)}" aria-label="Tocar">${icon('play')}</button><button class="ib mode" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="${P.shuffle}" title="Aleatório (S)">${icon('shuffle')}</button>${extra}<button class="ib" data-act="ctx-menu" data-ctx="${esc(ctx)}" aria-label="Mais opções">${icon('more')}</button></div>`;
   const hero = (o) =>
     `<header class="hero${o.cls ? ' ' + o.cls : ''}" style="--tint:${o.tint}${o.hue != null ? `;--h:${o.hue}` : ''}"><div class="h-art">${o.art}</div><div class="h-txt"><p class="kind">${esc(o.kind)}</p><h1>${esc(o.title)}</h1><p class="meta">${o.meta}</p></div></header>`;
-  const notFound = () => ({ title: 'Não encontrado', html: `<div class="view"><div class="empty">${icon('info')}<h2>Isto não está mais na biblioteca</h2><button class="btn" data-go="inicio">Ir para o início</button></div></div>` });
+  const notFound = () => ({ title: 'Não encontrado', html: `<div class="view"><h1 class="sr">Não encontrado</h1><div class="empty">${icon('info')}<h2>Isto não está mais na biblioteca</h2><button class="btn" data-go="inicio">Ir para o início</button></div></div>` });
   // Quantos cartões a grade de cada rota já mostrou. Ao redesenhar a mesma tela (uma foto que chegou,
   // uma importação, voltar pelo histórico), a grade volta com todos eles: com só os 120 primeiros, a
   // rolagem guardada passaria do fim e a tela pularia para cima.
@@ -74,7 +87,7 @@
       <h1>Sua biblioteca está vazia</h1>
       <p>Adicione a pasta onde ficam seus MP3, FLAC e outros arquivos de música. Tudo fica neste aparelho: nada é enviado para a internet.</p>
       <div class="row" style="justify-content:center"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
-      <p class="hint">Ou arraste arquivos e pastas para esta janela. <button class="link" data-act="restore-demo">Ver músicas de exemplo</button></p>
+      <p class="hint">${UI.FINE ? 'Ou arraste arquivos e pastas para esta janela. ' : ''}<button class="link" data-act="restore-demo">Ver músicas de exemplo</button></p>
     </div></div>`;
   function notes() {
     const st = L.stats();
@@ -154,8 +167,8 @@
       const genres = [...L.genres.values()].sort((a, b) => b.tracks.length - a.tracks.length).slice(0, 24);
       const decades = [...L.decades.values()].sort((a, b) => b.id - a.id);
       box.innerHTML = L.tracks.size
-        ? `${genres.length ? `<section><div class="sec-h"><h2>Navegue por gênero</h2></div><div class="grid" style="--card:190px">${genres.map((g) => genreTile(g, 'genero')).join('')}</div></section>` : ''}
-           ${decades.length ? `<section style="margin-top:28px"><div class="sec-h"><h2>Por década</h2></div><div class="grid" style="--card:190px">${decades.map((d) => genreTile(d, 'decada')).join('')}</div></section>` : ''}
+        ? `${genres.length ? `<section><div class="sec-h"><h2>Navegue por gênero</h2></div><div class="grid genres">${genres.map((g) => genreTile(g, 'genero')).join('')}</div></section>` : ''}
+           ${decades.length ? `<section style="margin-top:28px"><div class="sec-h"><h2>Por década</h2></div><div class="grid genres">${decades.map((d) => genreTile(d, 'decada')).join('')}</div></section>` : ''}
            ${!genres.length && !decades.length ? `<div class="empty">${icon('search')}<h2>Busque por música, artista ou álbum</h2><p>A busca ignora acentos: “cancao” encontra “Canção”.</p></div>` : ''}`
         : `<div class="empty">${icon('search')}<h2>Nada para buscar ainda</h2><p>Adicione suas músicas primeiro.</p><button class="btn primary" data-act="add-folder">Adicionar pasta</button></div>`;
       return;
@@ -200,20 +213,13 @@
   /* ---------- biblioteca (celular) ---------- */
   views.biblioteca = () => {
     const st = L.stats();
-    const liked = UI.likedIds().length;
-    const item = (go, ic, name, sub, acc) => `<div class="lib-item"><div class="art${acc ? ' acc' : ''}">${icon(ic)}</div><div><button class="nm c-link stretch" data-go="${go}">${esc(name)}</button><p class="sb">${esc(sub)}</p></div></div>`;
+    // Os mesmos botões do alto do Início, com a conta de cada um. As playlists já aparecem embaixo, uma a uma.
+    const item = (go, ic, name, n) => `<button class="btn start phone" data-go="${go}">${icon(ic)}<span>${name}</span>${n == null ? '' : `<i>${u.num(n)}</i>`}</button>`;
     const pls = [...L.playlists.values()].sort((a, b) => b.updated - a.updated);
     return {
       title: 'Biblioteca',
-      html: `<div class="view"><div class="page-h"><h1>Sua biblioteca</h1><button class="btn sm" data-act="add-menu">${icon('plus')}Adicionar</button></div>
-        <div class="lib-list">
-          ${item('curtidas', 'heartf', 'Curtidas', u.plural(liked, 'música', 'músicas'), true)}
-          ${item('albuns', 'album', 'Álbuns', u.plural(st.albums, 'álbum', 'álbuns'))}
-          ${item('artistas', 'artist', 'Artistas', u.plural(st.artists, 'artista', 'artistas'))}
-          ${item('musicas', 'note', 'Músicas', u.plural(st.tracks, 'música', 'músicas'))}
-          ${item('playlists', 'list', 'Playlists', u.plural(pls.length, 'playlist', 'playlists'))}
-          ${item('retrospectiva', 'stats', 'Retrospectiva', 'Seu ano em música')}
-        </div>
+      html: `<div class="view"><h1 class="sr">Biblioteca</h1>
+        <div class="starts lib">${item('curtidas', 'heartf', 'Curtidas', UI.likedIds().length)}${item('albuns', 'album', 'Álbuns', st.albums)}${item('artistas', 'artist', 'Artistas', st.artists)}${item('musicas', 'note', 'Músicas', st.tracks)}${item('retrospectiva', 'stats', 'Retrospectiva')}</div>
         <section><div class="sec-h"><h2>Suas playlists</h2></div><div class="lib-list"><div class="lib-item"><div class="art acc">${icon('plus')}</div><div><button class="nm c-link stretch" data-act="new-playlist">Nova playlist</button><p class="sb">Junte músicas do seu jeito</p></div></div>${pls.map((p) => `<div class="lib-item"><div class="art">${UI.mosaic(L.playlistCovers(p), u.hueOf(p.name))}</div><div><button class="nm c-link stretch" data-go="playlist" data-id="${esc(p.id)}">${esc(p.name)}</button><p class="sb">${esc(u.plural(L.playlistTracks(p).length, 'música', 'músicas'))}</p></div></div>`).join('')}</div></section>
       </div>`,
     };
@@ -221,14 +227,13 @@
 
   /* ---------- álbuns ---------- */
   views.albuns = () => {
-    const sort = S().albuns || 'added';
-    const list = liveAlbums().sort(albumSorts[sort] || albumSorts.added);
+    const list = liveAlbums().sort(albumSorts[sortOf('albuns')]);
     if (!list.length) return { title: 'Álbuns', html: `<div class="view">${pageH('Álbuns', '')}${emptyBlock('album', 'Nenhum álbum ainda', 'Adicione suas músicas e os álbuns aparecem aqui, com capa e tudo.')}</div>` };
     const g = lazyGrid(list, UI.albumCard);
     UI.exportFn = () => ({ sel: '#view', rows: list.map((a) => ({ Álbum: a.title, Artista: a.artist, Ano: a.year || '', Músicas: a.tracks.length, Duração: u.fmtLong(a.duration) })) });
     return {
       title: 'Álbuns',
-      html: `<div class="view">${pageH('Álbuns', u.plural(list.length, 'álbum', 'álbuns'))}${chips('albuns', [['added', 'Recentes'], ['title', 'A–Z'], ['artist', 'Artista'], ['year', 'Ano'], ['plays', 'Mais tocados']], sort)}${g.html}</div>`,
+      html: `<div class="view">${pageH('Álbuns', u.plural(list.length, 'álbum', 'álbuns'), sortBtn('albuns'))}${chips('albuns')}${g.html}</div>`,
       mount: g.mount,
     };
   };
@@ -273,20 +278,19 @@
 
   /* ---------- artistas ---------- */
   views.artistas = () => {
-    const sort = S().artistas || 'name';
     const fns = { name: (a, b) => u.cmp(a.name, b.name), plays: (a, b) => b.plays - a.plays || u.cmp(a.name, b.name), tracks: (a, b) => b.tracks.length - a.tracks.length };
-    const list = [...L.artists.values()].sort(fns[sort] || fns.name);
+    const list = [...L.artists.values()].sort(fns[sortOf('artistas')]);
     if (!list.length) return { title: 'Artistas', html: `<div class="view">${pageH('Artistas', '')}${emptyBlock('artist', 'Nenhum artista ainda', 'Os artistas aparecem conforme você adiciona músicas.')}</div>` };
     const g = lazyGrid(list, UI.artistCard);
     UI.exportFn = () => ({ sel: '#view', rows: list.map((r) => ({ Artista: r.name, Álbuns: r.albums.length, Músicas: r.tracks.length, Plays: r.plays })) });
     // Enquanto a pessoa não decidiu, oferece a busca de fotos (artwork.js): sem foto, o artista mostra
     // a capa de um álbum dele.
     const offer = V.art.offer()
-      ? `<div class="note acc" id="art-offer">${icon('image')}<p><strong>Quer fotos dos artistas?</strong>Sem foto, cada artista aparece com a capa de um álbum. A Trilha pode buscar no Deezer fotos para os artistas e capas para os álbuns que não têm. Vão para a internet só os nomes de artistas, álbuns e músicas.</p><div class="row"><button class="btn primary" data-act="art-yes">Buscar fotos</button><button class="btn" data-act="art-no">Agora não</button></div></div>`
+      ? `<div class="note acc" id="art-offer">${icon('image')}<p><strong>Quer fotos dos artistas?</strong>A Trilha busca no Deezer as fotos e as capas que faltam. Vão para a internet só os nomes de artistas, álbuns e músicas.</p><div class="row"><button class="btn primary" data-act="art-yes">Buscar fotos</button><button class="btn" data-act="art-no">Agora não</button></div></div>`
       : '';
     return {
       title: 'Artistas',
-      html: `<div class="view">${pageH('Artistas', u.plural(list.length, 'artista', 'artistas'))}${offer}${chips('artistas', [['name', 'A–Z'], ['plays', 'Mais tocados'], ['tracks', 'Mais músicas']], sort)}${g.html}</div>`,
+      html: `<div class="view">${pageH('Artistas', u.plural(list.length, 'artista', 'artistas'), sortBtn('artistas'))}${offer}${chips('artistas')}${g.html}</div>`,
       mount: g.mount,
     };
   };
@@ -315,13 +319,12 @@
 
   /* ---------- músicas e curtidas ---------- */
   views.musicas = () => {
-    const sort = S().musicas || 'artist';
-    const ids = L.sorted([...L.tracks.keys()], sort);
-    if (!ids.length) return { title: 'Músicas', html: `<div class="view">${pageH('Músicas', '')}${emptyBlock('note', 'Nenhuma música ainda', 'Adicione uma pasta ou arraste arquivos para esta janela.')}</div>` };
+    const ids = L.sorted([...L.tracks.keys()], sortOf('musicas'));
+    if (!ids.length) return { title: 'Músicas', html: `<div class="view">${pageH('Músicas', '')}${emptyBlock('note', 'Nenhuma música ainda', 'Adicione uma pasta, e as músicas dela aparecem aqui.')}</div>` };
     return {
       title: 'Músicas',
-      html: `<div class="view">${pageH('Músicas', `${u.plural(ids.length, 'música', 'músicas')} · ${dur(ids)}`, actions('songs'))}
-        ${chips('musicas', [['artist', 'Artista'], ['title', 'Título'], ['album', 'Álbum'], ['added', 'Adicionadas'], ['plays', 'Mais tocadas'], ['duration', 'Duração']], sort)}
+      html: `<div class="view">${pageH('Músicas', `${u.plural(ids.length, 'música', 'músicas')} · ${dur(ids)}`, sortBtn('musicas') + actions('songs'))}
+        ${chips('musicas')}
         <div id="tracklist"></div></div>`,
       mount(el) {
         const l = UI.mountList(el.querySelector('#tracklist'), { ids, src: { type: 'songs', id: 'songs', name: 'Músicas' }, thumbs: true, album: true, label: 'Todas as músicas' });
@@ -367,7 +370,7 @@
     const add = `<button class="btn" data-act="pl-add" data-id="${esc(p.id)}" aria-label="Adicionar músicas">${icon('plus')}<span class="t-wide">Adicionar músicas</span><span class="t-slim">Adicionar</span></button>`;
     const edit = ids.length > 1 ? `<button class="ib pl-ed" data-act="pl-edit" data-id="${esc(p.id)}" aria-label="Editar playlist" title="Editar: nome, ordem e o que sai">${icon('edit')}</button>` : '';
     // Arrastar a linha é do mouse; no toque, a ordem muda na tela de montar, pela alça de cada música.
-    const hint = UI.FINE ? '<p class="muted pl-hint">Arraste para mudar a ordem. Com Ctrl ou Shift, um clique seleciona várias.</p>' : `<button class="btn sm pl-hint" data-act="pl-edit" data-id="${esc(p.id)}">${icon('grip')}Mudar a ordem</button>`;
+    const hint = UI.FINE ? '<p class="hint pl-hint">Arraste para mudar a ordem. Com Ctrl ou Shift, um clique seleciona várias.</p>' : `<button class="btn sm pl-hint" data-act="pl-edit" data-id="${esc(p.id)}">${icon('grip')}Mudar a ordem</button>`;
     const meta = [`<span>${u.plural(ids.length, 'música', 'músicas')}${ids.length ? ', ' + dur(ids) : ''}</span>`, missing ? `<span class="muted">${u.plural(missing, 'indisponível', 'indisponíveis')}</span>` : ''].join('');
     return {
       title: p.name,
@@ -842,61 +845,54 @@
     const roots = [...L.roots.values()];
     const paired = V.devices ? V.devices.paired() : 0;
     const linkText = L.canLink()
-      ? 'Neste navegador, “Adicionar pasta” vincula a pasta: os arquivos continuam onde estão e a Trilha só lê. A cada sessão o navegador pede para confirmar o acesso.'
-      : 'Aqui as músicas são copiadas para o armazenamento do navegador, então continuam disponíveis mesmo sem a pasta. Abrindo a Trilha como arquivo local no Chrome ou no Edge, dá para vincular a pasta sem copiar nada.';
+      ? '“Adicionar pasta” não copia nada: os arquivos continuam onde estão, e a Trilha só lê. O navegador confirma o acesso cada vez que ela abre.'
+      : 'As músicas são copiadas para a Trilha e continuam aqui mesmo sem os arquivos originais.';
+    const whole = (s) => s.replace(/ /g, '\u00a0'); // "31 h 17 min" não se divide entre duas linhas
+    const row = (title, text, side) => `<div class="set-row"><div><b>${title}</b><p class="d">${text}</p></div>${side}</div>`;
     return {
       title: 'Ajustes',
       html: `<div class="view set">${pageH('Ajustes', '')}
       ${V.eqTela.link()}
       <section><h2>Sua biblioteca</h2>
-        <div class="stats">
-          <div class="stat"><b>${u.num(st.tracks)}</b><span>músicas</span></div>
-          <div class="stat"><b>${u.num(st.albums)}</b><span>álbuns</span></div>
-          <div class="stat"><b>${u.num(st.artists)}</b><span>artistas</span></div>
-          <div class="stat"><b>${esc(u.fmtLong(st.duration))}</b><span>de música</span></div>
-        </div>
+        <p class="lib-sum">${st.tracks ? `${whole(u.plural(st.tracks, 'música', 'músicas'))} em ${whole(u.plural(st.albums, 'álbum', 'álbuns'))} de ${whole(u.plural(st.artists, 'artista', 'artistas'))}, ${whole(u.fmtLong(st.duration))} ao todo.` : 'Nenhuma música ainda.'}</p>
         <div id="storage"><p class="muted">Calculando o espaço usado…</p></div>
-        <p class="muted" style="margin:10px 0 14px">${esc(linkText)}</p>
-        <div class="row"><button class="btn primary" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
+        <p class="hint" style="margin:6px 0 16px">${linkText}</p>
+        <div class="row"><button class="btn" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button></div>
       </section>
       ${roots.length ? `<section><h2>Pastas vinculadas</h2><div class="roots">${roots.map((r) => `<div class="root">${icon('folder')}<div><b>${esc(r.name)}</b><p class="muted" data-perm="${esc(r.id)}">${u.plural([...L.tracks.values()].filter((t) => t.rootId === r.id).length, 'música', 'músicas')}</p></div><button class="btn sm" data-act="rescan" data-id="${esc(r.id)}">${icon('refresh')}Ler de novo</button><button class="btn sm ghost danger" data-act="unlink" data-id="${esc(r.id)}">Desvincular</button></div>`).join('')}</div></section>` : ''}
       ${V.devices ? V.devices.section() : ''}
       <section id="ui-set"><h2>Interface</h2>
         ${layoutsHTML()}
-        <p class="muted lay-hint">Dá para trocar a qualquer hora pela tecla V ou pelo botão de onda no player.</p>
+        <p class="hint lay-hint">${UI.mobile.matches ? 'Dá para trocar a qualquer hora pelo botão de onda, em “Tocando agora”.' : 'Dá para trocar a qualquer hora pela tecla V ou pelo botão de onda no player.'}</p>
+        ${row('Cor da capa no destaque', 'Botões e barra de progresso ganham a cor do álbum que está tocando.', sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque'))}
       </section>
       <section><h2>Reprodução</h2>
-        <div class="set-row ez-in"><div><b>Equalizador</b><p class="d">Curvas de som que trocam sozinhas a cada música.</p></div><button class="btn" data-go="equalizador">${icon('eq')}Abrir</button></div>
-        <div class="set-row"><div><b>Normalizar volume</b><p class="d">Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.</p></div>${sw('toggle-rg', P.rg, 'Normalizar volume')}</div>
-        <div class="set-row"><div><b>Cor da capa no destaque</b><p class="d">Botões e barra de progresso ganham a cor do álbum que está tocando.</p></div>${sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque')}</div>
+        ${row('Normalizar volume', 'Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.', sw('toggle-rg', P.rg, 'Normalizar volume'))}
       </section>
       <section id="lyr-set"><h2>Letras</h2>
         ${V.letras.available ? `<div class="set-row"><div><b>Buscar letras na internet</b><p class="d">Procura no LRCLIB, um acervo aberto, as letras que faltam e guarda no aparelho: elas acompanham a música mesmo sem internet. ${V.letras.SENT}</p></div>${sw('toggle-lyr', V.letras.on, 'Buscar letras na internet')}</div>` : ''}
         <p class="muted lyr-state"><span id="lyr-status" aria-live="polite">${esc(V.letras.statusText())}</span> <button class="link" id="lyr-again" data-act="lyr-again"${V.letras.lacking() ? '' : ' hidden'}>Procurar de novo</button></p>
       </section>
       <section id="art-set"><h2>Fotos e capas</h2>
-        ${V.art.available ? `<div class="set-row"><div><b>Buscar fotos e capas na internet</b><p class="d">Procura no Deezer fotos para os artistas e capas para os álbuns sem capa nos arquivos. Vão para a internet só os nomes de artistas, álbuns e músicas. As imagens ficam guardadas no aparelho e aparecem mesmo sem internet.</p></div>${sw('toggle-art', V.art.on, 'Buscar fotos e capas na internet')}</div>` : ''}
-        <p class="muted art-status" id="art-status" aria-live="polite">${esc(V.art.statusText())}</p>
-        ${V.art.available && V.art.on ? `<div class="row"><button class="btn" data-act="art-again">${icon('refresh')}Procurar de novo</button></div>` : ''}
-        <p class="muted art-hint">Para trocar uma imagem, abra o menu de um artista ou de um álbum e escolha “Trocar foto…” ou “Trocar capa…”: dá para escolher outra imagem${V.art.available ? ' da busca' : ''} ou uma deste aparelho.</p>
+        ${V.art.available ? row('Buscar fotos e capas na internet', 'Procura no Deezer fotos dos artistas e as capas que faltam, e guarda no aparelho: elas aparecem mesmo sem internet. Vão para a internet só os nomes de artistas, álbuns e músicas.', sw('toggle-art', V.art.on, 'Buscar fotos e capas na internet')) : ''}
+        <p class="muted lyr-state"><span id="art-status" aria-live="polite">${esc(V.art.statusText())}</span>${V.art.available && V.art.on ? ' <button class="link" data-act="art-again">Procurar de novo</button>' : ''}</p>
+        <p class="hint">Para trocar uma imagem, abra o menu do artista ou do álbum: “Trocar foto…” ou “Trocar capa…”.</p>
       </section>
       <section id="desk-set" hidden><h2>Aplicativo</h2><div id="desk-body"></div><div id="pwa-body"></div></section>
       <section><h2>Backup</h2>
-        <p class="muted" style="margin-bottom:14px">Guarda curtidas, playlists, curvas do equalizador, contagens de plays e o histórico de escuta (a sua retrospectiva) num arquivo JSON. O áudio não vai junto: ao restaurar, as músicas são reconhecidas pelo caminho do arquivo.</p>
+        <p class="muted" style="margin-bottom:14px">Guarda num arquivo as curtidas, as playlists, as curvas do equalizador e o histórico de escuta. As músicas não vão junto: ao restaurar, elas são reconhecidas pelo nome e pela pasta do arquivo.</p>
         <div class="row"><button class="btn" data-act="export" id="export-btn">${icon('download')}Exportar backup</button><button class="btn" data-act="import-backup">${icon('upload')}Restaurar backup</button></div>
       </section>
-      <section class="keys-sec"><h2>Atalhos de teclado</h2>${keysHTML()}</section>
-      <section><h2>Exemplos</h2>
-        <div class="set-row"><div><b>${demo ? 'Músicas de exemplo ativas' : 'Músicas de exemplo'}</b><p class="d">Seis álbuns fictícios com músicas compostas no próprio aparelho, para testar o app.</p></div>${demo ? `<button class="btn" data-act="remove-demo">Remover exemplos</button>` : `<button class="btn" data-act="restore-demo">Mostrar exemplos</button>`}</div>
+      <section class="keys-sec"><h2>Teclado</h2>
+        ${row('Atalhos de teclado', 'Tocar, buscar, mudar o volume e mais. A tecla ? mostra a lista em qualquer tela.', '<button class="btn" data-act="keys">Ver atalhos</button>')}
       </section>
-      <section><h2>Histórico de escuta</h2>
-        <div class="set-row"><div><b>Apagar histórico de escuta</b><p class="d">${paired ? 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam neste aparelho e nos que estão conectados a ele. Ao apagar, apaga em todos; suas músicas, curtidas e playlists continuam.' : 'A retrospectiva, as contagens de plays e as tocadas recentemente ficam só neste aparelho. Ao apagar, suas músicas, curtidas e playlists continuam.'}</p></div><button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button></div>
-      </section>
-      <section><h2>Começar do zero</h2>
-        <div class="set-row"><div><b>Limpar biblioteca</b><p class="d">Apaga músicas, capas, playlists, curtidas e histórico guardados neste aparelho. Os arquivos originais não são tocados, e as curvas do equalizador continuam.</p></div><button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button></div>
+      <section><h2>Apagar dados</h2>
+        ${demo ? row('Músicas de exemplo', 'Seis álbuns fictícios, compostos no próprio aparelho para testar o app.', '<button class="btn" data-act="remove-demo">Remover exemplos</button>') : ''}
+        ${row('Histórico de escuta', `Sai a retrospectiva, as contagens de plays e as tocadas recentemente${paired ? ', aqui e nos aparelhos conectados' : ''}. Músicas, curtidas e playlists continuam.`, `<button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button>`)}
+        ${row('Biblioteca', 'Saem músicas, capas, playlists, curtidas e histórico deste aparelho. Os arquivos originais e as curvas do equalizador continuam.', `<button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button>`)}
       </section>
       <section class="credits"><h2>Sobre</h2>
-        <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do aparelho, sem servidor e sem conta. Nada sai do aparelho, a não ser os nomes usados na busca de letras, fotos e capas, se você ligar, e o que vai para os aparelhos que você conectar. Feito com HTML, CSS e JavaScript puros.</p>
+        <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do aparelho, sem servidor e sem conta. Só usam a internet as buscas de letras, fotos e capas, se você ligar, e a conexão entre os seus aparelhos.</p>
         <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
       </section></div>`,
       async mount(el) {
@@ -908,7 +904,7 @@
         if (!V.store.persistent) box.innerHTML = `<div class="note">${icon('info')}<p><strong>Este navegador não deixa guardar dados aqui</strong>A biblioteca funciona, mas dura só até fechar a página.</p></div>`;
         else if (est && est.quota) {
           const frac = (est.usage || 0) / est.quota;
-          box.innerHTML = `<p><b>${esc(u.fmtBytes(est.usage || 0))}</b> <span class="muted">usados ${free == null ? 'pela Trilha neste aparelho' : `de ${esc(u.fmtBytes(est.quota))} disponíveis para a Trilha neste aparelho`}${st.bytes ? `, ${esc(u.fmtBytes(st.bytes))} em músicas copiadas` : ''}.</span></p>${free == null ? '' : `<div class="meter" role="img" aria-label="${Math.round(frac * 100)}% usado"><i style="width:${Math.max(0.5, frac * 100).toFixed(1)}%"></i></div>`}<p class="muted" style="font-size:14px">${persisted ? `Armazenamento protegido: o ${V.nativo.on ? 'Android' : 'navegador'} não apaga estes dados para liberar espaço.` : `O ${V.nativo.on ? 'Android' : 'navegador'} pode apagar estes dados se o ${V.nativo.on ? 'celular' : 'disco'} ficar muito cheio. Faça um backup de vez em quando.`}</p>`;
+          box.innerHTML = `<p class="muted">${whole(u.fmtBytes(est.usage || 0))} usados ${free == null ? 'pela Trilha neste aparelho' : `de ${whole(u.fmtBytes(est.quota))} disponíveis para a Trilha neste aparelho`}${st.bytes ? `, ${whole(u.fmtBytes(st.bytes))} em músicas copiadas` : ''}.</p>${free == null ? '' : `<div class="meter" role="img" aria-label="${Math.round(frac * 100)}% usado"><i style="width:${Math.max(0.5, frac * 100).toFixed(1)}%"></i></div>`}<p class="hint">${persisted ? `Armazenamento protegido: o ${V.nativo.on ? 'Android' : 'navegador'} não apaga estes dados para liberar espaço.` : `O ${V.nativo.on ? 'Android' : 'navegador'} pode apagar estes dados se o ${V.nativo.on ? 'celular' : 'disco'} ficar muito cheio. Faça um backup de vez em quando.`}</p>`;
         } else box.innerHTML = '';
         for (const p of el.querySelectorAll('[data-perm]')) {
           const state = await L.rootPermission(p.dataset.perm, false);

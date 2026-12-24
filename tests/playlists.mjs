@@ -121,6 +121,21 @@ async function computador() {
     await gone();
   });
 
+  await step('com a tela de montar aberta, o “Desfazer” de um aviso que esvazia a lista deixa o foco nela', async () => {
+    const id = await make(g, 'Só uma', 0, 0);
+    await js((id) => V.ui.go({ v: 'playlist', id }), id);
+    await p.locator('.mt-sug [data-mt="add"]').first().click();
+    await g.toast('Desfazer');
+    await js((id) => void V.montar.open(id, 'list'), id);
+    await builder();
+    await p.locator('#mt-b .mt-r').first().focus();
+    await p.locator('#toasts button', { hasText: 'Desfazer' }).click();
+    await until((id) => !V.lib.playlists.get(id).ids.length && !document.querySelector('#mt-b .mt-r'), id, 'o aviso tirar a única música');
+    ok(await js(() => document.activeElement.dataset.mt === 'done'), 'o foco caiu em ' + (await js(() => document.activeElement.outerHTML.slice(0, 80))));
+    await p.keyboard.press('Escape');
+    await gone();
+  });
+
   await step('ouvir um trecho pausa a música e devolve ao fechar; não conta como escuta', async () => {
     await js(() => V.ui.playCtx('album:' + [...V.lib.albums.values()].find((a) => a.title === 'Janela Aberta').id));
     await g.playing();

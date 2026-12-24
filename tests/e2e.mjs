@@ -429,8 +429,8 @@ await step('abas do tocando agora', async () => {
 
 await step('ajustes: números, espaço usado e chaves', async () => {
   await page.click('.side [data-nav="ajustes"]');
-  await page.waitForSelector('.stats');
-  const st = await page.textContent('.stats');
+  await page.waitForSelector('.lib-sum');
+  const st = await page.textContent('.lib-sum');
   ok(/15\s*músicas/.test(st) && /6\s*álbuns/.test(st) && /5\s*artistas/.test(st), 'estatísticas: ' + st);
   // Sem o medidor "de X disponíveis": desde a versão 133, o Chromium responde sempre "o que já usa + 10 GB".
   await until(() => /\d.* usados pela Trilha neste aparelho/.test(document.querySelector('#storage').textContent) && !document.querySelector('#storage .meter'));
@@ -833,7 +833,7 @@ await step('biblioteca no celular', async () => {
 
 await step('retrospectiva no celular: aba acesa e dica que fica com o toque', async () => {
   await seedListens();
-  await page.locator('.lib-item .nm', { hasText: 'Retrospectiva' }).tap();
+  await page.locator('.lib .start', { hasText: 'Retrospectiva' }).tap();
   await page.waitForSelector('.r-hero');
   ok((await page.locator('.tabs [data-nav="biblioteca"].on').count()) === 1, 'a aba Biblioteca devia ficar acesa');
   ok((await page.$$eval('.r-stats .stat', (s) => new Set(s.map((x) => x.getBoundingClientRect().left)).size)) === 2, 'os números deviam ficar em 2 colunas');
@@ -944,7 +944,7 @@ await step('Delete numa música da playlist deixa o foco na seguinte', async () 
 await step('Tab chega às playlists da barra lateral e Enter abre a playlist', async () => {
   await page.click('.side [data-nav="inicio"]');
   await page.waitForSelector('.starts');
-  await page.locator('.side [data-nav="playlists"]').focus();
+  await page.locator('.side a.side-h').focus();
   let inPls = false;
   for (let i = 0; i < 8 && !inPls; i++) {
     await page.keyboard.press('Tab');

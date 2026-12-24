@@ -41,6 +41,7 @@
       if (UI.route.v === 'busca') $('#q2') && $('#q2').focus();
       else UI.go('busca');
     } else {
+      if (UI.route.v !== 'busca') UI.go('busca', { silent: true });
       $('#q').focus();
       $('#q').select();
     }
@@ -125,8 +126,7 @@
       UI.menu(el, [
         { label: 'Adicionar pasta…', icon: 'folder', run: () => void UI.addFolder() },
         { label: 'Escolher arquivos…', icon: 'file', run: () => void UI.addFiles() },
-        '-',
-        { head: 'Ou arraste arquivos e pastas para a janela' },
+        ...(UI.FINE ? ['-', { head: 'Ou arraste arquivos e pastas para a janela' }] : []),
       ], 'Adicionar músicas'),
     'add-folder': () => UI.addFolder(),
     'add-files': () => UI.addFiles(),
@@ -134,6 +134,8 @@
     'pl-add': (el) => V.montar.open(el.dataset.id),
     'pl-edit': (el) => V.montar.open(el.dataset.id, 'list'),
     sort: (el) => UI.setSort(el.dataset.key, el.dataset.val),
+    keys: showKeys,
+    'sort-menu': (el) => UI.menu(el, UI.sortItems(el.dataset.key), 'Ordenar'),
     shelf: (el) => {
       const sh = el.closest('section').querySelector('.shelf');
       if (!sh) return;
@@ -285,6 +287,8 @@
   $('#fwd').addEventListener('click', () => UI.step(1));
   const q = $('#q');
   q.addEventListener('input', () => UI.setQuery(q.value));
+  // Um clique no campo já mostra os gêneros e as décadas, ou o que a busca tinha achado.
+  q.addEventListener('click', () => UI.route.v !== 'busca' && UI.go('busca', { silent: true }));
   q.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && UI.route.v !== 'busca') UI.setQuery(q.value);
     if (e.key === 'Escape' && q.value) (e.preventDefault(), e.stopPropagation(), UI.setQuery(''));
