@@ -233,19 +233,28 @@ A conta não lê arquivos e não depende de permissão, então vale para os trê
 ## 5. Reprodução (`js/player.js`)
 
 ### 5.1 Contexto e fila
-- **Contexto:** `P.ctx = { ids[], order[], pos, src }`.
+- **Contexto:** `P.ctx = { ids[], order[], pos, src, past[] }`.
   - `playContext(ids, index, src, { shuffle })` começa tudo. `index` é a música escolhida na lista. Sem uma (`null`: o botão de tocar de um álbum), começa pela primeira ou, com o aleatório ligado, por qualquer uma.
-  - `order` é a ordem de execução, em índices de `ids`. Com aleatório, a música escolhida vem primeiro e o resto é embaralhado.
+  - `order` é a ordem de execução, em índices de `ids`: sempre uma permutação da lista.
   - `src` diz de onde veio (álbum, playlist...). Vai para o histórico e para o "Tocando de..." da tela cheia.
+  - `past` (1.9.11) são os ids do que já tocou nesta volta da lista, da mais antiga para a mais nova. Conta também o que tocou pela fila e, no começo, o que a pessoa tirou de "A seguir". Fica vazio em `playContext` e quando a lista acaba.
 - **Aleatório** (`P.shuffle`) é um modo só, como o repetir. Todo botão com o ícone dele tem `data-act="shuffle-toggle"` (player, telas de álbum, artista e playlist, Fluxo): liga e desliga o modo, mostra o mesmo estado em todos e nunca começa a tocar. Até a 1.6.2, o das telas tocava na hora. Só começa a tocar o que diz "Tocar" no nome: "Tocar tudo no aleatório" (Início) e "Tocar no aleatório" (menu ⋯), que ligam o modo e tocam.
+- **As regras do aleatório** (1.9.11, decididas pela pessoa que usa o app):
+  - **Um sorteio puro** (`deal`): toda ordem tem a mesma chance. Ele não separa músicas do mesmo artista nem deixa para depois o que tocou ontem.
+  - **Cada música toca uma vez só** até a lista acabar. Vale também quando ele é ligado no meio, quando a música já tocou pela fila e quando ela está duas vezes na playlist: `deal` põe antes de `pos` tudo o que está em `past`, e as repetidas.
+  - **Quando todas tocaram, ele para,** com outra ordem pronta para o próximo play. Com "Repetir tudo", recomeça sozinho nessa outra ordem, que nunca começa pela música que acabou de tocar.
+  - **Escolher uma música** na mesma lista, ou em "A seguir", não recomeça o sorteio (`choose`): ela toca na hora, as que tocaram não voltam, e as que faltavam continuam vindo, na ordem em que estavam. Outra lista, ou "Tocar no aleatório", é um sorteio novo.
+  - **"Anterior"** vai para a que tocou antes (`behind`), mesmo que ele tenha sido ligado depois dela. Desligado, a lista segue na ordem dela, a partir da música atual.
 - **Fila manual ("A seguir"):** `P.queue[]`.
   - `next()` sempre tira da fila primeiro; nesse caso `P.fromQueue = true`.
   - `prev()`, depois de uma música da fila, volta para a música do contexto.
   - `prev()` depois de 3 segundos de música volta ao começo da faixa (uma audição nova; veja 5.5); `prev(true)` vai para a anterior mesmo assim (arrastar a capa no Fluxo).
   - `peek(1)` e `peek(-1)` dizem qual seria a próxima ou a anterior, sem mudar nada.
+- **"A seguir" é uma lista só** (1.9.11): a fila e, depois dela, o resto do contexto. `upcoming()` devolve as duas partes; `playAhead(n)`, `removeAhead(n)` e `moveAhead(de, para)` mexem nela pelo lugar (0 é a próxima). Tocar uma mais à frente pula as de antes; no aleatório, só ela passa na frente. Uma música do resto que sobe até a fila vira da fila, e continua nela se a pessoa tocar outro álbum; uma da fila que desce entra no resto. A playlist ou o álbum de onde elas vieram não muda. As telas estão em 6.6.
+- **A playlist que toca acompanha as mudanças nela** (1.9.11): o ouvinte de `playlists` compara com a de antes (`inList`). O que entrou no fim dela vai para o fim; no meio (ao desfazer uma retirada, por exemplo), para depois da que vem antes; no aleatório, para um lugar sorteado. O que saiu dela sai também daqui, menos a música que está tocando.
 - **Fim do contexto:**
   - repetir tudo: recomeça (no aleatório, com uma ordem nova que não repete a última música logo de cara);
-  - sem repetir: volta à primeira música, pausado.
+  - sem repetir: volta à primeira música (no aleatório, a primeira de outra ordem), pausado.
 - **Indisponíveis:** músicas que não tocam (codec não suportado, sessão perdida) são puladas automaticamente (`findFrom`).
 
 ### 5.2 Carregar (`load(id, autoplay, at)`)
@@ -287,7 +296,7 @@ A conta não lê arquivos e não depende de permissão, então vale para os trê
 | A cada 15 s tocando, ao pausar e ao sair | os segundos ouvidos da audição em andamento | `kv` `play:*` |
 | Ao esconder ou fechar a página | tudo acima | `kv.player`, `kv.pos` e o espelho `localStorage['vitrola:player']` |
 
-O espelho existe porque a gravação no IndexedDB pode não terminar quando a página fecha. `P.restore()` usa a cópia com o `at` mais recente e não toca nada sozinho: a pessoa aperta o play e continua de onde parou.
+O espelho existe porque a gravação no IndexedDB pode não terminar quando a página fecha. `P.restore()` usa a cópia com o `at` mais recente e não toca nada sozinho: a pessoa aperta o play e continua de onde parou. O contexto leva `past` junto, para o aleatório não repetir depois de recarregar; num estado gravado antes da 1.9.11, vale o que estava antes de `pos` na ordem.
 
 Quando músicas são removidas, o ouvinte de `library` tira do contexto e da fila o que sumiu. Se a música atual foi removida, o player esvazia o `<audio>` (`removeAttribute('src')` e `load()`) para a barra não ficar com o tempo antigo.
 
@@ -347,6 +356,7 @@ valor  { id, at, s, ti, ar, al }
   - Seleção: Shift + ↑ ↓, Ctrl + A e Ctrl + espaço.
   - Em playlists: Delete tira a música (ou as selecionadas) e Alt + ↑ ↓ reordena.
 - **Tocar uma linha:** clique duplo, ou toque no celular.
+- **O ▶ do que está tocando é ⏸** (1.9.11): no botão grande de uma tela, no de um cartão, no da linha da música e no rio do Fluxo. `UI.ctxOn(ctx)` diz se é dali que a música vem, `UI.playBtn` desenha o botão com a cara certa (`data-face`), e `paintPlays()` troca a cara dos que estão na tela quando a música ou o estado muda.
 - **Várias de uma vez** (`UI.sel`, 1.7): no computador, Ctrl ou Shift + clique; no celular, "Selecionar" no menu ⋯ e, daí em diante (`sel.mode`), um toque marca e desmarca. Com duas ou mais, a barra `#selbar` traz o que fazer com elas. `UI.selIds()` devolve os ids na ordem da tela, e a seleção acaba ao trocar de tela (`selPrune`). Marcar uma linha só muda a classe dela (`paintSel`): trocar a linha no primeiro clique engoliria o duplo.
 - **Arrastar** (só com mouse, `UI.FINE`): uma música, a seleção, um álbum, um artista ou uma playlist vão para uma playlist da barra lateral, para "Nova playlist" (que só aparece ali durante o arrasto) ou para a fila aberta. Dentro de uma playlist, mudam a ordem. No toque, um elemento `draggable` disputaria o toque longo com o menu: lá, a ordem muda na tela de montar (7.2).
 - **Exportar:** `UI.exportFn` entrega todas as linhas (não só as desenhadas) quando a plataforma exporta a página.
@@ -385,6 +395,16 @@ O ouvinte geral fica em `js/app.js`. Desde a 1.9.3:
 - **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro (a caixa tem `tabindex="-1"`, para um clique no texto não tirá-lo de lá), fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. Ao fechar, o foco volta para quem abriu: se foi um item de menu, para o botão que abriu o menu; se a tela foi refeita nesse meio-tempo, para o mesmo botão na tela nova (`holdFocus`). Um atalho do Android que pede outra tela fecha os diálogos abertos antes de trocar. `confirmDlg` e `promptDlg` são atalhos. `cls` dá uma classe à caixa (um diálogo com desenho próprio), `focus` escolhe quem recebe o foco, e `onEsc` devolve `true` quando o Esc (ou o Voltar do Android) já fez alguma coisa lá dentro e o diálogo continua aberto. `hold` (1.8) é chamado quando a pessoa vai sair por Esc, Voltar ou um toque fora: se devolver uma função, o diálogo fica, e ela pergunta o que fazer com o que não foi salvo. Um toque fora só vale quando o clique termina (1.8), e não no `pointerdown`: se a janela sumisse já no começo dele, no celular o clique cairia no que está por trás, e no computador o `mousedown` seguinte tiraria o foco do lugar. Ele também precisa começar fora: apertar dentro e soltar fora (selecionando um texto) não fecha. Uma janela aberta por cima de outra devolve o foco à de baixo, e o Tab nunca passa dela para a página. Clicar num aviso (`#toasts`) não tira o foco de onde ele estava. **Enter num campo que fecha a janela** precisa de `preventDefault()` (1.8.1): ao fechar, o foco volta na hora para quem a abriu, e o resto da mesma tecla apertaria esse botão. Também não vale com `e.isComposing` (acentos e teclados que montam a palavra).
 - **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique, sempre à vista (também com o botão rolado para fora da tela, pelo teclado). Tem navegação por setas, submenus (Adicionar à playlist; Ir para o artista, quando a música ou o álbum tem mais de um) e fecha com Esc, com Tab (o foco volta para quem o abriu e segue dali) ou com um clique fora. Com o mouse, esse clique também vale para o que foi clicado; com o dedo, ele só fecha (1.8): o menu cobre quase toda a tela do celular, e quem toca fora quer sair dele. Um item com `on` (`true` ou `false`) liga e desliga, com um ✓; com `icon: ''`, ele não tem ícone (a lista de ordens). **O menu ⋯ de uma música** (`UI.trackMenu`) não repete o que está à vista (1.9.1): o da música que está tocando, no player, não traz tocar, fila, playlist, curtir nem, em "Tocando agora", os detalhes, que são uma aba; e o de uma linha não oferece ir para o álbum ou o artista da própria página. "Adicionar à playlist" (`UI.playlistSub`) marca assim as que já têm a música, e escolher uma marcada tira de lá.
 - **`UI.toast(texto, { key, action, run, ms })`:** no máximo 2 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer"). Com `key`, um aviso novo do mesmo assunto toma o lugar do anterior (`playlist`, `fila`, `curtir`, `aleatorio`, `repetir`): numa série de ações parecidas só o último interessa, e a pilha cobriria os botões da lista. Com o Fluxo aberto, sobem para o topo da tela; com o rio dele aberto, voltam para baixo.
+
+### 6.6 "A seguir" que se arruma (`js/ordem.js`, 1.9.11)
+
+O mesmo código serve à fila da Clássica (ao lado e em "Tocando agora") e ao rio do Fluxo. Cada linha ou cartão tem `data-n`, o lugar da música em "A seguir" (0 é a próxima), e quem desenha a lista chama uma vez `V.ordem.bind(caixa, { on, paint, focus, has })`.
+
+- **Mudar o lugar:** com o mouse, de qualquer ponto da linha; com o dedo, pela alça (`.grip`), porque o resto da linha rola a lista; com o teclado, Alt + ↑ ↓. A lista rola sozinha perto da borda. Esc, ou um toque que o sistema toma, desfaz o arrasto.
+- **Tirar:** o × das que estão na fila, "Tirar de A seguir" no menu ⋯ das outras, ou Delete. "Limpar fila" tem "Desfazer".
+- **Enquanto uma música está levantada** (`busy()`), ninguém redesenha a lista. Se a música que tocava acabar no meio do arrasto, os lugares descontam a que saiu; se a lista mudou de outro jeito, nada muda de lugar.
+- **O foco** acompanha a música quando a mudança veio do teclado. Com o mouse ou o dedo, não.
+- **O menu ⋯** (`UI.aheadMenu`) guarda qual é a música, e não só o lugar: `V.ordem.where(id, n)` acha onde ela está agora, se a lista andou com o menu aberto.
 
 ## 7. Telas e seleções
 
@@ -450,7 +470,7 @@ Músicas da própria biblioteca que combinam com as de uma playlist. Sem interne
 
 ## 8. Busca
 
-`L.search(q)`:
+`L.search(q)` devolve músicas, álbuns, artistas e, desde a 1.9.11, playlists (pelo nome):
 1. Separa a busca em palavras normalizadas (sem acento, minúsculas). Uma música entra se o texto dela contém **todas** as palavras.
 2. Ordena por quão bem o título casa: igual, começa com, contém. Desempata pelo número de plays. A nota de cada resultado é calculada uma vez só, antes de ordenar (com 20 mil músicas, buscar "a" leva uns 60 ms).
 3. O "Melhor resultado" compara o primeiro artista, o primeiro álbum e a primeira música, com uma pequena vantagem para artista e depois álbum.
@@ -474,7 +494,7 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 
 - **Seis álbuns fictícios**, com artistas e músicas inventados.
 - **Capas:** desenhadas em canvas (ondas, sol, órbita, lua, colinas, cidade) a partir de uma paleta de cada álbum.
-- **Áudio:** sintetizado na hora com `OfflineAudioContext` a partir da semente e do BPM da faixa, e entregue como WAV.
+- **Áudio:** sintetizado na hora com `OfflineAudioContext` a partir da semente e do BPM da faixa, e entregue como WAV. São no máximo duas ao mesmo tempo (1.9.11): pulando várias em seguida, as que ainda esperavam a vez nem começam. Antes, dezenas de "próxima" sem pausa derrubavam a página por falta de memória.
 - **Letra:** "Manhã de Domingo" tem letra sincronizada original, para demonstrar a função.
 - **Ciclo de vida:**
   - instalados só na primeira visita (`kv.demoDone`);
@@ -640,20 +660,21 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - **Teclado do celular:** `fit()` acompanha o `visualViewport`, para a busca do rio não ficar embaixo do teclado.
 
 ### 15.3 A onda (`loadPeaks`)
-- Só para a música atual, só com o Fluxo aberto, uma de cada vez e 350 ms depois de a música começar.
-- `L.getFile` → `decodeAudioData` num `OfflineAudioContext` de 8 kHz (ou 22,05 kHz, ou 44,1 kHz, o menor que o navegador aceitar) → `peaks`: 480 pontos de volume (RMS) de 0 a 1, com no máximo ~400 amostras lidas por ponto.
-- Guardadas em memória, as últimas 30 (`cache`, um mapa em ordem de uso).
+- Só com o Fluxo aberto e a tela acesa. Primeiro a da música atual; com ela pronta, a da próxima (`readyNext`), para a onda já estar lá ao pular. Se "A seguir" muda, a da nova próxima (1.9.11).
+- **Guardada no aparelho** (1.9.11), em `kv` `onda:<id>`: 480 bytes, com o tamanho e a data do arquivo de que ela saiu. Se eles mudaram, ela é refeita. Sai junto com a música e com a biblioteca. Em memória ficam as últimas 30 (`cache`, um mapa em ordem de uso).
+- Na primeira vez: `L.getFile` → `decodeAudioData` num `OfflineAudioContext` de 8 kHz (ou 22,05 kHz, ou 44,1 kHz, o menor que o navegador aceitar) → `peaks`: 480 pontos de volume (RMS) de 0 a 1, com no máximo ~400 amostras lidas por ponto. Uma de cada vez (`gate`), 350 ms depois de a música começar; se a pessoa já passou para outra, nem começa.
+- **Os tempos,** com MP3 de 3min30s num computador: de 1 a 2 s na primeira vez, 0,02 s na próxima já preparada e 0,06 s numa que já tinha sido vista, também depois de reabrir o app. Até a 1.9.10, era de 1 a 2 s todas as vezes.
 - **Limites:** 12 minutos e 64 MB; no celular ou com menos de 4 GB de memória (`navigator.deviceMemory`), 6 minutos e 24 MB. Fora deles, ou num formato que o navegador não abre, fica `calmWave`, a ondulação regular.
 - **Passar o mouse** mostra o tempo daquele ponto e o verso cantado ali. **Arrastando,** a dica diz só o tempo: a letra, embaixo do título, já acompanha o dedo (1.9.3).
 - **No toque**, o arrasto só vale de lado (1.8.1): se o dedo sair para cima ou para baixo antes disso (`dragAt`), a música fica onde está.
 
 ### 15.4 O rio (`js/rio.js`, 1.7)
-- **Baixo:** uma fileira de cartões, com as abas em cima: A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar. Tocar num cartão toca. O botão do canto faz a outra coisa: › abre um álbum, um artista ou uma playlist; ⋯ é o menu da música; × tira da fila.
+- **Baixo:** uma fileira de cartões, com as abas em cima: A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar. Tocar num cartão toca. O botão do canto faz a outra coisa: › abre um álbum, um artista ou uma playlist; ⋯ é o menu da música; × tira da fila; ≡, em "A seguir", muda o lugar (6.6).
 - **Aberto** (`F.open`): sobe até quase o topo e vira uma lista, com o palco numa faixa em cima. Aí tocar num álbum abre, e ▶ toca. Sobe pelo botão ⌃, puxando 40 px para cima no toque, ou ao abrir um álbum; recolhe pelo mesmo botão, tocando na faixa, puxando 70 px para baixo no começo da lista, por Esc ou pelo Voltar.
 - **Um álbum, artista ou playlist aberto** (`F.into`): toma o lugar das abas, com voltar, tocar, o modo aleatório, + (uma playlist: a tela de montar, 7.2) e ⋯. Se foi ele que fez o rio subir, sair dele recolhe.
 - **Dados:** cada aba (`TABS`) é uma lista `{ n, item(k) }` (`listFor`, `found` para a busca, `inside` para o que está aberto), e os cartões são montados de 40 em 40, conforme a rolagem (`grow`). `render()` refaz quando a biblioteca, a fila, as curtidas ou as playlists mudam, sem perder a rolagem nem o foco; trocar de música só passa a marca para outro cartão (`mark`). `reveal(lista, cartão)` rola só a lista: `scrollIntoView` rolaria também o Fluxo.
 - **Janela baixa** (`low`: menos de 920 px de altura no computador, menos de 830 px no celular em pé, ou o celular deitado): com o rio baixo, ficam só as abas, e o lugar dos cartões vai para a capa e a letra (1.9.3). Tocar numa aba abre a lista.
-- **A busca** põe primeiro o melhor resultado, se for um artista ou álbum, e depois as músicas (12 com o rio baixo, até 200 com ele aberto), os artistas e os álbuns. No celular, abrir a busca já sobe o rio, e tocar no campo com o rio baixo também (1.9.10): o teclado cobriria os resultados.
+- **A busca** põe primeiro o melhor resultado, se for um artista ou álbum, e depois as músicas (12 com o rio baixo, até 200 com ele aberto), os artistas, os álbuns e as playlists. No celular, abrir a busca já sobe o rio, e tocar no campo com o rio baixo também (1.9.10): o teclado cobriria os resultados.
 - API para o resto do app: `F.chip(aba, foco)`, `F.openInto(chave)` (`'album:<id>'`), `F.goTo(rota)` e `F.rio { start, reset, rise, back, state }`.
 
 ### 15.5 Teclado

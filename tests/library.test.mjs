@@ -149,6 +149,12 @@ eq(r.top && r.top.type, 'artist', 'busca sem acento acha o artista primeiro');
 eq(r.tracks.length, 3, 'busca: músicas da Maré Alta');
 eq(L.search('faixa 7').tracks.length, 1, 'busca com dois termos');
 eq(L.search('  '), null, 'busca vazia');
+{
+  const p = L.createPlaylist('Serão na Maré', []);
+  eq([L.search('serao').playlists, L.search('serao').top.type], [[p.id], 'playlist'], 'busca acha a playlist pelo nome, sem acento');
+  eq([L.search('mare').playlists, L.search('mare').top.type], [[p.id], 'artist'], 'o artista de nome mais parecido continua em primeiro');
+  L.deletePlaylist(p.id);
+}
 
 /* ordenação */
 eq(L.sorted(['t2', 't1', 't3'], 'artist'), ['t1', 't2', 't3'], 'ordenar por artista/álbum/disco/faixa');

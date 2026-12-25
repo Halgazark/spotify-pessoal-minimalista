@@ -29,7 +29,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Biblioteca | Álbuns, artistas (cada artista de uma música separado, com "Aparece em" para participações), músicas, gêneros, décadas, curtidas, playlists |
 | Importação | Pasta inteira ou arquivos soltos, arrastar e soltar, leitura das tags (ID3, Vorbis, MP4, RIFF), capa embutida ou `cover.jpg`/`folder.jpg` da pasta, letras embutidas ou `.lrc` ao lado |
 | Sem tags? | Título, faixa, disco, álbum, ano e artista tirados do caminho (`Artista/Álbum (2003)/CD2/03 - Título.mp3`), inclusive pastas "Artista - Álbum" e "Álbum - Artista" |
-| Reprodução | Fila "a seguir", aleatório, repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
+| Reprodução | "A seguir", que se arruma (mudar a ordem, tirar, desfazer); aleatório em que cada música toca uma vez só; repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
 | Playlists | Uma tela para montar, com sugestões, busca, álbuns e artistas inteiros, um trecho de cada música e "Desfazer"; seleção de várias músicas; arrastar até uma playlist da barra lateral; ordenar, embaralhar, duplicar; salvar a fila como playlist; sugestões embaixo de cada playlist |
 | Tocando agora | Tela cheia com a capa grande e, embaixo dela e do nome da música, só o verso atual (toque para abrir a letra inteira); em abas, a letra inteira, a fila e os detalhes do arquivo; no computador, também o volume. No celular, puxe para baixo para fechar |
 | Compartilhar trecho | Um botão em destaque em "Tocando agora" e no Fluxo: escolha até cinco versos para criar um cartão ou um vídeo com a capa, o áudio e a letra. Tudo no aparelho |
@@ -221,7 +221,24 @@ Outros jeitos de pôr músicas numa playlist:
 - **A música que está tocando:** o **+** ao lado do coração, no player e no Fluxo, ou a tecla **A**.
 - **A fila:** com ela aberta, **Salvar como playlist**.
 
+Pôr ou tirar músicas de uma playlist enquanto ela toca muda também o que vem a seguir (1.9.11).
+
 No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escolher uma delas tira de lá. O menu **⋯** de uma playlist também embaralha, duplica e ordena.
+
+### O que vem a seguir e o aleatório
+
+**A seguir** mostra a fila, com o que você escolheu, e depois dela o resto do álbum, da playlist ou da lista de onde a música veio. Abra pelo botão da fila, pela tecla **Q**, pela aba em **Tocando agora** ou no Fluxo. Desde a 1.9.11, dá para arrumar ali mesmo, nas duas interfaces:
+
+- **Mudar a ordem:** arraste a música com o mouse, ou pela alça **≡** com o dedo. No teclado, Alt + ↑ ↓.
+- **Tirar:** o **×** das que estão na fila; nas outras, **Tirar de “A seguir”**, no menu **⋯**. No teclado, Delete. **Limpar fila** tem **Desfazer**.
+- Nada disso muda a playlist ou o álbum.
+
+**O aleatório** é um sorteio puro: qualquer ordem pode sair.
+
+- **Cada música toca uma vez só.** Se você ligar no meio da lista, só vêm as que ainda não tocaram.
+- **Quando todas tocaram, ele para.** Com **Repetir tudo** ligado, recomeça noutra ordem.
+- **Escolher uma música** não recomeça o sorteio: ela toca na hora, e as que faltavam ainda vêm.
+- O botão só liga e desliga o modo. Para já começar a tocar, use **Tocar no aleatório**, no menu **⋯**.
 
 ### Clássica ou Fluxo
 
@@ -480,7 +497,8 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | Ctrl ou Shift + clique | Selecionar várias músicas |
 | Shift + ↑ ↓ ou Ctrl + A | Selecionar várias (ou todas) numa lista |
 | Shift + F10 | Menu da música em foco, ou das selecionadas |
-| Alt + ↑ ↓ | Mudar a ordem numa playlist (Delete tira dela) |
+| Alt + ↑ ↓ | Mudar a ordem numa playlist ou no que vem a seguir |
+| Delete | Tirar da playlist ou do que vem a seguir |
 | Esc | Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Fluxo |
 | ? | Ver todos os atalhos |
 
@@ -550,6 +568,7 @@ js/curvas.js        equalizador (V.curvas): o formato de texto, as regras e as c
 js/som.js           equalizador (V.som): o caminho do som (10 filtros, ganho de entrada, limitador)
 js/equalizador.js   equalizador (V.eq): a curva de cada música, o que fica gravado, as cópias anteriores
 js/demo.js          álbuns de exemplo (V.demo): capas em canvas e áudio sintetizado
+js/ordem.js         arrumar "A seguir" (V.ordem): arrastar, tirar e as teclas, nas duas interfaces
 js/ui.js            peças de interface (V.ui): navegação, lista virtual, menus, diálogos, barra, fila
 js/views.js         as telas (V.views): início, busca, álbuns, artista, playlists, Retrospectiva, ajustes...
 js/montar.js        a tela de montar uma playlist (V.montar) e as sugestões embaixo de cada uma

@@ -166,7 +166,7 @@
       const fk = f ? +f.closest('.mt-r').dataset.k : -1;
       const fa = f && f.dataset.mt;
       for (const [k, el] of this.rows) {
-        if ((k >= a && k < b) || (this.move && k === this.move.from)) continue;
+        if ((k >= a && k < b) || (this.move && k === this.move.from) || (!all && k === fk)) continue; // rolando, a do foco fica: as setas seguem dela
         el.remove();
         this.rows.delete(k);
       }
@@ -183,7 +183,7 @@
         el.tabIndex = k === this.focusK ? 0 : -1;
         this.place(k, el);
         if (old) old.replaceWith(el);
-        else this.body.insertBefore(el, this.rows.get(k + 1) || null); // na ordem, para leitores de tela
+        else this.body.insertBefore(el, this.rows.get(k + 1) || (fk > k && this.rows.get(fk)) || null); // na ordem, para leitores de tela
         this.rows.set(k, el);
       }
       // A linha com o foco foi trocada: ele volta para a mesma, no mesmo botão. Se a lista esvaziou (o "Desfazer" de um
@@ -338,7 +338,9 @@
     into.hidden = !S.into;
     if (S.into) {
       const all = S.into.ids.every((id) => set.has(id));
+      const had = into.contains(document.activeElement) && document.activeElement.dataset.mt; // "Adicionar todas" troca o próprio botão
       into.innerHTML = `<button class="ib" data-mt="back" aria-label="Voltar">${icon('left')}</button><b>${esc(S.into.name)}</b><button class="btn sm" data-mt="all" aria-pressed="${all}">${all ? 'Tirar todas' : 'Adicionar todas'}</button>`;
+      if (had) into.querySelector(`[data-mt="${had}"]`).focus({ preventScroll: true });
     }
     S.a.set(list.length);
     const q = S.q.trim();
@@ -357,8 +359,11 @@
     $('#mt-sum').textContent = have.length ? `${u.plural(have.length, 'música', 'músicas')}, ${u.fmtLong(secs)}` : 'Nenhuma música ainda';
     $('#mt-n').textContent = have.length ? u.num(have.length) : '';
     $('#mt-cov').innerHTML = UI.mosaic(p ? L.playlistCovers(p) : [], u.hueOf(S.name || 'x'));
-    for (const b of S.box.querySelectorAll('[data-mt="undo"]')) b.hidden = !S.undo.length;
-    S.box.querySelector('[data-mt="done"]').textContent = S.pid && (!S.made || have.length) ? 'Pronto' : 'Criar';
+    const done = S.box.querySelector('[data-mt="done"]');
+    const undo = S.box.querySelector('[data-mt="undo"]');
+    if (!S.undo.length && undo === document.activeElement) done.focus({ preventScroll: true }); // sem mais nada a desfazer, ele some
+    undo.hidden = !S.undo.length;
+    done.textContent = S.pid && (!S.made || have.length) ? 'Pronto' : 'Criar';
     if (!fresh || !S.b.scroll.offsetParent) return;
     // A que acabou de entrar (no fim): a lista, se está à vista, mostra e realça.
     S.b.show(have.length - 1);
@@ -614,7 +619,8 @@
   }
   function keys(e, rows, own) {
     const r = e.target.closest('.mt-r');
-    if (!r || e.target !== r || e.ctrlKey || e.metaKey) return;
+    // Num botão da linha, só as setas para cima e para baixo são da lista: as outras teclas são dele.
+    if (!r || e.ctrlKey || e.metaKey || (e.target !== r && !/^Arrow(?:Up|Down)$/.test(e.key))) return;
     const k = +r.dataset.k;
     const to = { ArrowDown: k + 1, ArrowUp: k - 1, Home: 0, End: rows.n - 1, PageDown: k + 8, PageUp: k - 8 }[e.key];
     const did = () => {

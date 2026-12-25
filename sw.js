@@ -39,6 +39,7 @@ const SHELL = [
   "js/som.js",
   "js/equalizador.js",
   "js/demo.js",
+  "js/ordem.js",
   "js/ui.js",
   "js/views.js",
   "js/montar.js",

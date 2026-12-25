@@ -1,20 +1,21 @@
 // O Fluxo num Chromium de verdade: no computador (mouse e teclado) e num Android emulado (toques de verdade
 // e o botão Voltar), ao mesmo tempo; depois, muitas formas de tela, a letra sem os tempos e a biblioteca vazia.
 //
-// Uso: node tests/fluxo.mjs [uso|telas]
-//   uso    só o computador e o celular; telas, só as formas de tela (dá para rodar as duas partes ao mesmo
-//          tempo). Sem nada, roda tudo.
+// Uso: node tests/fluxo.mjs [uso|telas|onda]
+//   uso    só o computador e o celular; telas, só as formas de tela; onda, só a onda da música (dá para rodar as
+//          partes ao mesmo tempo). Sem nada, roda tudo.
 // CAPTURAS=pasta guarda fotos; precisa do Playwright, como o e2e.mjs.
 //
 // Confere o palco (js/fluxo.js): arrastar a capa, letra inteira, descanso, tela inteira. E o rio (js/rio.js):
 // abas, subir e recolher, abrir álbum, artista ou playlist ali mesmo, a fila, o teclado e o Voltar, uma camada
-// por vez. Abrir e sair do Fluxo, a onda e a busca ficam no e2e.mjs; as contas da onda, no fluxo.test.mjs.
+// por vez. E a onda da música, que fica guardada. Abrir e sair do Fluxo e a busca ficam no e2e.mjs; as contas da
+// onda, no fluxo.test.mjs.
 
 import { start, ok, PHONE } from './navegador.mjs';
 
 const part = process.argv[2] || '';
-if (part && !['uso', 'telas'].includes(part)) {
-  console.error('Uso: node tests/fluxo.mjs [uso|telas]');
+if (part && !['uso', 'telas', 'onda'].includes(part)) {
+  console.error('Uso: node tests/fluxo.mjs [uso|telas|onda]');
   process.exit(2);
 }
 const t = await start();
@@ -172,6 +173,7 @@ async function computador() {
     ok((await focus()).endsWith(':shuffle-toggle'), 'ao redesenhar, o foco saiu do botão: ' + (await focus()));
     const first = new Set();
     for (let i = 0; i < 10; i++) {
+      await js(() => { V.player.ctx.src = null; V.emit('state'); }); // como se tocasse outra coisa: no que está tocando, ▶ é a pausa (ordem.mjs)
       await p.click('.fx-in-acts [data-rio="play"]');
       first.add(await js(() => V.player.current));
     }
@@ -406,11 +408,89 @@ async function computador() {
   await g.close();
 }
 
+// A onda de verdade: a da próxima já vai ficando pronta, e todas ficam guardadas no aparelho.
+async function onda() {
+  const g = await t.open('a onda', TALL);
+  const { p, js, until, step } = g;
+  const count = () => {
+    window.__dec = 0; // quantos arquivos esta página decodificou
+    const decode = BaseAudioContext.prototype.decodeAudioData;
+    BaseAudioContext.prototype.decodeAudioData = function (...a) { return window.__dec++, decode.apply(this, a); };
+  };
+  await js(count);
+  await p.addInitScript(count);
+  const real = (msg, ms = 20000) => until(() => V.fluxo.state().wave === 'arquivo', null, msg, ms);
+  const saved = (title) => until(async (title) => !!(await V.store.kv('onda:' + [...V.lib.tracks.values()].find((x) => x.title === title).id, null)), title, `a onda de “${title}” ficar guardada`, 20000);
+
+  await step('com a onda de uma pronta, a da próxima já é preparada: ao pular, aparece na hora', async () => {
+    await g.album('Janela Aberta');
+    await g.playing('Manhã de Domingo');
+    await js(() => V.fluxo.setLayout('fluxo')); // a interface escolhida: volta depois de recarregar
+    await real('a onda da primeira música');
+    await saved('Café na Varanda');
+    const ms = await js(() => new Promise((res) => {
+      const at = performance.now();
+      const look = () => (V.fluxo.state().wave === 'arquivo' || performance.now() - at > 5000 ? res(performance.now() - at) : setTimeout(look, 10));
+      V.player.next();
+      look();
+    }));
+    ok(ms < 300, `a onda da próxima demorou ${Math.round(ms)} ms`);
+  });
+
+  await step('de novo, ou depois de recarregar, ela vem do aparelho, sem abrir o arquivo outra vez', async () => {
+    await saved('Bicicleta');
+    await p.reload();
+    await p.waitForSelector('html.ready');
+    await real('a onda da música em que parou', 3000);
+    await p.waitForTimeout(900);
+    ok((await js(() => window.__dec)) === 0, 'decodificou de novo um arquivo que já tinha a onda guardada');
+  });
+
+  await step('com a tela apagada não gasta a bateria com isso: a onda vem quando a tela acende', async () => {
+    const dark = (on) => js((on) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); document.dispatchEvent(new Event('visibilitychange')); }, on);
+    await dark(true);
+    await g.album('Maré Mansa');
+    await g.playing();
+    await p.waitForTimeout(1200);
+    ok((await js(() => window.__dec)) === 0 && (await state(g)).wave === 'regular', 'com a tela apagada, decodificou a música');
+    await dark(false);
+    await real('a onda, com a tela acesa');
+  });
+
+  await step('mudando o que vem a seguir, a onda da nova próxima também fica pronta', async () => {
+    const id = await js(() => (V.player.moveAhead(1, 0), V.player.peek(1)));
+    await until(async (id) => !!(await V.store.kv('onda:' + id, null)), id, 'a onda da nova próxima ficar guardada', 20000);
+  });
+
+  await step('a onda sai do aparelho junto com a música, e todas com a biblioteca', async () => {
+    const left = () => js(async () => (await V.store.range('kv', 'onda:', 'onda:\uffff')).map((x) => x.k.slice(5)));
+    const id = await js(() => [...V.lib.tracks.values()].find((x) => x.title === 'Bicicleta').id);
+    ok((await left()).includes(id), 'a onda devia estar guardada');
+    await js((id) => V.lib.removeTracks([id]), id);
+    await until(async (id) => !(await V.store.kv('onda:' + id, null)), id, 'a onda da música removida sair');
+    ok((await left()).length >= 3, 'as das outras músicas deviam ficar');
+    await js(() => (V.player.pause(), V.lib.clearAll()));
+    ok(!(await left()).length, 'limpar a biblioteca devia levar todas');
+  });
+  await g.close();
+}
+
 async function celular() {
+  const middle = async (p) => { const c = await p.locator('#fx-deck').boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; };
+  const z = await t.open('celular', PHONE);
+  await z.step('sem nada tocando, um toque na capa não esconde os controles', async () => {
+    await z.js(() => V.fluxo.show(true));
+    await z.p.waitForTimeout(300);
+    await z.p.touchscreen.tap(...(await middle(z.p)));
+    await z.p.waitForTimeout(400);
+    ok(!(await state(z)).idle, 'os controles saíram de cena sem música nenhuma');
+  });
+  await z.close();
+
   const g = await t.open('celular', PHONE);
   const { p, js, until, step } = g;
   const { width, height } = p.viewportSize();
-  const cover = async () => { const c = await p.locator('#fx-deck').boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; };
+  const cover = () => middle(p);
 
   await step('arrastar a capa com o dedo vai à próxima e à anterior', async () => {
     await js(() => V.lib.createPlaylist('Pra dirigir', [...V.lib.tracks.keys()].slice(0, 9)));
@@ -443,6 +523,27 @@ async function celular() {
     await g.swipe(w.x + w.width * 0.5, y, w.x + w.width * 0.2, y + 8, { hold: 60 });
     await p.waitForTimeout(250);
     ok(Math.abs((await at()) - 0.2) < 0.06, `um arrasto até 20% deixou a música em ${Math.round((await at()) * 100)}%`);
+  });
+
+  await step('na onda, um segundo dedo que encosta não atrapalha o arrasto do primeiro', async () => {
+    const w = await p.locator('#fx-wave').boundingBox();
+    const cdp = await p.context().newCDPSession(p);
+    const touch = (type, ...on) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: on.map(([id, k]) => ({ id, x: w.x + w.width * k, y: w.y + w.height / 2 })) });
+    const at = () => js(() => V.player.time() / V.player.duration());
+    await touch('touchStart', [1, 0.3]);
+    for (const k of [0.35, 0.4, 0.45]) await touch('touchMove', [1, k]);
+    // O segundo encosta e sai. Pela porta de depuração os dedos só saem todos juntos: este é feito na página.
+    await js((x) => {
+      const el = document.querySelector('#fx-wave');
+      const y = el.getBoundingClientRect().top + 10;
+      for (const n of ['pointerdown', 'pointermove', 'pointerup']) el.dispatchEvent(new PointerEvent(n, { bubbles: true, cancelable: true, pointerId: 99, pointerType: 'touch', isPrimary: false, clientX: x, clientY: y }));
+    }, w.x + w.width * 0.92);
+    ok((await at()) < 0.35, `o segundo dedo levou a música para ${Math.round((await at()) * 100)}% no meio do arrasto`);
+    for (const k of [0.5, 0.55, 0.6]) await touch('touchMove', [1, k]);
+    await touch('touchEnd');
+    await p.waitForTimeout(250);
+    ok(Math.abs((await at()) - 0.6) < 0.06, `o arrasto até 60% deixou a música em ${Math.round((await at()) * 100)}%`);
+    await js(() => V.player.seek(2)); // perto do fim, ela acabaria no meio das próximas etapas
   });
 
   await step('um toque fora do menu ⋯ só o fecha: a onda e a capa que estão ali não fazem nada', async () => {
@@ -684,6 +785,27 @@ async function telas(label, touch, sizes) {
     ok(await js(() => !document.querySelector('.fx-fly, .fx-under')), 'sobrou uma capa voando');
   });
 
+  if (touch)
+    await step('num celular, o nome da curva do equalizador cabe na linha dos botões, que não se espremem', async () => {
+      await g.album('Janela Aberta');
+      await until(() => V.fluxo.state().lyrics, null, 'a letra aparecer', 15000);
+      await js(() => V.eq.commit(V.curvas.lines('curva suave = -3 0 0 -2 -1 0 +1 +1 -3 +2\nAna Lume | * | suave'), 'colar'));
+      await until(() => document.querySelectorAll('.fx-pill:not([hidden])').length === 4, null, 'os quatro botões da linha');
+      const bad = [];
+      for (const width of [320, 360, 390, 412]) {
+        await p.setViewportSize({ width, height: 780 });
+        const r = await js(() => {
+          const s = document.querySelector('#fx-eq span');
+          const wide = [...document.querySelectorAll('.fx-pill:not([hidden])')].map((b) => Math.round(b.getBoundingClientRect().width));
+          return { name: s.textContent, cut: s.scrollWidth > s.clientWidth, wide };
+        });
+        if (r.name !== 'suave' || r.cut || r.wide.length !== 4 || Math.min(...r.wide) < 38) bad.push(`${width}: ${JSON.stringify(r)}`);
+      }
+      ok(!bad.length, bad.join('\n      '));
+      await js(() => V.eq.commit([], 'apagar'));
+      await p.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
+    });
+
   await step(`${sizes.length} formas de tela, em 8 estados cada: nada sobreposto, cortado ou fora, e a capa no mesmo lugar em todos os que a mostram`, async () => {
     await g.album('Janela Aberta');
     await until(() => V.fluxo.state().lyrics, null, 'a letra aparecer', 15000);
@@ -759,13 +881,15 @@ async function telas(label, touch, sizes) {
   await g.close();
 }
 
-if (part !== 'telas') {
+if (!part || part === 'uso') {
   console.log('\nFluxo: a capa, o rio, a letra inteira e o descanso');
   await Promise.all([computador(), celular()]);
 }
-if (part !== 'uso') {
-  console.log('\nFluxo em muitas formas de tela');
+if (part === 'onda') await onda();
+if (!part || part === 'telas') {
+  console.log('\nFluxo em muitas formas de tela, e a onda da música');
   await Promise.all([
+    ...(part ? [] : [onda()]),
     telas('mouse', false, [[1366, 640], [1366, 560], [1366, 565], [800, 600], [1024, 768], [1920, 1080], [2560, 1080]]),
     telas('toque', true, [[390, 844], [340, 600], [360, 640], [412, 915], [600, 960], [820, 1180], [1180, 820], [640, 360], [740, 360], [915, 412]]),
   ]);

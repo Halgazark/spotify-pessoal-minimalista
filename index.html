@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.10">
+<meta name="versao" content="1.9.11">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -205,7 +205,7 @@
   <div class="fx-times">
     <span class="t" id="fx-cur">0:00</span>
     <div class="fx-pills">
-      <button class="fx-pill" id="fx-lyr-btn" aria-pressed="true" hidden><i data-ic="mic"></i>Letra</button>
+      <button class="fx-pill" id="fx-lyr-btn" aria-pressed="true" aria-label="Letra" hidden><i data-ic="mic"></i><span>Letra</span></button>
       <button class="fx-pill" id="fx-lyr-all" aria-pressed="false" aria-label="Letra inteira" title="Letra inteira" hidden><i data-ic="lines"></i></button>
       <button class="fx-pill" id="fx-eq" data-act="eq" data-key="now" hidden></button>
       <button class="fx-pill" id="fx-share" data-act="share-clip" aria-label="Compartilhar trecho" title="Compartilhar trecho: um cartão ou um vídeo com os versos" hidden><i data-ic="share"></i><span>Compartilhar trecho</span></button>
@@ -284,6 +284,7 @@
 <script src="js/som.js"></script>
 <script src="js/equalizador.js"></script>
 <script src="js/demo.js"></script>
+<script src="js/ordem.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/views.js"></script>
 <script src="js/montar.js"></script>

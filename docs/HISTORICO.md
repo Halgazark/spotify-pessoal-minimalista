@@ -931,3 +931,63 @@ Olhado e deixado como estava: os lados da coluna no computador, porque a letra f
 - **Testes novos.** `verso.mjs` ganhou o grupo `vazios`, com dois lados: aponta um vão em volta da letra e também um lugar pequeno demais para o verso comprido. Na 1.9.9, ele falha em 6 das 8 etapas; numa cópia com o lugar reduzido de propósito, falha na do verso comprido. Há também uma etapa para o botão de compartilhar, nas duas interfaces, no celular e no computador. `fluxo.mjs` confere a capa em mais um estado, a busca com o rio baixo.
 - **A bateria inteira,** com as 27 suítes. 26 passaram, e a outra (`situacoes`) apontou o empate do backup contado acima. Com a correção, passaram ela e as que usam o backup. O teste agora simula o relógio adiantado, e o código anterior falha nele.
 - **O que não foi testado:** um celular e um Windows de verdade. As telas foram vistas num computador e em celulares emulados.
+
+## Versão 1.9.11
+
+O pedido, de 25 de dezembro de 2026: "procure por bugs e melhorias no app como um todo, principalmente melhorias no modo fluxo e na equalização". Com o trabalho em andamento, vieram outros quatro, sobre o aleatório: "O modo de reprodução aleatório tinha alguns problemas, verifique ele também"; "O aleatório não pode repetir músicas até finalizar, e quando finalizar parar de tocar"; "Procure como funciona o aleatório do spotify para ter uma base melhor"; e "Antes de tomar uma decisão final do shuffle random me avise". Esta versão traz o aleatório, "A seguir", o Fluxo e os defeitos achados no resto do app. As melhorias do equalizador vêm na seguinte.
+
+### O que foi encontrado
+
+**No aleatório:**
+
+- **Ligado no meio da lista, ele repetia.** Tudo voltava para o sorteio: com 15 de 30 músicas já ouvidas, em média 5 das 10 seguintes já tinham tocado.
+- **Escolher uma música na mesma lista** também recomeçava o sorteio, com as que já tinham tocado.
+- **"Anterior", depois de ligar, não ia a lugar nenhum;** e, depois de pular em "A seguir", ia para uma música que não tinha tocado.
+- **No fim da lista, parava com a mesma ordem pronta,** em vez de outra.
+- **Uma música duas vezes na playlist,** ou também na fila, tocava duas vezes.
+
+**No Fluxo:**
+
+- **A onda da música demorava e se perdia.** Cada uma levava de 1 a 2 s para aparecer, todas as vezes, porque o arquivo era decodificado de novo, também com a tela apagada.
+- **Um segundo dedo na onda** pulava a música, e um toque na capa sem nada tocando escondia os botões.
+- **"A seguir" não se arrumava.** O × da fila não aparecia no celular, e "Tocar", no ⋯ de uma música, trocava a lista inteira por ela.
+- **O nome da curva** do equalizador ficava cortado no celular.
+
+**No resto do app:**
+
+- **O ▶ do que já estava tocando recomeçava,** em vez de pausar.
+- **Mudar a playlist que está tocando** não mudava o que vinha a seguir.
+- **A busca não encontrava playlists.**
+- **"Limpar fila" não tinha volta.**
+- **O foco do teclado** caía para fora da tela de montar playlists e da fila depois de tirar uma música, e a tela cheia o tirava de uma janela que acabara de abrir.
+- **Dezenas de "próxima" seguidas nas músicas de exemplo** derrubavam a página por falta de memória: cada uma compõe o áudio na hora.
+
+### O que mudou
+
+- **O aleatório,** com as regras da pessoa (abaixo).
+- **"A seguir" se arruma** nas duas interfaces: arrastar com o mouse ou pela alça ≡ com o dedo, tirar uma, Alt + ↑ ↓ e Delete no teclado, e "Limpar fila" com "Desfazer" (`js/ordem.js`).
+- **A onda fica guardada no aparelho,** e a da próxima música já vem pronta. Com MP3 de 3min30s num computador: de 1 a 2 s na primeira vez de cada uma, 0,02 s na próxima já preparada e 0,06 s numa que já tinha sido vista, também depois de reabrir o app.
+- **O ▶ do que está tocando é ⏸** em todas as telas e no rio.
+- **A playlist que toca acompanha as mudanças nela.** Ao desfazer, a música volta ao lugar de antes.
+- **A busca encontra playlists,** na Clássica e no Fluxo.
+
+### Decisões
+
+O aleatório foi decidido pela pessoa, entre opções explicadas antes. Para isso, foi visto como o Spotify faz. Hoje, o padrão dele sorteia várias ordens e fica com a que deixa mais para o fim o que tocou há pouco; quem quiser, escolhe o sorteio puro ([Spotify Engineering, 2025](https://engineering.atspotify.com/2025/11/shuffle-making-random-feel-more-human), [ajuda do Spotify](https://support.spotify.com/us/article/shuffle-play/)). Em 2014, ele também espalhava as músicas do mesmo artista ([Spotify Engineering, 2014](https://engineering.atspotify.com/2014/02/how-to-shuffle-songs)). Dessas páginas, só foi lido o que a busca mostra.
+
+- **Um sorteio puro.** A pessoa preferiu esse. O custo foi dito antes: com 30 músicas de 4 artistas, 71% das ordens têm três ou mais seguidas do mesmo artista.
+- **Cada música uma vez só, e no fim para.** "O aleatório não pode repetir músicas até finalizar, e quando finalizar parar de tocar."
+- **Com "Repetir tudo", recomeça noutra ordem.**
+- **Escolher uma música da playlist não recomeça o sorteio:** "A escolhida toca na hora. As que já tocaram não voltam, e as que faltavam ainda vão tocar."
+- **Cópias da mesma música em arquivos diferentes** contam como músicas diferentes. Não foi perguntado; é como o resto do app as trata.
+
+### O preço
+
+- **A onda guardada** ocupa uns 500 bytes por música.
+- **A onda da próxima** usa o processador uma vez por música, com o Fluxo aberto e a tela acesa.
+
+### Como foi conferido
+
+- **Testes novos.** `tests/ordem.mjs`, com 37 etapas: 4.000 mudanças ao acaso em "A seguir", comparadas com um modelo simples; o arrasto com o mouse e com o dedo; e as regras do aleatório, com 3.000 ações ao acaso sem nenhuma música repetida ou perdida e as 24 ordens possíveis de quatro músicas saindo com a mesma frequência. Na 1.9.10, passam 2 das 10 etapas do aleatório. `tests/fluxo.mjs` ganhou o grupo `onda` (na 1.9.10, nenhuma das 5 etapas passa) e os toques com dois dedos; `playlists.mjs`, o foco.
+- **A bateria inteira,** com as 28 suítes. Vinte e cinco passaram de primeira. As outras três falharam por causa dos próprios testes: `situacoes` pedia quatro músicas de exemplo ao mesmo tempo (agora só duas são preparadas por vez); `ordem` contava como repetida uma música que a pessoa tinha posto na fila; e uma etapa de `verso`, que mede o tempo, falhou com três testes pesados juntos e passou sozinha. Corrigidos os dois primeiros, os três passam, e as 3.000 ações do aleatório também foram repetidas com 30 sorteios diferentes.
+- **O que não foi testado:** um celular e um Windows de verdade. As telas foram vistas num computador e em celulares emulados.

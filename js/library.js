@@ -1242,7 +1242,7 @@
     changed();
     V.emit('playlists');
     for (const s of ['tracks', 'media', 'covers', 'lyrics', 'playlists', 'roots']) await store.clear(s).catch(() => {});
-    await store.delRange('kv', ART_KV, ART_KV + '\uffff').catch(() => {});
+    for (const k of [ART_KV, 'onda:']) await store.delRange('kv', k, k + '\uffff').catch(() => {}); // imagens escolhidas e ondas do Fluxo
     await store.setKv('history', []);
     await V.retro.clear();
     await store.setKv('demoDone', true);
@@ -1405,13 +1405,15 @@
     const tracks = ranked(hits, (t) => t.title, (a, b) => (b.plays || 0) - (a.plays || 0) || u.cmp(a.title, b.title));
     const albums = ranked([...L.albums.values()].filter((a) => !a.loose && hit(u.norm(a.title + ' ' + a.artist))), (a) => a.title, (a, b) => u.cmp(a.title, b.title));
     const artists = ranked([...L.artists.values()].filter((r) => hit(u.norm(r.name))), (r) => r.name, (a, b) => b.tracks.length - a.tracks.length);
+    const playlists = ranked([...L.playlists.values()].filter((p) => hit(u.norm(p.name))), (p) => p.name, (a, b) => b.updated - a.updated);
     const cands = [
       artists[0] && { type: 'artist', item: artists[0], s: score(artists[0].name) + 0.2 },
+      playlists[0] && { type: 'playlist', item: playlists[0], s: score(playlists[0].name) + 0.15 },
       albums[0] && { type: 'album', item: albums[0], s: score(albums[0].title) + 0.1 },
       tracks[0] && { type: 'track', item: tracks[0], s: score(tracks[0].title) },
     ].filter(Boolean);
     cands.sort((a, b) => b.s - a.s);
-    return { q, tracks: tracks.map((t) => t.id), albums: albums.map((a) => a.id), artists: artists.map((r) => r.id), top: cands[0] || null };
+    return { q, tracks: tracks.map((t) => t.id), albums: albums.map((a) => a.id), artists: artists.map((r) => r.id), playlists: playlists.map((p) => p.id), top: cands[0] || null };
   }
 
   /* ---------- seleções para a tela inicial ---------- */

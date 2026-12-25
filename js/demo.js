@@ -325,13 +325,22 @@
     return new Blob([out.buffer], { type: 'audio/wav' });
   }
 
-  const cache = new Map();
+  // Guarda só a última, para não acumular memória, e faz no máximo duas ao mesmo tempo: pulando várias em seguida, as que
+  // ainda esperavam a vez nem começam (dezenas de uma vez derrubavam a página).
+  const lanes = [Promise.resolve(), Promise.resolve()];
+  let turn = 0;
+  let last = null;
   function render(t) {
-    if (!cache.has(t.id)) {
-      cache.clear(); // guarda só a última, para não acumular memória
-      cache.set(t.id, synth(t.seed, t.bpm));
+    if (!last || last.id !== t.id) {
+      const me = (last = { id: t.id });
+      const k = (turn = 1 - turn);
+      me.song = lanes[k].then(() => {
+        if (me === last) return synth(t.seed, t.bpm);
+        throw new DOMException('A música foi pulada.', 'AbortError');
+      });
+      lanes[k] = me.song.catch(() => me === last && (last = null));
     }
-    return cache.get(t.id);
+    return last.song;
   }
 
   /* ---------- instalação ---------- */

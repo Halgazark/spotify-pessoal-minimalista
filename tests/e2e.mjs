@@ -1018,9 +1018,14 @@ await step('o aleatório de uma tela só liga o modo; ▶ começa por qualquer u
   await page.waitForTimeout(600);
   const s = await js(() => ({ on: V.player.isPlaying(), cur: V.player.current, sh: V.player.shuffle, all: [...document.querySelectorAll('[data-act="shuffle-toggle"], #b-shuffle')].every((b) => b.getAttribute('aria-pressed') === 'true') }));
   ok(!s.on && s.cur === was && s.sh && s.all, 'ligar o aleatório não devia tocar nada, e todos os botões dele deviam acender: ' + JSON.stringify(s));
+  // O botão da lista que toca pausa: para começar de novo, ela deixa de ser a que toca.
+  const start = async () => {
+    await js(() => ((V.player.ctx.src = null), V.emit('state')));
+    await page.click('#view .actions [data-act="play"]');
+  };
   const first = new Set();
   for (let i = 0; i < 12; i++) {
-    await page.click('#view .actions [data-act="play"]');
+    await start();
     first.add(await js(() => V.player.current));
   }
   ok(first.size > 1, 'com o aleatório ligado, tocar começou 12 vezes pela mesma música');
@@ -1029,7 +1034,7 @@ await step('o aleatório de uma tela só liga o modo; ▶ começa por qualquer u
   await dblRow(row);
   await until((id) => V.player.current === id, id);
   await page.click('#view .actions [data-act="shuffle-toggle"]');
-  await page.click('#view .actions [data-act="play"]');
+  await start();
   ok(await js(() => !V.player.shuffle && V.player.current === V.lib.playlistTracks(V.lib.playlists.get(V.ui.route.id))[0]), 'desligado, devia começar pela primeira');
   await js(() => V.lib.deletePlaylist(V.ui.route.id));
 });

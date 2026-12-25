@@ -460,7 +460,7 @@ async function computador() {
       V.player.addToQueue(Array.from({ length: 3000 }, (_, i) => ids[i % ids.length]));
       V.ui.toggleQueue(true);
       const b = document.querySelector('#queue-b');
-      const out = { linhas: b.querySelectorAll('[data-act="q-play"]').length, resto: b.querySelector('.q-more').textContent, fila: V.player.queue.length };
+      const out = { linhas: b.querySelectorAll('[data-act="q-remove"]').length, resto: b.querySelector('.q-more').textContent, fila: V.player.queue.length };
       V.ui.toggleQueue(false);
       V.player.clearQueue();
       return out;
@@ -844,6 +844,18 @@ async function dedo() {
     await m.p.waitForTimeout(250);
     ok(Math.abs((await bar()).at - 0.75) < 0.05, 'um arrasto até 75%: ' + JSON.stringify(await bar()));
     await m.js(() => (V.player.pause(), V.ui.closeNp()));
+  });
+  await m.step('uma janela que abre enquanto “Tocando agora” ainda desce com o dedo fica com o foco', async () => {
+    await m.p.locator('#bar-title').tap();
+    await m.until(() => !document.querySelector('#np').hidden, null, 'a tela cheia abrir');
+    await m.p.waitForTimeout(400);
+    const [x, y] = await m.js(() => { const r = document.querySelector('#np-art, .np-art, #np .cover').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 40]; });
+    await m.swipe(x, y, x + 4, y + 320, { hold: 60 });
+    await m.js(() => void V.ui.confirmDlg('Uma janela', 'Aberta antes de a tela acabar de descer.'));
+    await m.until(() => document.querySelector('#np').hidden, null, 'a tela cheia fechar');
+    await m.p.waitForTimeout(150);
+    ok(await m.js(() => document.querySelector('#layer .dlg').contains(document.activeElement)), 'o foco saiu da janela aberta: ' + (await focus(m)));
+    await m.js(() => V.ui.closeDialogs());
   });
   await m.step('no mini player, tocar no nome do artista ou no espaço vazio também abre “Tocando agora”; os botões só fazem o deles', async () => {
     await m.js(() => (V.player.pause(), V.ui.closeNp()));
@@ -1356,7 +1368,8 @@ async function abrir() {
     const L = V.lib;
     window.__ids = [...L.tracks.keys()].slice(0, 4);
     const get = L.getFile;
-    const files = new Map(await Promise.all(window.__ids.map(async (id) => [id, await get(L.tracks.get(id))])));
+    const files = new Map();
+    for (const id of window.__ids) files.set(id, await get(L.tracks.get(id)));
     window.__ms = window.__asked = 0;
     L.getFile = async (t) => (window.__asked++, window.__ms && (await new Promise((r) => setTimeout(r, window.__ms))), files.get(t.id));
     window.__errors = [];

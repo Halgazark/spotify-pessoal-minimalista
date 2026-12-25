@@ -10,10 +10,11 @@
  * A escolha fica em Ajustes, "Interface" (UI.settings.layout: 'classica' ou 'fluxo'), e vale ao abrir o app.
  * Esc, ou ir para uma tela da Clássica, só esconde o Fluxo até a próxima vez.
  *
- * A onda de verdade vem do próprio arquivo: só para a música que está tocando, só com o Fluxo aberto,
- * decodificada em baixa resolução (8 kHz) e guardada em memória (as últimas 30). Até ficar pronta, ou se o
- * formato não abrir neste navegador, aparece uma ondulação regular, que não finge ser a música.
- * As contas (peaks, calmWave, sample, fieldColors) não usam o DOM e têm teste no Node
+ * A onda de verdade vem do próprio arquivo, decodificado em baixa resolução (8 kHz): a da música que está
+ * tocando e, com ela pronta, a da próxima, e só com o Fluxo à vista. Fica guardada no aparelho (kv,
+ * "onda:<id>"), e da segunda vez em diante aparece na hora. Até ficar pronta, ou se o formato não abrir
+ * neste navegador, aparece uma ondulação regular, que não finge ser a música.
+ * As contas (peaks, pack, calmWave, sample, fieldColors) não usam o DOM e têm teste no Node
  * (tests/fluxo.test.mjs); a tela só é montada no navegador, com o #fx do index.html.
  */
 (() => {
@@ -48,6 +49,9 @@
     if (max > 0) for (let i = 0; i < n; i++) out[i] /= max;
     return out;
   }
+  // A onda guardada no aparelho: um byte por ponto.
+  const pack = (d) => Uint8Array.from(d, (v) => Math.round(u.clamp(v, 0, 1) * 255));
+  const unpack = (b) => Float32Array.from(b, (v) => v / 255);
   // Ondulação regular para quando a onda de verdade ainda não chegou: repetida de propósito, para não
   // parecer o desenho de uma música.
   function calmWave(n = N) {
@@ -86,7 +90,7 @@
     return out;
   }
 
-  const F = { on: false, N, peaks, calmWave, sample, fieldColors, titleSize, blend };
+  const F = { on: false, N, peaks, pack, unpack, calmWave, sample, fieldColors, titleSize, blend };
   V.fluxo = F;
   if (typeof document === 'undefined' || !document.getElementById('fx')) return;
 
@@ -288,6 +292,7 @@
   let lastSec = -1;
   let lastDur = -1;
   let dragging = false;
+  let dragBy = null; // o dedo (ou o mouse) que arrasta: outro que encoste na onda não conta
   let dragFrac = 0;
   let dragOf = null; // a música em que o arrasto começou
   let dragAt = null; // no toque: onde o dedo encostou, enquanto não se sabe se é mesmo um arrasto de lado
@@ -330,41 +335,87 @@
   // Limites para não pesar: ao decodificar, o navegador abre a música inteira na memória por um instante.
   const low = () => (navigator.deviceMemory || 4) < 4 || UI.mobile.matches;
   const decodable = (t) => L.available(t) && L.playable(t) && !(t.duration > (low() ? 360 : 720));
+  const KEY = 'onda:'; // no banco: { z e m: tamanho e data do arquivo de onde ela saiu, d: a onda }
   const cache = new Map(); // id → onda (as últimas 30)
-  let want = null;
-  const asked = new Set(); // ids já na fila de decodificação
-  let chain = Promise.resolve(); // uma decodificação por vez
-  function loadPeaks(t) {
+  const jobs = new Map(); // id → a busca em andamento
+  let want = null; // a música que toca
+  let after = null; // a próxima, que já vai ficando pronta
+  let gate = Promise.resolve(); // uma decodificação por vez
+  const seen = () => F.on && !document.hidden; // com a tela apagada, ninguém vê a onda: não gasta a bateria com ela
+  const need = (id) => seen() && (id === want || id === after);
+  function keep(id, d) {
+    cache.delete(id);
+    cache.set(id, d);
+    if (cache.size > 30) cache.delete(cache.keys().next().value);
+    return d;
+  }
+  function waveOf(t) {
+    let job = jobs.get(t.id);
+    if (!job) jobs.set(t.id, (job = readWave(t).finally(() => jobs.delete(t.id))));
+    return job;
+  }
+  // A guardada no aparelho (se o arquivo ainda é o mesmo) ou, na primeira vez, a do próprio arquivo. null: não deu, ou a
+  // pessoa já passou para outra.
+  async function readWave(t) {
+    const { id, size, mtime } = t;
+    const at = performance.now();
+    const old = await V.store.kv(KEY + id, null);
+    if (old && old.z === size && old.m === mtime && old.d && old.d.length === N) return keep(id, unpack(old.d));
+    if (!decodable(t) || !audioCtx()) return null;
+    const before = gate;
+    let done;
+    gate = new Promise((res) => (done = res));
+    await before;
+    try {
+      if (!need(id)) return null; // pulada enquanto esperava a vez
+      await u.sleep(Math.max(0, at + 350 - performance.now())); // deixa a música começar a tocar antes
+      if (!need(id)) return null;
+      const blob = await L.getFile(t, false);
+      if (!need(id) || blob.size > (low() ? 24 : 64) * 1048576) return null;
+      const ab = await decode(await blob.arrayBuffer());
+      const chs = [];
+      for (let c = 0; c < ab.numberOfChannels; c++) chs.push(ab.getChannelData(c));
+      const d = peaks(chs, N);
+      if (L.tracks.has(id)) V.store.setKv(KEY + id, { z: size, m: mtime, d: pack(d) });
+      return keep(id, d);
+    } catch {
+      return null; // formato que o navegador não abre, arquivo sem permissão: fica a ondulação regular
+    } finally {
+      done();
+    }
+  }
+  async function loadPeaks(t) {
     const id = t.id;
     want = id;
-    const hit = cache.get(id);
-    if (hit) {
-      cache.delete(id);
-      cache.set(id, hit);
-      return setWave(hit, id, !F.on);
+    after = null;
+    let d = cache.get(id);
+    if (d) setWave(keep(id, d), id, !F.on);
+    if (!seen()) return;
+    if (!d) {
+      d = await waveOf(t);
+      if (want !== id) return;
+      if (d && F.on) setWave(d, id);
     }
-    if (!F.on || asked.has(id) || !decodable(t) || !audioCtx()) return;
-    asked.add(id);
-    chain = chain.then(async () => {
-      try {
-        await u.sleep(350); // deixa a música começar a tocar antes
-        if (want !== id || !F.on) return;
-        const blob = await L.getFile(t, false);
-        if (want !== id || !F.on || blob.size > (low() ? 24 : 64) * 1048576) return;
-        const ab = await decode(await blob.arrayBuffer());
-        const chs = [];
-        for (let c = 0; c < ab.numberOfChannels; c++) chs.push(ab.getChannelData(c));
-        const d = peaks(chs, N);
-        cache.set(id, d);
-        if (cache.size > 30) cache.delete(cache.keys().next().value);
-        if (want === id && F.on) setWave(d, id);
-      } catch {
-        // formato que o navegador não abre, arquivo sem permissão: fica a ondulação regular
-      } finally {
-        asked.delete(id);
-      }
-    });
+    readyNext();
   }
+  // Com a onda desta pronta, a da próxima: pulando de uma em uma, cada onda já está lá.
+  function readyNext() {
+    const next = L.tracks.get(P.peek(1));
+    if (!next || !want || next.id === want || next.id === after || cache.has(next.id) || !seen()) return;
+    after = next.id;
+    void waveOf(next);
+  }
+  // A próxima mudou no meio da música (a pessoa arrumou "A seguir", ligou o aleatório): a que não vem mais, se ainda
+  // estava na vez, nem começa.
+  V.on('queue', u.debounce(readyNext, 1500));
+  document.addEventListener('visibilitychange', () => {
+    const t = current();
+    if (seen() && t && waveId !== t.id) void loadPeaks(t);
+  });
+  V.on('removed', (list) => {
+    for (const t of list) cache.delete(t.id);
+    V.store.delMany('kv', list.map((t) => KEY + t.id)).catch(() => {});
+  });
 
   function size() {
     const r = cv.getBoundingClientRect();
@@ -501,13 +552,14 @@
     tip.style.left = u.clamp(frac * wave.clientWidth, half, Math.max(half, wave.clientWidth - half)) + 'px';
   }
   wave.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !P.current || !P.duration()) return;
+    if (e.button !== 0 || (dragging && !e.isPrimary) || !P.current || !P.duration()) return;
     e.preventDefault();
     wave.focus({ preventScroll: true });
     try {
       wave.setPointerCapture(e.pointerId);
     } catch {}
     dragging = true;
+    dragBy = e.pointerId;
     dragOf = P.current;
     dragAt = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null;
     dragFrac = fracAt(e);
@@ -515,6 +567,7 @@
     kick();
   });
   wave.addEventListener('pointermove', (e) => {
+    if (dragging && e.pointerId !== dragBy) return;
     if (dragging && dragAt) {
       const dx = Math.abs(e.clientX - dragAt.x);
       const dy = Math.abs(e.clientY - dragAt.y);
@@ -536,9 +589,9 @@
     lastPx = -1;
     kick();
   };
-  wave.addEventListener('pointerup', () => endDrag(true));
-  wave.addEventListener('pointercancel', () => endDrag(false));
-  wave.addEventListener('lostpointercapture', () => endDrag(true));
+  wave.addEventListener('pointerup', (e) => e.pointerId === dragBy && endDrag(true));
+  wave.addEventListener('pointercancel', (e) => e.pointerId === dragBy && endDrag(false));
+  wave.addEventListener('lostpointercapture', (e) => e.pointerId === dragBy && endDrag(true));
   wave.addEventListener('pointerleave', () => {
     hoverFrac = null;
     if (!dragging) tip.hidden = true;
@@ -640,7 +693,7 @@
   }
   function rest(asked) {
     clearTimeout(restT);
-    if (!F.on || (asked !== true && !P.isPlaying())) return;
+    if (!F.on || !P.current || (asked !== true && !P.isPlaying())) return; // sem música, não há o que deixar na tela
     if (busy()) return arm();
     fx.classList.add('idle');
   }

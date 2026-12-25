@@ -38,7 +38,7 @@
   UI.sortItems = (key) => SORTS[key].map(([v, label]) => ({ label, icon: '', on: v === sortOf(key), run: () => setSort(key, v) }));
   const dur = (ids) => u.fmtLong(ids.reduce((s, id) => s + ((L.tracks.get(id) || {}).duration || 0), 0));
   const actions = (ctx, extra = '') =>
-    `<div class="actions"><button class="play big accent" data-act="play" data-ctx="${esc(ctx)}" aria-label="Tocar">${icon('play')}</button><button class="ib mode" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="${P.shuffle}" title="Aleatório (S)">${icon('shuffle')}</button>${extra}<button class="ib" data-act="ctx-menu" data-ctx="${esc(ctx)}" aria-label="Mais opções">${icon('more')}</button></div>`;
+    `<div class="actions">${UI.playBtn('play big accent', ctx)}<button class="ib mode" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="${P.shuffle}" title="Aleatório (S)">${icon('shuffle')}</button>${extra}<button class="ib" data-act="ctx-menu" data-ctx="${esc(ctx)}" aria-label="Mais opções">${icon('more')}</button></div>`;
   const hero = (o) =>
     `<header class="hero${o.cls ? ' ' + o.cls : ''}" style="--tint:${o.tint}${o.hue != null ? `;--h:${o.hue}` : ''}"><div class="h-art">${o.art}</div><div class="h-txt"><p class="kind">${esc(o.kind)}</p><h1>${esc(o.title)}</h1><p class="meta">${o.meta}</p></div></header>`;
   const notFound = () => ({ title: 'Não encontrado', html: `<div class="view"><h1 class="sr">Não encontrado</h1><div class="empty">${icon('info')}<h2>Isto não está mais na biblioteca</h2><button class="btn" data-go="inicio">Ir para o início</button></div></div>` });
@@ -173,7 +173,7 @@
         : `<div class="empty">${icon('search')}<h2>Nada para buscar ainda</h2><p>Adicione suas músicas primeiro.</p><button class="btn primary" data-act="add-folder">Adicionar pasta</button></div>`;
       return;
     }
-    if (!r.tracks.length && !r.albums.length && !r.artists.length) {
+    if (!r.tracks.length && !r.albums.length && !r.artists.length && !r.playlists.length) {
       box.innerHTML = `<div class="empty">${icon('search')}<h2>Nada encontrado para “${esc(UI.q)}”</h2><p>Confira a grafia ou tente menos palavras.</p></div>`;
       return;
     }
@@ -185,12 +185,16 @@
           ? ['Artista', it.name, u.plural(it.tracks.length, 'música', 'músicas'), UI.cover(it.cover, { cls: 'round', hue: u.hueOf(it.name), fb: it.cover0 }), 'artista', 'artist:' + it.id]
           : r.top.type === 'album'
             ? ['Álbum', it.title, it.artist, UI.cover(it.cover, { hue: u.hueOf(it.title), fb: it.cover0 }), 'album', 'album:' + it.id]
-            : ['Música', it.title, L.artistName(it), UI.cover(L.coverOf(it), { hue: u.hueOf(it.album), fb: it.cover }), null, null];
-      best = `<div class="best"><div class="art">${art}</div><div><button class="nm c-link" ${go ? `data-go="${go}" data-id="${esc(it.id)}"` : `data-act="play-track" data-id="${esc(it.id)}"`}>${esc(title)}</button><p class="muted">${esc(kind)} · ${esc(sub)}</p></div><button class="fab" data-act="${ctx ? 'play' : 'play-track'}" ${ctx ? `data-ctx="${esc(ctx)}"` : `data-id="${esc(it.id)}"`} aria-label="Tocar ${esc(title)}">${icon('play')}</button></div>`;
+            : r.top.type === 'playlist'
+              ? ['Playlist', it.name, u.plural(L.playlistTracks(it).length, 'música', 'músicas'), UI.mosaic(L.playlistCovers(it), u.hueOf(it.name)), 'playlist', 'playlist:' + it.id]
+              : ['Música', it.title, L.artistName(it), UI.cover(L.coverOf(it), { hue: u.hueOf(it.album), fb: it.cover }), null, null];
+      best = `<div class="best"><div class="art">${art}</div><div><button class="nm c-link" ${go ? `data-go="${go}" data-id="${esc(it.id)}"` : `data-act="play-track" data-id="${esc(it.id)}"`}>${esc(title)}</button><p class="muted">${esc(kind)} · ${esc(sub)}</p></div>${ctx ? UI.playBtn('fab', ctx, title) : `<button class="fab" data-act="play-track" data-id="${esc(it.id)}" aria-label="Tocar ${esc(title)}">${icon('play')}</button>`}</div>`;
     }
     const albums = r.albums.slice(0, 12).map((id) => L.albums.get(id));
     const artists = r.artists.slice(0, 12).map((id) => L.artists.get(id));
+    const playlists = r.playlists.slice(0, 12).map((id) => L.playlists.get(id));
     box.innerHTML = `${r.tracks.length || best ? `<div class="s-top">${best ? `<section><div class="sec-h"><h2>Melhor resultado</h2></div>${best}</section>` : ''}${r.tracks.length ? `<section><div class="sec-h"><h2>Músicas</h2>${r.tracks.length > 5 ? `<span class="muted">${u.num(r.tracks.length)}</span>` : ''}</div><div id="s-songs"></div></section>` : ''}</div>` : ''}
+      ${playlists.length ? `<div style="margin-top:28px">${UI.shelf('Playlists', playlists.map(UI.playlistCard))}</div>` : ''}
       ${artists.length ? `<div style="margin-top:28px">${UI.shelf('Artistas', artists.map(UI.artistCard))}</div>` : ''}
       ${albums.length ? `<div style="margin-top:28px">${UI.shelf('Álbuns', albums.map(UI.albumCard))}</div>` : ''}
       ${r.tracks.length > 5 ? `<section style="margin-top:28px"><div class="sec-h"><h2>Mais músicas</h2></div><div id="s-more"></div></section>` : ''}`;
@@ -813,7 +817,8 @@
     ['Ctrl ou Shift + clique', 'Selecionar várias músicas'],
     ['Shift + ↑ ↓ ou Ctrl + A', 'Selecionar várias (ou todas) numa lista'],
     ['Shift + F10', 'Menu da música em foco, ou das selecionadas'],
-    ['Alt + ↑ ↓', 'Mudar a ordem numa playlist'],
+    ['Alt + ↑ ↓', 'Mudar a ordem numa playlist ou no que vem a seguir'],
+    ['Delete', 'Tirar da playlist ou do que vem a seguir'],
     ['Esc', 'Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Fluxo'],
     ['?', 'Ver os atalhos'],
   ];

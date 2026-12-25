@@ -136,6 +136,39 @@ async function computador() {
     await gone();
   });
 
+  await step('na tela de montar, nenhum botão deixa o foco cair fora dela, e rolar a lista não o tira da linha', async () => {
+    await p.setViewportSize({ width: 1360, height: 560 }); // baixa: a primeira linha sai de vista ao rolar
+    await js(() => void V.montar.open());
+    await builder();
+    const inside = async (what) => {
+      await p.waitForTimeout(120);
+      const [own, who] = await js(() => { const a = document.activeElement; return [document.querySelector('.montar').contains(a), `${a.tagName} ${a.dataset.mt || ''}`]; });
+      ok(own, `${what}: o foco caiu em ${who}`);
+      return who;
+    };
+    await p.click('[data-mt="src"][data-src="new"]');
+    await p.locator('#mt-a [data-mt="add"]').first().click();
+    const k = await js(() => document.activeElement.closest('.mt-r').dataset.k);
+    await p.locator('#mt-a').hover();
+    await p.mouse.wheel(0, 2000);
+    await until(() => !document.querySelector('#mt-a .mt-r[data-k="1"]'), null, 'as primeiras linhas saírem de vista');
+    ok((await inside('rolar a lista')) === 'BUTTON add' && (await js(() => document.activeElement.closest('.mt-r').dataset.k)) === k, 'rolar devia deixar o foco na mesma linha');
+    await p.keyboard.press('ArrowDown');
+    ok(await js((k) => { const r = document.activeElement.getBoundingClientRect(); const s = document.querySelector('#mt-a').getBoundingClientRect(); return document.activeElement.dataset.k === String(+k + 1) && r.top >= s.top - 1 && r.bottom <= s.bottom + 1; }, k), '↓ devia seguir da linha de antes, e trazê-la para a vista');
+    await p.click('.mt-h [data-mt="undo"]');
+    ok((await inside('desfazer o último')) === 'BUTTON done', 'sem mais nada a desfazer, o foco devia ir para Pronto');
+    await p.click('[data-mt="src"][data-src="albums"]');
+    await p.locator('#mt-a .mt-r').first().click({ position: { x: 200, y: 20 } });
+    for (const want of ['Tirar todas', 'Adicionar todas']) {
+      await p.locator('.mt-into [data-mt="all"]').click();
+      await until((x) => document.querySelector('.mt-into [data-mt="all"]').textContent === x, want, want);
+      ok((await inside(want)) === 'BUTTON all', 'o foco devia ficar no mesmo botão');
+    }
+    await p.click('[data-mt="close"]');
+    await gone();
+    await p.setViewportSize(PC.viewport);
+  });
+
   await step('ouvir um trecho pausa a música e devolve ao fechar; não conta como escuta', async () => {
     await js(() => V.ui.playCtx('album:' + [...V.lib.albums.values()].find((a) => a.title === 'Janela Aberta').id));
     await g.playing();

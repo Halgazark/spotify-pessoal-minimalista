@@ -68,7 +68,7 @@
 
   const ACT = {
     // data-i: a música escolhida (na Retrospectiva). Sem ele, quem decide por onde começar é o player.
-    play: (el) => UI.playCtx(el.dataset.ctx, { index: el.dataset.i ? +el.dataset.i : null }),
+    play: (el) => (el.dataset.face && UI.ctxOn(el.dataset.ctx) ? P.toggle() : UI.playCtx(el.dataset.ctx, { index: el.dataset.i ? +el.dataset.i : null })),
     'shuffle-all': () => UI.playCtx('songs', { shuffle: true }),
     'play-track': (el) => {
       const ids = UI.searchIds && UI.searchIds.includes(el.dataset.id) ? UI.searchIds : [el.dataset.id];
@@ -76,7 +76,7 @@
     },
     'row-play': (el) => {
       const h = listOf(el);
-      if (h) h.list.play(h.k);
+      if (h) h.id === P.current ? P.toggle() : h.list.play(h.k); // na que está tocando, é o botão de pausar
     },
     'row-menu': (el) => {
       const h = listOf(el);
@@ -106,10 +106,14 @@
     'layout-classic': () => V.fluxo.setLayout('classica', { tell: true }),
     layout: (el) => V.fluxo.setLayout(el.dataset.val),
     'details-current': () => P.current && UI.details(L.tracks.get(P.current)),
-    'q-play': (el) => P.playQueued(+el.dataset.i),
-    'q-next': (el) => P.playUpcoming(+el.dataset.i),
-    'q-remove': (el) => P.removeQueued(+el.dataset.i),
-    'q-clear': () => P.clearQueue(),
+    'q-play': (el) => P.playAhead(+el.dataset.i),
+    'q-remove': (el) => V.ordem.remove(+el.dataset.i),
+    'q-menu': (el) => UI.aheadMenu(el, +el.dataset.i),
+    'q-clear': () => {
+      const was = P.queue.slice();
+      P.clearQueue();
+      UI.toast('Fila limpa', { key: 'fila', action: 'Desfazer', run: () => P.playNext(was) });
+    },
     'q-save': () => UI.saveQueue(),
     'add-current': (el) => UI.addCurrent(el),
     // Várias músicas selecionadas (a barra #selbar).

@@ -57,6 +57,10 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
   eq(round(F.peaks([], 4)), [0, 0, 0, 0], 'sem canais: tudo 0, sem erro');
   eq(round(F.peaks([new Float32Array(0)], 3)), [0, 0, 0], 'áudio vazio: tudo 0, sem erro');
   eq(round(F.peaks([Float32Array.from([0, 1, 0])], 6)), [0, 0, 1, 1, 0, 0], 'áudio mais curto que n: cada ponto lê ao menos uma amostra');
+  // Guardada no aparelho, um byte por ponto, a onda volta igual (a diferença não chega a um pixel).
+  const kept = F.unpack(F.pack(p));
+  eq([F.pack(p).constructor.name, kept.length, Math.max(...kept)], ['Uint8Array', 8, 1], 'pack: um byte por ponto');
+  ok(p.every((v, i) => Math.abs(v - kept[i]) <= 1 / 510 + 1e-6), 'unpack devolve a mesma onda');
   // Música longa a 44,1 kHz: lê por amostragem (rápido) e continua certo.
   const big = new Float32Array(44100 * 600);
   for (let i = big.length / 2; i < big.length; i++) big[i] = i % 2 ? 0.4 : -0.4;

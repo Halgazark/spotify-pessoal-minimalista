@@ -196,11 +196,52 @@
     for (let p = start; p >= 0 && p < c.order.length; p += dir) if (ok(c.ids[c.order[p]])) return p;
     return -1;
   }
+  // P.ctx é { ids: a lista; order: a ordem de tocar, em posições dela; pos: onde está, na ordem; src: de onde veio; past }.
+  // past são os ids do que já tocou nesta volta da lista, da mais antiga para a mais nova. É por ele que o aleatório não
+  // repete: o que está ali só volta quando a lista acaba (next) ou começa de novo (playContext).
+  const here = (c) => c.ids[c.order[c.pos]];
+  const note = (c, id) => (c.past = [...c.past.filter((x) => x !== id), id]);
   function go(pos, autoplay = true) {
-    P.ctx.pos = pos;
+    const c = P.ctx;
+    if (pos !== c.pos) note(c, here(c));
+    c.pos = pos;
     P.fromQueue = false;
     V.emit('queue');
-    return load(P.ctx.ids[P.ctx.order[pos]], autoplay);
+    return load(here(c), autoplay);
+  }
+  // A música da lista já começou? Não, quando a lista acabou e está parada no começo da volta seguinte.
+  const begun = () => P.fromQueue || isOn() || time() > 0;
+
+  // A ordem do aleatório, um sorteio puro: antes de pos, o que já tocou nesta volta; em pos, a música cur (a posição dela na
+  // lista; sem ela, a primeira sorteada); depois, as que faltam. Cada uma entra uma vez só, mesmo que a lista a tenha duas.
+  // rest: ids que já esperavam a vez, e continuam na mesma ordem entre eles (a pessoa pode ter arrumado).
+  function deal(c, cur = -1, rest = []) {
+    const heard = new Map(c.past.map((id, k) => [id, k]));
+    const seen = new Set(cur >= 0 ? [c.ids[cur]] : []);
+    const gone = [];
+    const left = [];
+    for (const i of c.ids.keys()) {
+      if (i === cur) continue;
+      const id = c.ids[i];
+      (heard.has(id) || seen.has(id) ? gone : left).push(i);
+      seen.add(id);
+    }
+    const when = (i) => heard.get(c.ids[i]) ?? -1;
+    gone.sort((a, b) => when(a) - when(b));
+    u.shuffle(left);
+    const turn = new Map(rest.map((id, k) => [id, k]));
+    const kept = left.filter((i) => turn.has(c.ids[i])).sort((a, b) => turn.get(c.ids[a]) - turn.get(c.ids[b]));
+    let n = 0;
+    c.order = [...gone, ...(cur >= 0 ? [cur] : []), ...left.map((i) => (turn.has(c.ids[i]) ? kept[n++] : i))];
+    c.pos = gone.length;
+  }
+  // Escolher uma música no aleatório (i, a posição dela na lista) não recomeça o sorteio: ela toca já, as que tocaram não
+  // voltam, e as que faltam ainda vêm, na ordem em que estavam. was: o contexto de antes, quando c é a mesma lista tocada de novo.
+  function choose(c, i, was = c) {
+    const on = begun();
+    const rest = was.order.slice(was.pos + (on ? 1 : 0)).map((k) => was.ids[k]);
+    c.past = on ? note(was, here(was)) : was.past;
+    deal(c, i, rest);
   }
 
   // index: a música escolhida na lista. Sem uma (null: o botão de tocar de um álbum, por exemplo), começa
@@ -217,15 +258,16 @@
     const before = { ctx: P.ctx, shuffle: P.shuffle };
     if (opts.shuffle !== undefined) P.shuffle = opts.shuffle;
     if (index == null) index = P.shuffle ? -1 : 0;
-    let start = index >= 0 && index < ids.length ? index : Math.floor(Math.random() * ids.length);
-    let order = [...ids.keys()];
-    let pos = start;
+    const c = { ids, order: [...ids.keys()], pos: Math.max(0, index), src, past: [] };
     if (P.shuffle) {
-      order = [start, ...u.shuffle(order.filter((i) => i !== start))];
-      pos = 0;
+      const was = before.shuffle && before.ctx;
+      if (index >= 0 && was && src && was.src && was.src.type === src.type && was.src.id === src.id) choose(c, index, was);
+      else deal(c, index);
     }
-    P.ctx = { ids, order, pos, src };
-    if (!ok(ids[order[pos]])) {
+    P.ctx = c;
+    let pos = c.pos;
+    if (!ok(here(c))) {
+      const start = c.order[pos];
       const alt = findFrom(pos, 1);
       if (alt < 0) {
         // Nada tocável aqui: o que está tocando continua, com o contexto e o aleatório de antes
@@ -234,12 +276,55 @@
         P.shuffle = before.shuffle;
         return V.emit('play-error', { track: L.tracks.get(ids[start]), code: L.available(L.tracks.get(ids[start])) ? 'codec' : 'session' });
       }
-      pos = alt;
+      c.pos = pos = alt;
     }
+    inList = listIds();
     fails = 0;
     V.emit('mode');
     go(pos, true);
   }
+
+  // A playlist que está tocando, como ela estava da última vez que mudou: o que a pessoa puser nela depois entra no que
+  // vem a seguir (no fim; no meio, se foi no meio dela, como ao desfazer; no aleatório, em qualquer lugar), e o que tirar sai.
+  let inList = null;
+  const listIds = () => {
+    const s = P.ctx && P.ctx.src;
+    const p = s && s.type === 'playlist' && L.playlists.get(s.id);
+    return p ? p.ids.slice() : null;
+  };
+  V.on('playlists', () => {
+    const was = inList;
+    inList = listIds();
+    if (!was || !inList) return;
+    const [old, now] = [new Set(was), new Set(inList)];
+    const c = P.ctx;
+    const out = new Set(was.filter((id) => !now.has(id)));
+    for (let p = c.order.length - 1; out.size && p >= 0; p--) if (p !== c.pos && out.has(c.ids[c.order[p]])) take(p);
+    const has = new Set(c.ids);
+    const put = inList.filter((id) => !old.has(id) && L.tracks.has(id) && !has.has(id));
+    if (!put.length && !out.size) return;
+    const fresh = new Set(put);
+    let end = inList.length;
+    while (end && fresh.has(inList[end - 1])) end--;
+    // Fora do aleatório: logo depois da que está antes dela na playlist.
+    const place = (id) => {
+      let k = inList.indexOf(id);
+      if (k >= end) return c.order.length;
+      while (k-- > 0) {
+        const p = c.order.findIndex((i) => c.ids[i] === inList[k]);
+        if (p >= 0) return p + 1;
+      }
+      return 0;
+    };
+    for (const id of put) {
+      const heard = c.past.includes(id); // já tocou nesta volta: o aleatório não a traz de novo
+      const p = !P.shuffle ? place(id) : heard ? 0 : c.pos + 1 + Math.floor(Math.random() * (c.order.length - c.pos));
+      c.order.splice(p, 0, c.ids.push(id) - 1);
+      if (p <= c.pos) c.pos++;
+    }
+    V.emit('queue');
+    persist();
+  });
 
   // A mesma música começa de novo (repetir uma, voltar ao começo): é uma nova audição, que
   // conta de novo pela regra de sempre. Fecha o registro do diário da anterior.
@@ -257,29 +342,44 @@
       audio.currentTime = 0;
       return audio.play().catch(() => {});
     }
-    if (P.queue.length) {
-      const id = P.queue.shift();
-      P.fromQueue = true;
-      V.emit('queue');
-      return load(id, true);
-    }
+    if (P.queue.length) return playQueued(P.queue.shift());
     const c = P.ctx;
     if (!c) return;
-    let pos = findFrom(c.pos + 1, 1);
+    const pos = findFrom(c.pos + 1, 1);
     if (pos >= 0) return go(pos, true);
-    if (P.repeat === 'all') {
-      if (P.shuffle) {
-        const last = c.order[c.pos];
-        c.order = u.shuffle([...c.ids.keys()]);
-        if (c.order.length > 1 && c.order[0] === last) c.order.push(c.order.shift());
-      }
-      pos = findFrom(0, 1);
-      if (pos >= 0) return go(pos, true);
-      return;
+    if (!c.ids.some(ok)) return;
+    // A lista acabou: a volta seguinte começa ou, sem "repetir tudo", fica pronta e pausada. No aleatório ela tem outra ordem,
+    // que não começa pela música que acabou de tocar.
+    c.past = [];
+    c.pos = 0;
+    if (P.shuffle) {
+      deal(c);
+      if (here(c) === P.current && c.pos + 1 < c.order.length) c.order.push(...c.order.splice(c.pos, 1));
     }
-    // Fim do contexto: volta para o começo, pausado.
-    pos = findFrom(0, 1);
-    if (pos >= 0) go(pos, false);
+    c.pos = findFrom(c.pos, 1);
+    return go(c.pos, P.repeat === 'all');
+  }
+  // Uma música da fila conta como tocada nesta volta: se ela também está na lista, o aleatório não a traz de novo.
+  function playQueued(id) {
+    const c = P.ctx;
+    P.fromQueue = true;
+    if (c) {
+      note(c, id);
+      const p = P.shuffle ? waiting(id) : -1;
+      if (p >= 0) c.order.splice(c.pos++, 0, c.order.splice(p, 1)[0]);
+    }
+    V.emit('queue');
+    return load(id, true);
+  }
+  // Onde, na ordem, esta música espera a vez (-1: não vem mais).
+  const waiting = (id) => P.ctx.order.findIndex((i, p) => p > P.ctx.pos && P.ctx.ids[i] === id);
+
+  // A posição da música de antes desta (-1: nenhuma). No aleatório, só vale uma que já tocou nesta volta.
+  function behind() {
+    const c = P.ctx;
+    let p = findFrom(c.pos - 1, -1);
+    while (P.shuffle && p >= 0 && !c.past.includes(c.ids[c.order[p]])) p = findFrom(p - 1, -1);
+    return p;
   }
 
   // force: vai para a anterior mesmo com a música andando (arrastar a capa no Fluxo).
@@ -291,7 +391,7 @@
       V.emit('queue');
       return load(P.ctx.ids[P.ctx.order[P.ctx.pos]], true);
     }
-    const pos = findFrom(P.ctx.pos - 1, -1);
+    const pos = behind();
     if (pos < 0) return seek(0);
     return go(pos, true);
   }
@@ -302,7 +402,7 @@
     const c = P.ctx;
     if (dir > 0 && P.queue.length) return P.queue[0];
     if (!c) return null;
-    let pos = dir > 0 ? findFrom(c.pos + 1, 1) : P.fromQueue ? c.pos : findFrom(c.pos - 1, -1);
+    let pos = dir > 0 ? findFrom(c.pos + 1, 1) : P.fromQueue ? c.pos : behind();
     if (dir > 0 && pos < 0 && P.repeat === 'all' && !P.shuffle) pos = findFrom(0, 1);
     return pos < 0 ? null : c.ids[c.order[pos]];
   }
@@ -353,30 +453,71 @@
     V.emit('queue');
     persist();
   }
-  function removeQueued(i) {
-    P.queue.splice(i, 1);
-    V.emit('queue');
-    persist();
-  }
   function clearQueue() {
     P.queue = [];
     V.emit('queue');
     persist();
   }
-  function playQueued(i) {
+  // "A seguir" é uma lista só: a fila e, depois dela, o resto de onde a música veio. n é o lugar nela (0: a próxima).
+  // Tocar uma mais à frente pula as de antes. No aleatório, não: só ela passa na frente, e as outras ainda vão tocar.
+  function playAhead(n) {
+    if (!(n >= 0 && n < ahead())) return;
     unlock();
-    const id = P.queue[i];
-    P.queue.splice(0, i + 1);
-    P.fromQueue = true;
-    V.emit('queue');
-    load(id, true);
-  }
-  function playUpcoming(k) {
-    unlock();
+    if (n < P.queue.length) return void playQueued(P.queue.splice(0, n + 1).pop());
     const c = P.ctx;
-    if (!c) return;
-    const pos = c.pos + 1 + k;
-    if (pos < c.order.length) go(pos, true);
+    const pos = c.pos + 1 + n - P.queue.length;
+    if (!P.shuffle) return void go(pos, true);
+    choose(c, c.order[pos]);
+    go(c.pos, true);
+  }
+  // Tira da lista a que está na posição p da ordem (nunca a que toca). Sai das duas, porque a ordem é sempre uma permutação
+  // da lista (restore confere).
+  function take(p) {
+    const c = P.ctx;
+    const [x] = c.order.splice(p, 1);
+    const [id] = c.ids.splice(x, 1);
+    c.order = c.order.map((i) => (i > x ? i - 1 : i));
+    if (p < c.pos) c.pos--;
+    return id;
+  }
+  const ahead = () => P.queue.length + (P.ctx ? P.ctx.order.length - P.ctx.pos - 1 : 0);
+  function removeAhead(n) {
+    if (!(n >= 0 && n < ahead())) return;
+    const c = P.ctx;
+    if (n < P.queue.length) P.queue.splice(n, 1);
+    else {
+      // Vai para o começo de past: ela não volta nesta volta, nem é a "anterior" de ninguém.
+      const id = take(c.pos + 1 + n - P.queue.length);
+      if (!c.past.includes(id)) c.past.unshift(id);
+    }
+    V.emit('queue');
+    persist();
+  }
+  // Muda de lugar: from sai de onde está e fica em to. Uma música do resto que sobe até a fila passa a ser da fila (e
+  // fica nela mesmo se a pessoa tocar outro álbum); uma da fila que desce entra no resto. A playlist ou o álbum de onde
+  // elas vieram não muda.
+  function moveAhead(from, to) {
+    const n = P.queue.length;
+    if (from === to || ![from, to].every((i) => i >= 0 && i < ahead())) return;
+    const c = P.ctx;
+    if (from < n) {
+      const [id] = P.queue.splice(from, 1);
+      if (to < n) P.queue.splice(to, 0, id);
+      else {
+        // No aleatório cada música vem uma vez só: se esta já esperava a vez, é a mesma que muda de lugar.
+        const p = P.shuffle ? waiting(id) : -1;
+        const x = p < 0 ? c.ids.push(id) - 1 : c.order.splice(p, 1)[0];
+        const at = c.pos + 1 + to - (n - 1);
+        c.order.splice(p >= 0 && p < at ? at - 1 : at, 0, x);
+      }
+    } else if (to < n) P.queue.splice(to, 0, take(c.pos + 1 + from - n));
+    else {
+      const at = c.pos + 1 - n;
+      const [x] = c.order.splice(at + from, 1);
+      c.order.splice(at + to, 0, x);
+    }
+    V.emit('queue');
+    persist();
   }
   // O que vem depois: a fila manual e o resto do contexto (até limit).
   function upcoming(limit = 100) {
@@ -391,10 +532,8 @@
     const c = P.ctx;
     if (c) {
       const cur = c.order[c.pos];
-      if (on) {
-        c.order = [cur, ...u.shuffle([...c.ids.keys()].filter((i) => i !== cur))];
-        c.pos = 0;
-      } else {
+      if (on) deal(c, cur);
+      else {
         c.order = [...c.ids.keys()];
         c.pos = cur;
       }
@@ -568,7 +707,9 @@
       if (p <= c.pos) pos = order.length; // a atual, ou a última que sobrou antes dela
       order.push(remap[i]);
     });
-    return { ...c, ids, order, pos };
+    // Até a 1.9.10 o que já tocou não era guardado: no aleatório, é o que está antes da atual na ordem.
+    const past = Array.isArray(c.past) ? c.past.filter((id) => L.tracks.has(id)) : P.shuffle ? order.slice(0, pos).map((i) => ids[i]) : [];
+    return { ...c, ids, order, pos, past };
   }
 
   async function restore() {
@@ -596,6 +737,7 @@
       const valid = c && Array.isArray(c.ids) && Array.isArray(c.order) && c.ids.length === c.order.length && c.pos >= 0 && c.pos < c.order.length;
       if (valid && c.order.every((i) => Number.isInteger(i) && i >= 0 && i < c.ids.length)) P.ctx = pruneCtx(c);
       P.fromQueue = !!s.fromQueue && !!P.ctx;
+      inList = listIds();
       if (s.current && L.tracks.has(s.current)) P.current = s.current;
       const h = s.heard;
       if (P.current && h && h.id === P.current && h.at > 0) resume = { id: h.id, at: +h.at, s: Math.max(0, +h.s || 0) };
@@ -655,8 +797,8 @@
   const retry = () => P.current && load(P.current, true, time());
 
   Object.assign(P, {
-    unlock, load, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, removeQueued, clearQueue,
-    playQueued, playUpcoming, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, level, restore, isPlaying, isOn, time, duration, retry, flush,
+    unlock, load, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
+    playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, level, restore, isPlaying, isOn, time, duration, retry, flush,
     isLoaded: () => loadedId === P.current,
     currentFile: () => loadedId === P.current ? loadedFile : null,
   });

@@ -67,11 +67,17 @@ export async function start({ args = [], expected = null } = {}) {
     await p.goto(`http://127.0.0.1:${port}/index.html`);
     await p.waitForSelector('html.ready', { timeout: 20000 });
     const js = (fn, arg) => p.evaluate(fn, arg);
-    // Sempre com um motivo: a mensagem de tempo esgotado do Playwright não diz o que faltou.
-    const until = (fn, arg, msg, timeout = 8000) =>
-      p.waitForFunction(fn, arg, { timeout, polling: 50 }).catch(() => {
-        throw new Error('não aconteceu: ' + (msg || String(fn).slice(0, 140)));
-      });
+    // Sempre com um motivo: a mensagem de tempo esgotado do Playwright não diz o que faltou. Uma função async (que lê o
+    // banco, por exemplo) é chamada daqui até devolver algo: o waitForFunction toma a promessa dela por um "sim".
+    const until = async (fn, arg, msg, timeout = 8000) => {
+      const late = () => new Error('não aconteceu: ' + (msg || String(fn).slice(0, 140)));
+      if (fn.constructor.name !== 'AsyncFunction') {
+        return p.waitForFunction(fn, arg, { timeout, polling: 50 }).catch(() => {
+          throw late();
+        });
+      }
+      for (const end = Date.now() + timeout; !(await p.evaluate(fn, arg).catch(() => false)); await p.waitForTimeout(50)) if (Date.now() > end) throw late();
+    };
     const shot = async (name) => SHOTS && p.screenshot({ path: path.join(SHOTS, slug(name) + '.png') });
     async function step(name, fn) {
       const at = Date.now();

@@ -120,9 +120,27 @@
       .join(', ');
   }
   const eq = (playing) => `<span class="eq${playing ? '' : ' paused'}" aria-hidden="true"><i></i><i></i><i></i></span>`;
+  // De onde a música que toca veio, escrito como em data-ctx ('album:…', 'liked'...).
+  const srcCtx = (s) => (!s ? '' : s.type === 'search' ? (s.id === UI.q ? 'search' : '') : ['liked', 'mix', 'songs'].includes(s.type) ? s.type : `${s.type}:${s.id}`);
+  const ctxOn = (ctx) => !!P.current && !!P.ctx && srcCtx(P.ctx.src) === ctx;
+  // O botão redondo de tocar um álbum, um artista, uma playlist...: quando o que toca vem dali, ele pausa e continua, em
+  // vez de começar tudo de novo. name: o que ele diz a um leitor de tela depois de "Tocar" ou "Pausar".
+  function playBtn(cls, ctx, name = '', attrs = 'data-act="play"') {
+    const on = ctxOn(ctx) && P.isOn();
+    return `<button class="${cls}" ${attrs} data-ctx="${esc(ctx)}" data-face="${on ? 'pause' : 'play'}" data-name="${esc(name)}" aria-label="${esc(`${on ? 'Pausar' : 'Tocar'} ${name}`.trim())}">${icon(on ? 'pause' : 'play')}</button>`;
+  }
+  function paintPlays() {
+    for (const b of $$('[data-face]')) {
+      const face = ctxOn(b.dataset.ctx) && P.isOn() ? 'pause' : 'play';
+      if (b.dataset.face === face) continue;
+      b.dataset.face = face;
+      b.innerHTML = icon(face);
+      b.setAttribute('aria-label', `${face === 'pause' ? 'Pausar' : 'Tocar'} ${b.dataset.name}`.trim());
+    }
+  }
   function card(o) {
     return `<div class="card${o.round ? ' round' : ''}${o.on ? ' on' : ''}" data-menu="${esc(o.menu || '')}"${FINE && o.menu ? ' draggable="true"' : ''}>
-      <div class="art">${o.art}${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}${o.ctx ? `<button class="fab" data-act="play" data-ctx="${esc(o.ctx)}" aria-label="Tocar ${esc(o.title)}">${icon('play')}</button>` : ''}</div>
+      <div class="art">${o.art}${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ''}${o.ctx ? playBtn('fab', o.ctx, o.title) : ''}</div>
       <button class="c-link c-t" data-go="${o.go}"${o.id != null ? ` data-id="${esc(o.id)}"` : ''}>${esc(o.title)}</button>
       <p class="c-s">${o.sub || ''}</p>
     </div>`;
@@ -484,7 +502,7 @@
       const num = this.o.numbers === 'track' ? t.track || it.i + 1 : it.i + 1;
       const flag = !L.playable(t) ? `<span class="flag">${esc(t.codec)} não toca aqui</span>` : !L.available(t) ? '<span class="flag">indisponível</span>' : '';
       return `<div class="tr${on ? ' on' : ''}${ok ? '' : ' off'}${s ? ' sel' : ''}" role="listitem" ${pos} data-id="${t.id}" tabindex="${k === this.focusK ? 0 : -1}"${FINE ? ' draggable="true"' : ''} aria-label="${this.label(t, s)}">
-<div class="n"><span class="num">${on ? eq(P.isPlaying()) : num}</span><button class="pb" data-act="row-play" tabindex="-1" aria-label="Tocar ${esc(t.title)}">${icon('play')}</button></div>
+<div class="n"><span class="num">${on ? eq(P.isPlaying()) : num}</span><button class="pb" data-act="row-play" tabindex="-1" aria-label="${on && P.isOn() ? 'Pausar' : 'Tocar'} ${esc(t.title)}">${icon(on && P.isOn() ? 'pause' : 'play')}</button></div>
 <div class="ti">${this.o.thumbs ? cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }) : ''}<div class="tt"><span class="tn">${esc(t.title)}${flag}</span><span class="ta">${artistLinks(t)}</span></div></div>
 ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.albumOf.get(t.id)}" tabindex="-1" role="link">${esc(t.album)}</a>` : ''}</div>` : ''}
 <button class="ib like" data-act="like" data-id="${t.id}" tabindex="-1" aria-pressed="${!!t.liked}" aria-label="${t.liked ? 'Descurtir' : 'Curtir'} ${esc(t.title)}">${icon(t.liked ? 'heartf' : 'heart')}</button>
@@ -1157,19 +1175,29 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   function trackMenu(anchor, id, list, k) {
     const t = L.tracks.get(id);
     if (!t) return;
+    // Numa música de "A seguir", k é o lugar dela quando o menu abriu; a lista pode ter andado desde então.
+    const ahead = !!list && !!list.ahead;
+    const there = (fn) => () => ((k = V.ordem.where(id, k)) < 0 ? undefined : fn(k));
     const albumId = L.albumOf.get(id);
     const pl = list && list.o.playlist;
     const now = !list && id === P.current; // o ⋯ da música que está tocando: ali, tocar, curtir e + já estão à vista
-    const at = (list && !fluxoOn() && UI.route) || {}; // a página em que a lista está: "Ir para" ela não leva a lugar nenhum
+    const at = (list && !ahead && !fluxoOn() && UI.route) || {}; // a página em que a lista está: "Ir para" ela não leva a lugar nenhum
     menu(
       anchor,
       [
         ...(now
           ? []
           : [
-              { label: 'Tocar', icon: 'play', run: () => (list ? list.play(k) : P.playContext([id], 0, null)) },
-              { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext([id]), toast('Vai tocar a seguir', { key: 'fila' })) },
-              { label: 'Adicionar à fila', icon: 'list', run: () => queueMany([id]) },
+              { label: 'Tocar', icon: 'play', run: ahead ? there((n) => P.playAhead(n)) : () => (list ? list.play(k) : P.playContext([id], 0, null)) },
+              ...(ahead
+                ? [
+                    ...(k > 0 ? [{ label: 'Tocar a seguir', icon: 'queue', run: there((n) => V.ordem.move(n, 0)) }] : []),
+                    ...(k >= P.queue.length ? [{ label: 'Tirar de “A seguir”', icon: 'x', run: there((n) => V.ordem.remove(n)) }] : []), // as postas na fila à mão têm o ✕ à vista
+                  ]
+                : [
+                    { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext([id]), toast('Vai tocar a seguir', { key: 'fila' })) },
+                    { label: 'Adicionar à fila', icon: 'list', run: () => queueMany([id]) },
+                  ]),
               { label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub([id]) },
               { label: t.liked ? 'Descurtir' : 'Curtir', icon: t.liked ? 'heartf' : 'heart', run: () => like(id) },
               ...(list && list.paintSel && list.items.length > 1 ? [{ label: 'Selecionar', icon: 'check', key: FINE ? 'Ctrl + clique' : '', run: () => selStart(id) }] : []),
@@ -1187,6 +1215,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       ],
       t.title
     );
+  }
+  // O menu de uma música de "A seguir" (n: o lugar dela na lista, como em ordem.js).
+  const AHEAD = { ahead: true, o: {} };
+  function aheadMenu(anchor, n) {
+    const { queue, next } = P.upcoming(Infinity);
+    trackMenu(anchor, n < queue.length ? queue[n] : next[n - queue.length], AHEAD, n);
   }
   // O menu ⋯ (ou o botão direito) de uma linha: com várias marcadas e esta entre elas, vale para todas.
   function rowMenu(anchor, id, list, k) {
@@ -1532,6 +1566,11 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     }
     $('#bar').classList.toggle('loading', P.loading);
     for (const e of $$('.tr.on .eq')) e.classList.toggle('paused', !playing);
+    for (const b of $$('.tr.on .pb')) {
+      b.innerHTML = icon(P.isOn() ? 'pause' : 'play');
+      b.setAttribute('aria-label', `${label} ${b.closest('.tr').querySelector('.tn').textContent}`);
+    }
+    paintPlays();
     if (playing) startLoop();
     else paintTime();
   }
@@ -1560,11 +1599,17 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
 
   /* ---------- fila lateral ---------- */
-  function queueItem(id, act, i, on) {
+  let qTab = 0; // a linha de "A seguir" que recebe o Tab; às outras se vai pelas setas
+  // n: o lugar da música em "A seguir" (ordem.js); null é a que está tocando. As postas na fila à mão (own) têm o ✕; as
+  // que vêm de onde a música veio, o ⋯.
+  function queueItem(id, n, own) {
     const t = L.tracks.get(id);
     if (!t) return '';
-    return `<div class="qi${on ? ' on' : ''}">${cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover })}<div class="tt"><button class="tn c-link stretch" ${act ? `data-act="${act}" data-i="${i}"` : 'data-act="open-np"'}>${esc(t.title)}</button><div class="ta">${esc(L.artistName(t))}</div></div>${
-      act === 'q-play' ? `<button class="ib x" data-act="q-remove" data-i="${i}" aria-label="Tirar ${esc(t.title)} da fila">${icon('x')}</button>` : ''
+    const now = n === null;
+    const name = esc(t.title);
+    const act = (a, ic, label) => `<button class="ib x" data-act="${a}" data-i="${n}" tabindex="${n === qTab ? 0 : -1}" aria-label="${label}"${a === 'q-menu' ? ' aria-haspopup="menu"' : ''}>${icon(ic)}</button>`;
+    return `<div class="qi${now ? ' on' : ''}"${now ? '' : ` data-n="${n}"`}>${cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover })}<div class="tt"><button class="tn c-link stretch" ${now ? 'data-act="open-np"' : `data-act="q-play" data-i="${n}" tabindex="${n === qTab ? 0 : -1}"`}>${name}</button><div class="ta">${esc(L.artistName(t))}</div></div>${
+      now ? '' : `<div class="q-acts">${own ? act('q-remove', 'x', `Tirar ${name} da fila`) : act('q-menu', 'more', `Mais opções de ${name}`)}<span class="grip" aria-hidden="true" title="Arraste para mudar a ordem">${icon('grip')}</span></div>`
     }</div>`;
   }
   // Quantas músicas postas à mão na fila aparecem na lista: com milhares, cada troca de música travava a tela.
@@ -1573,15 +1618,68 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const up = P.upcoming(60);
     const more = up.queue.length - QUEUE_MAX;
     let h = '';
-    if (P.current) h += `<div class="q-sec"><span>Tocando agora</span>${up.queue.length + up.next.length ? '<button data-act="q-save">Salvar como playlist</button>' : ''}</div>${queueItem(P.current, null, 0, true)}`;
-    if (up.queue.length) h += `<div class="q-sec"><span>A seguir na fila</span><button data-act="q-clear">Limpar fila</button></div>${up.queue.slice(0, QUEUE_MAX).map((id, i) => queueItem(id, 'q-play', i)).join('')}${more > 0 ? `<p class="q-more">e mais ${u.plural(more, 'música', 'músicas')}</p>` : ''}`;
-    if (up.next.length) h += `<div class="q-sec"><span>A seguir de ${esc(up.src ? up.src.name || SRC_NAMES[up.src.type] : 'Músicas')}</span></div>${up.next.map((id, k) => queueItem(id, 'q-next', k)).join('')}`;
+    if (P.current) h += `<div class="q-sec"><span>Tocando agora</span>${up.queue.length + up.next.length ? '<button data-act="q-save">Salvar como playlist</button>' : ''}</div>${queueItem(P.current, null)}`;
+    if (up.queue.length) h += `<div class="q-sec"><span>A seguir na fila</span><button data-act="q-clear">Limpar fila</button></div>${up.queue.slice(0, QUEUE_MAX).map((id, i) => queueItem(id, i, true)).join('')}${more > 0 ? `<p class="q-more">e mais ${u.plural(more, 'música', 'músicas')}</p>` : ''}`;
+    if (up.next.length) h += `<div class="q-sec"><span>A seguir de ${esc(up.src ? up.src.name || SRC_NAMES[up.src.type] : 'Músicas')}</span></div>${up.next.map((id, k) => queueItem(id, up.queue.length + k)).join('')}`;
     if (!h) h = `<div class="empty">${icon('queue')}<h2>A fila está vazia</h2><p>Toque um álbum ou adicione músicas à fila pelo menu ⋯ de cada uma.</p></div>`;
     return h;
   }
   function paintQueue() {
-    if (!$('#queue').hidden) $('#queue-b').innerHTML = queueHTML();
-    if (npAt('queue')) $('#np-panel').innerHTML = queueHTML();
+    if (V.ordem.busy()) return; // com uma música levantada, quem a levantou redesenha quando ela pousar
+    if (!$('#queue').hidden) drawQueue($('#queue-b'));
+    if (npAt('queue')) drawQueue($('#np-panel'));
+  }
+  // Refaz a lista sem perder o foco do teclado: ele segue a música (que anda uma linha quando a de cima começa a tocar)
+  // ou, se ela saiu, fica na linha em que estava.
+  function drawQueue(box) {
+    const el = document.activeElement;
+    const had = box.contains(el) && el.matches(':focus-visible') && { ...el.dataset, name: el.textContent };
+    box.innerHTML = queueHTML();
+    const first = box.querySelector('[data-n]');
+    if (first && !box.querySelector('[data-n] [tabindex="0"]')) qRove(box, +first.dataset.n); // a lista encurtou
+    if (!had) return;
+    const row = (n) => box.querySelector(`.tn[data-i="${n}"]`);
+    const up = +had.i - 1;
+    if (had.i === undefined) (box.querySelector(`[data-act="${had.act}"]`) || box.querySelector('button') || $('#queue .ib')).focus({ preventScroll: true });
+    else focusQueue(box, had.act === 'q-play' && row(up) && row(up).textContent === had.name && !(row(had.i) && row(had.i).textContent === had.name) ? up : +had.i, had.act !== 'q-play');
+  }
+  function focusQueue(box, n, side) {
+    const rows = [...box.querySelectorAll('[data-n]')];
+    const at = rows.find((r) => +r.dataset.n === n) || rows[rows.length - 1];
+    if (!at) return (box.querySelector('button') || (box.id === 'np-panel' ? $('#np .seg [aria-selected="true"]') : $('#queue .ib'))).focus({ preventScroll: true });
+    qRove(box, +at.dataset.n);
+    at.scrollIntoView({ block: 'nearest' });
+    at.querySelector(side ? '.x' : '.tn').focus({ preventScroll: true });
+  }
+  function qRove(box, n) {
+    qTab = n;
+    for (const b of box.querySelectorAll('[data-n] button')) b.tabIndex = +b.dataset.i === n ? 0 : -1;
+  }
+  for (const [box, on] of [[$('#queue-b'), () => !$('#queue').hidden], [$('#np-panel'), () => npAt('queue')]]) {
+    V.ordem.bind(box, { on, paint: () => drawQueue(box), focus: (n) => focusQueue(box, n), has: (n) => !!box.querySelector(`[data-n="${n}"]`) });
+    const rowOf = (e) => (on() ? e.target.closest('[data-n]') : null);
+    box.addEventListener('focusin', (e) => {
+      const r = rowOf(e);
+      if (r && +r.dataset.n !== qTab) qRove(box, +r.dataset.n);
+    });
+    box.addEventListener('keydown', (e) => {
+      const r = rowOf(e);
+      if (!r || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      const rows = [...box.querySelectorAll('[data-n]')];
+      const i = rows.indexOf(r);
+      const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      if (rows[to]) focusQueue(box, +rows[to].dataset.n);
+    });
+    box.addEventListener('contextmenu', (e) => {
+      const r = on() && e.target.closest('.qi');
+      if (!r) return;
+      e.preventDefault();
+      const at = { x: e.clientX, y: e.clientY };
+      if (r.dataset.n) aheadMenu(at, +r.dataset.n);
+      else trackMenu(at, P.current);
+    });
   }
   let queueBack = null;
   function toggleQueue(force) {
@@ -1593,6 +1691,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (queueBack) queueBack = void queueBack();
     if (open && UI.mobile.matches) queueBack = onBack(() => toggleQueue(false));
     if (open) {
+      qTab = 0;
       paintQueue();
       if (UI.mobile.matches || innerWidth < 1200) q.querySelector('.ib').focus();
     } else if (inside) {
@@ -1665,7 +1764,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#np').hidden = true;
     $('#app').inert = fluxoOn();
     W.paint();
-    if (UI.npOpener && UI.npOpener.isConnected) UI.npOpener.focus({ preventScroll: true });
+    // Com uma janela já aberta por cima (um toque enquanto a tela descia), o foco é dela.
+    if (UI.npOpener && UI.npOpener.isConnected && !openDialogs.size) UI.npOpener.focus({ preventScroll: true });
   }
   // Com o dedo, puxar a tela para baixo fecha: ela vai junto e, solta depois de um pedaço ou num peteleco, sai. As barras
   // de arrastar, a letra e o painel, que rolam, ficam de fora.
@@ -1743,7 +1843,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     for (const b of $$('#np .seg button')) b.setAttribute('aria-selected', String(b.dataset.tab === npTab));
     const panel = $('#np-panel');
     panel.setAttribute('aria-labelledby', 'tab-' + npTab);
-    if (npTab === 'queue') panel.innerHTML = queueHTML();
+    if (npTab === 'queue') paintQueue();
     else if (npTab === 'info') panel.innerHTML = t ? infoHTML(t) : '';
   }
   function infoHTML(t) {
@@ -1997,8 +2097,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   setInterval(newDay, 60e3);
 
   Object.assign(UI, {
-    cover, mosaic, card, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
-    mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, rowMenu, ctxMenu, playlistSub, addTo, newPlaylist, nextName,
+    cover, mosaic, card, ctxOn, playBtn, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
+    mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, rowMenu, ctxMenu, aheadMenu, playlistSub, addTo, newPlaylist, nextName,
     renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, npGo, paintNp, paintVerso, fromHTML,
     addFolder, addFiles, askGone, importFlow, showTask, hideTask, likedIds, artistTracks,

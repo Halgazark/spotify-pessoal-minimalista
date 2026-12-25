@@ -98,7 +98,8 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | O espaço em volta da letra e o tamanho da capa | 6.3, 15.2 e "Letra" em `docs/DESIGN.md` | `css/app.css` | `verso:tamanhos,vazios fluxo:telas` |
 | A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
 | O Fluxo | 15 | `js/fluxo.js` (o palco), `js/rio.js` (as listas embaixo) | `fluxo.test fluxo verso:fluxo` |
-| Tocar, fila, aleatório, repetir, volume | 5 | `js/player.js` | `situacoes:volume,abrir verso e2e` |
+| Tocar, aleatório, repetir, volume | 5 | `js/player.js` | `ordem situacoes:volume,abrir verso e2e` |
+| "A seguir": a fila e a ordem do que vem | 5.1 e 6.6 | `js/player.js`, `js/ordem.js`, `js/ui.js`, `js/rio.js` | `ordem fluxo:uso` |
 | Importar, tags, álbuns, artistas | 2, 3 e 4 | `js/library.js`, `js/tags.js` | `library.test tags.test e2e` |
 | Montar playlists, sugestões | 7.2 e 7.3 | `js/montar.js`, `js/library.js` | `playlists library.test` |
 | Equalizador | 19 | `js/curvas.js` (o texto), `js/som.js`, `js/equalizador.js`, `js/equalizador-tela.js` | `curvas.test equalizador` |
@@ -157,6 +158,7 @@ A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem el
 - **A capa tem sempre o mesmo tamanho na mesma janela,** com ou sem letra. Na aba Capa do computador, divida a altura disponível entre uma capa maior e as margens do conjunto. A barra fica perto do verso e os botões permanecem na parte de baixo. Nenhum botão sai do lugar de uma música para outra.
 - **Minimalismo:** um caminho à vista para cada coisa, telas arrumadas, nada repetido, texto simples. Tudo em português do Brasil.
 - **O botão de aleatório só liga o modo:** ele não começa a tocar por conta própria.
+- **O aleatório é um sorteio puro, em que cada música toca uma vez só.** No fim, ele para; com "Repetir tudo", recomeça noutra ordem. Escolher uma música não recomeça o sorteio. As regras inteiras estão em `docs/ARQUITETURA.md`, 5.1.
 - **A busca de fotos, capas e letras só preenche o que falta:** nunca troca o que veio no arquivo nem o que a pessoa escolheu. E só liga quando ela pede.
 - **Os artistas são separados como no Spotify,** mas o app não usa a marca, o logo nem o verde dele, e não fala de vinil.
 - **O computador e o celular ficam iguais** pela conexão direta entre eles. Nada de Google Drive.

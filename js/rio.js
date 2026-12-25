@@ -37,7 +37,7 @@
 
   /* ---------- os cartões ---------- */
   // Um cartão: { art, title, sub, label, run } e, conforme o que é, ctx (álbum, artista, playlist...: abre
-  // no rio), tid (uma música), drop (tirar da fila), tag, on (é o que toca) e more (só texto).
+  // no rio), tid (uma música), n (o lugar dela em "A seguir": ver ordem.js), own (posta na fila à mão) e on (é o que toca).
   let shown = [];
   let cardTab = 0; // o cartão que recebe o Tab (os outros vão pelas setas)
   const trackItem = (id, run, o = {}) => {
@@ -93,7 +93,7 @@
         const nq = up.queue.length;
         return {
           n: nq + up.next.length,
-          item: (k) => (k < nq ? trackItem(up.queue[k], () => P.playQueued(k), { tag: 'Na fila', drop: () => P.removeQueued(k) }) : trackItem(up.next[k - nq], () => P.playUpcoming(k - nq))),
+          item: (k) => trackItem(k < nq ? up.queue[k] : up.next[k - nq], () => P.playAhead(k), { n: k, own: k < nq }),
           empty: P.current ? 'Nada depois desta música. Escolha algo em Mix do dia, Recentes ou Álbuns.' : 'Nada tocando. Escolha algo em Mix do dia, Recentes ou Álbuns.',
           tools: nq + up.next.length ? `<button class="btn sm" data-act="q-save">${icon('plus')}Salvar como playlist</button>${nq ? `<button class="btn sm" data-act="q-clear">${icon('x')}Limpar a fila</button>` : ''}` : '',
         };
@@ -113,19 +113,20 @@
     }
     return { n: 0, empty: '' };
   }
-  // Busca: o melhor resultado (artista ou álbum) primeiro, depois as músicas, os artistas e os álbuns.
+  // Busca: o melhor resultado (artista, álbum ou playlist) primeiro, depois as músicas, as playlists, os artistas e os álbuns.
   function found() {
     const text = q.value.trim();
     const r = text && L.search(text);
-    if (!r) return { n: 0, empty: 'Digite o nome de uma música, de um artista ou de um álbum.' };
+    if (!r) return { n: 0, empty: 'Digite o nome de uma música, de um artista, de um álbum ou de uma playlist.' };
     const src = { type: 'search', id: text, name: `“${text}”` };
     const top = r.top && r.top.type !== 'track' ? r.top : null;
     const other = (id) => !top || top.item.id !== id;
     const songs = r.tracks.slice(0, F.open ? 200 : 12);
     const ids = r.tracks.slice(0, 200);
     const list = [
-      ...(top ? [() => (top.type === 'artist' ? artistItem(top.item) : albumItem(top.item))] : []),
+      ...(top ? [() => ({ artist: artistItem, album: albumItem, playlist: playlistItem })[top.type](top.item)] : []),
       ...songs.map((id, k) => () => trackItem(id, () => P.playContext(ids, k, src))),
+      ...r.playlists.filter(other).slice(0, 6).map((id) => () => playlistItem(L.playlists.get(id))),
       ...r.artists.filter(other).slice(0, 6).map((id) => () => artistItem(L.artists.get(id))),
       ...r.albums.filter(other).slice(0, 8).map((id) => () => albumItem(L.albums.get(id))),
     ];
@@ -159,7 +160,7 @@
     const al = type === 'album' && L.albums.get(id);
     const sub = [al && al.artist, u.plural(r.ids.length, 'música', 'músicas'), secs && u.fmtLong(secs)].filter(Boolean).join(' · ');
     const b = (act, ic, label) => `<button class="ib" data-rio="${act}" aria-label="${label}" title="${label}">${icon(ic)}</button>`;
-    return `${b('back', 'left', 'Voltar')}<span class="fx-in-art${src.round ? ' round' : ''}">${src.art || ''}</span><div class="fx-ct"><b>${esc(name)}</b><span>${esc(sub)}</span></div><div class="fx-in-acts">${r.ids.length ? `<button class="play" data-rio="play" aria-label="Tocar ${esc(name)}">${icon('play')}</button>` : ''}${r.ids.length > 1 ? `<button class="ib mode" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="${P.shuffle}" title="Aleatório (S)">${icon('shuffle')}</button>` : ''}${type === 'playlist' ? b('add', 'plus', 'Adicionar músicas') : ''}${b('more', 'more', 'Mais opções')}</div>`;
+    return `${b('back', 'left', 'Voltar')}<span class="fx-in-art${src.round ? ' round' : ''}">${src.art || ''}</span><div class="fx-ct"><b>${esc(name)}</b><span>${esc(sub)}</span></div><div class="fx-in-acts">${r.ids.length ? UI.playBtn('play', F.into.ctx, name, 'data-rio="play"') : ''}${r.ids.length > 1 ? `<button class="ib mode" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="${P.shuffle}" title="Aleatório (S)">${icon('shuffle')}</button>` : ''}${type === 'playlist' ? b('add', 'plus', 'Adicionar músicas') : ''}${b('more', 'more', 'Mais opções')}</div>`;
   }
 
   /* ---------- desenhar ---------- */
@@ -169,8 +170,9 @@
   function cellHTML(it, i) {
     const opens = F.open && it.ctx; // com o rio aberto, tocar no álbum abre, e o ▶ ao lado toca
     const b = (act, ic, label) => `<button type="button" class="ib fx-side" data-side="${act}" tabindex="${i === cardTab ? 0 : -1}" aria-label="${esc(label)}"${act === 'menu' ? ' aria-haspopup="menu"' : ''}>${icon(ic)}</button>`;
-    const side = it.ctx ? (opens ? b('play', 'play', it.label) : b('open', 'right', `Ver as músicas de ${it.title}`)) : it.drop ? b('drop', 'x', `Tirar ${it.title} da fila`) : it.tid ? b('menu', 'more', `Mais opções de ${it.title}`) : '';
-    return `<div class="fx-cell${side ? ' has' : ''}"><button type="button" class="fx-card${it.on ? ' on' : ''}${it.round ? ' round' : ''}${it.off ? ' off' : ''}" data-i="${i}" tabindex="${i === cardTab ? 0 : -1}"${it.ctx ? ` data-menu="${esc(it.ctx)}"` : ''}${it.tid ? ` data-tid="${esc(it.tid)}"` : ''} aria-label="${esc(opens ? it.open : it.label)}"${it.on && it.tid ? ' aria-current="true"' : ''}>${it.art}<span class="fx-ct"><b>${esc(it.title)}</b><span>${esc(it.sub || '')}</span></span>${it.tag ? `<span class="fx-tag">${esc(it.tag)}</span>` : ''}</button>${side}</div>`;
+    const side = it.ctx ? (opens ? UI.playBtn('ib fx-side', it.ctx, it.label.slice(6), `type="button" data-side="play" tabindex="${i === cardTab ? 0 : -1}"`) : b('open', 'right', `Ver as músicas de ${it.title}`)) : it.own ? b('drop', 'x', `Tirar ${it.title} da fila`) : it.tid ? b('menu', 'more', `Mais opções de ${it.title}`) : '';
+    const placed = it.n !== undefined;
+    return `<div class="fx-cell${side ? ' has' : ''}"${placed ? ` data-n="${it.n}"${UI.FINE ? ' title="Arraste para mudar a ordem"' : ''}` : ''}><button type="button" class="fx-card${it.on ? ' on' : ''}${it.round ? ' round' : ''}${it.off ? ' off' : ''}" data-i="${i}" tabindex="${i === cardTab ? 0 : -1}"${it.ctx ? ` data-menu="${esc(it.ctx)}"` : ''}${it.tid ? ` data-tid="${esc(it.tid)}"` : ''} aria-label="${esc(opens ? it.open : it.label)}"${it.on && it.tid ? ' aria-current="true"' : ''}>${it.art}<span class="fx-ct"><b>${esc(it.title)}</b><span>${it.own ? '<em class="fx-tag">Na fila</em> · ' : ''}${esc(it.sub || '')}</span></span></button>${side}${placed ? `<span class="grip" aria-hidden="true">${icon('grip')}</span>` : ''}</div>`;
   }
   function chunk(upTo) {
     let h = '';
@@ -186,8 +188,9 @@
     const left = F.open ? cards.scrollHeight - cards.scrollTop - cards.clientHeight : cards.scrollWidth - cards.scrollLeft - cards.clientWidth;
     if (left < (F.open ? cards.clientHeight : cards.clientWidth)) cards.insertAdjacentHTML('beforeend', chunk(nextK + CHUNK));
   }
+  const ahead = () => F.on && F.tab === 'next' && !F.into;
   function render() {
-    if (!F.on) return;
+    if (!F.on || (ahead() && V.ordem.busy())) return; // com uma música levantada, ordem.js redesenha quando ela pousar
     const none = !L.tracks.size;
     let r = F.into && UI.resolve(F.into.ctx);
     if (F.into && !r) return closeInto(); // a playlist foi excluída, o álbum saiu da biblioteca
@@ -380,10 +383,11 @@
   riseBtn.addEventListener('click', () => rise(!F.open));
   // Com o rio aberto, a faixa de cima (a capa e o título) é o caminho de volta para o palco.
   $('#fx-stage').addEventListener('click', (e) => F.open && !e.target.closest('a') && rise(false));
-  const songMenu = (anchor, it) => UI.trackMenu(anchor, it.tid, it.list, it.k);
+  const songMenu = (anchor, it) => (it.n === undefined ? UI.trackMenu(anchor, it.tid, it.list, it.k) : UI.aheadMenu(anchor, it.n));
+  V.ordem.bind(cards, { on: ahead, paint: render, focus: (n) => (shown.length ? focusCard(Math.min(n, view.n - 1)) : $('#fx-chip-next').focus({ preventScroll: true })) });
   cards.addEventListener('click', (e) => {
     const c = e.target.closest('.fx-cell');
-    if (!c) return;
+    if (!c || e.target.closest('.grip')) return;
     const i = +c.firstElementChild.dataset.i;
     const it = shown[i];
     if (!it) return;
@@ -394,7 +398,8 @@
     const key = e.detail === 0; // veio do teclado: o foco vai junto
     if (act === 'open') openInto(it.ctx, i, key);
     else if (act === 'menu') songMenu(side, it);
-    else if (act === 'drop') it.drop();
+    else if (act === 'drop') V.ordem.remove(it.n);
+    else if (act === 'play' && UI.ctxOn(it.ctx)) P.toggle();
     else it.run();
   });
   into.addEventListener('click', (e) => {
@@ -403,7 +408,7 @@
     const { ctx } = F.into;
     switch (b.dataset.rio) {
       case 'back': return closeInto();
-      case 'play': return UI.playCtx(ctx);
+      case 'play': return UI.ctxOn(ctx) ? P.toggle() : UI.playCtx(ctx);
       case 'more': return UI.ctxMenu(b, ctx);
       case 'add': return void V.montar.open(ctx.slice(9));
     }
@@ -448,7 +453,7 @@
   let pull = null;
   river.addEventListener('touchstart', (e) => {
     const t = e.touches[0];
-    pull = e.touches.length === 1 && !e.target.closest('input') ? { x: t.clientX, y: t.clientY, list: cards.contains(e.target) } : null;
+    pull = e.touches.length === 1 && !e.target.closest('input, .grip') ? { x: t.clientX, y: t.clientY, list: cards.contains(e.target) } : null;
   }, { passive: true });
   river.addEventListener('touchmove', (e) => {
     if (!pull) return;
@@ -525,9 +530,7 @@
 
   /* ---------- eventos ---------- */
   V.on('track', () => F.on && markSoon());
-  const ahead = () => F.on && F.tab === 'next' && !F.into && renderSoon();
-  V.on('mode', ahead);
-  V.on('queue', ahead);
+  for (const ev of ['mode', 'queue']) V.on(ev, () => ahead() && !V.ordem.busy() && renderSoon());
   V.on('library', () => F.on && renderLater());
   V.on('art', () => F.on && renderLater());
   V.on('playlists', () => F.on && (F.into ? renderSoon() : renderLater()));
