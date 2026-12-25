@@ -1018,7 +1018,7 @@ No `mao-unica`, o celular nem chega ao endereço certo: ao perguntar por qualque
 
 **Limites:**
 
-- Não foi testada num celular e num roteador de verdade.
+- Os testes não usam um celular nem um roteador de verdade. Nos aparelhos da pessoa, com a versão nova nos dois, as músicas passaram a chegar (confirmado por ela em 25 de dezembro de 2026); não se sabe se foi a procura que abriu a conexão.
 - Uma rede maior que 254 endereços, fora das faixas da Deco e da eero, só é procurada na parte do próprio celular.
 - Não atravessa um segundo roteador nem o isolamento de clientes. Aí valem os passos de "O que fazer": o mesmo roteador ou o cabo USB.
 - Um computador que se esconde não sabe em que rede está e não procura ninguém. Dois assim não se acham (16.11).

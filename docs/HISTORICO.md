@@ -874,6 +874,7 @@ O navegador do computador esconde o endereço dele na rede atrás de um nome, e 
 - **Nas telas** (`tests/conexao.mjs`, novo, 9 etapas): os textos, os botões e os passos num computador sem câmera nem microfone, num com a câmera negada e num celular.
 - **A bateria inteira**, com as 27 suítes. Com três rodando ao mesmo tempo, uma etapa do `verso` e uma do `fluxo` passaram do tempo; repetidas sozinhas, as duas suítes passaram inteiras. O ajuste das redes mesh entrou depois dela. Por isso foram repetidas as suítes que passam pela sincronização (`sync.test`, `conexao`, `aparelhos` nas duas ordens, `envio`, `duas-copias`, `atualizacao` e `nativo`) e seis cenários do laboratório, também nas duas ordens. Todos passaram.
 - **O que não foi testado:** um celular, um Windows e um roteador de verdade. Se o Wi-Fi separa os aparelhos de propósito (rede de convidados, "isolamento de clientes"), a procura não atravessa. Nesse caso, valem os passos de "O que fazer".
+- **Depois do lançamento,** ainda em 25 de dezembro de 2026, a pessoa confirmou: com os dois aparelhos atualizados, as músicas já passam do computador para o celular dela. Não se sabe por qual dos caminhos a conexão abriu.
 
 ## Versão 1.9.10
 
