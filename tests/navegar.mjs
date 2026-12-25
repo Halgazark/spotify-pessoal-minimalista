@@ -140,7 +140,7 @@ async function computador() {
     const l = await labels(g);
     await shut(g);
     await js(() => V.ui.closeNp());
-    const twice = ['Tocar', 'Tocar a seguir', 'Adicionar à fila', 'Adicionar à playlist', 'Curtir', 'Descurtir', 'Selecionar', 'Detalhes do arquivo'].filter((x) => l.includes(x));
+    const twice = ['Tocar', 'Tocar a seguir', 'Adicionar à fila', 'Adicionar à playlist', 'Curtir', 'Descurtir', 'Selecionar', 'Compartilhar trecho…', 'Detalhes do arquivo'].filter((x) => l.includes(x));
     ok(!twice.length && l.includes('Equalização…') && l.includes('Ir para o álbum') && l.includes('Remover da biblioteca'), 'o menu: ' + l);
   });
 

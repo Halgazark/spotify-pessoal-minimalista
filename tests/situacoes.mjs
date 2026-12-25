@@ -468,7 +468,7 @@ async function computador() {
     ok(r.linhas <= 200 && r.fila === 3000 && r.resto === 'e mais 2.800 músicas', JSON.stringify(r));
   });
 
-  await g.step('backup: dois ids que viram a mesma música entram uma vez; a curtida volta com a hora de agora', async () => {
+  await g.step('backup: dois ids que viram a mesma música entram uma vez; a curtida e a playlist voltam como as mais novas, mesmo depois de uma mudança num aparelho com o relógio adiantado', async () => {
     const r = await g.js(async () => {
       const L = V.lib;
       const x = { ...[...L.tracks.values()].find((y) => y.src === 'session'), id: 'tbackup', path: 'Pasta/Faixa.mp3', size: 777, src: 'blob', liked: 0, likedAt: 0 };
@@ -476,8 +476,9 @@ async function computador() {
       L.toggleLike(x.id);
       const liked = x.liked;
       await new Promise((r) => setTimeout(r, 20));
-      L.toggleLike(x.id); // descurtida depois, talvez noutro aparelho
-      const off = x.likedAt;
+      L.toggleLike(x.id); // descurtida depois, noutro aparelho, com o relógio um minuto adiantado
+      const off = (x.likedAt += 60000);
+      L.playlists.set('pl-b', { id: 'pl-b', name: 'Mudada lá', ids: [], created: 1, updated: off });
       await L.importBackup(
         JSON.stringify({
           app: 'trilha',
@@ -486,9 +487,10 @@ async function computador() {
         })
       );
       const t = L.tracks.get(x.id);
-      return { ids: L.playlists.get('pl-b').ids, curtida: t.liked === liked, vence: t.likedAt > off };
+      const pl = L.playlists.get('pl-b');
+      return { nome: pl.name, ids: pl.ids, curtida: t.liked === liked, vence: t.likedAt > off, lista: pl.updated > off };
     });
-    eq(r, { ids: ['tbackup'], curtida: true, vence: true }, 'backup');
+    eq(r, { nome: 'Restaurada', ids: ['tbackup'], curtida: true, vence: true, lista: true }, 'backup');
   });
 
   await g.step('o navegador fecha o banco no meio do uso: a Trilha abre outro e continua gravando', async () => {

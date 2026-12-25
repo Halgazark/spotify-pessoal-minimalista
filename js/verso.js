@@ -92,6 +92,14 @@
     let root = null; // a letra desenhada (ui.js usa a mesma caixa para a fila e os detalhes)
     let hold = 0; // a pessoa rolou a letra: não acompanhar a música até este instante
     const keep = () => (hold = performance.now() + 4000);
+    // Quanto do degradê cada ponta mostra, de 0 a 1: só o que ainda há para rolar daquele lado.
+    let fade = '';
+    function edges() {
+      const [up, down] = [box.scrollTop / 64, (box.scrollHeight - box.clientHeight - box.scrollTop) / 96].map((x) => Math.max(0, Math.min(1, x)).toFixed(2));
+      if (fade === (fade = up + down)) return;
+      box.style.setProperty('--fade-top', up);
+      box.style.setProperty('--fade-end', down);
+    }
     const draw = () => {
       const t = L.tracks.get(W.id);
       if (W.lines) return `<div class="lyrics">${W.lines.map((l, i) => `<button type="button" class="ln" data-i="${i}">${esc(say(l))}</button>`).join('')}${end(t)}</div>`;
@@ -129,9 +137,12 @@
           box.scrollTop = hold = 0;
         }
         mark(true);
+        edges();
       },
       sync() {
-        if (on() && root && root.parentNode === box) mark();
+        if (!on() || !root || root.parentNode !== box) return;
+        mark();
+        edges();
       },
     };
     box.addEventListener('click', (e) => {
@@ -144,6 +155,7 @@
       mark();
     });
     for (const n of ['wheel', 'touchmove']) box.addEventListener(n, keep, { passive: true });
+    box.addEventListener('scroll', edges, { passive: true });
     // Com o mouse, o verso não fica com o foco: na próxima tecla, ganharia o contorno de quem usa o teclado.
     box.addEventListener('mousedown', (e) => e.target.closest('.ln') && e.preventDefault());
     box.addEventListener('keydown', (e) => {
@@ -159,7 +171,11 @@
       center(+to.dataset.i);
     });
     // A caixa mudou de tamanho (a letra acabou de abrir, o celular girou): o verso volta para o lugar dele.
-    new ResizeObserver(() => on() && W.lines && root && root.parentNode === box && performance.now() >= hold && center(Math.max(0, W.i), true)).observe(box);
+    new ResizeObserver(() => {
+      if (!on() || !root || root.parentNode !== box) return;
+      if (W.lines && performance.now() >= hold) center(Math.max(0, W.i), true);
+      edges();
+    }).observe(box);
     views.push(v);
     return v;
   };

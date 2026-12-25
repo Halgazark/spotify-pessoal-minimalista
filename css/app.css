@@ -644,22 +644,30 @@ button.r-ar:hover { background: var(--hover); }
 .np { isolation: isolate; }
 /* De um lado, fechar e de onde vem a música; do outro, o Fluxo e o ⋯. No meio, as abas (.seg), que no HTML vêm depois. */
 .np-top { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
-.np-acts { display: flex; gap: 4px; margin-left: auto; }
+.np-acts { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+/* Compartilhar um trecho: o único botão daqui com a cor de destaque. Sem lugar para o texto, só o símbolo. */
+#np-share { margin-right: 6px; }
 .np-from { max-width: calc(50vw - 250px); color: var(--mute); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-from b { color: var(--ink); }
 /* Uma coluna só: a capa, o nome, a letra embaixo dele, o tempo e os botões. O tamanho da capa (--np-art) depende só da
    janela: é o que sobra da altura, tirando o resto da coluna (--rest) e o lugar da letra (--np-lyr), que fica guardado
-   também nas músicas sem letra. Assim, nem a capa nem os botões saem do lugar de uma música para outra. */
+   também nas músicas sem letra. Assim, nem a capa nem os botões saem do lugar de uma música para outra.
+   O lugar da letra é o de que os versos compridos precisam: duas linhas aqui, três no celular. O curto fica no meio dele. */
 .np {
-  --rest: 324px;
-  --np-lyr: clamp(64px, 6.6dvh, 80px);
-  /* A capa cresce com a janela. Em telas altas, distribua parte da altura acima e abaixo do conjunto. */
-  --np-inset: clamp(0px, 10dvh - 63px, 52px);
+  --ts: clamp(22px, 3vw, 32px); /* o corpo do título */
+  --vs: clamp(20px, 2.6dvh, 28px); /* e o do verso */
+  --edge: env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px);
+  --rest: calc(264px + 1.15 * var(--ts));
+  --np-lyr: clamp(88px, 6.6dvh + 24px, 104px);
+  /* A capa cresce com a janela, e parte da altura vai para as margens de cima e de baixo (--np-in). Se a largura limitar a
+     capa, o que sobra da altura também vai para elas (--np-inset). */
+  --np-in: clamp(0px, 10dvh - 63px, 52px);
+  --np-inset: max(0px, (100dvh - var(--rest) - var(--np-lyr) - var(--np-art) - var(--edge)) / 2);
   --np-side: 0px;
   --np-space: 24px;
   --np-edge: 20px;
   --np-width: calc(100vw - 2 * (var(--np-edge) + var(--np-space)) - var(--np-side) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-  --np-art: max(120px, min(var(--np-width), 100dvh - var(--rest) - var(--np-lyr) - 2 * var(--np-inset) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  --np-art: max(120px, min(var(--np-width), 100dvh - var(--rest) - var(--np-lyr) - 2 * var(--np-in) - var(--edge)));
   --np-col: max(var(--np-art), 400px);
 }
 .np-body { flex: 1; min-height: 0; display: grid; grid-template: ". art side" auto ". head side" auto ". lyr side" minmax(0, 1fr) ". prog side" auto ". btns btns" auto / minmax(0, 1fr) minmax(0, var(--np-col)) minmax(0, 1fr); column-gap: var(--np-space); padding: calc(6px + var(--np-inset)) var(--np-edge) calc(26px + var(--np-inset)); }
@@ -668,17 +676,17 @@ button.r-ar:hover { background: var(--hover); }
 .np-head { grid-area: head; display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .np-names { flex: 1; min-width: 0; }
 #np-verso, .np-none { grid-area: lyr; min-height: 0; margin-block: 8px 12px; } /* a área de toque da barra sobe 11 px */
-#np-verso { font-size: clamp(20px, 2.6dvh, 28px); }
+#np-verso { justify-content: safe center; font-size: var(--vs); }
 .np-none { font-size: 15px; font-weight: 600; color: var(--mute); }
 .np-none:hover { color: var(--ink); }
 .np.panel .np-none { display: none; }
-.np-head h2 { font-size: clamp(22px, 3vw, 32px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-head h2 { font-size: var(--ts); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-head p { color: var(--mute); font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-head p a:hover { color: var(--ink); text-decoration: underline; }
 .np-prog { grid-area: prog; flex-direction: column; gap: 2px; }
 :is(.np-prog, .np-loud) .range::-webkit-slider-thumb { opacity: 1; }
 :is(.np-prog, .np-loud) .range::-moz-range-thumb { opacity: 1; }
-.np-times { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.np-times { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 24px; } /* 24: a etiqueta da qualidade; sem ela, a barra fica no mesmo lugar */
 .np-times .t { min-width: 0; }
 .np-times .badge { margin: 0; }
 .np-btns { grid-area: 5 / 2 / 6 / 3; justify-self: center; margin-top: 8px; gap: clamp(8px, 2vw, 20px); }
@@ -697,11 +705,15 @@ button.r-ar:hover { background: var(--hover); }
 .np-panel:focus-visible { outline-offset: -2px; }
 .np.beside .np-panel { display: block; grid-area: side; }
 .np.beside .np-panel > .q-sec:first-child { padding-top: 0; }
-.np.panel .np-body { --np-col: 760px; grid-template: ". head ." auto ". panel ." minmax(0, 1fr) ". lyr ." auto ". prog ." auto ". btns ." auto / minmax(0, 1fr) minmax(0, var(--np-col)) minmax(0, 1fr); }
+.np.panel .np-body { --np-col: 760px; grid-template: ". head ." auto ". panel ." minmax(0, 1fr) ". lyr ." auto ". prog ." auto ". btns ." auto / minmax(0, 1fr) minmax(0, var(--np-col)) minmax(0, 1fr); padding-top: calc(6px + var(--np-in)); }
 .np.panel .np-art { display: none; }
 .np.panel .np-panel { display: block; grid-area: panel; margin-top: 12px; }
 .np.panel #np-verso { height: 44px; margin-block: 4px 0; padding-block: 10px 9px; font-size: 18px; } /* uma linha só (verso.js) */
-@media (max-width: 999px) { .np-from .t-wide { display: none; } }
+@media (max-width: 999px) {
+  .np-from .t-wide, #np-share span { display: none; }
+  #np-share { width: 36px; padding: 0; }
+  #np-share::after { inset: -4px; }
+}
 /* Fila e detalhes só abrem ao lado a partir de 1000 px. A capa fica do mesmo tamanho ao abrir
    o painel e só sai do centro se faltar espaço para ele. */
 @media (min-width: 1000px) {
@@ -710,13 +722,16 @@ button.r-ar:hover { background: var(--hover); }
 }
 
 /* ---------- letra (verso.js) ---------- */
-/* O rolo: a letra inteira, que anda sozinha. Cada tela diz o espaço e o tamanho da letra (--ln). As pontas somem num
-   degradê, e embaixo do último verso sobra lugar para ele também chegar ao alto. Numa caixa baixa (até uns 260 px), o
-   degradê de cima quase não existe, e o verso cantado fica logo no começo dela (verso.js, center). */
-.rolo { --fade: clamp(2px, 100% - 260px, 32px), #000 clamp(12px, 100% - 248px, 80px), #000 calc(100% - min(18%, 96px)), transparent calc(100% - min(4%, 16px)); position: relative; container-type: size; overflow-y: auto; overscroll-behavior: contain; }
+/* O rolo: a letra inteira, que anda sozinha. Cada tela diz o espaço e o tamanho da letra (--ln). Cada ponta some num
+   degradê do tamanho do que está escondido daquele lado (--fade-top e --fade-end, de 0 a 1, em verso.js): a letra começa
+   logo embaixo do nome da música e termina logo acima da barra, sem vãos. Numa caixa baixa (até uns 260 px), o degradê
+   de cima quase não existe, e o verso cantado fica logo no começo dela (verso.js, center). */
+@property --fade-top { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --fade-end { syntax: "<number>"; inherits: false; initial-value: 0; }
+.rolo { --fade: calc(var(--fade-top, 0) * clamp(2px, 100% - 260px, 8px)), #000 calc(var(--fade-top, 0) * clamp(12px, 100% - 248px, 64px)), #000 calc(100% - var(--fade-end, 0) * min(18%, 96px)), transparent calc(100% - var(--fade-end, 0) * min(4%, 16px)); position: relative; container-type: size; overflow-y: auto; overscroll-behavior: contain; }
 .rolo:has(> .lyrics) { scrollbar-width: none; -webkit-mask-image: linear-gradient(transparent var(--fade)); mask-image: linear-gradient(transparent var(--fade)); }
 .rolo:has(> .lyrics)::-webkit-scrollbar { display: none; }
-.lyrics { padding: clamp(10px, 100cqh - 250px, 80px) 0 max(62cqh, min(100cqh - 40px, 230px)); }
+.lyrics { padding: 4px 0 8px; }
 .ln { display: block; width: 100%; padding: .25em 0; border-radius: 8px; text-align: left; white-space: pre-line; font-size: min(var(--ln), max(17px, var(--ln-h, 13.5cqh))); font-weight: 800; letter-spacing: -0.02em; line-height: 1.22; overflow-wrap: anywhere; color: color-mix(in srgb, var(--ink) 61%, transparent); transition: color .3s; }
 .ln.past { color: color-mix(in srgb, var(--ink) 48%, transparent); }
 @media (hover: hover) { .ln:hover { color: color-mix(in srgb, var(--ink) 82%, transparent); } }
@@ -1103,9 +1118,34 @@ button.r-ar:hover { background: var(--hover); }
 @property --c1 { syntax: '<color>'; inherits: true; initial-value: #f2555a; }
 @property --c2 { syntax: '<color>'; inherits: true; initial-value: #f2a055; }
 @property --c3 { syntax: '<color>'; inherits: true; initial-value: #d9558a; }
-/* --art, o tamanho da capa, só depende da janela: 100dvh menos a onda (--wave), o lugar da letra (--lyr) e o que as outras
-   partes ocupam (--rest). Nem a música nem a letra mudam a capa de tamanho ou de lugar. */
-.fx { --edge: env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px); --wave: clamp(52px, 7.5dvh, 96px); --lyr: clamp(104px, 17dvh, 230px); --rest: 382px; --art: max(120px, min(480px, 42vw, 100dvh - var(--rest) - var(--wave) - var(--lyr) - var(--edge))); --fx-gut: clamp(16px, 4vw, 56px); --fx-soft: color-mix(in srgb, var(--ink) 68%, transparent); --fx-wash: color-mix(in srgb, var(--ink) 8%, transparent); position: fixed; inset: 0; z-index: 44; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; grid-template-areas: "top" "stage" "wave" "times" "ctl" "river"; background: var(--bg); color: var(--ink); isolation: isolate; overflow: hidden; overflow: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); transition: --c1 1.2s ease, --c2 1.2s ease, --c3 1.2s ease; animation: fx-in .45s cubic-bezier(.2, .8, .2, 1); }
+/* --art, o tamanho da capa, só depende da janela: é o que sobra da altura (--room), tirando a onda (--wave), o texto (--text)
+   e o que as outras partes ocupam (--rest). O texto guarda sempre o mesmo lugar, com ou sem letra: uma linha de título (ou
+   duas menores), a do artista e duas linhas do verso. Assim, nem a música nem o verso mudam a capa de tamanho ou de lugar,
+   e não sobra um vão entre o verso e a onda. */
+.fx {
+  --edge: env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px);
+  --fx-gut: clamp(16px, 4vw, 56px);
+  --wave: clamp(52px, 7.5dvh, 96px);
+  --ts: clamp(22px, min(2.4vw, 4.4dvh), 34px); /* com letra: o corpo do título, */
+  --ss: clamp(15px, 1.35vw, 18px); /* o do artista */
+  --vs: clamp(22px, min(2.7vw, 3.6dvh), 38px); /* e o do verso */
+  --lines: 2.5; /* o lugar da letra: duas linhas do verso (de 1,24); no celular, três */
+  --text: calc(max(39px, 1.18 * var(--ts)) + 1.5 * var(--ss) + var(--lines) * var(--vs) + 20px);
+  --grip: 0px; /* no toque, o traço que puxa o rio */
+  --rest: calc(312px + var(--grip));
+  --room: calc(100dvh - var(--rest) - var(--wave) - var(--text) - var(--edge));
+  /* A capa sobe até o alto, entre o que há nos dois lados (--sides: a marca e "Tocando de"; os botões). É a --up. Numa
+     janela estreita e alta, ela fica maior embaixo deles: é a --down, e --drop é o quanto desce. */
+  --sides: 556px;
+  --up: min(var(--room), 100vw - 2 * var(--fx-gut) - var(--sides));
+  --down: min(var(--room) - 38px, 100vw - 2 * var(--fx-gut));
+  --drop: clamp(0px, (var(--down) - var(--up)) * 99, 38px);
+  --art: clamp(120px, max(var(--up), var(--down)), 960px); /* 960: a resolução em que a capa é guardada */
+  --fx-soft: color-mix(in srgb, var(--ink) 68%, transparent);
+  --fx-wash: color-mix(in srgb, var(--ink) 8%, transparent);
+  position: fixed; inset: 0; z-index: 44; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; grid-template-areas: "top" "stage" "wave" "times" "ctl" "river"; background: var(--bg); color: var(--ink); isolation: isolate; overflow: hidden; overflow: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); transition: --c1 1.2s ease, --c2 1.2s ease, --c3 1.2s ease; animation: fx-in .45s cubic-bezier(.2, .8, .2, 1);
+}
+@media (hover: none) { .fx { --grip: 12px; } }
 .fx.instant { animation: none; }
 @keyframes fx-in { from { opacity: 0; transform: scale(1.015); } }
 .fx-field { position: absolute; inset: -12%; z-index: -1; pointer-events: none; transform: scale(calc(1 + var(--amp, 0) * .06)); transition: transform .8s cubic-bezier(.3, .7, .3, 1); }
@@ -1129,7 +1169,7 @@ button.r-ar:hover { background: var(--hover); }
 .fx-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.02em; white-space: nowrap; }
 .fx-brand .logo { --s: 26px; }
 .fx-badge { padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: .02em; background: color-mix(in srgb, var(--ink) 10%, transparent); }
-.fx-from { justify-self: start; max-width: calc(50vw - var(--art) / 2 - var(--fx-gut) - 168px); color: var(--fx-soft); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-from { justify-self: start; max-width: calc(50vw - var(--art) / 2 - var(--fx-gut) - 168px + var(--drop) * 99); color: var(--fx-soft); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-from b { color: var(--ink); }
 /* Sem lugar para "Tocando de Playlist · Domingo", só o nome. */
 @media (max-width: 1399px) { .fx-from .t-wide { display: none; } .fx-from b { display: inline-block; } .fx-from b::first-letter { text-transform: uppercase; } }
@@ -1138,39 +1178,43 @@ button.r-ar:hover { background: var(--hover); }
 .fx-src:focus-visible { outline-offset: -2px; }
 .fx-acts { justify-self: end; display: flex; align-items: center; gap: 6px; } /* do tamanho dos botões: mais larga, cobriria o alto da capa */
 
-/* O palco: a capa, sempre no mesmo lugar e do mesmo tamanho; embaixo dela, no espaço que sobra (também sempre o mesmo), o
-   título e a letra. */
-.fx-stage { grid-area: top-start / 1 / stage-end / 2; display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 0; padding: 20px var(--fx-gut) 10px; }
-.fx-art { position: relative; flex: none; width: var(--art); height: var(--art); touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+/* O palco: a capa, sempre no mesmo lugar e do mesmo tamanho; embaixo dela, o texto, encostado na onda. Se a largura da
+   janela segurar a capa, o que sobrar da altura fica em volta dela, e não embaixo do verso. */
+.fx-stage { grid-area: top-start / 1 / stage-end / 2; display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 0; padding: calc(20px + var(--drop)) var(--fx-gut) 10px; }
+.fx-art { position: relative; flex: none; width: var(--art); height: var(--art); margin-block: auto; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .fx-art .cover { width: 100%; height: 100%; border-radius: 20px; box-shadow: 0 40px 90px -30px color-mix(in srgb, var(--c1) 60%, rgb(0 0 0 / 50%)), 0 2px 8px rgb(0 0 0 / 12%); }
 #fx-art { position: relative; z-index: 1; }
 .fx-under, .fx-fly { position: absolute; inset: 0; pointer-events: none; }
 .fx-under { opacity: 0; }
 .fx-fly { z-index: 2; }
 @media (hover: hover) { .fx:not(.open) .fx-art { cursor: grab; } .fx:not(.open) .fx-art:active { cursor: grabbing; } }
-.fx-type { flex: 1 1 0; width: min(100%, 960px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-width: 0; min-height: 0; overflow: hidden; text-align: center; }
+.fx-type { flex: 1 1 0; max-height: var(--text); width: min(100%, 960px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-width: 0; min-height: 0; overflow: hidden; text-align: center; }
 .fx-title { flex: none; font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; padding-bottom: .06em; overflow-wrap: anywhere; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.fx-title[data-len="s"] { font-size: clamp(38px, min(6.4vw, 11vh), 108px); }
-.fx-title[data-len="m"] { font-size: clamp(32px, min(4.8vw, 8.5vh), 76px); }
-.fx-title[data-len="l"] { font-size: clamp(26px, min(3.4vw, 6.5vh), 54px); }
-/* Com letra, o destaque é o verso: o título fica menor, no alto. */
+/* --one: o corpo com que o título cabe numa linha (--w, de fluxo.js, é a largura dele em em). --tall: a altura dele, sem
+   letra. Curto, numa linha; médio, em até duas; comprido, em até três. */
+.fx-title { --one: calc(min(100vw - 2 * var(--fx-gut), 960px) / var(--w, 10)); --tall: calc(var(--text) - 46px); }
+.fx-title[data-len="s"] { font-size: min(6.4vw, var(--tall) / 1.1, var(--one), 108px); }
+.fx-title[data-len="m"] { font-size: clamp(26px, min(4.8vw, var(--tall) / 2.12), 76px); }
+.fx-title[data-len="l"] { font-size: clamp(22px, min(3.4vw, var(--tall) / 3.14), 54px); }
+/* Com letra, o destaque é o verso: o título fica menor, no alto. O comprido diminui para caber numa linha; com 17 px, passa
+   a ter duas, na mesma altura. */
 .fx.with-lyr .fx-type { gap: 4px; }
-.fx.with-lyr .fx-title { font-size: clamp(22px, min(2.4vw, 4.4vh), 34px); line-height: 1.12; -webkit-line-clamp: 2; }
-.fx.with-lyr .fx-sub { font-size: clamp(15px, 1.35vw, 18px); }
+.fx.with-lyr .fx-title { font-size: clamp(17px, var(--one), var(--ts)); line-height: 1.12; -webkit-line-clamp: 2; }
+.fx.with-lyr .fx-sub { font-size: var(--ss); }
 .fx-title .w { display: inline-block; animation: fx-word .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 60ms + 60ms); }
 @keyframes fx-word { from { opacity: 0; transform: translateY(.42em); filter: blur(8px); } }
 .fx-sub { flex: none; max-width: 100%; color: var(--fx-soft); font-size: clamp(16px, 1.6vw, 21px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-sub a:hover { color: var(--ink); text-decoration: underline; }
 #fx-all { flex: 1 1 0; width: 100%; min-height: 0; margin-top: 4px; --ln-h: 16cqh; }
 #fx-all :is(.ln, .plain) { text-align: center; text-wrap: balance; }
-#fx-lyr { flex: 1 1 0; min-height: 0; margin-top: 10px; text-align: center; text-wrap: balance; font-size: clamp(22px, min(2.7vw, 3.6dvh), 38px); }
+#fx-lyr { flex: 1 1 0; min-height: 0; margin-top: 10px; justify-content: safe center; text-align: center; text-wrap: balance; font-size: var(--vs); }
 #fx-verso { grid-area: verso; width: calc(100% - 2 * var(--fx-gut) + 32px); margin: 8px calc(var(--fx-gut) - 16px) 0; font-size: 18px; }
 /* A letra inteira ocupa a tela, sem a capa e sem o rio. */
 .fx.lyr-all { grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top" "stage" "wave" "times" "ctl"; }
 .fx.lyr-all .fx-river, .fx.lyr-all .fx-art { display: none; }
 .fx.lyr-all .fx-stage { grid-area: stage; padding-top: 0; }
 .fx.lyr-all .fx-ctl { padding-bottom: 22px; }
-.fx.lyr-all .fx-type { gap: 2px; }
+.fx.lyr-all .fx-type { gap: 2px; max-height: none; }
 .fx.lyr-all .fx-title { font-size: clamp(24px, min(2.4vw, 4.4vh), 34px); line-height: 1.12; -webkit-line-clamp: 1; }
 .fx.lyr-all .fx-sub { font-size: clamp(15px, 1.35vw, 18px); }
 .fx.lyr-all #fx-all { --ln: clamp(26px, min(3.2vw, 5dvh), 44px); }
@@ -1193,6 +1237,8 @@ button.r-ar:hover { background: var(--hover); }
 .fx-pill[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .fx-pill .ic { width: 16px; height: 16px; }
 #fx-lyr-all { width: 38px; padding: 0; }
+#fx-share, #fx-share:hover { background: var(--accent); color: var(--on-accent); }
+#fx-share:hover { filter: brightness(1.06); }
 .fx-ctl { grid-area: ctl; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 calc(var(--fx-gut) - 10px) 6px; }
 .fx-save, .fx-main, .fx-loud { display: flex; align-items: center; gap: clamp(2px, .4vw, 6px); }
 .fx-main { gap: clamp(2px, 1.2vw, 16px); }
@@ -1300,33 +1346,36 @@ button.r-ar:hover { background: var(--hover); }
 .fx.open ~ .toasts, .fx.open ~ .task { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
 /* No toque, o traço que mostra que o rio pode ser puxado para cima (e de volta para baixo). */
 @media (hover: none) { .fx-river:not(.none)::before { content: ""; flex: none; align-self: center; width: 40px; height: 4px; margin: 0 0 -2px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 22%, transparent); } }
-@media (max-width: 999px) { .fx-from, .fx-loud .vol { display: none; } .fx-loud { padding-right: 0; } .fx.open .fx-loud, .fx.open .fx-save { display: none; } }
+@media (max-width: 999px) { .fx { --sides: 446px; } .fx-from, .fx-loud .vol { display: none; } .fx-loud { padding-right: 0; } .fx.open .fx-loud, .fx.open .fx-save { display: none; } }
 /* Janela que não é alta: do rio ficam só as abas (rio.js, low), e o espaço vai para a capa e a letra. */
 @media (min-width: 760px) and (max-height: 919px) {
-  .fx { --rest: 290px; }
+  .fx { --rest: calc(220px + var(--grip)); }
   .fx:not(.open) .fx-river:not(.none) .fx-panel { display: none; }
   .fx:not(.open) .fx-river { padding-bottom: 12px; }
 }
 @media (max-width: 759px) {
-  .fx { --rest: 558px; --art: max(88px, min(64vw, 340px, 100dvh - var(--rest) - var(--edge))); }
+  .fx { --wave: clamp(44px, 6.9dvh, 54px); --ts: clamp(19px, 5.4vw, 24px); --ss: 15px; --vs: clamp(20px, 6vw, 25px); --lines: 3.1; --rest: calc(346px + var(--grip)); --art: max(88px, min(100vw - 2 * var(--fx-gut), var(--room))); }
   .fx-top { grid-template-columns: minmax(0, 1fr) auto; padding-top: 10px; }
   .fx-brand { font-size: 17px; }
   .fx-stage { grid-area: stage; gap: 16px; padding-top: 8px; padding-bottom: 6px; }
   .fx-type { gap: 6px; }
   .fx.with-lyr .fx-type { gap: 2px; }
   .fx.searching .fx-pills { visibility: hidden; }
+  #fx-share { width: 38px; padding: 0; }
+  #fx-share span { display: none; }
   .fx-panel { flex-direction: column; align-items: stretch; gap: 10px; }
   .fx-find { width: auto; padding: 0 var(--fx-gut); }
   .fx-cards, .fx-find:not([hidden]) + .fx-cards { padding-left: var(--fx-gut); scroll-padding-left: var(--fx-gut); }
   .fx-title[data-len="s"] { font-size: clamp(30px, 9vw, 42px); }
   .fx-title[data-len="m"] { font-size: clamp(26px, 7vw, 34px); }
-  .fx-title[data-len="l"] { font-size: clamp(22px, 5.6vw, 28px); }
-  .fx.with-lyr .fx-title { font-size: clamp(19px, 5.4vw, 24px); }
+  .fx-title[data-len="l"] { font-size: clamp(18px, 2.6 * var(--one), clamp(22px, 5.6vw, 28px)); }
   .fx-sub { font-size: 16px; }
-  .fx.with-lyr .fx-sub { font-size: 15px; }
-  #fx-lyr { margin-bottom: 6px; font-size: clamp(20px, 6vw, 25px); }
+  #fx-lyr { margin-bottom: 2px; }
   #fx-verso { font-size: 16px; }
-  .fx-wave { height: 54px; }
+  /* Com o rio baixo, a aba Buscar tem a altura das outras: mostra o campo (tocar nele abre a lista) ou, se já houver o que
+     mostrar, os cartões. */
+  .fx:not(.open) .fx-find { padding-block: 13px 21px; }
+  .fx:not(.open) :is(.fx-find:has(+ .fx-cards .fx-cell), .fx-find:not([hidden]) + .fx-cards:not(:has(.fx-cell))) { display: none; }
   /* Sete botões numa linha só; o volume fica com as teclas do aparelho. */
   .fx-ctl { display: flex; justify-content: center; gap: clamp(0px, 1vw, 8px); padding: 0 8px 6px; }
   .fx-save, .fx-main { display: contents; }
@@ -1367,7 +1416,7 @@ button.r-ar:hover { background: var(--hover); }
 }
 /* Celular em pé, a não ser os mais altos: do rio ficam só as abas (rio.js, low), e o espaço vai para a capa e a letra. */
 @media (max-width: 759px) and (max-height: 829px) {
-  .fx { --rest: 466px; }
+  .fx { --rest: calc(254px + var(--grip)); }
   .fx:not(.open) .fx-river:not(.none) .fx-panel { display: none; }
   .fx:not(.open) .fx-river { padding-bottom: 12px; }
 }
@@ -1724,22 +1773,27 @@ button.r-ar:hover { background: var(--hover); }
   .sec-h .scroll-btns { display: none; }
   .pick-q .btn { width: 48px; padding: 0; }
   .pick-q .btn span { display: none; }
-  /* Tudo numa tela só, sem rolar: a capa, sempre do mesmo tamanho, e o resto embaixo. O lugar da letra é de tamanho fixo
-     também: sem letra, o nome da música cresce e fica no meio dele, e os botões não saem do lugar. Com uma aba aberta
-     (.panel), o painel ocupa o lugar da capa e do verso. */
-  .np { --rest: 460px; --np-art: max(120px, min(100vw - 32px, 100dvh - var(--rest) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
-  .keys-vol .np { --rest: 418px; }
-  .np-top { display: grid; grid-template-columns: 92px minmax(0, 1fr) 92px; padding: 6px 8px; }
-  .np-from { max-width: none; text-align: center; }
-  .np-acts { justify-content: flex-end; margin: 0; }
-  .np-body { grid-template: "art" auto "head" auto "lyr" minmax(84px, 1fr) "prog" auto "btns" auto "loud" auto "seg" auto / minmax(0, 1fr); padding: 4px calc(16px + clamp(0px, (100vw - 32px - var(--np-art)) / 2, 14px)) 14px; overflow-y: auto; overscroll-behavior: contain; }
-  .np-head { margin-top: 16px; }
-  #np-verso { height: auto; margin-block: 8px 10px; font-size: clamp(20px, 5.8vw, 24px); }
-  .np-btns { grid-area: btns; }
+  /* Tudo numa tela só, sem rolar: a capa, sempre do mesmo tamanho, e o resto embaixo, com o lugar de três linhas para o
+     verso. O que sobra numa tela alta se divide entre as partes (--air), em vez de virar um vão só. Com uma aba aberta
+     (.panel), o painel ocupa o lugar da capa e do verso, e os botões ficam onde estavam. */
+  .np {
+    --vs: clamp(20px, 5.8vw, 24px);
+    --rest: 361px;
+    --np-lyr: calc(3.75 * var(--vs) + 18px);
+    --np-art: max(120px, min(100vw - 32px, 100dvh - var(--rest) - var(--np-lyr) - var(--edge)));
+    --air: clamp(0px, (100dvh - var(--rest) - var(--np-lyr) - var(--np-art) - var(--edge)) / 6, 28px);
+  }
+  .keys-vol .np { --rest: 319px; } /* sem o controle de volume */
+  .np-top { padding: 6px 8px; }
+  .np-from { max-width: none; }
+  .np-body { grid-template: "art" auto "head" auto "lyr" minmax(80px, 1fr) "prog" auto "btns" auto "loud" auto "seg" auto / minmax(0, 1fr); padding: calc(4px + var(--air)) calc(16px + clamp(0px, (100vw - 32px - var(--np-art)) / 2, 14px)) 14px; overflow-y: auto; overscroll-behavior: contain; }
+  .np-head { margin-top: calc(16px + var(--air)); }
+  #np-verso { height: auto; margin-block: 8px 10px; }
+  .np-btns { grid-area: btns; margin-top: calc(8px + var(--air)); }
   .np-loud { grid-area: loud; justify-self: center; width: min(100%, 250px); margin-top: -2px; }
-  .np .seg { grid-area: seg; position: static; width: 100%; margin-top: 14px; transform: none; }
+  .np .seg { grid-area: seg; position: static; width: 100%; margin-top: calc(14px + var(--air)); transform: none; }
   .np .seg button { flex: 1 1 auto; padding: 0 4px; white-space: nowrap; }
-  .np.panel .np-body { grid-template: "head" auto "panel" minmax(0, 1fr) "lyr" auto "prog" auto "btns" auto "loud" auto "seg" auto / minmax(0, 1fr); }
+  .np.panel .np-body { grid-template: "head" auto "panel" minmax(0, 1fr) "lyr" auto "prog" auto "btns" auto "loud" auto "seg" auto / minmax(0, 1fr); padding-top: 4px; }
   .np.panel #np-verso { position: relative; z-index: 1; height: 48px; margin-block: -18px 8px; padding-top: 22px; font-size: 16px; } /* 26 px à vista; o resto, por cima do fim do painel, é só para o dedo */
   .np.panel .np-head { margin-top: 4px; }
   .np.panel .np-panel { margin: 10px 0; --ln: clamp(22px, 6.4vw, 28px); }
@@ -1769,25 +1823,30 @@ button.r-ar:hover { background: var(--hover); }
 /* Celular deitado, "Tocando agora": a capa, com o nome, o tempo e os botões ao lado; embaixo dos dois, de ponta a ponta, a
    letra. As abas ficam em cima, como no computador. Com uma aba aberta, o painel ocupa tudo entre o nome e o tempo. */
 @media (max-height: 480px) and (orientation: landscape) {
-  .np { --np-lyr: clamp(44px, 22dvh, 84px); --np-art: max(96px, min(40vw, 100dvh - 74px - var(--np-lyr) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); }
-  .np-top { display: flex; padding: 4px 16px; }
-  .np-from { max-width: calc(50vw - 230px); text-align: left; }
-  .np-acts { margin-left: auto; }
+  .np { --vs: clamp(20px, 6.4dvh, 24px); --np-lyr: clamp(44px, 22dvh, 84px); --np-art: max(96px, min(40vw, 100dvh - 74px - var(--np-lyr) - var(--edge))); }
+  .np-top { padding: 4px 16px; }
+  .np-from { max-width: calc(50vw - 230px); }
   .np .seg { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 4px); width: auto; margin: 0; transform: translateX(-50%); }
   .np .seg button { padding: 0 12px; }
   .np-body { grid-template: "art head" minmax(0, 1fr) "art prog" auto "art btns" auto "art loud" auto "lyr lyr" var(--np-lyr) / auto minmax(0, 1fr); column-gap: clamp(16px, 4vw, 40px); padding: 2px clamp(16px, 5vw, 64px) 10px; overflow-y: auto; }
   .np-art { align-self: center; }
   .np-head { margin: 0; }
   .np-head h2 { font-size: 22px; }
-  #np-verso { height: auto; margin-block: 8px 0; font-size: clamp(20px, 6.4dvh, 24px); }
+  #np-verso { height: auto; margin-block: 8px 0; }
   .np-none { margin-block: 0; }
   .np-btns { grid-area: btns; margin: 0; }
   .np-btns .play { width: 52px; height: 52px; }
   .np-loud { grid-area: loud; justify-self: center; margin: 0; }
-  .np.panel .np-body { grid-template: "head btns" auto "panel panel" minmax(0, 1fr) "lyr lyr" auto "prog prog" auto / minmax(0, 1fr) auto; }
+  .np.panel .np-body { grid-template: "head btns" auto "panel panel" minmax(0, 1fr) "lyr lyr" auto "prog prog" auto / minmax(0, 1fr) auto; padding-top: 2px; }
   .np.panel .np-loud { display: none; }
   .np.panel #np-verso { height: 32px; margin-block: 2px; padding-top: 0; font-size: 17px; }
   .np.panel .np-panel { margin: 4px 0; --ln: 24px; }
+}
+/* Deitado e estreito (duas janelas lado a lado): as abas ficam logo depois do botão de fechar, sem encostar nos da direita. */
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 619px) {
+  .np-from { display: none; }
+  .np .seg { left: calc(env(safe-area-inset-left, 0px) + 62px); transform: none; }
+  .np .seg button { padding: 0 6px; }
 }
 @media (hover: none) {
   .tr .ta a:hover, .tr .al a:hover { color: inherit; text-decoration: none; } /* com o dedo, a linha inteira é a música (ui.js) */

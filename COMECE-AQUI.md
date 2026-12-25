@@ -95,6 +95,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | "Tocando agora", o player embaixo, a fila, menus e janelas | 6.3 e 6.5 | `js/ui.js`, `index.html` | `verso situacoes navegar` |
 | Compartilhar trechos, baixar e abrir Meus vídeos | 22 | `js/trecho.js` | `verso:trechos` |
 | A letra na tela | 21 | `js/verso.js` | `verso letras` |
+| O espaço em volta da letra e o tamanho da capa | 6.3, 15.2 e "Letra" em `docs/DESIGN.md` | `css/app.css` | `verso:tamanhos,vazios fluxo:telas` |
 | A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
 | O Fluxo | 15 | `js/fluxo.js` (o palco), `js/rio.js` (as listas embaixo) | `fluxo.test fluxo verso:fluxo` |
 | Tocar, fila, aleatório, repetir, volume | 5 | `js/player.js` | `situacoes:volume,abrir verso e2e` |

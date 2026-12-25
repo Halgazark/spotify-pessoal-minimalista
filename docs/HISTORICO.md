@@ -874,3 +874,59 @@ O navegador do computador esconde o endereço dele na rede atrás de um nome, e 
 - **Nas telas** (`tests/conexao.mjs`, novo, 9 etapas): os textos, os botões e os passos num computador sem câmera nem microfone, num com a câmera negada e num celular.
 - **A bateria inteira**, com as 27 suítes. Com três rodando ao mesmo tempo, uma etapa do `verso` e uma do `fluxo` passaram do tempo; repetidas sozinhas, as duas suítes passaram inteiras. O ajuste das redes mesh entrou depois dela. Por isso foram repetidas as suítes que passam pela sincronização (`sync.test`, `conexao`, `aparelhos` nas duas ordens, `envio`, `duas-copias`, `atualizacao` e `nativo`) e seis cenários do laboratório, também nas duas ordens. Todos passaram.
 - **O que não foi testado:** um celular, um Windows e um roteador de verdade. Se o Wi-Fi separa os aparelhos de propósito (rede de convidados, "isolamento de clientes"), a procura não atravessa. Nesse caso, valem os passos de "O que fazer".
+
+## Versão 1.9.10
+
+O pedido, de 25 de dezembro de 2026, veio em quatro mensagens. A primeira trouxe uma foto do Fluxo no computador, com a área vazia marcada: "percebi que no modo fluxo, tanto do pc quanto do celular existem possíveis vácuos entre a letra e a parte de baixo, veja se é possível diminuir esse espaço vago, sem causar outros problemas". Depois: "mesmo no pc no modo normal eu vi que tem um vácuo também, faça uma análise mais completa desses vazios"; "não tire os espaços se eles forem necessários para versos maiores"; e "o botão de compartilhar trecho não deve ficar nos "3 pontinhos" e sim destacado".
+
+### O que foi encontrado
+
+O lugar do verso tem altura fixa, para a capa e os botões não saírem do lugar de um verso para outro. O verso começava no alto desse lugar, e o que ele não usava virava um vão antes da barra. Em pixels, o espaço em cima e embaixo de um verso de uma linha:
+
+| Janela | Fluxo, antes | Fluxo, agora | Clássica, antes | Clássica, agora |
+| --- | --- | --- | --- | --- |
+| Computador, 1247 × 872 (como na foto) | 18 e 111 | 41 e 33 | 12 e 65 | 32 e 41 |
+| Computador, 1360 × 720 | 19 e 88 | 37 e 28 | 12 e 68 | 34 e 43 |
+| Computador, 1920 × 1080 | 19 e 131 | 43 e 35 | 12 e 66 | 33 e 42 |
+| Monitor em pé, 1080 × 1920 | 18 e 961 | 41 e 34 | 12 e 750 | 37 e 46 |
+| Celular, 412 × 915 | 16 e 152 | 47 e 39 | 12 e 192 | 60 e 67 |
+| Celular, 390 × 844 | 16 e 98 | 47 e 39 | 12 e 145 | 51 e 58 |
+| Celular, 360 × 740 | 16 e 109 | 46 e 38 | 12 e 79 | 39 e 45 |
+
+A análise das duas interfaces achou outros vazios:
+
+- **O maior ficava no fim da letra inteira.** Eram de 205 a 409 px em branco entre o último verso e a barra, para ele poder chegar ao alto da caixa. No começo, eram de 77 a 92 px entre o artista e o primeiro verso.
+- **No Fluxo de um celular alto,** a aba Buscar encolhia a capa em 54 px com o rio baixo.
+- **Na Clássica,** a barra descia 4 px nas músicas com a etiqueta da qualidade.
+
+Olhado e deixado como estava: os lados da coluna no computador, porque a letra fica embaixo da capa, e nunca ao lado; as margens de cima e de baixo escolhidas na 1.9.7; o lugar do verso nas músicas sem letra, que mantém a capa parada; as telas vazias e o fim das listas curtas.
+
+### O que mudou
+
+- **O verso curto fica no meio do lugar dele**, com quase o mesmo espaço em cima e embaixo.
+- **O lugar passou a ser do tamanho dos versos de verdade:** duas linhas no computador e três no celular, com a letra no tamanho cheio.
+- **O que nenhum verso usa saiu de baixo da letra.** No Fluxo, foi para a capa, que cresceu (de 368 para 424 px numa janela como a da foto). Na Clássica, ela já usava a altura toda, então o tamanho ficou. O que sobra num celular alto se divide entre as partes da tela, e, num monitor em pé, entre as margens de cima e de baixo.
+- **A letra inteira começa logo embaixo do nome e termina logo acima da barra.** O degradê de cada ponta tem o tamanho do que está escondido daquele lado. Nos últimos versos, a letra para, e a marca desce.
+- **No Fluxo, um título comprido diminui até caber numa linha** quando há letra. Só com 17 px ele passa a ter duas, na mesma altura.
+- **Na busca do Fluxo,** tocar no campo com o rio baixo abre a lista, como a aba já fazia: o teclado do celular cobriria os resultados.
+- **Compartilhar trecho saiu do ⋯.** É um botão na cor de destaque: no alto à direita em "Tocando agora" e ao lado de "Letra" no Fluxo. No computador, com o nome por extenso; no celular, só o símbolo. **Meus vídeos** continua no ⋯ e em Ajustes.
+- **No alto de "Tocando agora", no celular,** o nome de onde vem a música foi para o lado da seta, como no computador, para dar lugar ao botão. Com o celular deitado e a janela estreita (menos de 620 px), as abas também ficam ali, para não encostar nos botões da direita.
+- **O que volta de um backup vale nos outros aparelhos.** Se a última mudança de uma curtida ou de uma playlist tivesse vindo de um aparelho com o relógio adiantado, a sincronização ficava com ela e desfazia o que o backup trouxe. Agora, o que volta é sempre o mais novo. Quem mostrou foi um teste antigo, que falhou uma vez por um empate de milissegundo.
+
+### Decisões
+
+- **O espaço dos versos compridos ficou.** Para saber quanto ele precisa ter, foram medidos 3.323 versos de 59 músicas conhecidas, só em números: metade tem até 32 letras; 90%, até 51; 99%, até 69. Na Clássica do computador, de 16% a 24% ocupam duas linhas; no celular, mais de 40% ocupam duas, e até 3%, três. Com o lugar novo, esses versos aparecem inteiros e do tamanho cheio (100% no Fluxo, de 99,9% a 100% na Clássica).
+- **Centralizar, em vez de aproximar a barra do verso.** Uma barra que sobe com o verso curto desceria com o comprido, e os botões andariam a cada verso.
+- **O botão de compartilhar é o único colorido entre os do alto.** É o que "destacado" pede, e ele não tira espaço da capa, do nome nem do verso.
+
+### O preço
+
+- **Letra com a tradução junto** (dois idiomas no mesmo verso): continua sempre inteira, mas num celular pequeno às vezes fica um pouco menor. No Fluxo de 360 × 740, 69% desses versos cabem no tamanho cheio, contra 97% antes, e o menor fica com 15,6 px.
+- **A capa do Fluxo ficou um pouco menor em 64 das 387 janelas medidas,** de 2 a 13 px: quase todas com 412 px de largura ou mais e menos de 900 px de altura (celulares largos e não muito altos, tablets em janela dividida). O lugar para três linhas de verso, ali, custa mais que o vão que saiu. Em 301 ela cresceu, e em 22 ficou igual.
+
+### Como foi conferido
+
+- **387 janelas no Fluxo e 399 na Clássica,** de celulares pequenos a monitores em pé: nada sobreposto nem cortado no Fluxo (a 1.9.9 tinha 84 casos) e nenhum problema novo na Clássica. A capa e os botões ficam no mesmo lugar em todas as músicas.
+- **Testes novos.** `verso.mjs` ganhou o grupo `vazios`, com dois lados: aponta um vão em volta da letra e também um lugar pequeno demais para o verso comprido. Na 1.9.9, ele falha em 6 das 8 etapas; numa cópia com o lugar reduzido de propósito, falha na do verso comprido. Há também uma etapa para o botão de compartilhar, nas duas interfaces, no celular e no computador. `fluxo.mjs` confere a capa em mais um estado, a busca com o rio baixo.
+- **A bateria inteira,** com as 27 suítes. 26 passaram, e a outra (`situacoes`) apontou o empate do backup contado acima. Com a correção, passaram ela e as que usam o backup. O teste agora simula o relógio adiantado, e o código anterior falha nele.
+- **O que não foi testado:** um celular e um Windows de verdade. As telas foram vistas num computador e em celulares emulados.

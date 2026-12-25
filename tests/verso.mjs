@@ -1,14 +1,16 @@
 // A letra que acompanha a música e a capa que não muda de tamanho (1.9.3), na Clássica e no Fluxo, com músicas fictícias.
 //
 //   node tests/verso.mjs
-//   node tests/verso.mjs celular fluxo    só alguns grupos (tamanhos, telas, computador, celular, fluxo, trechos)
+//   node tests/verso.mjs celular fluxo    só alguns grupos (tamanhos, vazios, telas, computador, celular, fluxo, trechos)
 //
 // O que ele guarda: em qualquer janela, a capa e o botão de tocar ficam no mesmo lugar e do mesmo tamanho com versos
-// curtos, compridos, letra sem tempos ou nenhuma letra; o verso cantado está sempre à vista, uma vez só, inteiro, sem nada
-// por cima e embaixo da capa e do nome da música (nunca ao lado), em todas as telas; a letra anda com o arrasto da barra, mesmo com a música pausada; tocar num verso leva a música até
-// ele, e a barra de espaço continua a pausar; os atalhos valem depois de um clique na barra ou no volume; no celular,
-// Voltar fecha uma coisa de cada vez, e puxar a tela para baixo fecha "Tocando agora"; uma letra que chega depois
-// aparece na hora; e o relógio da música não redesenha a tela sem parar.
+// curtos, compridos, letra sem tempos ou nenhuma letra; não sobra um vão em volta da letra, e o verso comprido continua com
+// o lugar dele (1.9.10); o verso cantado está sempre à vista, uma vez só, inteiro, sem nada por cima e embaixo da capa e do
+// nome da música (nunca ao lado), em todas as telas; a letra anda com o arrasto da barra, mesmo com a música pausada; tocar
+// num verso leva a música até ele, e a barra de espaço continua a pausar; os atalhos valem depois de um clique na barra ou
+// no volume; no celular, Voltar fecha uma coisa de cada vez, e puxar a tela para baixo fecha "Tocando agora"; uma letra que
+// chega depois aparece na hora; o relógio da música não redesenha a tela sem parar; e compartilhar um trecho tem um botão à
+// vista, com a cor de destaque, nas duas interfaces (1.9.10).
 
 import { readFile } from 'node:fs/promises';
 import { start, ok, PC, PHONE } from './navegador.mjs';
@@ -167,8 +169,112 @@ async function tamanhos() {
     await g.close();
   };
   await Promise.all([
-    group('janelas do computador', { viewport: { width: 1246, height: 1015 } }, [[1246, 1015], [1360, 720], [1920, 1080], [1000, 650], [800, 600], [800, 450]]),
+    group('janelas do computador', { viewport: { width: 1246, height: 1015 } }, [[1246, 1015], [1247, 872], [1360, 720], [1920, 1080], [1000, 650], [800, 600], [800, 450]]),
     group('celulares e tablet', t.devices[PHONE], [[360, 740], [412, 915], [360, 600], [320, 568], [780, 360], [640, 320], [820, 1180]]),
+  ]);
+}
+
+/* =================== o espaço em volta da letra =================== */
+// Junto da capa: quanto sobra acima do verso, até o nome do artista, e abaixo, até a barra (ou a onda); em quantas linhas ele
+// está; e se cabe no tamanho cheio, sem diminuir a letra nem virar a linha que corre.
+const around = (g) =>
+  g.js(() => {
+    const [sub, bar, box] = (V.fluxo.on ? ['#fx-sub', '#fx-wave', '#fx-lyr'] : ['#np-artist', '#np-seek', '#np-verso']).map((s) => document.querySelector(s));
+    const v = box.querySelector('.v-now');
+    const [s, b, r] = [sub, bar, v].map((e) => e.getBoundingClientRect());
+    const size = (e) => parseFloat(getComputedStyle(e).fontSize);
+    return {
+      above: Math.round(r.top - (s.top + s.bottom + size(sub)) / 2), // pelo meio: no celular, o nome tem uma margem só para o dedo
+      below: Math.round((V.fluxo.on ? b.top : (b.top + b.bottom) / 2 - 2) - r.bottom),
+      lines: Math.round(r.height / parseFloat(getComputedStyle(v).lineHeight)),
+      full: size(v) === size(box) && !box.classList.contains('one'),
+    };
+  });
+// Na letra inteira: quanto sobra do nome do artista até o primeiro verso e do último até a barra (ou a onda); a que altura da
+// caixa está o cantado, de 0 a 1; e quanto do degradê há em cada ponta.
+const whole = (g) =>
+  g.js(() => {
+    const [sub, bar, box] = (V.fluxo.on ? ['#fx-sub', '#fx-wave', '#fx-all'] : ['#np-artist', '#np-seek', '#np-panel']).map((s) => document.querySelector(s));
+    const all = [...box.querySelectorAll('.ln')];
+    const [s, b, c, one, end, on] = [sub, bar, box, all[0], all.at(-1), box.querySelector('.ln.on')].map((e) => e.getBoundingClientRect());
+    return {
+      top: Math.round(one.top - (s.top + s.bottom + parseFloat(getComputedStyle(sub).fontSize)) / 2),
+      end: Math.round((V.fluxo.on ? b.top : (b.top + b.bottom) / 2 - 2) - end.bottom),
+      at: +((on.top - c.top) / c.height).toFixed(2),
+      fade: ['--fade-top', '--fade-end'].map((n) => +getComputedStyle(box).getPropertyValue(n)).join(),
+    };
+  });
+
+async function vazios() {
+  const group = async (label, opts, sizes) => {
+    const g = await t.open(label, { ...opts, reducedMotion: 'reduce' });
+    const { p, js, step } = g;
+    await songs(g);
+    // Cada janela, nas duas interfaces, na ordem: `look` devolve o que há de errado.
+    const each = async (open, look) => {
+      const bad = [];
+      for (const m of ['agora', 'fluxo']) {
+        await mode(g, m);
+        await js(open, m);
+        for (const [width, height] of sizes) {
+          await p.setViewportSize({ width, height });
+          const w = await look(m);
+          if (w) bad.push(`${width}×${height} ${m}: ${w}`);
+        }
+      }
+      ok(!bad.length, bad.join(' | '));
+    };
+    const settle = () => p.waitForTimeout(90);
+
+    await step('um verso curto fica no meio do lugar dele, perto do nome da música e da barra', () =>
+      each(() => {}, async (m) => {
+        await put(g, 'mista', 4.5); // “Oi”
+        await settle();
+        const a = await around(g);
+        return a.lines === 1 && a.below <= (m === 'fluxo' ? 50 : 75) && Math.abs(a.above - a.below) <= 15 ? '' : JSON.stringify(a);
+      }));
+
+    await step('o lugar do verso comprido continua guardado: um de 68 letras, maior que 98% dos de verdade, fica no tamanho cheio', () =>
+      each(() => {}, async () => {
+        await put(g, 'mista', 36.5); // “Se a chuva vier, a gente dança no meio da sala com as luzes apagadas”
+        await settle();
+        const a = await around(g);
+        return (await wrong(g)) || (a.full && a.below > 0 ? '' : JSON.stringify(a));
+      }));
+
+    await step('a letra inteira começa logo embaixo do nome e termina logo acima da barra; no meio, o verso cantado fica no alto', () =>
+      each((m) => (m === 'fluxo' ? V.fluxo.setWhole(true) : V.ui.openNp('lyrics')), async () => {
+        const bad = [];
+        for (const [at, fine] of [
+          [4.5, (a) => a.top <= 30 && a.fade.startsWith('0,')],
+          [24.5, (a) => a.at < 0.45],
+          [48.5, (a) => a.end > 0 && a.end <= 45 && a.fade.endsWith(',0')],
+        ]) {
+          await put(g, 'longa', at);
+          await settle();
+          const a = await whole(g);
+          const w = (await wrong(g)) || (fine(a) ? '' : JSON.stringify(a));
+          if (w) bad.push(`em ${at} s: ${w}`);
+        }
+        return bad.join('; ');
+      }));
+
+    await step('com ou sem a etiqueta da qualidade do som, a barra e os botões ficam no mesmo lugar', async () => {
+      await mode(g, 'agora');
+      await p.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
+      await put(g, 'mista', 4.5);
+      const at = async (more) => {
+        const tag = await js((more) => (Object.assign(V.lib.tracks.get('mista'), more), V.ui.paintTrack(), document.querySelector('#np-q').offsetHeight), more);
+        return [tag > 0, [await rect(g, '#np-seek'), await rect(g, '#np-play')].join(' e ')];
+      };
+      const [none, some] = [await at({}), await at({ codec: 'FLAC', bits: 24, rate: 96000 })];
+      ok(!none[0] && some[0] && none[1] === some[1], `sem a etiqueta (${none}); com ela (${some})`);
+    });
+    await g.close();
+  };
+  await Promise.all([
+    group('vazios no computador', { viewport: { width: 1247, height: 872 } }, [[1247, 872], [1246, 1015], [1360, 720], [1920, 1080], [1000, 650], [1080, 1920]]),
+    group('vazios no celular', t.devices[PHONE], [[412, 915], [390, 844], [360, 740], [320, 568], [820, 1180]]),
   ]);
 }
 
@@ -758,8 +864,7 @@ async function trechos() {
   const open = async (id, view = 'agora') => {
     await put(g, id, 8.5);
     await mode(g, view);
-    await p.locator(view === 'agora' ? '#np [data-act="np-menu"]' : '#fx-menu').tap();
-    await g.menu('Compartilhar trecho');
+    await p.locator(view === 'agora' ? '#np-share' : '#fx-share').tap();
     await p.waitForSelector('.trecho');
   };
   const close = async () => {
@@ -775,6 +880,50 @@ async function trechos() {
   const downloads = [];
   p.on('download', (d) => downloads.push(d));
   const downloaded = async (d) => readFile(await d.path());
+  await step('o botão fica à vista, com a cor de destaque, nas duas interfaces, no celular e no computador, e não se repete no ⋯', async () => {
+    const pc = await t.open('trechos no computador', { ...PC, reducedMotion: 'reduce' });
+    await songs(pc);
+    for (const [who, where] of [[g, 'celular'], [pc, 'computador']])
+      for (const [view, sel, more] of [['agora', '#np-share', '#np [data-act="np-menu"]'], ['fluxo', '#fx-share', '#fx-menu']])
+        for (const id of ['mista', 'sem']) {
+          await put(who, id, 8.5);
+          await mode(who, view);
+          const s = await who.js((sel) => {
+            const b = document.querySelector(sel);
+            const r = b.getBoundingClientRect();
+            const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+            const probe = document.createElement('i');
+            probe.style.color = 'var(--accent)';
+            b.append(probe);
+            const accent = getComputedStyle(probe).color;
+            probe.remove();
+            // O dedo acerta também um pouco fora do desenho: 44 px em cada sentido.
+            const finger = [[0, 0], [-20, 0], [20, 0], [0, -20], [0, 20]].every(([dx, dy]) => b.contains(document.elementFromPoint(x + dx, y + dy)));
+            return { finger, accent: getComputedStyle(b).backgroundColor === accent, text: b.innerText.trim(), name: b.getAttribute('aria-label') };
+          }, sel);
+          const at = `${where}, ${view}, “${id}”: ${JSON.stringify(s)}`;
+          ok(s.finger && s.accent && s.name === 'Compartilhar trecho', 'o botão devia estar à vista, inteiro e em destaque: ' + at);
+          ok(s.text === (where === 'computador' ? 'Compartilhar trecho' : ''), 'no computador ele diz o que faz; no celular fica o símbolo: ' + at);
+          await who.p.click(more);
+          const items = await who.p.locator('#layer .menu button').allInnerTexts();
+          await who.p.keyboard.press('Escape');
+          await who.p.waitForSelector('#layer .menu', { state: 'detached' });
+          ok(!items.some((x) => /Compartilhar/.test(x)) && items.some((x) => /Meus vídeos/.test(x)), `${at}. O menu: ${items}`);
+        }
+    // Pelo teclado: abre, Esc fecha e o foco volta para o botão.
+    await pc.p.focus('#fx-share');
+    await pc.p.keyboard.press('Enter');
+    await pc.p.waitForSelector('.trecho');
+    await pc.p.keyboard.press('Escape');
+    await pc.p.waitForSelector('.trecho', { state: 'detached' });
+    ok((await pc.js(() => document.activeElement.id)) === 'fx-share', 'o foco devia voltar para o botão');
+    const none = await pc.js(() => {
+      V.ui.paintTrack(null);
+      return ['#np-share', '#fx-share'].map((s) => document.querySelector(s).hidden).join();
+    });
+    ok(none === 'true,true', 'sem música, não há o que compartilhar: ' + none);
+    await pc.close();
+  });
   await step('Clássica abre no verso atual, escolhe só vizinhos e envia só o PNG ou o texto', async () => {
     await open('mista');
     await p.waitForSelector('.tr-save');
@@ -1026,7 +1175,7 @@ async function trechos() {
   await g.close();
 }
 
-const groups = { tamanhos, telas, computador, celular, fluxo, trechos };
+const groups = { tamanhos, vazios, telas, computador, celular, fluxo, trechos };
 const want = process.argv.slice(2);
 for (const n of want) ok(groups[n], `grupo desconhecido: ${n}`);
 const chosen = (want.length ? want : Object.keys(groups)).map((n) => groups[n]);

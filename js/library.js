@@ -1638,7 +1638,8 @@
       matched++;
       t.plays = Math.max(t.plays || 0, b.plays || 0);
       t.lastPlayed = Math.max(t.lastPlayed || 0, b.lastPlayed || 0);
-      if (b.liked && !t.liked) (t.liked = b.liked), (t.likedAt = Date.now()); // curtida de agora: vale nos outros aparelhos
+      // Uma curtida de agora: vale nos outros aparelhos, mesmo se a última mudança veio de um com o relógio adiantado.
+      if (b.liked && !t.liked) (t.liked = b.liked), (t.likedAt = Math.max(Date.now(), (t.likedAt || 0) + 1));
       touched.push(t);
     }
     await store.putMany('tracks', touched).catch(() => {});
@@ -1654,7 +1655,9 @@
         if (!by.has(to)) by.set(to, id);
         if (by.get(to) === id) ids.push(to);
       }
-      const q = { id: String(p.id), name: String(p.name || 'Playlist'), ids, created: +p.created || Date.now(), updated: Date.now() };
+      const cur = L.playlists.get(String(p.id));
+      const q = { id: String(p.id), name: String(p.name || 'Playlist'), ids, created: +p.created || Date.now(), updated: cur ? cur.updated : 0 };
+      bump(q); // como a curtida: a que volta agora é a mais nova
       L.playlists.set(q.id, q);
       await savePl(q);
       lists++;

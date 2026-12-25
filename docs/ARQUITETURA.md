@@ -354,7 +354,8 @@ valor  { id, at, s, ti, ar, al }
 ### 6.3 Tocando agora
 - `#np` é um diálogo modal (`aria-modal`). Ao abrir, o resto do app fica `inert` e o foco vai para dentro; ao fechar, volta ao botão que abriu.
 - Não abre com o Fluxo na frente, e abrir o Fluxo fecha a tela cheia (seção 15). A fila flutuante das telas médias fica por baixo dela.
-- **Uma coluna só, em qualquer janela** (1.9.3): a capa, o nome, a letra, o tempo e os botões. A letra fica sempre embaixo do nome. `--np-art` (a capa) e `--np-lyr` (o lugar da letra) saem só do tamanho da janela, e o lugar fica guardado também sem letra: de uma música para outra, nada muda de tamanho nem de lugar. Na 1.9.7, o espaço reservado a um verso permite ampliar a capa do computador. `--np-inset` acrescenta a mesma margem acima e abaixo do conjunto. O limite horizontal depende das margens e da largura mínima do painel lateral. Medidas em `docs/DESIGN.md`.
+- **Uma coluna só, em qualquer janela** (1.9.3): a capa, o nome, a letra, o tempo e os botões. A letra fica sempre embaixo do nome. `--np-art` (a capa) e `--np-lyr` (o lugar da letra) saem só do tamanho da janela, e o lugar fica guardado também sem letra: de uma música para outra, nada muda de tamanho nem de lugar. O lugar da letra tem duas linhas no computador e três no celular, e o verso curto fica no meio dele (1.9.10). `--np-in` acrescenta a mesma margem acima e abaixo do conjunto (1.9.7), e `--np-inset` põe também ali o que sobra quando é a largura que limita a capa. No celular alto, o que sobra se divide entre as partes (`--air`). O limite horizontal depende das margens e da largura mínima do painel lateral. Medidas em `docs/DESIGN.md`.
+- **O alto da tela:** de um lado, fechar e de onde vem a música; do outro, compartilhar um trecho (`#np-share`, 1.9.10, seção 22), o Fluxo e o ⋯. No computador e com o celular deitado, as abas ficam no meio; deitado e com menos de 620 px de largura, logo depois do botão de fechar.
 - A tela abre sempre na aba **Capa**, com o foco no botão de tocar. `npGo(aba)` troca de aba. Esc (`UI.npUp`) e Voltar desfazem uma coisa por vez: primeiro voltam para a capa, depois fecham. No celular, puxar a tela para baixo também fecha (o começo do gesto não pode ser numa faixa, numa letra que rola nem num painel). A tecla Q mostra a aba A seguir.
 - Quatro abas:
   - **Capa:** a capa e, embaixo do nome, apenas o verso atual (`#np-verso`). Um toque abre a letra inteira. Sem letra, `#np-none` diz o motivo em poucas palavras (`V.letras.whyNot`), e clicar leva à aba Letra;
@@ -459,7 +460,7 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 ## 9. Backup
 
 - **`L.exportBackup()`:** JSON `{ app: 'trilha', version: 2, exported, tracks[], playlists[], history[], listens[], art[], eq }` (até a 1.2, `app: 'vitrola'`; na primeira publicação da 1.3, `'onda'`; os três são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo). `art` (1.4) leva as fotos e capas da internet, só os endereços, e as voltas ao padrão; imagens escolhidas do computador ficam de fora, como o áudio. `eq` (1.8) é o texto das curvas do equalizador, inteiro; versões anteriores ignoram o campo.
-- **`L.importBackup(text)`:** reconhece cada música pelo id, por caminho + tamanho ou, desde a 1.6.2, por nome do arquivo + tamanho, se só uma música daqui os tiver. É o caso do mesmo arquivo em outra pasta, ou escolhido sem pasta nenhuma no celular ("Escolher arquivos").
+- **`L.importBackup(text)`:** reconhece cada música pelo id, por caminho + tamanho ou, desde a 1.6.2, por nome do arquivo + tamanho, se só uma música daqui os tiver. É o caso do mesmo arquivo em outra pasta, ou escolhido sem pasta nenhuma no celular ("Escolher arquivos"). A curtida e a playlist que voltam ficam com a data mais nova de todas (`likedAt`, `updated`; 1.9.10), mesmo que a última mudança tenha vindo de um aparelho com o relógio adiantado: senão, a sincronização desfaria o que o backup trouxe.
   - **Plays:** fica o maior valor entre o backup e a biblioteca.
   - **Curtidas:** só são acrescentadas, nunca removidas.
   - **Playlists:** entram com os ids traduzidos. Uma playlist com o mesmo id é substituída.
@@ -628,9 +629,9 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - **Um laço só:** um `requestAnimationFrame` atualiza a onda, os tempos, a letra e `--amp` enquanto toca; o laço da Clássica para enquanto o Fluxo está aberto. Pausado, nada roda.
 - **Cores:** `fieldColors(cor da capa)` gera as três cores do campo; elas entram em `--c1`, `--c2`, `--c3`, registradas com `@property` para a transição de 1,2 s funcionar.
 - **Volume do trecho:** `sample(onda, fração)` dá o volume perto do ponto que toca; vira `--amp`, que aumenta o campo de cor em até 6%.
-- **Título:** `titleSize` escolhe o tamanho pelo comprimento; cada palavra entra com um atraso de 60 ms.
+- **Título:** `titleSize` escolhe o tamanho pelo comprimento; cada palavra entra com um atraso de 60 ms. `wide` (1.9.10) mede a largura dele e a entrega ao CSS em `--w`, em vezes o corpo da letra; daí sai `--one`, o corpo com que ele cabe numa linha.
 - **A capa é um baralho** (1.7): arrastada para o lado, com o dedo ou o mouse, ela troca a música. A que vem aparece por baixo (`P.peek`), e solta depois de 28% da largura, ou num peteleco, ela sai da tela. Para a direita, `P.prev(true)`: a anterior de verdade, e não o começo desta. Sem música daquele lado, a capa resiste e volta.
-- **O palco é uma coluna no meio** (1.9.3): a capa, o título, o artista, a letra e a onda. `--art` (a capa) e `--lyr` (o lugar da letra) saem só da janela, com ou sem letra. Só com o celular deitado o título e os botões vão para o lado da capa; a letra continua embaixo.
+- **O palco é uma coluna no meio** (1.9.3): a capa, o título, o artista, a letra e a onda. `--art` (a capa) sai só da janela, com ou sem letra: é o que sobra da altura (`--room`) depois da onda (`--wave`), do texto (`--text`: o título, o artista e `--lines` linhas do verso) e do resto (`--rest`). `--up` é a capa que sobe até o alto, entre os botões; `--down`, a que fica embaixo deles; vale a maior, e `--drop` diz quanto ela desce (1.9.10). **Esses nomes são do `.fx`:** não os registre nem use em outro lugar. Só com o celular deitado o título e os botões vão para o lado da capa; a letra continua embaixo.
 - **Letra** (`paintLyr`, seção 21): `#fx-lyr` mostra o verso atual embaixo do artista em qualquer janela, com o rio aberto, `#fx-verso`, uma linha embaixo da onda. O botão "Letra" (`lyrOn`) mostra e esconde. Numa música sem letra (1.9), ele leva à busca na internet (`V.letras.ask`, 20.5).
 - **Letra inteira** (`setWhole`, 1.7): o botão das linhas (`#fx-lyr-all`) põe `#fx-all` no lugar da capa e do rio (`.lyr-all`). Tocar na legenda também abre. O mesmo botão, Esc ou Voltar fecham.
 - **Descanso** (classe `idle`, 1.7): com a música tocando e ninguém mexendo por 5 s (10 s no toque), ou com um toque na capa, saem a barra de cima, o rio e os botões, e ficam a capa, o título, a letra e a onda; no toque, também os três botões do meio. É só `opacity`: nada muda de lugar nem de tamanho (1.9.3; antes, a onda descia e a capa crescia). Mexer o mouse, uma tecla ou um toque traz de volta. O toque que acorda não aperta o que estava escondido; usar o que ficou à vista não acorda. Não descansa sozinho com a música pausada, nem com um diálogo, um menu ou o rio aberto, ou com o teclado num cartão do rio ou na busca.
@@ -652,7 +653,7 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - **Um álbum, artista ou playlist aberto** (`F.into`): toma o lugar das abas, com voltar, tocar, o modo aleatório, + (uma playlist: a tela de montar, 7.2) e ⋯. Se foi ele que fez o rio subir, sair dele recolhe.
 - **Dados:** cada aba (`TABS`) é uma lista `{ n, item(k) }` (`listFor`, `found` para a busca, `inside` para o que está aberto), e os cartões são montados de 40 em 40, conforme a rolagem (`grow`). `render()` refaz quando a biblioteca, a fila, as curtidas ou as playlists mudam, sem perder a rolagem nem o foco; trocar de música só passa a marca para outro cartão (`mark`). `reveal(lista, cartão)` rola só a lista: `scrollIntoView` rolaria também o Fluxo.
 - **Janela baixa** (`low`: menos de 920 px de altura no computador, menos de 830 px no celular em pé, ou o celular deitado): com o rio baixo, ficam só as abas, e o lugar dos cartões vai para a capa e a letra (1.9.3). Tocar numa aba abre a lista.
-- **A busca** põe primeiro o melhor resultado, se for um artista ou álbum, e depois as músicas (12 com o rio baixo, até 200 com ele aberto), os artistas e os álbuns. No celular, abrir a busca já sobe o rio: o teclado cobriria os resultados.
+- **A busca** põe primeiro o melhor resultado, se for um artista ou álbum, e depois as músicas (12 com o rio baixo, até 200 com ele aberto), os artistas e os álbuns. No celular, abrir a busca já sobe o rio, e tocar no campo com o rio baixo também (1.9.10): o teclado cobriria os resultados.
 - API para o resto do app: `F.chip(aba, foco)`, `F.openInto(chave)` (`'album:<id>'`), `F.goTo(rota)` e `F.rio { start, reset, rise, back, state }`.
 
 ### 15.5 Teclado
@@ -1451,14 +1452,15 @@ A letra inteira, que anda sozinha.
 - `on()`: a caixa está à vista e, agora, é da letra (em "Tocando agora", o mesmo `#np-panel` serve à fila e aos detalhes). `none(música)` e `end(música)`: o HTML para quando não há letra e o que vem depois do último verso. `lit()`: com ela aberta, a tela não apaga.
 - **Cada verso é um botão** (`.ln`) que leva a música até ele. Só um entra no Tab; ↑ e ↓ andam entre eles.
 - **Rolar com o dedo, a roda ou o teclado** pausa o acompanhamento por 4 s.
-- **Onde o verso cantado fica** (`center`): numa caixa baixa, até uns 260 px, no alto; numa alta, a um terço dela. Quando a caixa muda de tamanho, ele volta ao lugar.
+- **Onde o verso cantado fica** (`center`): numa caixa baixa, até uns 260 px, no alto; numa alta, a um terço dela. Quando a caixa muda de tamanho, ele volta ao lugar. Nos últimos versos, a letra já está inteira na tela: ela para, e a marca desce (1.9.10). Não há um espaço em branco depois do fim.
+- **As pontas** (`edges`, 1.9.10): `--fade-top` e `--fade-end`, de 0 a 1, dizem quanto da letra está escondido de cada lado (64 px já valem 1), e o degradê tem esse tamanho. No começo e no fim, não há degradê: a letra encosta no nome e na barra. São registradas com `@property`, sem herança.
 - **O tamanho da letra** é do CSS: `--ln`, limitado pela altura da caixa (`min(--ln, max(17px, 13.5cqh))`).
 
 ### 21.3 A legenda: `V.verso.legenda(elemento, { on, text })`
 
 A legenda tem só o verso atual (`.v-now`). É um botão que abre a letra inteira.
 
-- **A caixa tem altura fixa, no CSS.** O verso comprido diminui até 14 px; se nem assim couber, vira uma linha só.
+- **A caixa tem altura fixa, no CSS:** duas linhas no computador e três no celular. O verso fica no meio dela (`justify-content: safe center`; 1.9.10). O comprido diminui até 14 px; se nem assim couber, vira uma linha só.
 - **Uma linha só** (a classe `one`, no HTML, ou uma caixa em que não cabem duas): o verso que passa da largura corre para o lado enquanto é cantado, com a duração do próprio verso, e para quando a música pausa.
 - `text()`: exibe a primeira linha se a letra não tiver tempos.
 
@@ -1484,7 +1486,7 @@ A legenda tem só o verso atual (`.v-now`). É um botão que abre a letra inteir
 
 ## 22. Compartilhar trecho (`js/trecho.js`)
 
-O menu da faixa atual chama `V.trecho.open(t)` nas duas interfaces. O diálogo guarda título, artista, capa local e letra para a faixa escolhida. A reprodução pode continuar. O recorte usa `V.verso.lineAt` com o relógio do próprio áudio, sem alterar o verso do player.
+`#np-share` ("Tocando agora") e `#fx-share` (Fluxo) chamam `V.trecho.open(t)` pela ação `share-clip`, de `js/app.js` (1.9.10; antes, era um item do ⋯). `UI.paintTrack` esconde os dois quando não há música. **Meus vídeos** continua no ⋯ e em Ajustes. O diálogo guarda título, artista, capa local e letra para a faixa escolhida. A reprodução pode continuar. O recorte usa `V.verso.lineAt` com o relógio do próprio áudio, sem alterar o verso do player.
 
 - O cartão e o vídeo usam os mesmos índices de início e fim na lista de versos com texto. A seleção aceita até cinco versos vizinhos. `canvas.toBlob` produz o PNG do cartão.
 - Na letra sincronizada, `cutFromLyrics()` recupera as marcas originais e conserva as pausas entre os versos selecionados. O áudio começa na primeira marca escolhida. A referência para o fim é a marca seguinte à última, mesmo que ela esteja vazia, ou o fim da faixa. O relógio da gravação consulta apenas essas legendas, sem a antecipação de 150 ms da tela do player. Um verso pode durar menos de um segundo.

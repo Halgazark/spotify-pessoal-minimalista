@@ -463,6 +463,8 @@
 
   /* ---------- busca e teclado ---------- */
   q.addEventListener('input', u.debounce(() => F.tab === 'search' && !F.into && ((cards.scrollTop = cards.scrollLeft = 0), render()), 150));
+  // No celular, com o rio baixo, o teclado cobriria o campo e os resultados.
+  q.addEventListener('focus', () => (UI.mobile.matches || low.matches) && rise(true));
   q.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && q.value) {
       e.preventDefault();

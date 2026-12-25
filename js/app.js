@@ -219,6 +219,7 @@
       UI.refresh();
     },
     'lyr-again': () => (V.letras.running ? UI.toast('A busca já está em andamento.') : V.letras.run(true)),
+    'share-clip': () => V.trecho.open(L.tracks.get(P.current)),
     'my-videos': () => V.trecho.videos(),
     export: () => V.plat.exportBackup(),
     'import-backup': () => $('#in-backup').click(),

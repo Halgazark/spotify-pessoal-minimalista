@@ -107,6 +107,16 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const current = () => (P.current && L.tracks.get(P.current)) || null;
 
+  // A largura do título numa linha, em em (com 2% de folga): o CSS (--one) tira dela o corpo com que ele cabe. Medida de
+  // novo quando uma fonte termina de carregar.
+  function wide() {
+    const h = $('#fx-title');
+    const s = h.dataset.text || '';
+    g.font = `800 100px ${getComputedStyle(fx).fontFamily}`;
+    h.style.setProperty('--w', Math.max(1, (g.measureText(s).width / 100 - 0.035 * s.length) * 1.02).toFixed(2));
+  }
+  document.fonts.addEventListener('loadingdone', wide);
+
   let opener = null; // quem tinha o foco antes de abrir
   let painted; // id da música desenhada no palco (undefined: nada desenhado ainda)
   let artHTML = '';
@@ -129,6 +139,7 @@
     if (h.dataset.text !== title) {
       h.dataset.text = title;
       h.dataset.len = titleSize(title);
+      wide();
       // Cada palavra entra um pouco depois da anterior (CSS: .fx-title .w).
       h.innerHTML = title.split(/\s+/).filter(Boolean).map((w, i) => `<span class="w" style="--i:${Math.min(i, 12)}">${esc(w)}</span>`).join(' ');
     }
