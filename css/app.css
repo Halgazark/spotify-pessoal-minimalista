@@ -488,6 +488,7 @@ kbd { font: 600 13px/1 var(--font); padding: 5px 8px; border-radius: 6px; border
 .pair-steps { padding-left: 22px; display: grid; gap: 8px; color: var(--mute); }
 .pair-steps li { padding-left: 2px; }
 .pair-steps li::marker { color: var(--ink); font-weight: 800; }
+.pair-steps b { color: var(--ink); }
 .dlg .pair-st { margin: 16px 0 12px; color: var(--ink); font-weight: 700; }
 .dlg .pair-note { margin-top: 14px; font-size: 14px; }
 /* "Ler código": a imagem da câmera, quadrada, com o visor por cima (escuro nos dois temas) */

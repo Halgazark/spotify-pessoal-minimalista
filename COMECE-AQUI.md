@@ -103,7 +103,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | Equalizador | 19 | `js/curvas.js` (o texto), `js/som.js`, `js/equalizador.js`, `js/equalizador-tela.js` | `curvas.test equalizador` |
 | Retrospectiva | 5.5 e 7.1 | `js/retro.js`, `js/views.js` | `retro.test e2e` |
 | Fotos e capas da internet | 14 | `js/artwork.js` | `artwork.test imagens` |
-| Aparelhos conectados | 16 | `js/sync.js`, `js/aparelhos.js`, `js/nostr.js`, `js/rede.js`, `js/qr.js` | `sync.test permissao.test qr.test aparelhos envio duas-copias` |
+| Aparelhos conectados | 16 | `js/sync.js`, `js/aparelhos.js`, `js/nostr.js`, `js/rede.js`, `js/qr.js` | `sync.test permissao.test qr.test conexao aparelhos envio duas-copias` e, no Linux, `sudo node tests/rede.mjs` |
 | App instalado, atualização, atalhos | 13 e 18 | `sw.js`, `js/pwa.js`, `js/copias.js`, `manifest.json` | `atualizacao duas-copias e2e` |
 | Os apps para Android | `android/LEIA-ME.md` | `android/` | os comandos de lá |
 

@@ -835,3 +835,42 @@ A assinatura original não estava disponível. Para preservar as instalações e
 - Com o canal simulado, passaram também as verificações de envio, dos pares em janelas duplicadas e da ponte com o Android. Com WebRTC real, o Chromium deste ambiente não obteve candidatos para a conexão direta. A limitação também apareceu na versão anterior. A simulação não comprova a passagem pelo Wi-Fi real.
 - Os dois módulos compilaram em release. Passaram 88 testes do player nas APIs 26, 29, 34 e 36 e nove do app que abre o Chrome. Foram conferidos os nomes das classes no R8, os três atalhos do pacote independente, a versão mínima 26, o alinhamento e as assinaturas v2 e v3 do instalador.
 - Ainda falta conferir em aparelho físico a transferência com outro aplicativo na frente, o bloqueio de tela e as políticas de bateria do fabricante. O serviço depende de o WebView continuar vivo e o Android pode limitar a duração ou negar o início em segundo plano. Comece a receber com a Trilha aberta.
+
+## Versão 1.9.9
+
+O pedido, de 24 de dezembro de 2026: "eu fiz algumas atualizações, verifique o estado atual do app e resolva o seguinte problema:". Junto veio a tela do computador em Ajustes → Seus aparelhos. O celular aparecia "Aberto agora · sincronizado hoje às 20:20" e, logo embaixo, "não respondeu pelo Wi-Fi", com uma lista de causas da rede. O único botão era "Copiar detalhes".
+
+### O estado do app
+
+Leitura de tudo o que entrou entre a 1.9.4 e a 1.9.8, feito com outra IA (o verso sozinho perto da capa, os cartões e vídeos de trechos, "Meus vídeos", receber músicas em segundo plano e o APK 2.2): o código do site, o do app para Android e os documentos. Nenhum defeito encontrado.
+
+Um efeito da 1.9.8 pesava neste problema: desde ela, o celular continua avisando que está ali com a Trilha fora da tela. O computador dizia "Aberto agora" e culpava o Wi-Fi por uma conexão que o Android podia estar segurando.
+
+### Por que a conexão falhava
+
+O navegador do computador esconde o endereço dele na rede atrás de um nome, e só o mostra a um site com a permissão da câmera ou do microfone. Naquele computador não havia o que permitir na tela. A conexão dependia então de um caminho só: o computador alcançar o celular. Esse caminho começa com uma pergunta que vai para a rede inteira, e o Wi-Fi às vezes deixa de entregar ao celular o que é para todos. É a leitura que explica melhor uma conexão que ora abre, ora não, sem nada mudar no app (`docs/ARQUITETURA.md`, 16.14). Ela foi reproduzida no laboratório, com a mesma tela da pessoa. Na rede dela, ninguém mediu.
+
+### O que mudou
+
+- **O celular procura o computador na rede de casa.** O nome esconde o endereço, mas não a porta, e o celular sabe em que rede está. Ele tenta essa porta em cada endereço dela, e só o computador certo responde: a senha da conexão veio no convite cifrado. Ninguém precisa permitir nada nem tocar em nada. A procura leva até uns 20 segundos, não sai da rede de casa e não acontece com os dois em lugares diferentes. Qualquer aparelho procura o outro, contanto que o navegador dele diga em que rede ele está. Nas redes mesh da Deco e da eero, que juntam quatro partes, cada tentativa procura numa.
+- **A tentativa seguinte começa pelo último endereço que deu certo**, guardado só no aparelho.
+- **O celular avisa quando a Trilha dele sai da tela.** O computador passa a dizer "Aberto em segundo plano" e, numa falha, pede para abrir a Trilha lá.
+- **Dois roteadores em casa** ganharam uma mensagem própria. Antes, ficavam no meio das causas possíveis.
+- **O aviso ficou curto, e os passos foram para "O que fazer".** É uma janela com até cinco passos, só os que valem para aquele par. O último é o cabo USB, que não depende do roteador.
+- **O cabo USB com o celular no 4G** passou a trazer as músicas. Antes, elas esperavam um Wi-Fi mesmo com os dois ligados pelo cabo.
+- **"Copiar detalhes"** conta também se o aparelho tem câmera e microfone, se a Trilha do outro está na tela, se os dois estão na mesma rede de casa e quantos endereços foram procurados.
+- **"Como foi a última conexão que abriu"**, nos mesmos detalhes, ficava em branco quando ela terminava em menos de um segundo.
+
+### Decisões
+
+- **Procurar, em vez de pedir mais uma permissão.** A câmera resolvia, mas o aviso não servia a um computador sem câmera nem microfone, nem a quem já tinha negado.
+- **Nenhum servidor no caminho das músicas.** Um repasse pela internet (TURN) atravessaria qualquer rede, mas levaria gigabytes por um servidor de terceiros. Os públicos não são para isso, e um da própria pessoa pede conta e configuração.
+- **Um endereço de cada vez, no ritmo do navegador:** 16 por segundo. Mais que isso ele não faz.
+- **Procurar só quando pode adiantar:** nas três primeiras tentativas depois de um sucesso e, daí em diante, uma em cada cinco.
+
+### Como foi conferido
+
+- **No laboratório de rede** (`tests/rede.mjs`), que ganhou quatro cenários e agora tem 11, nas duas ordens. No cenário que imita o caso da pessoa, a 1.9.8 mostrou a mesma tela, e nenhuma música passou. A 1.9.9 trouxe as 21 músicas em 5 segundos. No pior caso, com o computador no endereço de número 250, levou 20 segundos.
+- **Nas telas** (`tests/conexao.mjs`, novo, 9 etapas): os textos, os botões e os passos num computador sem câmera nem microfone, num com a câmera negada e num celular.
+- **A bateria inteira**, com as 27 suítes. Com três rodando ao mesmo tempo, uma etapa do `verso` e uma do `fluxo` passaram do tempo; repetidas sozinhas, as duas suítes passaram inteiras. O ajuste das redes mesh entrou depois dela. Por isso foram repetidas as suítes que passam pela sincronização (`sync.test`, `conexao`, `aparelhos` nas duas ordens, `envio`, `duas-copias`, `atualizacao` e `nativo`) e seis cenários do laboratório, também nas duas ordens. Todos passaram.
+- **O que não foi testado:** um celular, um Windows e um roteador de verdade. Se o Wi-Fi separa os aparelhos de propósito (rede de convidados, "isolamento de clientes"), a procura não atravessa. Nesse caso, valem os passos de "O que fazer".

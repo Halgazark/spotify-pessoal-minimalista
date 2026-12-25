@@ -595,6 +595,21 @@ await step('celular: toca uma música recebida', async () => {
   await js(cel, () => V.player.isPlaying() && V.player.toggle());
 });
 
+await step('a Trilha sai da tela no celular: o computador diz “Aberto em segundo plano”, e volta ao normal com ela', async () => {
+  // O Chromium sem janela não esconde nenhuma página: quem diz que ela saiu da tela é o teste.
+  const screen = (v) => js(cel, (v) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, v);
+  const says = (re) => until(pc, (re) => new RegExp(re).test(document.querySelector('.dev [data-dev-st]').textContent), re, 10000);
+  await js(pc, () => V.ui.go('ajustes'));
+  await says('^Aberto agora');
+  await screen('hidden');
+  await says('^Aberto em segundo plano');
+  await screen('visible');
+  await says('^Aberto agora');
+});
+
 await step('curtida no celular chega ao computador pelo relay, sem conexão direta', async () => {
   ok(!(await js(cel, () => !!V.sync.list()[0].session)), 'havia uma conexão direta aberta');
   await js(cel, (id) => V.lib.toggleLike(id), ids.coado);

@@ -183,6 +183,7 @@
       lastCreated: +p.lastCreated || 0, // created_at do último recado (sempre cresce, mesmo depois de recarregar)
       stats: p.stats && typeof p.stats === 'object' ? p.stats : null,
       via: p.via && typeof p.via === 'object' ? p.via : null, // por onde a última conexão direta abriu (path)
+      spot: HOME.test(p.spot || '') ? p.spot : '', // o último endereço de lá na rede de casa (path, seek). Só fica aqui
       // Músicas que ficaram sem a imagem da capa na última comparação completa (bare). Um par de antes da 1.7
       // não tem: com -1, os dois comparam tudo uma vez, e as capas e fotos perdidas voltam.
       bare: Number.isFinite(p.bare) ? p.bare : -1,
@@ -936,11 +937,12 @@
   // descobriria no fim dos 30 s: assim, os dois explicam juntos e tentam de novo juntos.
   // os, lan e last: o sistema, a permissão de rede local (js/rede.js) e como a última falha terminou deste
   // lado, para a tela do outro explicar melhor. show: a permissão que falta para o navegador mostrar o
-  // endereço daqui (S.ui.canShow). Nenhum endereço.
+  // endereço daqui (S.ui.canShow). on: a Trilha está à vista (1.9.9); com ela em segundo plano ou a tela
+  // apagada, o celular pode não responder à conexão direta. Nenhum endereço.
   function hi(rt, re, go, novo, fim) {
     if (!rt.relays) return;
     const f = rt.lastFail && Date.now() - rt.lastFail.at < 15 * 60000 ? rt.lastFail.net : null;
-    const last = f && { ice: f.ice, held: f.held ? 1 : 0, ...f.tries };
+    const last = f && { ice: f.ice, held: f.held ? 1 : 0, sought: f.sought || 0, ...f.tries };
     sendLive(rt, {
       t: 'hi',
       want: wants(rt.pair),
@@ -956,6 +958,7 @@
       os: V.rede.os,
       lan: V.rede.report(),
       show: S.ui.canShow ? S.ui.canShow() : '',
+      on: document.visibilityState === 'visible' ? 1 : 0,
       ...(last ? { last } : {}),
     }).catch(() => {});
   }
@@ -963,7 +966,7 @@
   function cleanLast(l) {
     if (!l || typeof l !== 'object') return null;
     const n = (x) => (x >= 0 && x < 1e6 ? Math.floor(x) : 0);
-    return { ice: String(l.ice || '').slice(0, 14), held: !!l.held, tries: 'out' in l ? { out: n(l.out), back: n(l.back), seen: n(l.seen), lan: n(l.lan) } : null };
+    return { ice: String(l.ice || '').slice(0, 14), held: !!l.held, sought: n(l.sought), tries: 'out' in l ? { out: n(l.out), back: n(l.back), seen: n(l.seen), lan: n(l.lan) } : null };
   }
   async function onLive(rt, ev) {
     const pair = rt.pair;
@@ -990,8 +993,10 @@
       rt.peerLan = ['falta', 'talvez', 'ok'].includes(m.lan) ? m.lan : '';
       rt.peerLast = cleanLast(m.last);
       const show = typeof m.show !== 'string' ? null : m.show === 'camera' || m.show === 'microphone' ? m.show : ''; // null: antes da 1.7
-      if (rt.peerShow && show === '') rt.lastFail = null; // o que faltava lá chegou: a falha de antes já não explica nada
+      // O que faltava lá chegou: a falha de antes já não explica nada (a não ser que o endereço de lá já aparecesse nela).
+      if (rt.peerShow && show === '' && rt.lastFail && !(rt.lastFail.net && rt.lastFail.net.peer.includes('ip'))) rt.lastFail = null;
       rt.peerShow = show;
+      rt.peerOn = m.on === 1 ? true : m.on === 0 ? false : null; // null: antes da 1.9.9
       if (m.want && after) {
         rt.wantAt = Math.max(rt.wantAt || 0, m.at);
         if (rt.heldAt) (rt.heldAt = 0), tell(); // em pausa, o outro não pede nada
@@ -1027,7 +1032,10 @@
         noteCands(s, m.sdp, false);
         s.net.gotPeer = true;
         await s.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
+        seek(s).catch(() => {});
       }
+    } else if (m.t === 'seek') {
+      if (m.to === S.me.id && rt.session && rt.session.sid === m.sid && !rt.session.net.up) hunt(rt.session);
     } else if (m.t === 'bye') {
       rt.online = 0;
       if (m.unpair) {
@@ -1208,31 +1216,133 @@
   //   ip    endereço do Wi-Fi à mostra (o navegador mostra quando o site tem permissão de câmera);
   //   stun  endereço público, visto por um servidor STUN (os dois iguais = mesma saída para a internet);
   //   prflx, relay  descobertos no caminho / repasse (TURN, que a Trilha não usa).
-  // Nenhum endereço sai do aparelho por aqui: ficam só na memória, o público para comparar e o do Wi-Fi
-  // para a conferência da permissão de rede local (V.rede.saw).
+  // Nenhum endereço sai do aparelho por aqui. Ficam só na memória: o público, para comparar, e os da rede de casa,
+  // para a conferência da permissão de rede local (V.rede.saw), para saber se os dois estão na mesma rede e para
+  // procurar o outro (seek).
+  const V4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+  const HOME = /^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/; // só existem dentro de uma rede
+  // A rede de casa de um endereço, em pedaços de 254 aparelhos, o dele primeiro. Quase sempre é um só: o endereço sem
+  // o último número. Os sistemas mesh mais comuns juntam quatro: Deco, 192.168.68 a 71; eero, 192.168.4 a 7.
+  function lan(addr) {
+    const [a, b, c] = addr.split('.');
+    const first = c & ~3;
+    const all = a === '192' && (first === 68 || first === 4) ? [+c, first, first + 1, first + 2, first + 3] : [c];
+    return [...new Set(all)].map((x) => `${a}.${b}.${x}`);
+  }
+  // Cada um numa rede de casa diferente (dois roteadores)? Só com os dois endereços à mostra. As redes de 10.x e
+  // 172.x costumam ser maiores (empresas, escolas): com o segundo número igual, não dá para saber (null).
+  function apart(n) {
+    const two = (addr) => addr.split('.', 2).join('.');
+    const all = [...n.home].flatMap((a) => [...n.peerHome].map((b) => (lan(a).includes(lan(b)[0]) ? true : !/^192/.test(a) && two(a) === two(b) ? null : false)));
+    return all.includes(true) ? false : !all.length || all.includes(null) ? null : true;
+  }
   function candKind(line) {
     const p = String(line).replace(/^a=/, '').trim().split(/\s+/);
     const i = p.indexOf('typ');
     if (!/^candidate:/.test(p[0] || '') || i < 0) return null;
+    const after = (k) => (p.includes(k, i) ? p[p.indexOf(k, i) + 1] : '');
     const type = p[i + 1];
     const addr = p[4] || '';
-    if (type === 'host') return /\.local$/i.test(addr) ? { kind: 'mdns' } : { kind: 'ip', addr };
-    if (type === 'srflx') return { kind: 'stun', pub: /^\d{1,3}(\.\d{1,3}){3}$/.test(addr) ? addr : '' };
+    if (type === 'host') {
+      if (!/\.local$/i.test(addr)) return { kind: 'ip', addr, cost: +after('network-cost') || 0 };
+      // O nome esconde o endereço, mas não a porta. E a prioridade conta a família do endereço (o Chromium põe
+      // ali a preferência da RFC 3484): 30 é IPv4; 40, por exemplo, IPv6. O Firefox deixa 0.
+      const prio = +p[3] || 0;
+      const v6 = prio >>> 24 === 126 && ![0, 30].includes((prio >>> 8) & 255);
+      return { kind: 'mdns', prio, door: p[1] === '1' && /^udp$/i.test(p[2]) && !v6 ? +p[5] || 0 : 0 };
+    }
+    if (type === 'srflx') return { kind: 'stun', pub: V4.test(addr) ? addr : '', base: after('raddr') };
     return { kind: type === 'relay' ? 'relay' : 'prflx' };
   }
+  // Um endereço daqui na rede de casa. A operadora também usa essas faixas no 4G, e uma VPN também: o Chromium marca
+  // o custo de cada uma (a operadora, de 250 a 980; o Wi-Fi tem 10, o cabo 0, e 50 ou 999 é "não sei"; uma VPN soma 1).
+  // Sem saber, com o celular no 4G, só vale 192.168, que é de roteador (o do próprio celular, por exemplo).
+  const atHome = (addr, cost) => HOME.test(addr) && cost % 10 !== 1 && !(cost >= 100 && cost < 990) && (!cellular() || cost === 10 || /^192\.168\./.test(addr));
+  let shows = null; // o navegador daqui mostrou o endereço na última tentativa? null: ainda não se sabe
+  S.shows = () => shows;
   function noteCands(s, text, mine) {
+    const n = s.net;
     for (const line of String(text || '').split(/\r?\n/)) {
       const c = candKind(line);
       if (!c) continue;
-      (mine ? s.net.mine : s.net.peer).add(c.kind);
-      if (c.pub) (mine ? s.net.myPub : s.net.peerPub).add(c.pub);
-      if (mine && c.addr) V.rede.saw(c.addr);
+      (mine ? n.mine : n.peer).add(c.kind);
+      if (c.pub) (mine ? n.myPub : n.peerPub).add(c.pub);
+      if (mine) {
+        if (c.addr) V.rede.saw(c.addr);
+        if (c.addr && atHome(c.addr, c.cost)) n.home.add(c.addr);
+        if (HOME.test(c.base || '')) n.base = n.base || c.base;
+        if (c.kind === 'ip' || c.kind === 'mdns') shows = n.mine.has('ip');
+      } else {
+        if (c.door) n.doors.set(c.door, c.prio);
+        if (V4.test(c.addr || '')) n.bare = true;
+        if (HOME.test(c.addr || '')) n.peerHome.add(c.addr);
+      }
     }
+  }
+  // Procurar o outro na rede em que este aparelho está (1.9.9). O navegador do computador esconde o endereço dele
+  // atrás de um nome .local, que só se acha por multicast; nem todo Wi-Fi entrega multicast ao celular, e um
+  // computador sem câmera nem microfone não tem como mostrar o endereço (aparelhos.js). Mas o convite dele traz a
+  // porta, e aqui se sabe em que rede este aparelho está: a conexão tenta essa porta em cada endereço dela. Só o
+  // outro responde, porque a senha da conexão veio no convite cifrado. A procura para quando a conexão abre, nunca
+  // sai da rede daqui, e nem começa quando os dois saem para a internet por lugares diferentes (a rede daqui pode
+  // ser a do trabalho, e o outro estar em casa).
+  // Serve também quando o outro sabe o endereço deste e não o alcança: ao ouvir este, ele aprende o caminho.
+  const LOOK = 1000; // antes disso, o caminho normal costuma abrir sozinho
+  const PACE = 16; // endereços por segundo: o ritmo do Chromium (uma verificação a cada 62,5 ms). A rede toda, 16 s
+  const SEEKS = 3; // as primeiras tentativas procuram; depois, uma em cada cinco, e nas outras só pair.spot
+  // Os endereços a tentar: na rede por onde este aparelho sai para a internet, os números mais perto do daqui
+  // primeiro (o roteador costuma dar números vizinhos). Com mais de uma rede (o Wi-Fi e um cabo USB, por
+  // exemplo), uma por tentativa; os outros pedaços de uma rede mesh vêm no fim da fila.
+  function around(n, turn) {
+    const nets = new Map();
+    const from = n.home.has(n.base) ? [n.base, ...n.home] : [...n.home];
+    const add = (net, a) => nets.has(net) || nets.set(net, +a.split('.')[3]);
+    for (const a of from) add(lan(a)[0], a);
+    for (const a of from) for (const net of lan(a)) add(net, a);
+    if (!nets.size) return [];
+    const [net, me] = [...nets][turn % nets.size];
+    const out = [];
+    for (let d = 0; d < 254; d++) for (const h of d ? [me + d, me - d] : [me]) if (h > 0 && h < 255 && !n.home.has(`${net}.${h}`)) out.push(`${net}.${h}`);
+    return out;
+  }
+  function knock(s, addr) {
+    const n = s.net;
+    if (n.sought.has(addr)) return;
+    n.sought.add(addr);
+    for (const [port, prio] of n.doors)
+      s.pc.addIceCandidate({ candidate: `candidate:9 1 udp ${Math.max(1, (prio || 2113937151) - n.sought.size)} ${addr} ${port} typ host`, sdpMLineIndex: 0 }).catch(() => {});
+  }
+  async function seek(s) {
+    const n = s.net;
+    if (n.bare || !n.doors.size) return; // o outro mostra o endereço, ou não há porta para tentar
+    if (s.pair.spot) knock(s, s.pair.spot);
+    await u.sleep(LOOK);
+    const turn = s.rt.fails;
+    const list = (turn < SEEKS || turn % 5 === 0) && sameExit(n) !== false ? around(n, turn) : [];
+    if (!list.length || s.closed || n.up) return;
+    // O outro só espera por uma resposta às tentativas dele, e desistiria em 15 s: assim, ele espera a procura.
+    hunt(s);
+    sendLive(s.rt, { t: 'seek', to: s.pair.peer.id, sid: s.sid }).catch(() => {});
+    const batch = Math.max(1, Math.floor(PACE / n.doors.size));
+    for (let i = 0; i < list.length; i += batch) {
+      for (const addr of list.slice(i, i + batch)) knock(s, addr);
+      await u.sleep(1000);
+      if (s.closed || n.up) return;
+    }
+    await u.sleep(3000); // a resposta dos últimos
+    if (s.closed || n.up) return;
+    await count(s);
+    endSession(s, false, 'sem conexão direta');
+  }
+  // Uma procura em andamento, daqui ou de lá: a tentativa só termina quando ela acaba, ou no limite de sempre.
+  function hunt(s) {
+    s.net.hunt = true;
+    s.last = Date.now();
   }
   // As tentativas da conexão direta (as verificações do ICE), contadas pelo navegador: out saíram daqui,
   // back tiveram resposta, seen chegaram do outro, e lan é com quantos endereços do Wi-Fi do outro o
-  // navegador chegou a tentar. Muitas saídas e nenhuma resposta: algo no caminho, ou o sistema de um dos
-  // dois, segura tudo. O navegador apaga tentativas velhas: fica o maior valor visto.
+  // navegador chegou a tentar (sem os da procura, seek). Muitas saídas e nenhuma resposta: algo no caminho, ou o
+  // sistema de um dos dois, segura tudo. O navegador apaga tentativas velhas: fica o maior valor visto.
   async function count(s) {
     if (s.closed) return;
     const now = { out: 0, back: 0, seen: 0, lan: 0 };
@@ -1248,7 +1358,7 @@
         now.back += r.responsesReceived || 0;
         now.seen += r.requestsReceived || 0;
         const c = st.get(r.remoteCandidateId);
-        if (c && c.candidateType === 'host') now.lan++;
+        if (c && c.candidateType === 'host' && !s.net.sought.has(c.address)) now.lan++;
       });
     } catch {
       return;
@@ -1258,9 +1368,14 @@
     for (const k of Object.keys(now)) t[k] = Math.max(t[k], now[k]);
   }
   // Por onde a conexão abriu (o par de endereços que o ICE escolheu), só pelos tipos: numa falha seguinte,
-  // "Copiar detalhes" conta como foi da última vez que deu certo.
-  async function path(s, late) {
-    if (s.closed) return;
+  // "Copiar detalhes" conta como foi da última vez que deu certo. O navegador demora um pouco a contar qual foi, e
+  // uma comparação sem músicas novas acaba em um segundo: pergunta até saber.
+  // O endereço do outro, quando aparece, fica em pair.spot, só neste aparelho: é o primeiro que seek tenta.
+  // near: o endereço daqui é o da rede de casa e o outro o viu assim, sem passar pela internet (plan).
+  async function path(s, turn = 0) {
+    if (s.closed || s.net.via) return;
+    let mine = null;
+    let peer = null;
     try {
       const st = await s.pc.getStats();
       let on = null;
@@ -1268,22 +1383,26 @@
         if (r.type === 'transport' && r.selectedCandidatePairId) on = st.get(r.selectedCandidatePairId);
       });
       if (!on) st.forEach((r) => r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded' && (on = on || r));
-      const mine = on && st.get(on.localCandidateId);
-      const peer = on && st.get(on.remoteCandidateId);
-      if (!mine || !peer) return void (late || setTimeout(path, 2000, s, true)); // o par ainda não aparece nas contas
-      const addr = String(mine.address || peer.address || '');
-      s.pair.via = { at: Date.now(), mine: String(mine.candidateType || ''), peer: String(peer.candidateType || ''), ip: addr ? (addr.includes(':') ? 6 : 4) : 0, fails: s.rt.fails };
-      savePairs();
+      mine = on && st.get(on.localCandidateId);
+      peer = on && st.get(on.remoteCandidateId);
     } catch {}
+    if (s.net.via) return;
+    if (!mine || !peer) return void (turn < 12 && setTimeout(path, turn < 4 ? 200 : 1000, s, turn + 1)); // o par ainda não aparece nas contas
+    const addr = String(mine.address || peer.address || '');
+    s.net.via = s.pair.via = { at: Date.now(), mine: String(mine.candidateType || ''), peer: String(peer.candidateType || ''), ip: addr ? (addr.includes(':') ? 6 : 4) : 0, fails: s.rt.fails, sought: s.net.sought.has(peer.address) };
+    s.net.near = mine.candidateType === 'host' && s.net.home.has(mine.address);
+    if (HOME.test(peer.address || '')) s.pair.spot = peer.address;
+    savePairs();
   }
   // Resumo para as telas, quando a conexão direta não abre (sem endereço nenhum).
+  // Mesma saída para a internet (IPv4 público igual): no mesmo Wi-Fi, quase sempre sim. null: não se sabe.
+  const sameExit = (n) => (n.myPub.size && n.peerPub.size ? [...n.myPub].some((a) => n.peerPub.has(a)) : null);
   function netSummary(s) {
     const n = s.net;
     return {
       mine: [...n.mine].sort(),
       peer: [...n.peer].sort(),
-      // Mesma saída para a internet (IPv4 público igual): no mesmo Wi-Fi, quase sempre sim.
-      same: n.myPub.size && n.peerPub.size ? [...n.myPub].some((a) => n.peerPub.has(a)) : null,
+      same: sameExit(n),
       ice: n.ice,
       // O ICE chegou a conectar (e caiu antes de o canal abrir): a rede deixou os dois se acharem.
       up: n.up,
@@ -1292,6 +1411,8 @@
       peerNet: s.rt.peerNet || '',
       peerVer: s.rt.peerVer || '',
       tries: n.tries && { ...n.tries },
+      sought: n.sought.size, // quantos endereços da rede daqui foram tentados (seek)
+      apart: apart(n), // cada um num roteador da casa
       // O outro mostrou o endereço dele no Wi-Fi e o navegador daqui nem tentou falar com ele.
       held: !!n.tries && n.peer.has('ip') && !n.tries.lan,
       lan: V.rede.report(),
@@ -1383,7 +1504,7 @@
       closed: false,
       peerLikes: new Set(),
       // O que cada lado ofereceu de endereço e até onde a conexão chegou (para explicar uma falha).
-      net: { mine: new Set(), peer: new Set(), myPub: new Set(), peerPub: new Set(), ice: 'new', up: false, opened: false, gotPeer: false, tries: null },
+      net: { mine: new Set(), peer: new Set(), myPub: new Set(), peerPub: new Set(), ice: 'new', up: false, opened: false, gotPeer: false, tries: null, home: new Set(), peerHome: new Set(), base: '', doors: new Map(), bare: false, sought: new Set(), hunt: false, via: null, near: false },
     };
     rt.session = s;
     // Sem o canal nunca ter aberto, é "sem conexão direta" (os dois não se acharam); depois de aberto,
@@ -1398,7 +1519,8 @@
       } else if (!s.net.up) count(s);
     });
     pc.addEventListener('connectionstatechange', () => {
-      if (pc.connectionState === 'failed') count(s).then(() => endSession(s, false, lost()));
+      // Com uma procura em andamento, ainda pode abrir: a primeira tentativa do outro que chegar aqui acorda a conexão.
+      if (pc.connectionState === 'failed' && (s.net.up || !s.net.hunt)) count(s).then(() => endSession(s, false, lost()));
     });
     s.timer = setInterval(() => {
       if (s.asking) return sendCtl(s, { t: 'wait' });
@@ -1451,6 +1573,7 @@
     await gathered(s.pc, 3000);
     if (s.closed) return;
     s.reply = { t: 'answer', to: rt.pair.peer.id, sid: s.sid, sdp: s.pc.localDescription.sdp };
+    seek(s).catch(() => {});
     await sendLive(rt, s.reply);
   }
   // O hello: quem abriu a conexão manda assim que o canal abre; o outro, só quando o dele chega. No
@@ -1466,7 +1589,7 @@
     ch.bufferedAmountLowThreshold = LOW;
     ch.addEventListener('open', () => {
       s.net.opened = true;
-      setTimeout(path, 300, s); // o Chromium repete as contas de até 50 ms atrás, de antes de abrir
+      setTimeout(path, 100, s); // o Chromium repete as contas de até 50 ms atrás, de antes de abrir
       s.phase = 'comparando';
       s.last = Date.now();
       if (s.initiator) greet(s);
@@ -1761,9 +1884,15 @@
     }
     const w = wanted(s, pair.rule);
     let list = w.list;
+    // No 4G as músicas esperam. Mas se os dois se acharam pelo roteador ou pelo cabo do próprio celular, nada
+    // passa pela operadora (near).
     if (list.length && cellular()) {
-      s.result.cellular = true;
-      list = [];
+      for (let i = 0; i < 20 && !s.net.via && !s.closed; i++) await u.sleep(100);
+      if (s.closed) return;
+      if (!s.net.near) {
+        s.result.cellular = true;
+        list = [];
+      }
     }
     if (pair.manual) s.rt.packed = false; // a pessoa pediu: pode ter liberado espaço
     if (list.length && s.rt.packed) {
@@ -2079,7 +2208,10 @@
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') return reconnect();
           updateReceiving();
-          for (const rt of live.values()) if (dirty(rt)) publishBox(rt).catch(() => {});
+          for (const rt of live.values()) {
+            if (dirty(rt)) publishBox(rt).catch(() => {});
+            if (!away) hi(rt, true); // o outro fica sabendo que a Trilha saiu da tela (on)
+          }
         });
         addEventListener('pageshow', () => {
           if (!away) return;
@@ -2125,6 +2257,7 @@
         lan: (rt && rt.peerLan) || '',
         last: (rt && rt.peerLast) || null,
         show: rt && rt.peerShow !== undefined ? rt.peerShow : null,
+        front: rt && rt.peerOn !== undefined ? rt.peerOn : null, // a Trilha de lá está à vista (on)
         fails: rt ? rt.fails : 0,
         via: p.via,
       };
@@ -2244,7 +2377,7 @@
   };
   // Só para os testes (tests/sync.test.mjs).
   S._t = {
-    seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, cleanPair, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted,
+    seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, cleanPair, candKind, noteCands, netSummary, around, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted,
     get log() {
       return log;
     },

@@ -637,6 +637,47 @@ eq(PC.cleanPair({ id: 'x', k: 'y', peer: { id: 'z' }, rule: 'esquisita' }).rule,
 eq(PC.cleanPair({ id: 'x' }), null, 'par sem chave é descartado');
 const via = { at: 1766388060000, mine: 'host', peer: 'srflx', ip: 4, fails: 2 };
 eq(PC.cleanPair({ id: 'x', k: 'y', peer: { id: 'z' }, via }).via, via, 'por onde a última conexão direta abriu fica guardado no par');
+eq(['192.168.0.7', '10.1.2.3', '172.20.10.2', '172.40.0.1', '100.64.0.9', '8.8.8.8', 'fe80::1', undefined].map((spot) => PC.cleanPair({ id: 'x', k: 'y', peer: { id: 'z' }, spot }).spot), ['192.168.0.7', '10.1.2.3', '172.20.10.2', '', '', '', '', ''], 'o último endereço do outro só fica guardado quando é de uma rede de casa');
+
+/* ---------- procurar o outro na rede de casa ---------- */
+{
+  const { candKind, noteCands, netSummary, around } = PC;
+  // Linhas como as do Chromium 158 e do Firefox (endereços inventados).
+  const MDNS4 = 'candidate:1 1 udp 2113937151 0a1b2c3d-1111-4222-8333-444455556666.local 56786 typ host generation 0 ufrag v/e6 network-cost 999';
+  const MDNS6 = 'candidate:2 1 udp 2113939711 9a1b2c3d-1111-4222-8333-444455556666.local 56787 typ host generation 0 ufrag v/e6 network-cost 999';
+  const TCP = 'candidate:3 1 tcp 1518280447 0a1b2c3d-1111-4222-8333-444455556666.local 9 typ host tcptype active generation 0 network-id 1';
+  const FOX = 'candidate:0 1 UDP 2122252543 7a1b2c3d-1111-4222-8333-444455556666.local 40000 typ host';
+  const host = (addr, cost) => `a=candidate:4 1 udp 2122260223 ${addr} 50000 typ host generation 0 ufrag KqhJ network-id 1${cost ? ' network-cost ' + cost : ''}`;
+  const STUN = 'candidate:5 1 udp 1677729535 203.0.113.9 50001 typ srflx raddr 192.168.0.20 rport 50000 generation 0 network-cost 999';
+  eq([MDNS4, MDNS6, TCP, FOX].map((l) => [candKind(l).kind, candKind(l).door]), [['mdns', 56786], ['mdns', 0], ['mdns', 0], ['mdns', 40000]], 'nome .local: conta a porta, menos quando a prioridade diz que é IPv6 ou é TCP');
+  eq([host('192.168.0.20', 10), host('fd00::1', 0), STUN, 'candidate:6 1 udp 1 203.0.113.9 1 typ relay', 'oi'].map(candKind), [{ kind: 'ip', addr: '192.168.0.20', cost: 10 }, { kind: 'ip', addr: 'fd00::1', cost: 0 }, { kind: 'stun', pub: '203.0.113.9', base: '192.168.0.20' }, { kind: 'relay' }, null], 'endereço à mostra, público, repasse e linha estranha');
+  const fresh = () => ({ mine: new Set(), peer: new Set(), myPub: new Set(), peerPub: new Set(), home: new Set(), peerHome: new Set(), base: '', doors: new Map(), bare: false, sought: new Set() });
+  const sess = (mine, peer) => {
+    const s = { net: fresh(), rt: {}, pair: {} };
+    noteCands(s, mine.join('\r\n'), true);
+    noteCands(s, peer.join('\r\n'), false);
+    return s;
+  };
+  // O Wi-Fi tem custo 10, o cabo 0, e 50 ou 999 é "não sei" (o Android sem a câmera). A operadora e uma VPN (o custo
+  // da rede dela mais 1) ficam fora.
+  const s1 = sess([host('192.168.42.129', 0), host('192.168.0.20', 999), host('172.16.5.9', 50), host('10.33.1.7', 900), host('10.34.1.7', 250), host('10.8.0.2', 11), host('10.9.0.2', 1), host('169.254.3.4', 0), STUN], [MDNS4, MDNS6, TCP]);
+  eq([[...s1.net.home], s1.net.base, [...s1.net.doors], s1.net.bare], [['192.168.42.129', '192.168.0.20', '172.16.5.9'], '192.168.0.20', [[56786, 2113937151]], false], 'endereços daqui que são da rede de casa, e a porta de quem se esconde');
+  eq(pc.sync.shows(), true, 'o navegador daqui mostrou o endereço');
+  eq(sess([MDNS4], [host('192.168.0.31', 999)]).net.bare, true, 'o outro mostra o endereço: não precisa procurar');
+  eq(pc.sync.shows(), false, 'o navegador daqui escondeu o endereço');
+  const near = around(s1.net, 0);
+  eq([near.slice(0, 5), near.length, new Set(near).size, near.includes('192.168.0.20'), near.includes('192.168.0.254'), near.some((a) => /\.(0|255)$/.test(a))], [['192.168.0.21', '192.168.0.19', '192.168.0.22', '192.168.0.18', '192.168.0.23'], 253, 253, false, true, false], 'a procura começa na rede da internet, pelos números mais perto, e passa uma vez por cada um');
+  eq([around(s1.net, 1)[0], around(s1.net, 2)[0], around(s1.net, 3)[0]], ['192.168.42.130', '172.16.5.10', '192.168.0.21'], 'com mais de uma rede, uma por tentativa');
+  eq([around(fresh(), 0), around(sess([host('192.168.0.2')], []).net, 0).slice(0, 4)], [[], ['192.168.0.3', '192.168.0.1', '192.168.0.4', '192.168.0.5']], 'sem rede, nada a procurar; na beirada, só números que existem');
+  // Os sistemas mesh mais comuns (Deco, eero) juntam quatro pedaços de 254 numa rede só.
+  const mesh = (list, turns) => { const s = sess(list, []); return turns.map((t) => around(s.net, t)).map((l) => [l[0], l.length]); };
+  eq(mesh([host('192.168.69.20')], [0, 1, 2, 3, 4, 5]), [['192.168.69.21', 253], ['192.168.68.20', 254], ['192.168.70.20', 254], ['192.168.71.20', 254], ['192.168.69.21', 253], ['192.168.68.20', 254]], 'numa rede mesh, um pedaço por tentativa, o daqui primeiro');
+  eq(mesh([host('192.168.4.9'), host('192.168.42.129')], [0, 1, 2]), [['192.168.4.10', 253], ['192.168.42.130', 253], ['192.168.5.9', 254]], 'mesh e cabo: as redes daqui antes dos outros pedaços');
+  const apart = (a, b) => netSummary(sess(a, b)).apart;
+  eq([apart([host('192.168.0.20')], [host('192.168.0.31')]), apart([host('192.168.0.20')], [host('192.168.1.31')]), apart([host('192.168.0.20')], [host('192.168.1.31'), host('192.168.0.9')]), apart([MDNS4], [host('192.168.1.31')])], [false, true, false, null], 'dois roteadores: só quando os dois mostraram o endereço e nenhuma rede é a mesma');
+  const duo = (a, b) => apart([host(a)], [host(b)]);
+  eq([duo('192.168.68.20', '192.168.71.31'), duo('192.168.7.20', '192.168.4.31'), duo('192.168.8.20', '192.168.9.31'), duo('10.0.1.5', '10.0.7.9'), duo('172.16.1.2', '172.16.9.9'), duo('10.0.1.5', '10.1.1.9'), duo('192.168.0.5', '10.0.0.9')], [false, false, true, null, null, true, true], 'dois roteadores: uma rede mesh é uma só, e em 10.x e 172.x, na dúvida, a tela não afirma');
+}
 
 console.log(fails ? `\n${fails} de ${checks} verificações falharam` : `sincronização: ${checks} verificações ok`);
 process.exit(fails ? 1 : 0);

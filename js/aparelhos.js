@@ -7,8 +7,9 @@
  *   - "Ler código" (celular): a câmera da própria Trilha lê o QR, ou a pessoa cola o link;
  *   - a pergunta "Quais músicas trazer?", o progresso no canto (como numa importação; em Ajustes ele já
  *     está na linha do aparelho) e os avisos;
- *   - quando a conexão direta não abre: o motivo provável e o que fazer ("Permitir no Android",
- *     "Permitir a câmera"). A Trilha continua tentando sozinha (sync.js).
+ *   - quando a conexão direta não abre: o motivo provável, o botão que resolve ("Permitir no Android",
+ *     "Permitir a câmera") e os passos, do mais simples ao que sempre serve ("O que fazer"). A Trilha
+ *     continua tentando sozinha (sync.js).
  * Fora de uma página https (ou dentro do artefato do Claude), a seção explica onde funciona.
  */
 (() => {
@@ -39,7 +40,8 @@
   // aparelho precisa achar por multicast. Muitos roteadores não repassam multicast, e o nome não passa de
   // um roteador da casa para o outro: aí a conexão direta não abre. Com a permissão de câmera (a mesma de
   // ler o código) ou de microfone, o Chrome mostra o endereço de verdade, e o outro aparelho acha este.
-  // Num computador sem câmera, serve o microfone. Ver docs/ARQUITETURA.md, 16.11.
+  // Num computador sem câmera, serve o microfone. No Android, o Chrome já mostra o endereço sem nada disso, e o
+  // celular procura o computador que esconde o dele (seek, em sync.js). Ver docs/ARQUITETURA.md, 16.11 e 16.14.
   const media = navigator.mediaDevices;
   const hasCam = () => !!(media && media.getUserMedia);
   const perm = { camera: 'prompt', microphone: 'prompt' }; // granted | denied | prompt
@@ -79,7 +81,7 @@
   // quando ele já mostra, quando a pessoa negou ou sem nenhum dos dois. O outro aparelho fica sabendo (o
   // show do "estou aqui", sync.js), para dizer o que tocar neste.
   function canShow() {
-    if (!hasCam() || perm.camera === 'granted' || perm.microphone === 'granted') return '';
+    if (!hasCam() || S.shows() || perm.camera === 'granted' || perm.microphone === 'granted') return '';
     if (!looked) look();
     const name = gear.camera ? 'camera' : gear.microphone ? 'microphone' : '';
     return name && perm[name] !== 'denied' ? name : '';
@@ -95,12 +97,14 @@
   //            android-la, no outro. O sistema segura tudo e parece defeito do Wi-Fi: vem antes dos
   //            próximos. 'talvez' (não deu para conferir) só conta quando a rede parecia boa;
   //   navegador    o navegador daqui nem tentou o endereço que o outro mostrou (permissão "Rede local");
-  //   isolado  havia endereço do Wi-Fi à mostra e mesmo assim não abriu (o roteador não deixa os
-  //            aparelhos se falarem: rede de convidados, isolamento de clientes, dois roteadores);
+  //   roteadores   os dois mostraram o endereço, e cada um está numa rede de casa diferente;
+  //   isolado  havia endereço do Wi-Fi à mostra e mesmo assim não abriu (o celular dormindo, o roteador que
+  //            não deixa os aparelhos se falarem, rede de convidados, dois roteadores);
   //   nomes    só nomes .local: o roteador não repassou o multicast que acha os nomes;
   //   ''       sem dados (o convite nem chegou ao outro lado) ou outra causa.
   function wifiWhy(n) {
     if (n.held && n.site && n.site !== 'granted') return 'navegador';
+    if (n.apart) return 'roteadores';
     if (n.mine.includes('ip') || n.peer.includes('ip')) return 'isolado';
     if (n.mine.includes('mdns') || n.peer.includes('mdns')) return 'nomes';
     return '';
@@ -131,6 +135,9 @@
   // que não vai dar.
   const blocked = (p) => /^android/.test(whyNow(p));
   const trying = (p) => !!p.session && p.session.phase === 'conectando';
+  // O outro é um celular com a Trilha aberta, mas fora da tela (outro app na frente, tela apagada). Ele ainda
+  // avisa que está ali, e pode não responder à conexão direta: aí a culpa quase nunca é do Wi-Fi.
+  const away = (p) => p.online && p.front === false && isPhone(p.name);
   // Mostrar o endereço deste aparelho pode resolver? Só se ele foi escondido na última tentativa. Com
   // "nomes", basta um dos dois mostrar, e o celular vem primeiro (ele já usa a câmera para ler o código, e
   // não tem um firewall que segure a resposta). Com "isolado", o outro já mostrou o dele e não adiantou: o
@@ -182,7 +189,7 @@
     const parts = [];
     if (p.paused) parts.push('Pausado aqui até você tocar em “Sincronizar agora”');
     else if (p.held) parts.push(`Pausado no ${p.name}`);
-    else if (p.online) parts.push('Aberto agora');
+    else if (p.online) parts.push(away(p) ? 'Aberto em segundo plano' : 'Aberto agora');
     else if (!p.relays) parts.push(serversText(p));
     else parts.push(p.seen ? `Visto ${ago(p.seen)}` : 'Ainda não apareceu');
     if (p.synced) parts.push(`sincronizado ${ago(p.synced)}`);
@@ -208,15 +215,17 @@
     if (why === 'navegador') return `O navegador segurou a conexão com o ${p.name}: ele pergunta antes de deixar um site falar com os outros aparelhos da rede. Toque em “Sincronizar agora” e, no aviso dele, em “Permitir”. Se o aviso não aparecer, libere “Rede local” nas configurações do site.`;
     if (why === 'redes') return 'Não deu para conectar direto: os dois parecem estar em redes diferentes (um no 4G, ou em outro Wi-Fi). Coloque os dois no mesmo Wi-Fi e toque em “Sincronizar agora”.';
     if (why === 'caiu') return 'Os dois aparelhos chegaram a se conectar, mas a conexão caiu antes de começar. Deixe a Trilha aberta e na frente nos dois e toque em “Sincronizar agora”.';
+    if (why === 'roteadores') return 'Os dois parecem estar em redes diferentes dentro de casa: um segundo roteador, um repetidor com rede própria ou uma VPN ligada. Ligue os dois no mesmo Wi-Fi, com o mesmo nome, e toque em “Sincronizar agora”.';
+    if (away(p) && ['isolado', 'nomes', ''].includes(why)) return `A Trilha está fora da tela no ${p.name}, e assim ele pode segurar a conexão. Abra a Trilha nele e deixe na tela: a conexão recomeça sozinha.`;
     if (why === 'isolado') {
       // Num Android que exige a permissão, a falta dela vem primeiro, a não ser que já se saiba que ela
       // está lá (rede.js).
       const unsure = N.android ? N.ver >= 17 && N.report() !== 'ok' : /^Android (1[7-9]|[2-9]\d)/.test(p.os) && p.lan !== 'ok';
       const also = unsure ? (N.android ? ` Nas configurações do celular, confira também se o ${app} tem a permissão “Dispositivos por perto”.` : ` No ${p.name}, confira também se o navegador tem a permissão “Dispositivos por perto”.`) : '';
-      const start = `O ${p.name} não respondeu pelo Wi-Fi. Confira se os dois estão no mesmo Wi-Fi, com o mesmo nome.${also}`;
-      if (fix) return `${start} Se estiver tudo certo, toque em “${ASK[fix].label}”: só com essa permissão o navegador mostra o endereço ${here} na rede, e os dois ganham outro caminho para se achar. ${askNote(fix)}`;
-      if (p.show) return `${start} Se estiver tudo certo, abra a Trilha no ${p.name}, em Ajustes → Seus aparelhos, e toque em “${ASK[p.show].label}”: com essa permissão, os dois ganham outro caminho para se achar.`;
-      return `${start} Um aparelho não alcança o outro numa rede de convidados, com uma VPN ligada, com cada um num roteador da casa ou com o “isolamento de clientes” ligado no roteador. A Trilha continua tentando sozinha.`;
+      const start = `O ${p.name} não respondeu pelo Wi-Fi.`;
+      if (fix) return `${start} Toque em “${ASK[fix].label}”: só com essa permissão o navegador mostra o endereço ${here} aos seus aparelhos, e os dois ganham outro caminho para se achar. ${askNote(fix)}${also}`;
+      if (p.show) return `${start} Abra a Trilha nele, em Ajustes → Seus aparelhos, e toque em “${ASK[p.show].label}”: com essa permissão, os dois ganham outro caminho para se achar.${also}`;
+      return `${start} Deixe a Trilha aberta na tela ${isPhone(p.name) ? 'dele' : 'dos dois'} e confira se os dois estão no mesmo Wi-Fi, com o mesmo nome.${also} A Trilha continua tentando sozinha.`;
     }
     if (why === 'nomes') {
       if (fix) return `O Wi-Fi não deixou os dois aparelhos se acharem. Toque em “${ASK[fix].label}”: com essa permissão, o navegador deixa a Trilha usar o endereço ${here} no Wi-Fi, e o ${p.name} consegue achá-lo. ${askNote(fix)}`;
@@ -251,7 +260,7 @@
     const lan = whyNow(p) === 'android' ? (N.asking ? 'A' : 'a') : '';
     if (!p.fail || p.fail.why !== 'sem conexão direta') return lan;
     const show = showFix(p);
-    return lan + (show === 'camera' ? 'c' : show ? 'm' : '') + (p.fail.net ? 'd' : '');
+    return lan + (show === 'camera' ? 'c' : show ? 'm' : '') + (['isolado', 'nomes', 'roteadores'].includes(whyNow(p)) ? 'q' : '') + (p.fail.net ? 'd' : '');
   }
   function fixHtml(p) {
     const k = fixKey(p);
@@ -262,7 +271,8 @@
     if (k[0] === 'A') h += `<button class="btn sm primary" disabled>${icon('phone')}Esperando a permissão…</button>`;
     const show = k.includes('c') ? ASK.camera : k.includes('m') ? ASK.microphone : null;
     if (show) h += `<button class="btn sm primary" data-act="sync-camera" data-id="${id}">${icon(show.icon)}${show.label}</button>`;
-    if (k.includes('d')) h += `<button class="btn sm ghost" data-act="sync-details" data-id="${id}">${icon('info')}Copiar detalhes</button>`;
+    if (k.includes('q')) h += `<button class="btn sm" data-act="sync-help" data-id="${id}">${icon('info')}O que fazer</button>`;
+    if (k.includes('d')) h += `<button class="btn sm ghost" data-act="sync-details" data-id="${id}">${icon('copy')}Copiar detalhes</button>`;
     return h;
   }
   // O botão principal: "Parar" enquanto as músicas passam, e "Sincronizar agora" no resto do tempo.
@@ -335,7 +345,10 @@
     }
   }
   V.on('sync', repaint);
-  setInterval(repaint, 30000); // "visto há 5 min"
+  setInterval(() => {
+    repaint(); // "visto há 5 min"
+    if (looked && !gear.camera && !gear.microphone && rowSeen()) look(); // um fone ligado sem o navegador avisar
+  }, 30000);
   addEventListener('online', repaint);
   addEventListener('offline', repaint);
 
@@ -696,6 +709,41 @@
     if (!S.ready) return;
     for (const p of S.list()) if (hides(p) && ['nomes', 'isolado'].includes(whyNow(p))) retry(p.id, true);
   }
+  // "O que fazer": os passos que valem para este par, do mais simples ao que não depende do roteador.
+  function helpSteps(p) {
+    const n = (p.fail && p.fail.net) || { mine: [], peer: [] };
+    const here = coarse.matches;
+    const there = isPhone(p.name);
+    const steps = [];
+    if (there) steps.push([`Abra a Trilha no ${p.name} e deixe na tela.`, 'Com a tela apagada ou outro app na frente, ele pode segurar a conexão.']);
+    else steps.push([`Deixe a Trilha aberta no ${p.name}${here ? ' e esta tela acesa' : ' e aqui'}.`, '']);
+    steps.push(['Ligue os dois no mesmo roteador,', 'pelo Wi-Fi ou pelo cabo. Rede de convidados não serve, e uma VPN ligada atrapalha.']);
+    if (here || there) steps.push([`Desligue e ligue o Wi-Fi ${there ? `do ${p.name}` : 'deste aparelho'}.`, 'Às vezes ele deixa de ouvir os outros aparelhos da rede.']);
+    // Um computador que esconde o endereço e não tem como pedir a permissão: sem câmera nem microfone, ou negada.
+    const hidden = (kinds) => kinds.includes('mdns') && !kinds.includes('ip');
+    if (hidden(n.mine) && !here) {
+      const ask = canShow();
+      const no = perm.camera === 'denied' ? ['a câmera', 'Câmera'] : ['o microfone', 'Microfone'];
+      steps.push([
+        'Deixe o navegador mostrar o endereço deste computador aos seus aparelhos.',
+        ask ? `Toque em “${ASK[ask].label}”, em Ajustes → Seus aparelhos.` : perm.camera === 'denied' || perm.microphone === 'denied' ? `Libere ${no[0]} para a Trilha ${where(no[1])}.` : `Ligue um fone com microfone e toque em “Permitir o microfone”, que aparece em Ajustes → Seus aparelhos. Sem um fone, permita a câmera para a Trilha ${where('Câmera')}.`,
+      ]);
+    } else if (hidden(n.peer) && !there)
+      steps.push(p.show ? [`No ${p.name}, toque em “${ASK[p.show].label}”,`, 'em Ajustes → Seus aparelhos. Com essa permissão, este aparelho consegue achá-lo.'] : [`No ${p.name}, abra Ajustes → Seus aparelhos`, 'e veja se há uma permissão para dar ou um botão “O que fazer”.']);
+    if (here !== there) steps.push(['Se nada disso resolver, use um cabo USB.', `Ligue ${there ? `o ${p.name}` : 'este aparelho'} ao computador e, nas configurações dele, procure por “ancoragem” (ou “tethering”) e ligue a opção USB. Os dois passam a se falar pelo cabo. Deixe o Wi-Fi ligado, para não gastar os dados móveis.`]);
+    return steps;
+  }
+  async function help(id) {
+    const p = S.list().find((x) => x.id === id);
+    if (!p) return;
+    if (looked) look(); // um fone ligado agora há pouco
+    const v = await UI.dialog({
+      title: `Para o ${p.name} se conectar`,
+      body: `<ol class="pair-steps">${helpSteps(p).map(([b, t]) => `<li><b>${esc(b)}</b> ${esc(t)}</li>`).join('')}</ol><p class="pair-note">Enquanto isso, curtidas, playlists e escutas continuam passando pela internet.</p>`,
+      actions: [{ label: 'Fechar', value: '' }, { label: 'Tentar agora', primary: true, value: 'ja' }],
+    });
+    if (v === 'ja') syncNow(id);
+  }
   // "Copiar detalhes": o que cada lado ofereceu, sem endereço nenhum (para mandar a quem ajuda).
   async function copyDetails(id) {
     const p = S.list().find((x) => x.id === id);
@@ -705,16 +753,18 @@
     const yes = (v) => (v === true ? 'sim' : v === false ? 'não' : 'não deu para saber');
     const kinds = (a) => (a && a.length ? a.join(', ') : 'nenhum');
     const lan = (st) => ({ falta: 'falta a permissão do Android', ok: 'liberada', talvez: 'não deu para conferir' })[st] || 'não se aplica';
-    const via = p.via && `${new Date(p.via.at).toLocaleString('pt-BR')} · daqui ${p.via.mine}, de lá ${p.via.peer}${p.via.ip ? ` · IPv${p.via.ip}` : ''}${p.via.fails ? ` · depois de ${u.plural(p.via.fails, 'falha', 'falhas')}` : ''}`;
+    const via = p.via && `${new Date(p.via.at).toLocaleString('pt-BR')} · daqui ${p.via.mine}, de lá ${p.via.peer}${p.via.ip ? ` · IPv${p.via.ip}` : ''}${p.via.sought ? ' · achado na procura' : ''}${p.via.fails ? ` · depois de ${u.plural(p.via.fails, 'falha', 'falhas')}` : ''}`;
     const tries = (t) => (t ? `${t.out} enviadas, ${t.back} respondidas, ${t.seen} recebidas, ${t.lan} pelo Wi-Fi` : 'não informadas');
+    const media1 = (name) => `${perm[name]}${looked && !gear[name] ? ' (não tem)' : ''}`;
     const text = [
       `Trilha ${V.versao} · conexão direta com o ${p.name} · ${new Date(f.at).toLocaleString('pt-BR')}`,
       `Resultado: ${f.why}${netWhy(f) ? ` (motivo provável: ${netWhy(f)})` : ''}`,
       `Falhas seguidas: ${p.fails} · última conexão que abriu: ${via || 'nenhuma ainda'}`,
-      `Este aparelho: ${S.me ? S.me.name : '?'}${N.os ? ` · ${N.os}` : ''} · rede: ${n.myNet || 'não informada'} · rede local: ${lan(n.lan)}${n.lan === 'falta' && N.ms >= 0 ? ` (recusada em ${N.ms} ms)` : ''}, no navegador ${n.site || 'não informada'} · câmera: ${perm.camera} · microfone: ${perm.microphone} · instalado: ${V.nativo.on ? 'app do Android' : matchMedia('(display-mode: standalone)').matches ? 'sim' : 'não'}`,
-      `O outro: Trilha ${n.peerVer || 'anterior à 1.6.1'}${p.os ? ` · ${p.os}` : ''} · rede: ${n.peerNet || 'não informada'} · rede local: ${lan(p.lan || n.peerLan)}`,
+      `Este aparelho: ${S.me ? S.me.name : '?'}${N.os ? ` · ${N.os}` : ''} · rede: ${n.myNet || 'não informada'} · rede local: ${lan(n.lan)}${n.lan === 'falta' && N.ms >= 0 ? ` (recusada em ${N.ms} ms)` : ''}, no navegador ${n.site || 'não informada'} · câmera: ${media1('camera')} · microfone: ${media1('microphone')} · instalado: ${V.nativo.on ? 'app do Android' : matchMedia('(display-mode: standalone)').matches ? 'sim' : 'não'}`,
+      `O outro: Trilha ${n.peerVer || 'anterior à 1.6.1'}${p.os ? ` · ${p.os}` : ''} · rede: ${n.peerNet || 'não informada'} · rede local: ${lan(p.lan || n.peerLan)} · na tela agora: ${p.front == null ? 'não informado' : yes(p.front)}`,
       `Endereços daqui: ${kinds(n.mine)} · de lá: ${kinds(n.peer)}`,
       `Convite chegou ao outro lado: ${yes(n.gotPeer)} · chegou a conectar: ${yes(n.up)} · mesma saída para a internet: ${yes(n.same)} · estado final: ${n.ice || '?'}`,
+      `Mesma rede de casa: ${yes(n.apart == null ? null : !n.apart)} · endereços procurados na rede: ${n.sought || 0} daqui, ${(p.last && p.last.sought) || 0} de lá`,
       `Tentativas daqui: ${tries(n.tries)}`,
       `Tentativas de lá: ${p.last ? `${tries(p.last.tries)} · estado final: ${p.last.ice || '?'}` : 'não informadas'}`,
       `Navegador: ${navigator.userAgent}`,
@@ -823,6 +873,7 @@
     S.syncNow(id);
     if (p.online) {
       manual.add(id);
+      if (!lacks && away(p)) return UI.toast(`Sincronizando com o ${p.name}… A Trilha está fora da tela nele: se demorar, abra-a lá.`, { ms: 7000 });
       UI.toast(lacks ? `Falta uma permissão no ${p.name}. Nele, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir no Android”.` : `Sincronizando com o ${p.name}…`, lacks ? { ms: 8000 } : undefined);
     } else UI.toast(`O ${p.name} não está aberto agora. As mudanças ficam guardadas e chegam lá quando ele abrir a Trilha.`, { ms: 6000 });
   }
@@ -878,5 +929,5 @@
   // Escutas e tocadas recentemente que vieram de outro aparelho: Início e Retrospectiva mostram.
   V.on('synced', () => UI.route && ['inicio', 'retrospectiva'].includes(UI.route.v) && UI.refreshSoon());
 
-  V.devices = { start, section, invite, join, scan, allowLan, allowCamera, copyDetails, syncNow, unpair, setRule, stop, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0), pairing: () => inviting || joining, hasCode: () => pending != null };
+  V.devices = { start, section, invite, join, scan, allowLan, allowCamera, help, copyDetails, syncNow, unpair, setRule, stop, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0), pairing: () => inviting || joining, hasCode: () => pending != null };
 })();

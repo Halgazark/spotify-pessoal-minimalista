@@ -1337,8 +1337,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       });
       $('#layer').append(scrim);
       // Só o que está à vista recebe o foco: num campo escondido ele se perderia, e o teclado ficaria sem lugar.
+      // Sem rolar: uma janela mais alta que a tela abre no começo, e não no botão do fim.
       const seen = (sel) => sel && [...box.querySelectorAll(sel)].find((x) => !x.disabled && x.offsetParent);
-      (seen(focus) || seen('input') || seen('.btn.primary') || seen('button') || box).focus();
+      (seen(focus) || seen('input') || seen('.btn.primary') || seen('button') || box).focus({ preventScroll: true });
       if (onOpen) onOpen(box, done);
     });
   }

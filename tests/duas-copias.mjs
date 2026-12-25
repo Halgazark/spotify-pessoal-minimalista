@@ -338,7 +338,7 @@ await step('“Copiar detalhes”: o relatório de 21 de dezembro continua “is
   ok(/motivo provável: isolado/.test(old.copied) && !/caiu/.test(old.copied), old.copied);
   const versao = await js(pc, () => V.versao);
   ok(/chegou a conectar: não deu para saber/.test(old.copied) && /O outro: Trilha anterior à 1\.6\.1/.test(old.copied) && old.copied.startsWith(`Trilha ${versao} · `), old.copied);
-  ok(/O Celular Android não respondeu pelo Wi-Fi\. Confira se os dois estão no mesmo Wi-Fi/.test(old.screen), 'texto na tela: ' + old.screen.slice(0, 300));
+  ok(/O Celular Android não respondeu pelo Wi-Fi\. Deixe a Trilha aberta na tela dele e confira se os dois estão no mesmo Wi-Fi/.test(old.screen), 'texto na tela: ' + old.screen.slice(0, 300));
   // Num celular que exige a permissão de rede local (Android 17), lembra dela só quando não se sabe se está lá.
   ok(!/Dispositivos por perto/.test(old.screen), 'Android 14: não fala da permissão que ele não tem');
   const naoSei = await report({}, { os: 'Android 17', lan: '' });

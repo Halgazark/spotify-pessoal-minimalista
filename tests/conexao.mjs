@@ -1,0 +1,157 @@
+// Teste das telas da conexão direta que não abriu (js/aparelhos.js): em Ajustes → Seus aparelhos, o motivo, os
+// botões que aparecem, a janela "O que fazer" e o texto de "Copiar detalhes", em cada situação.
+//
+//   node tests/conexao.mjs
+//
+// Aqui a falha é de mentira: V.sync.list devolve o que uma conexão de verdade deixaria. Quem confere a conexão de
+// verdade, entre duas redes, é o tests/rede.mjs. Confere:
+//   - um computador sem câmera nem microfone (não há permissão para pedir): o motivo, "O que fazer" com os passos que
+//     valem para ele e, ao ligar um fone com microfone, o botão "Permitir o microfone";
+//   - um computador com a câmera bloqueada: o passo diz para liberar;
+//   - a Trilha fora da tela no celular; os dois em roteadores diferentes; o relatório copiado;
+//   - no celular: os passos vistos de lá, e a janela, mais alta que a tela, aberta no começo.
+
+import { start, ok, PC, PHONE } from './navegador.mjs';
+
+const t = await start();
+
+// As permissões como uma pessoa as teria (sem tela, o Chromium diz "denied" para todas) e os aparelhos de som e imagem
+// que o computador tem. window.__liga(tipo) liga um, como quem encaixa um fone.
+const gear = (state) => (ctx) =>
+  ctx.addInitScript((state) => {
+    const have = [];
+    const query = navigator.permissions.query.bind(navigator.permissions);
+    navigator.permissions.query = async (what) => (state[what.name] ? Object.assign(new EventTarget(), { state: state[what.name] }) : query(what));
+    navigator.mediaDevices.enumerateDevices = async () => have.map((kind) => ({ kind, deviceId: '', groupId: '', label: '' }));
+    window.__liga = (kind) => (have.push(kind), navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+  }, state);
+
+// Um par já conectado antes, com a última falha dada em net; o resto (more) por cima do que a lista diz.
+const fail = (g, peer, net = {}, more = {}) =>
+  g.js(async ({ peer, net, more }) => {
+    const S = V.sync;
+    await S.start();
+    if (!S.pairs.length) {
+      const k = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+      await S._t.addPair(S._t.cleanPair({ id: 'par1', k, peer: { id: 'ffff000011112222', name: peer }, rule: 'tudo', created: Date.now(), synced: Date.now() - 3600000 }));
+      window.__lista = S.list;
+      S.syncNow = (id) => (window.__pediu = id);
+    }
+    const base = { mine: ['mdns', 'stun'], peer: ['ip', 'stun'], up: false, gotPeer: true, same: true, ice: 'disconnected', myNet: '', peerNet: 'wifi', peerVer: '1.9.9', tries: { out: 241, back: 0, seen: 0, lan: 1 }, sought: 0, apart: null, held: false, lan: '', peerLan: '', site: 'granted' };
+    S.list = () => window.__lista().map((p) => ({ ...p, online: true, relays: 3, seen: Date.now(), front: true, show: '', ...more, fail: { at: Date.now(), why: 'sem conexão direta', net: { ...base, ...net } } }));
+    V.ui.go('ajustes', { force: true });
+    await new Promise((r) => setTimeout(r, 150));
+  }, { peer, net, more });
+const row = (g) =>
+  g.js(() => {
+    const r = document.querySelector('.dev');
+    return { status: r.querySelector('[data-dev-st]').textContent, warn: r.querySelector('[data-dev-w]').textContent, buttons: [...r.querySelectorAll('[data-dev-f] button')].map((b) => b.textContent.trim()) };
+  });
+const help = async (g) => {
+  await g.p.click('[data-act="sync-help"]');
+  await g.until(() => document.querySelector('.dlg .pair-steps'), null, 'a janela “O que fazer”');
+  return g.js(() => ({ title: document.querySelector('.dlg h2').textContent, steps: [...document.querySelectorAll('.dlg .pair-steps li')].map((x) => x.textContent) }));
+};
+const shut = (g) => g.js(() => V.ui.closeDialogs());
+const copied = (g) =>
+  g.js(async () => {
+    let got = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (x) => void (got = x) } });
+    await V.devices.copyDetails('par1');
+    return got;
+  });
+const same = (got, want, msg) => ok(JSON.stringify(got) === JSON.stringify(want), `${msg}: ${JSON.stringify(got)}`);
+
+const pc = async () => {
+  const g = await t.open('computador sem câmera', PC, gear({ camera: 'prompt', microphone: 'prompt' }));
+  await g.step('o celular não respondeu: o motivo em uma frase, “O que fazer” e “Copiar detalhes”', async () => {
+    await fail(g, 'Celular Android');
+    const r = await row(g);
+    same(r.warn, 'O Celular Android não respondeu pelo Wi-Fi. Deixe a Trilha aberta na tela dele e confira se os dois estão no mesmo Wi-Fi, com o mesmo nome. A Trilha continua tentando sozinha.', 'motivo');
+    same(r.buttons, ['O que fazer', 'Copiar detalhes'], 'botões');
+    ok(/^Aberto agora · /.test(r.status), 'estado: ' + r.status);
+    await g.shot('conexao computador');
+  });
+  await g.step('“O que fazer”: os passos deste par, e “Tentar agora” tenta', async () => {
+    const h = await help(g);
+    same(h.title, 'Para o Celular Android se conectar', 'título');
+    ok(h.steps.length === 5, 'passos: ' + h.steps.join(' | '));
+    for (const [i, re] of [/Celular Android e deixe na tela/, /mesmo roteador/, /Desligue e ligue o Wi-Fi do Celular Android/, /endereço deste computador.*fone com microfone.*“Permitir o microfone”.*Configurações do site → Câmera/, /cabo USB.*ancoragem.*dados móveis/].entries()) ok(re.test(h.steps[i]), `passo ${i + 1}: ${h.steps[i]}`);
+    await g.shot('conexao o que fazer');
+    await g.p.click('.dlg .btn.primary');
+    await g.toast('Sincronizando com o Celular Android');
+    same(await g.js(() => [window.__pediu, !!document.querySelector('.dlg')]), ['par1', false], 'pediu e fechou');
+  });
+  await g.step('um fone com microfone ligado agora: aparece “Permitir o microfone”', async () => {
+    await g.js(() => window.__liga('audioinput'));
+    await g.until(() => document.querySelector('.dev [data-act="sync-camera"]'), null, 'o botão da permissão');
+    const r = await row(g);
+    same(r.buttons, ['Permitir o microfone', 'O que fazer', 'Copiar detalhes'], 'botões');
+    ok(/não respondeu pelo Wi-Fi\. Toque em “Permitir o microfone”.*endereço deste computador/.test(r.warn), r.warn);
+    const h = await help(g);
+    ok(/Toque em “Permitir o microfone”/.test(h.steps[3]), 'passo 4: ' + h.steps[3]);
+    await shut(g);
+  });
+  await g.step('a Trilha fora da tela no celular: o estado e o motivo dizem isso, e não culpam o Wi-Fi', async () => {
+    await fail(g, 'Celular Android', {}, { front: false });
+    const r = await row(g);
+    ok(/^Aberto em segundo plano · /.test(r.status), 'estado: ' + r.status);
+    ok(/^A Trilha está fora da tela no Celular Android.*Abra a Trilha nele e deixe na tela/.test(r.warn), r.warn);
+    await fail(g, 'Celular Android', { same: false }, { front: false });
+    ok(/redes diferentes/.test((await row(g)).warn), 'com o celular em outra rede, o motivo é a rede: ' + (await row(g)).warn);
+  });
+  await g.step('cada um num roteador da casa: o motivo diz isso', async () => {
+    await fail(g, 'Celular Android', { mine: ['ip', 'stun'], apart: true });
+    const r = await row(g);
+    ok(/redes diferentes dentro de casa/.test(r.warn), r.warn);
+    same(r.buttons, ['O que fazer', 'Copiar detalhes'], 'botões');
+  });
+  await g.step('“Copiar detalhes”: o que falta saber para achar a causa, e nenhum endereço', async () => {
+    await fail(g, 'Celular Android', { apart: null }, { front: false, last: { ice: 'checking', held: false, sought: 253, tries: { out: 150, back: 0, seen: 0, lan: 0 } }, via: { at: Date.now(), mine: 'host', peer: 'host', ip: 4, fails: 2, sought: true } });
+    const d = await copied(g);
+    for (const re of [/motivo provável: isolado/, /câmera: prompt \(não tem\) · microfone: prompt · /, /na tela agora: não$/m, /^Mesma rede de casa: não deu para saber · endereços procurados na rede: 0 daqui, 253 de lá$/m, /daqui host, de lá host · IPv4 · achado na procura · depois de 2 falhas$/m, /^Tentativas de lá: 150 enviadas/m]) ok(re.test(d), `${re}\n${d}`);
+    ok(!/\d+\.\d+\.\d+\.\d+/.test(d.replace(/^Navegador:.*$/m, '')), 'um endereço no texto: ' + d);
+    await fail(g, 'Celular Android', { apart: true }, { front: null });
+    ok(/na tela agora: não informado$/m.test(await copied(g)) && /^Mesma rede de casa: não · /m.test(await copied(g)), await copied(g));
+  });
+  await g.close();
+};
+
+const blocked = async () => {
+  const g = await t.open('computador com a câmera bloqueada', { ...PC, colorScheme: 'light' }, gear({ camera: 'denied', microphone: 'prompt' }));
+  await g.step('sem o que pedir, o passo diz para liberar a câmera', async () => {
+    await fail(g, 'Celular Android');
+    same((await row(g)).buttons, ['O que fazer', 'Copiar detalhes'], 'botões');
+    const h = await help(g);
+    ok(/Libere a câmera para a Trilha nas configurações do navegador \(Configurações do site → Câmera\)/.test(h.steps[3]), 'passo 4: ' + h.steps[3]);
+    await shut(g);
+  });
+  await g.close();
+};
+
+const phone = async () => {
+  const g = await t.open('celular', PHONE, gear({ camera: 'prompt', microphone: 'prompt' }));
+  await g.step('o computador não respondeu: os passos vistos do celular, com a janela aberta no começo', async () => {
+    await fail(g, 'Computador Windows', { mine: ['ip', 'stun'], peer: ['mdns', 'stun'], sought: 253 });
+    const r = await row(g);
+    ok(/^O Computador Windows não respondeu pelo Wi-Fi\. Deixe a Trilha aberta na tela dos dois/.test(r.warn), r.warn);
+    same(r.buttons, ['O que fazer', 'Copiar detalhes'], 'botões');
+    const h = await help(g);
+    ok(h.steps.length === 5 && /esta tela acesa/.test(h.steps[0]) && /deste aparelho/.test(h.steps[2]) && /No Computador Windows, abra Ajustes/.test(h.steps[3]) && /Ligue este aparelho ao computador/.test(h.steps[4]), 'passos: ' + h.steps.join(' | '));
+    const box = await g.js(() => ((b) => [b.scrollTop, b.scrollHeight > b.clientHeight, document.querySelector('.dlg h2').getBoundingClientRect().top > 0, b.contains(document.activeElement)])(document.querySelector('.dlg')));
+    same(box, [0, true, true, true], 'a janela, mais alta que a tela, no começo e com o foco dentro');
+    await g.shot('conexao celular');
+    await shut(g);
+  });
+  await g.step('o computador tem uma permissão para dar: o passo diz qual', async () => {
+    await fail(g, 'Computador Windows', { mine: ['ip'], peer: ['mdns'] }, { show: 'camera' });
+    const r = await row(g);
+    ok(/Abra a Trilha nele, em Ajustes → Seus aparelhos, e toque em “Permitir a câmera”/.test(r.warn), r.warn);
+    ok(/No Computador Windows, toque em “Permitir a câmera”/.test((await help(g)).steps[3]), 'passo 4');
+    await shut(g);
+  });
+  await g.close();
+};
+
+await Promise.all([pc(), blocked(), phone()]);
+await t.done();

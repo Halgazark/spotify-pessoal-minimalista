@@ -15,13 +15,12 @@
 //   node tests/rede.mjs <pasta_fixtures> [pasta_capturas] [cenário]
 // Com a pasta de capturas, cada aparelho guarda uma imagem da tela a cada aviso novo e tudo o que
 // aconteceu, com a hora (<cenário>-pc.txt e <cenário>-cel.txt). Com um cenário
-// (livre, sem-multicast, dois-roteadores, volta, isolado, android17, android17-recusa), roda só ele; com
-// vários, separados por vírgula, só esses.
+// (os nomes estão na lista abaixo), roda só ele; com vários, separados por vírgula, só esses.
 // ORDEM=computador ou ORDEM=celular fixa quem abre a conexão direta (o aparelho de id menor); sem ela, cada
 // cenário sorteia, e o resultado diz quem foi.
 // Sem root ou sem as ferramentas, diz por que pulou e sai com 0.
 //
-// Cenários (cada um na sua rede, todos ao mesmo tempo):
+// Cenários (cada um na sua rede, seis por vez):
 //   livre             mesmo Wi-Fi, multicast passando: as 21 músicas chegam;
 //   sem-multicast     roteador que não repassa multicast: a conexão não abre; o celular explica e mostra
 //                     "Permitir a câmera", o computador manda tocar nele; com a permissão, a Trilha tenta
@@ -29,6 +28,17 @@
 //   dois-roteadores   o celular num segundo roteador da casa, com a câmera já permitida: o computador não
 //                     alcança o endereço dele, e ele só vê um nome .local, que não passa de um roteador
 //                     para o outro. O computador oferece "Permitir a câmera", e as músicas chegam;
+//   roteadores        o mesmo, com os dois endereços à mostra e o firewall do computador recusando quem ele não
+//                     chamou, como o do Windows: não abre, e os dois dizem que as redes são diferentes;
+//   mao-unica         o celular não ouve o que vai para todos (multicast e broadcast), o computador não tem
+//                     câmera nem microfone para mostrar o endereço, e o firewall dele está ligado: o celular
+//                     procura o computador na rede, os dois aprendem o caminho, e as músicas chegam sem
+//                     ninguém tocar em nada;
+//   procura           nada do computador entra no celular antes de o celular falar com ele, e o endereço do
+//                     computador está longe (o número 250): a procura chega até lá, e o computador, que
+//                     sozinho desistiria em 15 s, espera por ela;
+//   cabo              o Wi-Fi isola os dois, mas há um cabo do celular ao computador (ancoragem USB), com o
+//                     celular no 4G: as músicas vêm pelo cabo;
 //   volta             a rede segura tudo e depois volta: sem ninguém tocar em nada, a Trilha tenta de novo
 //                     em poucos segundos e as músicas chegam;
 //   isolado           isolamento de clientes (rede de convidados), com a câmera já permitida no celular: a
@@ -89,16 +99,19 @@ async function conductor(fixArg, shotsArg, only) {
     } catch {}
   };
   // A rede de um cenário: a ponte trbr<n> (10.78.<n>.1, onde ficam o site e o relay) e os dois aparelhos.
-  function wifi(n) {
+  function wifi(n, kind) {
     const br = 'trbr' + n;
     const site = `10.78.${n}.1`;
     const ns = { cel: 'trilha-cel' + n, pc: 'trilha-pc' + n, rot: 'trilha-rot' + n };
     const veth = { cel: 'trv-cel' + n, pc: 'trv-pc' + n };
-    const ip = { cel: `10.78.${n}.2`, pc: `10.78.${n}.3` };
+    const ip = { cel: `10.78.${n}.2`, pc: `10.78.${n}.${kind === 'procura' ? 250 : 3}` }; // 250: longe do celular, quase no fim da procura
     const inside = (who, ...a) => sh('ip', 'netns', 'exec', ns[who], ...a);
     const apart = (op) => {
       for (const [x, y] of [['cel', 'pc'], ['pc', 'cel']]) (op === '-A' ? sh : quiet)('ebtables', op, 'FORWARD', '-i', veth[x], '-o', veth[y], '-j', 'DROP');
     };
+    // O celular não recebe o que vai para todos (multicast e broadcast): nem o nome .local do computador, nem o
+    // "quem tem este endereço?" (ARP) que o computador precisa fazer antes de falar com ele. O resto passa.
+    const deaf = (op) => (op === '-A' ? sh : quiet)('ebtables', op, 'FORWARD', '-i', veth.pc, '-o', veth.cel, '-d', 'Multicast', '-j', 'DROP');
     const LOCAL = ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
     // No celular, quase todo endereço de rede de casa não tem ninguém: a conexão fica sem resposta.
     function nobody() {
@@ -113,8 +126,9 @@ async function conductor(fixArg, shotsArg, only) {
         for (const x of Object.values(ns)) quiet('ip', 'netns', 'del', x);
         for (const x of [...Object.values(veth), br]) quiet('ip', 'link', 'del', x);
         apart('-D');
+        deaf('-D');
       },
-      up(kind) {
+      up() {
         this.down();
         sh('ip', 'link', 'add', br, 'type', 'bridge');
         sh('ip', 'addr', 'add', site + '/24', 'dev', br);
@@ -132,7 +146,7 @@ async function conductor(fixArg, shotsArg, only) {
           inside(who, 'ip', 'link', 'set', 'eth0', 'up');
           inside(who, 'ip', 'route', 'add', 'default', 'via', site);
         }
-        if (kind === 'dois-roteadores') {
+        if (/roteadores$/.test(kind)) {
           // Um segundo roteador entre o celular e a ponte, com a rede dele (192.168.50.x) e o NAT de sempre:
           // de dentro para fora passa; de fora, ninguém alcança o celular.
           const peer = 'trp-lan' + n;
@@ -158,7 +172,22 @@ async function conductor(fixArg, shotsArg, only) {
         }
         nobody();
         if (kind === 'sem-multicast') for (const who of ['cel', 'pc']) for (const chain of ['INPUT', 'OUTPUT']) inside(who, 'iptables', '-I', chain, '-p', 'udp', '--dport', '5353', '-j', 'DROP');
-        if (kind === 'isolado' || kind === 'volta') apart('-A');
+        if (['isolado', 'volta', 'cabo'].includes(kind)) apart('-A');
+        if (kind === 'mao-unica') deaf('-A');
+        // Um firewall como o do Windows: entra a resposta a quem o aparelho chamou; o resto, não.
+        const wall = (who) => {
+          inside(who, 'iptables', '-A', 'INPUT', '-i', 'eth0', '-m', 'conntrack', '--ctstate', 'ESTABLISHED,RELATED', '-j', 'ACCEPT');
+          inside(who, 'iptables', '-A', 'INPUT', '-i', 'eth0', '-p', 'udp', '-j', 'DROP');
+        };
+        if (['mao-unica', 'procura', 'roteadores'].includes(kind)) wall('pc');
+        if (kind === 'procura') wall('cel');
+        if (kind === 'cabo') {
+          inside('cel', 'ip', 'link', 'add', 'rndis0', 'type', 'veth', 'peer', 'name', 'usb0', 'netns', ns.pc);
+          for (const [who, dev, num] of [['cel', 'rndis0', 129], ['pc', 'usb0', 20]]) {
+            inside(who, 'ip', 'addr', 'add', `192.168.42.${num}/24`, 'dev', dev);
+            inside(who, 'ip', 'link', 'set', dev, 'up');
+          }
+        }
         if (/^android17/.test(kind)) {
           inside('cel', 'iptables', '-F');
           for (const [chain, side] of [['OUTPUT', '-d'], ['INPUT', '-s']]) {
@@ -183,12 +212,21 @@ async function conductor(fixArg, shotsArg, only) {
   const env = { ...process.env };
   for (const k of ['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy', 'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy', 'GLOBAL_AGENT_HTTP_PROXY']) delete env[k];
   // Um cenário: rede, os dois aparelhos (opções de cada um) e o que conferir no fim.
+  let free = 6; // cenários ao mesmo tempo: cada um são dois navegadores
+  const line = [];
   async function scenario(name, kind, opts, check, limit) {
     if (only && !only.split(',').includes(kind)) return;
+    if (free) free--;
+    else await new Promise((r) => line.push(r));
+    await run(name, kind, opts, check, limit);
+    if (line.length) line.shift()();
+    else free++;
+  }
+  async function run(name, kind, opts, check, limit) {
     const shot = SHOTS ? ['fotos=' + path.join(SHOTS, kind)] : [];
-    const w = wifi(nets.length);
+    const w = wifi(nets.length, kind);
     nets.push(w);
-    w.up(kind);
+    w.up();
     const { server, port, board } = await startServer({ root: ROOT, host: '0.0.0.0', board: true });
     const base = `http://${w.site}:${port}`;
     const first = process.env.ORDEM === 'computador' ? 'pc' : process.env.ORDEM === 'celular' ? 'cel' : Math.random() < 0.5 ? 'pc' : 'cel';
@@ -209,7 +247,7 @@ async function conductor(fixArg, shotsArg, only) {
     server.close();
     const get = (k) => board.get(k) || '';
     try {
-      check({ telas: { cel: get('telas-cel'), pc: get('telas-pc') }, detalhes: { cel: get('detalhes-cel'), pc: get('detalhes-pc') }, recebidas: +get('recebidas') || 0, tempo: +get('tempo') || 0, via: get('via'), capas: get('capas'), desistiu: { cel: +get('desistiu-cel'), pc: +get('desistiu-pc') } });
+      check({ telas: { cel: get('telas-cel'), pc: get('telas-pc') }, detalhes: { cel: get('detalhes-cel'), pc: get('detalhes-pc') }, recebidas: +get('recebidas') || 0, tempo: +get('tempo') || 0, via: get('via'), spot: get('spot'), capas: get('capas'), desistiu: { cel: +get('desistiu-cel'), pc: +get('desistiu-pc') } });
       passed++;
       console.log(`  ✓ ${name} (${get('tempo') ? `${(+get('tempo') / 1000).toFixed(1)} s; ` : ''}abriu: ${first === 'pc' ? 'computador' : 'celular'})`);
     } catch (e) {
@@ -250,20 +288,64 @@ async function conductor(fixArg, shotsArg, only) {
       'dois-roteadores',
       { cel: ['camera'], pc: ['consertar'] },
       (r) => {
-        ok(/aviso: O Celular Android não respondeu pelo Wi-Fi\. .*mesmo nome\. Se estiver tudo certo, toque em “Permitir a câmera”.* · botões: Permitir a câmera, Copiar detalhes/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-600));
-        ok(/aviso: O Computador Linux não respondeu pelo Wi-Fi\. .* abra a Trilha no Computador Linux, em Ajustes → Seus aparelhos, e toque em “Permitir a câmera”.* · botões: Copiar detalhes/.test(r.telas.cel), 'celular: ' + r.telas.cel.slice(-600));
+        ok(/aviso: O Celular Android não respondeu pelo Wi-Fi\. Toque em “Permitir a câmera”.* · botões: Permitir a câmera, O que fazer, Copiar detalhes/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-600));
+        ok(/aviso: O Computador Linux não respondeu pelo Wi-Fi\. Abra a Trilha nele, em Ajustes → Seus aparelhos, e toque em “Permitir a câmera”.* · botões: O que fazer, Copiar detalhes/.test(r.telas.cel), 'celular: ' + r.telas.cel.slice(-600));
         // O retrato do relatório de 22 de dezembro de 2026: o computador tenta o endereço do celular e nada
         // chega lá; o celular nem tem um endereço para tentar.
         const d = r.detalhes.pc;
         ok(/motivo provável: isolado/.test(d) && /Endereços daqui: mdns · de lá: ip$/m.test(d), 'detalhes: ' + d);
         ok(/^Tentativas daqui: [1-9]\d* enviadas, 0 respondidas, 0 recebidas, 1 pelo Wi-Fi$/m.test(d), 'detalhes: ' + d);
-        ok(/^Tentativas daqui: 0 enviadas, 0 respondidas, 0 recebidas, 0 pelo Wi-Fi$/m.test(r.detalhes.cel), 'detalhes do celular: ' + r.detalhes.cel);
+        // O celular procurou o computador na rede dele inteira, que é outra: não havia ninguém ali.
+        ok(/^Tentativas daqui: \d+ enviadas, 0 respondidas, 0 recebidas, 0 pelo Wi-Fi$/m.test(r.detalhes.cel) && /endereços procurados na rede: 253 daqui, 0 de lá$/m.test(r.detalhes.cel), 'detalhes do celular: ' + r.detalhes.cel);
         // Quem desiste avisa o outro: os dois explicam juntos, e um sabe quanto o outro tentou.
         ok(Math.abs(r.desistiu.pc - r.desistiu.cel) < 4000, `desistiram com ${r.desistiu.cel - r.desistiu.pc} ms de diferença`);
         ok(/^Tentativas de lá: [1-9]\d* enviadas, 0 respondidas, 0 recebidas, 1 pelo Wi-Fi/m.test(r.detalhes.cel), 'detalhes do celular: ' + r.detalhes.cel);
         ok(r.recebidas === 21, `recebidas depois da permissão: ${r.recebidas}`);
       },
       90
+    ),
+    scenario(
+      'o celular não ouve o que vai para todos, e o computador não tem câmera nem microfone para mostrar o endereço: as músicas chegam, sem ninguém tocar em nada',
+      'mao-unica',
+      { cel: ['camera'], pc: ['sem-camera'] },
+      (r) => {
+        ok(r.recebidas === 21, `recebidas: ${r.recebidas} · computador: ${r.telas.pc.slice(-500)}`);
+        ok(!/aviso: /.test(r.telas.pc + r.telas.cel), 'avisou de uma falha: ' + (r.telas.pc + r.telas.cel).slice(-500)); // na primeira tentativa
+      },
+      75
+    ),
+    scenario(
+      'nada do computador entra no celular antes de o celular falar com ele, e o endereço do computador está longe: a procura chega até lá, na primeira tentativa',
+      'procura',
+      { cel: ['camera'], pc: ['sem-camera'] },
+      (r) => {
+        ok(r.recebidas === 21, `recebidas: ${r.recebidas} · computador: ${r.telas.pc.slice(-500)}`);
+        ok(!/aviso: /.test(r.telas.pc + r.telas.cel), 'avisou de uma falha: ' + (r.telas.pc + r.telas.cel).slice(-500));
+        ok(/^via: host → host, achado na procura/.test(r.via), 'por onde abriu: ' + r.via);
+        ok(/^10\.78\.\d+\.250$/.test(r.spot), 'endereço guardado para a próxima vez: ' + r.spot);
+      },
+      75
+    ),
+    scenario(
+      'dois roteadores, com os dois endereços à mostra e o firewall do computador: não abre, e os dois dizem que as redes são diferentes',
+      'roteadores',
+      { cel: ['camera', 'explicar'], pc: ['camera'] },
+      (r) => {
+        ok(r.recebidas === 0, `recebidas: ${r.recebidas}`);
+        for (const [quem, tela] of [['celular', r.telas.cel], ['computador', r.telas.pc]]) ok(/aviso: Os dois parecem estar em redes diferentes dentro de casa: .* · botões: O que fazer, Copiar detalhes$/.test(last(tela)), `${quem}: ${tela.slice(-700)}`);
+        ok(/motivo provável: roteadores/.test(r.detalhes.pc) && /^Mesma rede de casa: não · endereços procurados na rede: 0 daqui, 0 de lá$/m.test(r.detalhes.pc), 'detalhes: ' + r.detalhes.pc);
+      },
+      75
+    ),
+    scenario(
+      'o Wi-Fi isola os dois, e o celular está ligado ao computador por um cabo USB: as músicas vêm pelo cabo, mesmo com o celular no 4G',
+      'cabo',
+      { cel: ['camera', '4g'], pc: ['sem-camera'] },
+      (r) => {
+        ok(r.recebidas === 21, `recebidas: ${r.recebidas} · celular: ${r.telas.cel.slice(-500)}`);
+        ok(/^via: host/.test(r.via), 'por onde abriu: ' + r.via);
+      },
+      75
     ),
     scenario(
       'a rede volta sozinha: a Trilha tenta de novo em poucos segundos, sem ninguém tocar em nada',
@@ -282,7 +364,7 @@ async function conductor(fixArg, shotsArg, only) {
       { cel: ['camera', 'explicar'], pc: ['consertar'] },
       (r) => {
         ok(r.recebidas === 0, `recebidas: ${r.recebidas}`);
-        for (const [quem, tela] of [['celular', r.telas.cel], ['computador', r.telas.pc]]) ok(/não respondeu pelo Wi-Fi\. .*Um aparelho não alcança o outro numa rede de convidados.*A Trilha continua tentando sozinha\. · botões: Copiar detalhes$/.test(last(tela)), `${quem}: ${tela.slice(-900)}`);
+        for (const [quem, tela] of [['celular', r.telas.cel], ['computador', r.telas.pc]]) ok(/não respondeu pelo Wi-Fi\. Deixe a Trilha aberta na tela .* no mesmo Wi-Fi, com o mesmo nome\. A Trilha continua tentando sozinha\. · botões: O que fazer, Copiar detalhes$/.test(last(tela)), `${quem}: ${tela.slice(-900)}`);
         ok(!/Permitir no Android|Dispositivos por perto/.test(r.telas.cel + r.telas.pc), 'falou da permissão do Android, que não falta');
         const d = r.detalhes.pc;
         ok(/motivo provável: isolado/.test(d) && /Endereços daqui: ip · de lá: ip$/m.test(d), 'detalhes: ' + d);
@@ -359,7 +441,7 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
   const LOCAL = `http://127.0.0.1:${U.port}`;
   const browser = await pw.chromium.launch({
     env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }, // nomes de arquivo com acento
-    args: ['--no-proxy-server', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream'],
+    args: ['--no-proxy-server', '--autoplay-policy=no-user-gesture-required', ...(opts.includes('sem-camera') ? [] : ['--use-fake-device-for-media-stream'])],
   });
   const phone = pw.devices['Galaxy S24'];
   if (opts.includes('android17')) phone.userAgent = phone.userAgent.replace(/Android \d+/, 'Android 17');
@@ -375,6 +457,7 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
       return st;
     };
   });
+  if (opts.includes('4g')) await ctx.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { type: 'cellular' }) }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => say('erro na página:', e.message));
   // Os avisos do Chrome e do Android: aparecem quando a página pede algo a um endereço da rede local.
@@ -475,7 +558,8 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
         await page.click(opts.includes('inicio') ? '#toasts .toast button' : '[data-act="sync-lan"]');
         continue;
       }
-      if (opts.includes('explicar') && /continua tentando sozinha/.test(sc) && /continua tentando sozinha/.test(await ctl('telas-pc'))) break; // os dois já desistiram e explicaram
+      const why = /continua tentando sozinha|redes diferentes/;
+      if (opts.includes('explicar') && why.test(sc) && why.test(await ctl('telas-pc'))) break; // os dois já desistiram e explicaram
       if (opts.includes('recusar') && /O Android ainda não deixa/.test(sc) && !(await ctl('permitir'))) await ctl('permitir', 1);
       const n = await page.evaluate(() => [...V.lib.tracks.values()].filter((t) => t.from).length);
       if (n >= 21) {
@@ -485,7 +569,8 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
           return `${a.filter((t) => V.lib.covers.has(t.cover)).length} de ${a.length}`;
         }));
         await ctl('tempo', Date.now() - tStart);
-        await ctl('via', await page.evaluate(() => ((v) => (v ? `via: ${v.mine} → ${v.peer}` : ''))(V.sync.list()[0].via)));
+        await ctl('via', await page.evaluate(() => ((v) => (v ? `via: ${v.mine} → ${v.peer}${v.sought ? ', achado na procura' : ''}` : ''))(V.sync.list()[0].via)));
+        await ctl('spot', await page.evaluate(() => V.sync.pairs[0].spot || 'nenhum'));
         await ctl('parar', 1);
         break;
       }
