@@ -240,6 +240,12 @@ No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escol
 - **Escolher uma música** não recomeça o sorteio: ela toca na hora, e as que faltavam ainda vêm.
 - O botão só liga e desliga o modo. Para já começar a tocar, use **Tocar no aleatório**, no menu **⋯**.
 
+**Com a janela minimizada ou a tela apagada,** a lista segue sozinha (1.9.12):
+
+- **Uma música que não abre fica para trás,** e a Trilha conta quando você voltar: um arquivo que mudou de lugar, uma pasta que perdeu a permissão, um HD desligado.
+- **Se o som some por um instante** (um fone que desliga, o Windows que troca de saída), a mesma música volta sozinha, do mesmo ponto.
+- **Quando ela para, a tela diz por quê,** com o botão para seguir. Também quando a lista só terminou.
+
 ### Clássica ou Fluxo
 
 A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
@@ -562,6 +568,7 @@ js/nostr.js         cliente mínimo da rede Nostr (V.nostr): chaves e assinatura
 js/rede.js          permissão de rede local do Android 17 (V.rede): descobre se falta e pede
 js/sync.js          aparelhos conectados (V.sync): pareamento, recados cifrados, conexão direta, junção
 js/player.js        player (V.player): um <audio>, contexto, fila, modos, Media Session, estado salvo
+js/emenda.js        a passagem de uma música para outra com a tela do celular apagada (V.emenda)
 js/trecho.js        compartilhar cartão ou vídeo com áudio e versos, baixar e abrir Meus vídeos (V.trecho)
 js/verso.js         a letra que acompanha a música (V.verso), em todas as telas
 js/curvas.js        equalizador (V.curvas): o formato de texto, as regras e as contas, sem tela e sem som

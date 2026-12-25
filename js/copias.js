@@ -96,7 +96,7 @@
     const P = V.player;
     const S = V.sync;
     try {
-      if (P && P.isPlaying && P.isPlaying()) return 'tocando';
+      if (P && P.isBusy && P.isBusy()) return 'tocando'; // também no instante entre uma música e outra
       if (S && S.ready && S.list().some((p) => p.session)) return 'sincronizando';
       if (V.lib && V.lib.importing) return 'importando';
       if (V.devices && V.devices.pairing && V.devices.pairing()) return 'conectando';

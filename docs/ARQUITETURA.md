@@ -31,6 +31,7 @@ views.js ── ui.js ── platform.js      telas · peças de interface · in
      ├──── verso.js                   a letra que acompanha a música, em todas as telas (21)
      │        │
      │    player.js ──────────────┐   um <audio>, contexto, fila, estado salvo
+     │        ├── emenda.js       │   a passagem entre duas músicas com a tela do celular apagada (5.6)
      │        │                   │
      ├──── equalizador.js         │   a curva de cada música, o que fica gravado (19)
      │        ├── som.js          │   o caminho do som com curva (Web Audio)
@@ -144,8 +145,8 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 2. `scanRoot(root, ask)` lê a pasta e chama `importEntries(..., { mode: 'link' })`. Depois, remove da biblioteca as músicas daquela pasta que não existem mais (`job.removed`).
    - **Se sumiu tudo, ou 20 músicas ou mais que são mais da metade** (1.7.1), quase sempre é outra coisa: a nuvem ainda não baixou nada, o disco era outro. A Trilha pergunta antes (`UI.askGone`, "Tirar as músicas que sumiram?"). Sem ninguém para responder, na leitura sozinha ao abrir, as músicas ficam (`job.kept`). Tirar tudo levaria junto as curtidas, as contagens e as cópias no celular.
 3. **Permissão:** o navegador esquece a permissão de leitura entre sessões. Na hora de tocar, `L.getFile(t, ask)` consulta `queryPermission`, e só pede (`requestPermission`) dentro de um clique.
-   - Se a permissão falta, `player.js` emite `play-error` com `code: 'permission'` e não pula a música.
-   - `ui.js` mostra um toast com o botão "Permitir".
+   - Se a permissão falta na música que a pessoa escolheu, `player.js` espera nela e emite `play-error` com `code: 'permission'`. Na lista que anda sozinha, as músicas dessa pasta ficam para trás (1.9.12, seção 5.6).
+   - Nos dois casos, `ui.js` mostra um toast com o botão "Permitir".
    - Ajustes mostra "permitir acesso" ao lado de cada pasta sem permissão.
 4. `unlinkRoot(id)` tira a pasta, para a leitura dela que estiver em andamento (para não pôr músicas de volta), tira as músicas e apaga o registro. Os arquivos no disco nunca são tocados.
 
@@ -254,31 +255,35 @@ A conta não lê arquivos e não depende de permissão, então vale para os trê
 - **A playlist que toca acompanha as mudanças nela** (1.9.11): o ouvinte de `playlists` compara com a de antes (`inList`). O que entrou no fim dela vai para o fim; no meio (ao desfazer uma retirada, por exemplo), para depois da que vem antes; no aleatório, para um lugar sorteado. O que saiu dela sai também daqui, menos a música que está tocando.
 - **Fim do contexto:**
   - repetir tudo: recomeça (no aleatório, com uma ordem nova que não repete a última música logo de cara);
-  - sem repetir: volta à primeira música (no aleatório, a primeira de outra ordem), pausado.
-- **Indisponíveis:** músicas que não tocam (codec não suportado, sessão perdida) são puladas automaticamente (`findFrom`).
+  - sem repetir: volta à primeira música (no aleatório, a primeira de outra ordem), pausado, e emite `play-end`. A tela diz que a lista terminou (1.9.12): vista de longe, ela é igual a uma que parou sozinha.
+- **Indisponíveis:** músicas que não tocam (codec não suportado, sessão perdida) são puladas automaticamente (`findFrom`), e também as que acabaram de falhar (5.6).
 
-### 5.2 Carregar (`load(id, autoplay, at)`)
+### 5.2 Carregar (`load(id, autoplay, { at, ask, picked, back, again })`)
+`at` é o ponto de onde começar; `ask`, a pessoa está mexendo; `picked`, ela escolheu esta música; `back`, ela pediu a anterior; `again`, a mesma audição continua. Sem nada, é a lista passando sozinha.
+
 1. Um `token` crescente descarta carregamentos antigos quando a pessoa pula rápido.
 2. `L.getFile(t)` devolve um `Blob`, conforme `t.src`:
    - `demo`: sintetiza;
    - `session`: pega da memória;
    - `blob`: lê do IndexedDB;
    - `handle`: confere a permissão e lê o arquivo.
+
+   `open` lê também os primeiros 64 KB: acorda um disco parado e descobre o que não abre. Quando é a lista que anda sozinha, a espera tem fim (25 s, `slow`), e nada pede permissão.
 3. Cria o `blob:` URL (o anterior é revogado), aplica o volume e, depois do `loadedmetadata`, posiciona no ponto pedido (`P.pendingTime`: o `at`, ou o que a pessoa escolheu na barra enquanto a música abria). Com alguma curva do equalizador em uso, `V.som.ready()` vem antes (até meio segundo, só na primeira música), e `V.eq.swap()` troca a curva junto com o arquivo (19.6).
-4. **Erros:** o código (`session`, `codec`, `missing`, `permission`, `error`) vai no evento `play-error`, e `ui.js` mostra o toast certo. Em reprodução automática, pula até 3 falhas seguidas; com `permission`, espera a pessoa.
+4. **Erros:** o código (`session`, `codec`, `missing`, `permission`, `read`, `slow`, `error`) decide o que fazer, na seção 5.6. Até a 1.9.11, a lista parava depois de 3 falhas seguidas, e numa música sem permissão.
 5. **Safari:** no primeiro clique, `unlock()` toca um WAV silencioso para liberar o áudio.
-6. **Pausar enquanto abre** (1.7.1): a música termina de carregar e fica pronta, mas não começa (`halt`). Antes, a pausa se perdia, e ela tocava assim mesmo. Tocar de novo antes de ela abrir só desfaz o `halt` (1.9.3).
+6. **Pausar enquanto abre** (1.7.1): a música termina de carregar e fica pronta, mas não começa (`wants` é `false`). Antes, a pausa se perdia, e ela tocava assim mesmo. Tocar de novo antes de ela abrir só volta a querer o som (1.9.3).
 7. **A música que já está no `<audio>`** não é buscada de novo (`reused`, 1.9.3): próxima e anterior em seguida, ou tocar a mesma outra vez, só voltam ao ponto pedido. Se o arquivo mudou desde que foi aberto, o erro do `<audio>` faz buscar de novo.
 
 **Entre uma música e outra,** o `<audio>` ainda é o da de antes. Por isso (1.9.3):
 - `loadedId` é a música que está no `<audio>`; `P.current`, a escolhida. O `ended` e o `error` da de antes não valem mais: quem manda é a que está abrindo;
 - `placed` diz que o `<audio>` já está no ponto pedido. Antes disso, `P.time()` devolve `P.pendingTime`, e não o 0 que o `<audio>` marca;
-- `P.isPlaying()` é o que está soando agora. **`P.isOn()`** é o que a pessoa pediu: tocando, ou abrindo para tocar. Os botões de tocar e pausar, o teclado e a trava entre cópias usam `isOn()`, e por isso o botão não pisca de uma música para outra.
+- `P.isPlaying()` é o que está soando agora. **`P.isOn()`** é o que a pessoa pediu: tocando, ou abrindo para tocar. Os botões de tocar e pausar e o teclado usam `isOn()`, e por isso o botão não pisca de uma música para outra. A trava entre cópias usa **`P.isBusy()`** (1.9.12): era para haver som, também no instante em que uma música acabou e a outra ainda não começou.
 
 **O som é o do arquivo.** O `<audio>` recebe o `Blob` original: a importação copia os bytes, a conexão entre aparelhos manda os mesmos bytes, e, sem equalizador, não há Web Audio nem conversão no caminho. A única coisa que muda o som é `audio.volume`. O que foi medido está em `docs/HISTORICO.md`, seção "Versão 1.7.1". Com uma curva em uso (1.8), o som passa pelo `som.js`, onde uma música sem curva continua saindo igual (19.5).
 
 ### 5.3 Detalhes
-- **Pré-carga:** com menos de 15 s para acabar, já pede o `Blob` da próxima música (`prefetchNext`).
+- **A próxima, antes da hora** (`prepare`): com menos de 30 s para acabar, abre a próxima música e lê o começo dela. Se não abre, já procura a seguinte: quando a atual acaba, a que vai tocar está pronta.
 - **Volume:** curva quadrática (`volume²`), que soa mais natural. `P.level(música)` junta o volume e o ReplayGain, e vale também para o trecho ouvido em "Montar playlist".
   - O padrão é 100% desde a 1.7.1. Até a 1.7 era 0,8, ou seja, 0,64 de ganho: 3,9 dB a menos que o arquivo. Quem nunca mexeu no volume passa para 100% uma vez (o estado sem `v: 2`), com um aviso no computador.
   - **No celular** (`KEYS`: sem mouse), não há controle de volume na tela, então a Trilha toca sempre a 100% e quem manda é o botão do aparelho. A classe `keys-vol` no `<html>` esconde os controles, também os do Fluxo.
@@ -327,6 +332,32 @@ valor  { id, at, s, ti, ar, al }
 - As audições que aconteceram nesta página antes da leitura entram como objetos vivos, com o maior `s` entre o da memória e o do banco, e não são semeadas de novo.
 - `forget(ids)` (os exemplos, quando saem) confere de novo depois de uma leitura que tenha começado no meio do caminho.
 - `clear()` apaga a faixa `play:*` inteira.
+
+### 5.6 Com o app fora da vista (1.9.12)
+
+Com a janela minimizada ou a tela apagada, ninguém vê um aviso nem escolhe outra música. A regra é uma só: **a música nunca para em silêncio.** `wants` diz se era para haver som (a pessoa ou a lista mandou tocar, e ninguém pausou). Se era e não há, o player resolve sozinho ou para e deixa o motivo na tela.
+
+**Uma música que não abre** (`failed`):
+1. Se foi a pessoa que a escolheu, e falta a permissão da pasta, espera por ela (`play-error`, "Permitir").
+2. Nos outros casos, `search` abre as seguintes, uma a uma, em silêncio e sem mostrá-las, até achar uma que toque. Não há limite de músicas, só de tempo (90 s). As que ficaram para trás vão num aviso só (`play-skip`), quando a próxima toca.
+3. Três da mesma pasta que sumiram (ou duas que nem respondem) fazem conferir a pasta (`L.rootOpens`): se ela não está lá, como num HD desligado, a pasta inteira fica para trás, sem procurar arquivo por arquivo. Sem permissão, também.
+4. Se nada mais abre, `stop` para na primeira que falhou e diz por quê (`play-stop`). Tocar tenta de novo.
+5. O que falhou fica marcado (`bad`, `shut`) só até uma música tocar ou a pessoa mexer no player: um arquivo que voltou merece outra chance. Oito seguidas que abrem e não tocam também param a lista.
+
+**A música que para no meio** (`broke`):
+- **A saída de som** (o erro `AUDIO_RENDERER_ERROR` do Chrome, ou o tempo parado com o arquivo pronto): um fone que desliga, o Windows que troca de saída, o driver que soluça. É sempre a mesma música, do mesmo ponto, com esperas de 0,3 a 10 s; depois de 25 s sem voltar, para com "Continuar". Até a 1.9.11, cada falha pulava uma música, e a lista acabava em segundos.
+- **Com o equalizador em uso**, quem falha é o contexto do Web Audio, e o `<audio>` continua "tocando" sem andar. O Chrome não responde a um `resume()` sozinho depois da falha: `lift`, em `som.js`, chama `suspend()` antes (medido no Edge 159). Até a 1.9.11, a música ficava congelada para sempre.
+- **O arquivo:** uma nova tentativa, do mesmo ponto (ele pode ter mudado desde que foi aberto), e então a próxima.
+- **A vigia:** a cada 5 s, se era para haver som e o tempo não anda há 15 s (30 s sem dados), trata como falha, seja qual for o motivo.
+- **Pausada,** nenhuma falha faz nada tocar: o arquivo abre de novo no próximo play.
+
+**O sistema não deixou começar** (`held`: `play()` recusado, ou uma pausa que ninguém pediu nos 2 primeiros segundos de uma música que a lista pôs): no computador, mais uma tentativa; no celular, onde quem está com o som é uma ligação ou outro app, para e avisa. Uma pausa do sistema no meio da música é só uma pausa.
+
+**No Android, a notificação** (`js/emenda.js`): o Chrome só toca fora da tela enquanto existe a notificação de mídia, e ela existe enquanto há um `<audio>` tocando. Entre uma música e outra o do player fica um instante sem nada: o Chrome tira a notificação, e escondido não pode pôr outra (o Android não deixa um app fora da tela começar um serviço, e desde o 17 [nem tocar sem um](https://developer.android.com/about/versions/17/changes/bg-audio)). Um segundo `<audio>`, com 10 s de silêncio que se repetem, toca dos últimos 3 s de uma música até a seguinte passar de 1 s. O som da música não passa por ele. No app `android/player`, quem segura a notificação é o próprio app, e a emenda não liga.
+
+**Os avisos** (`ui.js`) contam o tempo só com a janela à vista: o que surgiu com ela minimizada espera a pessoa voltar. O que explica uma parada (`keep`) não dá lugar a outro, e some quando a música volta a tocar.
+
+**O que não é a causa:** as "guias em suspensão" do Edge. Medido no Edge 159, o app minimizado só dorme em silêncio, nunca entre duas músicas.
 
 ## 6. Interface (`js/ui.js` e `js/views.js`)
 
@@ -394,7 +425,7 @@ O ouvinte geral fica em `js/app.js`. Desde a 1.9.3:
 ### 6.5 Diálogos, menus e toasts
 - **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro (a caixa tem `tabindex="-1"`, para um clique no texto não tirá-lo de lá), fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. Ao fechar, o foco volta para quem abriu: se foi um item de menu, para o botão que abriu o menu; se a tela foi refeita nesse meio-tempo, para o mesmo botão na tela nova (`holdFocus`). Um atalho do Android que pede outra tela fecha os diálogos abertos antes de trocar. `confirmDlg` e `promptDlg` são atalhos. `cls` dá uma classe à caixa (um diálogo com desenho próprio), `focus` escolhe quem recebe o foco, e `onEsc` devolve `true` quando o Esc (ou o Voltar do Android) já fez alguma coisa lá dentro e o diálogo continua aberto. `hold` (1.8) é chamado quando a pessoa vai sair por Esc, Voltar ou um toque fora: se devolver uma função, o diálogo fica, e ela pergunta o que fazer com o que não foi salvo. Um toque fora só vale quando o clique termina (1.8), e não no `pointerdown`: se a janela sumisse já no começo dele, no celular o clique cairia no que está por trás, e no computador o `mousedown` seguinte tiraria o foco do lugar. Ele também precisa começar fora: apertar dentro e soltar fora (selecionando um texto) não fecha. Uma janela aberta por cima de outra devolve o foco à de baixo, e o Tab nunca passa dela para a página. Clicar num aviso (`#toasts`) não tira o foco de onde ele estava. **Enter num campo que fecha a janela** precisa de `preventDefault()` (1.8.1): ao fechar, o foco volta na hora para quem a abriu, e o resto da mesma tecla apertaria esse botão. Também não vale com `e.isComposing` (acentos e teclados que montam a palavra).
 - **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique, sempre à vista (também com o botão rolado para fora da tela, pelo teclado). Tem navegação por setas, submenus (Adicionar à playlist; Ir para o artista, quando a música ou o álbum tem mais de um) e fecha com Esc, com Tab (o foco volta para quem o abriu e segue dali) ou com um clique fora. Com o mouse, esse clique também vale para o que foi clicado; com o dedo, ele só fecha (1.8): o menu cobre quase toda a tela do celular, e quem toca fora quer sair dele. Um item com `on` (`true` ou `false`) liga e desliga, com um ✓; com `icon: ''`, ele não tem ícone (a lista de ordens). **O menu ⋯ de uma música** (`UI.trackMenu`) não repete o que está à vista (1.9.1): o da música que está tocando, no player, não traz tocar, fila, playlist, curtir nem, em "Tocando agora", os detalhes, que são uma aba; e o de uma linha não oferece ir para o álbum ou o artista da própria página. "Adicionar à playlist" (`UI.playlistSub`) marca assim as que já têm a música, e escolher uma marcada tira de lá.
-- **`UI.toast(texto, { key, action, run, ms })`:** no máximo 2 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer"). Com `key`, um aviso novo do mesmo assunto toma o lugar do anterior (`playlist`, `fila`, `curtir`, `aleatorio`, `repetir`): numa série de ações parecidas só o último interessa, e a pilha cobriria os botões da lista. Com o Fluxo aberto, sobem para o topo da tela; com o rio dele aberto, voltam para baixo.
+- **`UI.toast(texto, { key, action, run, ms })`:** no máximo 2 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer"). Com `key`, um aviso novo do mesmo assunto toma o lugar do anterior (`playlist`, `fila`, `curtir`, `aleatorio`, `repetir`): numa série de ações parecidas só o último interessa, e a pilha cobriria os botões da lista. O tempo só conta com a janela à vista, e `keep` não deixa outro aviso tomar o lugar (1.9.12, seção 5.6). Com o Fluxo aberto, sobem para o topo da tela; com o rio dele aberto, voltam para baixo.
 
 ### 6.6 "A seguir" que se arruma (`js/ordem.js`, 1.9.11)
 
@@ -1171,7 +1202,7 @@ Para a conexão entre aparelhos, isso quer dizer o mesmo id (`sync:me`) e os mes
 
 - **Trava:** `navigator.locks.request('trilha:ativa', …)` (Web Locks API). Quem segura a trava é a cópia ativa. O pedido devolve uma promessa que não termina: a trava só sai quando a página fecha, quando outra cópia a toma (`steal`) ou quando um pedido velho a solta (ficha, abaixo).
 - **Canal:** `BroadcastChannel('trilha:copias')`. A cópia nova pergunta `{ t: 'quem', id }`, e só quem segura a trava responde: `{ t: 'eu', id, from, busy, dormant }`.
-  - `busy` diz o que ela está fazendo: `tocando` (`P.isPlaying()`), `sincronizando` (alguma sessão em `S.list()`), `importando` (`V.lib.importing`) ou `conectando` (`V.devices.pairing()`).
+  - `busy` diz o que ela está fazendo: `tocando` (`P.isBusy()`: também entre uma música e outra, desde a 1.9.12), `sincronizando` (alguma sessão em `S.list()`), `importando` (`V.lib.importing`) ou `conectando` (`V.devices.pairing()`).
   - Uma parada que voltou a segurar a trava (18.5) responde `dormant: true`, com `busy` vazio.
   - Sem resposta em 700 ms, a outra conta como livre.
 - **Ficha (`token`):** cada pedido da trava ganha um número. Um pedido que ganha a trava com uma ficha velha (outro pedido veio depois) solta a trava na hora.
@@ -1334,7 +1365,7 @@ As medidas estão em `docs/HISTORICO.md`, "Versão 1.8".
 2. **`ready()`**, antes de a música ganhar o arquivo: espera o contexto andar e o limitador soltar, até meio segundo, e passa o `<audio>` para cá. Se não der tempo, a música começa sem a curva, e ela entra depois (`watch`).
 3. **`V.eq.swap()`**, junto com o arquivo: a curva da música nova. O evento `track` vem antes, com o nome dela na tela, e ali só muda o que se mostra: até o arquivo chegar, quem toca é a anterior.
 4. **Pausada por 4 s**, o contexto dorme (`suspend`), para não gastar bateria nem segurar a saída de som. O play acorda.
-5. **`watch()`** insiste quando o navegador para o contexto sozinho (uma ligação, a troca do fone), e **`guard()`** olha a cada 5 s se o relógio dele anda: com o `<audio>` passando por ali, uma parada deixaria a música muda sem pausar.
+5. **`watch()`** insiste quando o navegador para o contexto sozinho (uma ligação, a troca do fone), e **`guard()`** olha a cada 5 s se o relógio dele anda: com o `<audio>` passando por ali, uma parada deixaria a música muda sem pausar. Depois de uma falha na saída de som, é preciso um `suspend()` antes do `resume()` (`lift`, 1.9.12, seção 5.6).
 
 ### 19.7 Telas (`js/equalizador-tela.js`)
 

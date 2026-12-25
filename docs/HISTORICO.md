@@ -991,3 +991,51 @@ O aleatório foi decidido pela pessoa, entre opções explicadas antes. Para iss
 - **Testes novos.** `tests/ordem.mjs`, com 37 etapas: 4.000 mudanças ao acaso em "A seguir", comparadas com um modelo simples; o arrasto com o mouse e com o dedo; e as regras do aleatório, com 3.000 ações ao acaso sem nenhuma música repetida ou perdida e as 24 ordens possíveis de quatro músicas saindo com a mesma frequência. Na 1.9.10, passam 2 das 10 etapas do aleatório. `tests/fluxo.mjs` ganhou o grupo `onda` (na 1.9.10, nenhuma das 5 etapas passa) e os toques com dois dedos; `playlists.mjs`, o foco.
 - **A bateria inteira,** com as 28 suítes. Vinte e cinco passaram de primeira. As outras três falharam por causa dos próprios testes: `situacoes` pedia quatro músicas de exemplo ao mesmo tempo (agora só duas são preparadas por vez); `ordem` contava como repetida uma música que a pessoa tinha posto na fila; e uma etapa de `verso`, que mede o tempo, falhou com três testes pesados juntos e passou sozinha. Corrigidos os dois primeiros, os três passam, e as 3.000 ações do aleatório também foram repetidas com 30 sorteios diferentes.
 - **O que não foi testado:** um celular e um Windows de verdade. As telas foram vistas num computador e em celulares emulados.
+
+## Versão 1.9.12
+
+Os pedidos, de 25 de dezembro de 2026, com a versão seguinte já em andamento: "as vezes quando o app ta minimizado não tá passando de música na playlist" e, logo depois, "esse problema de não passar para a próxima música eu percebi no app de pc". É a função mais básica do app, então esta versão traz só isso. As músicas repetidas nos álbuns e as melhorias do equalizador vêm na seguinte.
+
+### O que foi encontrado
+
+**A troca comum funciona.** No Edge 159 de verdade (o de Linux), minimizado: 16 músicas seguidas na janela do app, com saída de som, e uma lista de músicas de 3min30s por 40 minutos, com o equalizador. No Chromium, também com o aleatório e com o Fluxo. Entre uma música e outra, de 5 a 11 ms de silêncio (uma vez, 34). As "guias em suspensão" do Edge também não são a causa: minimizado, o app só dorme parado, nunca entre duas músicas.
+
+Depois, as situações ruins, uma a uma. **Quatro paravam a música, e quem voltava não achava nada na tela que explicasse:**
+
+1. **Quatro ou mais arquivos seguidos que não abrem** (movidos, renomeados ou apagados numa pasta vinculada). A lista desistia depois da terceira falha.
+2. **Uma música de uma pasta sem permissão no meio da lista.** Ela esperava por um clique num aviso que sumia em 6 s, com a janela minimizada.
+3. **O fim do aleatório.** Desde a 1.9.11, cada música toca uma vez só, e as puladas contam. No fim, a primeira da volta seguinte ficava na tela, parada: igual a uma lista que não passou para a próxima.
+4. **A saída de som que falha por um instante** (um fone que desliga, o Windows que troca de saída). Sem o equalizador, cada falha pulava uma música, e a lista acabava em segundos. Com ele, a música ficava congelada, com o botão dizendo que tocava, mesmo depois de a saída voltar.
+
+**Outras três, mais raras, achadas no código:** um arquivo que nunca responde segurava a lista para sempre; um `play()` recusado pelo sistema se perdia sem aviso; e, no instante entre duas músicas, a Trilha respondia às outras cópias abertas que não estava tocando, e uma delas podia tomar a vez.
+
+**No celular, outro defeito.** Em cada troca de música, o Chrome perde por um instante a sessão de mídia e tira a notificação. Com a tela apagada ele não pode pôr outra, e sem ela o Android 17 [não deixa o app tocar](https://developer.android.com/about/versions/17/changes/bg-audio). O app que toca a música ele mesmo (`android/player`) não tem esse defeito.
+
+### O que mudou
+
+- **O que não abre fica para trás,** sem limite e em silêncio, e um aviso só conta o que ficou e por quê.
+- **A próxima música é aberta 30 s antes do fim da atual.** Se não abre, a Trilha já procura a seguinte.
+- **A saída de som que falha** é religada na mesma música, do mesmo ponto, com e sem equalizador.
+- **Uma vigia** confere, a cada 5 s, se era para haver som e não há.
+- **Quando a música para, a tela diz por quê,** com o botão para seguir. O fim de uma lista também se explica: "Todas as músicas de “Nome” já tocaram.", com "Tocar de novo".
+- **Os avisos esperam a pessoa voltar:** o tempo deles só conta com a janela à vista.
+- **No Android,** um silêncio de verdade segura a notificação na passagem de uma música para outra (`js/emenda.js`).
+
+O desenho está em `docs/ARQUITETURA.md`, 5.6.
+
+### O que não está provado
+
+Qual das quatro situações aconteceu no computador da pessoa não dá para saber daqui. O fim do aleatório é a que mais se parece com o relato, e tinha mudado naquele mesmo dia, na 1.9.11. Se acontecer de novo, o aviso na tela diz o motivo: é esse texto que interessa.
+
+### O preço
+
+- **O arquivo da próxima** fica aberto 15 s a mais do que antes.
+- **No Android,** um segundo `<audio>` toca silêncio por uns 4 s em cada troca.
+
+### Como foi conferido
+
+- **Um teste novo, `tests/segundo-plano.mjs`,** com 19 etapas e a página escondida de verdade: o Playwright finge que toda página está à vista, então ele fala direto com o Chromium. Na 1.9.11, passa só uma.
+- **No Edge de verdade,** com a janela minimizada, as mesmas situações, e a saída de som desligada por 10 s: a música volta sozinha do mesmo ponto, em 2 s com o equalizador e em 6 a 8 s sem ele.
+- **A sessão de mídia,** num Chromium que se apresenta como Android e com a página escondida: na 1.9.11 ela some em cada troca; agora, em nenhuma.
+- **A bateria inteira,** no código final: as 29 suítes passaram, em 6 min e meio.
+- **O que não foi testado:** um Windows e um celular de verdade.

@@ -442,7 +442,10 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
 - **Botões** com verbo no infinitivo e objeto claro: "Adicionar pasta", "Escolher arquivos", "Limpar tudo", "Desvincular".
 - **Erros** dizem o que aconteceu e o que fazer, com o botão certo no toast:
   - "Permita o acesso à pasta “Música” para tocar." com o botão "Permitir";
+  - "“Nome da música” foi pulada: não encontrei o arquivo.", e um aviso só quando são várias: "4 músicas foram puladas: não encontrei os arquivos.";
+  - "A música parou: a saída de som não respondeu." com o botão "Continuar";
   - "Este navegador não toca ALAC. No Safari funciona; ou converta para FLAC."
+- **O que para a música sempre se explica** (1.9.12), também quando nada deu errado: "Todas as músicas de “Nome” já tocaram.", com "Tocar de novo". Um aviso que surge com a janela minimizada espera a pessoa voltar.
 - **Confirmações** só para o que não tem volta ("Limpar a biblioteca?", "Desvincular pasta?"). Elas explicam o que acontece com os arquivos: "Os arquivos originais não são tocados."
 - **Números** com plural certo (`u.plural`: "1 música", "12 músicas") e separador de milhar brasileiro.
 - **Aspas curvas** (“ ”) em nomes vindos da biblioteca.

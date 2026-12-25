@@ -29,7 +29,8 @@
   };
 
   let token = 0;
-  let halt = false; // pausada enquanto ainda abria
+  let wants = false; // é para haver som: a pessoa ou a lista mandou tocar, e ninguém pausou (vale também com a música abrindo)
+  let how = {}; // o jeito da última carga (ver load)
   let url = null;
   let loadedFile = null; // a mesma referência usada na URL. O trecho pode usar o áudio já aberto.
   let loadedId = null; // a música que está no <audio>: até a nova abrir, ainda é a de antes
@@ -38,8 +39,6 @@
   let counted = false;
   let listened = 0;
   let lastTime = 0;
-  let fails = 0;
-  let prefetched = null;
   let failedToken = -1;
   let resume = null; // { id, at, s }: audição que já tinha contado antes de a página recarregar
 
@@ -90,35 +89,57 @@
 
   /* ---------- carregar e tocar ---------- */
   const err = (code, msg) => Object.assign(new Error(msg || code), { code });
+  const codeOf = (e) => (e && typeof e.code === 'string' && e.code) || (e && e.name === 'NotSupportedError' ? 'codec' : 'error');
 
-  async function load(id, autoplay = true, at = 0, ask = true) {
+  // O arquivo de uma música, com o começo já lido: acorda o disco, traz o que a nuvem guardou só no nome e descobre o que
+  // não abre. Sem a pessoa por perto (sem ask), a espera tem fim: um disco que não responde não segura a lista.
+  const SLOW = 25000;
+  const within = (job, ms, code) => Promise.race([job, u.sleep(ms).then(() => Promise.reject(err(code)))]);
+  async function open(t, ask) {
+    const file = await L.getFile(t, ask);
+    await file.slice(0, 65536).arrayBuffer().catch(() => {
+      throw err('read');
+    });
+    return file;
+  }
+  const reach = (t, ask) => (ask ? open(t, true) : within(open(t, false), SLOW, 'slow'));
+
+  // o: { at: de onde; ask: a pessoa está mexendo (pode abrir o pedido de permissão da pasta); picked: ela escolheu esta
+  // música; back: ela pediu a anterior; again: a mesma audição continua (broke) }. Sem nada, é a lista passando sozinha.
+  async function load(id, autoplay = true, o = {}) {
     const t = L.tracks.get(id);
     if (!t) return false;
     const my = ++token;
-    halt = false;
-    V.retro.end();
+    const at = o.at || 0;
+    const ask = !!o.ask && !document.hidden; // a tecla "próxima" do teclado, com a janela minimizada: ninguém veria o pedido
+    how = o;
+    wants = autoplay;
+    if (!o.again) V.retro.end();
     P.current = id;
     P.pendingTime = at;
-    counted = false;
-    listened = 0;
     lastTime = at;
-    // Retomando, do ponto salvo, a música que já tinha contado antes de recarregar: é a mesma
-    // audição (não conta de novo). Começar do zero ou trocar de música é uma audição nova.
-    if (resume && (resume.id !== id || !(at > 0))) resume = null;
-    if (resume) {
-      counted = true;
-      listened = resume.s;
-      V.retro.resume(id, resume.at, resume.s);
+    if (!o.again) {
+      counted = false;
+      listened = 0;
+      // Retomando, do ponto salvo, a música que já tinha contado antes de recarregar: é a mesma
+      // audição (não conta de novo). Começar do zero ou trocar de música é uma audição nova.
+      if (resume && (resume.id !== id || !(at > 0))) resume = null;
+      if (resume) {
+        counted = true;
+        listened = resume.s;
+        V.retro.resume(id, resume.at, resume.s);
+      }
     }
     P.loading = autoplay;
-    V.emit('track', t);
+    if (!o.again) V.emit('track', t);
     V.emit('state');
+    let more = false; // não tocou, mas vem outra tentativa por aí
     try {
       if (!L.available(t)) throw err('session');
       if (!L.playable(t)) throw err('codec');
       // A música ainda está no <audio> ("próxima" e "anterior" em seguida, ou tocar a mesma de novo): só volta ao ponto
       // pedido. Buscar o arquivo outra vez deixaria o som de antes correndo, para recomeçar sozinho quando ele chegasse.
-      reused = loadedId === id && !audio.error && audio.readyState > 0;
+      reused = !o.again && loadedId === id && !audio.error && audio.readyState > 0;
       // O ponto pedido, ou o que a pessoa escolheu enquanto a música abria.
       const place = () => {
         if (my !== token) return;
@@ -129,16 +150,19 @@
         if (!autoplay) audio.pause();
         place();
       } else {
-        let blob;
-        if (prefetched && prefetched.id === id) blob = await prefetched.blob;
-        else blob = await L.getFile(t, ask);
-        prefetched = null;
+        const early = opened && opened.id === id && opened.file;
+        const file = await (early && ask ? early.catch(() => reach(t, true)) : early || reach(t, ask));
         if (my !== token) return false;
+        opened = null;
         await V.som.ready();
         if (my !== token) return false;
+        if (wants && V.emenda.needed()) {
+          await V.emenda.hold(); // no Android, a notificação não pode sumir no meio da troca
+          if (my !== token) return false;
+        }
         if (url) URL.revokeObjectURL(url);
-        url = URL.createObjectURL(blob);
-        loadedFile = blob;
+        url = URL.createObjectURL(file);
+        loadedFile = file;
         loadedId = id;
         placed = false;
         audio.src = url;
@@ -148,16 +172,22 @@
       V.eq.swap(); // a curva desta música
       applyVolume();
       mediaMeta(t);
-      if (autoplay && !halt) await audio.play();
+      if (wants) {
+        await audio.play();
+        if (my !== token) return false;
+        if (failedToken === my) more = true; // falhou nesse meio-tempo, e já há outra tentativa andando
+        else told();
+      }
       return true;
     } catch (e) {
       if (my !== token) return false;
-      if (e && e.name === 'AbortError') return false;
-      if (e && e.name === 'NotAllowedError') return false;
-      fail(t, e, autoplay, my);
+      // Uma falha do <audio> chega por aqui e pelo evento 'error', que cuida dela.
+      if (my === failedToken || (audio.error && loadedId === id)) more = true;
+      else if (e && (e.name === 'AbortError' || e.name === 'NotAllowedError')) more = held(t);
+      else more = failed(t, codeOf(e));
       return false;
     } finally {
-      if (my === token) {
+      if (my === token && !more) {
         P.loading = false;
         V.emit('state');
         persist();
@@ -165,30 +195,190 @@
     }
   }
 
-  function fail(t, e, wasAuto, tok = token) {
-    if (tok === failedToken) return; // o mesmo erro chega pelo play() e pelo evento 'error'
-    failedToken = tok;
-    const code = (e && e.code) || (e && e.name === 'NotSupportedError' ? 'codec' : 'error');
-    V.emit('play-error', { track: t, code, auto: wasAuto && fails > 0 });
-    if (code === 'permission') return; // espera o clique em "Permitir"
-    if (++fails <= 3 && wasAuto) next(false);
-    else fails = 0;
+  /* ---------- o que não toca ---------- */
+  // Com a janela minimizada ou a tela apagada ninguém vê um aviso nem escolhe outra música: a lista não pode parar por
+  // causa de um arquivo. O que não abre fica para trás, sem limite e sem passar pela tela, e a pessoa fica sabendo quando
+  // voltar (play-skip). Se nada mais abre, a lista para na primeira que falhou e diz por quê (play-stop).
+  const bad = new Set(); // ids: a lista passa direto por elas (ok), até uma tocar ou alguém mexer no player
+  const shut = new Set(); // rootIds: a pasta inteira, sem permissão ou que não está mais lá
+  let news = []; // { track, code, all }: as que ficaram para trás desde a última que tocou; all: a pasta toda dela
+  let opened = null; // { id, file, good }: o arquivo da próxima, aberto antes da hora
+  let flops = 0; // as que tentaram tocar e falharam, em seguida
+  let redo = null; // { id, n, at }: as novas tentativas da mesma música
+  let era = 0;
+  function clean() {
+    era++;
+    bad.clear();
+    shut.clear();
+    news = [];
+  }
+  // Alguém mexeu no player: tudo merece outra tentativa.
+  function fresh() {
+    clean();
+    flops = 0;
+    redo = null;
+  }
+  // Uma música começou: conta as que ficaram no caminho (ela mesma pode ter aberto na segunda chance).
+  function told() {
+    const list = news.filter((x) => x.track.id !== P.current);
+    clean();
+    if (list.length) V.emit('play-skip', { list });
   }
 
-  audio.addEventListener('error', () => {
-    if (!loadedId || audio.src === silent || !audio.error) return;
-    const id = loadedId;
+  async function miss(t, code, my = era) {
+    if (my !== era || bad.has(t.id)) return;
+    bad.add(t.id);
+    // Três da mesma pasta (ou duas que nem respondem): se a pasta inteira não está lá, como num HD desligado, não procura
+    // uma por uma.
+    const root = t.rootId;
+    const many = root && news.filter((x) => x.track.rootId === root).length > (code === 'slow' ? 0 : 1);
+    const all = code === 'permission' || (!!many && !(await within(L.rootOpens(root), 5000).catch(() => false)));
+    if (my !== era) return;
+    if (all && root) shut.add(root);
+    news.push({ track: t, code, all });
+  }
+
+  // Abre a próxima antes da hora: nos últimos segundos da atual ou, já em silêncio, à procura de uma que toque.
+  function prepare(id) {
+    const t = L.tracks.get(id);
+    const my = era;
+    const file = reach(t, false);
+    const mine = { id, file };
+    mine.good = file.then(
+      () => true,
+      async (e) => {
+        if (opened === mine) opened = null;
+        await miss(t, codeOf(e), my);
+        return false;
+      }
+    );
+    opened = mine;
+    return mine.good;
+  }
+
+  // A atual não tocou. Devolve true quando vem outra tentativa por aí.
+  function failed(t, code) {
+    if (failedToken === token) return true;
+    failedToken = token;
+    if (!wants) return false; // ficaria só pronta e parada: o motivo aparece quando a pessoa apertar play
+    if (code === 'permission' && how.picked) {
+      wants = false; // a pessoa escolheu esta: espera o clique em "Permitir"
+      V.emit('play-error', { track: t, code });
+      return false;
+    }
+    if (++flops > 8) return stop(t, code);
+    search(t, code);
+    return true;
+  }
+  const PATIENCE = 90000; // procurando em silêncio
+  async function search(t, code) {
+    const my = token;
+    const c = P.ctx;
+    const end = performance.now() + PATIENCE;
+    P.loading = true;
+    V.emit('state');
+    await miss(t, code);
+    if (my !== token) return;
+    if (how.back && c && !P.fromQueue && behind() >= 0) return void go(behind(), true, how);
+    for (let id = coming(); id && wants && performance.now() < end; id = coming()) {
+      const good = await (opened && opened.id === id ? opened.good : prepare(id));
+      if (my !== token) return;
+      if (good && wants) return void next(false);
+    }
+    if (wants) return void stop(t, code);
+    P.loading = false; // a pessoa pausou no meio da procura
+    V.emit('state');
+    persist();
+  }
+  // A que a lista tocaria agora. No aleatório que recomeça, a primeira da volta seguinte só sai na hora: vale qualquer uma.
+  const coming = () => peek(1) || (P.repeat === 'all' && P.ctx && P.ctx.ids.find(ok)) || null;
+
+  // Para de vez, com o motivo na tela. Tocar tenta de novo, do mesmo ponto.
+  function stop(t, code) {
+    const list = news;
+    fresh();
+    wants = false;
+    P.loading = false;
+    audio.pause();
+    V.emit('state');
+    persist();
+    V.emit('play-stop', { track: t, code, list });
+    return false;
+  }
+
+  // O navegador ou o sistema não deixou a música começar, e ninguém pediu para parar. No computador, uma nova tentativa
+  // costuma bastar. No celular quem está com o som é uma ligação ou outro app, e a Trilha não disputa com eles.
+  let nudged = -1;
+  function held(t) {
+    const my = token;
+    if (!wants) return false;
+    if (KEYS || nudged === my) return stop(t, 'held');
+    nudged = my;
+    P.loading = true;
+    setTimeout(() => {
+      if (my !== token) return;
+      if (wants) return void audio.play().then(told, () => my === token && held(t));
+      P.loading = false; // a pessoa pausou nesse meio-tempo
+      V.emit('state');
+    }, 1500);
+    return true;
+  }
+
+  // A música parou no meio. A saída de som falha quando um fone desliga ou o Windows troca de saída, e costuma voltar em
+  // instantes: tenta de novo, do mesmo ponto, esperando cada vez um pouco mais. Um arquivo ganha uma nova tentativa só (ele
+  // pode ter mudado desde que foi aberto).
+  const WAITS = [300, 1000, 2000, 4000, 8000, 10000];
+  function broke(why, at) {
+    const id = P.current;
+    const t = L.tracks.get(id);
+    const again = placed || why === 'sound'; // sem nem ter aberto, não adianta insistir
     loadedId = null;
     loadedFile = null;
-    if (id !== P.current) return; // a de antes, que ainda soava enquanto a nova abre
-    if (reused) return void load(id, !halt, P.pendingTime, false); // o arquivo mudou desde que foi aberto: busca de novo
-    fail(L.tracks.get(id), err(audio.error.code === 4 ? 'codec' : 'error'), true);
+    placed = false;
+    P.pendingTime = at;
+    if (!wants) return void V.emit('state'); // pausada: abre de novo quando a pessoa tocar
+    if (!redo || redo.id !== id) redo = { id, n: 0 };
+    redo.at = at;
+    const wait = why === 'sound' ? WAITS[redo.n] : redo.n ? undefined : 0;
+    redo.n++;
+    if (!again || wait === undefined) return void (why === 'sound' ? stop(t, why) : failed(t, why));
+    failedToken = token; // o play() que ainda esperava é da mesma falha
+    const my = token;
+    P.loading = true;
+    V.emit('state');
+    setTimeout(() => my === token && load(id, wants, { ...how, at, again: true }), wait);
+  }
+  audio.addEventListener('error', () => {
+    if (!loadedId || audio.src === silent || !audio.error) return;
+    if (loadedId === P.current) {
+      const { code, message } = audio.error;
+      const out = /RENDERER|CUBEB/.test(message || ''); // como o Chrome e o Firefox chamam a saída de som
+      return broke(out ? 'sound' : code === 4 ? 'codec' : 'error', placed ? audio.currentTime : P.pendingTime);
+    }
+    loadedId = null; // a de antes, que ainda soava enquanto a nova abre
+    loadedFile = null;
   });
+
+  // A vigia. Era para haver som, e o tempo da música não anda: seja qual for o motivo, a lista não fica muda para sempre.
+  let beat = -1;
+  let still = 0;
+  setInterval(() => {
+    const now = audio.currentTime;
+    const ctx = V.som.context();
+    const idle = !wants || !loadedId || loadedId !== P.current || now !== beat || (ctx && ctx.state === 'interrupted'); // uma ligação no iPhone
+    beat = now;
+    if (idle) return void (still = 0);
+    const fed = audio.readyState > 2; // há o que tocar: quem não anda é a saída de som
+    if (++still < (fed ? 3 : 6)) return;
+    still = 0;
+    if (audio.ended || audio.duration - now < 0.5) next(false);
+    else broke(fed ? 'sound' : 'slow', placed ? now : P.pendingTime);
+  }, 5000);
 
   /* ---------- navegação no contexto ---------- */
   const ok = (id) => {
     const t = L.tracks.get(id);
-    return !!t && L.available(t) && L.playable(t);
+    return !!t && L.available(t) && L.playable(t) && !bad.has(id) && !shut.has(t.rootId);
   };
   // Primeira posição tocável a partir de start, andando em dir (+1/-1); -1 se não houver.
   function findFrom(start, dir) {
@@ -201,13 +391,13 @@
   // repete: o que está ali só volta quando a lista acaba (next) ou começa de novo (playContext).
   const here = (c) => c.ids[c.order[c.pos]];
   const note = (c, id) => (c.past = [...c.past.filter((x) => x !== id), id]);
-  function go(pos, autoplay = true) {
+  function go(pos, autoplay = true, o) {
     const c = P.ctx;
-    if (pos !== c.pos) note(c, here(c));
+    if (pos !== c.pos && !bad.has(here(c))) note(c, here(c)); // a que não abriu não conta como tocada
     c.pos = pos;
     P.fromQueue = false;
     V.emit('queue');
-    return load(here(c), autoplay);
+    return load(here(c), autoplay, o);
   }
   // A música da lista já começou? Não, quando a lista acabou e está parada no começo da volta seguinte.
   const begun = () => P.fromQueue || isOn() || time() > 0;
@@ -248,6 +438,8 @@
   // pela primeira ou, com o aleatório ligado, por qualquer uma.
   function playContext(ids, index = null, src = null, opts = {}) {
     unlock();
+    fresh();
+    const picked = index != null;
     // O índice aponta para a lista recebida: desconta as músicas que já saíram da biblioteca antes
     // dele (uma lista na tela ainda sem redesenhar), senão toca a música errada.
     const gone = ids.map((id) => !L.tracks.has(id));
@@ -279,9 +471,8 @@
       c.pos = pos = alt;
     }
     inList = listIds();
-    fails = 0;
     V.emit('mode');
-    go(pos, true);
+    go(pos, true, { ask: true, picked });
   }
 
   // A playlist que está tocando, como ela estava da última vez que mudou: o que a pessoa puser nela depois entra no que
@@ -335,19 +526,32 @@
   }
 
   async function next(manual = true) {
-    if (manual) fails = 0;
+    if (manual) fresh();
+    const o = { ask: manual };
     if (!manual && P.repeat === 'one' && loadedId === P.current) {
       newListen();
       lastTime = 0;
       audio.currentTime = 0;
-      return audio.play().catch(() => {});
+      return audio.play().catch(() => held(L.tracks.get(P.current)));
     }
-    if (P.queue.length) return playQueued(P.queue.shift());
+    while (P.queue.length) {
+      const id = P.queue.shift();
+      if (ok(id)) return playQueued(id, o);
+      const t = L.tracks.get(id);
+      if (t && !bad.has(id)) news.push({ track: t, code: L.available(t) ? 'codec' : 'session' });
+    }
     const c = P.ctx;
-    if (!c) return;
-    const pos = findFrom(c.pos + 1, 1);
-    if (pos >= 0) return go(pos, true);
-    if (!c.ids.some(ok)) return;
+    const pos = c ? findFrom(c.pos + 1, 1) : -1;
+    if (pos >= 0) return go(pos, true, o);
+    const lives = !!c && c.ids.some(ok);
+    const again = lives && P.repeat === 'all';
+    // A lista não acabou: as que faltam é que não abrem. Fica na primeira delas, que ganha a última chance (search para nela).
+    const p = again || !c ? -1 : c.order.findIndex((i, p) => (p > c.pos || P.repeat === 'all') && bad.has(c.ids[i]));
+    if (p >= 0) return go(p, true, o);
+    if (!lives) {
+      wants = false;
+      return told();
+    }
     // A lista acabou: a volta seguinte começa ou, sem "repetir tudo", fica pronta e pausada. No aleatório ela tem outra ordem,
     // que não começa pela música que acabou de tocar.
     c.past = [];
@@ -357,10 +561,15 @@
       if (here(c) === P.current && c.pos + 1 < c.order.length) c.order.push(...c.order.splice(c.pos, 1));
     }
     c.pos = findFrom(c.pos, 1);
-    return go(c.pos, P.repeat === 'all');
+    const done = go(c.pos, again, o);
+    if (again) return done;
+    // Vista de longe, uma lista que acabou é igual a uma que parou sozinha: a tela diz.
+    told();
+    if (c.ids.length > 1) V.emit('play-end', { src: c.src, shuffle: P.shuffle });
+    return done;
   }
   // Uma música da fila conta como tocada nesta volta: se ela também está na lista, o aleatório não a traz de novo.
-  function playQueued(id) {
+  function playQueued(id, o) {
     const c = P.ctx;
     P.fromQueue = true;
     if (c) {
@@ -369,7 +578,7 @@
       if (p >= 0) c.order.splice(c.pos++, 0, c.order.splice(p, 1)[0]);
     }
     V.emit('queue');
-    return load(id, true);
+    return load(id, true, o);
   }
   // Onde, na ordem, esta música espera a vez (-1: não vem mais).
   const waiting = (id) => P.ctx.order.findIndex((i, p) => p > P.ctx.pos && P.ctx.ids[i] === id);
@@ -386,21 +595,24 @@
   function prev(force) {
     unlock();
     if ((time() > 3 && force !== true) || !P.ctx) return seek(0);
+    fresh();
+    const o = { ask: true, picked: true, back: true };
     if (P.fromQueue) {
       P.fromQueue = false;
       V.emit('queue');
-      return load(P.ctx.ids[P.ctx.order[P.ctx.pos]], true);
+      return load(P.ctx.ids[P.ctx.order[P.ctx.pos]], true, o);
     }
     const pos = behind();
     if (pos < 0) return seek(0);
-    return go(pos, true);
+    return go(pos, true, o);
   }
 
   // A música que viria com "próxima" (1) ou com "anterior" (-1), sem mudar nada: a capa que aparece por
   // baixo ao arrastar a do Fluxo. null: não há, ou só se sabe na hora (o aleatório que vai recomeçar).
   function peek(dir) {
     const c = P.ctx;
-    if (dir > 0 && P.queue.length) return P.queue[0];
+    const queued = dir > 0 && P.queue.find(ok);
+    if (queued) return queued;
     if (!c) return null;
     let pos = dir > 0 ? findFrom(c.pos + 1, 1) : P.fromQueue ? c.pos : behind();
     if (dir > 0 && pos < 0 && P.repeat === 'all' && !P.shuffle) pos = findFrom(0, 1);
@@ -414,15 +626,14 @@
       if (all.length) playContext(all, null, { type: 'songs', id: 'songs', name: 'Músicas' });
       return;
     }
-    if (loadedId !== P.current) {
-      if (!P.loading) return load(P.current, true, P.pendingTime);
-      halt = false; // já está abrindo: começa quando ficar pronta
-      return V.emit('state');
-    }
-    audio.play().catch((e) => e && e.name === 'NotSupportedError' && fail(L.tracks.get(P.current), e, false));
+    if (loadedId !== P.current && !P.loading) return retry();
+    wants = true;
+    if (P.loading) return V.emit('state'); // já está abrindo: começa quando ficar pronta
+    audio.play().catch(() => audio.paused && (wants = false));
   }
   const pause = () => {
-    halt = true; // se a música ainda está abrindo, ela fica pronta, mas não começa
+    wants = false; // se a música ainda está abrindo, ela fica pronta, mas não começa
+    V.emenda.drop(); // antes dela, senão a notificação continuaria dizendo que toca
     audio.pause();
     if (P.loading) V.emit('state');
   };
@@ -463,12 +674,14 @@
   function playAhead(n) {
     if (!(n >= 0 && n < ahead())) return;
     unlock();
-    if (n < P.queue.length) return void playQueued(P.queue.splice(0, n + 1).pop());
+    fresh();
+    const o = { ask: true, picked: true };
+    if (n < P.queue.length) return void playQueued(P.queue.splice(0, n + 1).pop(), o);
     const c = P.ctx;
     const pos = c.pos + 1 + n - P.queue.length;
-    if (!P.shuffle) return void go(pos, true);
+    if (!P.shuffle) return void go(pos, true, o);
     choose(c, c.order[pos]);
-    go(c.pos, true);
+    go(c.pos, true, o);
   }
   // Tira da lista a que está na posição p da ordem (nunca a que toca). Sai das duas, porque a ordem é sempre uma permutação
   // da lista (restore confere).
@@ -570,14 +783,22 @@
   }
 
   /* ---------- eventos do <audio> ---------- */
-  audio.addEventListener('play', () => V.emit('state'));
+  audio.addEventListener('play', () => {
+    if (loadedId && isPlaying()) wants = true; // também quando é o sistema que retoma, depois de uma ligação
+    V.emit('state');
+  });
   audio.addEventListener('pause', () => {
+    // Ninguém da Trilha pausou, e a música não acabou: o sistema precisou do som (uma ligação, outro app).
+    if (wants && audio.paused && !P.loading && loadedId === P.current && !audio.ended) {
+      if (!how.ask && audio.currentTime < 2) held(L.tracks.get(P.current));
+      else wants = false;
+    }
     V.emit('state');
     savePos();
     V.retro.flush();
   });
   audio.addEventListener('playing', () => {
-    fails = 0;
+    if (loadedId === P.current) P.loading = false;
     V.emit('state');
   });
   audio.addEventListener('waiting', () => V.emit('state'));
@@ -598,6 +819,8 @@
     const d = ct - lastTime;
     if (d > 0 && d < 1.5) listened += d;
     lastTime = ct;
+    if (listened > 1) flops = 0; // esta toca
+    if (redo && ct > redo.at + 3) redo = null;
     const t = L.tracks.get(loadedId);
     const dur = audio.duration || (t && t.duration) || 0;
     if (!counted && t && listened >= Math.min(30, Math.max(5, dur * 0.5))) {
@@ -605,25 +828,15 @@
       const at = L.countPlay(t.id, P.fromQueue ? { type: 'queue' } : P.ctx && P.ctx.src);
       V.retro.start(t.id, listened, at);
     } else if (counted) V.retro.progress(listened);
-    if (dur && dur - ct < 15 && !prefetched) prefetchNext();
+    // Com P.loading, esta ainda não disse quais ficaram para trás (told): as seguintes esperam.
+    if (wants && !P.loading && dur && dur - ct < 30 && P.repeat !== 'one') {
+      const id = peek(1);
+      if (id && id !== P.current && !(opened && opened.id === id)) prepare(id);
+    }
     V.emit('time');
     positionState();
     savePosSoon();
   });
-
-  function prefetchNext() {
-    let id = P.queue[0];
-    if (!id && P.ctx) {
-      const pos = findFrom(P.ctx.pos + 1, 1);
-      if (pos >= 0) id = P.ctx.ids[P.ctx.order[pos]];
-    }
-    if (!id || id === P.current || P.repeat === 'one') return;
-    const t = L.tracks.get(id);
-    if (!t || !ok(id)) return;
-    const blob = L.getFile(t, false);
-    blob.catch(() => (prefetched = null));
-    prefetched = { id, blob };
-  }
 
   /* ---------- Media Session ---------- */
   function mediaMeta(t) {
@@ -766,6 +979,7 @@
     if (P.ctx && !P.ctx.ids.every((id) => L.tracks.has(id))) P.ctx = pruneCtx(P.ctx);
     if (P.current && !L.tracks.has(P.current)) {
       token++; // um load() dessa música ainda esperando o arquivo não pode mais tocá-la
+      wants = false;
       V.retro.end();
       audio.pause();
       audio.removeAttribute('src');
@@ -785,7 +999,7 @@
 
   const isPlaying = () => !audio.paused && loadedId === P.current;
   // Tocando ou abrindo para tocar: é o que o botão mostra, e ele não pisca entre uma música e outra.
-  const isOn = () => (P.loading ? !halt : isPlaying());
+  const isOn = () => (P.loading ? wants : isPlaying());
   const ready = () => loadedId === P.current && placed;
   const time = () => (P.current ? (ready() ? audio.currentTime : P.pendingTime) || 0 : 0);
   const duration = () => {
@@ -793,12 +1007,17 @@
     const t = L.tracks.get(P.current);
     return (loadedId === P.current && isFinite(audio.duration) && audio.duration) || (t && t.duration) || 0;
   };
-  // Permite tentar de novo depois que a pessoa deu permissão à pasta.
-  const retry = () => P.current && load(P.current, true, time());
+  // Abre de novo a atual, de onde estava: depois de a pessoa permitir a pasta, ou de uma parada (stop).
+  const retry = () => {
+    if (!P.current) return;
+    fresh();
+    return load(P.current, true, { at: time(), ask: true, picked: true });
+  };
 
   Object.assign(P, {
-    unlock, load, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
+    unlock, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
     playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, level, restore, isPlaying, isOn, time, duration, retry, flush,
+    isBusy: () => wants, // também no instante entre uma música e outra
     isLoaded: () => loadedId === P.current,
     currentFile: () => loadedId === P.current ? loadedFile : null,
   });

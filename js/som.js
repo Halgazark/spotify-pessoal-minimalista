@@ -150,6 +150,7 @@
   let gains = null;
   let sleepT = 0;
   let tries = 0;
+  let broken = false; // a saída de som falhou (um fone que desligou, a troca de saída no Windows)
   let retryT = 0;
   let pulse = 0;
   let beat = -1;
@@ -162,7 +163,10 @@
       graph.output.connect(ctx.destination);
       graph.set(gains, true);
       ctx.addEventListener('statechange', watch);
-      ctx.addEventListener('error', watch);
+      ctx.addEventListener('error', () => {
+        broken = true;
+        watch();
+      });
     } catch {
       S.can = false; // sem equalizador neste navegador, mas tocando
       ctx = graph = null;
@@ -178,7 +182,7 @@
     if (!S.can || (!S.use && !source)) return;
     if (!ctx) make();
     if (!ctx) return;
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    if (ctx.state !== 'running') lift();
     clearTimeout(sleepT);
     if (audio.paused) sleep(); // se a música acabar não começando, volta a dormir
   }
@@ -207,17 +211,26 @@
     return !!source;
   }
 
+  // Põe o contexto para andar. Depois de uma falha na saída de som, o Chrome não responde só ao resume(): precisa do
+  // suspend() antes, mesmo já parado.
+  function lift() {
+    if (!broken) return void ctx.resume().catch(() => {});
+    const go = () => audio.paused || ctx.resume();
+    ctx.suspend().then(go, go).catch(() => {});
+  }
+
   // O navegador pode parar o contexto sozinho (uma ligação, a troca do fone). Com o <audio> passando por ele, a
   // música ficaria muda e parada sem pausar: insiste até voltar.
   function watch() {
     clearTimeout(retryT);
     if (!ctx || ctx.state === 'closed') return;
     if (ctx.state === 'running') {
-      tries = 0;
+      // Só vale como de volta se ficar: sem saída nenhuma, ele anda e falha de novo em seguida.
+      retryT = setTimeout(() => ((tries = 0), (broken = false)), 3000);
       return void (S.use && !source && !audio.paused && route());
     }
     if (audio.paused) return;
-    ctx.resume().catch(() => {});
+    lift();
     retryT = setTimeout(watch, Math.min(8000, 250 * 2 ** tries++));
   }
 

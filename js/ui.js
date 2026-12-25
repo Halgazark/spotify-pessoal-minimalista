@@ -1418,6 +1418,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   /* ---------- avisos ---------- */
   // key: um aviso novo do mesmo assunto (playlist, fila, curtir…) toma o lugar do anterior. Numa série de ações
   // parecidas só o último interessa, e a pilha cobriria os botões da lista. No máximo dois à vista.
+  // keep: diz por que a música parou, e não dá lugar a um aviso qualquer.
   function toast(msg, o = {}) {
     const box = $('#toasts');
     if (o.key) for (const x of [...box.children]) if (x.dataset.key === o.key) x.remove();
@@ -1434,9 +1435,17 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       };
       el.append(b);
     }
-    while (box.children.length >= 2) box.firstElementChild.remove();
+    el.keep = o.keep;
+    while (box.children.length >= 2) ([...box.children].find((x) => !x.keep) || box.firstElementChild).remove();
     box.append(el);
-    setTimeout(() => el.remove(), o.ms || (o.action ? 6000 : 3200));
+    // O tempo só conta com a janela à vista: um aviso que surge com ela minimizada espera a pessoa voltar.
+    const count = () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', count);
+      setTimeout(() => el.remove(), o.ms || (o.action ? 6000 : 3200));
+    };
+    document.addEventListener('visibilitychange', count);
+    count();
   }
   // Um clique num aviso não tira o foco de onde ele estava (de uma janela aberta, por exemplo).
   $('#toasts').addEventListener('mousedown', (e) => e.preventDefault());
@@ -1988,26 +1997,71 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     });
   }
 
-  /* ---------- erros de reprodução ---------- */
-  V.on('play-error', ({ track: t, code }) => {
-    if (!t) return;
-    if (code === 'permission') {
-      const root = L.roots.get(t.rootId);
-      return toast(`Permita o acesso à pasta${root ? ` “${root.name}”` : ''} para tocar.`, {
-        action: 'Permitir',
-        run: async () => {
-          const p = await L.rootPermission(t.rootId, true);
-          if (p === 'granted') {
-            P.retry();
-            V.emit('permission');
-          }
-        },
-      });
-    }
-    if (code === 'session') return toast(`“${t.title}” foi adicionada só para aquela sessão. Adicione a pasta de novo para ouvir.`, { action: 'Adicionar pasta', run: addFolder, ms: 7000 });
-    if (code === 'codec') return toast(`Este navegador não toca ${t.codec || 'este formato'}. ${t.codec === 'ALAC' ? 'No Safari funciona; ou converta para FLAC.' : ''}`.trim(), { ms: 6000 });
-    if (code === 'missing') return toast(`Não encontrei o arquivo de “${t.title}”. Ele pode ter sido movido ou apagado.`, { ms: 6000 });
-    toast(`Não deu para tocar “${t.title}”.`);
+  /* ---------- a música que não tocou ---------- */
+  const folderOf = (t) => (L.roots.has(t.rootId) ? ` “${L.roots.get(t.rootId).name}”` : '');
+  const permit = (t, then) => ({
+    action: 'Permitir',
+    run: async () => {
+      if ((await L.rootPermission(t.rootId, true)) !== 'granted') return;
+      if (then) then();
+      V.emit('permission');
+    },
+  });
+  // Uma música que não toca, com o que dá para fazer.
+  function cannot(t, code, o) {
+    const say = (msg, more) => toast(msg, { key: 'parou', ms: 6000, ...o, ...more });
+    if (code === 'permission') return say(`Permita o acesso à pasta${folderOf(t)} para tocar.`, permit(t, P.retry));
+    if (code === 'session') return say(`“${t.title}” foi adicionada só para aquela sessão. Adicione a pasta de novo para ouvir.`, { action: 'Adicionar pasta', run: addFolder });
+    if (code === 'codec') return say(`Este navegador não toca ${t.codec || 'este formato'}. ${t.codec === 'ALAC' ? 'No Safari funciona; ou converta para FLAC.' : ''}`.trim());
+    if (code === 'missing') return say(`Não encontrei o arquivo de “${t.title}”. Ele pode ter sido movido ou apagado.`);
+    if (code === 'read') return say(`Não consegui ler o arquivo de “${t.title}”.`);
+    if (code === 'slow') return say(`“${t.title}” demorou demais para abrir.`);
+    say(`Não deu para tocar “${t.title}”.`);
+  }
+  V.on('play-error', ({ track: t, code }) => t && cannot(t, code));
+
+  // Por que uma, ou várias, ficaram para trás.
+  const WHY = {
+    missing: ['não encontrei o arquivo', 'não encontrei os arquivos'],
+    read: ['não consegui ler o arquivo', 'não consegui ler os arquivos'],
+    slow: ['o arquivo demorou demais para abrir', 'os arquivos demoraram demais para abrir'],
+    codec: ['este navegador não toca esse formato', 'este navegador não toca esses formatos'],
+    session: ['ela foi adicionada só para aquela sessão', 'elas foram adicionadas só para aquela sessão'],
+  };
+  const why = (list) => {
+    const same = list.every((x) => x.code === list[0].code) && WHY[list[0].code];
+    return (same || ['o arquivo não abriu', 'os arquivos não abriram'])[list.length > 1 ? 1 : 0];
+  };
+  // A lista passou sozinha por cima do que não abre (player.js). Enquanto o aviso está na tela (com a janela minimizada, ele
+  // espera a pessoa voltar), as próximas somam com estas.
+  let skipped = [];
+  V.on('play-skip', ({ list }) => {
+    if (!$('#toasts [data-key="pulada"]')) skipped = [];
+    skipped.push(...list);
+    const all = skipped.find((x) => x.all);
+    const shut = all && all.code === 'permission';
+    const msg = all
+      ? `As músicas da pasta${folderOf(all.track)} foram puladas: ${shut ? 'falta permitir o acesso' : 'ela não está mais lá'}.`
+      : `${skipped.length > 1 ? `${skipped.length} músicas foram puladas` : `“${skipped[0].track.title}” foi pulada`}: ${why(skipped)}.`;
+    toast(msg, { key: 'pulada', ms: 8000, ...(shut && permit(all.track)) });
+  });
+  // Nada mais toca: a música está parada na tela, e aqui está o motivo.
+  V.on('play-stop', ({ track: t, code, list }) => {
+    const say = (msg, action) => toast(msg, { key: 'parou', keep: true, ms: 12000, action, run: () => P.play() });
+    if (code === 'sound') return say('A música parou: a saída de som não respondeu.', 'Continuar');
+    if (code === 'held') return say(`“${t.title}” não começou sozinha.`, 'Tocar');
+    if (code === 'permission' || list.length < 2) return cannot(t, code, { keep: true, ms: 12000 });
+    say(`Parei em “${t.title}”: ${list.some((x) => x.all) ? `a pasta${folderOf(t)} não está mais lá` : `daqui em diante ${why(list)}`}.`, 'Tentar de novo');
+  });
+  // A lista acabou. Para quem estava longe, parece igual a ela ter parado sozinha.
+  V.on('play-end', ({ src, shuffle }) => {
+    const name = src && src.name ? (src.type === 'search' ? src.name : `“${src.name}”`) : '';
+    const msg = src && src.type === 'songs' ? 'Todas as suas músicas já tocaram.' : shuffle ? `Todas as músicas ${name ? 'de ' + name : 'da lista'} já tocaram.` : `${name || 'A lista'} terminou.`;
+    toast(msg, { key: 'parou', keep: true, ms: 8000, action: 'Tocar de novo', run: () => P.play() });
+  });
+  V.on('state', () => {
+    const el = $('#toasts [data-key="parou"]');
+    if (el && P.isPlaying()) el.remove(); // já está tocando de novo
   });
 
   /* ---------- eventos globais ---------- */

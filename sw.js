@@ -34,6 +34,7 @@ const SHELL = [
   "js/rede.js",
   "js/sync.js",
   "js/player.js",
+  "js/emenda.js",
   "js/verso.js",
   "js/curvas.js",
   "js/som.js",

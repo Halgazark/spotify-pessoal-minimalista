@@ -766,22 +766,33 @@
   }
 
   // Devolve o Blob do áudio. ask=true pode abrir o pedido de permissão (só dentro de um clique).
+  // Se não der, o erro tem code: 'session', 'missing' (o arquivo não está mais lá), 'permission' ou 'read' (está, e não abre).
   async function getFile(t, ask) {
+    const no = (code, msg) => Object.assign(new Error(msg), { code });
     if (t.src === 'demo') return V.demo.render(t);
     if (t.src === 'session') {
       const f = L.session.get(t.id);
-      if (!f) throw Object.assign(new Error('indisponível'), { code: 'session' });
+      if (!f) throw no('session', 'indisponível');
       return f;
     }
     const m = await store.get('media', t.id);
-    if (!m) throw Object.assign(new Error('arquivo não encontrado'), { code: 'missing' });
-    if (m.blob) return m.blob;
-    if (m.handle) {
-      const p = await rootPermission(t.rootId, ask);
-      if (p !== 'granted') throw Object.assign(new Error('sem permissão'), { code: 'permission' });
-      return m.handle.getFile();
+    if (m && m.blob) return m.blob;
+    if (!m || !m.handle) throw no('missing', 'arquivo não encontrado');
+    const p = await rootPermission(t.rootId, ask);
+    if (p === 'missing') throw no('missing', 'a pasta não está mais na biblioteca');
+    if (p !== 'granted') throw no('permission', 'sem permissão');
+    return m.handle.getFile().catch((e) => {
+      throw no(e.name === 'NotFoundError' ? 'missing' : e.name === 'NotAllowedError' ? 'permission' : 'read', e.message);
+    });
+  }
+  // A pasta conectada ainda está lá, com alguma coisa dentro? (Um HD desligado, uma pasta que mudou de lugar.)
+  async function rootOpens(rootId) {
+    const r = L.roots.get(rootId);
+    try {
+      return !!r && !!r.handle && !(await r.handle.keys().next()).done;
+    } catch {
+      return false;
     }
-    throw Object.assign(new Error('arquivo não encontrado'), { code: 'missing' });
   }
 
   // Letra de uma música. No banco: { id, text, own }, e own é o texto que veio no arquivo, guardado quando outra
@@ -1780,7 +1791,7 @@
   Object.assign(L, {
     VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, fileTitle, repath, parseLRC, coverFromBytes, coverURL, coverColor,
     coverOf, setArt, keepArt, applyArt, cleanArt, webOk, artSaved,
-    rebuild, changed, sorted, playable, available, getFile, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
+    rebuild, changed, sorted, playable, available, getFile, rootOpens, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     saveTrack, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
     createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,
