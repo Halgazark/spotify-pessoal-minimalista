@@ -274,11 +274,14 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
   - Em **Tocando agora → Capa**, toque na imagem para ver só a capa, o título, o artista, o verso atual, a barra de progresso e os botões **Anterior**, **Tocar/Pausar** e **Próxima**. A barra continua funcionando e você pode tocar no verso para abrir a letra inteira.
   - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
 - **Modo CD**. Use o botão de CD ou vá a **Ajustes → Interface → Modo CD**. No alto, **Coleção** e **Tocando** levam direto ao destino escolhido. A Trilha lembra onde você parou.
-  - Em **Coleção**, escolha **Álbuns** ou **Playlists**. Deslize as capas ou use as setas. A lupa procura na biblioteca. O botão à direita abre **A seguir**. Você pode procurar outro CD enquanto o atual toca.
-  - Toque na capa ou em **Abrir encarte**. Escolha uma faixa para ouvi-la ou toque em **Letras** para ler. Deslize para folhear. **Voltar às capas** fecha o encarte de qualquer página. **Voltar** ou **Esc** passa pelo índice antes de chegar à caixa.
+  - Em **Coleção**, escolha **Álbuns** ou **Playlists**. Deslize as capas ou use as setas. A lupa busca na biblioteca inteira. O botão à direita abre **A seguir**.
+  - **Ordenar → Artista e ano** junta os CDs de cada artista, do mais antigo ao mais novo. Você também pode ordenar por título, ano mais novo, adições recentes ou mais tocados. Nas playlists, escolha nome, alteração, criação ou número de faixas. A Trilha guarda as duas escolhas no aparelho e mantém as faixas na ordem original.
+  - **Artistas** mostra quantos álbuns cada artista tem. Toque em um nome para ver só os CDs dele. O **×** ao lado do nome mostra todos de novo. O filtro dura até você limpá-lo, abrir um álbum de outro artista pela lupa ou sair do Modo CD.
+  - **Lista** mostra as capas na ordem escolhida e respeita o filtro. Busque por álbum, artista ou ano, mesmo sem acentos. Nas playlists, busque pelo nome. Toque num resultado para ir à caixa sem mudar a música.
+  - Toque na capa ou em **Abrir encarte**. Em **Faixas**, escolha uma música para ouvir. Em **Letras**, deslize para folhear. **Capas** volta direto às caixas. **Voltar** ou **Esc** passa pelas faixas antes de chegar à caixa.
   - Toque na parte prateada ou puxe-a para a direita para colocar o disco no aparelho. O botão **Ouvir CD** faz o mesmo. **Ver CD** mostra o que já toca, sem reiniciar a faixa.
-  - **Tocando** mostra o disco atual, mesmo que você tenha escolhido outra caixa para folhear. Para voltar ao encarte ou às caixas, toque em **Coleção**.
-  - O visor mostra a posição na música e o número da faixa no encarte, inclusive no aleatório. Ao pausar, o disco desacelera até parar. Com a opção de reduzir movimento do aparelho, a impressão fica parada.
+  - Toque na miniatura junto aos controles ou em **Tocando** para ver o disco atual. **Coleção** volta à caixa ou à página do encarte onde você estava, mesmo depois de mudar de faixa. Se já estiver no encarte, tocar em **Coleção** volta às capas.
+  - Em **Tocando**, o CD simula alta rotação. A tinta forma anéis estáveis e os reflexos ficam no lugar. Pause para ler o rótulo. A faixa, o artista, o visor e o progresso continuam visíveis durante a música. Com a opção de reduzir movimento do aparelho, a impressão fica nítida também durante a reprodução.
   - Toque na capa da direita para tocar a próxima música ou na da esquerda para voltar à faixa anterior. As prévias seguem a fila, inclusive no aleatório. No celular deitado, use o gesto de arrastar ou os botões.
   - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
   - Arraste o CD à esquerda para ver o nome da próxima faixa ou à direita para ver a anterior. Solte para trocar ou volte ao centro para desistir.
@@ -621,7 +624,7 @@ js/ordem.js         arrumar "A seguir" (V.ordem): arrastar, tirar e as teclas, n
 js/ui.js            peças de interface (V.ui): navegação, lista virtual, menus, diálogos, barra, fila
 js/views.js         as telas (V.views): início, busca, álbuns, artista, playlists, Retrospectiva, ajustes...
 js/montar.js        a tela de montar uma playlist (V.montar) e as sugestões embaixo de cada uma
-js/cd.js            a impressão e o giro do CD
+js/cd.js            a impressão e o efeito de alta rotação do CD
 css/cd.webp         a superfície prateada do CD, gerada com tools/cd.mjs
 js/fluxo.js         a interface Modo CD (V.fluxo): campo de cor, disco, onda da música, letra, descanso
 js/rio.js           o rio do Modo CD: o que ouvir em seguida, em abas, e os álbuns abertos dentro dele

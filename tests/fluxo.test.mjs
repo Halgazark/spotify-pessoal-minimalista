@@ -72,30 +72,35 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
   ok(ms < 400, `10 min de áudio em ${ms.toFixed(0)} ms (amostragem)`);
 }
 
-/* ---------- motor do CD, independente da taxa de quadros ---------- */
+/* ---------- impressão fixa do CD ---------- */
 {
-  const run = hz => {
-    const motor = V.cd.motor();
-    let angle;
-    for (let i = 0; i <= hz; i++) angle = motor.advance(1000 * i / hz, true);
-    return angle;
-  };
-  ok(Math.abs(run(30) - run(120)) < .05, 'mesmo giro a 30 e 120 Hz');
-  const m = V.cd.motor();
-  eq(m.advance(0, true), 0, 'partida sem salto');
-  const start = m.advance(100, true);
-  const ramp = m.advance(200, true);
-  ok(start > 0 && ramp > 2 * start, 'acelera');
-  const stop = m.advance(300, false);
-  ok(stop > ramp && m.advance(400, false) - stop < stop - ramp, 'freia sem inverter o giro');
-  for (let i = 5; i <= 14; i++) m.advance(i * 100, false);
-  ok(!m.moving(), 'para completamente');
-  const angle = m.advance(1500, false);
-  eq(m.advance(60000, true), angle, 'retoma do mesmo ponto');
-  m.freeze();
-  eq(m.advance(120000, true), angle, 'ocultar não acumula tempo de giro');
-  m.freeze(true);
-  eq(m.advance(130000, false), 0, 'impressão alinhada com movimento reduzido');
+  const album = { title: 'Luz <azul>', artist: 'A & B', year: '2025', count: 3 };
+  const svg = V.cd.print(album);
+  ok(svg.includes('Luz &lt;azul&gt;'), 'título como texto');
+  ok(svg.includes('A &amp; B'), 'artistas como texto');
+  ok(svg.includes('3 FAIXAS') && svg.includes('2025'), 'ano e quantidade de faixas');
+  ok(!/<animate|rotate\(/i.test(svg), 'impressão sem rotação');
+  const list = V.cd.print({ ...album, title: 'A'.repeat(80), artist: 'PLAYLIST', year: '', count: 1 });
+  ok(list.includes('…') && list.includes('PLAYLIST'), 'título comprido de playlist');
+  ok(!list.includes(' · ') && list.includes('1 FAIXA<'), 'faixa única sem ano');
+  ok(V.cd.print({ ...album, count: 1000 }).includes('>ÁUDIO<'), 'contagem grande cabe no rótulo');
+  eq(V.cd.print(album), svg, 'o mesmo álbum conserva a impressão');
+}
+
+/* ---------- exposição em alta rotação ---------- */
+{
+  const pixel = new Uint8ClampedArray(4 * 4 * 4);
+  const at = (x, y) => (4 * y + x) * 4;
+  pixel.set([255, 0, 0, 255], at(1, 1));
+  const red = V.cd.exposure(pixel, 4);
+  eq(red[0], [255, 0, 0, .25], 'um quarto do anel coberto, sem escurecer a tinta');
+  eq(red[1], [0, 0, 0, 0], 'tinta não escorre de um raio a outro');
+  pixel.set([0, 0, 255, 255], at(2, 2));
+  eq(V.cd.exposure(pixel, 4)[0], [128, 0, 128, .5], 'mistura no mesmo raio');
+  pixel.set([0, 0, 0, 0], at(2, 2));
+  pixel.set([0, 0, 0, 0], at(1, 1));
+  pixel.set([255, 0, 0, 255], at(1, 2));
+  eq(V.cd.exposure(pixel, 4), red, 'o ângulo de partida não afeta a exposição');
 }
 
 /* ---------- calmWave: a ondulação regular ---------- */

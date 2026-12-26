@@ -921,15 +921,44 @@ async function disco() {
   await step('o CD acompanha a reprodução e a onda controla a posição', async () => {
     await p.locator('#fx-visual').tap();
     ok(await p.locator('.fx-cd').isVisible(), 'botão ativa o CD');
-    const rotation = () => js(() => document.querySelector('.cd-ink').style.transform);
-    const before = await rotation();
-    await until(a => document.querySelector('.cd-ink').style.transform !== a, before, 'giro da impressão');
+    await until(() => document.querySelector('#fx-deck.playing'), null, 'visor de reprodução');
+    const still = async (on) => {
+      await until(playing => {
+        const disc = document.querySelector('.fx-cd.exposed');
+        const opacity = sel => getComputedStyle(document.querySelector(sel)).opacity;
+        return disc && !disc.getAnimations({ subtree: true }).length
+          && opacity('.cd-trace') === (playing ? '1' : '0')
+          && opacity('.cd-ink') === (playing ? '0' : '1')
+          && opacity('.cd-arc') === '0';
+      }, on, 'exposição do disco pronta');
+      ok(await js(playing => {
+        const axis = getComputedStyle(document.querySelector('.cd-optic'), '::after');
+        const parts = document.querySelectorAll('.fx-cd, .cd-optic, .cd-ink, .cd-arc, .cd-trace, .fx-field, .fx-field i');
+        return axis.opacity === (playing ? '1' : '0') && [...parts].every(el =>
+          getComputedStyle(el).transform === 'none' && !el.getAnimations().length);
+      }, on), 'disco, impressão e fundo estáveis com o acabamento correto do eixo');
+    };
+    await still(true);
+    const time = await js(() => V.player.time());
+    const pixels = () => js(() => {
+      const c = document.querySelector('.cd-trace');
+      const rgba = c.getContext('2d').getImageData(c.width / 2, 0, 1, c.height / 2).data;
+      return Array.from(rgba).filter((_, i) => i % 4 === 3);
+    });
+    const profile = await pixels();
+    ok(profile.some(a => a > 5), 'há tinta na exposição');
+    await p.waitForTimeout(500);
+    ok(JSON.stringify(profile) === JSON.stringify(await pixels()), 'traço estável durante a escuta');
+    await still(true);
+    ok(await js(t => V.player.time() > t, time), 'o CD fixo acompanha áudio em progresso');
     await p.locator('#fx-play').tap();
     await until(() => !V.player.isPlaying(), null, 'pausa');
-    await p.waitForTimeout(1100);
-    const stopped = await rotation();
-    await p.waitForTimeout(180);
-    ok(await rotation() === stopped, 'o disco deve parar depois de frear');
+    await still(false);
+    await p.locator('#fx-play').tap();
+    await g.playing();
+    await still(true);
+    await p.locator('#fx-play').tap();
+    await until(() => !V.player.isPlaying(), null, 'pausa antes da busca');
     await p.locator('#fx-wave').tap();
     await until(() => Math.abs(V.player.time() / V.player.duration() - .5) < .03, null, 'posição na metade da faixa');
     ok(await js(() => !V.player.isPlaying()), 'buscar não deve tirar da pausa');

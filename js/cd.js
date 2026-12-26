@@ -1,32 +1,10 @@
 /* Trilha · cd.js
- * O metal reflete o ambiente. A impressão e as presilhas giram com o disco.
- * Só o relógio de fluxo.js move o CD. Pausar e retomar preservam o ângulo, inclusive durante a frenagem.
+ * Em velocidade, cada ponto de tinta deixa um traço circular. A luz da sala continua no mesmo lugar.
+ * Calculamos a exposição de uma volta por impressão, sem mover a imagem na tela.
  */
 (() => {
   const V = window.V;
   const { lib: L, player: P, u } = V;
-
-  // Integra a velocidade ao longo do intervalo, em vez de avançar um passo por quadro.
-  function motor() {
-    let speed = 0, angle = 0, last = null;
-    function advance(now, playing) {
-      const dt = last === null ? 0 : Math.min(.1, Math.max(0, now - last) / 1000);
-      const target = playing ? 112 : 0; // giro em câmera lenta para acompanhar a impressão
-      const tau = playing ? .32 : .14;
-      const gain = -Math.expm1(-dt / tau);
-      angle = (angle + target * dt + (speed - target) * tau * gain) % 360;
-      speed += (target - speed) * gain;
-      if (Math.abs(speed - target) < .5) speed = target;
-      last = speed || playing ? now : null;
-      return angle;
-    }
-    function freeze(reset) {
-      last = null;
-      speed = 0;
-      if (reset) angle = 0;
-    }
-    return { advance, freeze, moving: () => speed !== 0 };
-  }
 
   // A serigrafia usa o título do objeto escolhido, inclusive para uma playlist com vários artistas.
   function label(t) {
@@ -60,16 +38,72 @@
     </svg>`;
   }
 
+  // Média angular em anéis de um pixel. Transparência entra na média, sem escurecer as bordas das letras.
+  function exposure(pixels, size) {
+    const radius = size / 2;
+    const rings = Array.from({ length: radius }, () => [0, 0, 0, 0, 0]);
+    for (let y = 0, offset = 0; y < size; y++) {
+      const dy = y + .5 - radius;
+      for (let x = 0; x < size; x++, offset += 4) {
+        const dx = x + .5 - radius;
+        const ring = rings[Math.floor(Math.sqrt(dx * dx + dy * dy))];
+        if (!ring) continue;
+        const a = pixels[offset + 3];
+        ring[0] += pixels[offset] * a;
+        ring[1] += pixels[offset + 1] * a;
+        ring[2] += pixels[offset + 2] * a;
+        ring[3] += a;
+        ring[4]++;
+      }
+    }
+    return rings.map(([r, g, b, a, n]) => a ? [Math.round(r / a), Math.round(g / a), Math.round(b / a), a / (255 * n)] : [0, 0, 0, 0]);
+  }
+
   V.cd = disc => {
     const ink = disc.querySelector('.cd-ink');
-    const optic = disc.querySelector('.cd-optic');
-    const spin = motor();
-    let id, lastAngle;
-    function rotate(angle) {
-      if (angle === lastAngle) return;
-      lastAngle = angle;
-      ink.style.transform = 'rotate(' + angle + 'deg)';
-      optic.style.transform = 'rotate(' + (1.4 * Math.sin(angle * Math.PI / 180)) + 'deg)';
+    const trace = disc.querySelector('.cd-trace');
+    const arc = disc.querySelector('.cd-arc');
+    let id;
+    // A origem é o mesmo SVG local com os nomes já escapados. O trabalho independe do tamanho da tela.
+    async function develop(svg) {
+      try {
+        const size = trace.width;
+        const half = size / 2;
+        const img = new Image();
+        const copy = svg.cloneNode(true);
+        copy.setAttribute('width', size);
+        copy.setAttribute('height', size);
+        copy.setAttribute('font-family', 'sans-serif');
+        copy.setAttribute('color', getComputedStyle(ink).color);
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
+        await img.decode();
+        if (ink.firstElementChild !== svg) return; // já está em outro CD
+        const ctx = trace.getContext('2d', { willReadFrequently: true });
+        ctx.clearRect(0, 0, size, size);
+        ctx.drawImage(img, 0, 0);
+        const rings = exposure(ctx.getImageData(0, 0, size, size).data, size);
+        const light = ctx.createRadialGradient(half, half, 0, half, half, half);
+        rings.forEach(([r, g, b, a], i) => light.addColorStop((i + .5) / half, 'rgba(' + [r, g, b, a].join(',') + ')'));
+        ctx.clearRect(0, 0, size, size);
+        ctx.fillStyle = light;
+        ctx.fillRect(0, 0, size, size);
+        // Exposição intermediária de 20°. Todas as amostras formam uma única imagem fora da animação.
+        const mid = arc.getContext('2d');
+        const center = arc.width / 2;
+        mid.clearRect(0, 0, arc.width, arc.height);
+        mid.save();
+        mid.globalCompositeOperation = 'lighter';
+        mid.globalAlpha = 1 / 25;
+        for (let i = -12; i <= 12; i++) {
+          const a = i * Math.PI / 216;
+          mid.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), center, center);
+          mid.drawImage(img, -center, -center, arc.width, arc.height);
+        }
+        mid.restore();
+        disc.classList.add('exposed');
+      } catch {
+        // Se o navegador recusar a leitura do canvas, permanece a impressão nítida e imóvel.
+      }
     }
     function fit() {
       for (const el of ink.querySelectorAll('text[data-width]')) {
@@ -90,20 +124,13 @@
         const key = JSON.stringify(data);
         if (key === id) return;
         id = key;
-        spin.freeze(true);
-        rotate(0);
+        disc.classList.remove('exposed');
         ink.innerHTML = data ? print(data) : '';
         if (ink.clientWidth) fit();
-      },
-      frame(now, playing) {
-        rotate(spin.advance(now, playing));
-        return spin.moving() || playing;
-      },
-      freeze(reset = false) {
-        spin.freeze(reset);
-        if (reset) rotate(0);
+        if (data) void develop(ink.firstElementChild);
       }
     };
   };
-  V.cd.motor = motor;
+  V.cd.print = print;
+  V.cd.exposure = exposure;
 })();

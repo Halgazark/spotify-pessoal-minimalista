@@ -1,4 +1,4 @@
-// As caixas, o encarte e a passagem ao aparelho de CD no Fluxo.
+// As caixas, o encarte e a passagem ao aparelho no Modo CD.
 import { start, ok, PHONE } from './navegador.mjs';
 const t = await start();
 const g = await t.open('coleção', { ...t.devices[PHONE], viewport: { width: 390, height: 805 } });
@@ -40,18 +40,18 @@ await step('abre, lê e folheia sem trocar a música. Voltar fecha uma página p
   await g.back();
   ok(await title() === album, 'voltar à capa');
 });
-await step('Ver CD mantém a posição, gira, pausa e retorna à coleção', async () => {
+await step('Ver CD mantém a posição, pousa na bandeja e volta à coleção depois da pausa', async () => {
   await tap('load');
   ok(await js(id => V.player.current === id && V.player.time() > 5 && V.player.isPlaying(), playing), 'reiniciou');
-  const rotation = () => js(() => document.querySelector('.cd-ink').style.transform);
-  const before = await rotation();
-  await until(a => document.querySelector('.cd-ink').style.transform !== a, before, 'giro da impressão');
+  await until(() => {
+    const disc = document.querySelector('.fx-cd');
+    return disc.offsetWidth && !disc.getAnimations({ subtree: true }).length && getComputedStyle(disc).transform === 'none';
+  }, null, 'CD assentado na bandeja');
+  const timer = await p.locator('.cd-clock').textContent();
+  await until(t => document.querySelector('.cd-clock').textContent !== t, timer, 'visor avançar');
   await p.locator('#fx-play').tap();
-  await until(() => !V.player.isPlaying(), null, 'pausa');
-  await p.waitForTimeout(1100);
-  const stopped = await rotation();
-  await p.waitForTimeout(180);
-  ok(await rotation() === stopped, 'o disco deve parar depois de frear');
+  await until(() => !V.player.isPlaying() && !document.querySelector('#fx-deck.playing'), null, 'pausa');
+  ok(await js(() => getComputedStyle(document.querySelector('.cd-ink')).transform === 'none'), 'a impressão fica na posição de leitura');
   ok(await p.locator('#fx-track-number').textContent() === 'Faixa 01 / 03', 'numeração');
   await g.back();
   ok(await title() === album, 'esqueceu a caixa');
@@ -116,17 +116,23 @@ await step('setas e movimento reduzido, em telas pequenas, deitadas e grandes', 
   await p.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
   await p.locator('#fx-visual').tap();
   await p.waitForTimeout(200);
-  ok(await js(() => document.querySelector('.cd-ink').style.transform === 'rotate(0deg)'), 'reduzir movimento alinha o rótulo');
+  ok(await js(() => {
+    const el = document.querySelector('.cd-optic');
+    return getComputedStyle(el, '::after').transitionDuration === '0s'
+      && getComputedStyle(document.querySelector('.cd-ink')).transform === 'none'
+      && getComputedStyle(document.querySelector('.cd-ink')).opacity === '1'
+      && getComputedStyle(document.querySelector('.cd-trace')).opacity === '0';
+  }), 'reduzir movimento mantém o rótulo fixo e dispensa a transição do eixo');
   await p.locator('#fx-books').tap();
   await btn('open').press('ArrowRight');
   ok(await title() !== album, 'teclado');
   await btn('open').press('ArrowLeft');
   ok(await title() === album, 'volta pelo teclado');
-  for (const [width, height] of [[320,568],[390,805],[740,360],[800,1280],[1280,720]]) {
+  for (const [width, height] of [[320,568],[390,805],[600,340],[740,360],[800,1280],[1280,720]]) {
     await p.setViewportSize({ width,height });
     for (const part of ['.cd-actions', '.cd-heading', '.cd-leaf footer']) {
       if (part === '.cd-heading') await tap('open');
-      const bad = await js(part => [...document.querySelectorAll(part + ' button, #fx-visual, .cd-nav button, #fx-play')].filter(b => {
+      const bad = await js(part => [...document.querySelectorAll(part + ' button, #fx-visual, .cd-nav button, .cd-tools button, #fx-play')].filter(b => {
         const r = b.getBoundingClientRect();
         return r.width && (r.top < -1 || r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || !b.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2)));
       }).map(b => b.outerHTML.slice(0, 90)), part);
@@ -134,6 +140,122 @@ await step('setas e movimento reduzido, em telas pequenas, deitadas e grandes', 
     }
     await tap('earlier');
   }
+});
+const sortBy = async name => {
+  await tap('sort');
+  await p.locator('.menu button').filter({ hasText: name }).tap();
+  await p.waitForTimeout(150);
+};
+const list = p.locator('.cd-result b');
+const field = p.locator('.cd-index input');
+await step('ordenar por artista reúne os álbuns por ano e preserva a caixa e a faixa', async () => {
+  await p.setViewportSize({ width: 390, height: 805 });
+  await tap('album');
+  const id = await js(() => V.player.current);
+  await sortBy('Artista e ano');
+  ok(await title() === album, 'mudou de caixa');
+  await tap('index');
+  ok(await p.locator('.cd-results h3').first().textContent() === 'Ana Lume', 'primeiro artista');
+  ok((await list.allTextContents()).slice(0,2).join('/') === 'Noite na Cidade/Janela Aberta', 'ordem dos discos de Ana');
+  ok(await p.locator('.cd-result[aria-current] b').textContent() === album, 'caixa marcada');
+  await field.fill('não existe');
+  ok(await p.locator('.cd-results [role=status]').isVisible(), 'busca vazia');
+  await field.fill('ceu 2022');
+  ok(await list.count() === 1, 'busca sem acento por duas palavras');
+  await list.first().tap();
+  await p.waitForSelector('.cd-index', { state: 'hidden' });
+  ok(await title() === 'Órbita Baixa' && await js(prev => V.player.current === prev, id), 'a lista só abre a capa');
+});
+await step('filtro de artista, acesso às letras, troca de música e volta ao lugar de leitura', async () => {
+  await tap('artist');
+  await field.fill('lume');
+  ok((await p.locator('.cd-result').first().textContent()).includes('2 álbuns'), 'total de CDs');
+  await field.press('Enter');
+  await p.waitForSelector('[data-book=artist].active');
+  ok(await title() === 'Noite na Cidade', 'primeiro CD desse artista');
+  await tap('index');
+  ok(await list.count() === 2, 'a lista respeita o artista');
+  await g.back();
+  await tap('open');
+  await tap('lyrics');
+  ok(await btn('lyrics').getAttribute('aria-pressed') === 'true', 'aba Letras');
+  await tap('tracks');
+  ok(await p.locator('.cd-row').count() === 2, 'aba Faixas');
+  await p.locator('.cd-now').tap();
+  await p.waitForSelector('.fx-cd');
+  const id = await js(() => V.player.current);
+  await p.locator('#fx-next').tap();
+  await until(prev => V.player.current !== prev, id, 'avançar uma música');
+  await g.back();
+  ok(await p.locator('.cd-heading h2').textContent() === 'Noite na Cidade', 'Voltar perdeu o encarte');
+  ok(await js(() => document.activeElement.dataset.book === 'tracks'), 'foco de volta às faixas');
+  await tap('lyrics');
+  await p.locator('.cd-now').tap();
+  await p.locator('#fx-books').tap();
+  ok(await btn('lyrics').getAttribute('aria-pressed') === 'true', 'Coleção perdeu a página da letra');
+  await p.locator('#fx-books').tap();
+  ok(await title() === 'Noite na Cidade' && await btn('artist').textContent() === 'Ana Lume', 'volta às capas com filtro');
+  await tap('artist');
+  await tap('index');
+  ok(await list.count() === 6, 'limpar filtro');
+  await p.locator('.cd-dismiss').tap();
+});
+await step('ordem por ano e outros critérios não mudam o CD selecionado', async () => {
+  const selected = await title();
+  await sortBy('Ano mais novo');
+  await tap('index');
+  ok(await p.locator('.cd-results h3').first().textContent() === '2025' && await list.first().textContent() === album, 'ano decrescente');
+  await g.back();
+  for (const name of ['Mais tocados', 'Adicionados recentemente', 'Título de A a Z', 'Artista e ano']) {
+    await sortBy(name);
+    ok(await title() === selected, name);
+  }
+});
+await step('playlists têm sua própria ordem, busca por nome e não mudam a sequência das faixas', async () => {
+  const extra = await js(() => {
+    const missing = Array.from({ length: 12 }, (_, i) => 'ausente-' + i);
+    return V.lib.createPlaylist('A seleção', [...V.lib.tracks.keys()].slice(0, 2).concat(missing)).id;
+  });
+  const ids = await js(id => V.lib.playlists.get(id).ids.join(','), pl);
+  await tap('playlist');
+  ok(await btn('artist').isHidden(), 'filtro de álbum nas playlists');
+  await tap('index');
+  ok(await list.first().textContent() === 'A seleção', 'ordem inicial por nome');
+  await g.back();
+  await sortBy('Mais faixas');
+  await tap('index');
+  ok(await list.first().textContent() === name, 'mais faixas primeiro');
+  await field.fill('selecao');
+  ok((await p.locator('.cd-result').textContent()).includes('2 faixas'), 'só conta as músicas presentes');
+  await list.first().tap();
+  await p.waitForSelector('.cd-index', { state: 'hidden' });
+  ok(await title() === 'A seleção', 'nome da playlist');
+  await js(id => V.lib.deletePlaylist(id), extra);
+  await until(title => document.querySelector('.cd-name h2')?.textContent === title, name, 'playlist restante');
+  ok(await js(id => V.lib.playlists.get(id).ids.join(','), pl) === ids, 'a sequência mudou');
+  const saved = await js(() => V.store.kv('sorts', {}));
+  ok(saved.cdAlbums === 'artist' && saved.cdPlaylists === 'size', 'ordens guardadas separadamente');
+});
+await step('a lista grande carrega em partes e a busca alcança as últimas caixas', async () => {
+  await js(() => {
+    for (let i = 1; i <= 64; i++) {
+      const id = 'teste-' + i;
+      V.lib.playlists.set(id, { id, name: 'Disco ' + i, ids: [], updated: i, created: i });
+    }
+  });
+  await tap('playlist');
+  await tap('index');
+  ok(await list.count() === 50, 'primeiro lote');
+  await p.locator('.cd-results').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await until(() => document.querySelectorAll('.cd-result').length === 65, null, 'carregar o restante');
+  await g.back();
+  await tap('index');
+  await field.fill('Disco 64');
+  await list.first().tap();
+  await p.waitForSelector('.cd-index', { state: 'hidden' });
+  ok(await title() === 'Disco 64', 'a busca só encontrou as capas já montadas');
+  await js(() => { for (let i = 1; i <= 64; i++) V.lib.playlists.delete('teste-' + i); });
+  await tap('playlist');
 });
 await step('uma playlist excluída não deixa o encarte antigo na tela', async () => {
   await tap('playlist');
@@ -149,6 +271,7 @@ await step('uma preferência antiga de Pulso abre em Tocando', async () => {
   });
   await p.reload();
   await p.waitForSelector('#fx-visual[aria-pressed=true]');
+  ok(await js(() => V.ui.settings.sorts.cdAlbums === 'artist' && V.ui.settings.sorts.cdPlaylists === 'size'), 'ordem depois de reabrir');
   ok(await js(() => V.fluxo.state().visual === 'tocando'), 'migração');
 });
 await g.close();

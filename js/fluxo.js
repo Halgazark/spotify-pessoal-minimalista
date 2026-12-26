@@ -1,6 +1,6 @@
 /* Trilha · fluxo.js
  * Modo CD: a interface alternativa para ouvir, em tela cheia, por cima da Clássica (que continua igual).
- *   - o fundo é um campo de cor tirado da capa, que se move devagar e "respira" com o volume da música;
+ *   - o fundo usa as cores da capa, sem deslocamento ou pulsação durante a música;
  *   - Coleção abre as caixas e os encartes. Tocando mostra o disco (cd.js) e permite arrastar para trocar de faixa.
  *   - a onda da música é a barra de progresso: clique ou arraste nela para ir a qualquer ponto;
  *   - o título entra palavra por palavra, e a letra acompanha a música (verso.js), sempre embaixo da capa e do
@@ -101,7 +101,6 @@
   const UI = V.ui;
   const W = V.verso;
   const fx = $('#fx');
-  const field = fx.querySelector('.fx-field');
   const deck = $('#fx-deck');
   const preview = $('#fx-preview');
   const sides = [[$('#fx-before'), -1, 'Anterior'], [$('#fx-after'), 1, 'A seguir']];
@@ -136,7 +135,10 @@
     stir();
   };
   visual.addEventListener('click', () => F.visual('tocando'));
-  books.addEventListener('click', () => F.visual('encarte'));
+  books.addEventListener('click', () => {
+    if (fx.classList.contains('folio') && $('#fx-book').classList.contains('inside')) return F.encarte.toShelf();
+    F.visual('encarte');
+  });
 
   // A largura do título numa linha, em em (com 2% de folga): o CSS (--one) tira dela o corpo com que ele cabe. Medida de
   // novo quando uma fonte termina de carregar.
@@ -436,7 +438,6 @@
     const t = current();
     if (seen() && t && waveId !== t.id) void loadPeaks(t);
     if (seen()) kick();
-    else cd.freeze();
   });
   V.on('removed', (list) => {
     for (const t of list) cache.delete(t.id);
@@ -511,7 +512,6 @@
   }
 
   /* ---------- quadro a quadro (só com o Modo CD aberto e tocando, arrastando ou mudando a onda) ---------- */
-  let ampShown = -1;
   function frame(now) {
     raf = 0;
     if (!F.on) return;
@@ -550,15 +550,6 @@
     }
     const playing = P.isPlaying();
     deck.classList.toggle('playing', playing);
-    if (painted && !document.hidden && UI.settings.visual === 'tocando' && !F.open && !fx.classList.contains('lyr-all') && !reduce.matches) {
-      if (cd.frame(now, playing)) busy = true;
-    } else cd.freeze(reduce.matches);
-    // O campo de cor "respira" com o volume do trecho que está tocando (CSS: .fx-field, --amp).
-    const amp = playing && !reduce.matches ? Math.round(sample(data, frac - 0.003, frac + 0.003) * 20) / 20 : 0;
-    if (amp !== ampShown) {
-      ampShown = amp;
-      field.style.setProperty('--amp', String(amp));
-    }
     W.tick(cur); // no meio de um arrasto, a letra mostra o verso daquele ponto
     if (!document.hidden && (playing || busy || dragging)) raf = requestAnimationFrame(frame);
   }
@@ -853,7 +844,6 @@
       slide = null;
       preview.hidden = true;
       disc.style.transform = '';
-      cd.freeze();
       fx.hidden = true;
       if ($('#np').hidden) $('#app').inert = false;
       document.documentElement.classList.remove('fx-on');

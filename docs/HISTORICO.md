@@ -1235,3 +1235,27 @@ As chaves internas de interface continuam iguais. Quem usava o Pulso passa a Toc
 Passaram as 11 suítes de Node, incluindo 52 verificações de cálculos do Modo CD. No Chromium passaram as 9 etapas da coleção, 43 do Modo CD, 30 de telas, 20 de versos nos grupos fluxo, vazios e tamanhos, 10 do temporizador, 26 de letras, 17 de navegação e 5 de atualização. Os testes incluem puxar a borda, cancelar, alternar sem reiniciar, respeitar movimento reduzido, migrar a preferência antiga e reutilizar a onda do arquivo.
 
 O teste de ponta a ponta passou em 106 de 107 etapas. O Chromium deste ambiente bloqueia o acesso direto por arquivo local com ERR_BLOCKED_BY_ADMINISTRATOR. O trecho em iframe passou na verificação isolada. A interface foi conferida em telas simuladas de celular, tablet e computador. O comportamento em aparelhos físicos ainda precisa de confirmação.
+
+## Versão 1.9.20
+
+**Pedido**
+
+“Esse cd girando lentamente não é realista e dá enjoo.” A pessoa pediu uma experiência mais realista. O Modo CD passa a representar a velocidade pelo aspecto da tinta e do eixo, mantendo a imagem estável durante a escuta.
+
+**Aparelho**
+
+Ao tocar, a impressão passa por um breve desfoque em arco e se funde em anéis. A cor e a densidade de cada anel vêm da impressão daquele álbum ou playlist. O eixo forma um aro e os reflexos do metal permanecem no lugar. Na pausa, o rótulo volta a ficar de pé. O título e o artista continuam abaixo do disco. Com movimento reduzido, o rótulo permanece legível o tempo todo.
+
+A partida dura 260 ms e a parada dura 320 ms. Não há rotação de texto, oscilação dos reflexos, zoom de entrada ou pulsação do fundo. A troca de faixa pelo gesto sobre o CD e a retirada do disco da caixa continuam disponíveis. O áudio, a biblioteca e o APK permanecem iguais.
+
+**Coleção e navegação**
+
+O segundo pedido foi organizar os CDs por artista e facilitar o caminho entre a coleção e a reprodução. Em Álbuns, Ordenar oferece título, artista e ano, ano mais novo, adições recentes e mais tocados. Artistas permite folhear só os álbuns de um artista. O filtro fica visível até ser removido, até abrir outro artista na busca geral ou até sair do modo. Em Playlists a ordem pode seguir o nome, a alteração, a criação ou a quantidade de músicas presentes. Cada coleção guarda a própria ordem no aparelho.
+
+Lista busca em todas as caixas disponíveis, incluindo as que ainda não aparecem na tela. Escolher uma caixa mantém a música. A miniatura do player abre Tocando e o Voltar retorna ao ponto de partida. Os atalhos Faixas e Letras ficam lado a lado no encarte. Capas volta direto à estante. A escolha da caixa e da página acompanha a pessoa ao trocar de faixa.
+
+**Verificação**
+
+O Chromium comparou capturas da área do CD acima do visor em 390 × 806, 800 × 1280 e 740 × 360. Em cada tamanho, duas capturas separadas por mais de um segundo foram idênticas enquanto o relógio do áudio avançava. Ao pausar de novo, a impressão voltou à imagem inicial. A comparação mede estabilidade visual em emulação. Não mede conforto individual nem substitui o uso em um aparelho físico.
+
+O teste de coleção em Chromium cobre as ordens salvas, o filtro, a busca por artista e ano sem acentos, o retorno ao encarte e o acesso à última de 65 playlists. Uma playlist com duas músicas locais e outras 12 ausentes confirma que a contagem usa só arquivos presentes no aparelho. As verificações de posicionamento usam seis tamanhos de tela, de 320 × 568 a 1280 × 720, incluindo celular deitado e tablet. Não houve teste em Android físico.

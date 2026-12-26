@@ -1181,10 +1181,9 @@ button.r-ar:hover { background: var(--hover); }
 }
 @media (max-height: 480px) and (pointer: coarse) { .ez-dot { display: none; } }
 
-/* ---------- Fluxo (fluxo.js e rio.js): a interface alternativa, em tela cheia por cima da Clássica ----------
-   Fundo: três manchas de cor tiradas da capa (--c1..3, que mudam devagar de uma música para outra)
-   e "respiram" com o volume do trecho que toca (--amp). Textos em tinta com transparência, e não em
-   --mute, para o contraste valer sobre qualquer cor do fundo.
+/* ---------- Modo CD (fluxo.js e rio.js), em tela cheia por cima da Clássica ----------
+   Três manchas fixas recebem as cores da capa (--c1..3). A tinta com transparência mantém o contraste
+   em todas as cores do fundo.
    Estados, em classes de .fx: with-lyr (há letra embaixo do título), lyr-all (a letra inteira), open (o rio
    subiu), idle (só a música: os controles saem de cena), searching (aba Buscar), instant (sem entrada). */
 @property --c1 { syntax: '<color>'; inherits: true; initial-value: #f2555a; }
@@ -1219,15 +1218,12 @@ button.r-ar:hover { background: var(--hover); }
 }
 @media (hover: none) { .fx { --grip: 12px; } }
 .fx.instant { animation: none; }
-@keyframes fx-in { from { opacity: 0; transform: scale(1.015); } }
-.fx-field { position: absolute; inset: -12%; z-index: -1; pointer-events: none; transform: scale(calc(1 + var(--amp, 0) * .06)); transition: transform .8s cubic-bezier(.3, .7, .3, 1); }
-.fx-field i { position: absolute; border-radius: 50%; will-change: transform; }
-.fx-field i:nth-child(1) { width: 78vmax; height: 78vmax; left: -16vmax; top: -34vmax; background: radial-gradient(closest-side, color-mix(in oklab, var(--c1) 66%, transparent), transparent); animation: fx-a 34s ease-in-out infinite alternate; }
-.fx-field i:nth-child(2) { width: 66vmax; height: 66vmax; right: -20vmax; bottom: -30vmax; background: radial-gradient(closest-side, color-mix(in oklab, var(--c2) 56%, transparent), transparent); animation: fx-b 41s ease-in-out infinite alternate; }
-.fx-field i:nth-child(3) { width: 48vmax; height: 48vmax; right: 6vmax; top: -6vmax; background: radial-gradient(closest-side, color-mix(in oklab, var(--c3) 46%, transparent), transparent); animation: fx-c 47s ease-in-out infinite alternate; }
-@keyframes fx-a { to { transform: translate(16vmax, 12vmax) scale(1.14); } }
-@keyframes fx-b { to { transform: translate(-14vmax, -10vmax) scale(.88); } }
-@keyframes fx-c { to { transform: translate(-22vmax, 18vmax) scale(1.22); } }
+@keyframes fx-in { from { opacity: 0; } }
+.fx-field { position: absolute; inset: -12%; z-index: -1; pointer-events: none; }
+.fx-field i { position: absolute; border-radius: 50%; }
+.fx-field i:nth-child(1) { width: 78vmax; height: 78vmax; left: -16vmax; top: -34vmax; background: radial-gradient(closest-side, color-mix(in oklab, var(--c1) 66%, transparent), transparent); }
+.fx-field i:nth-child(2) { width: 66vmax; height: 66vmax; right: -20vmax; bottom: -30vmax; background: radial-gradient(closest-side, color-mix(in oklab, var(--c2) 56%, transparent), transparent); }
+.fx-field i:nth-child(3) { width: 48vmax; height: 48vmax; right: 6vmax; top: -6vmax; background: radial-gradient(closest-side, color-mix(in oklab, var(--c3) 46%, transparent), transparent); }
 .fx .ib { color: var(--fx-soft); }
 .fx .ib:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .fx .ib.mode[aria-pressed="true"], .fx .ib.mode.on, .fx .ib.like[aria-pressed="true"] { color: var(--accent); }
@@ -1421,22 +1417,41 @@ button.r-ar:hover { background: var(--hover); }
   height: var(--disc);
   isolation: isolate;
 }
-/* O metal e o reflexo ficam no lugar. Só a serigrafia e o eixo giram. */
+/* A luz continua fixa. Em velocidade, as presilhas e a tinta formam anéis suaves. */
 .fx-art :where(.fx-cd, .fx-neighbor, #fx-preview) { display: none; }
 .fx:not(.open, .folio) .loaded :where(.fx-cd, .fx-neighbor, #fx-preview) { display: block; }
 .fx:not(.open, .folio) .loaded #fx-art { display: none; }
-.cd-face, .cd-optic, .cd-ink::before, .lay-pv.fl::before {
+.cd-face, .cd-optic, .lay-pv.fl::before {
   border-radius: 50%; background: var(--steel) url(cd.webp) center / cover;
 }
-.fx-cd, .cd-optic, .cd-ink, .cd-ink::before {
+.fx-cd, .cd-optic, .cd-trace, .cd-arc, .cd-ink {
   position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
 }
 .fx-cd { box-shadow: 0 1px 2px var(--case), 0 3px 0 var(--steel-edge), 0 7px 12px var(--shade), 0 24px 48px -10px var(--shade); }
 .cd-optic {
-  mask-image: radial-gradient(circle closest-side, transparent 12%, var(--shade) 12.5% 27%, var(--case) 28% 100%);
+  mask-image: radial-gradient(circle closest-side, var(--case) 12%, var(--shade) 12.5% 27%, var(--case) 28% 100%);
 }
 .cd-ink { color: var(--case); }
-.cd-ink::before { content: ""; mask-image: radial-gradient(circle closest-side, var(--case) 12.5%, transparent 13%); }
+/* Três exposições fixas. A passagem curta usa só a opacidade, em ambos os sentidos. */
+@property --cd-speed { syntax: '<number>'; inherits: true; initial-value: 0; }
+.cd-trace, .cd-arc { width: 100%; height: 100%; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .fx-cd.exposed { --cd-speed: 0; transition: --cd-speed .32s ease-in-out; }
+  .playing .fx-cd.exposed { --cd-speed: 1; transition-duration: .26s; }
+  .fx-cd.exposed .cd-ink { opacity: calc(1 - 2 * var(--cd-speed)); }
+  .fx-cd.exposed .cd-arc { opacity: min(2 * var(--cd-speed), 2 - 2 * var(--cd-speed)); }
+  .fx-cd.exposed .cd-trace { opacity: calc(2 * var(--cd-speed) - 1); }
+}
+/* Diâmetro de 15 mm em 120. O eixo troca de acabamento sem deslocar a imagem. */
+.cd-optic::after {
+  content: ""; position: absolute; inset: 43.75%; border-radius: 50%;
+  background: radial-gradient(circle closest-side,
+    var(--case) 24%, var(--deck-edge) 57%, var(--steel-edge) 60%,
+    var(--deck-dark) 65% 71%, var(--deck-edge) 75%, var(--steel-edge) 81%,
+    var(--deck-edge) 89%, var(--deck-dark) 95%, var(--steel) 99%);
+  opacity: 0; transition: opacity .18s ease-out;
+}
+.fx-art.playing .cd-optic::after { opacity: 1; }
 .cd-ink svg { position: relative; display: block; width: 100%; height: 100%; }
 .lay-pv.fl::before { content: ""; width: 32px; height: 32px; background-color: var(--panel); }
 .fx-neighbor {
@@ -2170,7 +2185,6 @@ button.r-ar:hover { background: var(--hover); }
   background: radial-gradient(ellipse 80% 62% at 50% 31%, color-mix(in srgb, var(--disc-tint, var(--accent)) 31%, transparent), transparent), var(--bg);
 }
 .fx.folio .fx-field { opacity: .28; }
-.fx.folio .fx-field i { animation-play-state: paused; }
 .fx.folio :is(.fx-from, .fx-river, #fx-lyr) { display: none; }
 .fx.folio .fx-top { display: flex; justify-content: space-between; }
 .fx.folio .fx-stage {
@@ -2197,12 +2211,77 @@ button.r-ar:hover { background: var(--hover); }
 .cd-nav { display: flex; align-items: center; justify-content: space-between; margin-inline: calc(var(--fx-gut) - 8px); }
 .cd-nav .ib { width: 44px; height: 44px; }
 .cd-back { display: none; }
-#fx-book.inside .cd-switch { display: none; }
-#fx-book.inside .cd-back { display: flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; }
+#fx-book:not(.inside) .cd-pages, #fx-book.inside :is(.cd-switch:not(.cd-pages), [data-book="search"]) { display: none; }
+#fx-book.inside .cd-back { display: flex; align-items: center; gap: 2px; min-height: 44px; font-weight: 700; }
+.cd-back .ic { width: 18px; }
+.cd-now { display: none; }
+.fx.folio .loaded .cd-now { display: block; pointer-events: auto; position: absolute; inset: -2px; z-index: 2; border-radius: 6px; }
 .cd-switch { display: flex; gap: 4px; }
 .cd-switch button { min-height: 44px; padding: 0 12px; font-size: 16px; font-weight: 700; color: var(--fx-soft); position: relative; }
 .cd-switch [aria-pressed=true] { color: var(--ink); }
 .cd-switch [aria-pressed=true]::after { content: ""; position: absolute; inset: auto 30% 1px; height: 3px; background: currentColor; border-radius: 4px; }
+/* As ferramentas ficam fora da área de arrastar as caixas. */
+.cd-tools {
+  width: min(100%, 640px); padding: 0 max(8px, 2vw); margin: 0 auto; flex: none;
+  display: flex; justify-content: center; align-items: center; gap: clamp(4px, 2.5vw, 20px);
+}
+.cd-tools button {
+  position: relative; display: flex; gap: 6px; align-items: center; justify-content: center;
+  min-width: 0; min-height: 44px; padding-inline: 12px; border-radius: 22px; color: var(--ink);
+  font-size: 14px; font-weight: 650; white-space: nowrap;
+}
+.cd-tools button::before { content: ""; position: absolute; inset: 5px 0; border-radius: inherit; background: var(--fx-wash); }
+.cd-tools button.active { color: var(--bg); background: var(--ink); }
+.cd-tools button.active::before { display: none; }
+.cd-tools button:not([data-book="artist"]) { flex: none; }
+.cd-tools button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cd-tools .ic { width: 17px; height: 17px; flex: none; }
+.cd-tools [data-book="sort"] .ic:last-child { width: 14px; }
+@media (hover:hover) {
+  .cd-tools button:hover::before { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+}
+@media (max-width: 389px) {
+  .cd-tools { gap: 4px; }
+  .cd-tools button { padding-inline: 9px; font-size: 13px; gap: 4px; }
+  .cd-tools [data-book="sort"] .ic:last-child { display: none; }
+  #fx-book.inside .cd-switch button { padding-inline: 8px; font-size: 15px; }
+}
+@media (max-width: 319px) {
+  .cd-tools [data-book="artist"]:not(.active) .ic { display: none; }
+  .cd-tools button { padding-inline: 6px; }
+}
+@media (max-height: 560px) and (orientation: landscape) and (min-width: 650px) {
+  #fx-book:not(.inside):has(.cd-tools:not([hidden])) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0,1fr); }
+  #fx-book .cd-tools { padding: 0 6px; gap: 4px; }
+  #fx-book .cd-tools button { padding-inline: 8px; }
+  #fx-book #cd-body { grid-column: 1 / -1; }
+}
+.dlg.cd-index {
+  position: relative; display: flex; flex-direction: column; padding: 20px 14px 8px;
+  height: min(620px, 100%); max-height: 100%; width: min(100%, 520px); overflow: hidden;
+}
+.cd-index h2 { margin: 0 44px 0 6px; font-size: 21px; }
+.cd-index .cd-dismiss { position: absolute; right: 8px; top: 9px; width: 44px; height: 44px; }
+.cd-index .field { flex: none; margin-block: 14px 8px; }
+.cd-index > .acts { display: none; }
+.cd-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.cd-results > p { padding: 16px 6px; }
+.cd-results h3 { font-size: 14px; padding: 14px 6px 7px; color: var(--mute); border-bottom: 1px solid var(--line); }
+.cd-result { display: flex; align-items: center; width: 100%; min-height: 64px; text-align: left; padding: 8px 6px; gap: 12px; border-radius: 8px; }
+.cd-result[aria-current], .cd-result:hover { background: var(--hover); }
+.cd-result:focus-visible { outline-offset: -2px; }
+.cd-result > :is(.cover,.mosaic) { width: 46px; height: 46px; flex: none; border-radius: 4px; }
+.cd-result > span:not(.cover) { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.cd-result > span > span { color: var(--mute); font-size: 14px; }
+.cd-result b, .cd-result > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-result > .ic { width: 18px; height: 18px; color: var(--mute); flex: none; }
+.cd-result[aria-current] .ic { color: var(--accent); }
+@media (max-height: 440px) {
+  .scrim:has(.cd-index) { padding: 4px; }
+  .dlg.cd-index { padding-block: 8px 2px; }
+  .cd-index .cd-dismiss { top: 0; }
+  .cd-index .field { margin-block: 8px 2px; height: 44px; }
+}
 #cd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
 .cd-empty { margin: auto; display: grid; gap: 16px; justify-items: center; text-align: center; }
 .cd-empty > .ic { width: 52px; height: 52px; color: var(--fx-soft); }
@@ -2310,7 +2389,7 @@ button.r-ar:hover { background: var(--hover); }
 .cd-row[aria-current] > span { font-weight: 800; color: var(--print); }
 .cd-leaf footer { justify-content: space-between; height: 58px; border-top: 1px solid var(--print); }
 .cd-leaf footer button { min-height: 44px; display: flex; gap: 6px; align-items: center; font-weight: 700; }
-.cd-leaf footer span { margin-left: auto; color: var(--pencil); }
+.cd-leaf footer span { margin-inline: auto; color: var(--pencil); }
 .cd-leaf .btn { background: transparent; border-color: var(--pencil); margin-block: 8px; }
 @media (max-width: 999px) {
   .fx.folio :is(.fx-loud, .fx-save) { display: none; }

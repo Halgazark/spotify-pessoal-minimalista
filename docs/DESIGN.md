@@ -290,11 +290,13 @@ No Modo CD, o botão "Letra" fica no lugar de sempre também sem letra, e leva �
 
 **A coleção de CDs (1.9.18)** é o ponto de partida. As abas Álbuns e Playlists ficam entre a busca e a fila. A caixa central tem uma lombada estriada, tampa transparente e parte do CD à mostra. A luz de fundo acompanha a caixa selecionada. Até duas vizinhas de cada lado dão continuidade ao gesto lateral. O título e as setas continuam fixos enquanto a coleção se desloca. Na parte inferior, a capa pequena e o nome identificam o som que continua tocando.
 
+**Organizar a coleção (1.9.20)**. Abaixo de Álbuns e Playlists, **Ordenar** abre o menu com a escolha marcada. **Artistas** filtra álbuns e vira o nome escolhido com um ×. **Lista** permite escolher uma caixa pelo nome. As áreas de toque têm pelo menos 44 px de altura. A lista mostra miniaturas, marca a seleção e agrupa os títulos quando a ordem é por artista ou ano. Em telas baixas e largas as ferramentas ficam ao lado das abas. Dentro do encarte, **Capas** volta à coleção. **Faixas** e **Letras** ficam lado a lado, com o mesmo sublinhado das abas da coleção.
+
 **O encarte** tem papel claro e tinta escura nos dois temas. No tablet e no computador, a capa e a lombada ocupam a página esquerda. No celular, a capa vira uma miniatura no topo. O índice usa números de largura fixa e duração à direita. Cada letra tem uma página em fonte serifada, com rolagem vertical e mudança de página pelas setas ou gesto lateral. No aparelho de CD, a letra sincronizada continua abaixo do disco e do título.
 
 A interface em tela cheia lembra o último destino escolhido. **Coleção** e **Tocando** são botões diretos. A opção ativa fica preenchida e tem `aria-pressed`. Os nomes permanecem legíveis no celular, onde a marca grande cede espaço às ações.
 
-- **Fundo:** um campo de cor com três manchas radiais (78, 66 e 48 vmax), nas cores `--c1`, `--c2` e `--c3`. Elas saem da cor da capa e de duas vizinhas no círculo das cores (`fieldColors`); capa cinza dá campo cinza, música sem cor de capa usa o tom do nome do álbum, e sem música fica o coral do logo. As manchas andam devagar (34, 41 e 47 s, ida e volta), e o campo cresce até 6% com o volume do trecho que toca (`--amp`). Ao trocar de música, as cores mudam em 1,2 s.
+- **Fundo**. Três manchas radiais fixas usam a cor da capa e tons vizinhos. As cores mudam em 1,2 s quando a capa muda. O fundo mantém a escala durante a escuta.
 - **Texto sobre a cor:** a tinta com transparência (`--fx-soft`, 68% de `--ink`), e não `--mute`, para o contraste valer sobre qualquer cor do campo. O destaque continua sendo a cor da capa.
 - **De cima para baixo:**
   1. no topo ficam Coleção, Tocando, o menu e o retorno à Clássica. Nas telas maiores há espaço para a origem da música e a tela inteira.
@@ -304,8 +306,8 @@ A interface em tela cheia lembra o último destino escolhido. **Coleção** e **
   5. os controles, com o tocar de 68 px no destaque: curtir e pôr numa playlist à esquerda; aleatório, anterior, tocar, próxima e repetir no meio; o som à direita, só no computador, com a faixa de volume a partir de 1000 px;
   6. o rio: as abas e os cartões.
 - **Caixa**. A tampa abre o encarte. Tocar ou puxar a borda prateada para a direita leva o CD ao aparelho. O botão Ouvir CD dá acesso à mesma ação por teclado. Um arrasto breve volta ao lugar. Dentro do encarte, Voltar às capas fica disponível em qualquer página.
-- **Disco**. A luz se decompõe sobre o metal. O centro deixa ver o fundo através do plástico, com presilhas no furo de 15 mm em escala para 120 mm. A serigrafia de título, artista ou playlist gira com o eixo. A caixa preserva a imagem original inteira.
-- **Movimento**. Ao tocar, a impressão acelera. Ao pausar, ela desacelera no mesmo sentido até se imobilizar. A velocidade é reduzida para permitir acompanhar o desenho. A luz quase imóvel separa o reflexo da tinta. Reduzir movimento conserva a impressão alinhada.
+- **Disco**. A luz refletida no metal permanece fixa. A impressão original aparece ao pausar. Durante a reprodução, a tinta de cada álbum ou playlist forma anéis de acordo com a posição e a cor das letras e desenhos. As presilhas do eixo se fundem em um aro.
+- **Conforto**. O giro visível do rótulo causou enjoo. Mantenha a alta rotação aparente sem deslocar o texto, a luz ou o fundo. A transição de opacidade passa por uma exposição curta em arco. Dura 260 ms ao tocar e 320 ms ao pausar. Com movimento reduzido, o rótulo fica sempre nítido e o visor indica a reprodução.
 - **Aparelho**. A bandeja escura tem aro chanfrado, o visor verde mostra a faixa, o estado da reprodução e o tempo. As três teclas de transporte simulam um curso curto ao pressionar. O botão principal mantém o destaque escolhido.
 - **Faixas vizinhas**. Os botões mostram as miniaturas da faixa anterior e da próxima com setas, nome acessível e pelo menos 44 px de área de toque. Em telas grandes também mostram os títulos. No descanso e em telas baixas na horizontal as laterais somem. O nome da faixa de destino aparece sobre a capa durante o arrasto.
 - **Arrasto no aparelho**. O disco acompanha o dedo só um pouco e o nome da próxima faixa aparece. Passados 28% da largura ou com um gesto rápido, soltar troca a música. Para a direita, volta à anterior. Para cancelar, volte ao centro.
@@ -424,14 +426,14 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - 0,2 s nos toasts;
   - 0,28 s na entrada da tela cheia, que sobe 24 px. No celular, puxada para baixo, ela acompanha o dedo e sai em 0,18 s, ou volta ao lugar em 0,24 s (1.9.3);
   - 0,42 s na troca de verso, com 50 ms entre uma linha e a seguinte;
-  - 0,45 s na entrada do Modo CD, que aparece com um leve zoom (de 101,5%);
+  - a entrada do Modo CD varia a opacidade por 0,45 s, sem zoom,
   - 0,44 s nas mudanças grandes dentro dele (abrir o rio, a letra inteira): cada peça vai do lugar antigo ao novo, só com `transform`;
   - 0,15 s nas linhas que abrem espaço para a que se arrasta, ao mudar a ordem de uma playlist, e 1 s no fundo da linha que acabou de entrar.
 - **Animações contínuas** só com significado:
   - barrinhas de equalizador na música que está tocando (param quando pausa);
   - pulso no botão de tocar enquanto carrega;
   - o logo respirando (diminui e volta, 1,4 s) no lugar do conteúdo enquanto o app abre. Ele só aparece se a abertura passar de 0,4 s (`.booting`);
-  - no Modo CD: as manchas do campo de cor (34 a 47 s por ida), o campo que respira com o volume, as palavras do título e a troca de linha da letra. Pausado, o campo para de respirar;
+  - no Modo CD, as palavras do título e a troca de linha da letra. As exposições do disco só mudam na partida e na pausa.
   - o ícone sobre a capa pulsando enquanto o trecho de uma música carrega, ao montar uma playlist.
 - **Rolagens suaves** (prateleiras, letra) viram instantâneas com "reduzir movimento".
 - **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas. No Modo CD, as palavras do título já aparecem inteiras, o campo fica parado e o rio abre de uma vez.

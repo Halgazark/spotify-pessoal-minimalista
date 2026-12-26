@@ -21,7 +21,6 @@
     if (offReturn) offReturn = void offReturn();
   }
   let current = null; // a seleção no encarte, independente da música que toca
-  let seen;
   let request = 0;
   const last = {};
   const label = a => kind === 'album' ? a.title : a.name;
@@ -32,14 +31,150 @@
     : UI.mosaic(L.playlistCovers(a), u.hueOf(a.name));
   const focus = act => book.querySelector(`[data-book="${act}"]:not(:disabled)`)?.focus({ preventScroll: true });
 
+  // Mudar as caixas de lugar nunca reordena as faixas. A seleção acompanha o id do CD.
+  const orders = {
+    album: [
+      ['title', 'Título de A a Z', (a, b) => u.cmp(a.title, b.title)],
+      ['artist', 'Artista e ano', (a, b) => u.cmp(a.artist, b.artist) || (a.year || Infinity) - (b.year || Infinity)],
+      ['year', 'Ano mais novo', (a, b) => (b.year || 0) - (a.year || 0)],
+      ['added', 'Adicionados recentemente', (a, b) => b.added - a.added],
+      ['plays', 'Mais tocados', (a, b) => b.plays - a.plays || b.lastPlayed - a.lastPlayed]
+    ],
+    playlist: [
+      ['title', 'Nome de A a Z', (a, b) => u.cmp(a.name, b.name)],
+      ['updated', 'Alteradas recentemente', (a, b) => b.updated - a.updated],
+      ['created', 'Criadas recentemente', (a, b) => b.created - a.created],
+      ['size', 'Mais faixas', (a, b, sizes) => sizes.get(b) - sizes.get(a)]
+    ]
+  };
+  const sortKey = () => kind === 'album' ? 'cdAlbums' : 'cdPlaylists';
+  const order = () => orders[kind].find(o => o[0] === UI.settings.sorts[sortKey()]) || orders[kind][0];
+  const artists = a => a.artists?.length ? a.artists : [a.artist];
+  let only = '';
+  const hasArtist = a => artists(a).some(name => u.norm(name) === only);
+  const tools = $('.cd-tools', book);
+  const filter = $('[data-book="artist"]', tools);
+  const sort = $('[data-book="sort"]', tools);
+  function controls() {
+    tools.hidden = page >= 0 || !items.length;
+    if (tools.hidden) return;
+    sort.title = 'Ordenar CDs (' + order()[1] + ')';
+    sort.setAttribute('aria-label', sort.title);
+    filter.hidden = kind !== 'album';
+    if (filter.hidden) return;
+    const active = only && artists(items[index]).find(name => u.norm(name) === only);
+    filter.classList.toggle('active', !!active);
+    filter.innerHTML = active ? '<span>' + esc(active) + '</span>' + icon('x') : icon('artist') + '<span>Artistas</span>';
+    filter.title = active ? 'Mostrar todos os artistas' : 'Filtrar por artista';
+    filter.setAttribute('aria-label', active ? 'Remover filtro de ' + active : filter.title);
+    filter.setAttribute('aria-haspopup', active ? 'false' : 'dialog');
+  }
+  function arrange() {
+    UI.menu(sort, [{ head: 'Ordenar por' }, ...orders[kind].map(([key, label]) => ({
+      label, icon: '', on: key === order()[0], run() {
+        UI.setSort(sortKey(), key);
+        collect(last[kind]);
+      }
+    }))], 'Ordenar CDs');
+  }
+
+  // Índice local. Renderiza uma página de miniaturas por vez e encontra os nomes mesmo sem acentos.
+  async function browse(byArtist) {
+    const albums = kind === 'album';
+    const title = byArtist ? 'Filtrar por artista' : albums ? 'Escolher um álbum' : 'Escolher uma playlist';
+    const hint = byArtist ? 'Buscar artista' : albums ? 'Álbum, artista ou ano' : 'Nome da playlist';
+    const entries = [];
+    if (byArtist) {
+      const names = new Map();
+      for (const a of items) {
+        for (const name of artists(a)) {
+          const key = u.norm(name);
+          if (!names.has(key)) names.set(key, { name, key, count: 0, a });
+          names.get(key).count++;
+        }
+      }
+      for (const entry of names.values()) entries.push(entry);
+      entries.sort((a, b) => u.cmp(a.name, b.name));
+    } else {
+      for (const a of items) {
+        const name = label(a);
+        const info = albums ? [a.artist, a.year].filter(Boolean).join(' · ') : u.plural(L.playlistTracks(a).length, 'faixa', 'faixas');
+        entries.push({ name, info, key: u.norm(albums ? name + ' ' + info : name), a });
+      }
+    }
+    const group = !byArtist && albums && ['artist', 'year'].includes(order()[0]) ? order()[0] : '';
+    const chosen = await UI.dialog({
+      title, cls: 'cd-index', focus: UI.FINE ? 'input' : '.cd-dismiss',
+      body: `<button class="ib cd-dismiss" aria-label="Fechar" data-choice="">${icon('x')}</button>
+        <input class="field" type="search" autocomplete="off" aria-label="${hint}" placeholder="${hint}">
+        <div class="cd-results" role="region" aria-label="${title}"></div>`,
+      onOpen(box) {
+        const field = $('input', box);
+        const list = $('.cd-results', box);
+        let found, n, previous;
+        function more() {
+          const end = Math.min(n + 50, found.length);
+          let html = '';
+          for (; n < end; n++) {
+            const { name, count, info, a } = found[n];
+            const heading = group && (a[group] || 'Sem ano');
+            if (heading && heading !== previous) html += '<h3>' + esc(heading) + '</h3>';
+            previous = heading;
+            const active = !byArtist && a.id === last[kind];
+            html += `<button class="cd-result" type="button" data-choice="${esc(byArtist ? found[n].key : a.id)}"${active ? ' aria-current="true"' : ''}>
+              ${cover(a)}<span><b>${esc(name)}</b><span>${byArtist ? u.plural(count, 'álbum', 'álbuns') : esc(info)}</span></span>
+              ${icon(active ? 'check' : 'right')}</button>`;
+          }
+          list.insertAdjacentHTML('beforeend', html);
+        }
+        function search() {
+          const parts = u.norm(field.value).split(/\s+/);
+          found = entries.filter(item => parts.every(word => item.key.includes(word)));
+          n = 0;
+          previous = '';
+          list.replaceChildren();
+          list.scrollTop = 0;
+          if (!found.length) list.innerHTML = '<p role="status">Nenhum resultado. Tente outro nome.</p>';
+          else more();
+        }
+        list.onscroll = () => {
+          if (n < found.length && list.scrollTop + list.clientHeight >= list.scrollHeight - 200) more();
+        };
+        field.addEventListener('input', search);
+        field.addEventListener('keydown', e => {
+          if (e.key === 'Enter' && !e.isComposing) {
+            e.preventDefault();
+            $('.cd-result', list)?.click();
+          }
+        });
+        search();
+      }
+    });
+    if (!chosen || book.hidden) return;
+    if (byArtist) {
+      only = chosen;
+      index = 0;
+      collect(last[kind]);
+    } else if (items.some(a => a.id === chosen)) select(kind, chosen);
+    else return UI.toast('Este CD saiu da coleção.');
+    focus('open');
+  }
+
   function collect(id) {
-    items = kind === 'album'
-      ? [...L.albums.values()].filter(a => !a.loose).sort((a,b) => u.cmp(a.title, b.title) || u.cmp(a.artist, b.artist))
-      : [...L.playlists.values()].sort((a,b) => u.cmp(a.name, b.name));
+    items = kind === 'album' ? [...L.albums.values()].filter(a => !a.loose) : [...L.playlists.values()];
+    if (kind === 'album' && only) {
+      const subset = items.filter(hasArtist);
+      if (subset.length) items = subset;
+      else only = '';
+    }
+    const [key, , compare] = order();
+    // A playlist pode guardar ids que ainda não chegaram a este aparelho. Conte uma vez por lista.
+    const sizes = key === 'size' && new Map(items.map(a => [a, L.playlistTracks(a).length]));
+    items.sort((a, b) => compare(a, b, sizes) || u.cmp(label(a), label(b)) || u.cmp(a.artist, b.artist));
     const pos = items.findIndex(a => a.id === id);
     if (pos < 0) page = -1;
     index = pos >= 0 ? pos : Math.min(index, Math.max(0, items.length - 1));
-    for (const b of book.querySelectorAll('.cd-switch button')) b.setAttribute('aria-pressed', String(b.dataset.book === kind));
+    for (const b of book.querySelectorAll('.cd-switch:not(.cd-pages) button')) b.setAttribute('aria-pressed', String(b.dataset.book === kind));
     draw();
   }
   function select(type, id = last[type]) {
@@ -58,19 +193,18 @@
       return;
     }
     const src = P.ctx?.src;
-    if (P.current !== seen) {
+    if (!current) {
       const pl = !P.fromQueue && src?.type === 'playlist' && L.playlists.has(src.id);
       if (pl || (![...L.albums.values()].some(a => !a.loose) && L.playlists.size)) select('playlist', pl ? src.id : undefined);
       else select('album', L.albumOf.get(P.current));
     } else collect(last[kind]);
-    seen = P.current;
   }
   function reset() {
     clearReturn();
     show(false);
     items = [];
     current = null;
-    seen = undefined;
+    only = '';
     body.replaceChildren();
   }
   function watchBack() {
@@ -83,7 +217,7 @@
   function back() {
     if (offReturn) {
       F.visual('encarte');
-      focus('open');
+      focus(page < 0 ? 'open' : page === 0 ? 'tracks' : 'lyrics');
       return true;
     }
     if (book.hidden || page < 0) return false;
@@ -94,9 +228,11 @@
   function pick(ctx) {
     if (!/^(album|playlist):/.test(ctx)) return false;
     const { type, id } = UI.resolve(ctx)?.src || {};
-    if (!id || (type === 'album' && L.album(id)?.loose)) return false;
+    const item = type === 'album' ? L.album(id) : L.playlists.get(id);
+    if (!item || item.loose) return false;
     F.rio.rise(false);
-    select(type, id);
+    if (type === 'album' && only && !hasArtist(item)) only = '';
+    select(type, item.id);
     turn(0);
     return true;
   }
@@ -106,6 +242,7 @@
     watchBack();
     const a = items[index];
     book.classList.toggle('inside', page >= 0);
+    controls();
     if (!a) {
       current = null;
       const pl = kind === 'playlist';
@@ -167,6 +304,11 @@
 
   function booklet(dir) {
     const { a, ids, title, sub, ctx } = current;
+    const tracks = $('[data-book="tracks"]', book);
+    const lyrics = $('[data-book="lyrics"]', book);
+    tracks.setAttribute('aria-pressed', String(page === 0));
+    lyrics.setAttribute('aria-pressed', String(page > 0));
+    lyrics.disabled = !ids.length;
     const k = page - 1;
     const track = L.tracks.get(ids[k]);
     const name = track ? track.title : title;
@@ -180,8 +322,7 @@
           ${track ? btn('song', 'play', 'Tocar ' + name) : ids.length ? UI.playBtn('play', ctx, title, 'type="button" data-book="listen"') : ''}</div>
         <div id="cd-print" tabindex="0" role="region" aria-label="${track ? 'Letra' : 'Lista de faixas'}"></div>
         <footer>${btn('earlier', 'left', page ? 'Página anterior' : 'Fechar encarte')}
-          <button data-book="${page ? 'tracks' : 'lyrics'}" ${!ids.length ? 'disabled' : ''}>${icon(page ? 'list' : 'lines')}${page ? 'Faixas' : 'Letras'}</button>
-          <span>${num(page + 1)} / ${num(ids.length + 1)}</span>${btn('later', 'right', 'Próxima página', page >= ids.length)}</footer>
+          <span>Página ${num(page + 1)} / ${num(ids.length + 1)}</span>${btn('later', 'right', 'Próxima página', page >= ids.length)}</footer>
       </section></div>`;
     const box = $('#cd-print');
     if (track) printLyrics(track, box, request);
@@ -252,7 +393,7 @@
     const dir = Math.sign(to - page);
     page = to;
     draw(dir);
-    focus(page < 0 ? 'open' : page === 0 ? 'lyrics' : 'tracks');
+    focus(page < 0 ? 'open' : page === 0 ? 'tracks' : 'lyrics');
   }
   function step(dir, act) {
     if (page >= 0) return turn(page + dir);
@@ -262,15 +403,20 @@
     draw(dir);
     focus(book.querySelector(`[data-book="${act}"]:not(:disabled)`) ? act : 'open');
   }
+  // A miniatura também permite voltar ao encarte de onde se veio, sem escolher uma nova faixa.
+  function openDeck() {
+    F.visual('tocando');
+    offReturn = UI.onBack(back);
+    $('#fx-play').focus({ preventScroll: true });
+  }
+  $('.cd-now').addEventListener('click', openDeck);
+
   // Tirar o CD da caixa leva ao aparelho. Se já está tocando, conserva a posição.
   function insert() {
     const rect = book.querySelector('[data-offset="0"] .cd-face').getBoundingClientRect();
     if (!UI.ctxOn(current.ctx) || P.fromQueue) UI.playCtx(current.ctx);
     else if (!P.isOn()) P.play();
-    seen = P.current;
-    F.visual('tocando');
-    offReturn = UI.onBack(back);
-    $('#fx-play').focus({ preventScroll: true });
+    openDeck();
     const deck = $('.fx-cd');
     if (still.matches || !deck.animate || !rect.width) return;
     const dest = deck.getBoundingClientRect();
@@ -296,6 +442,12 @@
     const act = b.dataset.book;
     switch (act) {
       case 'album': case 'playlist': return select(act);
+      case 'sort': return arrange();
+      case 'artist':
+        if (!only) return browse(true);
+        only = '';
+        return collect(last[kind]);
+      case 'index': return browse(false);
       case 'shelf': return turn(-1);
       case 'search': return F.chip('search', true);
       case 'queue': return F.chip('next', true);
@@ -306,7 +458,7 @@
       case 'prev': case 'next': return step(act === 'prev' ? -1 : 1, act);
       case 'open': return turn(0);
       case 'tracks': return turn(0);
-      case 'lyrics': return turn(Math.max(0, current.ids.indexOf(P.current)) + 1);
+      case 'lyrics': if (page > 0) return; return turn(Math.max(0, current.ids.indexOf(P.current)) + 1);
       case 'earlier': case 'later': return turn(page + (act === 'earlier' ? -1 : 1));
       case 'load': return insert();
       case 'listen':
@@ -381,5 +533,5 @@
   for (const name of ['library', 'playlists', 'art']) V.on(name, refresh);
   V.on('lyrics', id => { if (page > 0 && id === current?.ids[page - 1]) refresh(); });
   for (const name of ['track', 'state']) V.on(name, mark);
-  F.encarte = { show, reset, back, pick, clearReturn };
+  F.encarte = { show, reset, back, pick, clearReturn, toShelf: () => turn(-1) };
 })();
