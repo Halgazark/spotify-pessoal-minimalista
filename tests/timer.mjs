@@ -179,6 +179,13 @@ async function celular(width, height) {
       eq([await p.isVisible('#fx-nap-top'), await p.isVisible('#fx-nap')], [true, false], 'no Fluxo, ele fica no alto');
       eq(await free('.fx-brand > *, .fx-acts > *'), [], `o alto do Fluxo (${v})`);
     }
+    // O nome da interface e o texto do botão Clássica reaparecem em larguras diferentes.
+    if (width === 360) {
+      for (const w of [380, 420, 440, 448, 480]) {
+        await p.setViewportSize({ width: w, height });
+        eq(await free('.fx-brand > *, .fx-acts > *'), [], `Pulso e timer em ${w} px`);
+      }
+    }
   });
   await g.close();
 }

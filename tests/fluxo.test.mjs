@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
-for (const f of ['js/util.js', 'js/verso.js', 'js/fluxo.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+for (const f of ['js/util.js', 'js/verso.js', 'js/pulso.js', 'js/fluxo.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 const F = globalThis.V.fluxo;
 const { lineAt } = globalThis.V.verso;
 
@@ -70,6 +70,28 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
   eq(p5.length, F.N, `onda padrão com ${F.N} pontos`);
   ok(p5[0] === 0 && p5[F.N - 1] === 1, '10 min a 44,1 kHz: primeira metade em silêncio, segunda cheia');
   ok(ms < 400, `10 min de áudio em ${ms.toFixed(0)} ms (amostragem)`);
+}
+
+/* ---------- Pulso: três regiões, sem tocar o áudio ---------- */
+{
+  const { bands, level } = V.pulso;
+  const rate = 8000;
+  const ch = Float32Array.from({ length: 4 * rate }, (_, i) =>
+    .5 * Math.sin(2 * Math.PI * [65, 600, 3100, 0][Math.floor(i / rate)] * i / rate));
+  const p = bands([ch], rate);
+  eq([p.constructor.name, p.length], ['Uint8Array', 300], 'Pulso guarda 75 bytes por segundo');
+  for (const i of [0, 1, 2]) {
+    const values = [0, 1, 2].map(b => level(p, i + .7, b));
+    ok(values[i] > .95 && values.every((v, k) => k === i || v < .65), 'predomina a faixa ' + i);
+  }
+  eq([0, 1, 2].map(b => level(p, 3.8, b)), [0, 0, 0], 'silêncio apaga as três bandas');
+  eq(bands([ch, ch.map(v => -v)], rate), p, 'estéreo em oposição de fase preserva a energia');
+  eq(bands([], rate).length, 0, 'sem canais');
+  eq(level(null, 1, 0), 0, 'sem análise, sem batidas inventadas');
+  eq(level(p, -1, 0), level(p, 0, 0), 'antes do início');
+  eq(level(p, 8, 2), 0, 'depois do fim');
+  ok(bands([ch.subarray(0, 1)], rate).length === 3, 'trecho menor que a janela');
+  eq(+level(Uint8Array.of(0, 0, 0, 255, 0, 0), .02, 0).toFixed(3), .22, 'interpola entre janelas');
 }
 
 /* ---------- calmWave: a ondulação regular ---------- */

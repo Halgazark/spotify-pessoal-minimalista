@@ -97,7 +97,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | A letra na tela | 21 | `js/verso.js` | `verso letras` |
 | O espaço em volta da letra e o tamanho da capa | 6.3, 15.2 e "Letra" em `docs/DESIGN.md` | `css/app.css` | `verso:tamanhos,vazios fluxo:telas` |
 | A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
-| O Fluxo | 15 | `js/fluxo.js` (o palco), `js/rio.js` (as listas embaixo) | `fluxo.test fluxo verso:fluxo` |
+| O Fluxo | 15 | `js/fluxo.js` (o palco), `js/pulso.js` (luz e frequências), `js/rio.js` (as listas embaixo) | `fluxo.test fluxo verso:fluxo` |
 | Tocar, aleatório, repetir, volume | 5 | `js/player.js` | `ordem segundo-plano situacoes:volume,abrir verso e2e` |
 | A música com o app minimizado ou a tela apagada, e o que fazer quando uma não abre | 5.6 | `js/player.js`, `js/emenda.js`, `js/som.js`, `js/ui.js` | `segundo-plano ordem situacoes:abrir duas-copias` |
 | "A seguir": a fila e a ordem do que vem | 5.1 e 6.6 | `js/player.js`, `js/ordem.js`, `js/ui.js`, `js/rio.js` | `ordem fluxo:uso` |

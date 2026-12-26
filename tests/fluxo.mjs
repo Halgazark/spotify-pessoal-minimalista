@@ -1,7 +1,7 @@
 // O Fluxo num Chromium de verdade: no computador (mouse e teclado) e num Android emulado (toques de verdade
 // e o botão Voltar), ao mesmo tempo; depois, muitas formas de tela, a letra sem os tempos e a biblioteca vazia.
 //
-// Uso: node tests/fluxo.mjs [uso|telas|onda|disco]
+// Uso: node tests/fluxo.mjs [uso|telas|onda|disco|pulso]
 //   uso    só o computador e o celular; telas, só as formas de tela; onda, só a onda da música (dá para rodar as
 //          partes ao mesmo tempo). Sem nada, roda tudo.
 // CAPTURAS=pasta guarda fotos; precisa do Playwright, como o e2e.mjs.
@@ -14,8 +14,8 @@
 import { start, ok, PHONE } from './navegador.mjs';
 
 const part = process.argv[2] || '';
-if (part && !['uso', 'telas', 'onda', 'disco'].includes(part)) {
-  console.error('Uso: node tests/fluxo.mjs [uso|telas|onda|disco]');
+if (part && !['uso', 'telas', 'onda', 'disco', 'pulso'].includes(part)) {
+  console.error('Uso: node tests/fluxo.mjs [uso|telas|onda|disco|pulso]');
   process.exit(2);
 }
 const t = await start();
@@ -443,6 +443,7 @@ async function onda() {
     await p.waitForSelector('html.ready');
     await real('a onda da música em que parou', 3000);
     await p.waitForTimeout(900);
+    ok((await state(g)).bands, 'as bandas também voltam do cache');
     ok((await js(() => window.__dec)) === 0, 'decodificou de novo um arquivo que já tinha a onda guardada');
   });
 
@@ -889,6 +890,67 @@ async function telas(label, touch, sizes) {
   await g.close();
 }
 
+async function pulso() {
+  const g = await t.open('pulso', { ...t.devices[PHONE], viewport: { width: 390, height: 805 } });
+  const { js, p, step, until } = g;
+  const visual = p.locator('#fx-visual');
+  const image = () => js(() => {
+    const cv = document.querySelector('#fx-pulse');
+    return V.u.hashBytes(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data);
+  });
+  await g.album('Janela Aberta');
+  await g.playing('Manhã de Domingo');
+  await js(() => V.fluxo.setLayout('fluxo'));
+  await step('o Pulso usa a faixa em reprodução e abre as ondas ao tocar na capa', async () => {
+    await until(() => V.fluxo.state().bands && document.querySelector('#fx-pulse').width > 1, null, 'análise do arquivo');
+    ok(await visual.textContent().then(v => v.trim() === 'Pulso') && !await p.locator('.fx-vinyl').isVisible(), 'começa no Pulso');
+    const before = await image();
+    await p.waitForTimeout(350);
+    ok(before !== await image(), 'a luz deve se mover');
+    await p.locator('#fx-deck').tap();
+    await until(() => V.fluxo.state().idle, null, 'abrir as ondas');
+    ok(await p.locator('#fx-lyr').isVisible() && await p.locator('#fx-pulse').isVisible(), 'preserva verso e animação');
+    await p.locator('#fx-deck').tap();
+    await until(() => !V.fluxo.state().idle, null, 'voltar aos controles');
+  });
+  await step('pausar congela o desenho, buscar outro ponto o atualiza sem retomar o áudio', async () => {
+    await p.locator('#fx-play').tap();
+    await until(() => !V.player.isPlaying(), null, 'pausar');
+    await p.waitForTimeout(1100);
+    const before = await image();
+    await p.waitForTimeout(300);
+    ok(before === await image(), 'o desenho mudou durante a pausa');
+    await p.locator('#fx-wave').tap();
+    await p.waitForTimeout(300);
+    ok(before !== await image() && !await js(() => V.player.isPlaying()), 'a busca deve redesenhar sem tocar');
+  });
+  await step('reduzir movimento deixa a luz imóvel e a letra inteira esconde o desenho', async () => {
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.locator('#fx-play').tap();
+    await g.playing('Manhã de Domingo');
+    await p.waitForTimeout(350);
+    const before = await image();
+    await p.waitForTimeout(350);
+    ok(before === await image(), 'o visual segue animado com movimento reduzido');
+    await p.locator('#fx-lyr').tap();
+    ok(!await p.locator('#fx-pulse').isVisible(), 'a letra ocupa o palco');
+    await p.locator('#fx-lyr-all').tap();
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+  });
+  await step('alternar para Vinil preserva a música e a escolha volta ao reabrir', async () => {
+    await visual.tap();
+    ok(await p.locator('.fx-arm').isVisible() && !await p.locator('#fx-pulse').isVisible(), 'agulha no lugar das ondas');
+    await g.playing('Manhã de Domingo');
+    await until(async () => (await V.store.kv('settings', {})).visual === 'vinil', null, 'guardar o estilo');
+    await p.reload();
+    await p.waitForSelector('#fx-visual');
+    ok((await state(g)).visual === 'vinil', 'esqueceu o vinil');
+    await visual.press('Enter');
+    ok((await state(g)).visual === 'pulso', 'teclado volta ao Pulso');
+  });
+  await g.close();
+}
+
 async function disco() {
   const g = await t.open('disco', { ...t.devices[PHONE], viewport: { width: 390, height: 805 } });
   const { js, p, step, until } = g;
@@ -896,6 +958,8 @@ async function disco() {
   await g.playing('Manhã de Domingo');
   await js(() => V.fluxo.show(true, { instant: true }));
   await step('o disco acompanha a reprodução e a agulha segue a posição na onda', async () => {
+    await p.locator('#fx-visual').tap();
+    ok(await p.locator('.fx-vinyl').isVisible(), 'botão ativa o vinil');
     await until(() => getComputedStyle(document.querySelector('.fx-vinyl i')).animationPlayState === 'running', null, 'o disco girar');
     await p.locator('#fx-play').tap();
     await until(() => !V.player.isPlaying() && getComputedStyle(document.querySelector('.fx-vinyl i')).animationPlayState === 'paused', null, 'a pausa parar também o disco');
@@ -934,6 +998,7 @@ if (!part || part === 'uso') {
   await Promise.all([computador(), celular()]);
 }
 if (!part || part === 'disco') await disco();
+if (!part || part === 'pulso') await pulso();
 if (part === 'onda') await onda();
 if (!part || part === 'telas') {
   console.log('\nFluxo em muitas formas de tela, e a onda da música');

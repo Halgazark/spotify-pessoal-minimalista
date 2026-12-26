@@ -1,6 +1,7 @@
 /* Trilha · fluxo.js
  * Fluxo: a interface alternativa para ouvir, em tela cheia, por cima da Clássica (que continua igual).
  *   - o fundo é um campo de cor tirado da capa, que se move devagar e "respira" com o volume da música;
+ *   - o Pulso desenha as frequências da música ao redor da capa (pulso.js). O botão no alto troca pelo vinil.
  *   - a capa é um baralho: arrastar para o lado troca de música;
  *   - a onda da música é a barra de progresso: clique ou arraste nela para ir a qualquer ponto;
  *   - o título entra palavra por palavra, e a letra acompanha a música (verso.js), sempre embaixo da capa e do
@@ -111,7 +112,29 @@
   const tip = $('#fx-tip');
   const river = $('#fx-river');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const visual = $('#fx-visual');
+  const pulse = V.pulso.scene($('#fx-pulse'), () => kick());
   const current = () => (P.current && L.tracks.get(P.current)) || null;
+
+  function showVisual() {
+    const vinyl = UI.settings.visual === 'vinil';
+    fx.classList.toggle('pulse', !vinyl);
+    visual.firstElementChild.textContent = vinyl ? 'Disco' : 'Pulso';
+    visual.title = vinyl ? 'Mudar de Disco para Pulso' : 'Mudar de Pulso para Disco';
+    visual.setAttribute('aria-label', visual.title);
+    pulse.refresh();
+    kick();
+  }
+  visual.addEventListener('click', () => {
+    UI.settings.visual = UI.settings.visual === 'vinil' ? 'pulso' : 'vinil';
+    UI.saveSettings();
+    showVisual();
+  });
+
+  function pulsePalette() {
+    const t = current();
+    pulse.palette(t && L.coverColor(L.coverOf(t)), t && t.id, colors.ink);
+  }
 
   // A largura do título numa linha, em em (com 2% de folga): o CSS (--one) tira dela o corpo com que ele cabe. Medida de
   // novo quando uma fonte termina de carregar.
@@ -142,6 +165,7 @@
     if (changed || art !== artHTML) setArt(art, changed && !first ? dir : 0);
     deck.classList.toggle('loaded', !!t);
     neighbors();
+    pulsePalette();
     const title = t ? t.title : L.tracks.size ? 'Nada tocando' : 'Sua biblioteca está vazia';
     const h = $('#fx-title');
     if (h.dataset.text !== title) {
@@ -248,6 +272,7 @@
     }
     s.dx = s.under ? dx : dx * 0.25; // sem música desse lado, a capa resiste
     $('#fx-art').style.transform = turn(s.dx);
+    kick();
     if (s.under) {
       const k = Math.min(1, Math.abs(dx) / (s.w * 0.5));
       s.under.style.opacity = String(k);
@@ -289,6 +314,8 @@
       return;
     }
     preview.hidden = true;
+    pulse.refresh();
+    kick();
     const [t0, d0] = s.hist[0];
     const [t1, d1] = s.hist[s.hist.length - 1];
     const speed = t1 > t0 && e.timeStamp - t1 < 90 ? (d1 - d0) / (t1 - t0) : 0; // px por ms, no fim do gesto
@@ -318,6 +345,7 @@
 
   /* ---------- a onda ---------- */
   let data = calmWave(); // a onda desenhada agora
+  let spectrum = null; // energias por janela da faixa atual, ou null sem áudio analisado
   let waveId = null; // de que música é a onda de verdade desenhada (null: ondulação regular)
   let morph = null; // { from, to, at, buf }: passagem de uma onda para outra
   let dirtyBars = true; // refazer o desenho das barras (tamanho ou onda mudou)
@@ -335,8 +363,10 @@
   let raf = 0;
   const colors = { acc: '#f2555a', ink: '#888' };
 
-  function setWave(d, id, instant) {
+  function setWave(d, id, instant, bands = null) {
     waveId = id;
+    spectrum = bands;
+    pulse.refresh();
     if (instant || reduce.matches || !F.on) {
       data = d;
       morph = null;
@@ -369,7 +399,7 @@
   // Limites para não pesar: ao decodificar, o navegador abre a música inteira na memória por um instante.
   const low = () => (navigator.deviceMemory || 4) < 4 || UI.mobile.matches;
   const decodable = (t) => L.available(t) && L.playable(t) && !(t.duration > (low() ? 360 : 720));
-  const KEY = 'onda:'; // no banco: { z e m: tamanho e data do arquivo de onde ela saiu, d: a onda }
+  const KEY = 'onda:'; // no banco: { z e m: tamanho e data do arquivo de onde ela saiu, d: a onda, p: o Pulso }
   const cache = new Map(); // id → onda (as últimas 30)
   const jobs = new Map(); // id → a busca em andamento
   let want = null; // a música que toca
@@ -377,11 +407,11 @@
   let gate = Promise.resolve(); // uma decodificação por vez
   const seen = () => F.on && !document.hidden; // com a tela apagada, ninguém vê a onda: não gasta a bateria com ela
   const need = (id) => seen() && (id === want || id === after);
-  function keep(id, d) {
+  function keep(id, item) {
     cache.delete(id);
-    cache.set(id, d);
+    cache.set(id, item);
     if (cache.size > 30) cache.delete(cache.keys().next().value);
-    return d;
+    return item;
   }
   function waveOf(t) {
     let job = jobs.get(t.id);
@@ -394,8 +424,12 @@
     const { id, size, mtime } = t;
     const at = performance.now();
     const old = await V.store.kv(KEY + id, null);
-    if (old && old.z === size && old.m === mtime && old.d && old.d.length === N) return keep(id, unpack(old.d));
-    if (!decodable(t) || !audioCtx()) return null;
+    const saved = old && old.z === size && old.m === mtime && old.d && old.d.length === N;
+    const prior = saved ? { d: unpack(old.d), p: null } : null;
+    if (prior && old.p instanceof Uint8Array && old.p.length && old.p.length % 3 === 0) return keep(id, { d: prior.d, p: old.p });
+    // Na atualização, mostrar a onda antiga já e completar as frequências numa única leitura.
+    if (prior && id === want && F.on) setWave(prior.d, id);
+    if (!decodable(t) || !audioCtx()) return prior;
     const before = gate;
     let done;
     gate = new Promise((res) => (done = res));
@@ -405,15 +439,17 @@
       await u.sleep(Math.max(0, at + 350 - performance.now())); // deixa a música começar a tocar antes
       if (!need(id)) return null;
       const blob = await L.getFile(t, false);
-      if (!need(id) || blob.size > (low() ? 24 : 64) * 1048576) return null;
+      if (!need(id) || blob.size > (low() ? 24 : 64) * 1048576) return prior;
       const ab = await decode(await blob.arrayBuffer());
       const chs = [];
       for (let c = 0; c < ab.numberOfChannels; c++) chs.push(ab.getChannelData(c));
       const d = peaks(chs, N);
-      if (L.tracks.has(id)) V.store.setKv(KEY + id, { z: size, m: mtime, d: pack(d) });
-      return keep(id, d);
+      if (!L.tracks.has(id)) return null;
+      const p = V.pulso.bands(chs, ab.sampleRate);
+      V.store.setKv(KEY + id, { z: size, m: mtime, d: pack(d), p });
+      return keep(id, { d, p });
     } catch {
-      return null; // formato que o navegador não abre, arquivo sem permissão: fica a ondulação regular
+      return prior; // formato que o navegador não abre, arquivo sem permissão: fica a ondulação regular
     } finally {
       done();
     }
@@ -422,13 +458,16 @@
     const id = t.id;
     want = id;
     after = null;
-    let d = cache.get(id);
-    if (d) setWave(keep(id, d), id, !F.on);
+    const saved = cache.get(id);
+    if (saved) {
+      keep(id, saved);
+      setWave(saved.d, id, !F.on, saved.p);
+    }
     if (!seen()) return;
-    if (!d) {
-      d = await waveOf(t);
+    if (!saved) {
+      const item = await waveOf(t);
       if (want !== id) return;
-      if (d && F.on) setWave(d, id);
+      if (item && F.on) setWave(item.d, id, false, item.p);
     }
     readyNext();
   }
@@ -445,6 +484,7 @@
   document.addEventListener('visibilitychange', () => {
     const t = current();
     if (seen() && t && waveId !== t.id) void loadPeaks(t);
+    if (seen()) kick();
   });
   V.on('removed', (list) => {
     for (const t of list) cache.delete(t.id);
@@ -514,6 +554,7 @@
   function readColors() {
     colors.acc = getComputedStyle(wave).color;
     colors.ink = getComputedStyle(fx).color;
+    pulsePalette();
     dirtyBars = true;
     kick();
   }
@@ -558,6 +599,10 @@
     }
     const playing = P.isPlaying();
     deck.classList.toggle('spinning', playing);
+    if (painted && !document.hidden && UI.settings.visual !== 'vinil' && !F.open && !whole) {
+      const pull = slide && slide.on ? slide.dx / slide.w : 0;
+      if (pulse.draw(now, cur, spectrum, reduce.matches, pull, fx.classList.contains('idle'))) busy = true;
+    }
     // O campo de cor "respira" com o volume do trecho que está tocando (CSS: .fx-field, --amp).
     const amp = playing && !reduce.matches ? Math.round(sample(data, frac - 0.003, frac + 0.003) * 20) / 20 : 0;
     if (amp !== ampShown) {
@@ -565,7 +610,7 @@
       field.style.setProperty('--amp', String(amp));
     }
     W.tick(cur); // no meio de um arrasto, a letra mostra o verso daquele ponto
-    if (playing || busy || dragging) raf = requestAnimationFrame(frame);
+    if (!document.hidden && (playing || busy || dragging)) raf = requestAnimationFrame(frame);
   }
   const kick = () => {
     if (F.on && !raf) raf = requestAnimationFrame(frame);
@@ -645,6 +690,10 @@
     if (to == null) return;
     e.preventDefault();
     P.seek(u.clamp(to, 0, dur || 0));
+    kick();
+  });
+  reduce.addEventListener('change', () => {
+    pulse.refresh();
     kick();
   });
   new ResizeObserver(size).observe(wave);
@@ -733,10 +782,16 @@
     if (!F.on || !P.current || (asked !== true && !P.isPlaying())) return; // sem música, não há o que deixar na tela
     if (busy()) return arm();
     fx.classList.add('idle');
+    pulse.refresh();
+    kick();
   }
   function stir() {
     wasIdle = fx.classList.contains('idle');
     fx.classList.remove('idle');
+    if (wasIdle) {
+      pulse.refresh();
+      kick();
+    }
     arm();
   }
   for (const n of ['keydown', 'wheel']) document.addEventListener(n, () => F.on && stir(), { capture: true, passive: true });
@@ -819,6 +874,7 @@
       if (!$('#np').hidden) UI.closeNp();
       opener = document.activeElement;
       fx.classList.toggle('instant', !!o.instant);
+      showVisual();
       fx.hidden = false;
       $('#app').inert = true;
       document.documentElement.classList.add('fx-on');
@@ -891,7 +947,7 @@
   Object.assign(F, { flip, stir, setWhole, paintLyr });
   Object.defineProperty(F, 'whole', { get: () => whole });
   // Para os testes: o que está na tela agora.
-  F.state = () => ({ on: F.on, wave: waveId && waveId === painted ? 'arquivo' : 'regular', lyrics: fx.classList.contains('with-lyr'), whole: fx.classList.contains('lyr-all'), idle: fx.classList.contains('idle'), awake: W.lit, ...F.rio.state() });
+  F.state = () => ({ on: F.on, visual: UI.settings.visual, bands: !!spectrum, wave: waveId && waveId === painted ? 'arquivo' : 'regular', lyrics: fx.classList.contains('with-lyr'), whole: fx.classList.contains('lyr-all'), idle: fx.classList.contains('idle'), awake: W.lit, ...F.rio.state() });
   // Os dois botões de "Interface" em Ajustes.
   function paintChoice() {
     for (const b of document.querySelectorAll('[data-act="layout"]')) b.setAttribute('aria-pressed', String(b.dataset.val === (UI.settings.layout || 'classica')));

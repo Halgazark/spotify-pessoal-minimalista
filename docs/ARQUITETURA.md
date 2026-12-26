@@ -704,7 +704,7 @@ Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busc
 ### 14.5 Dentro do artefato
 `V.art.available` fica `false` dentro de um iframe ou com `window.claude`: o navegador do artefato bloqueia scripts e imagens de fora. A seção de Ajustes e o aviso da tela Artistas somem; "Trocar foto…" e "Trocar capa…" explicam o motivo e oferecem só uma imagem deste aparelho e, se houver escolha, a volta ao padrão.
 
-## 15. Fluxo (`js/fluxo.js`, `js/rio.js`)
+## 15. Fluxo (`js/fluxo.js`, `js/pulso.js`, `js/rio.js`)
 
 A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua igual por baixo. São duas partes: o **palco** (`fluxo.js`: capa, título, letra, onda, controles) e o **rio** (`rio.js`, 1.7: o que ouvir em seguida). Visual em `docs/DESIGN.md` ("Fluxo"); regras em `docs/HISTORICO.md` ("Fluxo, a interface alternativa").
 
@@ -716,16 +716,18 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - **Ir a algum lugar sem sair dele:** com o Fluxo na frente, `UI.go` para um álbum, artista ou playlist abre dentro do rio (`F.goTo`). Para as outras telas ("Mostrar tudo", Ajustes), o Fluxo sai da frente; nas trocas feitas pelo próprio app (`replace`, `silent`), não.
 - **Voltar uma camada por vez** (`F.back()`, usado por Esc e pelo Voltar do Android): letra inteira → álbum aberto no rio → rio aberto → sai do Fluxo.
 - `F.sleep()`: outra cópia da Trilha tomou a vez (seção 18). Para o laço, a onda e a tela acesa.
-- `V.fluxo.state()` → `{ on, wave, lyrics, whole, idle, awake, tab, cards, open, into }`, para os testes. `wave` diz se a onda na tela é do arquivo (`'arquivo'`) ou a regular.
+- `V.fluxo.state()` → `{ on, visual, bands, wave, lyrics, whole, idle, awake, tab, cards, open, into }`, para os testes. `wave` diz se a onda na tela é do arquivo (`'arquivo'`) ou a regular.
 
 ### 15.2 O palco
+- **Visuais do Fluxo (1.9.16)**. `#fx-visual` alterna entre Pulso e Disco. O valor de `UI.settings.visual` é `pulso` por padrão e `vinil` para o toca-discos. A escolha fica no aparelho. Trocar de visual preserva a fila, o ponto na música e o caminho de áudio.
+- **Pulso**. `V.pulso.scene` desenha o anel no canvas decorativo `#fx-pulse` ao fundo, com limite de aproximadamente um megapixel e 30 quadros por segundo. O tempo é o mesmo usado pelo verso e pela onda. A pausa congela o desenho. O arrasto na onda mostra o ponto escolhido e o da capa inclina a luz. A classe `idle` abre o anel em duas ondas em 780 ms. A animação respeita movimento reduzido, alto contraste, a visibilidade da página, a letra inteira e a lista aberta.
 - **Disco (1.9.15)**. A arte `#fx-art` é o rótulo. O laço de `frame` liga o giro do anel com `.spinning` e fornece `--played` para o braço do toca-discos. A posição acompanha a onda inclusive durante a busca. A animação é de CSS e segue a preferência de reduzir movimento. O som mantém o caminho original.
 - **Prévias laterais**. `neighbors()` consulta `P.peek(-1)` e `P.peek(1)` ao trocar a faixa, atualizar a biblioteca ou a arte, mexer na fila ou mudar o modo de reprodução. Os botões disparam `P.prev(true)` e `P.next()`. O nome no arrasto aparece em `#fx-preview` por `textContent`. As prévias ficam fora do alcance de toques e do teclado quando ocultas.
 - **Um laço só:** um `requestAnimationFrame` atualiza a onda, os tempos, a letra e `--amp` enquanto toca; o laço da Clássica para enquanto o Fluxo está aberto. Pausado, nada roda.
 - **Cores:** `fieldColors(cor da capa)` gera as três cores do campo; elas entram em `--c1`, `--c2`, `--c3`, registradas com `@property` para a transição de 1,2 s funcionar.
 - **Volume do trecho:** `sample(onda, fração)` dá o volume perto do ponto que toca; vira `--amp`, que aumenta o campo de cor em até 6%.
 - **Título:** `titleSize` escolhe o tamanho pelo comprimento; cada palavra entra com um atraso de 60 ms. `wide` (1.9.10) mede a largura dele e a entrega ao CSS em `--w`, em vezes o corpo da letra; daí sai `--one`, o corpo com que ele cabe numa linha.
-- **Arrastar o disco** para o lado, com o dedo ou o mouse, troca a música. A que vem aparece por baixo (`P.peek`), e solta depois de 28% da largura, ou num peteleco, ela sai da tela. Para a direita, `P.prev(true)`: a anterior de verdade, e não o começo desta. Sem música daquele lado, a capa resiste e volta.
+- **Arrastar a capa** para o lado, com o dedo ou o mouse, troca a música. A que vem aparece por baixo (`P.peek`), e solta depois de 28% da largura, ou num peteleco, ela sai da tela. Para a direita, `P.prev(true)`: a anterior de verdade, e não o começo desta. Sem música daquele lado, a capa resiste e volta.
 - **O palco é uma coluna no meio** (1.9.3): a capa, o título, o artista, a letra e a onda. `--art` (a capa) sai só da janela, com ou sem letra: é o que sobra da altura (`--room`) depois da onda (`--wave`), do texto (`--text`: o título, o artista e `--lines` linhas do verso) e do resto (`--rest`). `--up` é a capa que sobe até o alto, entre os botões; `--down`, a que fica embaixo deles; vale a maior, e `--drop` diz quanto ela desce (1.9.10). **Esses nomes são do `.fx`:** não os registre nem use em outro lugar. Só com o celular deitado o título e os botões vão para o lado da capa; a letra continua embaixo.
 - **Letra** (`paintLyr`, seção 21): `#fx-lyr` mostra o verso atual embaixo do artista em qualquer janela, com o rio aberto, `#fx-verso`, uma linha embaixo da onda. O botão "Letra" (`lyrOn`) mostra e esconde. Numa música sem letra (1.9), ele leva à busca na internet (`V.letras.ask`, 20.5).
 - **Letra inteira** (`setWhole`, 1.7): o botão das linhas (`#fx-lyr-all`) põe `#fx-all` no lugar da capa e do rio (`.lyr-all`). Tocar na legenda também abre. O mesmo botão, Esc ou Voltar fecham.
@@ -736,8 +738,9 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 
 ### 15.3 A onda (`loadPeaks`)
 - Só com o Fluxo aberto e a tela acesa. Primeiro a da música atual; com ela pronta, a da próxima (`readyNext`), para a onda já estar lá ao pular. Se "A seguir" muda, a da nova próxima (1.9.11).
-- **Guardada no aparelho** (1.9.11), em `kv` `onda:<id>`: 480 bytes, com o tamanho e a data do arquivo de que ela saiu. Se eles mudaram, ela é refeita. Sai junto com a música e com a biblioteca. Em memória ficam as últimas 30 (`cache`, um mapa em ordem de uso).
+- **Guardada no aparelho** (1.9.11), em `kv` `onda:<id>`: 480 bytes para a onda, o tamanho e a data do arquivo e, desde a 1.9.16, os níveis do Pulso. Se eles mudaram, ela é refeita. Sai junto com a música e com a biblioteca. Em memória ficam as últimas 30 (`cache`, um mapa em ordem de uso).
 - Na primeira vez: `L.getFile` → `decodeAudioData` num `OfflineAudioContext` de 8 kHz (ou 22,05 kHz, ou 44,1 kHz, o menor que o navegador aceitar) → `peaks`: 480 pontos de volume (RMS) de 0 a 1, com no máximo ~400 amostras lidas por ponto. Uma de cada vez (`gate`), 350 ms depois de a música começar; se a pessoa já passou para outra, nem começa.
+- **Frequências (1.9.16)**. `V.pulso.bands` aproveita os canais de `decodeAudioData`. Dois filtros passa-baixas, em torno de 165 Hz e 1.350 Hz, separam três regiões aproximadas dentro da resolução disponível. O cálculo acumula a energia por canal em janelas de 40 ms. O resultado `p` ocupa 75 bytes por segundo em `Uint8Array`. A onda antiga `d` aparece enquanto o app completa `p` na primeira leitura. `level` interpola os valores e suaviza a queda. Sem análise, a forma acompanha apenas o tempo da faixa. Nenhum microfone, serviço externo ou novo contexto de reprodução participa.
 - **Os tempos,** com MP3 de 3min30s num computador: de 1 a 2 s na primeira vez, 0,02 s na próxima já preparada e 0,06 s numa que já tinha sido vista, também depois de reabrir o app. Até a 1.9.10, era de 1 a 2 s todas as vezes.
 - **Limites:** 12 minutos e 64 MB; no celular ou com menos de 4 GB de memória (`navigator.deviceMemory`), 6 minutos e 24 MB. Fora deles, ou num formato que o navegador não abre, fica `calmWave`, a ondulação regular.
 - **Passar o mouse** mostra o tempo daquele ponto e o verso cantado ali. **Arrastando,** a dica diz só o tempo: a letra, embaixo do título, já acompanha o dedo (1.9.3).

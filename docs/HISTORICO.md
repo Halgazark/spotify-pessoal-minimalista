@@ -1150,3 +1150,25 @@ Abra o app com internet nos dois aparelhos e confira a versão em **Ajustes → 
 ### Verificação
 
 Passaram as 11 suítes de lógica e 218 etapas no Chromium nos testes de Fluxo, repetidas, verso, timer, atualização, telas e gestos, envio e integração com Android. A reprodução dos quatro problemas passou nas seis verificações após as correções. As transferências usaram um canal simulado entre instâncias do app. Os testes de Android simularam a integração nativa. Ficam por conferir o Wi-Fi real e o uso em celular e tablet físicos.
+
+## Versão 1.9.16
+
+### Pulso no Fluxo
+
+A pessoa pediu mais movimento e interesse visual ao ouvir música. O Pulso é a nova opção inicial do Fluxo. A capa aparece inteira, cercada por fios de luz nas cores do álbum. Os graves expandem o anel, os médios mudam as dobras e os agudos realçam o contorno e os pontos luminosos. A posição das dobras também varia conforme a faixa.
+
+Tocar na capa abre o anel em ondas para os lados. O verso atual continua embaixo do título. Outro toque traz as prévias da fila de volta. O gesto lateral inclina a luz enquanto mostra a música de destino. A pausa congela a animação e buscar outro ponto na onda atualiza o desenho. O botão no alto à esquerda alterna entre **Pulso** e **Disco** sem reiniciar a faixa. A escolha fica guardada no aparelho. A Clássica continua com as duas visualizações da capa.
+
+### Som e desempenho
+
+O módulo `js/pulso.js` usa o mesmo áudio que o Fluxo já decodificava para a barra de progresso. A energia de cada região de frequência é calculada em janelas de 40 ms. Os dados ficam no aparelho junto com a onda, ocupando cerca de 13,5 kB adicionais para três minutos. Na primeira vez que uma música da versão anterior aparece, a onda antiga fica disponível enquanto a análise é completada.
+
+A reprodução continua pelo mesmo caminho, sem microfone. As restrições de duração, tamanho e formato são as da onda. Sem dados das frequências, resta o movimento ambiente. O desenho usa o relógio do player, para com a tela oculta e respeita a preferência de reduzir movimento. Abrir a letra inteira ou a lista esconde o efeito.
+
+### Verificação
+
+Passaram as 11 suítes de lógica, com 56 verificações das contas do Fluxo, as 47 etapas do Fluxo no Chromium, as 45 dos grupos de tela e gestos, as 10 do timer, as 19 de segundo plano e as 5 de atualização. O teste da letra teve falhas intermitentes quando executado sob carga. Os grupos afetados passaram ao repetir. Foram conferidos os temas claro e escuro, a troca de estilo com a música tocando, a pausa, a busca, a preferência salva e o preenchimento dos níveis a partir de uma onda da 1.9.15.
+
+A primeira rodada encontrou o timer encostando no botão de visual em janelas estreitas e o canvas passando das bordas. As larguras do cabeçalho e do desenho foram corrigidas. O teste do timer passou a cobrir também os pontos em que os nomes voltam a aparecer. No teste de segundo plano, o Chromium às vezes aceitava comandos antes de anunciar a primeira aba. O teste agora usa a mesma rotina de criar uma aba que já usava para as seguintes quando isso acontece.
+
+A rodada ampla de referência, antes da alteração, teve limitações no acesso por `file://` e na simulação de conexão entre aparelhos. Os testes desta versão se concentraram no player. Não houve teste em celular ou tablet físico.

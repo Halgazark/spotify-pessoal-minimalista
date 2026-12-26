@@ -21,8 +21,8 @@
   // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js). repeated: a pessoa já
   // soube que há músicas repetidas escondidas.
   const saveSettings = () => {
-    const { dynColor, webArt, webLyr, layout, verso, repeated } = UI.settings;
-    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout, verso, repeated });
+    const { dynColor, webArt, webLyr, layout, visual, verso, repeated } = UI.settings;
+    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout, visual, verso, repeated });
   };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
@@ -464,6 +464,7 @@
     UI.settings.dynColor = settings.dynColor !== false;
     for (const k of ['webArt', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
     UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
+    UI.settings.visual = settings.visual === 'vinil' ? 'vinil' : 'pulso';
     UI.settings.verso = settings.verso !== false;
     UI.settings.repeated = settings.repeated === true;
     UI.settings.sorts = (await V.store.kv('sorts', {})) || {};

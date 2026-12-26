@@ -98,7 +98,8 @@ async function browser(args) {
   const first = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'page');
   return {
     page, errors,
-    main: await page(first.targetId),
+    // O Chromium pode aceitar comandos antes de anunciar a primeira aba. Nesse caso page() cria uma.
+    main: await page(first?.targetId),
     close: async () => {
       await Promise.race([send('Browser.close').catch(() => {}), sleep(1000)]);
       p.kill('SIGKILL');
