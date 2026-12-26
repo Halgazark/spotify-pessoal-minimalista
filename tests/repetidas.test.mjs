@@ -70,6 +70,7 @@ await store.init();
     ['outro disco', [A, { disc: 1 }], [B, { disc: 2 }], false],
     ['disco 1 e sem disco', [A, { disc: 1 }], [B, { disc: 0 }], true],
     ['outro artista, no mesmo álbum', [A], [B, { artists: ['Lia Mar'] }], false],
+    ['mesmo tamanho com artistas incompatíveis', [A, { size: 150 }], [B, { size: 150, artists: ['Lia Mar'] }], false],
     ['um dos artistas em comum', [A, { artists: ['Vento Norte', 'Lia Mar'] }], [B, { artists: ['lia mar'] }], true],
     ['sem artista em um deles, no mesmo álbum', [A], [B, { artists: [] }], true],
     ['mesma pasta: durações medidas de jeitos diferentes', [A, { duration: 200 }], [B, { duration: 215 }], true],
@@ -311,6 +312,12 @@ await store.init();
   const f = await add('Dia Claro/f.flac', bytes(8000, 6), { ...FLAC, from: 'par1' });
   L.rebuild();
   eq([(await R.clean()).n, [...L.tracks.keys()], L.spare.size, L.shown(o.id)], [1, [f.id], 0, f.id], 'limpeza: chegou o novo, a antiga sai');
+  // Biblioteca da 1.9.13 que guardou as duas marcas juntas.
+  clear();
+  const mine = await add('Dia Claro/minha.mp3', bytes(3100, 5), { from: 'par1', old: 1, own: 1 });
+  await add('Dia Claro/melhor.flac', bytes(8000, 6), FLAC);
+  L.rebuild();
+  eq([(await R.clean()).n, !!(await store.get('media', mine.id)), L.spare.has(mine.id)], [0, true, true], 'a cópia local continua guardada mesmo com a marca antiga');
   // Enquanto músicas entram, a limpeza espera.
   clear();
   await add('Dia Claro/1.mp3', bytes(3000, 7));
@@ -391,7 +398,7 @@ await store.init();
   const DIRS = ['', 'Vento Norte/Dia Claro', 'Vento Norte/Dia Claro', 'Baixados/Dia Claro', 'Vento Norte/Dia Claro/CD1'];
   let bad = 0;
   let folded = 0;
-  for (let round = 0; round < 400; round++) {
+  for (let round = 0; round < 500; round++) {
     const list = Array.from({ length: 2 + Math.floor(rnd() * 14) }, (_, i) => {
       const dir = of(DIRS);
       return song((dir ? dir + '/' : '') + i + '.mp3', {
@@ -436,7 +443,7 @@ await store.init();
     const wrong = ok.findIndex((x) => !x);
     if (wrong >= 0 && ++bad <= 3) console.log(`    rodada ${round}, regra ${wrong}: ${JSON.stringify(list.map((t) => [t.id, t.title, t.track, t.album, t.artists, t.year, t.duration, t.size, t.path, t.disc, t.solo])).slice(0, 900)}`);
   }
-  eq([bad, folded > 500], [0, true], `ao acaso: 400 bibliotecas, ${folded} cópias escondidas`);
+  eq([bad, folded > 500], [0, true], `ao acaso: 500 bibliotecas, ${folded} cópias escondidas`);
 }
 
 /* ---------- grande: tudo em dobro ---------- */

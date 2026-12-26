@@ -1278,7 +1278,10 @@
         if (old && old.solo) t.solo = 1;
         const twin = !old && job.mode !== 'link' && (await twinOf(t, file));
         if (twin) {
-          if (twin.from) twin.own = 1; // agora ela também é daqui (sync.js)
+          if (job.mode === 'copy' && twin.from) {
+            twin.own = 1;
+            delete twin.old;
+          }
           // O áudio é o mesmo, mas esta pasta pode ter a capa ou a letra que faltava.
           const to = find(twin.id) || twin;
           if (t.cover && !to.cover) to.cover = t.cover;
@@ -1307,6 +1310,11 @@
       } else if (src === 'handle') await store.put('media', { id, handle: e.handle }).catch(() => {});
       if (src === 'session') L.session.set(id, file);
       if (same && old.src === 'blob' && src === 'session') src = 'blob';
+      // Reutilizar a cópia que veio do par também conta como uma importação permanente.
+      if (job.mode === 'copy' && src === 'blob' && t.from) {
+        t.own = 1;
+        delete t.old;
+      }
       t.src = src;
       if (src === 'handle') t.rootId = opts.rootId;
       else delete t.rootId;

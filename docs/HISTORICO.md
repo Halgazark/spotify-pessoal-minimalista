@@ -1125,3 +1125,28 @@ As seis etapas novas de `node tests/verso.mjs simples` cobrem os dois toques, a 
 O teste do menu do Fluxo às vezes parava antes de o menu abrir. O registro dos eventos mostrou que, logo depois do arrasto simulado com dois dedos, o Chromium podia registrar o toque seguinte sem gerar o clique. Aconteceu tanto na 1.9.13 quanto na 1.9.14. O teste agora separa os gestos por mais 350 ms. Continua verificando que o toque fora do menu só o fecha.
 
 Passaram as 11 suítes de lógica e 205 etapas no Chromium, incluindo versos, letras, navegação, timer, atualização, Fluxo e os grupos de tela e de toque de `situacoes.mjs`. A mudança chega pelo site, sem trocar o APK. Não houve teste em celular ou tablet físico.
+
+## Versão 1.9.15
+
+### Fluxo com toca-discos
+
+O pedido foi dar ao Fluxo uma identidade visual própria e facilitar o uso durante a reprodução. A experiência simples da Clássica continua como na 1.9.14.
+
+No Fluxo, o vinil gira ao redor da capa, que fica na posição de leitura. A agulha acompanha a música, inclusive ao buscar um ponto na onda. A rotação pausa junto com a faixa e respeita a preferência de reduzir movimento. O fundo usa as cores do álbum e a tela mantém um verso por vez.
+
+As capas laterais permitem voltar à faixa anterior ou tocar a próxima. Seguem a ordem real da fila, inclusive no aleatório e ao escolher **Tocar a seguir**. Arrastar o disco mostra o nome da faixa de destino antes de soltar. No celular deitado, as capas laterais saem para liberar espaço para os controles. Tocar no disco esconde os detalhes e outro toque os traz de volta.
+
+### Quatro correções na biblioteca e na sincronização
+
+A revisão da 1.9.13 apontou quatro problemas. Reproduzimos os quatro na 1.9.14 com bibliotecas de teste.
+
+- Importar uma cópia permanente no aparelho que recebeu a faixa também registra a posse local quando o caminho, o tamanho e a data são os mesmos. Remover a música na origem preserva essa cópia e o acesso pela playlist.
+- A limpeza automática protege versões locais diferentes, inclusive as marcadas como antigas em versões anteriores. Antes de remover uma cópia local idêntica, compara o conteúdo inteiro e garante que a cópia preservada registre a posse local.
+- Quando as duas faixas têm artistas conhecidos, precisam ter pelo menos um intérprete em comum para serem agrupadas. Assim, o tamanho igual dos arquivos já não basta para misturar curtidas e playlists de artistas distintos.
+- Quando o arquivo muda de nome ou pasta, a sincronização só reaproveita a cópia recebida pelo mesmo tamanho se também confirmar o conteúdo por SHA-256. A comparação usa a conexão direta e tem limite de 32 MiB por arquivo e 64 MiB por leitura do conjunto. Sem confirmação, a Trilha pode transferir a faixa de novo. A versão antiga fica disponível até a nova chegar.
+
+Abra o app com internet nos dois aparelhos e confira a versão em **Ajustes → Sobre**. O APK continua o mesmo. Para proteger uma cópia importada pelo mesmo caminho antes desta versão, importe o original novamente no celular atualizado antes de removê-lo do computador. A atualização não recupera arquivos já apagados nem reconstitui curtidas e playlists que já tenham mudado de faixa.
+
+### Verificação
+
+Passaram as 11 suítes de lógica e 218 etapas no Chromium nos testes de Fluxo, repetidas, verso, timer, atualização, telas e gestos, envio e integração com Android. A reprodução dos quatro problemas passou nas seis verificações após as correções. As transferências usaram um canal simulado entre instâncias do app. Os testes de Android simularam a integração nativa. Ficam por conferir o Wi-Fi real e o uso em celular e tablet físicos.

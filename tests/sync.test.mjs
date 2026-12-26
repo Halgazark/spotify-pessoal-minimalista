@@ -460,7 +460,9 @@ async function duo() {
       for (const id of list) {
         const { src, rootId, from, own, old, as, plays, ...rec } = y.V.lib.any(id);
         rec.extra = Math.max(0, plays - diary.filter((e) => y.V.lib.shown(e.id) === id).length);
-        await x.T.takeTrack(x.s, { rec, mime: 'audio/mpeg', bytes: rec.size }, [new Uint8Array(rec.size).buffer], rec.size);
+        const media = await y.V.store.get('media', id);
+        const data = media?.blob ? await media.blob.arrayBuffer() : new Uint8Array(rec.size).buffer;
+        await x.T.takeTrack(x.s, { rec, mime: 'audio/mpeg', bytes: data.byteLength }, [data], data.byteLength);
       }
       x.V.lib.changed();
       lists.push(list);
@@ -513,6 +515,42 @@ const hear = async (V, id) => {
   eq([d.see(d.cel), d.cel.lib.spare.size, d.cel.lib.shown('tm1')], [[['Aurora', 7, 0]], 0, 'tf1'], 'repetidas: a cópia apagada no computador sai do celular, e a música fica');
   eq([[...d.C.excl], await d.meet()], [[], []], 'repetidas: sem marcar a música como recusada');
 }
+// A mesma faixa com outro conteúdo. Mesmo nome e tamanho não bastam para reaproveitar o áudio.
+for (const lost of [false, true]) {
+  const d = await duo();
+  tune(d.pc, 'toriginal', 'Aurora', 'Dia Claro/01.mp3', { ...MP3, size: 100, plays: 2 });
+  await d.meet();
+  tune(d.pc, 'tnova', 'Aurora', 'Nova/Dia Claro/01.mp3', { ...MP3, size: 100 });
+  const bytes = new Uint8Array(100);
+  bytes[99] = 1;
+  await d.pc.store.put('media', { id: 'tnova', blob: new Blob([bytes]) });
+  d.pc.lib.rebuild();
+  await d.pc.lib.removeTracks(['toriginal'], true);
+  if (lost) d.a.ack = d.b.got = d.P.seq;
+  else await d.tell();
+  eq(d.cel.lib.any('toriginal').path, 'Dia Claro/01.mp3', 'o aviso sozinho preserva o arquivo antigo');
+  eq(await d.meet(), ['tnova'], 'troca de mesmo tamanho, com ou sem aviso');
+  const res = await d.cel.store.get('media', 'tnova');
+  eq([res && new Uint8Array(await res.blob.arrayBuffer())[99], d.see(d.cel)], [1, [['Aurora', 2, 0]]], 'último byte recebido e contagem preservada');
+  eq([(await d.cel.repetidas.clean()).n, await d.meet()], [1, []], 'a versão confirmada substitui a anterior uma vez');
+}
+for (const date of [1000, 2000]) {
+  const d = await duo();
+  const path = 'Dia Claro/01.mp3';
+  const id = d.pc.lib.trackId(path, 100, true);
+  tune(d.pc, id, 'Aurora', path, { ...MP3, size: 100, mtime: 1000 });
+  await d.meet();
+  const V = d.cel;
+  V.tags = { parse: async () => ({ title: 'Aurora', album: 'Dia Claro', artists: ['Vento Norte'], track: 6, duration: 200, ...MP3 }) };
+  const file = new File([new Uint8Array(100)], '01.mp3', { lastModified: date });
+  const pl = V.lib.createPlaylist('Do celular', [id]);
+  const job = await V.lib.importEntries([{ path, file }], { mode: 'copy' });
+  await V.lib.load();
+  await d.pc.lib.removeTracks([id]);
+  await d.tell();
+  await d.meet();
+  eq([job.failed, !!V.lib.any(id), !!(await V.store.get('media', id)), V.lib.playlists.get(pl.id)?.ids], [0, true, true, [id]], 'a importação no mesmo caminho sobrevive ao reinício e à remoção no par');
+}
 for (const lost of [false, true]) {
   // O arquivo mudou de nome (e de id) no computador, com o recado entregue ou perdido: o celular não baixa de novo.
   const how = lost ? ' (o recado se perdeu)' : '';
@@ -522,6 +560,7 @@ for (const lost of [false, true]) {
   const pl = d.pc.lib.createPlaylist('Manhãs', ['tx1', 'ty1']);
   await d.meet();
   tune(d.pc, 'tx2', 'Aurora', 'Músicas/Dia Claro/01 Aurora.mp3', { ...MP3, size: 100, src: 'handle', rootId: 'd1' });
+  await d.pc.store.put('media', { id: 'tx2', blob: new Blob([new Uint8Array(100)]) });
   d.pc.lib.rebuild();
   await d.pc.lib.removeTracks(['tx1'], true);
   eq([d.see(d.pc), d.pc.lib.playlists.get(pl.id).ids], [[['Aurora', 2, 0], ['Poente', 0, 0]], ['tx2', 'ty1']], 'renomear: no computador, a mesma música' + how);
@@ -540,6 +579,7 @@ for (const lost of [false, true]) {
   eq(d.cel.lib.playlists.get(pl.id).ids.map((id) => d.cel.lib.find(id) && d.cel.lib.find(id).title), ['Aurora', 'Poente'], 'renomear: a playlist também' + how);
   // De novo, e depois a música sai de vez do computador.
   tune(d.pc, 'tx3', 'Aurora', 'Músicas/Dia Claro/Aurora.mp3', { ...MP3, size: 100, src: 'handle', rootId: 'd1' });
+  await d.pc.store.put('media', { id: 'tx3', blob: new Blob([new Uint8Array(100)]) });
   d.pc.lib.rebuild();
   await d.pc.lib.removeTracks(['tx2'], true);
   await d.tell();

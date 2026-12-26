@@ -47,7 +47,8 @@
     if ((a.disc || 1) !== (b.disc || 1) || (a.track && b.track && a.track !== b.track)) return false;
     const size = a.size > 0 && a.size === b.size;
     const [x, y] = [names(a), names(b)];
-    if (!size && !x.some((n) => y.includes(n)) && (!a.album || (x.length && y.length))) return false;
+    if (x.length && y.length && !x.some((n) => y.includes(n))) return false;
+    if ((!x.length || !y.length) && !a.album && !size) return false;
     if (a.duration > 0 && b.duration > 0) return Math.abs(a.duration - b.duration) <= slack(a, b);
     return size || (!!a.album && a.track > 0 && b.track > 0);
   }
@@ -66,7 +67,7 @@
   const order = (size, leaving) => (a, b) =>
     leaving.has(a.id) - leaving.has(b.id) ||
     plays(b) - plays(a) ||
-    !!a.old - !!b.old ||
+    !!(a.old && !a.own) - !!(b.old && !b.own) ||
     grade(b) - grade(a) ||
     (b.src === 'blob') - (a.src === 'blob') ||
     !!b.from - !!a.from ||
@@ -174,7 +175,7 @@
         if (wait()) return out;
         const t = L.any(id);
         if (!t || t.src !== 'blob') continue;
-        let twin = !!(t.old && t.from && L.spare.has(id));
+        let twin = !!(t.old && t.from && !t.own && L.spare.has(id));
         for (const x of twin ? [] : kept) {
           const pair = x.id + '|' + id;
           if (x.size !== t.size || unlike.has(pair)) continue;
@@ -182,7 +183,13 @@
           if (twin) twin = L.any(x.id) === x && L.any(id) === t; // enquanto lia, uma delas pode ter saído
           else unlike.add(pair);
           if (!twin) continue;
-          if (x.from && !t.from) await L.saveTrack(Object.assign(x, { own: 1 })); // apagar no outro aparelho não a leva daqui
+          if (x.from && (!t.from || t.own)) {
+            // Primeiro garanta a posse na cópia que fica. Se a gravação falhar, preserve as duas.
+            x.own = 1;
+            delete x.old;
+            await store.put('tracks', x);
+            if (wait() || L.any(x.id) !== x || L.any(id) !== t) return out;
+          }
           break;
         }
         if (!twin) kept.push(t);

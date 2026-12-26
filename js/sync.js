@@ -514,13 +514,11 @@
         const news = new Map();
         const gone = [];
         for (const x of op.ids) {
-          const [id, , to, key, path] = Array.isArray(x) ? x : [];
+          const [id, , to] = Array.isArray(x) ? x : [];
           for (const t of from.get(id) || []) {
             if (okId(to) && (t.id === to || !L.any(to))) {
-              // Lá a música continua, em outro arquivo, que não está aqui. O mesmo com outro nome: a cópia daqui serve. Outro
-              // de verdade (o MP3 que virou FLAC): ela fica até o novo chegar, e até lá vale por ele.
-              if (parseInt(key, 10) === t.size) adopt(t, to, path);
-              else L.saveTrack(Object.assign(t, { old: to }));
+              // O recado sozinho não prova que o conteúdo é o mesmo. O arquivo continua disponível até a conexão direta.
+              L.saveTrack(Object.assign(t, { old: to }));
               if (to !== t.id) news.set(to, t.id);
               fx.lib = true;
             } else gone.push(t.id);
@@ -578,8 +576,24 @@
     fx.lib = true;
   }
   // As músicas que estão, ou já estiveram, em mais de um arquivo (repetidas.js), para o par saber que os ids são da mesma:
-  // [id, tamanho, endereço, ids das cópias, ids dos arquivos que já saíram, as cópias tão boas quanto a que aparece].
-  function filesOut() {
+  // [id, tamanho, endereço, ids das cópias, ids dos arquivos que já saíram, as cópias tão boas quanto a que aparece, SHA-256 opcional].
+  // Só para possíveis mudanças de nome, na conexão direta. Limite por arquivo e por encontro para não
+  // ler uma biblioteca inteira ao sincronizar. Sem prova de igualdade, pede o arquivo normalmente.
+  function fileDigestReader() {
+    let left = 64 * 1024 * 1024;
+    return async (t) => {
+      if (!t.size || t.size > Math.min(left, 32 * 1024 * 1024)) return null;
+      left -= t.size;
+      try {
+        const file = await L.getFile(t, false);
+        if (file.size !== t.size) return null;
+        return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())));
+      } catch {
+        return null;
+      }
+    };
+  }
+  async function filesOut(pair) {
     const hidden = L.copies();
     const past = new Map();
     for (const id of L.was.keys()) {
@@ -592,18 +606,39 @@
       const twins = hidden.get(id) || [];
       if (real(t)) out.push([id, t.size || 0, t.path || '', twins, past.get(id) || [], twins.filter((x) => V.repetidas.grade(L.spare.get(x)) >= V.repetidas.grade(t))]);
     }
+    const digest = fileDigestReader();
+    for (const row of out) {
+      const t = L.tracks.get(row[0]);
+      if (row[4].length && offered(t, pair)) row.push(await digest(t));
+    }
     return out;
   }
   const cleanFiles = (list) =>
-    (Array.isArray(list) ? list : []).filter((x) => Array.isArray(x) && okId(x[0])).map((x) => [x[0], +x[1] || 0, x[2], listOf(x[3]), listOf(x[4]), listOf(x[5])]);
+    (Array.isArray(list) ? list : []).filter((x) => Array.isArray(x) && okId(x[0])).map((x) => [x[0], +x[1] || 0, x[2], listOf(x[3]), listOf(x[4]), listOf(x[5]),
+      typeof x[6] === 'string' && /^[\w-]{43}$/.test(x[6]) ? x[6] : null]);
   async function applyFiles(pair, files, fx) {
     const from = copiesFrom(pair);
     const news = new Map();
-    for (const [id, size, path, hidden, past] of files) {
+    const digest = fileDigestReader();
+    for (const [id, size, path, hidden, past, , hash] of files) {
       const all = [id, ...hidden, ...past];
-      if (!L.any(id) && !(from.get(id) || []).some((t) => t.as === id)) {
+      if (!L.any(id)) {
         const t = [id, ...past].flatMap((x) => from.get(x) || []).find((x) => x.size === size);
-        if (t) adopt(t, id, path);
+        if (t) {
+          const same = hash && (await digest(t)) === hash;
+          if (L.any(t.id) === t && !t.own && !L.any(id)) {
+            if (same && (t.as !== id || t.old || t.path !== path)) {
+              adopt(t, id, path);
+              fx.lib = true;
+            } else if (!same && t.as === id) {
+              // Uma versão anterior pode ter aceitado a troca só pelo tamanho.
+              delete t.as;
+              t.old = id;
+              L.saveTrack(t);
+              fx.lib = true;
+            }
+          }
+        }
       }
       const here = all.map(L.find).find(Boolean);
       const to = here ? here.id : id;
@@ -627,7 +662,7 @@
       for (const t of m.values()) {
         if (t.from !== pair.id) continue;
         const as = t.as && !there.has(t.as) && there.has(t.id) ? undefined : t.as;
-        const old = there.has(as || t.id) ? undefined : now.get(as || t.id) || 1;
+        const old = t.own || there.has(as || t.id) ? undefined : now.get(as || t.id) || 1;
         if (as === t.as && old === t.old) continue;
         if (!as) delete t.as;
         if (old) t.old = old;
@@ -641,12 +676,10 @@
       const id = Array.isArray(x) && okId(x[0]) && !L.any(x[0]) ? x[0] : null;
       const t = id && L.find(id);
       if (!t || t.from !== pair.id || t.own) continue;
-      const [, , path, hidden, , equal] = more.get(id) || [id, 0, '', [], [], []];
+      const [, , , hidden, , equal] = more.get(id) || [id, 0, '', [], [], []];
       const mine = [t.id, ...L.twinsOf(t.id, (copies = copies || L.copies()))].map(L.any).filter((y) => y.from === pair.id);
       if (mine.some((y) => !y.old && (y.as === id || !hidden.includes(y.as || y.id) || equal.includes(y.as || y.id)))) continue;
-      const file = mine.find((y) => y.old && y.size === x[2]);
-      if (file) adopt(file, id, path);
-      else want.add(id);
+      want.add(id);
     }
     return want;
   }
@@ -824,7 +857,7 @@
       from: S.me.id,
       seq,
       ops: log.filter((e) => e.seq > pair.ack && e.skip !== pair.id).map((e) => [e.seq, e.op]),
-      files: filesOut(),
+      files: await filesOut(pair),
       listens: diary.filter((e) => !/^demo-/.test(e.id) && e.at > zera).map((e) => [...who(e.id), e.at, e.s, e.ti, e.ar, e.al]),
       hist: L.history.filter((h) => !/^demo-/.test(h.id)).map((h) => [...who(h.id), h.at, h.src || null]),
       likes: lk,
@@ -1988,7 +2021,8 @@
     for (const x of s.man) {
       if (!Array.isArray(x) || !okId(x[0])) continue;
       const [id, key, size, cover] = x;
-      if (L.any(id) || (L.find(id) && !s.up.has(id)) || keys.has(key) || dropped(id)) continue;
+      // O mesmo nome e tamanho também podem pertencer à versão que está sendo substituída.
+      if (L.any(id) || (!s.up.has(id) && (L.find(id) || keys.has(key))) || dropped(id)) continue;
       const item = { id, size: +size || 0, cover: typeof cover === 'string' ? cover : null, key };
       (s.peerLikes.has(id) || inPl.has(id) ? fav : rest).push(item);
     }

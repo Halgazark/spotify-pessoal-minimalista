@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.14">
+<meta name="versao" content="1.9.15">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -191,7 +191,36 @@
     </div>
   </header>
   <div class="fx-stage" id="fx-stage">
-    <div class="fx-art" id="fx-deck"><span class="cover ph" id="fx-art"></span></div>
+    <div class="fx-art" id="fx-deck">
+      <button type="button" class="fx-neighbor" id="fx-before" hidden></button>
+      <button type="button" class="fx-neighbor" id="fx-after" hidden></button>
+      <div class="fx-vinyl" aria-hidden="true"><i></i></div>
+      <span class="cover ph" id="fx-art"></span>
+      <svg class="fx-arm" viewBox="0 0 400 400" aria-hidden="true">
+        <defs>
+          <linearGradient id="fx-metal">
+            <stop stop-color="var(--steel-edge)"/><stop offset=".31" stop-color="var(--steel-glow)"/>
+            <stop offset=".69" stop-color="var(--steel)"/><stop offset="1" stop-color="var(--steel-edge)"/>
+          </linearGradient>
+        </defs>
+        <circle cx="355" cy="50" r="25" fill="var(--vinyl)" stroke="var(--steel-edge)" stroke-width="2"/>
+        <g class="fx-needle">
+          <rect x="344" y="12" width="22" height="33" rx="4" fill="url(#fx-metal)"/>
+          <path d="M355 44V183Q355 192 349 200L326 230" fill="none" stroke="var(--vinyl)" stroke-width="13"/>
+          <path d="M355 44V183Q355 192 349 200L326 230" fill="none" stroke="var(--steel)" stroke-width="9"/>
+          <path d="M353 44V183Q353 192 347 200L324 230" fill="none" stroke="var(--steel-glow)" stroke-width="3"/>
+          <g transform="translate(338 214) rotate(37)">
+            <rect x="-10" width="20" height="38" rx="4" fill="var(--vinyl)" stroke="var(--steel-edge)" stroke-width="2"/>
+            <rect x="-8" y="26" width="16" height="10" rx="2" fill="var(--accent)"/>
+            <circle cy="10" r="3" fill="var(--steel)"/>
+          </g>
+        </g>
+        <circle cx="355" cy="50" r="17" fill="url(#fx-metal)"/>
+        <circle cx="355" cy="50" r="10" fill="var(--vinyl)"/>
+        <circle cx="355" cy="50" r="4" fill="var(--steel)"/>
+      </svg>
+      <span id="fx-preview" hidden></span>
+    </div>
     <div class="fx-type">
       <h2 class="fx-title" id="fx-title">Nada tocando</h2>
       <p class="fx-sub" id="fx-sub"></p>

@@ -103,6 +103,8 @@
   const fx = $('#fx');
   const field = fx.querySelector('.fx-field');
   const deck = $('#fx-deck');
+  const preview = $('#fx-preview');
+  const sides = [[$('#fx-before'), -1, 'Anterior'], [$('#fx-after'), 1, 'A seguir']];
   const wave = $('#fx-wave');
   const cv = $('#fx-cv');
   const g = cv.getContext('2d');
@@ -138,6 +140,8 @@
     last = { ctx: c, pos: c ? c.pos : -1 };
     const art = t ? UI.cover(L.coverOf(t), { full: true, hue: u.hueOf(t.album), alt: t.album ? `Capa de ${t.album}` : '', fb: t.cover }) : UI.cover(null);
     if (changed || art !== artHTML) setArt(art, changed && !first ? dir : 0);
+    deck.classList.toggle('loaded', !!t);
+    neighbors();
     const title = t ? t.title : L.tracks.size ? 'Nada tocando' : 'Sua biblioteca está vazia';
     const h = $('#fx-title');
     if (h.dataset.text !== title) {
@@ -169,6 +173,28 @@
     }
     kick();
   }
+
+  // As capas ao lado seguem a ordem real, inclusive a fila manual e o aleatório.
+  function neighbors() {
+    for (const [b, dir, label] of sides) {
+      const t = P.current && L.tracks.get(P.peek(dir));
+      b.hidden = !t || t.id === P.current;
+      if (b.hidden) continue;
+      const name = label + ' · ' + t.title + ' · ' + L.artistsOf(t).join(', ');
+      b.title = name;
+      b.setAttribute('aria-label', name);
+      const art = UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover });
+      const html = `<span class="fx-sleeve">${art}<i></i></span><span class="fx-caption">${label}<b>${esc(t.title)}</b></span>`;
+      if (b.innerHTML !== html) b.innerHTML = html;
+    }
+  }
+  for (const [b, dir] of sides) b.addEventListener('click', () => {
+    if (!P.peek(dir) || b.hidden || F.open) return;
+    if (dir > 0) P.next();
+    else P.prev(true);
+    if (b.hidden) $('#fx-play').focus({ preventScroll: true });
+  });
+  for (const ev of ['queue', 'mode']) V.on(ev, () => F.on && neighbors());
 
   /* ---------- a capa: troca de música com movimento, e arrastar para trocar ---------- */
   const turn = (dx) => `translateX(${dx.toFixed(1)}px) rotate(${u.clamp(dx / 40, -8, 8).toFixed(2)}deg)`;
@@ -202,7 +228,9 @@
   let slide = null; // { pid, x, y, w, on, dx, dir, under, hist, calm }
   function peekArt(dir) {
     const t = L.tracks.get(P.peek(dir));
+    preview.hidden = !t;
     if (!t) return null;
+    preview.textContent = (dir > 0 ? 'A seguir' : 'Anterior') + ' · ' + t.title;
     const el = document.createElement('div');
     el.className = 'fx-under';
     el.setAttribute('aria-hidden', 'true');
@@ -227,6 +255,7 @@
     }
   }
   deck.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.fx-neighbor')) return;
     if ((slide && slide.on) || F.open || e.button !== 0 || !e.isPrimary) return;
     slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, on: false, dx: 0, dir: 0, under: null, hist: [], calm: wasIdle };
   });
@@ -252,9 +281,14 @@
     if (!s || e.pointerId !== s.pid) return;
     if (!s.on) {
       slide = null;
-      if (ok && e.pointerType !== 'mouse' && !s.calm) rest(true);
+      if (ok && !s.calm) {
+        // O foco pelo teclado protege a prévia do descanso automático, mas o toque no disco é uma escolha explícita.
+        if (document.activeElement?.matches('.fx-neighbor')) $('#fx-play').focus({ preventScroll: true });
+        rest(true);
+      }
       return;
     }
+    preview.hidden = true;
     const [t0, d0] = s.hist[0];
     const [t1, d1] = s.hist[s.hist.length - 1];
     const speed = t1 > t0 && e.timeStamp - t1 < 90 ? (d1 - d0) / (t1 - t0) : 0; // px por ms, no fim do gesto
@@ -512,6 +546,8 @@
     }
     const sec = Math.floor(cur);
     if (sec !== lastSec || dur !== lastDur) {
+      // A agulha vai da borda ao rótulo. Acompanha também o arrasto na onda.
+      deck.style.setProperty('--played', frac.toFixed(5));
       lastSec = sec;
       lastDur = dur;
       $('#fx-cur').textContent = u.fmtTime(cur);
@@ -521,6 +557,7 @@
       wave.setAttribute('aria-valuetext', `${u.fmtTime(cur)} de ${u.fmtTime(dur)}`);
     }
     const playing = P.isPlaying();
+    deck.classList.toggle('spinning', playing);
     // O campo de cor "respira" com o volume do trecho que está tocando (CSS: .fx-field, --amp).
     const amp = playing && !reduce.matches ? Math.round(sample(data, frac - 0.003, frac + 0.003) * 20) / 20 : 0;
     if (amp !== ampShown) {
@@ -685,7 +722,7 @@
   let at = null;
   const busy = () => {
     const a = document.activeElement;
-    return dragging || !!slide || F.open || document.hidden || !!document.querySelector('.menu, .scrim') || (!!a && (a.id === 'fx-q' || (river.contains(a) && a.matches(':focus-visible'))));
+    return dragging || !!slide || (a && a.matches('.fx-neighbor:focus-visible')) || F.open || document.hidden || !!document.querySelector('.menu, .scrim') || (!!a && (a.id === 'fx-q' || (river.contains(a) && a.matches(':focus-visible'))));
   };
   function arm() {
     clearTimeout(restT);
@@ -806,6 +843,7 @@
       clearTimeout(restT);
       fx.classList.remove('idle');
       slide = null;
+      preview.hidden = true;
       for (const el of deck.querySelectorAll('.fx-under, .fx-fly')) el.remove();
       $('#fx-art').style.transform = '';
       fx.hidden = true;

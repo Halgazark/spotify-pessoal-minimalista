@@ -151,6 +151,19 @@ async function computador() {
     eq([await g.js(() => seen('Sete')), await g.js(() => V.lib.spare.size)], [[['Nuvem']], 1], 'Sete');
     eq(await g.js(() => ['Nuvem', 'Longa'].map((n) => [...V.lib.tracks.values()].find((x) => x.title === n)).map((x) => [x.plays, !!x.liked])), [[plays, false], [await g.js(() => [...V.lib.tracks.values()].find((x) => x.title === 'Longa').plays), true]], 'plays e curtida');
   });
+  await g.step('mesmo álbum, título e tamanho com artistas diferentes preservam a curtida e a playlist', async () => {
+    const r = await g.js(async () => {
+      const L = V.lib;
+      const [a, b] = ['Ana Sul', 'Bia Luz'].map((artist, i) => disc('Pasta ' + i, ['Luar'], { album: 'Seleção', artist, mtime: 1700000000000 + i * 1000 })[0]);
+      await L.importEntries([a], { mode: 'copy' });
+      const id = L.trackId(a.path, a.file.size, true);
+      L.toggleLike(id, true);
+      const pl = L.createPlaylist('Seleção local', [id]);
+      await L.importEntries([b], { mode: 'copy' });
+      return [a.file.size === b.file.size, [...L.tracks.values()].filter(t => t.title === 'Luar').length, !!L.tracks.get(id)?.liked, pl.ids[0] === id];
+    });
+    eq(r, [true, 2, true, true], 'artistas diferentes');
+  });
   await g.close();
 }
 

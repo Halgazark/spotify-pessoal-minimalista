@@ -1407,6 +1407,107 @@ button.r-ar:hover { background: var(--hover); }
 .fx-in-acts .play { width: 48px; height: 48px; margin-right: 8px; background: var(--accent); color: var(--on-accent); }
 .fx-in-acts .play .ic { width: 22px; height: 22px; }
 
+/* Fluxo • o disco, a agulha e as capas vizinhas. A capa no rótulo fica na posição de leitura. */
+.fx {
+  --vinyl: #111115;
+  --steel-edge: #595a61;
+  --steel: #b9b9c2;
+  --steel-glow: #faf9f6;
+  --glint: rgb(255 255 255 / 20%);
+  --shade: rgb(0 0 0 / 50%);
+  --groove: rgb(255 255 255 / 9%);
+}
+.fx-badge { font-size: 11px; letter-spacing: .17em; text-transform: uppercase; padding: 5px 9px 5px 11px; }
+.fx:not(.open) .fx-art {
+  --gap: clamp(7px, 2.4vw, 54px);
+  --usable: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  --disc: min(var(--art), var(--usable) - 2 * max(56px, 46px + var(--gap)));
+  --sleeve: min(var(--disc) * .55, 240px);
+  --space: calc((var(--usable) - var(--disc)) / 2 - var(--gap));
+  width: var(--disc);
+  height: var(--disc);
+  isolation: isolate;
+}
+.fx-art :where(.fx-vinyl, .fx-arm, .fx-neighbor, #fx-preview) { display: none; }
+.fx:not(.open) .loaded :where(.fx-vinyl, .fx-arm, .fx-neighbor, #fx-preview) { display: block; }
+.fx-vinyl, .fx-arm { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fx-vinyl {
+  border-radius: 50%;
+  background: var(--vinyl);
+  box-shadow: 0 16px 26px -12px var(--shade), 0 0 74px color-mix(in srgb, var(--c1) 42%, transparent), inset 0 1px 1px var(--glint);
+}
+.fx-vinyl::before, .fx-vinyl::after, .fx-vinyl i, .fx-vinyl i::after {
+  content: ""; position: absolute; border-radius: 50%;
+}
+.fx-vinyl::before {
+  inset: 2%;
+  background:
+    repeating-radial-gradient(circle closest-side, transparent 0 1.5px, var(--groove) 1.7px 2px, transparent 2.3px 3px),
+    repeating-radial-gradient(circle closest-side, transparent 0 12%, var(--shade) 12.5% 13%, var(--groove) 13.4%, transparent 14%),
+    repeating-conic-gradient(from 15deg, transparent, var(--glint) 23deg, transparent 48deg 105deg, var(--groove) 138deg, transparent 155deg 180deg),
+    color-mix(in srgb, var(--vinyl) 94%, var(--c3));
+  box-shadow: inset 0 0 0 1px var(--groove);
+}
+.fx-vinyl i {
+  inset: 1%;
+  background: repeating-conic-gradient(from 2deg, var(--glint) 0 .45deg, transparent .5deg 4deg);
+  mask-image: radial-gradient(circle closest-side, transparent 96%, var(--vinyl) 96.6% 99%, transparent);
+  animation: fx-spin 12s linear infinite paused;
+}
+.fx-vinyl i::after { inset: 0; background: conic-gradient(var(--accent) 0 24deg, transparent 24deg 180deg, var(--steel-glow) 180deg 186deg, transparent 186deg); }
+.fx-vinyl::after {
+  inset: 18%;
+  border: 1px solid var(--groove);
+  background: var(--vinyl);
+  box-shadow: 0 0 0 3px var(--shade), 0 0 0 4px var(--groove);
+}
+@keyframes fx-spin { to { transform: rotate(1turn); } }
+.fx:not(.open) .spinning .fx-vinyl i { animation-play-state: running; }
+.fx:not(.open) .loaded :is(#fx-art, .fx-under, .fx-fly) { position: absolute; inset: 20%; width: 60%; height: 60%; }
+.fx:not(.open) .loaded .cover:not(.fx-neighbor .cover) { border-radius: 50%; box-shadow: 0 0 0 1px var(--glint), 0 1px 5px var(--shade); }
+.fx-arm { z-index: 3; overflow: visible; filter: drop-shadow(1px 3px 2px var(--shade)); }
+.fx-needle { transform-origin: 355px 50px; transform: rotate(-21deg); transition: transform .65s cubic-bezier(.2,.8,.3,1); }
+.spinning .fx-needle { transform: rotate(calc(-12deg + 10deg * var(--played, 0))); }
+.fx-neighbor {
+  position: absolute; top: 50%; transform: translateY(-50%); width: min(var(--space), var(--sleeve));
+  height: var(--sleeve); min-height: 44px; border-radius: 12px; transition: opacity .35s;
+}
+#fx-before { right: calc(100% + var(--gap)); }
+#fx-after { left: calc(100% + var(--gap)); }
+.fx-sleeve {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; overflow: hidden; isolation: isolate;
+  box-shadow: 0 12px 30px -14px var(--shade); background: var(--vinyl);
+}
+.fx-art .fx-sleeve .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: .6; transition: opacity .24s, transform .4s; }
+.fx-sleeve i { width: 34px; height: 34px; position: relative; display: grid; place-items: center; background: var(--shade); border: 1px solid var(--glint); border-radius: 50%; }
+.fx-sleeve i::after { content: ""; width: 8px; height: 8px; border-top: 2px solid var(--steel-glow); border-right: 2px solid var(--steel-glow); transform: translateX(-2px) rotate(45deg); }
+#fx-before i { transform: rotate(180deg); }
+.fx-caption { position: absolute; top: calc(100% + 12px); left: 0; right: 0; font-size: 10px; text-transform: uppercase; letter-spacing: .16em; font-weight: 700; color: var(--fx-soft); }
+.fx-caption b { display: block; margin-top: 3px; color: var(--ink); text-transform: none; font-size: 16px; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-neighbor:is(:hover,:focus-visible) .cover { opacity: 1; transform: scale(1.05); }
+.fx.idle .fx-neighbor { opacity: 0; pointer-events: none; visibility: hidden; }
+#fx-preview {
+  position: absolute; z-index: 4; bottom: 6%; left: 50%; transform: translateX(-50%); width: max-content;
+  max-width: min(88vw, 440px); padding: 8px 14px; border-radius: 20px; background: var(--vinyl); color: var(--steel-glow);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 700; pointer-events: none;
+}
+@media (max-width: 959px), (max-height: 700px) { .fx-caption { display: none; } }
+@media (max-width: 759px) {
+  .fx:not(.open) .fx-art { --sleeve: min(var(--disc) * .58, 196px); --corner: clamp(0px, var(--space) - var(--sleeve), 13px); }
+  #fx-before { border-top-left-radius: var(--corner); border-bottom-left-radius: var(--corner); }
+  #fx-after { border-top-right-radius: var(--corner); border-bottom-right-radius: var(--corner); }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .fx:not(.open) .loaded .fx-neighbor { display: none; }
+  #fx-preview { max-width: calc(100% + 12px); }
+}
+@media (forced-colors: active) {
+  .fx-sleeve, .fx-vinyl { outline: 1px solid CanvasText; }
+  .fx-sleeve i { background: ButtonFace; }
+  .fx-sleeve i::after { border-color: ButtonText; }
+  .fx-arm, .fx-vinyl { forced-color-adjust: none; }
+}
+
 /* Só a música: sem ninguém mexer, somem a barra de cima, o rio e os botões; a capa, o título, a letra e a onda ficam
    onde estavam. No toque ficam também os três do meio. */
 .fx-top, .fx-river, .fx-pills, .fx-save, .fx-loud, .fx-main > * { transition: opacity .3s ease; }

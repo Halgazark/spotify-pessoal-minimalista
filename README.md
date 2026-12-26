@@ -201,6 +201,7 @@ A mesma música em mais de um arquivo (uma pasta adicionada duas vezes, um MP3 e
 - **Arquivos diferentes** da mesma música: nada é apagado sozinho. Em **Ajustes → Sua biblioteca → Músicas repetidas**, veja qual aparece e qual está escondida, e use **Apagar as cópias** quando quiser.
 - **Não são a mesma?** Ali mesmo, **Separar** faz as duas aparecerem. **Juntar de novo** desfaz.
 - **Numa pasta vinculada,** a Trilha só lê: esconde a repetida e não apaga nada do seu computador.
+- Faixas de artistas diferentes, sem nenhum intérprete em comum nos créditos, ficam separadas mesmo que os dois arquivos tenham o mesmo tamanho. A correção evita novas misturas. Confira suas curtidas e playlists se as faixas já estavam agrupadas antes da 1.9.15.
 - **Dois álbuns com o mesmo nome** só viram um quando pelo menos metade das músicas está nos dois.
 
 ### Qualidade do som
@@ -267,12 +268,13 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
   - Em **Tocando agora → Capa**, toque na imagem para ver só a capa, o título, o artista, o verso atual, a barra de progresso e os botões **Anterior**, **Tocar/Pausar** e **Próxima**. A barra continua funcionando e você pode tocar no verso para abrir a letra inteira.
   - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
 - **Fluxo:** tela cheia, para deixar tocando.
-  - O fundo é um campo de cor tirado da capa, que se move devagar e acompanha o volume da música.
+  - No toca-discos, o anel do vinil gira enquanto a música toca. A agulha acompanha a posição na faixa e a capa permanece na posição de leitura. As cores do álbum preenchem o fundo. A opção de reduzir movimento do aparelho desliga as animações.
+  - Toque na capa da direita para tocar a próxima música ou na da esquerda para voltar à faixa anterior. As prévias seguem a fila, inclusive no aleatório. No celular deitado, use o gesto de arrastar ou os botões.
   - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
-  - Arraste a capa para o lado, com o mouse ou o dedo, para trocar de música: a próxima já aparece por baixo.
+  - Arraste o disco para a esquerda para ver o nome e a capa da próxima faixa. Solte para trocar ou volte ao centro para desistir. Arraste para a direita para ver a anterior.
   - Só o verso atual aparece embaixo da capa, do título e do artista. O botão "Letra" o esconde. Toque no verso ou no botão das linhas para abrir a letra inteira. Ali, clicar num verso leva a música até ele. Enquanto você lê, a tela não apaga.
   - Embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar tocam sem sair do Fluxo. O **⌃** no canto (no celular, puxar para cima) abre a lista toda; ali, tocar num álbum, artista ou playlist mostra as músicas dele. O botão direito (ou a tecla de menu) num cartão abre o menu dele.
-  - Sem ninguém mexer por alguns segundos, ficam só a capa, o título, a letra e a onda. Tocar na capa faz o mesmo na hora. No computador, **F** ocupa a tela inteira.
+  - Toque no disco para ocultar as capas laterais e os detalhes. Os controles principais continuam no celular. Toque de novo para voltar. Esse modo também entra sozinho após alguns segundos de reprodução. No computador, **F** ocupa a tela inteira.
 
 Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de onda no player (no celular, no Tocando agora) ou o botão **Clássica** no canto do Fluxo. A escolha vale também para as próximas vezes que você abrir o app. **Esc** (no Android, o Voltar) fecha uma coisa por vez: a letra inteira, o álbum aberto, a lista e, por último, o Fluxo, sem mudar a escolha. "Mostrar tudo" e Ajustes levam à Clássica.
 
@@ -413,7 +415,9 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 
 - Curtidas, playlists, escutas, as curvas do equalizador (os dois aparelhos na 1.8) e as fotos e capas que você escolher passam sozinhas, nos dois sentidos: em segundos com os dois abertos, ou guardadas (cifradas) até o outro abrir a Trilha.
 - Músicas novas no computador vêm para o celular na próxima vez que os dois estiverem abertos ao mesmo tempo. As que não couberem no espaço livre ficam de fora, com aviso. No 4G ou 5G as músicas esperam um Wi-Fi; o resto passa.
-- Apagar uma música no computador apaga a cópia do celular. Apagar a cópia no celular não mexe no computador, e ela não volta sozinha: **Receber de novo**, em Ajustes, traz de volta.
+- Remover uma música no computador também remove do celular a cópia recebida dele. Se você também importou o arquivo para guardar no celular, essa cópia fica. Para garantir a proteção de uma cópia importada no mesmo caminho antes da 1.9.15, adicione o original de novo no celular atualizado antes de remover no computador.
+- Se um arquivo mudou de nome ou pasta no computador, a Trilha confere se o conteúdo é igual. Quando não consegue confirmar, pode transferir a música de novo. Atualize os dois aparelhos.
+- Apagar a cópia no celular não mexe no computador. Para recuperá-la do computador, use **Receber de novo** em Ajustes.
 - **Apagar histórico de escuta** num deles apaga nos dois.
 - Em **Ajustes → Seus aparelhos**: o estado de cada aparelho ("Aberto agora", "Visto há 5 min", "Recebendo 8 de 21 músicas"), **Trazer músicas de lá** (todas, curtidas e playlists ou nenhuma), **Sincronizar agora** (compara tudo e continua um envio parado) e **Desconectar** (os dois param de se acertar; as músicas que já passaram ficam).
 - Também funciona entre dois computadores, ou com um tablet: **Conectar outro aparelho**.

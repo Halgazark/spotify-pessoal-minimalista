@@ -1,7 +1,7 @@
 // O Fluxo num Chromium de verdade: no computador (mouse e teclado) e num Android emulado (toques de verdade
 // e o botão Voltar), ao mesmo tempo; depois, muitas formas de tela, a letra sem os tempos e a biblioteca vazia.
 //
-// Uso: node tests/fluxo.mjs [uso|telas|onda]
+// Uso: node tests/fluxo.mjs [uso|telas|onda|disco]
 //   uso    só o computador e o celular; telas, só as formas de tela; onda, só a onda da música (dá para rodar as
 //          partes ao mesmo tempo). Sem nada, roda tudo.
 // CAPTURAS=pasta guarda fotos; precisa do Playwright, como o e2e.mjs.
@@ -14,8 +14,8 @@
 import { start, ok, PHONE } from './navegador.mjs';
 
 const part = process.argv[2] || '';
-if (part && !['uso', 'telas', 'onda'].includes(part)) {
-  console.error('Uso: node tests/fluxo.mjs [uso|telas|onda]');
+if (part && !['uso', 'telas', 'onda', 'disco'].includes(part)) {
+  console.error('Uso: node tests/fluxo.mjs [uso|telas|onda|disco]');
   process.exit(2);
 }
 const t = await start();
@@ -501,7 +501,9 @@ async function celular() {
     await until(() => V.fluxo.on && V.fluxo.state().lyrics, null, 'o Fluxo abrir com a letra');
     await p.waitForTimeout(400);
     const [x, y] = await cover();
-    await g.swipe(x + 60, y, x - 110, y + 8, { hold: 120 });
+    let hint;
+    await g.swipe(x + 60, y, x - 110, y + 8, { hold: 120, during: async () => (hint = await p.locator('#fx-preview').innerText()) });
+    ok(hint.includes('Café na Varanda') && await p.locator('#fx-preview').isHidden(), 'o arrasto deve antecipar o nome só enquanto o dedo segura a capa');
     await p.waitForTimeout(400);
     await turns(g, 'Café na Varanda', 'para a esquerda, a próxima');
     await g.swipe(x - 60, y, x + 110, y, { hold: 120 });
@@ -752,8 +754,11 @@ const measure = () => {
       if (out(r)) bad.push(`${n} fora da tela`);
       for (const [m, q] of list.slice(i + 1)) if (cross(r, q)) bad.push(`${n} × ${m}`);
     });
-  const parts = seen(['.fx-brand', '.fx-from', '.fx-acts', '#fx-deck', '#fx-title', '#fx-sub', '#fx-lyr', '#fx-all', '#fx-wave', '.fx-times', '.fx-ctl', '#fx-verso', '.fx-head', '#fx-find', '#fx-cards'].map((s) => [s, fx.querySelector(s)]));
+  const parts = seen(['.fx-brand', '.fx-from', '.fx-acts', '#fx-deck', '#fx-before', '#fx-after', '#fx-title', '#fx-sub', '#fx-lyr', '#fx-all', '#fx-wave', '.fx-times', '.fx-ctl', '#fx-verso', '.fx-head', '#fx-find', '#fx-cards'].map((s) => [s, fx.querySelector(s)]));
   check(parts);
+  for (const [name, r] of parts) {
+    if (['#fx-before', '#fx-after'].includes(name) && (r.height < 44 || r.width < 44)) bad.push(name + ' menor que 44 px');
+  }
   check(seen([...fx.querySelectorAll('.fx-top button, .fx-ctl button, .fx-pills button, #fx-rise, .fx-into button, .fx-start button')].map((b) => ['botão ' + (b.id || b.dataset.rio || b.dataset.act || b.textContent), b])));
   const deck = parts.find(([n]) => n === '#fx-deck');
   if (deck && Math.abs(deck[1].width - deck[1].height) > 2) bad.push('a capa não está quadrada');
@@ -884,10 +889,51 @@ async function telas(label, touch, sizes) {
   await g.close();
 }
 
+async function disco() {
+  const g = await t.open('disco', { ...t.devices[PHONE], viewport: { width: 390, height: 805 } });
+  const { js, p, step, until } = g;
+  await g.album('Janela Aberta');
+  await g.playing('Manhã de Domingo');
+  await js(() => V.fluxo.show(true, { instant: true }));
+  await step('o disco acompanha a reprodução e a agulha segue a posição na onda', async () => {
+    await until(() => getComputedStyle(document.querySelector('.fx-vinyl i')).animationPlayState === 'running', null, 'o disco girar');
+    await p.locator('#fx-play').tap();
+    await until(() => !V.player.isPlaying() && getComputedStyle(document.querySelector('.fx-vinyl i')).animationPlayState === 'paused', null, 'a pausa parar também o disco');
+    await p.locator('#fx-wave').tap();
+    await until(() => Math.abs(+document.querySelector('#fx-deck').style.getPropertyValue('--played') - .5) < .03, null, 'posição na metade da faixa');
+    ok(await js(() => !V.player.isPlaying()), 'buscar não deve tirar da pausa');
+  });
+  await step('a capa lateral respeita a fila manual e a anterior volta à música certa mesmo depois de três segundos', async () => {
+    const prev = p.locator('#fx-before');
+    const next = p.locator('#fx-after');
+    ok(await prev.isHidden() && /Café na Varanda/.test(await next.getAttribute('aria-label')), 'a primeira faixa só tem próxima');
+    await js(() => V.player.playNext([[...V.lib.tracks.values()].find(t => t.title === 'Bicicleta').id]));
+    ok(/Bicicleta/.test(await next.getAttribute('aria-label')), 'a capa devia mostrar a nova primeira da fila');
+    await next.tap();
+    await g.playing('Bicicleta');
+    await js(() => V.player.seek(6));
+    await prev.tap();
+    await g.playing('Manhã de Domingo');
+    ok(!(await state(g)).open && !(await state(g)).idle, 'uma troca pela lateral mantém os controles à vista');
+    await next.press('Enter');
+    await g.playing('Café na Varanda');
+  });
+  await step('um toque deixa o disco sozinho, sem capas laterais invisíveis que aceitem cliques', async () => {
+    await p.locator('#fx-deck').tap();
+    await until(() => V.fluxo.state().idle, null, 'entrar em descanso');
+    ok(!await p.locator('.fx-neighbor:visible').count(), 'as capas laterais devem sumir');
+    await p.locator('#fx-deck').tap();
+    await until(() => !V.fluxo.state().idle, null, 'sair do descanso');
+    ok(await p.locator('#fx-before').isVisible(), 'a anterior deve voltar');
+  });
+  await g.close();
+}
+
 if (!part || part === 'uso') {
   console.log('\nFluxo: a capa, o rio, a letra inteira e o descanso');
   await Promise.all([computador(), celular()]);
 }
+if (!part || part === 'disco') await disco();
 if (part === 'onda') await onda();
 if (!part || part === 'telas') {
   console.log('\nFluxo em muitas formas de tela, e a onda da música');
