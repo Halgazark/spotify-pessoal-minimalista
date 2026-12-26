@@ -11,9 +11,9 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-Na versão **1.9.20**, abra **Ajustes → Interface → Modo CD → Coleção**. Escolha **Ordenar → Artista e ano** para juntar os discos de cada artista ou use **Artistas** para ver só os de uma pessoa ou grupo. **Lista** vai direto à caixa escolhida sem trocar a música.
+Na versão **1.9.21**, abra **Ajustes → Interface → Modo CD → Coleção**. Escolha **Ordenar → Artista e ano** para juntar os discos de cada artista ou use **Artistas** para ver só os de uma pessoa ou grupo. **Lista** vai direto à caixa escolhida sem trocar a música.
 
-Toque na capa para abrir **Faixas** e **Letras**. Toque em **Capas** para voltar. A parte prateada do CD sai da caixa com um toque ou um puxão para a direita. Em **Tocando**, a tinta forma anéis suaves durante a música. Pause para ler o rótulo. O APK independente 2.3 carrega a página atualizada.
+Toque na capa para abrir **Faixas** e **Letras**. Toque em **Capas** para voltar. Toque na borda do disco ou puxe-a para a direita. Cada CD traz sua própria estampa. Em **Tocando**, o disco gira depressa, com reflexos fixos. Pause para ler o rótulo ou use a opção de reduzir movimento do aparelho para mantê-lo parado. O APK independente 2.3 carrega a página atualizada.
 
 O instalador Android é entregue à parte. Para instalar o **Trilha 2.3** no tablet ou celular e receber músicas em segundo plano, veja [App para Android](README.md#app-para-android-apk). A edição independente tem biblioteca própria. Não desinstale a versão anterior para abrir a nova.
 

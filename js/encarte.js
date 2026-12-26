@@ -285,7 +285,7 @@
         b.type = 'button';
         b.className = 'cd-case';
         b.dataset.at = k;
-        b.innerHTML = `<span class="cd-face" aria-hidden="true"></span><span class="cd-plastic">${cover(a, Math.abs(d) < 2)}</span>`;
+        b.innerHTML = `<span class="cd-face" aria-hidden="true">${V.cd.sleeve(a, kind === 'playlist', k)}</span><span class="cd-plastic">${cover(a, Math.abs(d) < 2)}</span>`;
         stack.append(b);
       }
       b.dataset.book = d ? 'choose' : 'open';

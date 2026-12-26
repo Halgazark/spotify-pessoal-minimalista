@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.20">
+<meta name="versao" content="1.9.21">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -224,8 +224,10 @@
       <div class="fx-cd" aria-hidden="true">
         <div class="cd-optic"></div>
         <canvas class="cd-trace" width="384" height="384"></canvas>
-        <canvas class="cd-arc" width="256" height="256"></canvas>
-        <div class="cd-ink"></div>
+        <div class="cd-rotor">
+          <canvas class="cd-arc" width="384" height="384"></canvas>
+          <div class="cd-ink"></div>
+        </div>
       </div>
       <span class="cover ph" id="fx-art"></span>
       <button type="button" class="cd-now" aria-label="Abrir Tocando" title="Abrir Tocando"></button>

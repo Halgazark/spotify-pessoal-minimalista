@@ -438,6 +438,7 @@
     const t = current();
     if (seen() && t && waveId !== t.id) void loadPeaks(t);
     if (seen()) kick();
+    else cd.freeze();
   });
   V.on('removed', (list) => {
     for (const t of list) cache.delete(t.id);
@@ -528,7 +529,8 @@
       dirtyBars = true;
     }
     const dur = P.duration();
-    const cur = dragging ? dragFrac * dur : P.time();
+    const elapsedTime = P.time();
+    const cur = dragging ? dragFrac * dur : elapsedTime;
     const frac = dur ? u.clamp(cur / dur, 0, 1) : 0;
     const px = Math.round(frac * cv.width);
     if (dirtyBars || px !== lastPx || hoverFrac !== hoverDrawn) {
@@ -550,6 +552,9 @@
     }
     const playing = P.isPlaying();
     deck.classList.toggle('playing', playing);
+    if (painted && !document.hidden && UI.settings.visual === 'tocando' && !F.open && !whole && !reduce.matches) {
+      if (cd.frame(now, playing, elapsedTime)) busy = true;
+    } else cd.freeze();
     W.tick(cur); // no meio de um arrasto, a letra mostra o verso daquele ponto
     if (!document.hidden && (playing || busy || dragging)) raf = requestAnimationFrame(frame);
   }
@@ -844,6 +849,7 @@
       slide = null;
       preview.hidden = true;
       disc.style.transform = '';
+      cd.freeze();
       fx.hidden = true;
       if ($('#np').hidden) $('#app').inert = false;
       document.documentElement.classList.remove('fx-on');
@@ -917,6 +923,7 @@
   V.on('time', kick);
   V.on('library', () => F.on && paint());
   V.on('art', () => F.on && paint());
+  V.on('playlists', () => { if (F.on && P.ctx?.src?.type === 'playlist') paint(); });
   V.on('letra', () => F.on && (paintLyr(), kick()));
   V.on('lyrics', (id) => F.on && id === painted && paintLyr()); // a busca na internet começou ou acabou: o botão "Letra"
   V.on('view', paintChoice);

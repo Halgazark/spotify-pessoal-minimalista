@@ -85,6 +85,45 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
   ok(!list.includes(' · ') && list.includes('1 FAIXA<'), 'faixa única sem ano');
   ok(V.cd.print({ ...album, count: 1000 }).includes('>ÁUDIO<'), 'contagem grande cabe no rótulo');
   eq(V.cd.print(album), svg, 'o mesmo álbum conserva a impressão');
+  ok(!svg.includes('NaN'), 'rótulo disponível mesmo sem capa');
+  ok(V.cd.print({ ...album, color: [10, 170, 225] }) !== svg, 'a cor da capa entra na impressão');
+  ok(V.cd.print({ ...album, id: 'outro' }) !== svg, 'edições homônimas têm tintas próprias');
+  ok(!svg.includes('<image'), 'não transforma a capa num recorte redondo');
+}
+
+/* ---------- rotação do disco ---------- */
+{
+  const { rate, motor } = V.cd;
+  eq([0, 4440].map(t => Math.round(rate(t) * 60)), [466, 201], 'faixa de rpm de um CD de áudio');
+  eq(rate(-1), rate(0), 'limite do centro');
+  eq(rate(6000), rate(4440), 'limite da borda');
+  ok(rate(0) > rate(1500) && rate(1500) > rate(4440), 'a leitura desacelera do centro para fora');
+  for (const hz of [30, 60, 120]) {
+    const drive = motor();
+    let state, maxStep = 0;
+    for (let i = 0; i <= hz; i++) {
+      const next = drive.step(i * 1000 / hz, true, 0);
+      if (state) maxStep = Math.max(maxStep, (next.phase - state.phase + 1) % 1);
+      state = next;
+    }
+    eq(state.speed, rate(0), 'chega à rotação de leitura a ' + hz + ' Hz');
+    ok(maxStep < .27 && maxStep > .06, 'o disco avança no mesmo sentido a ' + hz + ' Hz');
+    let smooth = true;
+    for (let i = 1; i <= hz; i++) {
+      const next = drive.step(1000 + i * 1000 / hz, false, 0);
+      if ((next.phase - state.phase + 1) % 1 > .27 || next.speed > state.speed + .0001) smooth = false;
+      state = next;
+    }
+    ok(smooth, 'freia sem inverter o sentido a ' + hz + ' Hz');
+    eq(state, { phase: 0, speed: 0 }, 'volta à posição legível a ' + hz + ' Hz');
+    drive.step(3000, true, 90);
+    drive.step(3040, true, 90);
+    const stop = drive.step(3050, false, 90);
+    const resume = drive.step(3060, true, 90);
+    ok(stop.speed < 1 && resume.speed > stop.speed && resume.phase > stop.phase, 'pausa e retomada durante a partida');
+    drive.reset();
+    eq(drive.step(9000, false, 90), { phase: 0, speed: 0 }, 'sem movimento acumulado fora da tela');
+  }
 }
 
 /* ---------- exposição em alta rotação ---------- */

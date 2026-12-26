@@ -305,9 +305,9 @@ A interface em tela cheia lembra o último destino escolhido. **Coleção** e **
   4. os tempos e, entre eles, os botões "Letra" (mostra ou esconde), o das linhas (a letra inteira), a curva do equalizador, se houver, e "Compartilhar trecho", no destaque (30 px de desenho, 44 px de alvo);
   5. os controles, com o tocar de 68 px no destaque: curtir e pôr numa playlist à esquerda; aleatório, anterior, tocar, próxima e repetir no meio; o som à direita, só no computador, com a faixa de volume a partir de 1000 px;
   6. o rio: as abas e os cartões.
-- **Caixa**. A tampa abre o encarte. Tocar ou puxar a borda prateada para a direita leva o CD ao aparelho. O botão Ouvir CD dá acesso à mesma ação por teclado. Um arrasto breve volta ao lugar. Dentro do encarte, Voltar às capas fica disponível em qualquer página.
-- **Disco**. A luz refletida no metal permanece fixa. A impressão original aparece ao pausar. Durante a reprodução, a tinta de cada álbum ou playlist forma anéis de acordo com a posição e a cor das letras e desenhos. As presilhas do eixo se fundem em um aro.
-- **Conforto**. O giro visível do rótulo causou enjoo. Mantenha a alta rotação aparente sem deslocar o texto, a luz ou o fundo. A transição de opacidade passa por uma exposição curta em arco. Dura 260 ms ao tocar e 320 ms ao pausar. Com movimento reduzido, o rótulo fica sempre nítido e o visor indica a reprodução.
+- **Caixa**. A tampa abre o encarte. Tocar ou puxar a borda exposta para a direita leva o CD ao aparelho. O botão Ouvir CD dá acesso à mesma ação por teclado. Um arrasto breve volta ao lugar. Dentro do encarte, Voltar às capas fica disponível em qualquer página.
+- **Disco**. Cada edição usa uma de seis composições de serigrafia com variações de cor, desenho e tipografia. A caixa e a bandeja mostram a mesma estampa. A tinta deixa transparecer o metal. Preserve o aro transparente e a borda livre. O título e o artista ficam legíveis na pausa.
+- **Movimento**. Durante a reprodução, a impressão passa rapidamente pela luz fixa. Misture um arco desfocado que gira com a média de uma volta, reduzindo as oscilações de brilho. A borda e o aro têm marcas discretas que acompanham o giro. A partida é curta e a frenagem termina com o título de pé. Com movimento reduzido o disco permanece parado.
 - **Aparelho**. A bandeja escura tem aro chanfrado, o visor verde mostra a faixa, o estado da reprodução e o tempo. As três teclas de transporte simulam um curso curto ao pressionar. O botão principal mantém o destaque escolhido.
 - **Faixas vizinhas**. Os botões mostram as miniaturas da faixa anterior e da próxima com setas, nome acessível e pelo menos 44 px de área de toque. Em telas grandes também mostram os títulos. No descanso e em telas baixas na horizontal as laterais somem. O nome da faixa de destino aparece sobre a capa durante o arrasto.
 - **Arrasto no aparelho**. O disco acompanha o dedo só um pouco e o nome da próxima faixa aparece. Passados 28% da largura ou com um gesto rápido, soltar troca a música. Para a direita, volta à anterior. Para cancelar, volte ao centro.
@@ -433,7 +433,7 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - barrinhas de equalizador na música que está tocando (param quando pausa);
   - pulso no botão de tocar enquanto carrega;
   - o logo respirando (diminui e volta, 1,4 s) no lugar do conteúdo enquanto o app abre. Ele só aparece se a abertura passar de 0,4 s (`.booting`);
-  - no Modo CD, as palavras do título e a troca de linha da letra. As exposições do disco só mudam na partida e na pausa.
+  - no Modo CD, as palavras do título, a troca de linha da letra e a rotação da estampa durante a reprodução.
   - o ícone sobre a capa pulsando enquanto o trecho de uma música carrega, ao montar uma playlist.
 - **Rolagens suaves** (prateleiras, letra) viram instantâneas com "reduzir movimento".
 - **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas. No Modo CD, as palavras do título já aparecem inteiras, o campo fica parado e o rio abre de uma vez.

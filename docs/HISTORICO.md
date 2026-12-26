@@ -1259,3 +1259,23 @@ Lista busca em todas as caixas disponíveis, incluindo as que ainda não aparece
 O Chromium comparou capturas da área do CD acima do visor em 390 × 806, 800 × 1280 e 740 × 360. Em cada tamanho, duas capturas separadas por mais de um segundo foram idênticas enquanto o relógio do áudio avançava. Ao pausar de novo, a impressão voltou à imagem inicial. A comparação mede estabilidade visual em emulação. Não mede conforto individual nem substitui o uso em um aparelho físico.
 
 O teste de coleção em Chromium cobre as ordens salvas, o filtro, a busca por artista e ano sem acentos, o retorno ao encarte e o acesso à última de 65 playlists. Uma playlist com duas músicas locais e outras 12 ausentes confirma que a contagem usa só arquivos presentes no aparelho. As verificações de posicionamento usam seis tamanhos de tela, de 320 × 568 a 1280 × 720, incluindo celular deitado e tablet. Não houve teste em Android físico.
+
+## Versão 1.9.21
+
+**Pedidos**
+
+“Todos os CDs estão iguais.” A pessoa também observou que, durante a reprodução, o disco parecia parado. A versão anterior usava a mesma base prateada, uma impressão pequena e uma exposição que misturava toda a tinta de cada volta. O giro lento de uma versão anterior tinha causado enjoo.
+
+**Uma estampa para cada edição**
+
+A caixa e o aparelho usam a mesma impressão. Seis composições combinam desenhos, tipografia e tintas derivadas dos dados do disco e da cor da capa já presente no aparelho. Durante um álbum ou playlist, mudar de faixa conserva a edição. Uma playlist recebe uma estampa própria, inclusive ao reunir músicas de álbuns diferentes. Sem imagem ou com capa quase cinza, a Trilha calcula a paleta localmente. A impressão deixa aparecer o centro, a borda e o metal do CD.
+
+**Giro**
+
+A serigrafia gira de fato. A velocidade simula a leitura de um CD de áudio, por volta de 466 rpm no início e 201 rpm após 74 minutos. A Trilha usa a posição da música no disco para calcular a velocidade, mesmo no aleatório. A partida acelera até a velocidade de leitura. Na pausa, o giro continua no mesmo sentido e freia até o título ficar de pé.
+
+A tinta em movimento tem um desfoque angular de 116° sobre a média da volta inteira. O desenho limita a variação de brilho e deixa os reflexos e o fundo imóveis. Uma vez preparadas as texturas, o player muda a rotação e a opacidade das camadas. O cálculo visual não muda a velocidade do áudio. A opção de reduzir movimento do aparelho mantém o rótulo nítido e parado. O motor também descansa quando o disco sai de vista.
+
+**Verificação**
+
+Os testes comparam as seis estampas de demonstração em repouso e em reprodução, além da continuidade entre caixa e aparelho. O teste do motor calcula partida, frenagem e retomada a 30, 60 e 120 quadros por segundo. No Chromium, o deslocamento angular medido no início da primeira faixa ficou entre 464 e 466 rpm em 390 × 806, 800 × 1280 e 740 × 360, com o relógio do áudio avançando e a luz fixa. Também foram verificados pausa, redução de movimento e retorno à coleção. As medidas são de telas simuladas. O desempenho e o conforto em um aparelho Android físico ainda precisam de avaliação.

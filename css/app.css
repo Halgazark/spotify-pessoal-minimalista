@@ -1424,7 +1424,7 @@ button.r-ar:hover { background: var(--hover); }
 .cd-face, .cd-optic, .lay-pv.fl::before {
   border-radius: 50%; background: var(--steel) url(cd.webp) center / cover;
 }
-.fx-cd, .cd-optic, .cd-trace, .cd-arc, .cd-ink {
+.fx-cd, .cd-optic, .cd-rotor, .cd-trace, .cd-arc, .cd-ink {
   position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
 }
 .fx-cd { box-shadow: 0 1px 2px var(--case), 0 3px 0 var(--steel-edge), 0 7px 12px var(--shade), 0 24px 48px -10px var(--shade); }
@@ -1432,15 +1432,17 @@ button.r-ar:hover { background: var(--hover); }
   mask-image: radial-gradient(circle closest-side, var(--case) 12%, var(--shade) 12.5% 27%, var(--case) 28% 100%);
 }
 .cd-ink { color: var(--case); }
-/* Três exposições fixas. A passagem curta usa só a opacidade, em ambos os sentidos. */
-@property --cd-speed { syntax: '<number>'; inherits: true; initial-value: 0; }
 .cd-trace, .cd-arc { width: 100%; height: 100%; opacity: 0; }
+/* Marcas curtas da prensagem no aro e na borda. Giram junto com a tinta, sob a luz fixa. */
+.cd-rotor::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: .31;
+  background: conic-gradient(transparent 3%, var(--steel-glow) 14%, transparent 21% 35%, var(--case) 49%,
+    transparent 60% 67%, var(--steel-glow) 74%, transparent 79% 89%, var(--case) 95%, transparent);
+  mask-image: radial-gradient(circle closest-side, transparent 13.2%, var(--case) 14.2% 16.3%, transparent 17.2% 94.8%,
+    var(--case) 95.4% 96.4%, transparent 97%);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .fx-cd.exposed { --cd-speed: 0; transition: --cd-speed .32s ease-in-out; }
-  .playing .fx-cd.exposed { --cd-speed: 1; transition-duration: .26s; }
-  .fx-cd.exposed .cd-ink { opacity: calc(1 - 2 * var(--cd-speed)); }
-  .fx-cd.exposed .cd-arc { opacity: min(2 * var(--cd-speed), 2 - 2 * var(--cd-speed)); }
-  .fx-cd.exposed .cd-trace { opacity: calc(2 * var(--cd-speed) - 1); }
+  .fx-art.playing .fx-cd.exposed .cd-rotor { will-change: transform; }
 }
 /* Diâmetro de 15 mm em 120. O eixo troca de acabamento sem deslocar a imagem. */
 .cd-optic::after {
@@ -1452,7 +1454,7 @@ button.r-ar:hover { background: var(--hover); }
   opacity: 0; transition: opacity .18s ease-out;
 }
 .fx-art.playing .cd-optic::after { opacity: 1; }
-.cd-ink svg { position: relative; display: block; width: 100%; height: 100%; }
+.cd-ink svg, .cd-face svg { pointer-events: none; position: relative; display: block; width: 100%; height: 100%; }
 .lay-pv.fl::before { content: ""; width: 32px; height: 32px; background-color: var(--panel); }
 .fx-neighbor {
   position: absolute; top: 50%; transform: translateY(-50%); width: min(var(--space), var(--sleeve));

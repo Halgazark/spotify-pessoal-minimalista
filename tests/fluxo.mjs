@@ -922,23 +922,26 @@ async function disco() {
     await p.locator('#fx-visual').tap();
     ok(await p.locator('.fx-cd').isVisible(), 'botão ativa o CD');
     await until(() => document.querySelector('#fx-deck.playing'), null, 'visor de reprodução');
-    const still = async (on) => {
+    const checkDisc = async on => {
       await until(playing => {
         const disc = document.querySelector('.fx-cd.exposed');
-        const opacity = sel => getComputedStyle(document.querySelector(sel)).opacity;
+        const opacity = sel => +getComputedStyle(document.querySelector(sel)).opacity;
         return disc && !disc.getAnimations({ subtree: true }).length
-          && opacity('.cd-trace') === (playing ? '1' : '0')
-          && opacity('.cd-ink') === (playing ? '0' : '1')
-          && opacity('.cd-arc') === '0';
-      }, on, 'exposição do disco pronta');
+          && opacity('.cd-ink') === (playing ? 0 : 1)
+          && (playing ? opacity('.cd-arc') > .5 && opacity('.cd-trace') > .4
+            : opacity('.cd-arc') === 0 && opacity('.cd-trace') === 0);
+      }, on, 'partida ou frenagem do disco');
       ok(await js(playing => {
         const axis = getComputedStyle(document.querySelector('.cd-optic'), '::after');
-        const parts = document.querySelectorAll('.fx-cd, .cd-optic, .cd-ink, .cd-arc, .cd-trace, .fx-field, .fx-field i');
-        return axis.opacity === (playing ? '1' : '0') && [...parts].every(el =>
-          getComputedStyle(el).transform === 'none' && !el.getAnimations().length);
-      }, on), 'disco, impressão e fundo estáveis com o acabamento correto do eixo');
+        const parts = document.querySelectorAll('.fx-cd, .cd-optic, .cd-trace, .fx-field, .fx-field i');
+        const rotor = document.querySelector('.cd-rotor');
+        return !!rotor.style.transform === playing && axis.opacity === (playing ? '1' : '0')
+          && [...parts].every(el => getComputedStyle(el).transform === 'none' && !el.getAnimations().length);
+      }, on), 'só o rótulo gira, reflexos e fundo ficam no lugar');
     };
-    await still(true);
+    await checkDisc(true);
+    const angle = await js(() => document.querySelector('.cd-rotor').style.transform);
+    await until(a => document.querySelector('.cd-rotor').style.transform !== a, angle, 'rotação visível');
     const time = await js(() => V.player.time());
     const pixels = () => js(() => {
       const c = document.querySelector('.cd-trace');
@@ -949,14 +952,14 @@ async function disco() {
     ok(profile.some(a => a > 5), 'há tinta na exposição');
     await p.waitForTimeout(500);
     ok(JSON.stringify(profile) === JSON.stringify(await pixels()), 'traço estável durante a escuta');
-    await still(true);
-    ok(await js(t => V.player.time() > t, time), 'o CD fixo acompanha áudio em progresso');
+    await checkDisc(true);
+    ok(await js(t => V.player.time() > t, time), 'o disco acompanha áudio em progresso');
     await p.locator('#fx-play').tap();
     await until(() => !V.player.isPlaying(), null, 'pausa');
-    await still(false);
+    await checkDisc(false);
     await p.locator('#fx-play').tap();
     await g.playing();
-    await still(true);
+    await checkDisc(true);
     await p.locator('#fx-play').tap();
     await until(() => !V.player.isPlaying(), null, 'pausa antes da busca');
     await p.locator('#fx-wave').tap();
@@ -985,6 +988,47 @@ async function disco() {
     await p.locator('#fx-deck').tap();
     await until(() => !V.fluxo.state().idle, null, 'sair do descanso');
     ok(await p.locator('#fx-before').isVisible(), 'a anterior deve voltar');
+  });
+  await step('cada CD tem sua impressão na caixa e na bandeja, sem perder a identidade durante o giro', async () => {
+    const albums = await js(() => [...V.lib.albums.values()].filter(a => !a.loose).map(a => a.title));
+    const inks = new Set(), exposures = new Set();
+    for (const title of albums) {
+      await g.album(title, 0);
+      await g.playing();
+      await until(name => {
+        const label = document.querySelector('.fx-cd.exposed .cd-ink');
+        return label?.textContent.includes(name) && getComputedStyle(label).opacity === '0';
+      }, title, 'impressão de ' + title);
+      const result = await js(name => {
+        const el = document.querySelector('.cd-ink g[opacity]');
+        const item = [...V.lib.albums.values()].find(a => a.title === name);
+        const row = document.createElement('span');
+        row.innerHTML = V.cd.sleeve(item, false, 0);
+        const arc = document.querySelector('.cd-arc');
+        const pixels = arc.getContext('2d').getImageData(0, 0, arc.width, arc.height).data;
+        const center = 4 * (arc.width * arc.height / 2 + arc.width / 2);
+        return {
+          same: row.querySelector('g[opacity]').innerHTML === el.innerHTML,
+          print: V.u.hashId(el.innerHTML), trace: V.u.hashId(document.querySelector('.cd-trace').toDataURL()),
+          clear: pixels[center + 3] === 0,
+          moving: pixels.some((v, i) => {
+            const channel = i % 4;
+            const opposite = pixels.length - 4 - (i - channel);
+            return i < center && channel < 3 && Math.abs(v - pixels[opposite + channel]) > 8;
+          })
+        };
+      }, title);
+      ok(result.same && result.clear && result.moving, title + ' tem arte dos dois lados da navegação, centro livre e tinta fora de simetria');
+      inks.add(result.print);
+      exposures.add(result.trace);
+    }
+    ok(albums.length === 6 && inks.size === 6 && exposures.size === 6, 'os seis discos de exemplo devem ser diferentes');
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await until(() => !document.querySelector('.cd-rotor').style.transform, null, 'reduzir movimento desliga o giro');
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+    await until(() => !!document.querySelector('.cd-rotor').style.transform, null, 'reativar movimento');
+    await p.locator('#fx-books').tap();
+    await until(() => !document.querySelector('.cd-rotor').style.transform, null, 'desligar motor na coleção');
   });
   await g.close();
 }

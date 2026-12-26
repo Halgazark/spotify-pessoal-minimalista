@@ -51,7 +51,8 @@ await step('Ver CD mantém a posição, pousa na bandeja e volta à coleção de
   await until(t => document.querySelector('.cd-clock').textContent !== t, timer, 'visor avançar');
   await p.locator('#fx-play').tap();
   await until(() => !V.player.isPlaying() && !document.querySelector('#fx-deck.playing'), null, 'pausa');
-  ok(await js(() => getComputedStyle(document.querySelector('.cd-ink')).transform === 'none'), 'a impressão fica na posição de leitura');
+  await until(() => getComputedStyle(document.querySelector('.cd-rotor')).transform === 'none'
+    && getComputedStyle(document.querySelector('.cd-ink')).opacity === '1', null, 'a impressão volta à posição de leitura');
   ok(await p.locator('#fx-track-number').textContent() === 'Faixa 01 / 03', 'numeração');
   await g.back();
   ok(await title() === album, 'esqueceu a caixa');
@@ -88,6 +89,7 @@ await step('atalhos diretos, voltar às capas e manusear o disco sem reiniciar a
 await step('playlist com nome especial, ordem, faixa, pausa e retomada', async () => {
   await tap('playlist');
   ok(await title() === name, 'nome da playlist');
+  const stamp = await p.locator('.cd-case[data-offset="0"] .cd-face g[opacity]').innerHTML();
   await tap('open');
   await p.locator('.cd-row').nth(2).tap();
   await until(id => V.player.ctx.src.id === id && V.player.ctx.pos === 2 && V.player.isPlaying(), pl, 'a terceira faixa da playlist');
@@ -98,6 +100,7 @@ await step('playlist com nome especial, ordem, faixa, pausa e retomada', async (
   await g.playing();
   ok(await js(id => V.player.ctx.src.id === id && V.player.ctx.pos === 2, pl), 'retomada da playlist');
   ok((await p.locator('.cd-ink').textContent()).includes(name), 'playlist impressa como texto');
+  ok(await p.locator('.cd-ink g[opacity]').innerHTML() === stamp, 'a playlist conserva a estampa da caixa');
   await p.locator('#fx-books').tap();
   ok(await title() === name, 'a playlist tocando');
 });
@@ -119,7 +122,7 @@ await step('setas e movimento reduzido, em telas pequenas, deitadas e grandes', 
   ok(await js(() => {
     const el = document.querySelector('.cd-optic');
     return getComputedStyle(el, '::after').transitionDuration === '0s'
-      && getComputedStyle(document.querySelector('.cd-ink')).transform === 'none'
+      && getComputedStyle(document.querySelector('.cd-rotor')).transform === 'none'
       && getComputedStyle(document.querySelector('.cd-ink')).opacity === '1'
       && getComputedStyle(document.querySelector('.cd-trace')).opacity === '0';
   }), 'reduzir movimento mantém o rótulo fixo e dispensa a transição do eixo');
