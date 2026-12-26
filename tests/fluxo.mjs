@@ -913,6 +913,21 @@ async function pulso() {
     await p.locator('#fx-deck').tap();
     await until(() => !V.fluxo.state().idle, null, 'voltar aos controles');
   });
+  await step('o Pulso pode desenhar a cada quadro que o navegador oferece', async () => {
+    const painted = await js(async () => {
+      const c = document.querySelector('#fx-pulse').getContext('2d');
+      const clear = c.clearRect;
+      let frames = 0;
+      c.clearRect = function (...args) { frames++; return clear.apply(this, args); };
+      try {
+        for (let i = 0; i < 16; i++) await new Promise(requestAnimationFrame);
+      } finally {
+        delete c.clearRect;
+      }
+      return frames;
+    });
+    ok(painted >= 15, 'só desenhou ' + painted + ' vezes em 16 quadros disponíveis');
+  });
   await step('pausar congela o desenho, buscar outro ponto o atualiza sem retomar o áudio', async () => {
     await p.locator('#fx-play').tap();
     await until(() => !V.player.isPlaying(), null, 'pausar');

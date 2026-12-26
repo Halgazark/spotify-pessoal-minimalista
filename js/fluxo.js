@@ -601,7 +601,7 @@
     deck.classList.toggle('spinning', playing);
     if (painted && !document.hidden && UI.settings.visual !== 'vinil' && !F.open && !whole) {
       const pull = slide && slide.on ? slide.dx / slide.w : 0;
-      if (pulse.draw(now, cur, spectrum, reduce.matches, pull, fx.classList.contains('idle'))) busy = true;
+      if (pulse.draw(now, cur, spectrum, reduce.matches, pull, fx.classList.contains('idle'), playing)) busy = true;
     }
     // O campo de cor "respira" com o volume do trecho que está tocando (CSS: .fx-field, --amp).
     const amp = playing && !reduce.matches ? Math.round(sample(data, frac - 0.003, frac + 0.003) * 20) / 20 : 0;

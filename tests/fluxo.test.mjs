@@ -74,7 +74,7 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
 
 /* ---------- Pulso: três regiões, sem tocar o áudio ---------- */
 {
-  const { bands, level } = V.pulso;
+  const { bands, level, spring, angle } = V.pulso;
   const rate = 8000;
   const ch = Float32Array.from({ length: 4 * rate }, (_, i) =>
     .5 * Math.sin(2 * Math.PI * [65, 600, 3100, 0][Math.floor(i / rate)] * i / rate));
@@ -91,7 +91,31 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
   eq(level(p, -1, 0), level(p, 0, 0), 'antes do início');
   eq(level(p, 8, 2), 0, 'depois do fim');
   ok(bands([ch.subarray(0, 1)], rate).length === 3, 'trecho menor que a janela');
-  eq(+level(Uint8Array.of(0, 0, 0, 255, 0, 0), .02, 0).toFixed(3), .22, 'interpola entre janelas');
+  const rise = Uint8Array.of(0, 0, 0, 255, 0, 0);
+  eq(+level(rise, .04, 0).toFixed(3), .5, 'no encontro entre as janelas, a resposta é simétrica');
+  const ramp = Uint8Array.from([0, 0, 0, 255, 255, 255, 0, 0, 0].flatMap(v => [v, 0, 0]));
+  const samples = Array.from({ length: 360 }, (_, i) => level(ramp, i / 1000, 0));
+  ok(samples.every(v => v >= 0 && v <= 1), 'nenhuma energia negativa ou acima do máximo');
+  ok(samples[170] > .75 && samples[350] < .03, 'uma batida curta continua nítida e volta ao repouso');
+  const bend = samples.slice(2).map((v, i) => Math.abs(v - 2 * samples[i + 1] + samples[i]));
+  ok(Math.max(...bend) < .00025, 'a passagem entre janelas não quebra a velocidade da resposta');
+  const opened = (fps) => {
+    const move = spring(12);
+    return Array.from({ length: fps / 3 }, () => move(1, 1 / fps)).pop();
+  };
+  ok(Math.abs(opened(30) - opened(120)) < 1e-6 && Math.abs(opened(60) - opened(90)) < 1e-6,
+    'a abertura leva o mesmo tempo com intervalos diferentes entre quadros');
+  const move = spring(12);
+  const start = move(1, .05);
+  const reverse = move(0, .001);
+  ok(reverse > start && reverse - start < .01, 'inverter o gesto mantém a velocidade e freia aos poucos');
+  for (let i = 0; i < 90; i++) move(0, 1 / 60);
+  eq(move(0, .016), 0, 'a animação termina, sem prender o laço de desenho na pausa');
+  eq(move(1, .016, true), 1, 'movimento reduzido salta à posição final');
+  eq([angle(350, 10), angle(10, 350)], [20, -20], 'tons próximos atravessam o vermelho pelo caminho mais curto');
+  const hue = spring(10, true);
+  hue(350, 0, true);
+  ok(Math.abs(angle(hue(10, .05), 350)) < 3, 'trocar de música não corta a cor de uma vez');
 }
 
 /* ---------- calmWave: a ondulação regular ---------- */

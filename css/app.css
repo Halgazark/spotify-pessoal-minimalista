@@ -1519,9 +1519,10 @@ button.r-ar:hover { background: var(--hover); }
 #fx-visual svg { width: 16px; }
 #fx-pulse { display: none; }
 .fx.pulse:not(.open) .loaded #fx-pulse {
-  display: block; position: absolute; top: -38%; left: 50%; transform: translateX(-50%); z-index: -1;
-  width: min(286%, var(--usable)); height: 176%; pointer-events: none;
-  mask-image: radial-gradient(ellipse 53% 32%, black 77%, transparent);
+  /* Desenhar só a faixa que a máscara deixa visível. */
+  display: block; position: absolute; top: -6%; left: 50%; transform: translateX(-50%); z-index: -1;
+  width: min(286%, var(--usable)); height: 112%; pointer-events: none;
+  mask-image: radial-gradient(ellipse 53% 50%, black 79%, transparent);
 }
 .fx.pulse:not(.open) .loaded :is(.fx-vinyl, .fx-arm) { display: none; }
 .fx.pulse:not(.open) .loaded :is(#fx-art, .fx-under, .fx-fly) { inset: 14%; width: 72%; height: 72%; }

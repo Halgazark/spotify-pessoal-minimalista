@@ -269,7 +269,7 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
   - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
 - **Fluxo:** tela cheia, para deixar tocando.
   - Toque em **Pulso ⇄** no alto à esquerda para alternar entre **Pulso** e **Disco**. A escolha fica guardada neste aparelho e a música continua do mesmo ponto.
-  - No **Pulso**, a capa inteira fica no centro. Os graves expandem o anel de luz, os médios mudam as curvas e os agudos acendem os pontos. Toque uma vez na capa para abrir as ondas para os lados. Outro toque traz as prévias de volta.
+  - No **Pulso**, a capa inteira fica no centro. Os graves expandem a fita de luz, os médios mudam as curvas e os agudos realçam os reflexos que percorrem a fita. Ao trocar de música, as cores da nova capa entram aos poucos. Toque na capa para abrir a fita em ondas. Outro toque traz as prévias de volta, mesmo no meio da animação.
   - Pause para congelar o desenho. Arraste a barra de progresso para ver as ondas em outro trecho. A análise acontece no aparelho, sem microfone. Se a música for muito longa, pesada ou incompatível com a análise, as luzes ainda se movem, sem reagir às frequências.
   - No **Disco**, o anel gira enquanto a música toca. A agulha acompanha a posição na faixa e a capa permanece na posição de leitura. As cores do álbum preenchem o fundo. A opção de reduzir movimento do aparelho desliga as animações.
   - Toque na capa da direita para tocar a próxima música ou na da esquerda para voltar à faixa anterior. As prévias seguem a fila, inclusive no aleatório. No celular deitado, use o gesto de arrastar ou os botões.

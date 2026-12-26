@@ -1172,3 +1172,28 @@ Passaram as 11 suítes de lógica, com 56 verificações das contas do Fluxo, as
 A primeira rodada encontrou o timer encostando no botão de visual em janelas estreitas e o canvas passando das bordas. As larguras do cabeçalho e do desenho foram corrigidas. O teste do timer passou a cobrir também os pontos em que os nomes voltam a aparecer. No teste de segundo plano, o Chromium às vezes aceitava comandos antes de anunciar a primeira aba. O teste agora usa a mesma rotina de criar uma aba que já usava para as seguintes quando isso acontece.
 
 A rodada ampla de referência, antes da alteração, teve limitações no acesso por `file://` e na simulação de conexão entre aparelhos. Os testes desta versão se concentraram no player. Não houve teste em celular ou tablet físico.
+
+## Versão 1.9.17
+
+### Movimento do Pulso
+
+O pedido foi deixar a animação do Fluxo mais fluida e bonita. Na versão anterior, um intervalo fixo de 32 ms fazia o Pulso pular um quadro a cada dois numa tela de 60 Hz. A intensidade também mudava de velocidade na passagem entre as janelas do áudio.
+
+Agora os fios formam uma fita contínua. Há reflexos que viajam pelas dobras no tema escuro, pontos que acompanham as curvas e uma passagem gradual entre as cores de duas capas. Tocar novamente durante a abertura das ondas inverte o movimento sem interrompê-lo. Ao soltar a capa depois de um arrasto, a luz desacelera até voltar à posição natural. A capa, o verso e os controles mantêm os mesmos lugares.
+
+O Pulso pode aproveitar cada quadro oferecido pelo navegador. A intensidade interpola as três bandas do áudio com uma curva suave, inclusive nas extremidades da faixa. O cálculo da forma é compartilhado pelos fios e o canvas ocupa apenas a faixa que a máscara deixa visível. O áudio, os dados de análise já guardados e o visual Disco continuam como antes.
+
+### Medições e testes
+
+No Chromium a 60 Hz, foram contados os desenhos do canvas do Pulso durante 3,2 segundos por estado, com a mesma música de demonstração, a partir do mesmo ponto e com densidade de tela 2. Cada versão foi medida com a capa em destaque e depois de tocar nela para abrir as ondas.
+
+| Tela simulada | Visual | 1.9.16 | 1.9.17 |
+| --- | --- | ---: | ---: |
+| Celular de 390 × 806 | Anel | 30 fps | 60 fps |
+| Celular de 390 × 806 | Ondas | 30 fps | 60 fps |
+| Tablet de 800 × 1280 | Anel | 30 fps | 60 fps |
+| Tablet de 800 × 1280 | Ondas | 30 fps | 59,1 fps |
+
+Os números medem a frequência de desenho na simulação. O desempenho em aparelhos físicos pode variar com o navegador, a tela e a economia de energia. A verificação visual incluiu os temas claro e escuro, a pausa, a troca de faixa e o movimento reduzido. Não houve medição em Android físico.
+
+Passaram as 11 suítes de lógica, incluindo 65 verificações das contas do Fluxo. No Chromium passaram as 48 etapas de Fluxo, as 10 da letra no Fluxo e as 5 da atualização. Os testes novos cobrem continuidade entre janelas de áudio, duração da abertura em diferentes taxas de atualização, inversão do gesto, troca de tons e desenho em quadros consecutivos.
