@@ -26,6 +26,7 @@
     rg: false,
     nap: null, // o timer: { at, min } (a hora de parar e quantos minutos foram pedidos) ou { end: true } (no fim da música)
     loading: false,
+    interrupted: false, // o sistema avisou que vai devolver a saída de som
     pendingTime: 0,
   };
 
@@ -84,9 +85,10 @@
   // O volume com que uma música sai, de 0 a 1. Em 1, o som é o do arquivo, sem mudar nada.
   const level = (t) => u.clamp((KEYS ? 1 : P.volume * P.volume) * gainFor(t), 0, 1);
   let dim = 1; // o timer: quanto desse volume ainda sai enquanto a música vai sumindo
+  let duck = false; // aviso curto em que o Android pediu para a própria Trilha baixar o som
   function applyVolume() {
     audio.muted = !KEYS && P.muted;
-    audio.volume = level(L.tracks.get(P.current)) * dim;
+    audio.volume = level(L.tracks.get(P.current)) * dim * (duck ? 0.2 : 1);
   }
 
   /* ---------- parar de tocar daqui a pouco ---------- */
@@ -155,6 +157,8 @@
     const t = L.tracks.get(id);
     if (!t) return false;
     const my = ++token;
+    P.interrupted = false;
+    externalPause = -Infinity;
     const at = o.at || 0;
     const ask = !!o.ask && !document.hidden; // a tecla "próxima" do teclado, com a janela minimizada: ninguém veria o pedido
     how = o;
@@ -228,7 +232,7 @@
       if (my !== token) return false;
       // Uma falha do <audio> chega por aqui e pelo evento 'error', que cuida dela.
       if (my === failedToken || (audio.error && loadedId === id)) more = true;
-      else if (e && (e.name === 'AbortError' || e.name === 'NotAllowedError')) more = held(t);
+      else if (e && (e.name === 'AbortError' || e.name === 'NotAllowedError')) more = audio.paused && held(t);
       else more = failed(t, codeOf(e));
       return false;
     } finally {
@@ -664,7 +668,44 @@
     return pos < 0 ? null : c.ids[c.order[pos]];
   }
 
+  // Uma pausa do elemento pode chegar um pouco antes do aviso do sistema. Só o aviso
+  // explícito arma a volta. A janela coincide com a espera da notificação em nativo.js.
+  let externalPause = -Infinity;
+  function attenuate(on) {
+    if (duck === on) return;
+    duck = on;
+    applyVolume();
+  }
+  function focus(action) {
+    if (action === 'reduzir') return attenuate(wants && !P.interrupted);
+    if (action === 'perder') return pause();
+    if (action === 'interromper') {
+      if (P.interrupted || !P.current || audio.ended || (!wants && performance.now() - externalPause > 600)) return;
+      P.interrupted = true;
+      // Se o primeiro play ainda aguarda o evento playing, ele vai receber AbortError.
+      if (loadedId === P.current && !audio.paused) P.loading = false;
+      halt();
+      return;
+    }
+    if (action !== 'devolver') return;
+    attenuate(false);
+    if (!P.interrupted) return;
+    if (P.nap && P.nap.at <= Date.now()) return rest();
+    play();
+  }
+  // Sem a ponte do Android, só volta por um sinal de áudio. Abrir a janela ou
+  // acender a tela não diz nada sobre quem está usando o som.
+  const session = !V.nativo.focus && navigator.audioSession;
+  if (session && session.addEventListener) {
+    session.addEventListener('statechange', () => {
+      if (session.state === 'interrupted') focus('interromper');
+      else if (session.state === 'active') focus('devolver');
+    });
+  }
+
   function play() {
+    P.interrupted = false;
+    externalPause = -Infinity;
     unlock();
     if (!P.current) {
       const all = L.sorted([...L.tracks.keys()], 'artist');
@@ -674,15 +715,26 @@
     if (loadedId !== P.current && !P.loading) return retry();
     wants = true;
     if (P.loading) return V.emit('state'); // já está abrindo: começa quando ficar pronta
-    audio.play().catch(() => audio.paused && ((wants = false), V.emit('state')));
+    const my = token;
+    audio.play().catch(() => {
+      if (my !== token || !wants || !audio.paused) return;
+      wants = false;
+      V.emit('state');
+    });
     V.emit('state'); // o botão muda na hora: o aviso do <audio> leva alguns centésimos de segundo
   }
   const pause = () => {
+    P.interrupted = false;
+    halt();
+  };
+  function halt() {
+    externalPause = -Infinity;
     wants = false; // se a música ainda está abrindo, ela fica pronta, mas não começa
     V.emenda.drop(); // antes dela, senão a notificação continuaria dizendo que toca
     audio.pause();
+    attenuate(false);
     V.emit('state');
-  };
+  }
   const toggle = () => (isOn() ? pause() : play());
   function seek(t) {
     if (!P.current) return;
@@ -830,13 +882,15 @@
 
   /* ---------- eventos do <audio> ---------- */
   audio.addEventListener('play', () => {
+    if (P.interrupted && !audio.paused) return audio.pause();
     if (loadedId && isPlaying()) wants = true; // também quando é o sistema que retoma, depois de uma ligação
     V.emit('state');
   });
   audio.addEventListener('pause', () => {
     // Ninguém da Trilha pausou, e a música não acabou: o sistema precisou do som (uma ligação, outro app).
     if (wants && audio.paused && !P.loading && loadedId === P.current && !audio.ended) {
-      if (!how.ask && audio.currentTime < 2) held(L.tracks.get(P.current));
+      externalPause = performance.now();
+      if (!V.nativo.focus && !session && !how.ask && audio.currentTime < 2) held(L.tracks.get(P.current));
       else wants = false;
     }
     V.emit('state');
@@ -1072,6 +1126,8 @@
     P.queue = P.queue.filter((id) => L.tracks.has(id));
     if (P.ctx) P.ctx = P.ctx.ids.every((id) => L.tracks.has(id)) ? follow(P.ctx) : pruneCtx(P.ctx);
     if (P.current && !L.tracks.has(P.current)) {
+      P.interrupted = false;
+      attenuate(false);
       token++; // um load() dessa música ainda esperando o arquivo não pode mais tocá-la
       wants = false;
       V.retro.end();
@@ -1093,7 +1149,7 @@
 
   const isPlaying = () => !audio.paused && loadedId === P.current;
   // Tocando ou abrindo para tocar: é o que o botão mostra, e ele não pisca entre uma música e outra.
-  const isOn = () => (P.loading ? wants : isPlaying());
+  const isOn = () => P.interrupted || (P.loading ? wants : isPlaying());
   const ready = () => loadedId === P.current && placed;
   const time = () => (P.current ? (ready() ? audio.currentTime : P.pendingTime) || 0 : 0);
   const duration = () => {
@@ -1109,9 +1165,9 @@
   };
 
   Object.assign(P, {
-    unlock, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
+    unlock, focus, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
     playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, sleepIn, level, restore, isPlaying, isOn, time, duration, retry, flush,
-    isBusy: () => wants, // também no instante entre uma música e outra
+    isBusy: () => wants || P.interrupted, // também no instante entre uma música e outra
     isLoaded: () => loadedId === P.current,
     currentFile: () => loadedId === P.current ? loadedFile : null,
   });

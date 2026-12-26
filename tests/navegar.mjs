@@ -214,6 +214,7 @@ async function computador() {
       await js(() => V.ui.go('inicio'));
       at.inicio = await hue('.shelf .card .mix-art');
       await p.keyboard.press('v');
+      if (await p.locator('#fx-book').isVisible()) await p.click('#fx-visual');
       await p.click('#fx-chip-recent');
       await p.waitForSelector('#fx-cards .cover');
       at.fluxo = await hue('#fx-cards .cover');

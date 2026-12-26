@@ -1774,7 +1774,7 @@ await step('Fluxo: escolhido em Ajustes, abre na frente e continua aberto ao rec
   await page.click('#ui-set [data-val="fluxo"]');
   await page.waitForSelector('#fx:not([hidden])');
   const s = await js(() => ({ inert: document.querySelector('#app').inert, focus: document.activeElement.id, title: document.querySelector('#fx-title').textContent, pressed: document.querySelector('#ui-set [data-val="fluxo"]').getAttribute('aria-pressed') }));
-  ok(s.inert && s.focus === 'fx-play' && s.pressed === 'true', 'ao abrir: ' + JSON.stringify(s));
+  ok(s.inert && s.focus === 'fx-visual' && s.pressed === 'true', 'ao abrir: ' + JSON.stringify(s));
   ok(s.title === 'Nada tocando', 'título: ' + s.title);
   const st = await fxState();
   ok(st.tab === 'mix' && st.cards > 0, 'sem nada ouvido, o rio devia abrir no Mix do dia: ' + JSON.stringify(st));
@@ -1787,6 +1787,7 @@ await step('Fluxo: escolhido em Ajustes, abre na frente e continua aberto ao rec
 });
 
 await step('Fluxo: toca um álbum pelo rio, com a onda tirada do arquivo e a letra sincronizada', async () => {
+  await page.click('#fx-visual'); // da coleção para o aparelho de CD
   await page.click('#fx-chip-albums');
   await fxCard('Tocar o álbum Janela Aberta').click();
   await playingTitle('Manhã de Domingo');
@@ -2031,6 +2032,7 @@ await step('Fluxo no celular: o botão de onda do Tocando agora abre o Fluxo, e 
   await until(() => V.fluxo.state().lyrics && V.fluxo.state().wave === 'arquivo', null, 15000);
   await page.waitForTimeout(900);
   await shot('fx-06-celular');
+  if (await page.locator('#fx-book').isVisible()) await page.locator('#fx-visual').tap();
   await page.locator('#fx-chip-search').tap();
   await page.locator('#fx-q').fill('ana');
   await until(() => V.fluxo.state().cards > 2, null, 5000);

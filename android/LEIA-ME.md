@@ -4,7 +4,7 @@ São dois apps, e os dois abrem o mesmo site
 ([halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/)) em
 tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam junto. A diferença é quem toca a música.
 
-| | Trilha 1.0.1 (pasta `app/`) | Trilha 2.2 (pasta `player/`) |
+| | Trilha 1.0.1 (pasta `app/`) | Trilha 2.3 (pasta `player/`) |
 | --- | --- | --- |
 | Quem abre o site e toca | O Chrome, num *Trusted Web Activity* (TWA) | O próprio app, num WebView |
 | Símbolo na barra de cima e na notificação | O do Chrome | **O da Trilha** |
@@ -13,18 +13,18 @@ tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam jun
 | Ícone | Onda branca no coral | Onda coral no escuro |
 | Android | 7 ou mais novo, com o Chrome | 8 ou mais novo, com o Android System WebView em dia |
 
-Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.2 conecta
+Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.3 conecta
 o app novo ao computador e recebe as músicas de novo.
 
 Como instalar, e como mandar para outra pessoa: README, seção "App para Android (APK)". Os dois pacotes originais usam a mesma chave. A edição independente abaixo usa outra chave.
 
-## Trilha 2.2 para celular e tablet
+## Trilha 2.3 para celular e tablet
 
-O site precisa estar na **1.9.8** ou mais recente. O suporte a recebimento em segundo plano entra no módulo `player`.
+A edição independente 2.3 atualiza a 2.2 sem desinstalar. Para o foco de áudio, abra o site **1.9.18** ou posterior no app. O recebimento em segundo plano funciona desde a combinação do site 1.9.8 com o APK 2.2.
 Abra o app com internet, conecte ao computador, escolha as músicas e espere o envio começar antes de trocar de aplicativo.
 O sistema pode negar a criação do serviço depois que o app já saiu da tela. A notificação é opcional no Android 13 ou mais novo.
 
-O instalador independente usa `io.github.halgazark.trilha.player.independente`, tem o nome **Trilha 2.2** e seus
+O instalador independente usa `io.github.halgazark.trilha.player.independente`, tem o nome **Trilha 2.3** e seus
 próprios atalhos. O pacote original não muda. O Android mantém os dados separados. Use **Ler código** dentro
 da Trilha nova. Para fazer uma atualização sobre o instalador independente, é preciso repetir esse pacote,
 a mesma chave independente e aumentar o código da versão. O ZIP não inclui chaves nem senhas.
@@ -37,8 +37,17 @@ Na pasta `android/`, para testar e gerar o APK independente sem assinatura, use
 
 O módulo `player` ignora a assinatura original com essa opção. Assine o arquivo
 `player/build/outputs/apk/release/player-release-unsigned.apk` fora do projeto com `apksigner` e a chave da edição.
-Confira com `apksigner verify --verbose --print-certs trilha-2.2.apk`. A impressão SHA-256 do certificado público da edição independente entregue é
+Confira com `apksigner verify --verbose --print-certs trilha-2.3.apk`. A impressão SHA-256 do certificado público da edição independente entregue é
 `c86a395604e0f7ec5732b9839e4d0747b0b10896a67ac8dbaf3e905ea6002536`.
+
+### Como verificar interrupções de áudio
+
+1. Com a música no meio, ouça outro som breve. Confira se o volume normal volta. Faça o teste com uma curva do equalizador e sem ela.
+2. Durante uma ligação que peça o foco temporariamente, confira a pausa. Ao desligar, ouça se a faixa continua no ponto certo, inclusive com a tela bloqueada.
+3. Repita pausando pela notificação, retirando o fone e deixando o timer expirar, uma vez para cada caso. A música deve ficar parada.
+4. Se outro player tomar o foco definitivamente, pressione **Tocar** para voltar. Cada app escolhe qual foco pedir.
+
+O teste local `PlayerTest` simula o Android. `tests/interrupcao.mjs` cobre a página no Chromium com a ponte simulada. Para confirmar a interação entre WebView, saída Bluetooth e outros apps é preciso um aparelho físico.
 
 ### Como verificar o recebimento no aparelho
 
@@ -98,7 +107,7 @@ a tela cheia, a permissão da câmera, pedida só na hora de ler o código, e, d
   (Trilha 1.7.1). Com um site mais antigo, a música tocaria sem notificação e pararia fora da tela.
 - **A janela não é recriada** ao girar a tela, trocar o tema ou o tamanho da letra (`configChanges`): recriar pararia
   a música.
-- **A página sabe com qual versão está falando** pelo nome do navegador (`TrilhaAndroid/2.2`). Uma mensagem nova só pode
+- **A página sabe com qual versão está falando** pelo nome do navegador (`TrilhaAndroid/2.3`). Uma mensagem nova só pode
   sair quando o app a entende: o celular pode ficar anos com o app antigo e o site novo (`js/nativo.js`).
 - **Nada de guardar o endereço do site no código.** Ele vem de `BuildConfig.ENDERECO` (`player/build.gradle.kts`).
 - **O registro do WebView só com o WebView fechado.** O `Cofre` mexe nele antes de criar o primeiro, e nunca depois. Se
@@ -321,6 +330,7 @@ menor.
 | `player/` | 2.0 (`versionCode` 1) | O app que toca a música ele mesmo. Outro pacote: instala ao lado, não por cima |
 | `player/` | 2.1 (`versionCode` 2) | "Compartilhar", na aba Arquivo do equalizador (Trilha 1.8). Mesma chave: instala por cima do 2.0, sem perder nada |
 | `player/` | 2.2 (`versionCode` 3) | Recebimento em segundo plano com o site 1.9.8. A edição independente tem outro pacote |
+| `player/` | 2.3 (`versionCode` 4) | Foco de áudio, pausa temporária e devolução com o site 1.9.18 |
 
 ## Testar a abertura
 

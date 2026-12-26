@@ -22,7 +22,7 @@
   // soube que há músicas repetidas escondidas.
   const saveSettings = () => {
     const { dynColor, webArt, webLyr, layout, visual, verso, repeated } = UI.settings;
-    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout, visual, verso, repeated });
+    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout, visual: 'cd:' + visual, verso, repeated });
   };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
@@ -464,7 +464,8 @@
     UI.settings.dynColor = settings.dynColor !== false;
     for (const k of ['webArt', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
     UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
-    UI.settings.visual = settings.visual === 'vinil' ? 'vinil' : 'pulso';
+    // As preferências antigas entram na coleção. Só os estilos escolhidos a partir dos CDs são gravados com cd:.
+    UI.settings.visual = ({ 'cd:tocando': 'tocando', 'cd:pulso': 'pulso' })[settings.visual] || 'encarte';
     UI.settings.verso = settings.verso !== false;
     UI.settings.repeated = settings.repeated === true;
     UI.settings.sorts = (await V.store.kv('sorts', {})) || {};

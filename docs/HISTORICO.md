@@ -1197,3 +1197,17 @@ No Chromium a 60 Hz, foram contados os desenhos do canvas do Pulso durante 3,2 s
 Os números medem a frequência de desenho na simulação. O desempenho em aparelhos físicos pode variar com o navegador, a tela e a economia de energia. A verificação visual incluiu os temas claro e escuro, a pausa, a troca de faixa e o movimento reduzido. Não houve medição em Android físico.
 
 Passaram as 11 suítes de lógica, incluindo 65 verificações das contas do Fluxo. No Chromium passaram as 48 etapas de Fluxo, as 10 da letra no Fluxo e as 5 da atualização. Os testes novos cobrem continuidade entre janelas de áudio, duração da abertura em diferentes taxas de atualização, inversão do gesto, troca de tons e desenho em quadros consecutivos.
+
+## Versão 1.9.18 e APK independente 2.3
+
+**Pedidos**. “Eu não quero vinil, quero uma experiência de ouvir cd”. Antes, a pessoa relatou que “quando eu to escutando uma música e outro som entra, o app tem dificuldade de lidar com isso e de voltar para a música depois que o outro som para”.
+
+**Fluxo**. A entrada passa a ser a coleção de caixas de CD. Álbuns e playlists abrem encartes com índice e uma página por letra. Folhear a coleção mantém o som atual. A caixa leva ao aparelho de CD, com reflexos no aro prateado, rótulo giratório, visor de faixa e pausa. A pessoa pode continuar usando o Pulso. O visor e o encarte respeitam a ordem original ao tocar no aleatório. A Clássica continua disponível.
+
+**Som**. O APK 2.2 informava o estado ao sistema, mas faltava o caminho de volta para os avisos de foco. Uma pausa do elemento de áudio também podia apagar a intenção de continuar. Agora o APK 2.3 e a página distinguem atenuação, interrupção temporária e perda definitiva. A pausa da pessoa, o timer e a retirada do fone cancelam a retomada. A Trilha não força uma volta por tempo decorrido nem por reabrir a janela.
+
+**Decisões**. A numeração do APK é independente da página. A versão 2.3 tem código 4 e usa o mesmo pacote e certificado da edição independente 2.2. A chave e os instaladores ficam fora do Git e dos ZIPs de código. Quem usa a versão anterior independente pode atualizar sem remover os dados.
+
+**Verificação**. O Robolectric exercitou o módulo player nos níveis de API 26, 29, 34 e 36. O Chromium exercitou a ponte simulada, 15 etapas de interrupções com e sem equalizador, 19 de segundo plano, 7 da coleção de CDs e 48 do Fluxo. Foram verificados o toque, o teclado, o movimento reduzido e telas de celular, tablet e computador. O teste de ponta a ponta passou em 106 de 107 etapas. A política do Chromium do ambiente bloqueou a abertura de `file://` na etapa que também testaria o iframe. A verificação do iframe passou separadamente, com zero registros de service worker. A entrega HTTP local e as atualizações foram testadas à parte. Depois de ajustar os limites das capas laterais e a transição dos controles, as 30 etapas de tamanhos de tela passaram.
+
+**Limites**. Falta confirmar em um aparelho físico a interação do Android System WebView com ligações, notificações, Bluetooth e aplicativos de vídeo. A retomada automática depende do sistema sinalizar que devolveu o áudio. Uma perda permanente exige novo comando de tocar.

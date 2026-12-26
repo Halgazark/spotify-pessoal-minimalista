@@ -396,6 +396,7 @@
     const side = e.target.closest('.fx-side');
     const act = side ? side.dataset.side : F.open && it.ctx ? 'open' : 'run';
     const key = e.detail === 0; // veio do teclado: o foco vai junto
+    if (act === 'open' && UI.settings.visual === 'encarte' && F.encarte?.pick(it.ctx)) return;
     if (act === 'open') openInto(it.ctx, i, key);
     else if (act === 'menu') songMenu(side, it);
     else if (act === 'drop') V.ordem.remove(it.n);
@@ -539,6 +540,7 @@
   // Leva a uma aba (atalhos Q, / e o da busca).
   F.chip = (name, focus) => {
     if (!F.on) return;
+    if (UI.settings.visual === 'encarte' && !F.open) rise(true);
     chip(name, focus);
     if (low.matches) rise(true);
   };

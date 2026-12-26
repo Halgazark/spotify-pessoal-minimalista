@@ -442,6 +442,7 @@ async function celular() {
       V.ui.closeNp();
       V.fluxo.show(true);
     });
+    await g.p.tap('#fx-visual'); // o botão da letra no aparelho de CD
     await g.until(() => !document.querySelector('#fx-lyr-btn').hidden && document.querySelector('#fx-lyr').hidden, null, 'o botão “Letra”, sem letra ainda');
     await g.p.tap('#fx-lyr-btn');
     await g.until(() => /LRCLIB/.test(document.querySelector('.dlg')?.textContent), null, 'a explicação');

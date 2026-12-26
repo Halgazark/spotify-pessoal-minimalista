@@ -20,7 +20,7 @@ index.html  (casca estática)          css/app.css  (todo o visual)
 app.js ─────────── boot, cliques (data-go / data-act), teclado, arrastar e soltar
      │
 copias.js                             uma Trilha ativa por aparelho: trava, aviso, parada (18)
-fluxo.js ── rio.js                    Fluxo: a interface alternativa, por cima da Clássica · o que ouvir dentro dela
+fluxo.js ── rio.js ── encarte.js      Fluxo: a interface alternativa, por cima da Clássica · o que ouvir dentro dela
 montar.js                             montar uma playlist: um diálogo, que abre na Clássica e no Fluxo
 aparelhos.js ── qr.js                 Seus aparelhos: QR code, lista, "Quais músicas trazer?"
 equalizador-tela.js                   equalizador: a página, a janela de uma música, o editor, colar (19)
@@ -366,6 +366,10 @@ valor  { id, at, s, ti, ar, al }
 
 ### 5.6 Com o app fora da vista (1.9.12)
 
+**Interrupções de áudio (1.9.18)**. `wants` fica falso durante uma interrupção temporária e `P.interrupted` fica verdadeiro. Isso impede que a recuperação de falha na saída dispute o som com outro app. `isPlaying()` é falso e `isOn()` continua verdadeiro para o botão permitir cancelar a volta. `P.focus('devolver')` retoma só a faixa ainda interrompida. Pausa explícita, fim do timer, mudança de faixa, perda definitiva e remoção da música desfazem a intenção. A aba que perde a vez também pausa. A atenuação temporária multiplica o volume atual com ReplayGain e timer, sem gravar outra preferência.
+
+Uma pausa do elemento pode chegar até 600 ms antes do aviso do sistema. Ela só pode virar uma interrupção com esse aviso e sem ação manual nesse intervalo. A página não usa o foco da janela como sinal. Na ausência da ponte 2.3, observa `navigator.audioSession` nos navegadores que informam `interrupted` e `active`. O equalizador suspende as tentativas de reativação enquanto o contexto está interrompido.
+
 Com a janela minimizada ou a tela apagada, ninguém vê um aviso nem escolhe outra música. A regra é uma só: **a música nunca para em silêncio.** `wants` diz se era para haver som (a pessoa ou a lista mandou tocar, e ninguém pausou). Se era e não há, o player resolve sozinho ou para e deixa o motivo na tela.
 
 **Uma música que não abre** (`failed`):
@@ -704,9 +708,9 @@ Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busc
 ### 14.5 Dentro do artefato
 `V.art.available` fica `false` dentro de um iframe ou com `window.claude`: o navegador do artefato bloqueia scripts e imagens de fora. A seção de Ajustes e o aviso da tela Artistas somem; "Trocar foto…" e "Trocar capa…" explicam o motivo e oferecem só uma imagem deste aparelho e, se houver escolha, a volta ao padrão.
 
-## 15. Fluxo (`js/fluxo.js`, `js/pulso.js`, `js/rio.js`)
+## 15. Fluxo (`js/fluxo.js`, `js/pulso.js`, `js/rio.js`, `js/encarte.js`)
 
-A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua igual por baixo. São duas partes: o **palco** (`fluxo.js`: capa, título, letra, onda, controles) e o **rio** (`rio.js`, 1.7: o que ouvir em seguida). Visual em `docs/DESIGN.md` ("Fluxo"); regras em `docs/HISTORICO.md` ("Fluxo, a interface alternativa").
+A interface alternativa abre em tela cheia sobre a Clássica. A coleção aparece na entrada. Ao ouvir um CD, a interface tem duas partes, o **palco** (`fluxo.js`: capa, título, letra, onda, controles) e o **rio** (`rio.js`, 1.7: o que ouvir em seguida). Visual em `docs/DESIGN.md` ("Fluxo"); regras em `docs/HISTORICO.md` ("Fluxo, a interface alternativa").
 
 ### 15.1 Camadas e estados
 - `#fx` (`z-index` 44) cobre a tela inteira, e `#app` fica `inert`. Menus, diálogos e avisos ficam em `#layer` e `#toasts`, fora do `#app`, e aparecem por cima. A tela cheia (`#np`, 40) e o Fluxo nunca ficam abertos juntos. A fila flutuante das telas médias (30) fica por baixo dos dois.
@@ -714,15 +718,17 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - `V.fluxo.setLayout('fluxo' | 'classica', { tell })` grava `UI.settings.layout` e mostra ou esconde.
 - `F.show` grava `sessionStorage['trilha:fluxo']` (`'1'` ou `'0'`). No boot, com a escolha `fluxo`, o Fluxo abre se a aba já estava com ele aberto, ou, na primeira carga da aba, se a âncora for vazia ou `#inicio`.
 - **Ir a algum lugar sem sair dele:** com o Fluxo na frente, `UI.go` para um álbum, artista ou playlist abre dentro do rio (`F.goTo`). Para as outras telas ("Mostrar tudo", Ajustes), o Fluxo sai da frente; nas trocas feitas pelo próprio app (`replace`, `silent`), não.
-- **Voltar uma camada por vez** (`F.back()`, usado por Esc e pelo Voltar do Android): letra inteira → álbum aberto no rio → rio aberto → sai do Fluxo.
+- **Voltar uma camada por vez** (`F.back()`, usado por Esc e pelo Voltar do Android): fecha a camada mais recente. No encarte passa da letra para o índice e do índice para a coleção. No rio passa do álbum para a lista e da lista para o palco.
 - `F.sleep()`: outra cópia da Trilha tomou a vez (seção 18). Para o laço, a onda e a tela acesa.
 - `V.fluxo.state()` → `{ on, visual, bands, wave, lyrics, whole, idle, awake, tab, cards, open, into }`, para os testes. `wave` diz se a onda na tela é do arquivo (`'arquivo'`) ou a regular.
 
 ### 15.2 O palco
-- **Visuais do Fluxo (1.9.16)**. `#fx-visual` alterna entre Pulso e Disco. O valor de `UI.settings.visual` é `pulso` por padrão e `vinil` para o toca-discos. A escolha fica no aparelho. Trocar de visual preserva a fila, o ponto na música e o caminho de áudio.
+- **Coleção, aparelho de CD e Pulso (1.9.18)**. `#fx-visual` alterna entre `encarte`, `tocando` e `pulso`. O valor em `settings.visual` recebe o prefixo `cd:` para distinguir as escolhas anteriores. Sem uma escolha desta geração, abre na coleção. `#fx-books` volta diretamente a ela. `F.visual` não recarrega o áudio.
+- **Coleção**. `F.encarte` só mostra `#fx-book` com a classe `.folio` enquanto o rio e a letra inteira estão fechados. Reutiliza o player, a onda e o verso compacto. `items` ordena álbuns ou playlists pelo nome. `index` indica a caixa selecionada e `last` guarda a última de cada tipo enquanto a página existe. A lista de capas monta no máximo cinco elementos. O índice mostra 60 faixas por vez e cresce perto do fim.
+- **Encarte**. Em `js/encarte.js`, `page` vale −1 para a caixa, 0 para o índice e de 1 em diante para as letras na ordem da coleção. A consulta a `L.lyricsOf` confere a geração antes de preencher o papel. Folhear não muda `P.ctx`. Só a ação de ouvir pede a `UI.playCtx` a ordem real de reprodução. Voltar retira uma camada de cada vez, inclusive do aparelho para a caixa que o abriu. A consulta de letra na internet continua opcional.
 - **Pulso (1.9.17)**. `V.pulso.scene` usa o mesmo `requestAnimationFrame` da onda, sem o intervalo fixo de 32 ms. Cada desenho calcula o centro, a largura e a curvatura de 160 pontos uma vez para os 19 fios. O canvas `#fx-pulse` mede 112% da altura da capa externa. A máscara deixa as extremidades transparentes. O limite de cerca de 442 mil pixels evita que a resolução de um tablet multiplique o custo do desenho.
 - **Transições**. `spring` calcula a resposta de uma mola com amortecimento crítico a partir do tempo entre quadros, limitado a 50 ms ao voltar de uma interrupção. A inclinação durante o arrasto, a abertura das ondas em `idle`, a cor e a forma têm velocidades independentes. Uma inversão preserva a velocidade. Os tons interpolam pelo arco curto. A fase dos fios avança durante a reprodução. As três intensidades usam o ponto da música mostrado pela onda, inclusive na busca. Pausar congela a fita e a preferência de reduzir movimento desliga a animação. O desenho para quando a tela fica oculta, a letra ocupa o palco ou a lista está aberta.
-- **Disco (1.9.15)**. A arte `#fx-art` é o rótulo. O laço de `frame` liga o giro do anel com `.spinning` e fornece `--played` para o braço do toca-discos. A posição acompanha a onda inclusive durante a busca. A animação é de CSS e segue a preferência de reduzir movimento. O som mantém o caminho original.
+- **CD**. O rótulo `#fx-art` e o detalhe no aro giram por CSS enquanto o laço de desenho marca `.spinning`. O visor usa `c.order[c.pos]` para identificar a faixa no encarte. Uma faixa solta da fila não recebe número. A onda continua mostrando o tempo e aceita busca.
 - **Prévias laterais**. `neighbors()` consulta `P.peek(-1)` e `P.peek(1)` ao trocar a faixa, atualizar a biblioteca ou a arte, mexer na fila ou mudar o modo de reprodução. Os botões disparam `P.prev(true)` e `P.next()`. O nome no arrasto aparece em `#fx-preview` por `textContent`. As prévias ficam fora do alcance de toques e do teclado quando ocultas.
 - **Um laço só:** um `requestAnimationFrame` atualiza a onda, os tempos, a letra e `--amp` enquanto toca; o laço da Clássica para enquanto o Fluxo está aberto. Pausado, nada roda.
 - **Cores:** `fieldColors(cor da capa)` gera as três cores do campo; elas entram em `--c1`, `--c2`, `--c3`, registradas com `@property` para a transição de 1,2 s funcionar.
@@ -1224,6 +1230,8 @@ O quarto atalho, "Site Settings", é dinâmico: a biblioteca o põe a cada abert
 - O teste da abertura vai até o pedido ao Chrome. O 1.0 fechou ao abrir no celular da pessoa (17.1, passo 6); o 1.0.1 está em uso nele, com Android 17.
 
 ### 17.7 O app que toca a música (`android/player`, 1.7.1)
+
+**Foco de áudio (APK 2.3)**. A página compatível inclui `espera` em `estado`. Sua presença habilita `AudioFocusRequest` com uso de mídia e conteúdo musical no Android. A ponte envia `interromper` para perda temporária, `perder` para recusa ou perda definitiva, `devolver` para ganho e `reduzir` se o Android delegar a atenuação à Trilha. Em geral o próprio sistema atenua avisos curtos. O pedido continua ativo na pausa temporária e o serviço ainda ouve a retirada do fone. Ao pausar de vez ou encerrar a sessão o app abandona o pedido. Avisos atrasados de pedidos anteriores são ignorados. O APK anterior não recebe a extensão do protocolo e as páginas antigas continuam mostrando a notificação.
 
 O Android põe na barra de cima e na notificação de mídia o símbolo do app que toca o som. No TWA, é o Chrome, e o símbolo está escrito no código dele. Neste segundo app, a página roda num WebView, e quem toca é o próprio app.
 

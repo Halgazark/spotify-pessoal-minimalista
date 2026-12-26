@@ -1,7 +1,7 @@
 /* Trilha · fluxo.js
  * Fluxo: a interface alternativa para ouvir, em tela cheia, por cima da Clássica (que continua igual).
  *   - o fundo é um campo de cor tirado da capa, que se move devagar e "respira" com o volume da música;
- *   - o Pulso desenha as frequências da música ao redor da capa (pulso.js). O botão no alto troca pelo vinil.
+ *   - o Pulso desenha as frequências da música ao redor da capa (pulso.js). O botão no alto alterna entre a coleção, o CD e o Pulso.
  *   - a capa é um baralho: arrastar para o lado troca de música;
  *   - a onda da música é a barra de progresso: clique ou arraste nela para ir a qualquer ponto;
  *   - o título entra palavra por palavra, e a letra acompanha a música (verso.js), sempre embaixo da capa e do
@@ -116,19 +116,32 @@
   const pulse = V.pulso.scene($('#fx-pulse'), () => kick());
   const current = () => (P.current && L.tracks.get(P.current)) || null;
 
+  const styles = { encarte: 'Encartes', pulso: 'Pulso', tocando: 'CD' };
+  const nextStyle = () => ({ encarte: 'tocando', tocando: 'pulso', pulso: 'encarte' })[UI.settings.visual];
   function showVisual() {
-    const vinyl = UI.settings.visual === 'vinil';
-    fx.classList.toggle('pulse', !vinyl);
-    visual.firstElementChild.textContent = vinyl ? 'Disco' : 'Pulso';
-    visual.title = vinyl ? 'Mudar de Disco para Pulso' : 'Mudar de Pulso para Disco';
+    const style = UI.settings.visual;
+    fx.classList.toggle('pulse', style === 'pulso');
+    $('#fx-books').hidden = style === 'encarte';
+    visual.firstElementChild.textContent = styles[style];
+    visual.title = `Mudar de ${styles[style]} para ${styles[nextStyle()]}`;
     visual.setAttribute('aria-label', visual.title);
     pulse.refresh();
     kick();
   }
-  visual.addEventListener('click', () => {
-    UI.settings.visual = UI.settings.visual === 'vinil' ? 'pulso' : 'vinil';
+  F.visual = (style) => {
+    F.encarte?.clearReturn();
+    if (whole) setWhole(false);
+    if (F.open) F.rio.rise(false);
+    UI.settings.visual = style;
     UI.saveSettings();
     showVisual();
+    paintLyr();
+    stir();
+  };
+  visual.addEventListener('click', () => F.visual(nextStyle()));
+  $('#fx-books').addEventListener('click', () => {
+    F.visual('encarte');
+    visual.focus({ preventScroll: true });
   });
 
   function pulsePalette() {
@@ -198,8 +211,17 @@
     kick();
   }
 
+  // O visor do aparelho usa a numeração do encarte, mesmo ao ouvir em ordem aleatória.
+  function number() {
+    const badge = $('#fx-track-number');
+    const c = P.ctx;
+    const i = c?.order[c.pos];
+    badge.hidden = P.fromQueue || !['album', 'playlist'].includes(c?.src?.type) || c.ids[i] !== P.current;
+    if (!badge.hidden) badge.textContent = 'Faixa ' + String(i + 1).padStart(2, '0') + ' / ' + String(c.ids.length).padStart(2, '0');
+  }
   // As capas ao lado seguem a ordem real, inclusive a fila manual e o aleatório.
   function neighbors() {
+    number();
     for (const [b, dir, label] of sides) {
       const t = P.current && L.tracks.get(P.peek(dir));
       b.hidden = !t || t.id === P.current;
@@ -226,7 +248,7 @@
   // (-1); 0 troca sem movimento (o Fluxo abrindo, ou a capa que só agora carregou).
   function setArt(html, dir) {
     const old = $('#fx-art');
-    const move = dir && F.on && !F.open && !document.hidden && !reduce.matches && !!old.animate;
+    const move = dir && F.on && !F.open && UI.settings.visual !== 'encarte' && (UI.settings.visual !== 'tocando' || html !== artHTML || slide) && !document.hidden && !reduce.matches && !!old.animate;
     if (move) {
       const out = old.cloneNode(true);
       out.removeAttribute('id');
@@ -281,7 +303,7 @@
   }
   deck.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.fx-neighbor')) return;
-    if ((slide && slide.on) || F.open || e.button !== 0 || !e.isPrimary) return;
+    if ((slide && slide.on) || F.open || fx.classList.contains('folio') || e.button !== 0 || !e.isPrimary) return;
     slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, on: false, dx: 0, dir: 0, under: null, hist: [], calm: wasIdle };
   });
   deck.addEventListener('pointermove', (e) => {
@@ -587,8 +609,6 @@
     }
     const sec = Math.floor(cur);
     if (sec !== lastSec || dur !== lastDur) {
-      // A agulha vai da borda ao rótulo. Acompanha também o arrasto na onda.
-      deck.style.setProperty('--played', frac.toFixed(5));
       lastSec = sec;
       lastDur = dur;
       $('#fx-cur').textContent = u.fmtTime(cur);
@@ -599,7 +619,7 @@
     }
     const playing = P.isPlaying();
     deck.classList.toggle('spinning', playing);
-    if (painted && !document.hidden && UI.settings.visual !== 'vinil' && !F.open && !whole) {
+    if (painted && !document.hidden && UI.settings.visual === 'pulso' && !F.open && !whole) {
       const pull = slide && slide.on ? slide.dx / slide.w : 0;
       if (pulse.draw(now, cur, spectrum, reduce.matches, pull, fx.classList.contains('idle'), playing)) busy = true;
     }
@@ -709,8 +729,8 @@
   let offWhole = null;
   const all = $('#fx-all');
   W.rolo(all, { on: () => F.on && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
-  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !F.open && lyrOn && !whole });
-  W.legenda($('#fx-verso'), { on: () => F.on && F.open && lyrOn });
+  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !F.open && lyrOn && !whole && !fx.classList.contains('folio') });
+  W.legenda($('#fx-verso'), { on: () => F.on && (F.open || fx.classList.contains('folio')) && lyrOn });
   function paintLyr() {
     const has = W.has();
     const open = F.on && has && whole;
@@ -727,6 +747,7 @@
     else if (!open && offWhole) offWhole = void offWhole();
     fx.classList.toggle('with-lyr', show);
     fx.classList.toggle('lyr-all', open);
+    F.encarte?.show(F.on && UI.settings.visual === 'encarte' && !F.open && !open);
     W.paint();
   }
   // Abre ou fecha a letra inteira.
@@ -775,12 +796,12 @@
   };
   function arm() {
     clearTimeout(restT);
-    if (F.on && P.isPlaying()) restT = setTimeout(rest, REST);
+    if (F.on && P.isPlaying() && !fx.classList.contains('folio')) restT = setTimeout(rest, REST);
   }
   function rest(asked) {
     clearTimeout(restT);
     if (!F.on || !P.current || (asked !== true && !P.isPlaying())) return; // sem música, não há o que deixar na tela
-    if (busy()) return arm();
+    if (busy() || fx.classList.contains('folio')) return arm();
     fx.classList.add('idle');
     pulse.refresh();
     kick();
@@ -826,6 +847,7 @@
   // mede depois e anima só a diferença, com transform (nada se rearranja a cada quadro).
   function flip(change) {
     const parts = [deck, fx.querySelector('.fx-type'), wave, fx.querySelector('.fx-ctl'), river];
+    const fromBook = fx.classList.contains('folio');
     const was = parts.map((el) => el.getBoundingClientRect());
     change();
     if (!F.on || reduce.matches || !fx.animate) return;
@@ -836,7 +858,9 @@
       const b = el.getBoundingClientRect();
       if (!b.width || !b.height) return;
       const opt = { id: 'flip', duration: 440, easing: 'cubic-bezier(.2,.8,.2,1)' };
-      if (!a.width || !a.height) return void el.animate([{ opacity: 0 }, { opacity: 1 }], opt);
+      // No rodapé da coleção os controles estão à direita e mudam de largura ao abrir a lista.
+      const controls = el.classList.contains('fx-ctl') && fromBook !== fx.classList.contains('folio');
+      if (!a.width || !a.height || controls) return void el.animate([{ opacity: 0 }, { opacity: 1 }], opt);
       const k = el === deck ? a.width / b.width : 1;
       const dx = a.left - b.left;
       const dy = a.top - b.top;
@@ -886,11 +910,12 @@
       paintLyr();
       const t = current();
       if (t && waveId !== t.id) loadPeaks(t);
-      if (!o.instant) $('#fx-play').focus({ preventScroll: true });
+      if (!o.instant) (UI.settings.visual === 'encarte' ? visual : $('#fx-play')).focus({ preventScroll: true });
       // Voltar (Android) sai do Fluxo que a pessoa abriu; quando ele já abre com o app, voltar sai do app.
       if (!o.instant) offShow = UI.onBack(() => F.show(false));
       stir();
     } else {
+      F.encarte?.reset();
       F.rio.reset();
       whole = false;
       paintLyr();
@@ -937,7 +962,7 @@
     paintChoice();
   };
   // Esc: fecha só o que está aberto dentro do Fluxo (a letra inteira, um álbum, o rio). false: não havia nada.
-  F.back = () => (offWhole ? (setWhole(false), true) : F.rio.back());
+  F.back = () => (offWhole ? (setWhole(false), true) : F.rio.back() || F.encarte?.back());
   // Esta cópia parou (copias.js): nada de tela acesa nem relógio correndo.
   F.sleep = () => {
     clearTimeout(restT);

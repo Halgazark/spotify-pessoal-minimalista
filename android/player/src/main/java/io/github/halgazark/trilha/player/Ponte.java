@@ -83,7 +83,8 @@ final class Ponte implements WebViewCompat.WebMessageListener, Midia.Acoes {
                 midia.faixa(m.optString("titulo"), m.optString("artista"), m.optString("album"), imagem(m.optString("capa")));
                 break;
             case "estado":
-                midia.estado(m.getBoolean("tocando"), m.optDouble("pos", 0), m.optDouble("dur", 0), m.optDouble("vel", 1));
+                midia.estado(m.getBoolean("tocando"), m.optDouble("pos", 0), m.optDouble("dur", 0), m.optDouble("vel", 1),
+                        m.has("espera"), m.optBoolean("espera"));
                 break;
             case "nada":
                 midia.fim();

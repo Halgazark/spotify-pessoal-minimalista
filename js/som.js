@@ -254,7 +254,7 @@
       retryT = setTimeout(() => ((tries = 0), (broken = false)), 3000);
       return void (S.use && !source && !audio.paused && route());
     }
-    if (audio.paused) return;
+    if (audio.paused || ctx.state === 'interrupted' || V.player.interrupted) return;
     lift();
     retryT = setTimeout(watch, Math.min(8000, 250 * 2 ** tries++));
   }

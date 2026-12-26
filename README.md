@@ -35,7 +35,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Tocando agora | Tela cheia com a capa grande e, embaixo dela e do nome da música, só o verso atual (toque para abrir a letra inteira); em abas, a letra inteira, a fila e os detalhes do arquivo; no computador, também o volume. No celular, puxe para baixo para fechar |
 | Compartilhar trecho | Um botão em destaque em "Tocando agora" e no Fluxo: escolha até cinco versos para criar um cartão ou um vídeo com a capa, o áudio e a letra. Tudo no aparelho |
 | Letras | Se a música tem letra que acompanha, o verso aparece em toda tela, sempre embaixo da capa e do nome da música. Valem as que vêm no arquivo ou num `.lrc` ao lado e, se você ligar, as do LRCLIB para as que faltam, guardadas no aparelho. "Trocar letra…", no menu da música que está tocando, mostra outras opções, abre um `.lrc` do aparelho ou tira a letra |
-| Fluxo | Tela cheia com dois visuais, Pulso e Disco, nas cores do álbum. Arraste a capa para trocar de faixa, use a onda da música como barra de progresso e toque no verso para ler a letra inteira. As abas na parte de baixo dão acesso à fila e à biblioteca. |
+| Fluxo | Escolha uma caixa de CD, abra o encarte com as faixas e letras ou ouça no aparelho de CD. A onda da música controla a posição. |
 | Equalizador | 10 faixas, de 31 Hz a 16 kHz, de −15 a +15 dB. Curvas com nome e regras por música ou por artista, que trocam a curva sozinhas; a mesma curva num álbum ou numa playlist inteira; comparar com e sem a curva, no mesmo volume; intensidade; editor em que se ouve enquanto ajusta; um pedido pronto para uma IA sugerir as curvas; colar, copiar, compartilhar e salvar em texto; cópia antes de cada mudança. Sem curva, a música toca como está no arquivo |
 | Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do aparelho. A busca só preenche o que falta: nunca troca uma imagem que você escolheu nem a capa que veio no arquivo |
 | Aparelhos | O celular (ou outro computador) conectado por QR code: as músicas passam direto pelo Wi-Fi e ficam guardadas nele; curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva, curvas do equalizador e imagens escolhidas iguais nos dois, também quando um deles está fechado. Pergunta quais músicas trazer (todas, ou só as curtidas e as das playlists), mostra o andamento e dá para parar e continuar |
@@ -107,28 +107,28 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 - **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app. É uma limitação antiga do iOS com apps da web ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Para ouvir com a tela bloqueada, use a Trilha numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra a Trilha por lá pelo menos uma vez por semana e mantenha um backup.
 - **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para conectar o celular ao computador, use a Trilha pelo site nos dois. Para levar curtidas, playlists e histórico, use **Ajustes → Exportar backup** no antigo. No novo, **primeiro adicione as músicas** e só então use **Restaurar backup**. Confira o total de faixas reconhecidas. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
 - **Firefox no computador** não instala apps da web: use o Chrome ou o Edge.
-- **No Android, o `trilha.apk`** (seção seguinte) divide a biblioteca com o Chrome: ele, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. O `trilha-2.2.apk` tem a própria biblioteca.
+- **No Android, o `trilha.apk`** (seção seguinte) divide a biblioteca com o Chrome: ele, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. O `trilha-2.3.apk` tem a própria biblioteca.
 - **Alternativa no computador:** aberta como artefato no app do Claude para computador, a Trilha também oferece **Ajustes → Aplicativo → Instalar como app** (com controles na barra de menus). Esse app tem a biblioteca separada da do navegador.
 
 ### App para Android (APK)
 
-**No tablet ou no celular com Android 8 ou superior**, instale o arquivo `trilha-2.2.apk`. A edição independente tem o nome **Trilha 2.2**. Ela tem assinatura e biblioteca próprias e pode ficar ao lado da instalação anterior. Mantenha a antiga até conferir as músicas na nova.
+**No tablet ou no celular com Android 8 ou superior**, abra o arquivo `trilha-2.3.apk` e toque em **Atualizar** se já usa a edição independente Trilha 2.2. Mantenha a instalação anterior. As duas versões independentes usam o mesmo pacote e a mesma assinatura. O app do Chrome e o pacote original têm bibliotecas separadas.
 
-1. Abra a **Trilha 2.2** com internet. Atualize o Android System WebView pela Play Store se o app pedir.
+1. Abra a **Trilha 2.3** com internet. Atualize o Android System WebView pela Play Store se o app pedir.
 2. No computador com as músicas, abra **Ajustes → Seus aparelhos → Conectar outro aparelho**. No tablet, toque em **Ajustes → Seus aparelhos → Ler código** e leia o QR. Gere outro código para cada aparelho.
 3. Escolha quais músicas trazer e aguarde o início da transferência. Permita as notificações se quiser ver **Recebendo músicas**. Depois, pode trocar de app. Mantenha a Trilha do computador aberta e os dois no mesmo Wi-Fi.
 4. Para interromper, use **Parar** em **Ajustes → Seus aparelhos**. Se o Android encerrar a Trilha, abra-a de novo. As músicas salvas continuam na biblioteca. Se necessário, toque em **Sincronizar agora**. Uma música interrompida pode recomeçar do início.
 
 Para quem prefere um app de verdade no Android, num arquivo `.apk`, há dois. Os dois abrem o site em tela cheia, sem as abas e a barra do navegador, e se atualizam sozinhos junto com ele. A diferença é quem toca a música:
 
-| | `trilha.apk` (1.0.1) | `trilha-2.2.apk` (site 1.9.8 ou mais novo) |
+| | `trilha.apk` (1.0.1) | `trilha-2.3.apk` (site 1.9.18 ou mais novo) |
 | --- | --- | --- |
 | Quem toca | O Chrome | O próprio app |
 | Símbolo na barra de cima e na notificação | O do Chrome | **O da Trilha** |
 | Músicas, curtidas e histórico | Os mesmos da Trilha no Chrome do celular | Separados: conecte ao computador e receba as músicas nele |
 | Ícone | Onda branca no coral | Onda coral no fundo escuro |
 | Precisa de | Android 7 e o Chrome | Android 8 |
-| Testado | Em uso num celular com Android 17 | Serviço do 2.2 em Android simulado. Falta validar no aparelho físico |
+| Testado | Em uso num celular com Android 17 | Serviços e foco de áudio do 2.3 em Android simulado. Falta validar no aparelho físico |
 
 **Por que o símbolo do Chrome aparece no primeiro:** o Android mostra o símbolo do app que toca o som, e quem toca é o Chrome, com o símbolo dele escrito no próprio código. Nem o site nem o APK conseguem trocar. O Google começou a mudar isso em dezembro de 2026 ([o código](https://github.com/chromium/chromium/commit/15798ff4119e138f5a36b3420c310d136ab5b0ce)), sem data para chegar aos celulares. Quem preferir esperar pode ficar com o primeiro.
 
@@ -176,7 +176,7 @@ O Google planeja estender a verificação para o mundo todo em 2027.
 
 **Para um amigo testar**
 
-- **No Android:** mande o `trilha-2.2.apk` ou o `trilha.apk` (instalação acima). Também serve o endereço do site, para instalar pelo Chrome (**⋮ → Instalar app**).
+- **No Android:** mande o `trilha-2.3.apk` ou o `trilha.apk` (instalação acima). Também serve o endereço do site, para instalar pelo Chrome (**⋮ → Instalar app**).
 - **No computador (Windows):** mande o endereço [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/). Ele abre no Edge ou no Chrome e clica no ícone de instalar da barra de endereço. A Trilha entra no menu Iniciar como um app.
 - **A Trilha dele começa vazia**, só com os álbuns de exemplo. As músicas, as curtidas e o histórico dele ficam nos aparelhos dele, e os seus nos seus. Para o celular e o computador dele terem as mesmas músicas, ele conecta os dois em **Ajustes → Seus aparelhos**, como você fez.
 - **No iPhone,** o APK não serve. Pelo Safari, **Compartilhar → Adicionar à Tela de Início** instala o app da web, com os cuidados da seção anterior.
@@ -260,6 +260,12 @@ No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escol
 - **Se o som some por um instante** (um fone que desliga, o Windows que troca de saída), a mesma música volta sozinha, do mesmo ponto.
 - **Quando ela para, a tela diz por quê,** com o botão para seguir. Também quando a lista só terminou.
 
+### Quando outro app usa o som
+
+No APK independente **2.3** com o site **1.9.18**, a Trilha escuta os avisos de áudio do Android. Um aviso rápido pode baixar o volume. Se o sistema pedir uma pausa temporária, a música fica no ponto e continua quando o Android devolver o som. Para cancelar essa volta, toque em **Pausar**. O timer e a retirada do fone também cancelam.
+
+Se outro aplicativo assumir o áudio por tempo indeterminado, use **Tocar** para voltar. O Android decide o tipo de interrupção. Até um vídeo curto pode pedir o som de forma definitiva. No navegador, a volta automática depende dos avisos de áudio disponíveis. Só acender a tela ou reabrir a Trilha não dá início à reprodução.
+
 ### Clássica ou Fluxo
 
 A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
@@ -267,17 +273,20 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
 - **Clássica:** a barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.
   - Em **Tocando agora → Capa**, toque na imagem para ver só a capa, o título, o artista, o verso atual, a barra de progresso e os botões **Anterior**, **Tocar/Pausar** e **Próxima**. A barra continua funcionando e você pode tocar no verso para abrir a letra inteira.
   - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
-- **Fluxo:** tela cheia, para deixar tocando.
-  - Toque em **Pulso ⇄** no alto à esquerda para alternar entre **Pulso** e **Disco**. A escolha fica guardada neste aparelho e a música continua do mesmo ponto.
+- **Fluxo** abre na coleção de CDs. Toque no botão de onda ou escolha **Ajustes → Interface → Fluxo**.
+  - Escolha **Álbuns** ou **Playlists** e deslize as caixas para os lados. Use as setas se preferir. Escolher uma caixa mantém a música que já toca.
+  - Toque na capa ou em **Abrir encarte**. A primeira página lista as faixas. Toque em uma para ouvir ou em **Letras** para ler. Folheie para os lados, role o texto para cima e use **Voltar** ou **Esc** para retornar ao índice e à caixa.
+  - **Ouvir CD** põe o álbum ou a playlist no aparelho. **Ver CD** mostra o que já está tocando no mesmo ponto. O botão com o desenho da caixa leva de volta à coleção. A lupa procura em toda a biblioteca e o botão à direita abre **A seguir**.
+  - O botão com duas setas alterna entre **Encartes**, **CD** e **Pulso**. A última escolha fica guardada no aparelho.
   - No **Pulso**, a capa inteira fica no centro. Os graves expandem a fita de luz, os médios mudam as curvas e os agudos realçam os reflexos que percorrem a fita. Ao trocar de música, as cores da nova capa entram aos poucos. Toque na capa para abrir a fita em ondas. Outro toque traz as prévias de volta, mesmo no meio da animação.
   - Pause para congelar o desenho. Arraste a barra de progresso para ver as ondas em outro trecho. A análise acontece no aparelho, sem microfone. Se a música for muito longa, pesada ou incompatível com a análise, as luzes ainda se movem, sem reagir às frequências.
-  - No **Disco**, o anel gira enquanto a música toca. A agulha acompanha a posição na faixa e a capa permanece na posição de leitura. As cores do álbum preenchem o fundo. A opção de reduzir movimento do aparelho desliga as animações.
+  - No **CD**, a arte impressa gira com a reprodução. O visor mostra o número da faixa no encarte mesmo no aleatório. Pausar para o giro, e a opção de reduzir movimento mantém a arte parada.
   - Toque na capa da direita para tocar a próxima música ou na da esquerda para voltar à faixa anterior. As prévias seguem a fila, inclusive no aleatório. No celular deitado, use o gesto de arrastar ou os botões.
   - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
   - Arraste a capa para a esquerda para ver o nome e a capa da próxima faixa. Solte para trocar ou volte ao centro para desistir. Arraste para a direita para ver a anterior.
   - Só o verso atual aparece embaixo da capa, do título e do artista. O botão "Letra" o esconde. Toque no verso ou no botão das linhas para abrir a letra inteira. Ali, clicar num verso leva a música até ele. Enquanto você lê, a tela não apaga.
   - Embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar tocam sem sair do Fluxo. O **⌃** no canto (no celular, puxar para cima) abre a lista toda; ali, tocar num álbum, artista ou playlist mostra as músicas dele. O botão direito (ou a tecla de menu) num cartão abre o menu dele.
-  - Nos dois visuais, toque na capa para ocultar as capas laterais e os detalhes. Os controles principais continuam no celular. Toque de novo para voltar. Esse modo também entra sozinho após alguns segundos de reprodução. No computador, **F** ocupa a tela inteira.
+  - No aparelho de CD e no Pulso, toque no centro para ocultar os detalhes ou para trazê-los de volta. No celular ficam os controles principais. O descanso também começa após alguns segundos de reprodução. Enquanto você folheia a coleção, os controles continuam à vista.
 
 Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de onda no player (no celular, no Tocando agora) ou o botão **Clássica** no canto do Fluxo. A escolha vale também para as próximas vezes que você abrir o app. **Esc** (no Android, o Voltar) fecha uma coisa por vez: a letra inteira, o álbum aberto, a lista e, por último, o Fluxo, sem mudar a escolha. "Mostrar tudo" e Ajustes levam à Clássica.
 
@@ -382,7 +391,7 @@ Para salvar sem enviar, toque em **Baixar vídeo**. Use esse botão também se o
 
 **Para ver o vídeo depois**, abra **⋯ → Meus vídeos** na música atual ou **Ajustes → Meus vídeos**. Toque num trecho para assistir, baixar outra vez ou compartilhar. A Trilha guarda uma cópia local ao compartilhar ou baixar, se houver espaço. A lixeira remove só a cópia da Trilha. O arquivo baixado e a música original continuam no aparelho.
 
-Se o navegador não conseguir gravar, tente outro navegador atualizado. Nos APKs Android 2.0 a 2.2, toque em **Salvar página**, abra o HTML salvo no navegador e use o botão de baixar. A partir do 2.1 também é possível enviar o texto do cartão.
+Se o navegador não conseguir gravar, tente outro navegador atualizado. Nos APKs Android 2.0 a 2.3, toque em **Salvar página**, abra o HTML salvo no navegador e use o botão de baixar. A partir do 2.1 também é possível enviar o texto do cartão.
 
 ### Fotos e capas da internet
 
@@ -411,7 +420,7 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
    - Ainda sem a Trilha no celular? Aponte a câmera do celular para o código e toque no link que aparecer. A Trilha abre no Chrome e pergunta **Conectar aparelhos?**: toque em **Conectar**.
 3. O celular pergunta **Quais músicas trazer?**: todas, ou só as curtidas e as das playlists. Ele mostra quantas são, o tamanho e o espaço livre.
 4. No Android 17 ou mais novo, a Trilha avisa que falta uma permissão: toque em **Permitir** e aceite os avisos do Chrome e do Android. Sem ela, as músicas não passam (veja abaixo).
-5. Deixe a Trilha aberta nos dois, de preferência no mesmo Wi-Fi. Com o APK 2.2, depois que começar a receber, você pode trocar de app. O andamento aparece no canto da tela (em Ajustes, no cartão do aparelho), e a tela fica acesa enquanto a Trilha está visível e recebendo. **Parar**, ao lado dele, interrompe o envio.
+5. Deixe a Trilha aberta nos dois, de preferência no mesmo Wi-Fi. Com o APK 2.2 ou posterior, depois que começar a receber, você pode trocar de app. O andamento aparece no canto da tela (em Ajustes, no cartão do aparelho), e a tela fica acesa enquanto a Trilha está visível e recebendo. **Parar**, ao lado dele, interrompe o envio.
 6. Depois, instale o app no celular (**⋮ → Instalar app**): no Android, o app instalado e a aba do Chrome no mesmo endereço dividem as músicas.
 
 **No dia a dia:**
@@ -447,7 +456,7 @@ Conectar (o QR code) e passar as músicas usam caminhos diferentes. Curtidas, pl
 - **"Os dois parecem estar em redes diferentes dentro de casa"** (desde a 1.9.9): cada um está num roteador, ou num repetidor com rede própria, ou um dos dois está com uma VPN ligada. Ligue os dois no mesmo Wi-Fi, com o mesmo nome.
 - **"Os dois aparelhos chegaram a se conectar, mas a conexão caiu antes de começar"** (desde a 1.6.1): a rede deixou os dois se acharem, mas a conexão caiu antes de as músicas começarem a passar, por exemplo porque a tela do celular apagou ou outro app ficou na frente. Deixe a Trilha aberta e na frente nos dois e toque em **Sincronizar agora**.
 - **Copiar detalhes** copia um resumo do que aconteceu (a versão da Trilha nos dois, os tipos de endereço de cada lado, se a conexão chegou a abrir, o estado final, o tipo de rede, o sistema, a permissão do Android, se a Trilha do outro está na tela, as tentativas de cada lado, o navegador; nenhum endereço de verdade), para mandar a quem estiver ajudando, uma pessoa ou outra IA. O estado final "disconnected" sozinho não quer dizer que a conexão abriu: o Chrome diz isso também quando os dois nunca se acharam. Quem diz é a linha "chegou a conectar".
-- Desde a 1.9.8, o site continua tentando mesmo em segundo plano. O navegador pode suspender a página. O APK 2.2 usa um serviço do Android durante o recebimento, mesmo sem música tocando. Fechar o app nos recentes, forçar a parada, perder o Wi-Fi ou atingir um limite de bateria ou tempo do Android pode interromper o envio.
+- Desde a 1.9.8, o site continua tentando mesmo em segundo plano. O navegador pode suspender a página. Desde o APK 2.2, a Trilha usa um serviço do Android durante o recebimento, mesmo sem música tocando. Fechar o app nos recentes, forçar a parada, perder o Wi-Fi ou atingir um limite de bateria ou tempo do Android pode interromper o envio.
 - O link do QR code conecta um aparelho só e para de valer quando você fecha a janela do código. Enquanto ele está na tela, não o compartilhe.
 
 **Passar as músicas sem a conexão direta:**
@@ -570,7 +579,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
   - a câmera, só se você permitir, liga na janela **Ler código**, para ler o QR code, e, por um instante, em **Permitir a câmera** (ou o microfone, em **Permitir o microfone**); nada é gravado nem enviado. Com essa permissão, o navegador deixa a Trilha mandar ao outro aparelho o endereço deste no Wi-Fi (por exemplo, 192.168.0.12), dentro do convite cifrado da conexão direta;
   - no Android 17 ou mais novo, a Trilha confere se o sistema deixa o navegador falar com a rede do Wi-Fi: tenta abrir uma conexão com alguns endereços vazios da rede de casa. Nenhum dado vai junto, e isso não sai para a internet.
 - O app instalado guarda uma cópia dos **arquivos do próprio app** (código, fonte e ícones) para abrir sem internet. As músicas não passam por essa cópia.
-- **Com o disco quase cheio** (menos de 2 GB livres), o navegador pode apagar os dados dos sites que não pediram proteção. A Trilha pede a cada abertura, e o Chrome e o Edge aceitam quando ela está instalada como app; o `trilha-2.2.apk` protege a biblioteca dele sozinho, no Android 14 ou mais novo. **Ajustes → Sua biblioteca** diz se ela está protegida.
+- **Com o disco quase cheio** (menos de 2 GB livres), o navegador pode apagar os dados dos sites que não pediram proteção. A Trilha pede a cada abertura, e o Chrome e o Edge aceitam quando ela está instalada como app; o `trilha-2.3.apk` protege a biblioteca dele sozinho, no Android 14 ou mais novo. **Ajustes → Sua biblioteca** diz se ela está protegida.
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai dos seus aparelhos.
 - O backup em JSON não leva o áudio. Adicione os arquivos antes de restaurar o backup. Na restauração, as músicas são reconhecidas pelo id, pelo caminho e tamanho do arquivo ou, em outro aparelho, pelo nome e tamanho.
@@ -659,7 +668,7 @@ python3 tools/empacotar.py
 
 Com `--desde <um .zip anterior>`, ele separa também um `trilha-<versão>-mudou.zip`, só com os arquivos novos e alterados. O número da versão sai de `js/util.js`.
 
-Os APKs (`trilha.apk` e `trilha-2.2.apk`) não vão no pacote: são gerados à parte (`android/LEIA-ME.md`). A chave de assinatura (`trilha.jks`, `keystore.properties`) nunca vai: o script a deixa de fora.
+Os APKs (`trilha.apk` e `trilha-2.3.apk`) não vão no pacote: são gerados à parte (`android/LEIA-ME.md`). A chave de assinatura (`trilha.jks`, `keystore.properties`) nunca vai: o script a deixa de fora.
 
 ## Créditos
 

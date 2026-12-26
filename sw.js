@@ -48,6 +48,7 @@ const SHELL = [
   "js/pulso.js",
   "js/fluxo.js",
   "js/rio.js",
+  "js/encarte.js",
   "js/platform.js",
   "js/trecho.js",
   "js/pwa.js",

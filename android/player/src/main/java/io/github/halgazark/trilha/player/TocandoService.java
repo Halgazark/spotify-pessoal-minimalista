@@ -90,7 +90,7 @@ public final class TocandoService extends Service {
                 ouvindoFone = true;
             }
         } else {
-            surdo();
+            if (!m.espera) surdo(); // tirar o fone durante uma ligação também cancela a volta
             relogio.postDelayed(dorme, DORME);
             relogio.postDelayed(solta, SOLTA);
         }
@@ -139,7 +139,7 @@ public final class TocandoService extends Service {
                 .setOngoing(m.tocando)
                 .setColor(getColor(R.color.coral))
                 .addAction(botao(R.drawable.ic_anterior, R.string.anterior, "previoustrack", 1))
-                .addAction(m.tocando ? botao(R.drawable.ic_pausar, R.string.pausar, "pause", 2) : botao(R.drawable.ic_tocar, R.string.tocar, "play", 3))
+                .addAction(m.tocando || m.espera ? botao(R.drawable.ic_pausar, R.string.pausar, "pause", 2) : botao(R.drawable.ic_tocar, R.string.tocar, "play", 3))
                 .addAction(botao(R.drawable.ic_proxima, R.string.proxima, "nexttrack", 4))
                 .setStyle(new Notification.MediaStyle().setMediaSession(m.sessao.getSessionToken()).setShowActionsInCompactView(0, 1, 2))
                 .build();

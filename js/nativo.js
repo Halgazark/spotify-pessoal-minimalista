@@ -8,7 +8,7 @@
  *
  * Mensagens, em JSON, com o tipo em t:
  *   para o app     faixa {titulo, artista, album, capa}   a música que entrou (capa: JPEG em base64, ou '')
- *                  estado {tocando, pos, dur, vel}        tocou, pausou, pulou
+ *                  estado {tocando, pos, dur, vel, espera?}        tocou, pausou, pulou
  *                  nada                                   não há música carregada
  *                  cor {fundo, escuro}                    a cor das barras do Android
  *                  qr {n, w, h, luz}                      um quadro da câmera, em tons de cinza (base64)
@@ -16,7 +16,7 @@
  *                  compartilhar {titulo, texto}           a lista de apps do Android (app 2.1 em diante)
  *                  recebendo {ativo}                     transferência em andamento (app 2.2 em diante)
  *                  sair                                   Voltar, sem nada para fechar
- *   para a página  acao {acao, tempo}                     play, pause, nexttrack, previoustrack, seekto
+ *   para a página  acao {acao, tempo}                     play, pause, nexttrack, previoustrack, seekto e foco (2.3)
  *                  voltar                                 o Voltar do Android
  *                  qr {n, texto}                          o que estava escrito no código, ou ''
  *                  salvo {sim}
@@ -86,7 +86,7 @@
     const P = V.player;
     if (!P || !meta || naming) return;
     let tocando = P.isPlaying();
-    if (!tocando && !now && last && last.tocando) {
+    if (!tocando && !now && last && last.tocando && !P.interrupted) {
       // Entre uma música e a outra há um instante sem som: a pausa só vale se durar, e não vale enquanto a
       // próxima está abrindo.
       if (!gap) gap = setTimeout(() => ((gap = 0), tellState(P.loading ? {} : { force: true, now: true })), 600);
@@ -96,9 +96,10 @@
       gap = 0;
     }
     const e = { tocando, pos: P.time() || 0, dur: P.duration() || 0, vel: P.audio.playbackRate || 1 };
+    if (N.focus) e.espera = P.interrupted;
     const at = performance.now();
     const due = last && last.pos + (last.tocando ? ((at - last.at) / 1000) * last.vel : 0);
-    if (!force && last && last.tocando === tocando && last.vel === e.vel && Math.abs(last.dur - e.dur) < 0.5 && Math.abs(due - e.pos) < 1) return;
+    if (!force && last && last.tocando === tocando && last.espera === e.espera && last.vel === e.vel && Math.abs(last.dur - e.dur) < 0.5 && Math.abs(due - e.pos) < 1) return;
     last = { ...e, at };
     send({ t: 'estado', ...e });
   }
@@ -167,6 +168,7 @@
   // O WebView não tem navigator.share. O app sabe mandar um texto para outro a partir da 2.1; num mais antigo o
   // botão Compartilhar não aparece, e Copiar e Salvar fazem o serviço.
   const [, big, small] = /TrilhaAndroid\/(\d+)\.(\d+)/.exec(navigator.userAgent) || [];
+  N.focus = big > 2 || (big === '2' && small >= 3);
   if (big > 2 || (big === '2' && small >= 2)) N.receiving = (ativo) => send({ t: 'recebendo', ativo });
   if (!navigator.share && (big > 2 || (big === '2' && small >= 1)))
     Object.defineProperty(navigator, 'share', {
@@ -195,6 +197,11 @@
       return;
     }
     if (m.t === 'acao') {
+      if (N.focus && ['interromper', 'devolver', 'reduzir', 'perder'].includes(m.acao)) {
+        V.player.focus(m.acao);
+        if (m.acao !== 'reduzir') tellState({ now: true, force: true });
+        return;
+      }
       const fn = handlers[m.acao];
       if (!fn) return;
       fn({ action: m.acao, seekTime: m.tempo });

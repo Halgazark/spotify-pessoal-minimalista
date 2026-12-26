@@ -3,6 +3,9 @@ package io.github.halgazark.trilha.player;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
@@ -23,6 +26,8 @@ final class Midia {
     final MediaSession sessao;
     private final Context ctx;
     private Acoes acoes;
+    private AudioFocusRequest pedido;
+    boolean espera; // interrupção temporária, com a música pronta para voltar
 
     String titulo = "";
     String artista = "";
@@ -39,7 +44,10 @@ final class Midia {
 
     /** Só para os testes: cada um começa sem nada. */
     static void esquece() {
-        if (unica != null) unica.sessao.release();
+        if (unica != null) {
+            unica.libera();
+            unica.sessao.release();
+        }
         unica = null;
     }
 
@@ -87,7 +95,11 @@ final class Midia {
         sessao.setMetadata(b.build());
     }
 
-    void estado(boolean tocando, double pos, double dur, double vel) {
+    // Só a página que manda "espera" conhece as ações de foco. A antiga continua funcionando mesmo offline.
+    void estado(boolean tocando, double pos, double dur, double vel, boolean comFoco, boolean espera) {
+        boolean retomarPorContaPropria = this.espera && tocando && interrompida;
+        this.espera = espera && !tocando;
+        if (!comFoco || (!tocando && !this.espera) || retomarPorContaPropria) libera();
         long d = dur > 0 ? Math.round(dur * 1000) : -1;
         this.tocando = tocando;
         if (d != duracao) {
@@ -104,9 +116,60 @@ final class Midia {
                 .build());
         sessao.setActive(tem);
         TocandoService.atualiza(ctx);
+        if (comFoco && tocando && pedido == null) solicita();
+    }
+
+    private boolean interrompida;
+    private int geracao;
+
+    private void solicita() {
+        AudioManager audio = ctx.getSystemService(AudioManager.class);
+        int atual = ++geracao;
+        AudioManager.OnAudioFocusChangeListener ouvinte = new AudioManager.OnAudioFocusChangeListener() {
+            @Override public void onAudioFocusChange(int foco) {
+                // O Android pode entregar um aviso enfileirado depois de abandonar o pedido.
+                if (pedido == null || atual != geracao) return;
+                switch (foco) {
+                    case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT:
+                        interrompida = true;
+                        pede("interromper", 0);
+                        break;
+                    case AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK:
+                        // Normalmente o Android já baixa o som sozinho e não manda este aviso.
+                        if (!interrompida) pede("reduzir", 0);
+                        break;
+                    case AudioManager.AUDIOFOCUS_GAIN:
+                        interrompida = false;
+                        pede("devolver", 0);
+                        break;
+                    case AudioManager.AUDIOFOCUS_LOSS:
+                        libera();
+                        pede("perder", 0);
+                        break;
+                }
+            }
+        };
+        pedido = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                .setOnAudioFocusChangeListener(ouvinte)
+                .build();
+        if (audio.requestAudioFocus(pedido) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            pedido = null;
+            pede("perder", 0);
+        }
+    }
+
+    private void libera() {
+        AudioFocusRequest anterior = pedido;
+        pedido = null;
+        interrompida = false;
+        if (anterior != null) ctx.getSystemService(AudioManager.class).abandonAudioFocusRequest(anterior);
     }
 
     void fim() {
+        libera();
+        espera = false;
         tem = false;
         tocando = false;
         sessao.setActive(false);

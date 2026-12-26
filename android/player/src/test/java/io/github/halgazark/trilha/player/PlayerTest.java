@@ -224,6 +224,50 @@ public class PlayerTest {
         assertTrue(shadowOf(servico.get()).isForegroundStopped());
     }
 
+    private AudioManager.OnAudioFocusChangeListener comFoco() {
+        PaginaFalsa.manda("{'t':'estado','tocando':true,'espera':false,'pos':3}");
+        AudioManager audio = app.getSystemService(AudioManager.class);
+        return shadowOf(audio).getLastAudioFocusRequest().listener;
+    }
+
+    @Test public void focoTemporarioDistingueAvisoLigacaoETrocaDePlayer() throws Exception {
+        toca();
+        AudioManager.OnAudioFocusChangeListener f = comFoco();
+        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK);
+        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
+        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+        PaginaFalsa.manda("{'t':'estado','tocando':false,'espera':true,'pos':3}");
+        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
+        assertEquals(f, comFoco());
+        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS);
+        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
+        String[] acoes = {"reduzir", "devolver", "interromper", "devolver", "perder"};
+        assertEquals(acoes.length, PaginaFalsa.recebidas.size());
+        for (int i = 0; i < acoes.length; i++)
+            assertEquals(acoes[i], new JSONObject(PaginaFalsa.recebidas.get(i)).getString("acao"));
+    }
+
+    @Test public void tirarOFoneDuranteALigacaoCancelaAVolta() throws Exception {
+        toca();
+        AudioManager.OnAudioFocusChangeListener f = comFoco();
+        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+        PaginaFalsa.manda("{'t':'estado','tocando':false,'espera':true,'pos':3}");
+        app.sendBroadcast(new Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("pause", new JSONObject(PaginaFalsa.recebidas.get(1)).getString("acao"));
+        PaginaFalsa.manda("{'t':'estado','tocando':false,'espera':false,'pos':3}");
+        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
+        assertEquals(2, PaginaFalsa.recebidas.size());
+    }
+
+    @Test public void focoNegadoPausaSemInsistir() throws Exception {
+        toca();
+        AudioManager audio = app.getSystemService(AudioManager.class);
+        shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED);
+        comFoco();
+        assertEquals("perder", new JSONObject(PaginaFalsa.recebidas.get(0)).getString("acao"));
+    }
+
     @Test public void osBotoesChegamAPagina() throws Exception {
         Notification n = toca();
         for (Notification.Action a : n.actions) servico.get().onStartCommand(shadowOf(a.actionIntent).getSavedIntent(), 0, 2);

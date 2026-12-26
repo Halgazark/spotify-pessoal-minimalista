@@ -281,7 +281,7 @@ async function rio() {
   let list;
   await step('na fileira, o cartão puxado para o lado muda de lugar', async () => {
     list = await set(g, 1);
-    await js(() => V.fluxo.show(true));
+    await js(() => { V.ui.settings.visual = 'tocando'; V.fluxo.show(true); });
     await js(() => V.fluxo.chip('next'));
     await p.waitForTimeout(500);
     ok(await p.locator(C(3)).isVisible(), 'a fileira devia estar à vista nesta janela');
@@ -805,7 +805,7 @@ async function aleatorio() {
     await begin();
     await walk(2);
     const shown = () => js(() => [...document.querySelectorAll('[data-act="shuffle-toggle"]')].map((b) => b.getAttribute('aria-pressed')));
-    await js(() => (V.fluxo.show(true), V.fluxo.chip('next')));
+    await js(() => (V.ui.settings.visual = 'tocando', V.fluxo.show(true), V.fluxo.chip('next')));
     await p.waitForTimeout(500);
     await p.click('#fx-shuffle');
     ok((await shown()).every((v) => v === 'true'), 'todos os botões deviam acender');

@@ -22,8 +22,8 @@ android {
         // 36 de propósito: um app feito para a 37 precisa pedir a permissão "Dispositivos por perto"
         // para falar com o computador na rede de casa.
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.2" // vai no User-Agent; a página só pede o que esta versão sabe fazer (js/nativo.js)
+        versionCode = 4
+        versionName = "2.3" // vai no User-Agent; a página só pede o que esta versão sabe fazer (js/nativo.js)
         buildConfigField("String", "ENDERECO", "\"https://halgazark.github.io/spotify-pessoal-minimalista/\"")
         // Quanto esperar pelo Preparo na primeira abertura (Cofre.java), em ms. Um emulador sem aceleração precisa de mais.
         buildConfigField("long", "ESPERA", providers.gradleProperty("espera").orNull ?: "12000")
@@ -39,7 +39,7 @@ android {
                 filter { linha -> linha.replace("targetPackage=\"io.github.halgazark.trilha.player\"", "targetPackage=\"$pacote\"") }
             }
             filesMatching("values/strings.xml") {
-                filter { linha -> linha.replace(">Trilha</string>", ">Trilha 2.2</string>") }
+                filter { linha -> linha.replace(">Trilha</string>", ">Trilha 2.3</string>") }
             }
         }
         sourceSets.getByName("main").res.setSrcDirs(listOf(recursos))

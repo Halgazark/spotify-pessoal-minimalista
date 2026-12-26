@@ -19,6 +19,12 @@ if (part && !['uso', 'telas', 'onda', 'disco', 'pulso'].includes(part)) {
   process.exit(2);
 }
 const t = await start();
+// Palco com a onda e o rio. A entrada nova pelo encarte tem sua própria suíte.
+async function palco(...args) {
+  const g = await t.open(...args);
+  await g.js(() => { V.ui.settings.visual = 'pulso'; });
+  return g;
+}
 // Numa janela com menos de 920 px de altura, do rio parado ficam só as abas (rio.js, low): aqui interessam os cartões também.
 const TALL = { viewport: { width: 1360, height: 960 } };
 const state = (g) => g.js(() => V.fluxo.state());
@@ -28,7 +34,7 @@ const turns = (g, name, msg) => g.until((n) => document.querySelector('#fx-title
 const calm = (g) => g.p.waitForTimeout(520);
 
 async function computador() {
-  const g = await t.open('computador', TALL);
+  const g = await palco('computador', TALL);
   const { p, js, until, step } = g;
   const cell = (text) => p.locator('.fx-cell', { hasText: text });
   const focus = () => js(() => { const a = document.activeElement; return a.id || a.className + ':' + (a.dataset.i ?? a.dataset.rio ?? a.dataset.act ?? ''); });
@@ -410,7 +416,7 @@ async function computador() {
 
 // A onda de verdade: a da próxima já vai ficando pronta, e todas ficam guardadas no aparelho.
 async function onda() {
-  const g = await t.open('a onda', TALL);
+  const g = await palco('a onda', TALL);
   const { p, js, until, step } = g;
   const count = () => {
     window.__dec = 0; // quantos arquivos esta página decodificou
@@ -478,7 +484,7 @@ async function onda() {
 
 async function celular() {
   const middle = async (p) => { const c = await p.locator('#fx-deck').boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; };
-  const z = await t.open('celular', PHONE);
+  const z = await palco('celular', PHONE);
   await z.step('sem nada tocando, um toque na capa não esconde os controles', async () => {
     await z.js(() => V.fluxo.show(true));
     await z.p.waitForTimeout(300);
@@ -488,7 +494,7 @@ async function celular() {
   });
   await z.close();
 
-  const g = await t.open('celular', PHONE);
+  const g = await palco('celular', PHONE);
   const { p, js, until, step } = g;
   const { width, height } = p.viewportSize();
   const cover = () => middle(p);
@@ -770,7 +776,7 @@ const measure = () => {
 
 // Com "reduzir movimento" ligado: nada se anima e cada estado já nasce no lugar.
 async function telas(label, touch, sizes) {
-  const g = await t.open(label, { viewport: { width: sizes[0][0], height: sizes[0][1] }, reducedMotion: 'reduce', ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+  const g = await palco(label, { viewport: { width: sizes[0][0], height: sizes[0][1] }, reducedMotion: 'reduce', ...(touch ? { hasTouch: true, isMobile: true } : {}) });
   const { p, js, until, step } = g;
   const tap = (sel) => (touch ? p.locator(sel).tap() : p.locator(sel).click());
 
@@ -891,7 +897,7 @@ async function telas(label, touch, sizes) {
 }
 
 async function pulso() {
-  const g = await t.open('pulso', { ...t.devices[PHONE], viewport: { width: 390, height: 805 } });
+  const g = await palco('pulso', { ...t.devices[PHONE], viewport: { width: 390, height: 805 } });
   const { js, p, step, until } = g;
   const visual = p.locator('#fx-visual');
   const image = () => js(() => {
@@ -903,7 +909,7 @@ async function pulso() {
   await js(() => V.fluxo.setLayout('fluxo'));
   await step('o Pulso usa a faixa em reprodução e abre as ondas ao tocar na capa', async () => {
     await until(() => V.fluxo.state().bands && document.querySelector('#fx-pulse').width > 1, null, 'análise do arquivo');
-    ok(await visual.textContent().then(v => v.trim() === 'Pulso') && !await p.locator('.fx-vinyl').isVisible(), 'começa no Pulso');
+    ok(await visual.textContent().then(v => v.trim() === 'Pulso') && !await p.locator('.fx-cd').isVisible(), 'começa no Pulso');
     const before = await image();
     await p.waitForTimeout(350);
     ok(before !== await image(), 'a luz deve se mover');
@@ -952,14 +958,16 @@ async function pulso() {
     await p.locator('#fx-lyr-all').tap();
     await p.emulateMedia({ reducedMotion: 'no-preference' });
   });
-  await step('alternar para Vinil preserva a música e a escolha volta ao reabrir', async () => {
+  await step('alternar para CD preserva a música e a escolha volta ao reabrir', async () => {
     await visual.tap();
-    ok(await p.locator('.fx-arm').isVisible() && !await p.locator('#fx-pulse').isVisible(), 'agulha no lugar das ondas');
+    ok(await p.locator('#fx-book').isVisible(), 'coleção');
+    await visual.tap();
+    ok(await p.locator('.fx-cd').isVisible() && !await p.locator('#fx-pulse').isVisible(), 'CD no lugar das ondas');
     await g.playing('Manhã de Domingo');
-    await until(async () => (await V.store.kv('settings', {})).visual === 'vinil', null, 'guardar o estilo');
+    await until(async () => (await V.store.kv('settings', {})).visual === 'cd:tocando', null, 'guardar o estilo');
     await p.reload();
     await p.waitForSelector('#fx-visual');
-    ok((await state(g)).visual === 'vinil', 'esqueceu o vinil');
+    ok((await state(g)).visual === 'tocando', 'esqueceu o CD');
     await visual.press('Enter');
     ok((await state(g)).visual === 'pulso', 'teclado volta ao Pulso');
   });
@@ -972,14 +980,14 @@ async function disco() {
   await g.album('Janela Aberta');
   await g.playing('Manhã de Domingo');
   await js(() => V.fluxo.show(true, { instant: true }));
-  await step('o disco acompanha a reprodução e a agulha segue a posição na onda', async () => {
+  await step('o CD acompanha a reprodução e a onda controla a posição', async () => {
     await p.locator('#fx-visual').tap();
-    ok(await p.locator('.fx-vinyl').isVisible(), 'botão ativa o vinil');
-    await until(() => getComputedStyle(document.querySelector('.fx-vinyl i')).animationPlayState === 'running', null, 'o disco girar');
+    ok(await p.locator('.fx-cd').isVisible(), 'botão ativa o CD');
+    await until(() => getComputedStyle(document.querySelector('.fx-cd i')).animationPlayState === 'running', null, 'o disco girar');
     await p.locator('#fx-play').tap();
-    await until(() => !V.player.isPlaying() && getComputedStyle(document.querySelector('.fx-vinyl i')).animationPlayState === 'paused', null, 'a pausa parar também o disco');
+    await until(() => !V.player.isPlaying() && getComputedStyle(document.querySelector('.fx-cd i')).animationPlayState === 'paused', null, 'a pausa parar também o disco');
     await p.locator('#fx-wave').tap();
-    await until(() => Math.abs(+document.querySelector('#fx-deck').style.getPropertyValue('--played') - .5) < .03, null, 'posição na metade da faixa');
+    await until(() => Math.abs(V.player.time() / V.player.duration() - .5) < .03, null, 'posição na metade da faixa');
     ok(await js(() => !V.player.isPlaying()), 'buscar não deve tirar da pausa');
   });
   await step('a capa lateral respeita a fila manual e a anterior volta à música certa mesmo depois de três segundos', async () => {
