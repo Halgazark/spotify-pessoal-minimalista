@@ -102,6 +102,8 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | A música com o app minimizado ou a tela apagada, e o que fazer quando uma não abre | 5.6 | `js/player.js`, `js/emenda.js`, `js/som.js`, `js/ui.js` | `segundo-plano ordem situacoes:abrir duas-copias` |
 | "A seguir": a fila e a ordem do que vem | 5.1 e 6.6 | `js/player.js`, `js/ordem.js`, `js/ui.js`, `js/rio.js` | `ordem fluxo:uso` |
 | Importar, tags, álbuns, artistas | 2, 3 e 4 | `js/library.js`, `js/tags.js` | `library.test tags.test e2e` |
+| Músicas repetidas: quais são a mesma, qual aparece, o que é apagado | 4.4 e 16.15 | `js/repetidas.js`, `js/library.js`, `js/sync.js` | `repetidas.test repetidas sync.test library.test` |
+| O timer para parar de tocar | 5.7 | `js/player.js`, `js/ui.js` | `timer` |
 | Montar playlists, sugestões | 7.2 e 7.3 | `js/montar.js`, `js/library.js` | `playlists library.test` |
 | Equalizador | 19 | `js/curvas.js` (o texto), `js/som.js`, `js/equalizador.js`, `js/equalizador-tela.js` | `curvas.test equalizador` |
 | Retrospectiva | 5.5 e 7.1 | `js/retro.js`, `js/views.js` | `retro.test e2e` |
@@ -161,6 +163,7 @@ A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem el
 - **O botão de aleatório só liga o modo:** ele não começa a tocar por conta própria.
 - **O aleatório é um sorteio puro, em que cada música toca uma vez só.** No fim, ele para; com "Repetir tudo", recomeça noutra ordem. Escolher uma música não recomeça o sorteio. As regras inteiras estão em `docs/ARQUITETURA.md`, 5.1.
 - **A busca de fotos, capas e letras só preenche o que falta:** nunca troca o que veio no arquivo nem o que a pessoa escolheu. E só liga quando ela pede.
+- **Uma música em mais de um arquivo aparece uma vez só,** com a melhor qualidade. Duas cópias **idênticas**, conferidas byte a byte: a Trilha apaga uma sozinha. Arquivos **diferentes** da mesma música: só a pessoa apaga. Nada é apagado numa pasta vinculada.
 - **Os artistas são separados como no Spotify,** mas o app não usa a marca, o logo nem o verde dele, e não fala de vinil.
 - **O computador e o celular ficam iguais** pela conexão direta entre eles. Nada de Google Drive.
 

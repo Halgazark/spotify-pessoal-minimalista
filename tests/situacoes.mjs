@@ -329,6 +329,34 @@ async function computador() {
     eq(await g.js(() => window.__resposta), false, 'a resposta da janela');
   });
 
+  await g.step('o botão de um aviso leva a outra tela com uma janela aberta: ela sai da frente antes; com algo por salvar, pergunta e fica', async () => {
+    const say = () => g.js(async () => {
+      V.ui.go('albuns');
+      const id = [...V.lib.tracks.keys()][0];
+      const pl = [...V.lib.playlists.values()].find((p) => p.name === 'Do aviso') || (await V.lib.createPlaylist('Do aviso', [id]));
+      window.__pl = pl.id;
+      V.ui.addTo(pl.id, [id]); // "Já estava em “Do aviso”", com o botão "Abrir"
+    });
+    const open = () => g.p.locator('#toasts .toast', { hasText: 'Do aviso' }).getByRole('button', { name: 'Abrir' }).click();
+    const where = () => g.js(() => ({ on: V.ui.route.v, dlg: [...document.querySelectorAll('#layer .dlg h2')].map((x) => x.textContent), in: !!document.activeElement.closest('.dlg') }));
+    await say();
+    await g.js(() => void V.ui.confirmDlg('Uma pergunta', 'Aberta antes do aviso sair.'));
+    await open();
+    await g.until(() => V.ui.route.v === 'playlist' && V.ui.route.id === window.__pl, null, 'a playlist abrir');
+    eq(await where(), { on: 'playlist', dlg: [], in: false }, 'a janela saiu, e a tela é a pedida');
+    await say();
+    await g.js(() => void V.eqTela.edit({ gains: [3, 0, 0, 0, 0, 0, 0, 0, 0, 0] }));
+    await g.p.waitForSelector('.dlg.ez-ed');
+    await g.p.locator('.ez-ed .ez-r').first().focus();
+    await g.p.keyboard.press('ArrowUp');
+    await open();
+    await g.p.waitForSelector('.dlg:not(.ez-ed)');
+    const { on, dlg, in: inside } = await where();
+    eq([on, dlg.length, dlg[1], inside], ['albuns', 2, 'Salvar as mudanças?', true], 'a pergunta aparece, e nada se perde');
+    await g.p.getByRole('button', { name: 'Descartar' }).click();
+    await g.until(() => !document.querySelector('#layer .dlg'), null, 'o editor fechar');
+  });
+
   await g.step('Voltar (Alt+←): o foco volta para onde estava, e não se perde', async () => {
     await g.js(() => V.ui.go('albuns'));
     await g.p.waitForSelector('#view .card [data-go], #view .card .c-link');
@@ -996,9 +1024,9 @@ async function telas(label, opts, sizes) {
           while (p !== root && getComputedStyle(p).overflowX === 'visible') p = p.parentElement;
           if (p === root) out.push(`${e.tagName.toLowerCase()}.${String(e.className.baseVal ?? e.className).trim().replace(/\s+/g, '.')} (${Math.round(r.left)} a ${Math.round(r.right)}, a tela vai de ${Math.round(at)} a ${Math.round(end)})`);
         }
-        // Uma palavra sem fim transborda sem a caixa dela passar de lugar nenhum: a tela, a janela ou o menu rola de lado.
+        // Uma palavra sem fim transborda sem a caixa dela passar de lugar nenhum: a janela ou o menu rola de lado, e a tela corta.
         for (const box of [root, ...root.querySelectorAll('.dlg, .menu')]) {
-          if (box.scrollWidth <= box.clientWidth + 1 || /hidden|clip/.test(getComputedStyle(box).overflowX)) continue;
+          if (box.scrollWidth <= box.clientWidth + 1 || (sel !== '#main' && /hidden|clip/.test(getComputedStyle(box).overflowX))) continue;
           const who = [...box.querySelectorAll('*')].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === 'visible').pop() || box;
           out.push(`o texto de ${who.tagName.toLowerCase()}.${String(who.className).trim().replace(/\s+/g, '.')} transborda (${box.scrollWidth} de ${box.clientWidth}): “${who.textContent.trim().slice(0, 40)}”`);
         }
@@ -1079,11 +1107,22 @@ async function telas(label, opts, sizes) {
           tab('agora');
           await __espera(80);
           if (!document.querySelector('#ez .ez-cur')) out.push(`${re}: a curva da música não apareceu`);
+          for (const on of [false, true]) { // desligado, a frase que diz de onde vem a curva é outra
+            V.eq.setOn(on);
+            await __espera(40);
+            for (const x of __passa('#main')) out.push(`agora, ${on ? 'ligado' : 'desligado'}: ${x}`);
+          }
           document.querySelector('.ez-tile:not([aria-pressed="true"]):not(.more)').click(); // escolhida e ainda não salva: aparece "Usar em"
           await __espera(40);
           if (!document.querySelector('#ez .ez-use.on')) out.push(`${re}: não perguntou onde usar a curva`);
           for (const x of __passa('#main')) out.push(`agora: ${x}`);
         }
+        V.player.playContext([by(/^Umapal/)], 0, null); // a janela é de uma música que não está tocando
+        void V.eqTela.open('t:' + ofBig);
+        await __espera(300);
+        if (!/^Escolhida para todas de Umapal/.test(document.querySelector('.ez-win .ez-from').textContent)) out.push('a janela não diz de onde vem a curva');
+        for (const x of __passa('#layer')) out.push(`janela: ${x}`);
+        V.ui.closeDialogs();
         V.player.pause();
         tab('curvas');
         await __espera(80);

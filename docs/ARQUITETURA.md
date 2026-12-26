@@ -8,7 +8,7 @@ Este documento explica como as peças funcionam por dentro. As regras do projeto
 
 - **Uma página, nenhum servidor.** Tudo roda no navegador. O `index.html` funciona por `file://`, por um servidor estático qualquer ou publicado como artefato do Claude, sem mudar nada. Num endereço `https`, o mesmo código vira um app instalável que abre sem internet (seção 13).
 - **Sem build.** Scripts clássicos carregados em ordem, cada um pendurando um módulo em `window.V`. Nada de módulos ES (não carregam por `file://`) e nada de dependências.
-- **Local-first.** O IndexedDB é a fonte da verdade. A memória (`V.lib`) é um espelho reconstruído a cada mudança. As saídas para a internet são duas, e as duas começam desligadas: a busca de fotos e capas (seção 14) e a conexão entre os aparelhos da pessoa, cifrada de ponta a ponta (seção 16).
+- **Local-first.** O IndexedDB é a fonte da verdade. A memória (`V.lib`) é um espelho reconstruído a cada mudança. As saídas para a internet são três, e todas começam desligadas: a busca de fotos e capas (seção 14), a conexão entre os aparelhos da pessoa, cifrada de ponta a ponta (seção 16), e a busca de letras (seção 20).
 - **Um único `<audio>`.** Toda a reprodução passa por ele. Os arquivos viram `blob:` URLs na hora de tocar. Só com uma curva do equalizador em uso o som dele passa por mais alguma coisa (seção 19).
 - **Texto, não marcação.** As telas são montadas com template strings e `innerHTML`, e todo dado vindo de arquivo passa por `esc()`.
 
@@ -46,6 +46,7 @@ views.js ── ui.js ── platform.js      telas · peças de interface · in
      ├──── letras.js              │   letras da internet (opcional, 20)
      │        │                   │
      └──── library.js ── tags.js  │   importação, índices, busca · leitor de tags
+              │     ├── repetidas.js  a mesma música em mais de um arquivo (4.4)
               │     └── demo.js   │   álbuns de exemplo (canvas + áudio sintetizado)
               │                   │
            store.js ──────────────┘   IndexedDB (ou memória)
@@ -72,7 +73,7 @@ Enquanto os scripts carregam e o boot roda, `#view` mostra o logo da onda pulsan
 6. `V.eq.load()` lê as curvas do equalizador (seção 19) e, depois dele, `P.restore()` devolve o player ao estado salvo (música, posição, fila, modos, volume), sem tocar. Nesta ordem, a música restaurada já aparece com a curva dela.
 7. Pinta a barra do player e a lista de playlists da barra lateral.
 8. `UI.go(âncora da URL ou 'inicio')`. Com a interface Fluxo escolhida, o Fluxo abre na frente, a não ser que a âncora peça uma tela; ao recarregar a página, vale o que estava aberto nesta aba (seção 15).
-9. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5) e abre os arquivos que uma cópia parada deixou em `kv` `abrir` ao assumir (seção 18.7). `V.art.start()` marca para 3 s depois a busca de fotos e capas, se ligada, e as cópias que faltam (seção 14). `V.devices.start()` liga a conexão com os aparelhos pareados e, se a página abriu pelo link do QR (`#parear=`), pergunta e conecta (seção 16). O service worker é registrado à parte, no `load` da página.
+9. `V.plat.applyHot()` restaura a tela depois de uma recarga a quente da plataforma. `V.plat.initDesktop()` prepara o app de desktop, se existir. `V.pwa.start()` passa a receber as músicas e os atalhos mandados pelo sistema (seção 13.5) e abre os arquivos que uma cópia parada deixou em `kv` `abrir` ao assumir (seção 18.7). `V.art.start()` marca para 3 s depois a busca de fotos e capas, se ligada, e as cópias que faltam (seção 14). `V.repetidas.start()` marca para 4 s depois a conferência das cópias idênticas (seção 4.4). `V.devices.start()` liga a conexão com os aparelhos pareados e, se a página abriu pelo link do QR (`#parear=`), pergunta e conecta (seção 16). O service worker é registrado à parte, no `load` da página.
 10. Com músicas que não sejam os exemplos, pede armazenamento persistente (1.7.2), menos no Firefox, que perguntaria à pessoa a cada abertura. O navegador só atende um app instalado ou um site muito usado: por isso o pedido se repete até dar certo. Sem ele, com menos de 2 GB livres no disco (10%, num disco pequeno), o Chromium apaga os dados da Trilha para liberar espaço.
 11. Se não há armazenamento, um toast avisa. Por fim, a classe `ready` entra no `<html>`; o teste de ponta a ponta espera por ela antes de começar.
 
@@ -107,7 +108,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 
 ### 2.3 `L.importEntries(entries, { mode, rootId })`
 
-1. Cria o `job` (`{ total, done, added, updated, failed, cancel, quota, mode, rootId }`) e o guarda em `L.importing`. Uma importação nova cancela a anterior (por isso "Permitir acesso", em `app.js`, lê as pastas vinculadas uma de cada vez), e "Limpar tudo" (`L.clearAll`) cancela a que estiver rodando e espera as músicas que já estavam sendo lidas, para nada voltar depois de limpar. Desde a 1.8.1, ele faz o mesmo com as que chegam de outro aparelho (`V.sync.reset`, 16.4) e esvazia a memória antes do banco: na ordem contrária, uma curtida ou um play dado enquanto o banco apagava gravava a música de novo, sem o arquivo. `removeTracks` segue a mesma ordem, e a tela e a fila ficam sabendo na hora. Menos no modo `session`, pede armazenamento persistente (`V.store.persist()`; até a 1.7.1, só no modo `copy`: quem vinculava uma pasta ficava sem proteção).
+1. Cria o `job` (`{ total, done, added, updated, twins, better, same, failed, cancel, quota, mode, rootId }`) e o guarda em `L.importing`. Uma importação nova cancela a anterior (por isso "Permitir acesso", em `app.js`, lê as pastas vinculadas uma de cada vez), e "Limpar tudo" (`L.clearAll`) cancela a que estiver rodando e espera as músicas que já estavam sendo lidas, para nada voltar depois de limpar. Desde a 1.8.1, ele faz o mesmo com as que chegam de outro aparelho (`V.sync.reset`, 16.4) e esvazia a memória antes do banco: na ordem contrária, uma curtida ou um play dado enquanto o banco apagava gravava a música de novo, sem o arquivo. `removeTracks` segue a mesma ordem, e a tela e a fila ficam sabendo na hora. Menos no modo `session`, pede armazenamento persistente (`V.store.persist()`; até a 1.7.1, só no modo `copy`: quem vinculava uma pasta ficava sem proteção).
 2. Três *workers* em paralelo tiram arquivos da fila. Para cada arquivo:
    1. Arquivo com 0 byte vira erro ("vazio ou ilegível").
    2. Calcula o id (veja "Música" no AGENTS.md). Se a música já existe com o mesmo `size` e `mtime`, **não relê** as tags (conta como `updated`).
@@ -127,7 +128,8 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 
       As sobras de uma importação ou de um envio interrompido saem com `sweepCovers()`, que `sync.js` chama uma vez, ao abrir, e só quando não há nada para receber. Se alguma leitura do banco falhou ao abrir, ela não apaga nada: sem a lista inteira de músicas, uma capa em uso pareceria sobra.
    5. **Letra:** a embutida (USLT, `LYRICS`, `©lyr`) ou um `.lrc` com o mesmo nome ao lado. O `.lrc` vence se for sincronizado ou se não houver letra embutida, e é lido com `u.readText` (UTF-8, UTF-16 ou, sem nenhum dos dois, Windows-1252, 1.9). `lyr` fica 2 para sincronizada e 1 para texto simples. Quem grava é `fileLyrics`, que numa releitura não perde a letra escolhida pela pessoa nem a achada na internet (20.4). `L.parseLRC` aceita as variações que aparecem por aí (1.9.3): várias marcas por linha, `[offset:]`, `[mm:ss:xx]` com dois-pontos, marcas por palavra (`<mm:ss.xx>`, que saem), e o verso com a tradução no mesmo instante, que viram um verso de duas linhas. Com menos de 3 tempos diferentes, não dá para acompanhar: vira texto, sem as marcas.
-   6. Guarda o áudio conforme o modo:
+   6. **O mesmo arquivo de novo** (1.9.13): se um idêntico já está guardado na Trilha (mesmo tamanho, mesma música e, byte a byte, o mesmo conteúdo), este não entra. Só aproveita a capa ou a letra que faltava, e `job.same` lembra qual é o de cá. Dois do mesmo tamanho na mesma leva esperam um pelo outro (`lined`).
+   7. Guarda o áudio conforme o modo:
       - `copy` → `media: { id, blob }`;
       - `link` → `media: { id, handle }`;
       - `session` → `L.session`, só em memória.
@@ -137,6 +139,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 4. No fim:
    - se havia exemplos e entrou alguma música real, os exemplos saem (`removeDemo`);
    - o `job` recebe `finished: true` e `import` é emitido uma última vez;
+   - das que entraram, as que já eram da biblioteca em outro arquivo contam à parte (seção 4.4): `twins`, e `better` se o arquivo novo é o de melhor qualidade;
    - `UI.afterImport` mostra o resumo ("12 músicas adicionadas · 2 com erro").
 
 ### 2.4 Pasta vinculada
@@ -144,6 +147,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 1. `pickRoot()` abre o seletor nativo. Se for a mesma pasta de antes (`isSameEntry`), reaproveita o registro. Senão, grava um novo em `roots`.
 2. `scanRoot(root, ask)` lê a pasta e chama `importEntries(..., { mode: 'link' })`. Depois, remove da biblioteca as músicas daquela pasta que não existem mais (`job.removed`).
    - **Se sumiu tudo, ou 20 músicas ou mais que são mais da metade** (1.7.1), quase sempre é outra coisa: a nuvem ainda não baixou nada, o disco era outro. A Trilha pergunta antes (`UI.askGone`, "Tirar as músicas que sumiram?"). Sem ninguém para responder, na leitura sozinha ao abrir, as músicas ficam (`job.kept`). Tirar tudo levaria junto as curtidas, as contagens e as cópias no celular.
+   - **Um arquivo que só mudou de nome ou de pasta** (1.9.13) entrou com o endereço novo na mesma leitura: a música dele não sumiu, então não conta, e tudo que era dela passa para ele (seção 4.4).
 3. **Permissão:** o navegador esquece a permissão de leitura entre sessões. Na hora de tocar, `L.getFile(t, ask)` consulta `queryPermission`, e só pede (`requestPermission`) dentro de um clique.
    - Se a permissão falta na música que a pessoa escolheu, `player.js` espera nela e emite `play-error` com `code: 'permission'`. Na lista que anda sozinha, as músicas dessa pasta ficam para trás (1.9.12, seção 5.6).
    - Nos dois casos, `ui.js` mostra um toast com o botão "Permitir".
@@ -230,6 +234,33 @@ No Spotify, cada artista de uma faixa (principal ou participação) é listado �
 - grava as músicas alteradas e, só depois, `pathRules = 2`. Se a gravação falhar, a conta roda de novo na próxima abertura; rodar duas vezes não muda mais nada.
 
 A conta não lê arquivos e não depende de permissão, então vale para os três modos (cópia, pasta vinculada e sessão). Uma tag idêntica ao que as regras de antes tirariam do caminho é tratada como vinda do caminho; se o arquivo mudar e for relido, a tag volta a valer. Custo: uns 75 ms com 20 mil músicas cheias de " - ", uma vez só.
+
+### 4.4 A mesma música em mais de um arquivo (`js/repetidas.js`, 1.9.13)
+
+O id de uma música sai do endereço do arquivo. O mesmo álbum adicionado por outro caminho, com arquivos renomeados ou em dois formatos, dá ids diferentes, e até a 1.9.12 aparecia em dobro.
+
+**Onde cada uma fica.** `L.tracks` tem só as que aparecem, uma de cada. As cópias ficam em `L.spare`, com `L.twin` dizendo de quem são. Quase todo o código só conhece `L.tracks` e não precisa saber disso. Quem recebe um id de fora (o histórico, o diário, um recado do outro aparelho, um backup, um endereço guardado) usa `L.find(id)`, `L.shown(id)` ou, para um álbum, `L.album(id)`.
+
+**Quais são a mesma** (`same`): o mesmo título (sem acento, pontuação e participação), o mesmo álbum, a mesma faixa e disco, um artista em comum, e a duração parecida. Quanto menos as etiquetas provam, mais a duração precisa bater: 1 s sem álbum ou com um título como "Faixa 1"; 2 s sem o número da faixa; com tudo batendo, 3% entre pastas (e pelo menos 3 s) e 10% na mesma pasta (e pelo menos 10 s). **Em pastas diferentes** (`find`), dois álbuns só viram um quando pelo menos metade das músicas do menor está nos dois e os anos não se contradizem. Um título repetido mais de 64 vezes não prova nada: aí só se comparam arquivos do mesmo tamanho.
+
+**Qual aparece** (`order`), nesta ordem: a que dá para tocar agora (o arquivo está à mão, e o navegador toca o formato); a que ainda existe no outro aparelho (sem `old`, 16.15); a de melhor qualidade (`grade`: sem perda antes de tudo, depois a taxa); a guardada na Trilha, que não depende da pasta; a que veio do outro aparelho; a da pasta mais completa. O resto só desempata, igual em qualquer aparelho.
+
+**A cada `rebuild()`:**
+
+1. `fold` refaz `L.twin` e move as músicas entre `L.tracks` e `L.spare`.
+2. `pass` leva o que era da cópia para a que aparece: curtida, plays, "tocada por último", quando entrou, capa e letra. A cópia fica zerada, então repetir a conta não soma duas vezes. `repoint` troca os ids nas playlists e no histórico, sem mudar a data das playlists: não foi a pessoa que mexeu. As funções que gravam uma playlist (`setPlaylistIds`, `addToPlaylist`, `createPlaylist`) também traduzem o que recebem (`once`): um "Desfazer" pode ter guardado o id de um arquivo que virou cópia, e a música sumiria da lista.
+3. `unite` junta num só os álbuns das cópias em pastas diferentes, com a chave da pasta que tem mais músicas à vista. `L.joined` lembra para onde foi o id do outro (uma página aberta, a capa escolhida).
+4. O evento `gemeas` avisa o player, que troca os ids da fila, da lista e da música que toca (`relink`), sem parar o som.
+
+**Quando um arquivo sai** (`dropCopies`, `removeTracks(ids, true)`), a música continua com o outro. `L.was` guarda o id que saiu, e `L.homes`, as duas pastas que eram um álbum só: sem isso, apagar as cópias separaria o álbum de novo. Os dois ficam em `kv` `repetidas`. Remover uma música da biblioteca (`removeTracks(ids)`) leva todos os arquivos dela.
+
+**A limpeza** (`clean`), 4 s depois de a biblioteca mudar, e só sem importação, recebimento ou outra cópia da Trilha na vez: compara, em blocos de 1 MB, os arquivos guardados na Trilha que têm o mesmo tamanho e apaga o que for idêntico a outro que fica. Os de uma pasta vinculada não são lidos nem apagados. O evento `repetidas` conta o que saiu.
+
+**Se o arquivo que aparece não abre,** `open` (player) tenta os outros da mesma música.
+
+**Na tela:** Ajustes, "Músicas repetidas" (`UI.repeated`), a linha "Também em" nos detalhes e um aviso, uma vez só (`settings.repeated`). "Separar" põe `solo` na cópia: a regra não a junta mais.
+
+**Custo:** nenhum que dê para medir com 20 mil músicas sem repetidas; com metade dos arquivos repetidos, o `rebuild()` leva 200 ms, em vez de uns 110.
 
 ## 5. Reprodução (`js/player.js`)
 
@@ -359,6 +390,15 @@ Com a janela minimizada ou a tela apagada, ninguém vê um aviso nem escolhe out
 
 **O que não é a causa:** as "guias em suspensão" do Edge. Medido no Edge 159, o app minimizado só dorme em silêncio, nunca entre duas músicas.
 
+### 5.7 Parar de tocar daqui a pouco (`P.nap`, 1.9.13)
+
+- `P.sleepIn(min)` marca a hora: `P.nap = { at, min }`. `P.sleepIn('end')` espera o fim da música que estiver tocando (`{ end: true }`), e `P.sleepIn(0)` desiste. Vale até fechar a Trilha: não é gravado.
+- **Pela hora,** o som vai sumindo nos últimos 12 s (`dim`, multiplicado ao volume em `applyVolume`; o volume escolhido, o que está na tela, não muda). Depois, `rest` pausa, e o volume só volta 250 ms depois, para não haver um estalo alto no fim.
+- **Com a janela escondida,** o navegador atrasa os relógios para uma vez por minuto. A própria música andando (`timeupdate`) também confere a hora.
+- **No fim da música,** a seguinte já fica na tela, pausada. Vale também com "repetir uma" e na última da lista. Pular de música não desliga o timer.
+- **Já pausada** quando a hora chega, o timer só sai, sem aviso.
+- **Os eventos:** `nap` (a conta mudou: a cada minuto) e `play-nap` (foi ele que parou a música). O primeiro repinta tudo que tem a classe `nap`; o segundo mostra o aviso, com "Continuar".
+
 ## 6. Interface (`js/ui.js` e `js/views.js`)
 
 ### 6.1 Telas e navegação
@@ -425,7 +465,7 @@ O ouvinte geral fica em `js/app.js`. Desde a 1.9.3:
 ### 6.5 Diálogos, menus e toasts
 - **`UI.dialog`:** monta o diálogo em `#layer` com fundo escurecido, prende o foco dentro (a caixa tem `tabindex="-1"`, para um clique no texto não tirá-lo de lá), fecha com Esc e devolve uma `Promise` com o valor do botão escolhido. Ao fechar, o foco volta para quem abriu: se foi um item de menu, para o botão que abriu o menu; se a tela foi refeita nesse meio-tempo, para o mesmo botão na tela nova (`holdFocus`). Um atalho do Android que pede outra tela fecha os diálogos abertos antes de trocar. `confirmDlg` e `promptDlg` são atalhos. `cls` dá uma classe à caixa (um diálogo com desenho próprio), `focus` escolhe quem recebe o foco, e `onEsc` devolve `true` quando o Esc (ou o Voltar do Android) já fez alguma coisa lá dentro e o diálogo continua aberto. `hold` (1.8) é chamado quando a pessoa vai sair por Esc, Voltar ou um toque fora: se devolver uma função, o diálogo fica, e ela pergunta o que fazer com o que não foi salvo. Um toque fora só vale quando o clique termina (1.8), e não no `pointerdown`: se a janela sumisse já no começo dele, no celular o clique cairia no que está por trás, e no computador o `mousedown` seguinte tiraria o foco do lugar. Ele também precisa começar fora: apertar dentro e soltar fora (selecionando um texto) não fecha. Uma janela aberta por cima de outra devolve o foco à de baixo, e o Tab nunca passa dela para a página. Clicar num aviso (`#toasts`) não tira o foco de onde ele estava. **Enter num campo que fecha a janela** precisa de `preventDefault()` (1.8.1): ao fechar, o foco volta na hora para quem a abriu, e o resto da mesma tecla apertaria esse botão. Também não vale com `e.isComposing` (acentos e teclados que montam a palavra).
 - **`UI.menu`:** posiciona-se junto ao elemento que o abriu ou ao ponto do clique, sempre à vista (também com o botão rolado para fora da tela, pelo teclado). Tem navegação por setas, submenus (Adicionar à playlist; Ir para o artista, quando a música ou o álbum tem mais de um) e fecha com Esc, com Tab (o foco volta para quem o abriu e segue dali) ou com um clique fora. Com o mouse, esse clique também vale para o que foi clicado; com o dedo, ele só fecha (1.8): o menu cobre quase toda a tela do celular, e quem toca fora quer sair dele. Um item com `on` (`true` ou `false`) liga e desliga, com um ✓; com `icon: ''`, ele não tem ícone (a lista de ordens). **O menu ⋯ de uma música** (`UI.trackMenu`) não repete o que está à vista (1.9.1): o da música que está tocando, no player, não traz tocar, fila, playlist, curtir nem, em "Tocando agora", os detalhes, que são uma aba; e o de uma linha não oferece ir para o álbum ou o artista da própria página. "Adicionar à playlist" (`UI.playlistSub`) marca assim as que já têm a música, e escolher uma marcada tira de lá.
-- **`UI.toast(texto, { key, action, run, ms })`:** no máximo 2 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer"). Com `key`, um aviso novo do mesmo assunto toma o lugar do anterior (`playlist`, `fila`, `curtir`, `aleatorio`, `repetir`): numa série de ações parecidas só o último interessa, e a pilha cobriria os botões da lista. O tempo só conta com a janela à vista, e `keep` não deixa outro aviso tomar o lugar (1.9.12, seção 5.6). Com o Fluxo aberto, sobem para o topo da tela; com o rio dele aberto, voltam para baixo.
+- **`UI.toast(texto, { key, action, run, ms })`:** no máximo 2 ao mesmo tempo, com ação opcional ("Permitir", "Desfazer"). Com `key`, um aviso novo do mesmo assunto toma o lugar do anterior (`playlist`, `fila`, `curtir`, `aleatorio`, `repetir`): numa série de ações parecidas só o último interessa, e a pilha cobriria os botões da lista. O tempo só conta com a janela à vista, e `keep` não deixa outro aviso tomar o lugar (1.9.12, seção 5.6). Os avisos ficam por cima das janelas: um botão que leva a outra tela usa `UI.leaveTo(rota)` (1.9.13), que fecha as janelas antes. Uma delas com algo por salvar pergunta, e a tela não muda. Com o Fluxo aberto, sobem para o topo da tela; com o rio dele aberto, voltam para baixo.
 
 ### 6.6 "A seguir" que se arruma (`js/ordem.js`, 1.9.11)
 
@@ -476,7 +516,7 @@ O mesmo código serve à fila da Clássica (ao lado e em "Tocando agora") e ao r
 - **As sugestões seguem a playlist:** depois de cada mudança, `tune` refaz só as que ainda não apareceram. As já vistas ficam onde estão, para nada fugir do dedo.
 - **"Ouvir um trecho"** (`hear`): um `<audio>` à parte, a partir de 30% da música. O que tocava pausa e volta no fim; a fila não muda, e o trecho não conta como escuta.
 - **Ao terminar**, uma playlist nova abre na tela dela ou, com o Fluxo na frente, dentro dele (`V.fluxo.openInto`).
-- **Mudança vinda de fora** (outro aparelho, com a tela aberta): os eventos `playlists` e `library` redesenham; se a playlist foi excluída lá, a tela fecha.
+- **Mudança vinda de fora** (outro aparelho, com a tela aberta): os eventos `playlists` e `library` redesenham; se a playlist foi excluída lá, a tela fecha. Uma música que sai da biblioteca, ou vira cópia de outra (4.4), sai também das sugestões e do álbum aberto; antes da 1.9.13, ficava uma linha vazia no lugar dela.
 
 `UI.newPlaylist(ids, nome)` só abre esta tela quando não há músicas escolhidas. Com elas (o menu "Adicionar à playlist", um arrasto, "Salvar como playlist" na fila), falta só o nome, e um `promptDlg` basta. Toda mudança numa playlist feita fora daqui mostra um aviso com "Desfazer" (`addTo`, `removeMany`, `sortPlaylist`), que devolve o que saiu sem perder o que mudou depois (`putBack`).
 
@@ -633,8 +673,9 @@ Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busc
 ### 14.1 Pedidos à API do Deezer
 - **JSONP num iframe isolado.** A API não manda `Access-Control-Allow-Origin` (conferido em 21 de dezembro de 2026), então o navegador não deixa ler a resposta de um `fetch`, e ela vem como script (`&output=jsonp&callback=...`). Um iframe `sandbox="allow-scripts"` (sem `allow-same-origin`, com `srcdoc`) carrega esse script e devolve os dados por `postMessage`. O app só aceita mensagens desse iframe, com o número do pedido, e confere cada campo que usa.
 - **Ritmo:** uma fila com um pedido a cada 250 ms (`GAP`) e no máximo 10 s cada um (`WAIT`). Pedidos da pessoa (o diálogo "Trocar foto…") passam na frente dos da busca automática. As respostas ficam guardadas na sessão, por endereço (até 400).
-- **Erros:** código 800 é "nada encontrado"; código 4 é o limite de pedidos: espera 6 s e 12 s, e na terceira vez para a rodada e tenta de novo em 2 minutos. Sem internet, para e continua no evento `online`.
+- **Erros:** código 800 é "nada encontrado"; código 4 é o limite de pedidos: espera 6 s e 12 s, e na terceira vez para a rodada (`'limite'`). Um pedido sem resposta também para: `'rede'` sem internet, `'fora'` com ela ligada. Nos três casos, tenta de novo em 2 minutos (`PAUSE`), e nos dois últimos também no evento `online`. Até a 1.9.12, qualquer pedido sem resposta contava como falta de internet e esperava só o `online`, que não vem se ela nunca caiu: a busca parava até o app abrir de novo.
 - **Desligar no meio:** os pedidos da busca automática que ainda não saíram são cancelados, e a rodada para no pedido seguinte.
+- **Músicas adicionadas no meio de uma rodada:** outra começa quando ela termina, só com o que falta (`late`, 1.9.13).
 
 ### 14.2 Busca automática (`run`)
 - **Artistas sem foto** (só os que têm pelo menos uma música de verdade, não os exemplos): primeiro uma música do artista no Deezer cujo artista, ou um dos créditos da música, tenha o mesmo nome; depois um álbum com o mesmo nome de artista; até 4 pedidos de créditos por artista (`LIMIT`). Sem nenhuma confirmação, aceita o nome sozinho só se houver um único artista com ele e ele tiver pelo menos 4 letras.
@@ -705,7 +746,7 @@ A interface alternativa (1.4): tela cheia, por cima da Clássica, que continua i
 - **Um álbum, artista ou playlist aberto** (`F.into`): toma o lugar das abas, com voltar, tocar, o modo aleatório, + (uma playlist: a tela de montar, 7.2) e ⋯. Se foi ele que fez o rio subir, sair dele recolhe.
 - **Dados:** cada aba (`TABS`) é uma lista `{ n, item(k) }` (`listFor`, `found` para a busca, `inside` para o que está aberto), e os cartões são montados de 40 em 40, conforme a rolagem (`grow`). `render()` refaz quando a biblioteca, a fila, as curtidas ou as playlists mudam, sem perder a rolagem nem o foco; trocar de música só passa a marca para outro cartão (`mark`). `reveal(lista, cartão)` rola só a lista: `scrollIntoView` rolaria também o Fluxo.
 - **Janela baixa** (`low`: menos de 920 px de altura no computador, menos de 830 px no celular em pé, ou o celular deitado): com o rio baixo, ficam só as abas, e o lugar dos cartões vai para a capa e a letra (1.9.3). Tocar numa aba abre a lista.
-- **A busca** põe primeiro o melhor resultado, se for um artista ou álbum, e depois as músicas (12 com o rio baixo, até 200 com ele aberto), os artistas, os álbuns e as playlists. No celular, abrir a busca já sobe o rio, e tocar no campo com o rio baixo também (1.9.10): o teclado cobriria os resultados.
+- **A busca** põe primeiro o melhor resultado, se for um artista, um álbum ou uma playlist, e depois as músicas (12 com o rio baixo, até 200 com ele aberto), os artistas, os álbuns e as playlists. No celular, abrir a busca já sobe o rio, e tocar no campo com o rio baixo também (1.9.10): o teclado cobriria os resultados.
 - API para o resto do app: `F.chip(aba, foco)`, `F.openInto(chave)` (`'album:<id>'`), `F.goTo(rota)` e `F.rio { start, reset, rise, back, state }`.
 
 ### 15.5 Teclado
@@ -828,7 +869,7 @@ Mensagens no canal (texto JSON; arquivos em binário):
 - **Quem recebe a conexão só fala depois de ouvir** (1.6.2). No lado que recebe, o Chromium anuncia o canal como aberto (`SetStateToOpenWithoutEvent` e o evento `open`, em `rtc_peer_connection.cc`) sem conferir se a camada de baixo já pode mandar. Uma mensagem mandada nesse instante é recusada pelo WebRTC (`SctpDataChannel::SendImpl`: `state_ != kOpen`) e some, sem exceção na página. Até a 1.6.1, os dois mandavam o `hello` no `open`. Quando o de quem recebeu a conexão se perdia, o outro nunca mandava o estado, e os dois esperavam os 60 s sem nada no canal: "parou de responder" de um lado, "canal fechado" do outro, e mais 60 s até a tentativa seguinte. No laboratório, aconteceu em 2 de cerca de 420 sincronizações; depende de qual parte do navegador chega primeiro. Se algo chegou do outro lado, o canal daqui já manda: por isso a ordem.
 - **Envio** (`pump`): um item por vez da fila `outQ`; pedaços de 64 KB lidos com `blob.slice`; acima de 4 MB no buffer do canal, espera `bufferedamountlow` (1 MB).
 - **Tempo:** sem nada no canal por 60 s (30 s antes de abrir), a sessão acaba, e o outro lado fica sabendo na hora (`fim`, 16.5). `connectionState === 'failed'` também acaba, a não ser durante uma procura (`s.net.hunt`, 16.14), quando a primeira verificação do outro que chegar ainda acorda a conexão. O motivo (`lost()`) depende de o canal ter aberto alguma vez (`s.net.opened`): "parou de responder" se abriu, "sem conexão direta" se nunca abriu. Antes da 1.6, quem abre a conexão dizia sempre "parou de responder", porque cria o canal antes de ele abrir.
-- **Plano** (`plan`): espera o estado e o manifesto. Sem regra: se não há nada a trazer, a regra vira `'tudo'` sem perguntar; senão, `S.ui.ask` (só uma pergunta por par). Depois: `wanted(regra)` (sem o que está aqui pelo id ou pela `tkey` e sem `sync:excl`; as curtidas lá e as das playlists vêm primeiro) → nada no 4G/5G, a não ser que os dois tenham se achado pelo roteador ou pelo cabo do próprio celular, sem passar pela operadora (`s.net.near`, 1.9.9) → só o que cabe em 95% do espaço livre (`V.store.free()`, que devolve `null` quando o navegador não diz a verdade: desde o Chrome 133, ele responde sempre "o usado mais 10 GB") → `navigator.storage.persist()` e Wake Lock.
+- **Plano** (`plan`): espera o estado e o manifesto. Sem regra: se não há nada a trazer, a regra vira `'tudo'` sem perguntar; senão, `S.ui.ask` (só uma pergunta por par). Depois: `wanted(regra)` (sem o que está aqui pelo id ou pela `tkey` e sem `sync:excl`, menos os arquivos melhores que os daqui, 16.15; as curtidas lá e as das playlists vêm primeiro) → nada no 4G/5G, a não ser que os dois tenham se achado pelo roteador ou pelo cabo do próprio celular, sem passar pela operadora (`s.net.near`, 1.9.9) → só o que cabe em 95% do espaço livre (`V.store.free()`, que devolve `null` quando o navegador não diz a verdade: desde o Chrome 133, ele responde sempre "o usado mais 10 GB") → `navigator.storage.persist()` e Wake Lock.
 - **Capas** (`plan`, 1.7): chegam todas antes das músicas. Até a música delas chegar, ninguém as usa: ficam em `s.held` (`L.held`), e nenhuma limpeza leva (2.3). O plano pede também as que faltam para músicas que já estão aqui (`s.fix`). `pair.bare` guarda quantas músicas vindas do par ficaram sem a capa na última comparação completa (o outro também não tem). Ao abrir, se há mais do que isso, `need` pede uma comparação inteira. É assim que as capas perdidas até a 1.6.2 voltam sozinhas: um par antigo começa com `bare = -1` e compara tudo uma vez.
 - **Receber uma música** (`takeTrack`): `rec.id` no formato `t…`; ainda não existe aqui; tamanho igual a `bytes`; os campos de texto e número da música, um por um (`STR`, `NUM`), artistas refeitos com `L.creditsOf`; grava `media`, `lyrics` (se houver) e `tracks`; se a letra ou a música não couber, o áudio sai também. O que a busca de letras sabe da música (`lyrWeb`, 1.9) vem junto, se combinar com a letra que veio: assim o outro aparelho não a procura de novo. Os índices são refeitos no máximo a cada 2,5 s durante a recepção; as telas se redesenham com calma, como numa importação (`V.sync.receiving`).
 - **Fim** (`endSession(s, ok, why)`): completa (`ok`, `myDone`, sem 4G, sem falta de espaço, de permissão ou de arquivo) → `syncedLib = hello.lib` e `more = false` (a não ser que um pedido tenha chegado no meio: `stale`). Terminou mas faltou algo → `more = true`. Terminou → `renew`. Falhou → `later` (a espera e a nova tentativa) e `lastFail { at, why, net }` (a tela mostra; `net` = `netSummary(s)` quando o canal nunca abriu, 16.11). O `sid` vai para `rt.ended`. "Parar" aqui ou lá (`parado`, `pausado lá`), convite trocado (`trocada`) e par desfeito (`fechado`) não são falhas. `path` guarda em `pair.via` como a última conexão abriu (o tipo de endereço de cada lado, quantas falhas vieram antes e se foi numa procura), para "Copiar detalhes". O navegador demora a contar qual par de endereços venceu, e uma comparação sem músicas novas acaba em 1 s: desde a 1.9.9, `path` pergunta até saber. Guarda também o endereço do outro na rede de casa em `pair.spot`, só neste aparelho: é o primeiro que a tentativa seguinte experimenta (16.14). Sempre agenda um recado (a confirmação) e chama `S.ui.done`; com o canal fechado no meio (`canal fechado`), espera 2 s antes: se o `hold` do outro chegou, a tela recebe `pausado lá`.
@@ -843,7 +884,7 @@ Mensagens no canal (texto JSON; arquivos em binário):
 `mergeState(par, estado)`, na ordem:
 
 1. As operações do par que ainda não tinham chegado (`ops`): remoções, "apagar histórico" e escolhas de imagem não estão no resto do estado.
-2. `zera` maior → `clearUpTo`: o diário perde tudo até ali (`R.dropUpTo`), e plays e "tocada por último" são refeitos a partir do que sobrou.
+2. `zera` maior → `clearUpTo`: o diário perde tudo até ali (`R.dropUpTo`), e plays e "tocada por último" são refeitos a partir do que sobrou. Logo depois, `applyFiles` aprende quais ids de lá são da mesma música (16.15): o resto do estado fala das músicas por eles.
 3. Tocadas recentemente (`hist`), unidas pelo momento e pela música.
 4. O diário inteiro (`listens`) → `applyListens`: `R.upsert` diz o que é novo e o que cresceu; cada escuta nova soma um play.
 5. Curtidas (`likedAt` maior), playlists apagadas (`pd`), playlists (`updated` maior), imagens (`beats`, 14.3). Uma escolha cuja imagem ainda não está aqui espera a capa em `pendArt`, e só entra se ainda valer quando a capa chegar.
@@ -1075,6 +1116,20 @@ No `mao-unica`, o celular nem chega ao endereço certo: ao perguntar por qualque
 - Não atravessa um segundo roteador nem o isolamento de clientes. Aí valem os passos de "O que fazer": o mesmo roteador ou o cabo USB.
 - Um computador que se esconde não sabe em que rede está e não procura ninguém. Dois assim não se acham (16.11).
 - Se um dia o Chrome exigir a permissão "Rede local" também do WebRTC (`kLocalNetworkAccessChecksWebRTC`, desligada na versão 160), a primeira tentativa a um endereço da rede fará o navegador perguntar. O texto do motivo `navegador` (16.12) já explica esse aviso.
+
+### 16.15 A mesma música em arquivos diferentes nos dois aparelhos (1.9.13)
+
+Cada aparelho esconde as repetidas dele (seção 4.4), mas os ids saem do endereço do arquivo: um arquivo que mudou de nome no computador chegava ao celular como outra música, e o de antes ficava lá para sempre.
+
+- **O estado leva `files`** (`filesOut`): para cada música com mais de um arquivo, agora ou antes, `[id, tamanho, endereço, ids das cópias, ids dos arquivos que já saíram, as cópias tão boas quanto a que aparece]`. Uma versão anterior ignora o campo.
+- **A remoção de um arquivo** (operação `rm`) diz também qual ficou no lugar: `[id, tkey, id que ficou, tkey dele, endereço]`. Só `[id, tkey]` quer dizer que a música saiu mesmo.
+- **`applyFiles`** faz os ids de lá valerem pela música daqui (`learn`, que usa `L.was`). Curtidas, escutas e playlists que chegam com um id antigo acham a música, e as escutas que estavam no diário sem dono voltam a contar.
+- **`adopt`:** o arquivo daqui é o mesmo, com outro nome lá. Ele fica, com o endereço novo e `as`, o id que tem lá. Nada é baixado de novo.
+- **`settle`**, com a lista completa do par na mão, marca com `old` a cópia cujo arquivo não existe mais lá e devolve os ids que vale buscar mesmo com a música aqui (`s.up`): os de um arquivo melhor, ou que tomou o lugar do daqui. A marcada continua tocando até a nova chegar; depois a limpeza a tira.
+- **`own`:** a pessoa também tinha posto a música no celular por conta própria. Apagar no computador não a leva.
+- **Uma música apagada de propósito** no celular (`sync:excl`) não volta por causa de um id novo: a conferência olha todos os ids que ela já teve.
+
+`tests/sync.test.mjs` cobre os casos, um a um.
 
 ## 17. Apps para Android (`android/`, 1.6 e 1.7.1)
 
@@ -1336,7 +1391,7 @@ Dadas as regras, os artistas e o título, na ordem:
 - **O que é novo entra no bloco de mesmo título**, ou num novo, no fim. Uma regra nova que perderia para uma de cima (a mesma música, com um artista em comum) entra antes dela: quem cola espera que ela valha. Se entrar nos blocos mudasse qual regra vale para uma parceria, tudo vai para o fim, na ordem do texto colado.
 - **`excluir` vem por último**, depois de juntar. Uma curva que alguma regra ainda usa não sai, e nada é gravado.
 - Devolve as linhas novas e a lista do que muda. A tela mostra o resumo, e só "Aplicar" chama o `commit`.
-- Linhas ```` ``` ```` são ignoradas: é como uma IA costuma entregar o texto.
+- **A resposta de uma IA** costuma vir com conversa em volta de um bloco de código (```` ``` ````): aí vale só o que está dentro (`answer`, 1.9.13), e os erros continuam com o número da linha colada. Um ```` ``` ```` sozinho, de quem copiou só um pedaço, não esconde nada. Colar o próprio pedido (19.7) dá um aviso.
 
 **Exportar** (`exportText`) dá só o que vale, com os blocos e sem comentários. Colado num aparelho vazio, escolhe a mesma curva para cada música.
 
@@ -1354,6 +1409,7 @@ Dadas as regras, os artistas e o título, na ordem:
 - **Trocar de curva:** 30 ms para o volume e 30 ms para os filtros. O volume que desce vai na frente; o que sobe, depois. **Ligar e desligar:** 40 ms de um ramo para o outro. Nada estala nem passa do volume de antes.
 - **O limitador começa abaixado** e leva uns 100 ms para soltar. Um som constante de −160 dB o acorda antes de a música chegar: em silêncio, o navegador nem o põe para trabalhar.
 - **A intensidade** multiplica os 10 valores (`scale`). 0 é o mesmo que desligar.
+- **Comparar** (1.9.13; `V.eq.compare`, o terceiro valor de `set`): "Sem a curva" passa para o ramo direto, com os filtros prontos para a volta, **no volume que a música tem com a curva**. Sem isso, a mais alta das duas sempre pareceria a melhor. A conta (`V.curvas.loud`) é a média do que a curva faz em cada terço de oitava, pesada pela energia da música ali e pelo ouvido (a curva K da norma BS.1770). A energia vem de um analisador que só escuta (`hear`, algumas vezes por segundo, com uma curva em uso); antes de ele ouvir alguma coisa, vale a de uma música comum, que pode errar até 3 dB. Volta sozinho à curva ao mudar de música, de tela ou de curva.
 
 As medidas estão em `docs/HISTORICO.md`, "Versão 1.8".
 
@@ -1370,12 +1426,15 @@ As medidas estão em `docs/HISTORICO.md`, "Versão 1.8".
 ### 19.7 Telas (`js/equalizador-tela.js`)
 
 - **A página** (`#equalizador`) tem três partes: `tab` na rota diz qual, e `q` guarda a busca. **A janela** "Equalização" é a mesma escolha para uma música ou um artista, de qualquer lugar: menus, a etiqueta de "Tocando agora" (`#np-eq`) e do Fluxo (`#fx-eq`), o botão da barra (`#b-eq`).
-- **O alvo** é `'t:' + id` da música ou `'a:' + nome` do artista (`target`).
+- **O alvo** é `'t:' + id` da música, `'a:' + nome` do artista ou, desde a 1.9.13, `'l:' + lista` (`'l:album:<id>'`, `'l:playlist:<id>'`, `'l:genre:<chave>'`, `'l:liked'` ou `'l:sel'`, as músicas marcadas).
+- **Uma lista** (`group`) não tem regra dela. A janela diz o que já toca ali ("9 com rock, 3 sem curva"), e "Todas as 12 músicas" grava uma regra para cada (`V.curvas.chooseMany`), como se a pessoa escolhesse uma por uma, num bloco com o nome da lista. "Só as 3 sem curva" não mexe nas outras. "Tirar a curva" (`dropMany`) tira as regras de música, e as do artista voltam a valer. Uma música que entrar depois na playlist não ganha a curva: a janela avisa.
 - **Tocar numa curva não grava** (`pick`): ela soa na música que toca (`V.eq.attempt`) e espera a pessoa dizer onde usar. Sair da tela, fechar a janela ou trocar de música larga a curva experimentada.
 - **Pintar por pedaços** (`paint`, `put`): cada parte só é trocada quando o HTML dela muda, e o foco volta ao mesmo botão. Assim, a música que troca não interrompe quem está mexendo. A página inteira só é montada ao entrar nela (6.1).
 - **As curvas próprias** (1.9.1; `ownRules`, na aba Curvas) são os valores escritos na regra de uma música. Por não terem nome, até a 1.9 elas só apareciam em "Onde cada curva toca", e a conta do alto dizia menos do que a pessoa tinha. Agora o título diz quantas há de cada tipo, e `data-key="kind"` troca os cartões (`UI.route.own`). A regra de um artista com valores próprios também conta. A busca por "própria" continua achando as regras delas. `V.curvas.count` devolve `{ curves, own, rules }`, e é dele que sai a frase da aba Arquivo e das cópias; em Ajustes, a soma das duas.
 - **Os números embaixo do desenho** (`columns`): um valor de cinco letras ("+14,5") leva a classe `l`, que no celular o deixa um pouco menor. Dois vizinhos assim não cabiam nas colunas, e com a intensidade abaixo de 100% isso é comum.
 - **O editor** (`edit`) trabalha numa cópia (`ed.gains`) e chama `attempt` a cada passo. Segurar − ou + repete. Sair com mudanças pergunta (`hold`, em `UI.dialog`). Se a curva mudou por fora com ele aberto (outro aparelho), não passa por cima: oferece salvar com outro nome.
+- **O desenho do editor** (`bindGraph`, 1.9.13) se arrasta: cada coluna é uma faixa, e o ponto anda junto com o mouse ou o dedo. Um arrasto é um passo só para desfazer; Esc, ou um gesto que o sistema toma, devolve a curva de antes. A escala não encolhe com um ponto na mão. Numa janela baixa de celular, o desenho é só desenho, e o dedo rola a tela. Quem usa teclado ou leitor de tela tem os controles logo embaixo.
+- **Pedir a uma IA** (`askAI`, 1.9.13): `V.curvas.request` escreve o pedido, com até 150 músicas (as sem curva, ou todas; as mais ouvidas primeiro), o fone (`kv` `eq:fone`), as curvas que já existem e o formato. A pessoa copia, leva à IA que preferir e cola a resposta, que passa pelo resumo de sempre. O app não fala com nenhuma IA.
 - **No celular**, o editor ocupa a tela inteira e acompanha a parte que sobra do teclado (`visualViewport`, `--vh`).
 
 ### 19.8 Entre aparelhos
@@ -1421,7 +1480,7 @@ A busca, opcional e desligada no começo, preenche as letras que faltam. A fonte
 
 - **Ordem:** a música que está tocando, as mais ouvidas, as curtidas e o resto. Uma de cada vez, com 250 ms entre elas (`GAP`). A música que começa a tocar no meio da busca passa na frente (`playing`, meio segundo depois do evento `track`, para quem pula várias seguidas não gerar um pedido para cada uma).
 - **Quem é procurada** (`needs`): as que não têm letra ou têm só o texto. Não entram os exemplos, as que já acompanham, as que a pessoa decidiu (`mine`, `own`, `off`) e as procuradas há menos de 30 dias (`AGAIN`), a não ser que a duração tenha mudado: a das tags pode estar errada, e o player a corrige ao tocar.
-- **Quando:** ao ligar, 5 s depois de abrir o app, 9 s depois de a biblioteca mudar e quando a internet volta (`online`).
+- **Quando:** ao ligar, 5 s depois de abrir o app, 9 s depois de a biblioteca mudar e quando a internet volta (`online`). Se a biblioteca mudar no meio de uma busca, outra começa quando ela termina, só com o que chegou (`late`, 1.9.13): até a 1.9.12, essas músicas esperavam o app abrir de novo.
 - **Quando não dá:** sem resposta, a busca para na primeira música; com três respostas estranhas seguidas, também. Nada fica marcado, e ela tenta de novo em 2 minutos (`PAUSE`). Se a letra não couber no aparelho, para e diz por quê, até a pessoa pedir ou abrir o app de novo.
 - **Uma cópia parada** (18) não busca.
 - **Evento `lyrics`** (id da música): a procura começou ou terminou, ou a letra mudou. Se for a da música atual, `verso.js` lê a letra de novo e avisa as telas com o evento `letra` (seção 21).

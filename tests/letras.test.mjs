@@ -9,8 +9,9 @@ import { lrclib, lrc } from './lrclib.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
-for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/artwork.js', 'js/letras.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/repetidas.js', 'js/artwork.js', 'js/letras.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 const { lib: L, letras: A, store, u } = globalThis.V;
+const clearSongs = () => [L.tracks, L.spare, L.twin, L.was, L.homes].forEach((m) => m.clear()); // com as cópias e os ids de antes (repetidas.js)
 await store.init(); // sem IndexedDB no Node: tudo em memória
 let slept = [];
 u.sleep = (ms) => (slept.push(ms), new Promise((ok) => setImmediate(ok)));
@@ -218,7 +219,7 @@ const lyrics = async (t) => {
 /* ---------- a busca da biblioteca ---------- */
 const DAY = 864e5;
 {
-  L.tracks.clear();
+  clearSongs();
   const t = T({});
   const ns = (o, force) => A.needs({ ...t, ...o }, force);
   const ago = (k, days, o = {}) => ({ lyrWeb: { k, at: Date.now() - days * DAY, d: 200 }, ...o });
@@ -228,7 +229,7 @@ const DAY = 864e5;
   eq([ns(ago('none', 1, { duration: 230 })), ns(ago('none', 1, { duration: 202 }))], [true, false], 'needs: a duração foi corrigida ao tocar');
 }
 {
-  L.tracks.clear();
+  clearSongs();
   A.on = true;
   const [a, b, c, d, e, f] = [
     T({ title: 'Não Existe', plays: 9 }),
@@ -257,7 +258,7 @@ const DAY = 864e5;
 }
 {
   // a pessoa escolhe outra letra enquanto a busca espera a resposta
-  L.tracks.clear();
+  clearSongs();
   const t = T({});
   let go;
   A.send = (url) => new Promise((ok) => (go = () => ok(fake(url) && JSON.parse(fake(url).body))));
@@ -268,7 +269,7 @@ const DAY = 864e5;
   await p;
   eq((await lyrics(t))[0], 'a escolhida', 'look: a escolha feita no meio da busca vale mais');
   // desligada no meio
-  L.tracks.clear();
+  clearSongs();
   const s = T({ title: 'Não Existe' });
   const q = A.look(s);
   A.on = false;
@@ -282,7 +283,7 @@ const DAY = 864e5;
   vm.runInThisContext(fs.readFileSync(path.join(root, 'js/letras.js'), 'utf8'), { filename: 'js/letras.js' });
   const B = globalThis.V.letras;
   B.available = B.on = true;
-  L.tracks.clear();
+  clearSongs();
   const ts = Array.from({ length: 6 }, (_, i) => T({ title: 'Faixa ' + i }));
   fake.mode = 'fora';
   let [, calls] = await asked(() => B.run());
@@ -299,7 +300,7 @@ const DAY = 864e5;
 {
   // disco cheio: a letra achada não cabe, e a busca para em vez de pedir uma por uma
   const B = globalThis.V.letras;
-  L.tracks.clear();
+  clearSongs();
   const [a, b] = [T({}), T({ title: 'Vento', duration: 150 })];
   const put = store.put;
   store.put = (st, v) => (st === 'lyrics' ? Promise.reject(new Error('cheio')) : put(st, v));
@@ -311,13 +312,38 @@ const DAY = 864e5;
 }
 {
   // a música sai da biblioteca enquanto a letra dela é gravada
-  L.tracks.clear();
+  clearSongs();
   const t = T({ title: 'De Saída' });
   await store.put('tracks', t);
   const p = L.setLyrics(t.id, 'auto', 'uma letra', 5);
   L.tracks.delete(t.id);
   await store.del('tracks', t.id);
   eq([await p, (await store.get('tracks', t.id)) || null], [true, null], 'setLyrics: uma música que saiu no meio não volta para o banco');
+}
+{
+  // Músicas adicionadas no meio da busca da biblioteca: ela terminava sem olhar para elas, que só eram procuradas quando
+  // o app abria de novo. O módulo é lido outra vez, com o aviso da biblioteca chegando na hora.
+  const { debounce } = u;
+  const timeout = globalThis.setTimeout;
+  u.debounce = (fn) => fn;
+  vm.runInThisContext(fs.readFileSync(path.join(root, 'js/letras.js'), 'utf8'), { filename: 'js/letras.js' });
+  u.debounce = debounce;
+  const B = globalThis.V.letras;
+  B.available = B.on = true;
+  clearSongs();
+  globalThis.addEventListener = () => {};
+  globalThis.setTimeout = () => 0; // sem a busca que começa 5 s depois de abrir
+  B.start();
+  globalThis.setTimeout = timeout;
+  const ts = [T({}), T({ title: 'Não Existe' })];
+  const first = B.run();
+  ts.push(T({ title: 'Vento', duration: 150 }));
+  V.emit('library');
+  eq([B.running, B.total], [true, 2], 'a busca começou só com as duas de antes');
+  await first;
+  for (let i = 0; i < 500 && B.running; i++) await new Promise((ok) => setImmediate(ok));
+  eq(ts.map((t) => t.lyrWeb && t.lyrWeb.k), ['auto', 'none', 'auto'], 'run: a música que chega no meio da busca é procurada em seguida');
+  eq([B.running, B.todo().length], [false, 0], 'run: e a busca termina');
 }
 {
   // arquivos de texto de programas antigos

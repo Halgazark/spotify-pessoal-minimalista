@@ -1880,7 +1880,8 @@ await step('Fluxo: abas e cartões pelo teclado; a busca toca com Enter e Esc s�
 
 await step('Fluxo: música posta na fila pelo menu aparece em A seguir, com a marca; Q leva até lá', async () => {
   await page.click('#fx-chip-mix');
-  const card = page.locator('#fx-cards .fx-card[data-tid]').nth(1);
+  // Uma que não esteja tocando (o Mix muda a cada dia): o menu da que toca é o do player, sem "Adicionar à fila".
+  const card = page.locator(`#fx-cards .fx-card[data-tid]:not([data-tid="${await js(() => V.player.current)}"])`).nth(1);
   const label = await card.getAttribute('aria-label');
   await card.click({ button: 'right' });
   await menuClick('Adicionar à fila');

@@ -194,6 +194,15 @@
     }
     return near && !unsure ? near : any;
   }
+  // O mesmo que pick, para muitas músicas: devolve (nomes, título) → a regra, olhando só as desses nomes.
+  function finder(rules) {
+    const by = new Map();
+    for (const r of rules) for (const n of r.names) (by.get(n) || by.set(n, []).get(n)).push(r);
+    return (artist, title) => {
+      const found = new Set(credits(artist).flatMap((n) => by.get(key(n)) || []));
+      return found.size ? pick([...found].sort((a, b) => a.line - b.line), artist, title) : null;
+    };
+  }
 
   /* ---------- escrever ---------- */
   const half = (g) => Math.round(g * 2) / 2 || 0;
@@ -210,6 +219,18 @@
   // Colada, a linha de um artista chamado "Excluir…" seria um pedido para excluir. Os sinais não contam na
   // comparação dos nomes: um hífen depois dele resolve.
   const row = (artist, title, curve) => `${artist.replace(/^excluir(?=\s|$)/i, '$&-')} | ${title} | ${curve}`;
+  // O nome do artista e o da música como entram numa regra. Uma linha com # no começo seria um comentário, e uma música
+  // chamada * valeria por todas.
+  const artistIn = (s) => field(String(s || '').replace(/;/g, ',')).replace(/^#+\s*(?=.)/, '').replace(/^#/, '＃');
+  const titleIn = (s) => ((s = field(s)) === '*' ? '＊' : s);
+  // O que se escreve numa regra para ela usar uma curva: o nome. De uma curva escrita noutra regra, os valores: o nome
+  // dela muda com o número da linha.
+  function useOf(lines, d, curve) {
+    curve = String(curve || '').trim().toLowerCase();
+    if (curve !== FLAT && !d.curves.has(curve)) throw oops(`a curva '${curve}' não existe`);
+    const from = d.info.get(curve);
+    return from && from.own ? lines[from.line - 1].split('|')[2].trim() : curve;
+  }
 
   // [começo, fim) da seção das escolhas feitas nas telas; cria a seção se faltar (muda "lines").
   function panel(lines) {
@@ -253,7 +274,7 @@
   // Uma linha de regra → { names, song, id }. id é o mesmo para os mesmos artistas (em qualquer ordem) e música.
   function ruleKey(artists, title) {
     const names = [...new Set(artists.split(';').filter((a) => a.trim()).map(key))].sort();
-    const song = title.trim() === '*' ? '*' : key(title);
+    const song = title.trim() === '*' ? '*' : key(title).replace(/^\*$/, '＊'); // a música chamada "*" não é "todas do artista"
     return { names, song, id: `${names.join('\u0002')}\u0001${song}` };
   }
   function ruleOf(line) {
@@ -270,16 +291,11 @@
   // antes dessa.
   function choose(src, artist, title, curve, all, who = artist) {
     const lines = src.slice();
-    artist = field(String(artist || '').replace(/;/g, ',')).replace(/^#+\s*(?=.)/, '').replace(/^#/, '＃'); // uma linha com # no começo seria um comentário
-    title = field(title);
-    curve = String(curve || '').trim().toLowerCase();
+    artist = artistIn(artist);
+    title = titleIn(title);
     if (!artist) throw oops('falta o nome do artista');
     if (!all && !title) throw oops('falta o nome da música');
-    const d = parse(lines);
-    if (curve !== FLAT && !d.curves.has(curve)) throw oops(`a curva '${curve}' não existe`);
-    const from = d.info.get(curve);
-    if (from && from.own) curve = lines[from.line - 1].split('|')[2].trim(); // o nome dela muda com a linha: vão os valores
-    const text = row(artist, all ? '*' : title === '*' ? '＊' : title, curve);
+    const text = row(artist, all ? '*' : title, useOf(lines, parse(lines), curve));
     const [a, b] = panel(lines);
     const id = ruleOf(text).id;
     let at = -1;
@@ -296,6 +312,63 @@
       lines.splice(won.line - 1, 0, text);
     }
     return lines;
+  }
+
+  // O título do bloco das músicas de uma lista: o que já existe, se houver. "Playlist X (31 faixas)", como alguém pode ter
+  // escrito, é o mesmo que "Playlist X".
+  function blockIn(lines, block) {
+    const plain = (s) => s.toLowerCase().replace(/\s*\(\d+ (?:faixas?|músicas?)\)$/, '');
+    const name = block === PANEL ? PANEL : field(block).replace(/=/g, '-') || PANEL;
+    return lines.filter((l) => BLOCK.test(l)).map(blockTitle).find((t) => plain(t) === plain(name)) || name;
+  }
+
+  // A mesma curva para várias músicas (um álbum, uma playlist): uma regra para cada, como se a pessoa escolhesse uma por
+  // uma. songs: [{ artist, title, who }], com who como em choose. Quem já tem a sua troca de curva no lugar; as novas
+  // entram no bloco de título "block". Com "plano", quem não tem regra nenhuma continua assim: já toca sem equalização.
+  function chooseMany(src, songs, curve, block) {
+    const d = parse(src);
+    const to = useOf(src, d, curve);
+    const find = finder(d.rules);
+    const mine = new Map(); // id da regra → { text, songs: as músicas dela } (o mesmo título pode vir com outro convidado)
+    for (const s of songs) {
+      const who = s.who || s.artist;
+      if (!artistIn(s.artist) || !titleIn(s.title) || (to === FLAT && !find(who, s.title))) continue;
+      const text = row(artistIn(s.artist), titleIn(s.title), to);
+      const { id } = ruleOf(text);
+      (mine.get(id) || mine.set(id, { text, songs: [] }).get(id)).songs.push([who, s.title]);
+    }
+    const fresh = new Map(mine);
+    let lines = src.map((l) => {
+      const r = ruleOf(l);
+      if (!r || !fresh.delete(r.id) || itemValue(l) === itemValue(row('a', 'a', to))) return l;
+      const p = l.split('|');
+      return `${p[0].trim()} | ${p[1].trim()} | ${to}`;
+    });
+    const title = blockIn(src, block);
+    lines = place(lines, [...fresh.values()].map((x) => ({ text: x.text, title })));
+    // Quem perderia para uma regra de cima, de outro artista da mesma música, vai para antes dela.
+    const won = finder(parse(lines).rules);
+    const at = new Map(); // id → o lugar da regra
+    lines.forEach((l, i) => ruleOf(l) && !at.has(ruleOf(l).id) && at.set(ruleOf(l).id, i));
+    const up = new Map(); // o lugar da que ganharia → as que passam para antes dela
+    const out = new Set();
+    for (const [id, x] of mine) {
+      const over = x.songs.map((s) => won(...s)).filter((r) => r && itemValue(lines[r.line - 1]) !== itemValue(x.text)).map((r) => r.line - 1);
+      if (!over.length) continue;
+      const first = Math.min(...over);
+      out.add(at.get(id));
+      (up.get(first) || up.set(first, []).get(first)).push(lines[at.get(id)]);
+    }
+    return lines.flatMap((l, i) => [...(up.get(i) || []), ...(out.has(i) ? [] : [l])]);
+  }
+  // Tira as regras dessas músicas; as do artista (*) continuam. Uma música pode ter mais de uma: a de baixo valeria.
+  function dropMany(src, songs) {
+    for (let lines = src; ; ) {
+      const find = finder(parse(lines).rules);
+      const at = new Set(songs.map((s) => find(s.who || s.artist, s.title)).filter((r) => r && r.song != null).map((r) => r.line - 1));
+      if (!at.size) return lines;
+      lines = drop(lines, { at });
+    }
   }
 
   /* ---------- excluir ---------- */
@@ -365,13 +438,10 @@
   // Troca a curva de uma regra, na linha dela. expected: como em dropRule.
   function repoint(src, line, expected, curve) {
     dropRule(src, line, expected);
-    const d = parse(src);
-    curve = String(curve || '').trim().toLowerCase();
-    if (curve !== FLAT && !d.curves.has(curve)) throw oops(`a curva '${curve}' não existe`);
-    const from = d.info.get(curve);
+    const to = useOf(src, parse(src), curve);
     const lines = src.slice();
     const p = lines[line - 1].split('|');
-    lines[line - 1] = `${p[0].trim()} | ${p[1].trim()} | ${from && from.own ? lines[from.line - 1].split('|')[2].trim() : curve}`;
+    lines[line - 1] = `${p[0].trim()} | ${p[1].trim()} | ${to}`;
     return lines;
   }
   // Muda o nome de uma curva: na linha dela e nas regras que a usam.
@@ -464,6 +534,17 @@
     return JSON.stringify([...by].sort((x, y) => (x[0] < y[0] ? -1 : 1)));
   }
 
+  // A resposta de uma IA costuma vir com conversa em volta do bloco de código (```): vale só o que está dentro. O resto
+  // vira linha vazia, para os erros continuarem com o número da linha colada.
+  function answer(lines) {
+    const fence = (l) => /^\s*(?:```|~~~)/.test(l);
+    const bare = lines.map((l) => (fence(l) ? '' : l));
+    let open = false;
+    const inside = lines.map((l) => (fence(l) ? ((open = !open), '') : open ? l : ''));
+    const some = inside.some((l) => l.includes('|') || isCurve(l.trim()) || DROP.test(l.trim()));
+    return open || !some ? bare : inside; // um ``` sozinho: a pessoa copiou só um pedaço
+  }
+
   /* Junta um texto colado ao guardado:
    *   - curva com nome que já existe: troca no lugar; regra do mesmo artista e música: troca no lugar;
    *   - regra nova que perderia para uma de cima (mesma música, algum artista em comum): entra logo antes dela;
@@ -473,7 +554,8 @@
    * op 'nova', 'troca', 'sai' ou 'nada' (pediu para excluir o que não existe). */
   function paste(src, text, now = new Date()) {
     if (!String(text == null ? '' : text).trim()) throw oops('cole o texto das equalizações na caixa');
-    const got = toLines(text).map((l) => (l.trim().startsWith('```') ? '' : tidy(l.trim().replace(/\u00a0/g, ' '))));
+    if (String(text).includes(REQUEST)) throw oops('este é o pedido, e não a resposta: cole-o numa IA e copie o que ela escrever');
+    const got = answer(toLines(text)).map((l) => tidy(l.trim().replace(/\u00a0/g, ' ')));
     const n = got.length;
 
     // os "excluir" saem antes da leitura normal; as outras linhas continuam com o número delas
@@ -636,6 +718,39 @@
     return { lines, changed: list.some((x) => x.op !== 'nada'), list, total };
   }
 
+  /* ---------- pedir a uma IA ---------- */
+  // O texto que a pessoa leva a uma IA para ela criar as curvas de uma lista de músicas: a resposta, colada aqui, já entra
+  // no formato. songs: [{ artist, title }]; gear: o fone ou a caixa de som; title: o bloco em que as regras vão entrar.
+  const REQUEST = 'Crie curvas de equalização para as músicas da lista no fim desta mensagem.';
+  function request({ songs, lines = [], gear = '', title }) {
+    const d = parse(lines);
+    const mine = [...d.info].filter(([, it]) => !it.own).map(([name]) => `curva ${name} = ${fmtGains(d.curves.get(name))}`);
+    const list = [...new Set(songs.filter((s) => artistIn(s.artist) && titleIn(s.title)).map((s) => `${artistIn(s.artist)} | ${titleIn(s.title)}`))];
+    return `${REQUEST}${squash(gear) ? ` Eu escuto em: ${squash(gear)}.` : ''}
+
+Responda só com um bloco de código, sem nada antes nem depois, neste formato:
+
+# ===== ${blockIn(lines, title)} =====
+curva exemplo = +3 +2 +1 0 -1 0 0 +1 +2 +1
+Nome do Artista | Nome da Música | exemplo
+Outro Artista | Outra Música | ${FLAT}
+
+As curvas:
+- Uma linha para cada uma: "curva", o nome, "=" e 10 valores separados por espaço.
+- Os valores são em dB, de -${MAX} a +${MAX}, para ${BANDS.slice(0, -1).join(', ')} e ${BANDS[BANDS.length - 1]} Hz, nesta ordem.
+- O nome só tem letras minúsculas sem acento, números e hífen.
+- Prefira curvas suaves, quase sempre entre -4 e +4, e poucas: músicas parecidas podem usar a mesma.
+
+As músicas:
+- Uma linha para cada música da lista: artista, título e o nome da curva, separados por |.
+- Copie o artista e o título exatamente como estão na lista.
+- Para uma música que já soa bem como é, escreva ${FLAT} no lugar do nome da curva.
+${mine.length ? `\nAs curvas que eu já tenho. Se uma delas servir, use só o nome, sem escrever a curva de novo:\n${mine.join('\n')}\n` : ''}
+A lista:
+${list.join('\n')}
+`;
+  }
+
   /* ---------- a conta do som ---------- */
   // Quanto (em dB) um filtro "peaking" de centro fc e ganho g muda a frequência f. É a mesma fórmula do
   // BiquadFilterNode do navegador (Audio EQ Cookbook), que toca as curvas em som.js.
@@ -662,6 +777,26 @@
     let top = -Infinity;
     for (let i = 0; i <= 400; i++) top = Math.max(top, response(gains, 20 * 1000 ** (i / 400)));
     return top <= 0 ? 0 : -Math.ceil(top * 2 - 1e-9) / 2;
+  }
+  // Quanto a curva deixa uma música mais alta (ou mais baixa) para quem ouve, em dB: a média do que ela faz em cada
+  // terço de oitava, pesada por quanto som há ali e quanto o ouvido o percebe. É o que iguala o volume ao comparar com e
+  // sem a curva (som.js): a mais alta das duas sempre pareceria melhor. parts: a energia da música em cada um de THIRDS;
+  // sem ela, a de uma música comum (SONG, em dB, uma oitava por valor).
+  const THIRDS = Array.from({ length: 28 }, (_, i) => 31.25 * 2 ** (i / 3)); // de 31 Hz a 16 kHz
+  const SONG = [-8, 0, -0.5, -3.5, -5.5, -8, -11.5, -15, -19.5, -27];
+  // O peso do ouvido: a curva K da norma ITU-R BS.1770, com que se mede o volume de um disco.
+  const ear = (f) => ((f * f) / (f * f + 38 ** 2)) ** 2 * ((1 + 2.51 * (f / 1682) ** 4) / (1 + (f / 1682) ** 4));
+  function loud(gains, parts) {
+    if (isFlat(gains)) return 0;
+    let all = 0;
+    let sum = 0;
+    THIRDS.forEach((f, i) => {
+      const k = Math.floor(i / 3);
+      const e = (parts ? parts[i] : 10 ** ((SONG[k] + ((SONG[k + 1] || 0) - SONG[k]) * (i / 3 - k)) / 10)) * ear(f);
+      all += e;
+      sum += e * 10 ** (response(gains, f) / 10);
+    });
+    return all ? 10 * Math.log10(sum / all) : 0;
   }
   // Intensidade: 100 é a curva como foi feita; 0 desliga; até 150 exagera.
   const scale = (gains, pct) => (pct === 100 ? gains : gains.map((g) => Math.round(g * pct) / 100 || 0));
@@ -774,7 +909,8 @@
 
   V.curvas = {
     BANDS, FLAT, MAX, MARK, PANEL, lines: toLines, text: toText, norm, key, songKey, credits, parse, pick, fmt, fmtGains, check, slug,
-    save, choose, dropCurve, dropRule, drop, repoint, rename, ruleLabel, exportText, count, paste, response, preamp, isFlat, scale,
+    save, choose, chooseMany, dropMany, dropCurve, dropRule, drop, repoint, rename, ruleLabel, exportText, count, paste, request, response, preamp, loud,
+    THIRDS, isFlat, scale,
     items, itemKey, itemValue, stamp, join, bring,
   };
 })();

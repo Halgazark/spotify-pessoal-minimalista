@@ -1039,3 +1039,71 @@ Qual das quatro situações aconteceu no computador da pessoa não dá para sabe
 - **A sessão de mídia,** num Chromium que se apresenta como Android e com a página escondida: na 1.9.11 ela some em cada troca; agora, em nenhuma.
 - **A bateria inteira,** no código final: as 29 suítes passaram, em 6 min e meio.
 - **O que não foi testado:** um Windows e um celular de verdade.
+
+## Versão 1.9.13
+
+Os pedidos, de 25 de dezembro de 2026: "procure por bugs e melhorias no app como um todo, principalmente melhorias no modo fluxo e na equalização" (o Fluxo saiu na 1.9.11); "Alguns álbuns estão com músicas duplicadas", com a foto de um álbum no celular em que cada faixa aparecia duas vezes; e, sobre o que fazer com elas, "dois arquivos iguais por mim pode apagar".
+
+### Músicas repetidas
+
+**A causa.** A Trilha reconhecia uma música pelo endereço do arquivo, e nunca como a mesma música em outro arquivo. Na 1.9.11, cada um destes caminhos dava um álbum em dobro: a pasta adicionada de novo depois de os arquivos mudarem de nome; dois arquivos por música na mesma pasta (MP3 e FLAC, ou uma cópia "(1)"); arquivos soltos adicionados outra vez; a pasta do artista e, depois, só a do álbum (dois álbuns de mesmo nome). E, só no celular, arquivos que mudaram de nome no computador enquanto os dois estavam desconectados. Qual deles aconteceu com a pessoa não dá para saber daqui; a correção vale para todos.
+
+**O que a pessoa decidiu:**
+
+- **Duas cópias idênticas:** uma sai sozinha, depois de os dois arquivos serem comparados do primeiro ao último byte.
+- **A mesma música em arquivos diferentes:** nada é apagado sozinho. Aparece uma, a de melhor qualidade, e a outra fica guardada até a pessoa apagar, em Ajustes, "Músicas repetidas".
+- **Uma pasta vinculada no computador:** a Trilha só lê, como sempre. Esconde a repetida e não apaga nada.
+
+**O que mudou:**
+
+- **Uma de cada nas telas.** Curtida, plays, letra escolhida, capa e lugar nas playlists passam para a que aparece. A que toca não para: o player troca o id, e o som continua.
+- **Dois álbuns de mesmo nome** em pastas diferentes só viram um quando pelo menos metade das músicas do menor está nos dois e os anos não se contradizem. Duas coletâneas "Grandes Sucessos" continuam separadas.
+- **"Separar",** para quando duas não forem a mesma música, e "Juntar de novo".
+- **Quem adiciona de novo** um arquivo idêntico não gasta espaço: ele nem entra. A mensagem diz que a música já estava na biblioteca, ou que o arquivo novo é melhor.
+- **Entre aparelhos,** os dois contam uns aos outros quais ids são da mesma música. Um arquivo que só mudou de nome no computador não é baixado de novo, e o que foi trocado por um melhor é buscado.
+
+Tudo está em `js/repetidas.js` (as regras e a limpeza), `js/library.js` (`fold`, `pass`, `unite`) e `js/sync.js` (`filesOut`, `applyFiles`, `settle`). O desenho, em `docs/ARQUITETURA.md`, 4.4 e 16.15.
+
+### Equalizador
+
+- **Comparar:** "Com a curva" e "Sem a curva", na página, na janela de cada música e no editor. As duas tocam **no mesmo volume**, medido na própria música: sem isso, a mais alta das duas sempre pareceria a melhor. Antes, só havia a tecla E, que desliga tudo e muda o volume junto.
+- **Uma curva para muitas músicas:** no ⋯ de um álbum, de uma playlist, de um gênero, das Curtidas ou das músicas marcadas. A janela diz o que já toca ali ("9 com rock, 3 sem curva") e deixa escolher só as que ainda não têm nenhuma. Tem "Desfazer".
+- **Arrastar no desenho,** no editor: cada ponto é uma faixa.
+- **Pedir curvas a uma IA:** a Trilha escreve o pedido, com a lista das músicas, o fone e o formato certo. A pessoa leva à IA que preferir e cola a resposta. Nada sai sozinho do aparelho, e a conversa em volta da resposta não atrapalha.
+- **Um defeito nas regras:** uma música chamada "*" valia por todas do artista.
+
+### Timer para parar de tocar
+
+No ⋯ da música que toca: em 15, 30 ou 45 minutos, em 1 hora ou no fim da música. Enquanto conta, fica à vista na barra, em "Tocando agora" e no Fluxo. Pela hora, o som vai sumindo nos últimos 12 segundos, sem mexer no volume escolhido. Vale até fechar a Trilha.
+
+### Outros defeitos corrigidos
+
+- **O botão de um aviso** (que fica por cima das janelas) abria a outra tela **por baixo** da janela aberta, e o foco do teclado ia junto. Agora a janela fecha antes; com algo por salvar, ela pergunta e fica.
+- **O ▶ demorava a virar ⏸:** esperava o aviso do `<audio>`, que leva alguns centésimos de segundo. Quem clicava duas vezes podia tocar em vez de pausar.
+- **O botão direito na música da barra** abria o menu do navegador. Agora abre o da música.
+- **Músicas adicionadas no meio de uma busca** de letras, fotos ou capas ficavam de fora, e só eram procuradas quando o app abria de novo. Agora, quando a busca termina, outra começa com o que chegou.
+- **A busca de fotos e capas parava no primeiro soluço:** bastava uma resposta demorar mais de 10 segundos, com a internet ligada, e ela não voltava até o app abrir de novo. A tela ainda dizia "Sem internet". Agora diz que o Deezer não respondeu e tenta de novo em 2 minutos, como a busca de letras já fazia.
+- **"Trocar foto…" e "Trocar capa…" no celular** abriam com o teclado por cima das imagens.
+- **Montando uma playlist,** uma sugestão que saía da biblioteca deixava uma linha vazia no lugar.
+- **O nome do artista na barra,** no computador, tinha 16 px de altura para acertar com o mouse. Tem 24, e nada mudou de lugar.
+
+### O que não está provado
+
+- **Qual dos caminhos** deixou o álbum da pessoa em dobro. Se sobrar algum depois desta versão, os detalhes da música (⋯, "Detalhes") dizem o arquivo e a pasta de cada uma: é isso que interessa.
+- **As curvas que uma IA escreve** são sugestões de um texto, não medidas do fone. O pedido pede curvas suaves e mostra o resumo antes de aplicar.
+
+### O preço
+
+- **Juntar as repetidas** entra na conta de cada mudança da biblioteca. Com 20 mil músicas sem nenhuma repetida, não dá para medir a diferença. Com metade dos arquivos repetidos, são 200 ms em vez de 110.
+- **A limpeza** lê inteiros os arquivos de mesmo tamanho que parecem a mesma música, uma vez só, com calma: espera a importação e o recebimento terminarem.
+- **Comparar** acrescenta ao equalizador um analisador que só escuta. As músicas sem curva continuam saindo iguais, número por número.
+
+### Como foi conferido
+
+- **Testes novos:** `tests/repetidas.test.mjs` (114 verificações das regras), `tests/repetidas.mjs` (15 etapas na tela), 47 verificações a mais em `tests/sync.test.mjs`, `tests/timer.mjs` (10 etapas), 8 etapas em `tests/equalizador.mjs`, 26 verificações em `tests/curvas.test.mjs` e uma etapa em `tests/situacoes.mjs`. As das correções falham na versão anterior.
+- **Dois aparelhos ao acaso,** sem navegador: arquivos que se repetem, mudam de nome, somem e voltam, com recados que se perdem. No começo, 14% das rodadas terminavam com uma diferença entre os dois; no fim, uma ou duas em mil, e todas esperadas, como a música que a pessoa apagou de propósito no celular.
+- **O volume de comparar,** medido com a ponderação da norma BS.1770 em sons com curvas bem diferentes: a diferença ficou em até 0,2 dB, em 7 curvas e 4 sons.
+- **O teste ao acaso** (`tests/estresse.mjs`) achou, antes da entrega, um texto novo do equalizador que passava da largura da tela com um nome enorme e o equalizador desligado. O teste das larguras olhava só com ele ligado e deixava passar texto cortado; agora confere os dois casos.
+- **As telas novas** no claro e no escuro, no computador e em celulares de 360 e 320 px, e com um verificador de acessibilidade. Ele achou sete problemas nelas (valores apagados demais ao comparar, o nome do botão do timer, um texto que rolava e não recebia o foco do teclado), todos corrigidos.
+- **A bateria inteira,** no código final: as 32 suítes passaram, em 7 minutos.
+- **O que não foi testado:** um Windows e um celular de verdade.

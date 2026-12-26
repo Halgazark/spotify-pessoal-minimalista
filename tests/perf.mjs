@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 const N = Math.max(100, parseInt(process.argv[2], 10) || 20000);
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
-for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/retro.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/repetidas.js', 'js/retro.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 const { lib: L, retro: R, store, u } = globalThis.V;
+const clearSongs = () => [L.tracks, L.spare, L.twin, L.was, L.homes].forEach((m) => m.clear()); // com as cópias e os ids de antes (repetidas.js)
 await store.init(); // em memória
 
 /* ---------- biblioteca sintética (sempre a mesma: gerador com semente) ---------- */
@@ -61,7 +62,7 @@ function time(label, fn, runs = 5) {
 
 // Os índices são refeitos a cada mudança na biblioteca (e a cada 2 s durante uma importação).
 const quarter = Math.round(N / 4);
-L.tracks.clear();
+clearSongs();
 for (const t of tracks.slice(0, quarter)) L.tracks.set(t.id, t);
 time(`refazer os índices de ${u.num(quarter)} músicas (L.rebuild)`, () => L.rebuild());
 for (const t of tracks) L.tracks.set(t.id, t);

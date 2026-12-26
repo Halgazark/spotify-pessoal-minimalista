@@ -24,6 +24,7 @@
     volume: 1,
     muted: false,
     rg: false,
+    nap: null, // o timer: { at, min } (a hora de parar e quantos minutos foram pedidos) ou { end: true } (no fim da música)
     loading: false,
     pendingTime: 0,
   };
@@ -82,9 +83,44 @@
   }
   // O volume com que uma música sai, de 0 a 1. Em 1, o som é o do arquivo, sem mudar nada.
   const level = (t) => u.clamp((KEYS ? 1 : P.volume * P.volume) * gainFor(t), 0, 1);
+  let dim = 1; // o timer: quanto desse volume ainda sai enquanto a música vai sumindo
   function applyVolume() {
     audio.muted = !KEYS && P.muted;
-    audio.volume = level(L.tracks.get(P.current));
+    audio.volume = level(L.tracks.get(P.current)) * dim;
+  }
+
+  /* ---------- parar de tocar daqui a pouco ---------- */
+  // Vale até fechar a Trilha. Pela hora, a música vai sumindo nos últimos segundos, sem mexer no volume escolhido. Se ela já
+  // está pausada quando a hora chega, o timer só sai.
+  const FADE = 12000;
+  let napT = 0;
+  // min: daqui a quantos minutos; 'end': no fim da música que estiver tocando; 0: não para mais.
+  function sleepIn(min) {
+    P.nap = min === 'end' ? { end: true } : min > 0 ? { at: Date.now() + min * 60000, min } : null;
+    V.emit('nap');
+    doze();
+  }
+  // Uma vez por minuto, para a conta na tela, e várias por segundo no fim. No fim, a música andando também chama (timeupdate):
+  // com a janela escondida, o navegador atrasa os relógios.
+  function doze() {
+    clearTimeout(napT);
+    const left = P.nap && P.nap.at ? P.nap.at - Date.now() : Infinity;
+    if (left <= 0) return rest();
+    const was = dim;
+    dim = left < FADE ? (left / FADE) ** 2 : 1;
+    if (dim !== was) applyVolume();
+    if (left === Infinity) return;
+    napT = setTimeout(() => (V.emit('nap'), doze()), dim < 1 ? 100 : Math.min(left - FADE, left % 60000) + 20);
+  }
+  function rest() {
+    const { min } = P.nap;
+    const on = isOn();
+    clearTimeout(napT);
+    P.nap = null;
+    pause();
+    if (dim !== 1) setTimeout(() => ((dim = 1), applyVolume()), 250); // só depois de o som parar mesmo, senão ele voltaria alto por um instante
+    V.emit('nap');
+    if (on) V.emit('play-nap', { min });
   }
 
   /* ---------- carregar e tocar ---------- */
@@ -96,11 +132,20 @@
   const SLOW = 25000;
   const within = (job, ms, code) => Promise.race([job, u.sleep(ms).then(() => Promise.reject(err(code)))]);
   async function open(t, ask) {
-    const file = await L.getFile(t, ask);
-    await file.slice(0, 65536).arrayBuffer().catch(() => {
-      throw err('read');
-    });
-    return file;
+    const one = async (x, ask) => {
+      const file = await L.getFile(x, ask);
+      await file.slice(0, 65536).arrayBuffer().catch(() => {
+        throw err('read');
+      });
+      return file;
+    };
+    try {
+      return await one(t, ask);
+    } catch (e) {
+      // A mesma música pode estar aqui em outro arquivo (repetidas.js).
+      for (const x of L.twinsOf(t.id).map(L.any)) if (L.available(x) && L.playable(x)) try { return await one(x, false); } catch {}
+      throw e;
+    }
   }
   const reach = (t, ask) => (ask ? open(t, true) : within(open(t, false), SLOW, 'slow'));
 
@@ -163,7 +208,7 @@
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(file);
         loadedFile = file;
-        loadedId = id;
+        loadedId = L.shown(id); // enquanto abria, a música pode ter passado para outro arquivo dela (relink)
         placed = false;
         audio.src = url;
         audio.addEventListener('loadedmetadata', place, { once: true });
@@ -629,13 +674,14 @@
     if (loadedId !== P.current && !P.loading) return retry();
     wants = true;
     if (P.loading) return V.emit('state'); // já está abrindo: começa quando ficar pronta
-    audio.play().catch(() => audio.paused && (wants = false));
+    audio.play().catch(() => audio.paused && ((wants = false), V.emit('state')));
+    V.emit('state'); // o botão muda na hora: o aviso do <audio> leva alguns centésimos de segundo
   }
   const pause = () => {
     wants = false; // se a música ainda está abrindo, ela fica pronta, mas não começa
     V.emenda.drop(); // antes dela, senão a notificação continuaria dizendo que toca
     audio.pause();
-    if (P.loading) V.emit('state');
+    V.emit('state');
   };
   const toggle = () => (isOn() ? pause() : play());
   function seek(t) {
@@ -803,7 +849,9 @@
   });
   audio.addEventListener('waiting', () => V.emit('state'));
   audio.addEventListener('ended', () => {
-    if (loadedId && loadedId === P.current) next(false); // a de antes acabou com a nova abrindo: a nova já vem
+    if (!loadedId || loadedId !== P.current) return; // a de antes acabou com a nova abrindo: a nova já vem
+    next(false);
+    if (P.nap && P.nap.end) rest(); // a próxima já fica na tela, pausada
   });
   audio.addEventListener('loadedmetadata', () => {
     const t = L.tracks.get(loadedId);
@@ -833,6 +881,7 @@
       const id = peek(1);
       if (id && id !== P.current && !(opened && opened.id === id)) prepare(id);
     }
+    if (P.nap && P.nap.at - Date.now() < FADE) doze();
     V.emit('time');
     positionState();
     savePosSoon();
@@ -878,7 +927,7 @@
   // heard: a audição da música atual que já contou (para não contar de novo depois de recarregar).
   const heard = () => {
     const e = V.retro.live();
-    return e && e.id === P.current ? { id: e.id, at: e.at, s: e.s } : resume;
+    return e && L.shown(e.id) === P.current ? { id: P.current, at: e.at, s: e.s } : resume;
   };
   // v: 2 desde a 1.7.1, quando o volume de quem nunca mexeu nele passou de 80% para 100% (ver restore).
   const snapshot = () => ({
@@ -907,11 +956,11 @@
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
 
   // Tira do contexto as músicas que saíram da biblioteca, mantendo a ordem e a posição.
-  // Uma playlist pode repetir a mesma música, por isso o mapa é por posição, não por id.
-  function pruneCtx(c) {
+  // Uma playlist pode repetir a mesma música, por isso o mapa é por posição, não por id. out: outras posições que saem.
+  function pruneCtx(c, out) {
     const remap = [];
     const ids = [];
-    c.ids.forEach((id, i) => (remap[i] = L.tracks.has(id) ? ids.push(id) - 1 : -1));
+    c.ids.forEach((id, i) => (remap[i] = L.tracks.has(id) && !(out && out.has(i)) ? ids.push(id) - 1 : -1));
     if (!ids.length) return null;
     const order = [];
     let pos = 0;
@@ -922,8 +971,51 @@
     });
     // Até a 1.9.10 o que já tocou não era guardado: no aleatório, é o que está antes da atual na ordem.
     const past = Array.isArray(c.past) ? c.past.filter((id) => L.tracks.has(id)) : P.shuffle ? order.slice(0, pos).map((i) => ids[i]) : [];
-    return { ...c, ids, order, pos, past };
+    return follow({ ...c, ids, order, pos, past });
   }
+  // O álbum que toca se juntou a outro (library.js, unite): a lista passa a ser desse.
+  function follow(c) {
+    const a = c && c.src && c.src.type === 'album' && L.album(c.src.id);
+    return a && a.id !== c.src.id ? { ...c, src: { ...c.src, id: a.id, name: a.title } } : c;
+  }
+  // O mesmo com a troca dos ids: a música que estava em dois arquivos (library.js, fold) segue com o id da que aparece. Se
+  // as duas estavam na lista, fica uma: a que toca agora ou, das outras, a que vinha antes (o aleatório não a repete).
+  function relink(c) {
+    const ids = c.ids.map(L.shown);
+    const both = new Set(ids.filter((id, i) => id !== c.ids[i]));
+    if (!both.size) return pruneCtx(c);
+    const cur = c.order[c.pos];
+    const seen = new Set([ids[cur]]);
+    const out = new Set();
+    for (const i of c.order) if (i !== cur && both.has(ids[i])) seen.has(ids[i]) ? out.add(i) : seen.add(ids[i]);
+    const past = Array.isArray(c.past) ? [...new Set(c.past.map(L.shown))] : c.past;
+    return pruneCtx({ ...c, ids, past }, out);
+  }
+  // Uma lista de ids com a mesma troca, sem pôr de novo uma que já está nela.
+  function relinked(list) {
+    const have = new Set(list);
+    return list.flatMap((id) => {
+      const to = L.shown(id);
+      if (to === id) return [id];
+      return have.has(to) ? [] : (have.add(to), [to]);
+    });
+  }
+  let restored = false; // antes disso não há o que trocar, e gravar apagaria o que estava guardado
+  V.on('gemeas', (news) => {
+    if (!restored) return;
+    P.queue = relinked(P.queue);
+    if (P.ctx) P.ctx = relink(P.ctx);
+    if (inList) inList = listIds();
+    if (opened && news.has(opened.id)) opened = null;
+    if (news.has(loadedId)) loadedId = news.get(loadedId); // o som continua, do arquivo que já estava aberto
+    for (const x of [resume, redo]) if (x && news.has(x.id)) x.id = news.get(x.id);
+    if (news.has(P.current)) {
+      P.current = news.get(P.current);
+      V.emit('track', L.tracks.get(P.current));
+    }
+    V.emit('queue');
+    persist();
+  });
 
   async function restore() {
     let s = await store.kv('player', null);
@@ -945,18 +1037,20 @@
       }
       P.muted = !!s.muted;
       P.rg = !!s.rg;
-      P.queue = (s.queue || []).filter((id) => L.tracks.has(id));
+      P.queue = relinked(s.queue || []).filter((id) => L.tracks.has(id));
       const c = s.ctx;
       const valid = c && Array.isArray(c.ids) && Array.isArray(c.order) && c.ids.length === c.order.length && c.pos >= 0 && c.pos < c.order.length;
-      if (valid && c.order.every((i) => Number.isInteger(i) && i >= 0 && i < c.ids.length)) P.ctx = pruneCtx(c);
+      if (valid && c.order.every((i) => Number.isInteger(i) && i >= 0 && i < c.ids.length)) P.ctx = relink(c);
       P.fromQueue = !!s.fromQueue && !!P.ctx;
       inList = listIds();
-      if (s.current && L.tracks.has(s.current)) P.current = s.current;
+      const cur = s.current && L.shown(s.current);
+      if (cur && L.tracks.has(cur)) P.current = cur;
       const h = s.heard;
-      if (P.current && h && h.id === P.current && h.at > 0) resume = { id: h.id, at: +h.at, s: Math.max(0, +h.s || 0) };
+      if (P.current && h && L.shown(h.id) === P.current && h.at > 0) resume = { id: P.current, at: +h.at, s: Math.max(0, +h.s || 0) };
     }
+    restored = true;
     const pos = fromMirror && s.pos ? s.pos : await store.kv('pos', null);
-    if (P.current && pos && pos.id === P.current) P.pendingTime = +pos.t || 0;
+    if (P.current && pos && L.shown(pos.id) === P.current) P.pendingTime = +pos.t || 0;
     applyVolume();
     if (P.current) V.emit('track', L.tracks.get(P.current));
     V.emit('mode');
@@ -976,7 +1070,7 @@
   // A biblioteca mudou (remoções): tira do player o que sumiu.
   V.on('library', () => {
     P.queue = P.queue.filter((id) => L.tracks.has(id));
-    if (P.ctx && !P.ctx.ids.every((id) => L.tracks.has(id))) P.ctx = pruneCtx(P.ctx);
+    if (P.ctx) P.ctx = P.ctx.ids.every((id) => L.tracks.has(id)) ? follow(P.ctx) : pruneCtx(P.ctx);
     if (P.current && !L.tracks.has(P.current)) {
       token++; // um load() dessa música ainda esperando o arquivo não pode mais tocá-la
       wants = false;
@@ -1016,7 +1110,7 @@
 
   Object.assign(P, {
     unlock, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
-    playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, level, restore, isPlaying, isOn, time, duration, retry, flush,
+    playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, sleepIn, level, restore, isPlaying, isOn, time, duration, retry, flush,
     isBusy: () => wants, // também no instante entre uma música e outra
     isLoaded: () => loadedId === P.current,
     currentFile: () => loadedId === P.current ? loadedFile : null,

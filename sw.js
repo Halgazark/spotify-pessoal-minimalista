@@ -26,6 +26,7 @@ const SHELL = [
   "js/store.js",
   "js/tags.js",
   "js/library.js",
+  "js/repetidas.js",
   "js/artwork.js",
   "js/letras.js",
   "js/retro.js",

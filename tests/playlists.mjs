@@ -136,6 +136,31 @@ async function computador() {
     await gone();
   });
 
+  await step('com a tela de montar aberta, o que sai da biblioteca não deixa uma linha vazia', async () => {
+    const rows = () => js(() => [...document.querySelectorAll('#mt-a .mt-r')].map((r) => r.dataset.id || r.dataset.grp || ''));
+    const leave = (ids) => js((ids) => (ids.forEach((id) => V.lib.tracks.delete(id)), V.lib.rebuild(), V.emit('library')), ids); // apagada, ou agora escondida (repetidas.js)
+    await js(() => ((window.__todas = [...V.lib.tracks]), void V.montar.open()));
+    await builder();
+    const [, second] = await rows();
+    await leave([second]);
+    ok(!(await rows()).some((id) => !id || id === second), 'ficou uma linha vazia nas sugestões');
+    await p.locator('.mt-chips [data-src="albums"]').click();
+    await p.locator('#mt-a .mt-r.grp').first().click();
+    const album = await rows();
+    await leave([album[0]]);
+    ok((await rows()).join() === album.slice(1).join(), 'o álbum aberto não acompanhou: ' + (await rows()).join());
+    await leave(album);
+    ok((await js(() => document.querySelector('.mt-into').hidden)) && !(await rows()).includes(''), 'o álbum saiu da biblioteca e continuou aberto');
+    await js(() => {
+      V.lib.tracks.clear();
+      for (const [id, t] of window.__todas) V.lib.tracks.set(id, t);
+      V.lib.rebuild();
+      V.emit('library');
+    });
+    await p.keyboard.press('Escape');
+    await gone();
+  });
+
   await step('na tela de montar, nenhum botão deixa o foco cair fora dela, e rolar a lista não o tira da linha', async () => {
     await p.setViewportSize({ width: 1360, height: 560 }); // baixa: a primeira linha sai de vista ao rolar
     await js(() => void V.montar.open());

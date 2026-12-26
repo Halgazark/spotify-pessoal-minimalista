@@ -118,6 +118,7 @@ async function saved() {
     if (!!r.liked !== !!t.liked || (r.plays || 0) !== (t.plays || 0)) return `“${t.title}”: a curtida ou a contagem gravada é outra`;
     rows.delete(t.id);
   }
+  for (const id of L.spare.keys()) if (!rows.delete(id)) return 'uma cópia escondida não está gravada'; // a mesma música em outro arquivo (repetidas.js)
   if (rows.size) return `${rows.size} músicas gravadas que não estão na biblioteca`;
   const pls = new Map((await S.all('playlists')).map((p) => [p.id, p]));
   for (const p of L.playlists.values()) {
@@ -183,6 +184,14 @@ function invariants(deep) {
   if (main && !main.closest('[inert]') && main.scrollWidth > main.clientWidth + 1) {
     const lim = main.getBoundingClientRect().left + main.clientWidth;
     const who = [...main.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > lim + 1).slice(-2).map((e) => `${e.tagName.toLowerCase()}.${String(e.className.baseVal ?? e.className).trim().replace(/\s+/g, '.')}`);
+    // Nenhuma caixa passa: é um texto que sai da caixa dele (uma palavra enorme, que não quebra).
+    const words = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    while (!who.length && words.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(words.currentNode);
+      const e = words.currentNode.parentElement;
+      if (range.getBoundingClientRect().right > lim + 1 && getComputedStyle(e).overflowX === 'visible') who.push(`o texto “${words.currentNode.data.trim().slice(0, 20)}” de ${e.tagName.toLowerCase()}.${e.className} em .${e.parentElement.className}`);
+    }
     out.push(`a tela passa da largura (${main.scrollWidth} de ${main.clientWidth}) em ${location.hash}: ${who.join(', ')}`);
   }
   for (const el of document.querySelectorAll('#layer .menu, #layer .dlg')) {

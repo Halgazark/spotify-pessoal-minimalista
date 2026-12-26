@@ -219,20 +219,23 @@
   // A mesma música nos dois aparelhos: cópia recebida mantém o id de lá; arquivos iguais importados
   // nos dois (ids diferentes) se acham pelo tamanho + nome do arquivo.
   const tkey = (t) => (t ? (t.size || 0) + ':' + String(t.name || String(t.path || '').split('/').pop()).toLowerCase() : '');
+  // Uma música que está em mais de um arquivo (repetidas.js) vale pelo que aparece, seja qual for o arquivo de que se fala.
   let keyIdx = null;
   let keyVer = -1;
   function byKey() {
-    if (keyIdx && keyVer === L.ver && keyIdx.n === L.tracks.size) return keyIdx.map;
+    const n = L.tracks.size + L.spare.size;
+    if (keyIdx && keyVer === L.ver && keyIdx.n === n) return keyIdx.map;
     const map = new Map();
-    for (const t of L.tracks.values()) if (t.src !== 'demo') map.set(tkey(t), t);
-    keyIdx = { map, n: L.tracks.size };
+    for (const m of [L.spare, L.tracks]) for (const t of m.values()) if (t.src !== 'demo') map.set(tkey(t), t);
+    keyIdx = { map, n };
     keyVer = L.ver;
     return map;
   }
   function mapId(id, key) {
-    if (L.tracks.has(id)) return id;
+    const x = L.shown(id);
+    if (L.tracks.has(x)) return x;
     const t = key && byKey().get(key);
-    return t ? t.id : id;
+    return t ? L.shown(t.id) : id;
   }
   const real = (t) => !!t && t.src !== 'demo';
   // Músicas que este aparelho oferece a um par: guardadas aqui (cópia ou pasta vinculada), menos as
@@ -342,10 +345,13 @@
   V.on('removed', (list) => {
     if (applying || !S.pairs.length) return;
     const own = [];
+    const left = new Set(list.map((t) => t.id));
     for (const t of list) {
       if (!real(t) || t.src === 'session') continue;
-      if (t.from) excl.add(t.id); // cópia de outro aparelho apagada aqui: não vem de novo
-      else own.push([t.id, tkey(t)]);
+      const to = L.any(L.twin.get(t.id)); // t era uma cópia desta (repetidas.js)
+      const goes = to && !left.has(to.id); // e a música continua aqui, com ela
+      if (!t.from) own.push(goes ? [t.id, tkey(t), to.id, tkey(to), to.path] : [t.id, tkey(t)]);
+      else if (!goes && !(to && to.from)) excl.add(t.id); // música de outro aparelho apagada aqui: não vem de novo
     }
     if (list.some((t) => t.from)) saveExcl();
     for (let i = 0; i < own.length; i += 500) note({ k: 'rm', ids: own.slice(i, i + 500), t: Date.now() });
@@ -504,14 +510,25 @@
       case 'art':
         return applyArt(op.kind, op.key, op.v, op.t, fx);
       case 'rm': {
-        const gone = op.ids.filter((x) => Array.isArray(x) && typeof x[0] === 'string').map((x) => x[0]).filter((id) => {
-          const t = L.tracks.get(id);
-          return t && t.from === pair.id; // só as cópias que vieram dele; nunca uma música daqui
-        });
-        if (!gone.length) return false;
-        await quiet(() => L.removeTracks(gone));
-        fx.lib = true;
-        return true;
+        const from = copiesFrom(pair);
+        const news = new Map();
+        const gone = [];
+        for (const x of op.ids) {
+          const [id, , to, key, path] = Array.isArray(x) ? x : [];
+          for (const t of from.get(id) || []) {
+            if (okId(to) && (t.id === to || !L.any(to))) {
+              // Lá a música continua, em outro arquivo, que não está aqui. O mesmo com outro nome: a cópia daqui serve. Outro
+              // de verdade (o MP3 que virou FLAC): ela fica até o novo chegar, e até lá vale por ele.
+              if (parseInt(key, 10) === t.size) adopt(t, to, path);
+              else L.saveTrack(Object.assign(t, { old: to }));
+              if (to !== t.id) news.set(to, t.id);
+              fx.lib = true;
+            } else gone.push(t.id);
+          }
+        }
+        if (news.size) await learn(news, fx);
+        if (gone.length) await quiet(() => L.removeTracks([...new Set(gone)], true)), (fx.lib = true);
+        return !!gone.length || !!news.size;
       }
       case 'z':
         return clearUpTo(op.t, fx);
@@ -520,6 +537,118 @@
         return false; // juntadas todas de uma vez no fim, e repassadas de lá (bringEq)
     }
     return false;
+  }
+  const okId = (x) => typeof x === 'string' && /^t[0-9a-z]{1,16}$/.test(x);
+  const listOf = (x) => (Array.isArray(x) ? x.filter(okId) : []);
+  // As cópias daqui que vieram deste par, pelo id que o arquivo delas tem lá hoje (as) e pelo do que tomou o lugar dele
+  // (old). Sem as que a pessoa também tinha posto aqui por conta própria (own).
+  function copiesFrom(pair) {
+    const out = new Map();
+    for (const m of [L.tracks, L.spare])
+      for (const t of m.values())
+        if (t.from === pair.id && !t.own) for (const id of [t.as || t.id, t.old]) if (okId(id)) out.has(id) ? out.get(id).push(t) : out.set(id, [t]);
+    return out;
+  }
+  // No par, o arquivo desta cópia mudou de nome ou de pasta, e com isso de id: ela passa a fazer as vezes dele (as), sem
+  // baixar tudo de novo, com o endereço novo, que é o que junta as músicas de um álbum.
+  function adopt(t, id, path) {
+    const n = { ...t, as: id };
+    if (id === t.id) delete n.as; // voltou ao nome de antes
+    delete n.old;
+    if (typeof path === 'string' && path) (n.path = path.slice(0, 1000)), (n.name = n.path.split('/').pop());
+    (L.tracks.has(t.id) ? L.tracks : L.spare).set(t.id, n);
+    L.saveTrack(n);
+    return n;
+  }
+  // Estes ids, que não estão aqui, passam a valer por estas músicas. O que o diário já tinha com eles começa a contar.
+  async function learn(news, fx) {
+    const lost = (await R.load()).filter((e) => !L.find(e.id));
+    for (const [id, to] of news) news.set(id, L.shown(to)); // a que aparece, e não uma cópia dela
+    L.alias(news);
+    L.repoint(news);
+    const touched = new Set();
+    for (const e of lost) {
+      const t = L.find(e.id);
+      if (!real(t)) continue;
+      t.plays = (t.plays || 0) + 1;
+      if (e.at > (t.lastPlayed || 0)) t.lastPlayed = e.at;
+      touched.add(t);
+    }
+    if (touched.size) store.putMany('tracks', [...touched]).catch(() => {});
+    fx.lib = true;
+  }
+  // As músicas que estão, ou já estiveram, em mais de um arquivo (repetidas.js), para o par saber que os ids são da mesma:
+  // [id, tamanho, endereço, ids das cópias, ids dos arquivos que já saíram, as cópias tão boas quanto a que aparece].
+  function filesOut() {
+    const hidden = L.copies();
+    const past = new Map();
+    for (const id of L.was.keys()) {
+      const to = L.any(id) ? null : L.shown(id);
+      if (L.tracks.has(to)) past.has(to) ? past.get(to).push(id) : past.set(to, [id]);
+    }
+    const out = [];
+    for (const id of new Set([...hidden.keys(), ...past.keys()])) {
+      const t = L.tracks.get(id);
+      const twins = hidden.get(id) || [];
+      if (real(t)) out.push([id, t.size || 0, t.path || '', twins, past.get(id) || [], twins.filter((x) => V.repetidas.grade(L.spare.get(x)) >= V.repetidas.grade(t))]);
+    }
+    return out;
+  }
+  const cleanFiles = (list) =>
+    (Array.isArray(list) ? list : []).filter((x) => Array.isArray(x) && okId(x[0])).map((x) => [x[0], +x[1] || 0, x[2], listOf(x[3]), listOf(x[4]), listOf(x[5])]);
+  async function applyFiles(pair, files, fx) {
+    const from = copiesFrom(pair);
+    const news = new Map();
+    for (const [id, size, path, hidden, past] of files) {
+      const all = [id, ...hidden, ...past];
+      if (!L.any(id) && !(from.get(id) || []).some((t) => t.as === id)) {
+        const t = [id, ...past].flatMap((x) => from.get(x) || []).find((x) => x.size === size);
+        if (t) adopt(t, id, path);
+      }
+      const here = all.map(L.find).find(Boolean);
+      const to = here ? here.id : id;
+      for (const x of all) if (x !== to && !L.find(x) && L.shown(x) !== to) news.set(x, to);
+    }
+    if (news.size) await learn(news, fx);
+  }
+  // A lista do que o par tem agora, comparada com as cópias dele daqui: a de um arquivo que não existe mais lá fica marcada,
+  // e sai quando a música estiver aqui em outro (repetidas.js). Devolve os ids que vale buscar mesmo com a música aqui: os
+  // de um arquivo melhor que o daqui, ou que tomou o lugar dele.
+  function settle(pair, man, files) {
+    const more = new Map(files.map((x) => [x[0], x]));
+    const there = new Set(man.map((x) => Array.isArray(x) && x[0]));
+    const now = new Map();
+    for (const [id, , , hidden, past] of files) {
+      for (const x of [id, ...hidden]) there.add(x);
+      for (const x of past) now.set(x, id);
+    }
+    const marks = [];
+    for (const m of [L.tracks, L.spare])
+      for (const t of m.values()) {
+        if (t.from !== pair.id) continue;
+        const as = t.as && !there.has(t.as) && there.has(t.id) ? undefined : t.as;
+        const old = there.has(as || t.id) ? undefined : now.get(as || t.id) || 1;
+        if (as === t.as && old === t.old) continue;
+        if (!as) delete t.as;
+        if (old) t.old = old;
+        else delete t.old;
+        marks.push(t);
+      }
+    if (marks.length) store.putMany('tracks', marks).catch(() => {}), L.changed();
+    const want = new Set();
+    let copies = null;
+    for (const x of man) {
+      const id = Array.isArray(x) && okId(x[0]) && !L.any(x[0]) ? x[0] : null;
+      const t = id && L.find(id);
+      if (!t || t.from !== pair.id || t.own) continue;
+      const [, , path, hidden, , equal] = more.get(id) || [id, 0, '', [], [], []];
+      const mine = [t.id, ...L.twinsOf(t.id, (copies = copies || L.copies()))].map(L.any).filter((y) => y.from === pair.id);
+      if (mine.some((y) => !y.old && (y.as === id || !hidden.includes(y.as || y.id) || equal.includes(y.as || y.id)))) continue;
+      const file = mine.find((y) => y.old && y.size === x[2]);
+      if (file) adopt(file, id, path);
+      else want.add(id);
+    }
+    return want;
   }
   // Pede mais músicas ao par (regra nova, "Receber de novo", curtida de uma música que não está aqui).
   // Uma conexão que já fez o plano não sabe do pedido: ela não o apaga ao terminar, e outra começa.
@@ -611,8 +740,9 @@
     const count = new Map();
     const last = new Map();
     for (const e of left) {
-      count.set(e.id, (count.get(e.id) || 0) + 1);
-      if (e.at > (last.get(e.id) || 0)) last.set(e.id, e.at);
+      const id = L.shown(e.id);
+      count.set(id, (count.get(id) || 0) + 1);
+      if (e.at > (last.get(id) || 0)) last.set(id, e.at);
     }
     const touched = [];
     for (const tr of L.tracks.values()) {
@@ -638,7 +768,7 @@
     const changedAt = new Set(added.concat(grown).map((e) => e.at));
     const touched = new Map();
     for (const e of added) {
-      const t = L.tracks.get(e.id);
+      const t = L.find(e.id);
       if (t && t.src !== 'demo') {
         t.plays = (t.plays || 0) + 1;
         if (e.at > (t.lastPlayed || 0)) t.lastPlayed = e.at;
@@ -688,13 +818,15 @@
     for (const t of L.tracks.values()) if (real(t) && (t.liked || t.likedAt)) lk.push([t.id, tkey(t), t.liked || 0, t.likedAt || t.liked || 0]);
     const art = [];
     for (const kind of ['r', 'a']) for (const [key, v] of L.art[kind]) art.push([kind, key, artOut(v)]);
+    const who = (id) => [L.shown(id), tkey(L.find(id)) || null];
     return {
       v: 1,
       from: S.me.id,
       seq,
       ops: log.filter((e) => e.seq > pair.ack && e.skip !== pair.id).map((e) => [e.seq, e.op]),
-      listens: diary.filter((e) => !/^demo-/.test(e.id) && e.at > zera).map((e) => [e.id, tkey(L.tracks.get(e.id)) || null, e.at, e.s, e.ti, e.ar, e.al]),
-      hist: L.history.filter((h) => !/^demo-/.test(h.id)).map((h) => [h.id, tkey(L.tracks.get(h.id)) || null, h.at, h.src || null]),
+      files: filesOut(),
+      listens: diary.filter((e) => !/^demo-/.test(e.id) && e.at > zera).map((e) => [...who(e.id), e.at, e.s, e.ti, e.ar, e.al]),
+      hist: L.history.filter((h) => !/^demo-/.test(h.id)).map((h) => [...who(h.id), h.at, h.src || null]),
       likes: lk,
       pls: [...L.playlists.values()].map(plOut),
       pd,
@@ -714,6 +846,7 @@
     await applyOps(pair, ops, fx);
     pair.got = Math.max(before, pair.got, +st.seq || 0);
     if (st.zera > zera) await clearUpTo(+st.zera, fx);
+    await applyFiles(pair, cleanFiles(st.files), fx); // antes do resto, que fala das músicas pelos ids de lá
     // Tocadas recentemente: junta as duas listas pelo momento (antes das escutas, que não trazem
     // o contexto de onde a música tocou).
     const have = new Set(L.history.map((h) => h.at + '|' + h.id));
@@ -750,7 +883,7 @@
     if (V.art && V.art.keepAll) V.art.keepAll(); // cópias das imagens da internet escolhidas lá
     return fx;
   }
-  // Músicas que este aparelho oferece ao par: [id, key, tamanho, capa, liked].
+  // Músicas que este aparelho oferece ao par: [id, key, tamanho, capa].
   function manifest(pair) {
     const out = [];
     for (const t of L.tracks.values()) if (offered(t, pair)) out.push([t.id, tkey(t), t.size || 0, t.cover || null]);
@@ -1064,7 +1197,7 @@
     if (old) was.add(old.id);
     if (was.size) {
       const moved = [];
-      for (const t of L.tracks.values()) if (was.has(t.from)) (t.from = p.id), moved.push(t);
+      for (const m of [L.tracks, L.spare]) for (const t of m.values()) if (was.has(t.from)) (t.from = p.id), moved.push(t);
       if (moved.length) await store.putMany('tracks', moved).catch(() => {});
       for (const k of was) delete gone[k];
       await store.setKv('sync:antigos', gone).catch(() => {});
@@ -1503,6 +1636,8 @@
       timer: 0,
       closed: false,
       peerLikes: new Set(),
+      files: [], // as músicas que o par tem em mais de um arquivo (filesOut)
+      up: new Set(), // as que vale buscar mesmo já estando aqui (settle)
       // O que cada lado ofereceu de endereço e até onde a conexão chegou (para explicar uma falha).
       net: { mine: new Set(), peer: new Set(), myPub: new Set(), peerPub: new Set(), ice: 'new', up: false, opened: false, gotPeer: false, tries: null, home: new Set(), peerHome: new Set(), base: '', doors: new Map(), bare: false, sought: new Set(), hunt: false, via: null, near: false },
     };
@@ -1744,8 +1879,9 @@
       const n = new Map();
       const last = new Map();
       for (const e of diary) {
-        n.set(e.id, (n.get(e.id) || 0) + 1);
-        if (e.at > (last.get(e.id) || 0)) last.set(e.id, e.at);
+        const id = L.shown(e.id);
+        n.set(id, (n.get(id) || 0) + 1);
+        if (e.at > (last.get(id) || 0)) last.set(id, e.at);
       }
       s.counts = { n, last };
       s.countsN = diary.length;
@@ -1775,7 +1911,7 @@
     broken.delete(id);
   }
   async function provideTrack(s, id) {
-    const t = typeof id === 'string' && L.tracks.get(id);
+    const t = typeof id === 'string' && L.any(id);
     if (!t || !offered(t, s.pair)) return sendCtl(s, { t: 'miss', id, why: 'gone' });
     let file;
     try {
@@ -1787,7 +1923,7 @@
       return sendCtl(s, { t: 'miss', id, why: perm ? 'perm' : 'gone' });
     }
     const n = (await counts(s)).n.get(t.id) || 0;
-    const { src, rootId, from, plays, lastPlayed, ...rec } = t;
+    const { src, rootId, from, own, old, as, plays, lastPlayed, ...rec } = t;
     rec.extra = Math.max(0, (plays || 0) - n); // plays de antes do diário (o diário vai inteiro no estado)
     rec.lastPlayed = lastPlayed || 0;
     let lyr = null;
@@ -1811,6 +1947,7 @@
         const st = await unpack(bytes, b.meta.z);
         if (!st || st.from !== s.pair.peer.id) return endSession(s, false, 'estado inválido');
         for (const x of Array.isArray(st.likes) ? st.likes : []) if (Array.isArray(x) && x[2]) s.peerLikes.add(x[0]);
+        s.files = cleanFiles(st.files);
         await mergeState(s.pair, st);
         s.state = true;
         savePairs();
@@ -1845,10 +1982,13 @@
     const keys = byKey();
     const fav = [];
     const rest = [];
+    // A pessoa apagou daqui esta música, com este id ou com outro que ela já teve.
+    const more = new Map(s.files.map((x) => [x[0], [...x[3], ...x[4]]]));
+    const dropped = (id) => [id, ...(more.get(id) || [])].some((x) => excl.has(x) || excl.has(L.was.get(x)));
     for (const x of s.man) {
-      if (!Array.isArray(x) || typeof x[0] !== 'string' || !/^t[0-9a-z]{1,16}$/.test(x[0])) continue;
+      if (!Array.isArray(x) || !okId(x[0])) continue;
       const [id, key, size, cover] = x;
-      if (L.tracks.has(id) || keys.has(key) || excl.has(id)) continue;
+      if (L.any(id) || (L.find(id) && !s.up.has(id)) || keys.has(key) || dropped(id)) continue;
       const item = { id, size: +size || 0, cover: typeof cover === 'string' ? cover : null, key };
       (s.peerLikes.has(id) || inPl.has(id) ? fav : rest).push(item);
     }
@@ -1861,6 +2001,7 @@
     if (s.planned || !s.state || !s.man) return;
     s.planned = true;
     const pair = s.pair;
+    s.up = settle(pair, s.man, s.files);
     let rule = pair.rule;
     const free = await store.free(); // null: o navegador não diz (noRoom cuida da falta de espaço)
     if (s.closed) return;
@@ -1918,7 +2059,7 @@
     const needCovers = new Set([...s.held].filter((c) => !L.covers.has(c)));
     const n0 = needCovers.size;
     for (const x of s.man) {
-      const t = Array.isArray(x) && L.tracks.get(x[0]);
+      const t = Array.isArray(x) && L.find(x[0]);
       if (t && t.cover && t.cover === x[3] && !L.covers.has(t.cover)) needCovers.add(t.cover);
     }
     s.fix = needCovers.size - n0;
@@ -1999,7 +2140,7 @@
   let rebuiltAt = 0;
   async function takeTrack(s, meta, parts, size) {
     const r = meta && meta.rec;
-    if (!r || typeof r.id !== 'string' || !/^t[0-9a-z]{1,16}$/.test(r.id) || L.tracks.has(r.id)) return;
+    if (!r || !okId(r.id) || L.any(r.id)) return;
     if (size !== +meta.bytes) return void s.recv.miss++; // chegou incompleta
     const t = { id: r.id };
     for (const k of STR) t[k] = text(r[k], 1000);
@@ -2007,6 +2148,7 @@
     t.artists = Array.isArray(r.artists) ? r.artists.filter((a) => typeof a === 'string' && a).slice(0, 30).map((a) => a.slice(0, 300)) : [];
     t.compilation = !!r.compilation;
     t.lossless = !!r.lossless;
+    if (r.solo) t.solo = 1;
     if (Number.isFinite(r.rgTrack)) t.rgTrack = r.rgTrack;
     if (Number.isFinite(r.rgAlbum)) t.rgAlbum = r.rgAlbum;
     t.cover = typeof r.cover === 'string' && /^c[0-9a-z]+$/.test(r.cover) ? r.cover : null;
@@ -2026,9 +2168,9 @@
       const web = L.cleanLyrWeb(r.lyrWeb);
       if (web && (web.k === 'none' || (t.lyr > 0) === ['auto', 'mine', 'own'].includes(web.k))) t.lyrWeb = web;
       // Plays: os de antes do diário (extra) + as escutas desta música no diário daqui, que já é a
-      // junção dos dois aparelhos.
+      // junção dos dois aparelhos. Se ela já está aqui em outro arquivo do par, os de antes já estão com ele (library.js, pass).
       const c = await counts(s);
-      t.plays = Math.max(0, Math.round(+r.extra || 0)) + (c.n.get(t.id) || 0);
+      t.plays = (L.find(t.id) ? 0 : Math.max(0, Math.round(+r.extra || 0))) + (c.n.get(t.id) || 0);
       t.lastPlayed = Math.max(t.lastPlayed, c.last.get(t.id) || 0);
       t.artists = L.creditsOf(t.artists, t.title);
       await store.put('tracks', t);
@@ -2377,7 +2519,7 @@
   };
   // Só para os testes (tests/sync.test.mjs).
   S._t = {
-    seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, cleanPair, candKind, noteCands, netSummary, around, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted,
+    seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, cleanPair, candKind, noteCands, netSummary, around, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted, settle, cleanFiles,
     get log() {
       return log;
     },

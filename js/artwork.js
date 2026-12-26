@@ -40,6 +40,7 @@
   const API = 'https://api.deezer.com/';
   const GAP = 250; // ms entre pedidos: 4 por segundo (o Deezer não publica um limite; bibliotecas da comunidade citam 50 a cada 5 s)
   const WAIT = 10000; // tempo máximo de um pedido
+  const PAUSE = 2 * 60000; // quanto esperar para continuar uma busca que parou
   const AGAIN = 30 * 864e5; // quanto esperar para procurar de novo o que não achou
   const LIMIT = 4; // pedidos de créditos de música por artista, no máximo
   const MAX_IMG = 8 * 1024 * 1024; // tamanho máximo de uma imagem baixada
@@ -60,7 +61,7 @@
     done: 0,
     total: 0,
     found: 0,
-    error: '', // '', 'rede' ou 'limite'
+    error: '', // '', 'rede' (sem internet), 'fora' (o Deezer não respondeu) ou 'limite'
     saving: 0, // imagens na fila para guardar no aparelho
   };
 
@@ -375,8 +376,10 @@
     keep(kind, key); // baixa sem esperar: a busca segue
   }
   let again = null;
+  let late = false; // a biblioteca mudou no meio da busca: ao terminar, ela procura o que chegou
   async function run(force) {
     if (!A.available || !A.on || A.running) return;
+    late = false;
     if (force) forget();
     const { rs, as } = todo(force);
     if (!rs.length && !as.length) {
@@ -410,18 +413,21 @@
       }
     } catch (e) {
       if (e.message !== 'parado') {
-        A.error = e.message === 'limite' ? 'limite' : 'rede';
-        // Sem internet, tenta quando a conexão voltar ('online'); com o limite, daqui a 2 minutos.
-        if (A.error === 'limite') again = setTimeout(() => run(), 120000);
+        // Um pedido sem resposta com a internet ligada é um soluço do Deezer ou do Wi-Fi: não espera o evento 'online'.
+        A.error = e.message === 'limite' ? 'limite' : typeof navigator !== 'undefined' && navigator.onLine === false ? 'rede' : 'fora';
+        again = setTimeout(() => run(), PAUSE);
       }
     } finally {
       A.running = false;
       progress();
       keepAll(force); // o que ainda não tem cópia no aparelho
+      if (late && !A.error) run();
     }
   }
   const soon = u.debounce(() => {
-    if (A.on && !L.importing) run();
+    if (!A.on || L.importing) return;
+    if (A.running) late = true;
+    else run();
   }, 8000);
 
   /* ---------- cópias no aparelho ---------- */
@@ -540,7 +546,7 @@
     V.on('library', soon);
     addEventListener('online', () => {
       keepAll(true);
-      if (A.on && A.error === 'rede') run();
+      if (A.on && A.error && A.error !== 'limite') run();
     });
     setTimeout(() => (A.on ? run() : keepAll()), 3000); // run() termina chamando keepAll()
   }
@@ -565,6 +571,7 @@
     if (A.running) return `Procurando: ${A.done} de ${A.total}…`;
     if (A.error === 'rede') return 'Sem internet agora. A busca continua quando a conexão voltar.';
     if (A.error === 'limite') return 'O Deezer pediu uma pausa. A busca continua em 2 minutos.';
+    if (A.error) return 'O Deezer não respondeu agora. A busca continua em 2 minutos.';
     let photos = 0;
     let covers = 0;
     let left = 0; // ainda sem cópia no aparelho
@@ -597,7 +604,7 @@
   // kind: 'r' (artista, pelo id do artista) ou 'a' (álbum, pelo id do álbum).
   async function pick(kind, id) {
     const UI = V.ui;
-    const it = kind === 'r' ? L.artists.get(id) : L.albums.get(id);
+    const it = kind === 'r' ? L.artists.get(id) : L.album(id);
     if (!it || (kind === 'a' && it.loose)) return;
     const key = kind === 'r' ? it.key : it.id;
     const cur = L.art[kind].get(key);
@@ -619,6 +626,7 @@
       wide: true,
       body,
       actions,
+      focus: UI.FINE ? '' : '.pick-q .btn', // no toque, o foco no campo abriria o teclado por cima das imagens
       onOpen(box) {
         if (!A.available) return;
         const input = box.querySelector('#pick-q');

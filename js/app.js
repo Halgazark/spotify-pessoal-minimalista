@@ -18,10 +18,11 @@
     return l && l._list && r ? { list: l._list, k: +r.dataset.k, id: r.dataset.id } : null;
   };
   // webArt e webLyr: a busca de fotos e capas e a de letras, ligada (true), recusada (false) ou ainda sem
-  // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js).
+  // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js). repeated: a pessoa já
+  // soube que há músicas repetidas escondidas.
   const saveSettings = () => {
-    const { dynColor, webArt, webLyr, layout, verso } = UI.settings;
-    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout, verso });
+    const { dynColor, webArt, webLyr, layout, verso, repeated } = UI.settings;
+    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout, verso, repeated });
   };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
@@ -116,6 +117,7 @@
     },
     'q-save': () => UI.saveQueue(),
     'add-current': (el) => UI.addCurrent(el),
+    nap: (el) => UI.napMenu(el),
     // Várias músicas selecionadas (a barra #selbar).
     'sel-add': (el) => UI.menu(el, UI.playlistSub(UI.selIds(), UI.selClear)(), 'Adicionar à playlist'),
     'sel-queue': () => (UI.queueMany(UI.selIds()), UI.selClear()),
@@ -227,6 +229,7 @@
     'my-videos': () => V.trecho.videos(),
     export: () => V.plat.exportBackup(),
     'import-backup': () => $('#in-backup').click(),
+    repeated: () => UI.repeated(),
     'remove-demo': async () => {
       const n = await L.removeDemo();
       UI.toast(u.plural(n, 'exemplo removido', 'exemplos removidos'));
@@ -291,6 +294,7 @@
     }
   });
   document.addEventListener('contextmenu', (e) => {
+    if (UI.FINE && P.current && e.target.closest('.bar-now')) return e.preventDefault(), UI.trackMenu({ x: e.clientX, y: e.clientY }, P.current); // a música que toca, na barra
     const m = e.target.closest('[data-menu]');
     if (!m || !m.dataset.menu || e.target.closest('.tl')) return;
     e.preventDefault();
@@ -461,6 +465,7 @@
     for (const k of ['webArt', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
     UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
     UI.settings.verso = settings.verso !== false;
+    UI.settings.repeated = settings.repeated === true;
     UI.settings.sorts = (await V.store.kv('sorts', {})) || {};
     await L.load();
     V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada
@@ -488,6 +493,7 @@
     V.pwa.start();
     V.art.start();
     V.letras.start();
+    V.repetidas.start(); // confere as cópias idênticas, com calma, e apaga as que sobram
     V.devices.start(); // aparelhos conectados; e o link do QR, se a Trilha abriu por ele
     // Com o disco quase cheio, o navegador apaga os dados de quem não pediu proteção, e só atende ao pedido de um app
     // instalado ou de um site muito usado: a Trilha pede a cada abertura, até conseguir. Com uma pasta vinculada, são as

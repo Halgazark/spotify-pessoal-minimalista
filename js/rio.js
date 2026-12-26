@@ -66,7 +66,7 @@
   const newItem = () => ({ art: tile('plus', ' new'), title: 'Nova playlist', sub: 'Junte músicas do seu jeito', label: 'Nova playlist', run: () => UI.newPlaylist() });
   function srcItem(s) {
     switch (s.type) {
-      case 'album': return albumItem(L.albums.get(s.id));
+      case 'album': return albumItem(L.album(s.id));
       case 'artist': return artistItem(L.artists.get(s.id));
       case 'playlist': return playlistItem(L.playlists.get(s.id));
       case 'liked': return likedItem();
@@ -157,7 +157,7 @@
     const { type, id, name } = r.src;
     const src = srcItem({ type, id }) || {};
     const secs = r.ids.reduce((s, x) => s + ((L.tracks.get(x) || {}).duration || 0), 0);
-    const al = type === 'album' && L.albums.get(id);
+    const al = type === 'album' && L.album(id);
     const sub = [al && al.artist, u.plural(r.ids.length, 'música', 'músicas'), secs && u.fmtLong(secs)].filter(Boolean).join(' · ');
     const b = (act, ic, label) => `<button class="ib" data-rio="${act}" aria-label="${label}" title="${label}">${icon(ic)}</button>`;
     return `${b('back', 'left', 'Voltar')}<span class="fx-in-art${src.round ? ' round' : ''}">${src.art || ''}</span><div class="fx-ct"><b>${esc(name)}</b><span>${esc(sub)}</span></div><div class="fx-in-acts">${r.ids.length ? UI.playBtn('play', F.into.ctx, name, 'data-rio="play"') : ''}${r.ids.length > 1 ? `<button class="ib mode" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="${P.shuffle}" title="Aleatório (S)">${icon('shuffle')}</button>` : ''}${type === 'playlist' ? b('add', 'plus', 'Adicionar músicas') : ''}${b('more', 'more', 'Mais opções')}</div>`;

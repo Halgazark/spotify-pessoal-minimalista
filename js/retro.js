@@ -96,7 +96,7 @@
     end();
     const t = L.tracks.get(id);
     if (!t || !(at > 0)) return null;
-    let e = (R.log || fresh).find((x) => x.at === at && x.id === id);
+    let e = (R.log || fresh).find((x) => x.at === at && (x.id === id || L.shown(x.id) === id));
     if (!e && R.log) return null; // não está no diário (foi apagado): não volta
     if (!e) fresh.push((e = { id, at, s: 0, ...snap(t) })); // load junta com o registro do banco
     e.s = Math.max(e.s, Math.round(secs || 0));
@@ -298,7 +298,7 @@
   /* ---------- as contas ---------- */
   // Quem é a música de um registro: a da biblioteca, se ainda existe; senão, o que o registro guardou.
   function who(e) {
-    const t = L.tracks.get(e.id);
+    const t = L.find(e.id);
     // Registros de antes da 1.3 podem ter "A; B" como um nome só: separa com as mesmas regras.
     const names = t ? L.artistsOf(t) : L.creditNames(L.splitNames(e.ar));
     return { t, title: (t ? t.title : e.ti) || 'Sem título', names, album: t ? t.album : e.al };

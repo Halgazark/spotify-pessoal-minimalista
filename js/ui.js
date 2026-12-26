@@ -122,7 +122,11 @@
   const eq = (playing) => `<span class="eq${playing ? '' : ' paused'}" aria-hidden="true"><i></i><i></i><i></i></span>`;
   // De onde a música que toca veio, escrito como em data-ctx ('album:…', 'liked'...).
   const srcCtx = (s) => (!s ? '' : s.type === 'search' ? (s.id === UI.q ? 'search' : '') : ['liked', 'mix', 'songs'].includes(s.type) ? s.type : `${s.type}:${s.id}`);
-  const ctxOn = (ctx) => !!P.current && !!P.ctx && srcCtx(P.ctx.src) === ctx;
+  function ctxOn(ctx) {
+    if (!P.current || !P.ctx) return false;
+    const a = String(ctx).startsWith('album:') && L.album(ctx.slice(6)); // um álbum que se juntou a outro responde por esse
+    return srcCtx(P.ctx.src) === (a ? 'album:' + a.id : ctx);
+  }
   // O botão redondo de tocar um álbum, um artista, uma playlist...: quando o que toca vem dali, ele pausa e continua, em
   // vez de começar tudo de novo. name: o que ele diz a um leitor de tela depois de "Tocar" ou "Pausar".
   function playBtn(cls, ctx, name = '', attrs = 'data-act="play"') {
@@ -208,8 +212,8 @@
     const id = rest.join(':');
     switch (type) {
       case 'album': {
-        const a = L.albums.get(id);
-        return a && { ids: a.tracks, src: { type, id, name: a.title } };
+        const a = L.album(id);
+        return a && { ids: a.tracks, src: { type, id: a.id, name: a.title } };
       }
       case 'artist': {
         const r = L.artists.get(id);
@@ -339,6 +343,7 @@
               { label: 'Adicionar à fila', icon: 'list', run: end(() => queueMany(ids)) },
               { label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub(ids, selClear) },
               { label: liked ? 'Descurtir' : 'Curtir', icon: liked ? 'heartf' : 'heart', run: end(() => likeMany(ids, !liked)) },
+              { label: 'Equalização…', icon: 'eq', run: end(() => void V.eqTela.open('l:sel', false, ids)) },
               '-',
             ]
           : []),
@@ -1079,7 +1084,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       ];
     };
   }
-  const openPlaylist = (p) => ({ key: 'playlist', action: 'Abrir', run: () => go({ v: 'playlist', id: p.id }) });
+  const openPlaylist = (p) => ({ key: 'playlist', action: 'Abrir', run: () => leaveTo({ v: 'playlist', id: p.id }) });
   function addTo(pid, ids) {
     const p = L.playlists.get(pid);
     if (!p) return;
@@ -1163,6 +1168,33 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     menu(anchor, playlistSub([P.current])(), 'Adicionar à playlist');
   }
 
+  /* O timer para parar de tocar (P.nap, player.js): fica no ⋯ da música que toca e, enquanto conta, também à vista: na barra,
+     em "Tocando agora" e no Fluxo. */
+  const NAPS = [[15, 'Em 15 minutos'], [30, 'Em 30 minutos'], [45, 'Em 45 minutos'], [60, 'Em 1 hora'], ['end', 'No fim desta música']];
+  const napMin = () => (P.nap && P.nap.at ? Math.max(1, Math.ceil((P.nap.at - Date.now()) / 60000)) : 0);
+  function setNap(min) {
+    P.sleepIn(min);
+    toast(!min ? 'Não vai mais parar de tocar.' : `Vai parar de tocar ${min === 'end' ? 'no fim desta música' : `em ${min === 60 ? '1 hora' : `${min} minutos`}`}.`, { key: 'timer' });
+  }
+  const napItems = () => [...(P.nap ? [{ label: 'Não parar mais', icon: 'x', run: () => setNap(0) }, '-'] : []), ...NAPS.map(([min, label]) => ({ label, icon: 'clock', ...(min === 'end' && P.nap ? { on: !!P.nap.end } : {}), run: () => setNap(min) }))];
+  function napMenu(el) {
+    menu(el, napItems(), 'Parar de tocar');
+    // Sem o timer, o botão dele some: o foco passa para um vizinho.
+    menuRefocus = () => (el.hidden ? el.closest('section, footer').querySelector('[data-act="np-menu"], #b-queue') : el).focus({ preventScroll: true });
+  }
+  function paintNap() {
+    const min = napMin();
+    const say = (time) => `Vai parar de tocar ${min ? `em ${time}` : 'no fim da música'}`;
+    for (const el of $$('.nap')) {
+      const text = el.querySelector('span');
+      el.hidden = !P.nap;
+      el.title = say(u.plural(min, 'minuto', 'minutos'));
+      el.setAttribute('aria-label', text ? say(`${min} min`) : el.title); // com o tempo à vista, o nome repete o que se lê
+      if (text) text.textContent = min ? `${min} min` : 'Fim da música';
+    }
+  }
+  V.on('nap', paintNap);
+
   // "Ir para o artista": com mais de um artista, abre a lista deles (como no Spotify).
   function artistItems(names, but) {
     const seen = new Set([but]);
@@ -1209,6 +1241,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         ...(now ? [{ label: 'Meus vídeos', icon: 'folder', run: () => void V.trecho.videos() }] : []), // compartilhar um trecho tem o botão dele, à vista
         ...(now && t.src !== 'demo' ? [{ label: t.lyr ? 'Trocar letra…' : 'Buscar letra…', icon: 'mic', run: () => void V.letras.pick(id) }] : []),
         { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('t:' + id) },
+        ...(now ? [{ label: !P.nap ? 'Parar de tocar…' : P.nap.end ? 'Vai parar no fim da música' : `Vai parar em ${napMin()} min`, icon: 'moon', sub: napItems }] : []),
         ...(now && !$('#np').hidden ? [] : [{ label: 'Detalhes do arquivo', icon: 'info', run: () => void details(t) }]), // em "Tocando agora", é uma das abas
         '-',
         { label: 'Remover da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk([id]) },
@@ -1239,14 +1272,15 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext(r.ids), toast('Vai tocar a seguir', { key: 'fila' })) },
       { label: 'Adicionar à fila', icon: 'list', run: () => queueMany(r.ids) },
     ];
+    const curve = { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('l:' + ctx) }; // a mesma em todas as músicas daqui
     if (type !== 'playlist') items.push({ label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub(r.ids, null, ['album', 'artist', 'genre', 'decade'].includes(type) ? r.src.name : '') });
     if (type === 'album') {
-      const a = L.albums.get(id);
-      const to = artistItems(a ? a.artists : []);
+      const a = L.album(id);
+      const to = [...artistItems(a ? a.artists : []), curve];
       if (a && !a.loose) to.push({ label: 'Trocar capa…', icon: 'image', run: () => void V.art.pick('a', id) });
-      if (to.length) items.push('-', ...to);
-      items.push('-', { label: 'Remover álbum da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk(r.ids, a && a.title) });
+      items.push('-', ...to, '-', { label: 'Remover álbum da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk(r.ids, a && a.title) });
     }
+    if ((type === 'liked' || type === 'genre') && r.ids.length) items.push('-', curve);
     if (type === 'artist') items.push('-', { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('a:' + r.src.name) }, { label: 'Trocar foto…', icon: 'image', run: () => void V.art.pick('r', id) });
     if (type === 'playlist') {
       const some = r.ids.length > 1;
@@ -1254,6 +1288,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         '-',
         { label: 'Adicionar músicas…', icon: 'plus', run: () => void V.montar.open(id) },
         ...(some ? [{ label: 'Editar…', icon: 'grip', run: () => void V.montar.open(id, 'list') }, { label: 'Ordenar', icon: 'sliders', sub: () => [...ORDERS.map(([key, label]) => ({ label, icon: 'sliders', run: () => sortPlaylist(id, key) })), { label: 'Embaralhar', icon: 'shuffle', run: () => sortPlaylist(id, 'shuffle') }] }] : []),
+        ...(r.ids.length ? [curve] : []),
         { label: 'Renomear', icon: 'edit', run: () => void renamePlaylist(id) },
         ...(r.ids.length ? [{ label: 'Duplicar', icon: 'copy', run: () => duplicatePlaylist(id) }] : []),
         '-',
@@ -1280,7 +1315,13 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const t = L.tracks.get(ids[0]);
     if (!t) return;
     const what = ids.length > 1 ? `${name ? `“${name}” (${u.plural(ids.length, 'música', 'músicas')})` : u.plural(ids.length, 'música', 'músicas')}` : `“${t.title}”`;
-    const where = t.src === 'handle' ? 'O arquivo continua na pasta.' : t.src === 'blob' ? (t.from ? 'A cópia guardada neste aparelho é apagada.' : 'A cópia guardada na Trilha é apagada; o arquivo original não é tocado.') : '';
+    const all = L.copies();
+    const files = ids.flatMap((id) => [id, ...L.twinsOf(id, all)]).map(L.any).filter(Boolean); // com os outros arquivos delas
+    const has = (src) => files.some((f) => f.src === src);
+    const kept = files.filter((f) => f.src === 'handle').length > 1 ? 'Os arquivos continuam na pasta' : 'O arquivo continua na pasta';
+    const some = files.filter((f) => f.src === 'blob').length > 1;
+    const lost = files.every((f) => f.from) ? (some ? 'As cópias guardadas neste aparelho são apagadas' : 'A cópia guardada neste aparelho é apagada') : some ? 'As cópias guardadas na Trilha são apagadas; os arquivos originais não são tocados' : 'A cópia guardada na Trilha é apagada; o arquivo original não é tocado';
+    const where = has('blob') ? `${lost}.` : has('handle') ? `${kept}.` : '';
     const note = V.devices ? V.devices.removeNote(ids) : '';
     if (!(await confirmDlg('Remover da biblioteca?', `${what} ${ids.length > 1 && !name ? 'saem' : 'sai'} da sua biblioteca. ${where} ${note}`.trim(), 'Remover', true))) return;
     await L.removeTracks(ids);
@@ -1295,6 +1336,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const openDialogs = new Set(); // o done() de cada diálogo aberto
   // Fecha todos, como o Esc (copias.js, quando outra cópia toma a vez: cancela um pareamento no meio).
   const closeDialogs = () => [...openDialogs].forEach((done) => done(null));
+  // Para o botão de um aviso, que fica por cima das janelas: sem fechá-las, a tela nova apareceria por baixo, e o foco iria
+  // com ela. A janela com algo por salvar pergunta antes, e a tela não muda.
+  const leaveTo = (route) => [...openDialogs].reverse().every((done) => !done.held() && (done(null), true)) && go(route);
   // A caixa tem tabindex -1: um clique no texto dela mantém o foco dentro da janela.
   // cls: classe da caixa, para um diálogo com desenho próprio (montar.js). focus: quem recebe o foco ao
   // abrir (sem ele, o primeiro campo ou o botão principal). onEsc: devolve true quando o Esc (ou o Voltar do
@@ -1329,6 +1373,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         if (ask) queueMicrotask(ask); // depois de este voltar para a pilha do Voltar: a pergunta fica por cima
         return !!ask;
       };
+      done.held = held;
       const stay = () => !!(onEsc && onEsc()) || held();
       const esc1 = () => (stay() ? (back = onBack(esc1)) : done(null));
       let back = onBack(esc1);
@@ -1409,6 +1454,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       ['Arquivo', t.path],
       ['Tamanho', t.size ? u.fmtBytes(t.size) : '—'],
       ['Guardado', where],
+      ...L.twinsOf(t.id).map((id) => ['Também em', `${L.any(id).path}${L.quality(L.any(id)) ? ` (${L.quality(L.any(id))})` : ''}`]), // a mesma música em outro arquivo (repetidas.js)
       ['Adicionada em', t.added ? new Date(t.added).toLocaleDateString('pt-BR') : '—'],
       ['Tocada', u.plural(t.plays || 0, 'vez', 'vezes')],
     ];
@@ -1976,7 +2022,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!job || !job.total) return toast(job && job.kept ? `Nenhuma música na pasta agora. ${job.kept === 1 ? 'A que ela tinha continua' : `As ${u.num(job.kept)} que ela tinha continuam`} na biblioteca.` : 'Nenhum arquivo de áudio encontrado nessa pasta.', { ms: 5000 });
     const parts = [];
     if (job.added) parts.push(u.plural(job.added, 'música adicionada', 'músicas adicionadas'));
-    if (job.updated) parts.push(u.plural(job.updated, 'já estava', 'já estavam') + ' na biblioteca');
+    const had = job.updated + job.twins; // o mesmo arquivo, ou outro da mesma música
+    if (had) parts.push(u.plural(had, 'já estava', 'já estavam') + ' na biblioteca');
+    if (job.better) parts.push(u.plural(job.better, 'já estava, e este arquivo é melhor', 'já estavam, e estes arquivos são melhores'));
     if (job.removed) parts.push(u.plural(job.removed, 'sumiu da pasta', 'sumiram da pasta'));
     if (job.kept) parts.push(u.plural(job.kept, 'ausente continua', 'ausentes continuam') + ' na biblioteca');
     if (job.failed) parts.push(u.plural(job.failed, 'com erro', 'com erro'));
@@ -2058,6 +2106,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const name = src && src.name ? (src.type === 'search' ? src.name : `“${src.name}”`) : '';
     const msg = src && src.type === 'songs' ? 'Todas as suas músicas já tocaram.' : shuffle ? `Todas as músicas ${name ? 'de ' + name : 'da lista'} já tocaram.` : `${name || 'A lista'} terminou.`;
     toast(msg, { key: 'parou', keep: true, ms: 8000, action: 'Tocar de novo', run: () => P.play() });
+  });
+  // O timer: quem volta e encontra a música parada vê que foi ele.
+  V.on('play-nap', ({ min }) => {
+    toast(min ? `A música parou: ${min === 60 ? 'passou 1 hora' : `passaram ${min} minutos`}.` : 'A música acabou e a Trilha parou, como combinado.', { key: 'parou', keep: true, ms: 8000, action: 'Continuar', run: () => P.play() });
   });
   V.on('state', () => {
     const el = $('#toasts [data-key="parou"]');
@@ -2152,8 +2204,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
 
   Object.assign(UI, {
     cover, mosaic, card, ctxOn, playBtn, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
-    mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, rowMenu, ctxMenu, aheadMenu, playlistSub, addTo, newPlaylist, nextName,
-    renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
+    mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, napMenu, rowMenu, ctxMenu, aheadMenu, playlistSub, addTo, newPlaylist, nextName,
+    renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, leaveTo, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, npGo, paintNp, paintVerso, fromHTML,
     addFolder, addFiles, askGone, importFlow, showTask, hideTask, likedIds, artistTracks,
   });

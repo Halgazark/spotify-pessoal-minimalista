@@ -204,6 +204,13 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .bar-title:hover { text-decoration: underline; }
 .bar-sub { color: var(--mute); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar-sub a:hover { color: var(--ink); text-decoration: underline; }
+/* Um embaixo do outro, os dois nomes têm 24 px de altura para acertar com o mouse, sem ocupar mais lugar. */
+@media (min-width: 760px) {
+  .bar-meta { padding-block: 2px 4px; margin-block: -2px -4px; }
+  .bar-title { padding-top: 2px; margin-top: -2px; }
+  .bar-sub { padding-bottom: 4px; margin-bottom: -4px; }
+  .bar-sub a { padding-block: 2px 6px; }
+}
 .bar-ctl { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 720px; width: 100%; justify-self: center; }
 .btns { display: flex; align-items: center; gap: 8px; position: relative; z-index: 1; } /* acima da área de toque da faixa de progresso */
 .prog { display: flex; align-items: center; gap: 10px; width: 100%; }
@@ -437,6 +444,13 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .set-row > div { flex: 1 1 280px; }
 .set-row .d { color: var(--mute); font-size: 14.5px; }
 .set-row:has(> .sw) { flex-wrap: nowrap; }
+.rep-list h3 { margin: 18px 0 2px; font-size: 15px; font-weight: 700; color: var(--mute); }
+.set .row + .set-row { margin-top: 14px; }
+.rep-list .set-row { flex-wrap: nowrap; }
+.rep-list .d span { white-space: nowrap; }
+.rep-list .set-row > div { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.rep-list .set-row p + p { margin-top: 0; }
+.rep-list .btn { flex: none; }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 6px 0 12px; }
 .stat { padding: 14px 16px; border-radius: 10px; background: var(--panel); }
 .stat b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
@@ -710,7 +724,8 @@ button.r-ar:hover { background: var(--hover); }
 .seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
 .seg button { position: relative; min-height: 36px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: 14px; color: var(--mute); }
 .seg button::after { content: ""; position: absolute; inset: -4px -2px; }
-.seg button[aria-selected="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 12%); }
+.seg button[aria-selected="true"], .seg button[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 12%); }
+.seg button:disabled { opacity: .45; pointer-events: none; }
 /* A fila e os detalhes, ao lado (.beside); a letra inteira, no lugar da capa (.panel), com a coluna mais larga. */
 .np-panel { display: none; min-height: 0; border-radius: 12px; --ln: clamp(24px, 2.6vw, 34px); }
 .np-panel:focus-visible { outline-offset: -2px; }
@@ -887,7 +902,7 @@ button.r-ar:hover { background: var(--hover); }
 .ez-onl { color: var(--mute); font-weight: 700; }
 .ez > .seg { width: max-content; max-width: 100%; }
 .ez-start { justify-content: center; }
-.sec-h.ez-h { gap: 10px; align-items: baseline; }
+.sec-h.ez-h { flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
 .ez-h h2 { flex: none; }
 .ez-h .more { margin-left: auto; gap: 2px; white-space: nowrap; }
 .ez-h .more .ic { width: 18px; height: 18px; }
@@ -901,7 +916,7 @@ button.r-ar:hover { background: var(--hover); }
 .ez-idle { display: flex; align-items: center; gap: 14px; color: var(--mute); min-height: 72px; }
 .ez-idle .ic { flex: none; }
 .ez-who { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-.ez-who .cover { width: 52px; height: 52px; flex: none; }
+.ez-who > .cover, .ez-art { width: 52px; height: 52px; flex: none; }
 .ez-who > div { display: flex; flex-direction: column; flex: 1; }
 .ez-who b { font-size: 17px; font-weight: 800; line-height: 1.3; }
 .ez-who span { color: var(--mute); font-size: 14.5px; }
@@ -910,12 +925,20 @@ button.r-ar:hover { background: var(--hover); }
 .ez-nm b { flex: 1; font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .ez-nm b.long { font-size: 18px; letter-spacing: -0.01em; }
 .ez-nm .ib { margin: -8px -10px -8px -4px; }
-.ez-cur .ez-from { margin-top: 2px; color: var(--mute); font-size: 14.5px; }
+.ez-cur .ez-from { display: grid; margin-top: 2px; color: var(--mute); font-size: 14.5px; overflow-wrap: anywhere; } /* sem o span, o texto solto na grade não tem o min-width: 0 de todos */
+.ez-from span { grid-area: 1 / 1; }
+.ez-from .off { visibility: hidden; }
 .ez-off { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--mute); font-size: 14.5px; }
 .ez-off .ic { width: 18px; height: 18px; flex: none; }
 .ez-off .link { min-height: 44px; margin: -11px 0; padding: 0 4px; color: var(--ink); }
 .ez-cur .ez-g { height: 150px; margin: 14px 0 10px; }
 .ez-cur.flat .l { stroke: var(--mute); }
+.ez-cur.mix .l { stroke-width: 2; stroke-opacity: .6; } /* uma lista com curvas diferentes: todas juntas, sem valores */
+/* Comparar com e sem a curva: sem ela, o desenho fica apagado, e os valores, em --mute. */
+.ez-ab { margin-top: 14px; }
+.ez-ab button { flex: 1; white-space: nowrap; }
+.ez-cur.bare .ez-g { opacity: .4; }
+.ez-cur.bare .ez-v b { color: var(--mute); }
 /* As curvas para escolher. */
 .ez-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 10px; }
 .ez-tile { display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-height: 90px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; text-align: left; transition: border-color .15s, background-color .15s; }
@@ -1008,12 +1031,25 @@ button.r-ar:hover { background: var(--hover); }
 .ez-win > [data-p="use"] { display: contents; } /* o "preso no pé" vale dentro da janela, não deste pedaço */
 .ez-win .ez-box { padding: 14px 16px; margin-bottom: 14px; }
 .ez-win .ez-cur .ez-g { height: 84px; margin: 8px 0; }
+.ez-win .ez-cur.mix .ez-g { height: 124px; margin-bottom: 4px; } /* com o lugar dos valores */
 .ez-win .ez-tile { min-height: 80px; padding: 10px; }
 .ez-hint { min-height: 21px; margin-top: 6px; font-size: 14px; }
 .ez-ask h3 { margin: 12px 0 0; font-size: 15px; font-weight: 800; }
 .ez-places .choice { padding: 11px 14px; margin-top: 8px; }
 .ez-places .choice span { color: var(--ink); font-size: 15px; overflow-wrap: anywhere; }
 .ez-places .choice[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* Pedir curvas a uma IA: dois passos numerados. */
+.dlg.ez-ai { width: min(100%, 540px); }
+.ez-ai ol { list-style: none; margin: 16px 0 0; padding: 0; counter-reset: p; }
+.ez-ai li { position: relative; padding-left: 42px; counter-increment: p; }
+.ez-ai li + li { margin-top: 24px; }
+.ez-ai li::before { content: counter(p); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 800; line-height: 28px; text-align: center; }
+.ez-ai li > b { font-size: 17px; font-weight: 800; }
+.ez-ai .chips { margin-top: 14px; }
+.ez-ai .chip:not([aria-pressed="true"]) { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.ez-ai li > .btn { margin-top: 14px; }
+.ez-ai .ez-how { margin-top: 4px; color: var(--mute); }
+.ez-ai pre { max-height: min(34vh, 260px); margin-bottom: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
 .ez-uses { margin: 12px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
 /* Textos: colar, editar o arquivo inteiro, ver uma cópia. */
 .field.ez-t { height: min(38vh, 300px); padding: 12px 14px; font: 14px/1.6 ui-monospace, "Cascadia Mono", Menlo, "Roboto Mono", monospace; resize: vertical; }
@@ -1047,8 +1083,16 @@ button.r-ar:hover { background: var(--hover); }
 .ez-hear .tx b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ez-hear .tx span { color: var(--mute); font-size: 13.5px; }
 .ez-hear .ib { background: var(--hover); }
+.ez-hear .ez-ab { margin: 0; }
 .ez-view { position: sticky; top: -14px; z-index: 2; padding: 10px 0 6px; background: var(--raise); }
 .ez-eg .ez-g { height: 120px; }
+/* Um ponto por faixa, em cima da linha: arrastar muda a faixa. O valor aparece no canto de lá, longe do dedo. */
+.ez-eg { position: relative; cursor: ns-resize; touch-action: none; -webkit-user-select: none; user-select: none; }
+.ez-dot { position: absolute; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2.5px var(--raise); transform: translate(-50%, -50%); pointer-events: none; }
+.ez-dot.on { width: 17px; height: 17px; }
+.ez-say { position: absolute; top: 0; left: 0; display: flex; gap: 8px; padding: 4px 10px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+.ez-say.r { left: auto; right: 0; }
+.ez-say i { font-style: normal; font-weight: 800; }
 .ez-view .ez-w { margin-top: 4px; }
 .ez-bands { padding-top: 8px; }
 .ez-b { display: grid; grid-template-columns: 56px 44px minmax(0, 1fr) 44px 46px; align-items: center; min-height: 48px; }
@@ -1072,15 +1116,26 @@ button.r-ar:hover { background: var(--hover); }
 .np-tags { display: flex; justify-content: center; gap: 6px; min-width: 0; margin: 0 8px; }
 .np-tags .badge { overflow: hidden; text-overflow: ellipsis; }
 .np-times .t { flex: none; }
-#np-eq { flex: 0 1 auto; max-width: 60%; position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; }
-#np-eq::after { content: ""; position: absolute; inset: -5px -4px -16px; }
-#np-eq:hover { color: var(--ink); border-color: var(--mute); }
-#np-eq .ic, #fx-eq .ic { width: 15px; height: 15px; flex: none; }
+#np-eq, #np-nap { flex: 0 1 auto; max-width: 60%; position: relative; display: inline-flex; align-items: center; gap: 5px; overflow: visible; }
+#np-eq::after, #np-nap::after { content: ""; position: absolute; inset: -5px -4px -16px; }
+#np-eq:hover, #np-nap:hover { color: var(--ink); border-color: var(--mute); }
+#np-eq .ic, #np-nap .ic, #fx-eq .ic, .fx-pill.nap .ic { width: 15px; height: 15px; flex: none; }
 #np-eq span, #fx-eq span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #np-eq.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 #fx-eq { flex: 0 1 auto; min-width: 0; max-width: 200px; }
 #fx-eq.on .ic { color: var(--accent); }
-@media (max-width: 999px) { .bar-side .x-eq { display: none; } }
+/* O timer para parar de tocar: só aparece enquanto conta. */
+#np-nap { flex: none; }
+.nap .ic { color: var(--accent); }
+@media (max-width: 999px) { .bar-side .x-eq, .bar-side .nap { display: none; } }
+@media (min-width: 760px) { #fx-nap-top { display: none; } }
+@media (max-width: 759px) {
+  .np-tags:has(#np-nap:not([hidden])) #np-q { display: none; } /* a qualidade dá o lugar dela: também está em Detalhes */
+  /* No Fluxo, a linha da onda já está cheia: ele fica no alto, no lugar do nome da Trilha. */
+  #fx-nap { display: none; }
+  .fx-top:has(#fx-nap-top:not([hidden])) .fx-brand > span:not(.logo) { display: none; }
+}
+@media (max-width: 339px) { .fx-top:has(#fx-nap-top:not([hidden])) .fx-classic span { display: none; } }
 @media (max-width: 759px) {
   .ez > .seg { width: 100%; }
   .ez > .seg button { flex: 1; padding: 0 8px; }
@@ -1097,7 +1152,10 @@ button.r-ar:hover { background: var(--hover); }
   .ez-v .l { font-size: clamp(9px, 2.95vw, 13px); letter-spacing: -0.04em; } /* “+14,5” (equalizador-tela.js) */
   .field.ez-t { font-size: 16px; }
   .ez-use .btn { flex: 1 1 auto; padding: 0 12px; }
-  .ez-cur .ez-g { height: 128px; }
+  .ez-cur .ez-g { height: 100px; margin: 10px 0 8px; }
+  .ez-win .ez-cur .ez-g { height: 72px; margin: 6px 0; }
+  .ez-win .ez-cur.mix .ez-g { height: 112px; }
+  .ez-win .ez-ab { margin-top: 10px; }
   /* A janela da música sobe de baixo, com a largura toda: os 10 valores cabem sem se encostar. */
   .scrim:has(.ez-win) { padding: 0; place-items: end stretch; }
   .dlg.ez-win { --ez-m: 16px; --ez-pb: calc(8px + env(safe-area-inset-bottom, 0px)); width: 100%; max-height: calc(100% - 36px - env(safe-area-inset-top, 0px)); padding: 18px 16px var(--ez-pb); border-width: 1px 0 0; border-radius: 18px 18px 0 0; animation-name: np-in; }
@@ -1111,6 +1169,8 @@ button.r-ar:hover { background: var(--hover); }
   .ez-eh { padding: 8px 16px 8px 4px; }
   .ez-eb { padding: 10px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
   .ez-view { top: -10px; }
+  .ez-hear { flex-wrap: wrap; }
+  .ez-hear .ez-ab { order: 1; flex: 1 0 100%; }
 }
 @media (max-width: 759px) and (max-height: 700px) { .ez-eg .ez-g { height: 92px; } }
 @media (max-width: 340px) { .ez-box, .ez-win .ez-box { padding-inline: 6px; } .ez-v { letter-spacing: -0.06em; white-space: nowrap; } .ez-v b { font-size: 12px; } .ez-v b, .ez-v .l { letter-spacing: inherit; } }
@@ -1118,7 +1178,9 @@ button.r-ar:hover { background: var(--hover); }
 @media (max-height: 480px) {
   .ez-view { position: static; }
   .ez-eg .ez-g { height: 72px; }
+  .ez-eg { touch-action: auto; } /* o dedo ali rola a tela, e os pontos não aparecem */
 }
+@media (max-height: 480px) and (pointer: coarse) { .ez-dot { display: none; } }
 
 /* ---------- Fluxo (fluxo.js e rio.js): a interface alternativa, em tela cheia por cima da Clássica ----------
    Fundo: três manchas de cor tiradas da capa (--c1..3, que mudam devagar de uma música para outra)
@@ -1907,14 +1969,14 @@ button.r-ar:hover { background: var(--hover); }
   .tr-modes button[aria-pressed="true"], .tr-lines [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
   .tr-lines [aria-pressed="false"] .ic { visibility: hidden; }
   .range, .sw, .eq i, .meter i, .task-bar i, .bar-line, .bar-line i, .r-bar i, .viz-col i, .ib.mode::before, .mt-add[aria-pressed="true"]::before,
-  .chip[aria-pressed="true"], .chip.on, .seg button[aria-selected="true"], .fx-chips button[aria-selected="true"],
+  .chip[aria-pressed="true"], .chip.on, .seg button[aria-selected="true"], .seg button[aria-pressed="true"], .fx-chips button[aria-selected="true"], .ez-dot,
   .nav a.on, .tabs a.on, .tr.on .tn, .qi.on .tn, .ln.on, .tr.drop-before, .tr.drop-after {
     forced-color-adjust: none;
     --ink: CanvasText; --bg: Canvas; --track: CanvasText; --accent: Highlight; --coral: Highlight; --viz-soft: CanvasText;
   }
   .range { --fill: Highlight; }
   .sw::after { background: Canvas; }
-  .chip[aria-pressed="true"], .chip.on, .mt-chips .chip[aria-pressed="true"], .dev .chip[aria-pressed="true"], .seg button[aria-selected="true"], .fx-chips button[aria-selected="true"] { background: Highlight; color: HighlightText; }
+  .chip[aria-pressed="true"], .chip.on, .mt-chips .chip[aria-pressed="true"], .dev .chip[aria-pressed="true"], .seg button[aria-selected="true"], .seg button[aria-pressed="true"], .fx-chips button[aria-selected="true"] { background: Highlight; color: HighlightText; }
   .nav a.on, .tabs a.on, .tr.on .tn, .qi.on .tn, .ln.on { background: none; color: Highlight; }
   .tr.drop-before, .tr.drop-after { color: CanvasText; }
   .tr.sel, .ez-tile[aria-pressed="true"], .choice[aria-pressed="true"], .pick.on, .lyr-hit.on, .qi.lift, .mt-r.lift, .fx-cell.lift .fx-card { outline: 2px solid Highlight; outline-offset: -2px; }

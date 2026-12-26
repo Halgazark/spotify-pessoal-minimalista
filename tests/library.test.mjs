@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
-for (const f of ['js/util.js', 'js/store.js', 'js/library.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/repetidas.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 const L = globalThis.V.lib;
+const clearSongs = () => [L.tracks, L.spare, L.twin, L.was, L.homes].forEach((m) => m.clear()); // com as cópias e os ids de antes (repetidas.js)
 
 let fails = 0;
 let checks = 0;
@@ -274,7 +275,7 @@ eq(names4().filter((n) => /birel|hamiro/i.test(n)).sort(), ['Birel', 'Hamiro'], 
 eq([names4().includes('Jorge & Mateus'), credit('Juntos')], [true, ['Tyler, The Creator', 'Kali Uchis']], 'nomes inteiros continuam inteiros');
 
 /* coletânea marcada só pelo artista do álbum ("Various Artists", "VA"...), sem a tag de coletânea */
-L.tracks.clear();
+clearSongs();
 S({ artists: 'Cantora Um', albumArtist: 'Various Artists', album: 'Verão', path: 'M/Verão/01.mp3' });
 S({ artists: 'Cantor Dois', albumArtist: 'VA', album: 'Verão', path: 'M/Verão/02.mp3' });
 S({ artists: 'Banda Três', albumArtist: 'Vários Artistas', album: 'Verão', path: 'M/Verão/03.mp3' });
@@ -288,7 +289,7 @@ eq(names4().filter((n) => /^v(a|ari|ári)/i.test(n)).sort(), ['Vanessa'], 'nenhu
 eq([...L.albums.values()].find((a) => a.title === 'Nome Parecido').artists, ['Vanessa'], 'nome que só começa parecido continua artista');
 
 /* montar playlists: mover várias de uma vez, trocar a lista inteira e as sugestões */
-L.tracks.clear();
+clearSongs();
 for (let a = 0; a < 6; a++)
   for (let i = 0; i < 8; i++)
     S({ id: `a${a}m${i}`, title: `Música ${a}-${i}`, artists: `Artista ${a}`, album: `Disco ${a}`, genre: a < 3 ? 'Samba' : 'Rock', year: a < 3 ? 1985 : 2015, track: i + 1, path: `P/Artista ${a}/Disco ${a}/${i}.mp3` });
@@ -330,7 +331,7 @@ eq(sug(base, { limit: 100 }).includes('a1m0'), false, 'música que não toca ago
 for (const p of [...L.playlists.keys()]) L.deletePlaylist(p);
 
 /* limpeza de capas: só a que saiu, nunca as que esperam a música delas (a capa chega antes, de outro aparelho) */
-L.tracks.clear();
+clearSongs();
 L.covers.clear();
 for (const id of ['cusada', 'cdela', 'cespera', 'csegura', 'cescolha']) L.covers.set(id, { id });
 S({ id: 'um', title: 'Um', artists: 'A', album: 'X', path: 'X/1.mp3', cover: 'cusada' });
@@ -357,7 +358,8 @@ await L.setArt('r', 'a', null);
   V.store.range = (s) => (quebra === 'kv' ? Promise.reject(new Error('banco')) : Promise.resolve(s === 'kv' ? structuredClone(arte) : []));
   const abre = async (q) => {
     quebra = q;
-    for (const m of [L.tracks, L.covers, L.art.r, L.art.a]) m.clear();
+    for (const m of [L.covers, L.art.r, L.art.a]) m.clear();
+    clearSongs();
     await L.load();
     await L.sweepCovers();
     return [...L.covers.keys()];
@@ -366,11 +368,12 @@ await L.setArt('r', 'a', null);
   eq(await abre('tracks'), ['cusada', 'cfoto', 'csobra'], 'com a leitura das músicas falhando, nenhuma capa sai');
   eq(await abre('kv'), ['cusada', 'cfoto', 'csobra'], 'com a leitura das escolhas falhando, nenhuma capa sai');
   Object.assign(V.store, { all, range });
-  for (const m of [L.tracks, L.covers, L.art.r, L.art.a]) m.clear();
+  for (const m of [L.covers, L.art.r, L.art.a]) m.clear();
+  clearSongs();
 }
 
 /* biblioteca enorme sem tags: um "Faixas avulsas" com mais de 120 mil músicas não pode estourar a pilha */
-L.tracks.clear();
+clearSongs();
 for (let i = 0; i < 130000; i++) L.tracks.set('h' + i, { id: 'h' + i, src: 'blob', title: 'x', artists: [], album: '', path: `Música/${i}.mp3`, added: i + 1, lastPlayed: 0, duration: 1 });
 let huge;
 try {

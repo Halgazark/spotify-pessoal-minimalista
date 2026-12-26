@@ -231,6 +231,16 @@ async function caso(cheio) {
       await cel.shot(`${label} ${tela}`);
     }
   });
+
+  await cel.step('“Trocar foto…” no celular mostra as imagens sem o teclado por cima, e o Voltar fecha só a janela', async () => {
+    await cel.js((name) => V.ui.go({ v: 'artista', id: [...V.lib.artists.values()].find((r) => r.name === name).id }), picks.nome);
+    await cel.p.tap('#view [data-act="ctx-menu"]');
+    await cel.menu('Trocar foto…');
+    await cel.p.waitForSelector('.dlg .pick');
+    ok(await cel.js(() => document.activeElement.tagName !== 'INPUT' && !!document.activeElement.closest('.dlg')), 'o foco no campo abriria o teclado por cima das imagens');
+    await cel.back();
+    ok(await cel.js(() => !document.querySelector('.dlg') && V.ui.route.v === 'artista'), 'o Voltar devia fechar só a janela');
+  });
   await pc.close();
   await cel.close();
 }

@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 
 process.env.TZ = 'America/Sao_Paulo';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FILES = ['js/util.js', 'js/store.js', 'js/library.js', 'js/retro.js', 'js/nostr.js', 'js/rede.js', 'js/sync.js', 'js/curvas.js', 'js/equalizador.js'];
+const FILES = ['js/util.js', 'js/store.js', 'js/library.js', 'js/repetidas.js', 'js/retro.js', 'js/nostr.js', 'js/rede.js', 'js/sync.js', 'js/curvas.js', 'js/equalizador.js'];
 const code = FILES.map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8')]);
 
 let fails = 0;
@@ -183,7 +183,7 @@ eq(pCEL.got, PC.seq, 'operações do estado contam como recebidas');
 const man = PC.manifest(pPC);
 eq(man.map((x) => x[0]).sort(), ['t1', 't2', 't3', 't4'], 'manifesto oferece cópias e pastas vinculadas, sem exemplos');
 // O que o celular quer, por regra.
-const sess = { man, peerLikes: new Set(stPC.likes.filter((x) => x[2]).map((x) => x[0])) };
+const sess = { man, files: [], up: new Set(), peerLikes: new Set(stPC.likes.filter((x) => x[2]).map((x) => x[0])) };
 eq(CEL.wanted(sess, 'curtidas').list.map((x) => x.id).sort(), ['t1', 't2', 't3'], 'regra "curtidas": curtidas e playlists');
 eq(CEL.wanted(sess, 'tudo').list.length, 4, 'regra "tudo": todas');
 eq(CEL.wanted(sess, 'nada').list.length, 0, 'regra "nada": nenhuma');
@@ -272,7 +272,7 @@ await Lc.removeTracks(['t2']);
 eq([CEL.excl.has('t2'), CEL.log[CEL.log.length - 1].op.k !== 'rm'], [true, true], 'apagar uma cópia no celular não apaga no computador (só não vem de novo)');
 await deliver(cel, pc, pPC, pCEL);
 eq(Lp.tracks.has('t2'), true, 'música continua no computador');
-eq(CEL.wanted({ man: PC.manifest(pPC), peerLikes: new Set() }, 'tudo').list.map((x) => x.id), ['t1', 't3'].filter((id) => !Lc.tracks.has(id)), 'cópia apagada não é pedida de novo');
+eq(CEL.wanted({ man: PC.manifest(pPC), peerLikes: new Set(), files: [], up: new Set() }, 'tudo').list.map((x) => x.id), ['t1', 't3'].filter((id) => !Lc.tracks.has(id)), 'cópia apagada não é pedida de novo');
 // Mesma música importada nos dois (ids diferentes): acha pela chave do arquivo.
 T(pc, { id: 'tx1', title: 'Igual', path: 'Música/Igual.mp3', size: 999 });
 T(cel, { id: 'tx2', title: 'Igual', path: 'Download/Igual.mp3', size: 999 });
@@ -282,7 +282,7 @@ const atX = Lc.countPlay('tx2', null);
 cel.retro.start('tx2', 30, atX);
 await deliver(cel, pc, pPC, pCEL);
 eq([Lp.tracks.get('tx1').plays, pc.retro.log.some((e) => e.at === atX && e.id === 'tx1')], [1, true], 'escuta de arquivo igual conta na música daqui');
-eq(CEL.wanted({ man: PC.manifest(pPC), peerLikes: new Set() }, 'tudo').list.some((x) => x.id === 'tx1'), false, 'arquivo que o celular já tem não é pedido');
+eq(CEL.wanted({ man: PC.manifest(pPC), peerLikes: new Set(), files: [], up: new Set() }, 'tudo').list.some((x) => x.id === 'tx1'), false, 'arquivo que o celular já tem não é pedido');
 // Apagar histórico: vale nos dois.
 await Lc.clearListening();
 eq(CEL.log[CEL.log.length - 1].op.k, 'z', 'apagar histórico vira operação');
@@ -429,6 +429,263 @@ eq([pc.retro.log.length, cel.retro.log.length], [cel.retro.log.length, pc.retro.
   eq((await cel.store.get('tracks', 'tc1')).from, 'pNovo', 'e grava');
   await C.addPair(C.cleanPair(pairOf('pTerceiro', 'eeee000000000003')));
   eq(cel.lib.tracks.get('tc1').from, 'pNovo', 'outro aparelho não fica com as cópias');
+}
+
+/* ---------- a mesma música em mais de um arquivo (repetidas.js) ---------- */
+// Dois aparelhos conectados. meet: uma conexão direta inteira, do computador para o celular (o estado, a lista do que há lá
+// e as músicas que faltam). Devolve os ids das que vieram. antigo: o computador ainda não sabe das músicas repetidas.
+async function duo() {
+  const [pc, cel] = [await device('computador'), await device('celular')];
+  const [a, b] = [pairOf('par1', 'bbbb000000000002'), pairOf('par1', 'aaaa000000000001')];
+  const [P, C] = [pc.sync._t, cel.sync._t];
+  P.setPairs([a]);
+  C.setPairs([b]);
+  // Uma conexão direta, como em js/sync.js: cada um manda o estado e a lista do que tem, junta o do outro e pede o que
+  // falta. Só o celular recebe músicas, a não ser com { dois: true }. antigo: o computador ainda na 1.9.12.
+  const sides = [{ V: pc, T: P, pair: a }, { V: cel, T: C, pair: b }];
+  const meet = async ({ antigo = false, dois = false } = {}) => {
+    for (const x of sides) (x.st = await x.T.buildState(x.pair)), (x.man = x.T.manifest(x.pair));
+    if (antigo) delete sides[0].st.files;
+    const lists = [];
+    for (const [x, y] of [sides, [...sides].reverse()]) {
+      await x.T.mergeState(x.pair, y.st);
+      y.pair.ack = x.pair.got;
+      const files = x.T.cleanFiles(y.st.files);
+      const up = x.T.settle(x.pair, y.man, files);
+      x.s = { pair: x.pair, man: y.man, files, up, peerLikes: new Set(), recv: { n: 0, miss: 0, bytes: 0 }, result: {}, counts: null, countsN: -1 };
+    }
+    for (const [x, y] of dois ? [sides, [...sides].reverse()] : [[...sides].reverse()]) {
+      const list = x.T.wanted(x.s, 'tudo').list.map((t) => t.id);
+      const diary = await y.V.retro.load();
+      for (const id of list) {
+        const { src, rootId, from, own, old, as, plays, ...rec } = y.V.lib.any(id);
+        rec.extra = Math.max(0, plays - diary.filter((e) => y.V.lib.shown(e.id) === id).length);
+        await x.T.takeTrack(x.s, { rec, mime: 'audio/mpeg', bytes: rec.size }, [new Uint8Array(rec.size).buffer], rec.size);
+      }
+      x.V.lib.changed();
+      lists.push(list);
+    }
+    return lists.pop();
+  };
+  // O que se vê num aparelho: título, plays, curtida.
+  const see = (V) => [...V.lib.tracks.values()].map((t) => [t.title, t.plays, t.liked ? 1 : 0]).sort();
+  return { pc, cel, P, C, a, b, meet, see, tell: () => deliver(pc, cel, b, a), back: () => deliver(cel, pc, a, b) };
+}
+const FLAC = { codec: 'FLAC', lossless: true, bits: 16, sampleRate: 44100 };
+const MP3 = { codec: 'MP3', bitrate: 192000 };
+const tune = (V, id, title, file, o) => T(V, { id, title, artists: ['Vento Norte'], album: 'Dia Claro', track: title.length, path: file, size: 1000, ...o });
+// Uma escuta. Duas no mesmo milissegundo seriam a mesma: aqui os dois aparelhos ouvem um depois do outro.
+const hear = async (V, id) => {
+  await new Promise((r) => setTimeout(r, 2));
+  V.retro.start(id, 60, V.lib.countPlay(id, null));
+  V.retro.end();
+};
+{
+  // O computador tem MP3 e FLAC de cada música: o celular recebe uma de cada, com os plays das duas.
+  const d = await duo();
+  tune(d.pc, 'tm1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100, plays: 3 });
+  tune(d.pc, 'tf1', 'Aurora', 'Dia Claro/1.flac', { ...FLAC, size: 900, plays: 4 });
+  tune(d.pc, 'tm2', 'Poente', 'Dia Claro/2.mp3', { ...MP3, size: 101 });
+  tune(d.pc, 'tf2', 'Poente', 'Dia Claro/2.flac', { ...FLAC, size: 901, liked: 5, likedAt: 5 });
+  d.pc.lib.rebuild();
+  eq([(await d.meet()).sort(), d.see(d.cel)], [['tf1', 'tf2'], [['Aurora', 7, 0], ['Poente', 0, 1]]], 'repetidas: o celular recebe um arquivo de cada música, com os plays dos dois');
+  // Um recado que fala da cópia vale para a música.
+  const fx = d.C.newFx();
+  await d.C.applyOps({ ...d.b }, [[d.b.got + 1, { k: 'lk', id: 'tm1', key: '100:1.mp3', v: 77, t: Date.now() }]], fx);
+  await d.C.finish(d.b, fx);
+  eq(d.see(d.cel)[0], ['Aurora', 7, 1], 'repetidas: um recado com o id da cópia chega à música');
+  // A pessoa apaga as cópias no computador: nada muda no celular.
+  eq([await d.pc.lib.dropCopies(['tm1', 'tm2']), await d.tell(), d.see(d.cel)], [2, 1, [['Aurora', 7, 1], ['Poente', 0, 1]]], 'repetidas: apagar as cópias no computador não tira música do celular');
+  eq([await d.meet(), d.see(d.cel).length], [[], 2], 'repetidas: e a conexão seguinte não traz nada de novo');
+}
+{
+  // O celular já tinha recebido as duas (até a 1.9.12). O computador apaga uma: a do celular sai também, com os plays guardados.
+  const d = await duo();
+  for (const V of [d.pc, d.cel]) {
+    const from = V === d.cel ? { from: 'par1' } : {};
+    tune(V, 'tm1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100, plays: 3, ...from });
+    tune(V, 'tf1', 'Aurora', 'Dia Claro/1.flac', { ...FLAC, size: 900, plays: 4, ...from });
+    V.lib.rebuild();
+  }
+  eq([await d.meet(), d.see(d.cel), d.cel.lib.spare.size], [[], [['Aurora', 7, 0]], 1], 'repetidas: as que o celular já tinha recebido em dobro viram uma');
+  await d.pc.lib.dropCopies(['tm1']);
+  await d.tell();
+  eq([d.see(d.cel), d.cel.lib.spare.size, d.cel.lib.shown('tm1')], [[['Aurora', 7, 0]], 0, 'tf1'], 'repetidas: a cópia apagada no computador sai do celular, e a música fica');
+  eq([[...d.C.excl], await d.meet()], [[], []], 'repetidas: sem marcar a música como recusada');
+}
+for (const lost of [false, true]) {
+  // O arquivo mudou de nome (e de id) no computador, com o recado entregue ou perdido: o celular não baixa de novo.
+  const how = lost ? ' (o recado se perdeu)' : '';
+  const d = await duo();
+  tune(d.pc, 'tx1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100, plays: 2, src: 'handle', rootId: 'd1' });
+  tune(d.pc, 'ty1', 'Poente', 'Dia Claro/2.mp3', { ...MP3, size: 101, src: 'handle', rootId: 'd1' });
+  const pl = d.pc.lib.createPlaylist('Manhãs', ['tx1', 'ty1']);
+  await d.meet();
+  tune(d.pc, 'tx2', 'Aurora', 'Músicas/Dia Claro/01 Aurora.mp3', { ...MP3, size: 100, src: 'handle', rootId: 'd1' });
+  d.pc.lib.rebuild();
+  await d.pc.lib.removeTracks(['tx1'], true);
+  eq([d.see(d.pc), d.pc.lib.playlists.get(pl.id).ids], [[['Aurora', 2, 0], ['Poente', 0, 0]], ['tx2', 'ty1']], 'renomear: no computador, a mesma música' + how);
+  if (lost) d.a.ack = d.b.got = d.P.seq;
+  else await d.tell();
+  eq([await d.meet(), d.see(d.cel), [...d.cel.lib.tracks.keys()].sort()], [[], [['Aurora', 2, 0], ['Poente', 0, 0]], ['tx1', 'ty1']], 'renomear: no celular, o mesmo arquivo serve' + how);
+  const t = d.cel.lib.tracks.get('tx1');
+  eq([t.as, t.path, t.name, 'old' in t], ['tx2', 'Músicas/Dia Claro/01 Aurora.mp3', '01 Aurora.mp3', false], 'renomear: com o endereço novo' + how);
+  // Ouvir e curtir, nos dois sentidos, com ids diferentes.
+  await hear(d.pc, 'tx2');
+  await d.tell();
+  d.cel.lib.toggleLike('tx1');
+  await hear(d.cel, 'tx1');
+  await d.back();
+  eq([d.see(d.pc)[0], d.see(d.cel)[0]], [['Aurora', 4, 1], ['Aurora', 4, 1]], 'renomear: escutas e curtidas continuam nos dois sentidos' + how);
+  eq(d.cel.lib.playlists.get(pl.id).ids.map((id) => d.cel.lib.find(id) && d.cel.lib.find(id).title), ['Aurora', 'Poente'], 'renomear: a playlist também' + how);
+  // De novo, e depois a música sai de vez do computador.
+  tune(d.pc, 'tx3', 'Aurora', 'Músicas/Dia Claro/Aurora.mp3', { ...MP3, size: 100, src: 'handle', rootId: 'd1' });
+  d.pc.lib.rebuild();
+  await d.pc.lib.removeTracks(['tx2'], true);
+  await d.tell();
+  eq([await d.meet(), d.cel.lib.tracks.get('tx1').as], [[], 'tx3'], 'renomear: duas vezes' + how);
+  await d.pc.lib.removeTracks(['tx3'], true);
+  await d.tell();
+  eq(d.see(d.cel).map((x) => x[0]), ['Poente'], 'renomear: quando ela sai do computador, a do celular sai também' + how);
+}
+for (const lost of [false, true]) {
+  // O MP3 virou FLAC no computador: o do celular toca até o novo chegar, e só então sai.
+  const how = lost ? ' (o recado se perdeu)' : '';
+  const d = await duo();
+  tune(d.pc, 'tm1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100, plays: 5 });
+  d.pc.lib.rebuild();
+  await hear(d.pc, 'tm1');
+  await d.meet();
+  await hear(d.cel, 'tm1');
+  await d.back();
+  tune(d.pc, 'tf1', 'Aurora', 'Dia Claro/1.flac', { ...FLAC, size: 900 });
+  d.pc.lib.rebuild();
+  await d.pc.lib.removeTracks(['tm1'], true);
+  if (lost) d.a.ack = d.b.got = d.P.seq;
+  else {
+    await d.tell();
+    eq([d.see(d.cel), d.cel.lib.tracks.get('tm1').old], [[['Aurora', 7, 0]], 'tf1'], 'trocar o arquivo: enquanto o novo não chega, a música continua tocando' + how);
+  }
+  eq([await d.meet(), [...d.cel.lib.tracks.keys()], [...d.cel.lib.spare.keys()], d.see(d.cel), d.see(d.pc)], [['tf1'], ['tf1'], ['tm1'], [['Aurora', 7, 0]], [['Aurora', 7, 0]]], 'trocar o arquivo: chega o novo, sem contar os plays duas vezes' + how);
+  eq([(await d.cel.repetidas.clean()).n, d.cel.lib.spare.size, [...d.C.excl]], [1, 0, []], 'trocar o arquivo: o antigo sai sozinho, porque não existe mais lá' + how);
+  eq([await d.meet(), d.see(d.cel)], [[], [['Aurora', 7, 0]]], 'trocar o arquivo: e não volta' + how);
+}
+{
+  // A música que a pessoa apagou do celular não volta com outro arquivo.
+  const d = await duo();
+  tune(d.pc, 'tm1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100 });
+  tune(d.pc, 'tm2', 'Poente', 'Dia Claro/2.mp3', { ...MP3, size: 101 });
+  d.pc.lib.rebuild();
+  await d.meet();
+  await d.cel.lib.removeTracks(['tm1']);
+  tune(d.pc, 'tf1', 'Aurora', 'Dia Claro/1.flac', { ...FLAC, size: 900 });
+  d.pc.lib.rebuild();
+  eq([await d.meet(), d.see(d.cel).length], [[], 1], 'apagada no celular: não volta com o arquivo novo');
+  await d.pc.lib.dropCopies(['tm1']);
+  eq([await d.meet(), d.see(d.cel).length], [[], 1], 'apagada no celular: nem quando o antigo sai do computador');
+}
+{
+  // A pessoa também pôs a música no celular: tirar do computador não a leva.
+  const d = await duo();
+  for (const n of [1, 2]) tune(d.pc, 'tm' + n, ['Aurora', 'Poente'][n - 1], `Dia Claro/${n}.mp3`, { ...MP3, size: 99 + n });
+  d.pc.lib.rebuild();
+  await d.meet();
+  d.cel.lib.tracks.get('tm1').own = 1; // adicionada aqui também, o mesmo arquivo (library.js, importação)
+  tune(d.cel, 'tz2', 'Poente', 'Download/Dia Claro/2 Poente.mp3', { ...MP3, size: 300 }); // e esta, em outro arquivo
+  d.cel.lib.rebuild();
+  eq(d.see(d.cel).length, 2, 'também daqui: uma de cada');
+  await d.pc.lib.removeTracks(['tm1', 'tm2']);
+  await d.tell();
+  eq([d.see(d.cel).map((x) => x[0]), d.cel.lib.any('tm2')], [['Aurora', 'Poente'], undefined], 'também daqui: sair do computador não leva as músicas da pessoa');
+  // A do celular, com cópias, sai: no computador nada muda.
+  await d.cel.lib.removeTracks(['tz2']);
+  eq(d.C.log.filter((e) => e.op.k === 'rm').length, 1, 'também daqui: apagar uma música daqui avisa o outro');
+}
+{
+  // Um computador que ainda não sabe das repetidas (até a 1.9.12) oferece as duas: o celular fica com uma à vista.
+  const d = await duo();
+  tune(d.pc, 'tm1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100, plays: 3 });
+  tune(d.pc, 'tf1', 'Aurora', 'Dia Claro/1.flac', { ...FLAC, size: 900, plays: 4 });
+  // sem rebuild: as duas aparecem lá
+  eq([(await d.meet({ antigo: true })).length, d.see(d.cel), d.cel.lib.spare.size], [2, [['Aurora', 7, 0]], 1], 'computador antigo: chegam as duas, e aparece uma');
+  eq([await d.meet({ antigo: true }), (await d.cel.repetidas.clean()).n], [[], 0], 'computador antigo: nada vem de novo, e a cópia fica, porque é outro arquivo');
+  const fx = d.C.newFx();
+  await d.C.applyOps(d.b, [[d.b.got + 1, { k: 'rm', ids: [['tf1', '900:1.flac']], t: Date.now() }]], fx);
+  await d.C.finish(d.b, fx);
+  eq([d.see(d.cel), [...d.cel.lib.tracks.keys()]], [[['Aurora', 7, 0]], ['tm1']], 'computador antigo: a que ele apaga sai, e a música continua na outra');
+}
+{
+  // Os ids de antes da primeira conexão valem pela mesma música: ouvida, renomeada e ouvida de novo, são dois plays.
+  const d = await duo();
+  tune(d.pc, 'tm1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100 });
+  d.pc.lib.rebuild();
+  await hear(d.pc, 'tm1');
+  tune(d.pc, 'tm2', 'Aurora', 'Outra/Dia Claro/01.mp3', { ...MP3, size: 100 });
+  d.pc.lib.rebuild();
+  await d.pc.lib.removeTracks(['tm1'], true);
+  await hear(d.pc, 'tm2');
+  eq([await d.meet(), d.see(d.cel)], [['tm2'], [['Aurora', 2, 0]]], 'primeira conexão: as escutas com o id antigo contam, uma vez cada');
+  tune(d.pc, 'tf3', 'Aurora', 'Outra/Dia Claro/01.flac', { ...FLAC, size: 900 });
+  d.pc.lib.rebuild();
+  await hear(d.pc, 'tf3');
+  eq([await d.meet(), d.see(d.cel), d.see(d.pc)], [['tf3'], [['Aurora', 3, 0]], [['Aurora', 3, 0]]], 'primeira conexão: e um arquivo melhor não conta tudo de novo');
+}
+{
+  // O celular tem a música em um arquivo dele, ouvida e curtida antes de os dois se conhecerem.
+  const d = await duo();
+  tune(d.pc, 'tm1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100 });
+  tune(d.cel, 'tz1', 'Aurora', 'Download/Dia Claro/Aurora.flac', { ...FLAC, size: 700 });
+  for (const V of [d.pc, d.cel]) V.lib.rebuild();
+  await hear(d.cel, 'tz1');
+  d.cel.lib.toggleLike('tz1');
+  await hear(d.pc, 'tm1');
+  await d.meet();
+  eq([d.see(d.cel), [...d.cel.lib.tracks.keys()]], [[['Aurora', 2, 1]], ['tz1']], 'arquivo do celular: a música é uma só, e continua no arquivo dele');
+  eq([await d.meet(), d.see(d.pc)], [[], [['Aurora', 2, 1]]], 'arquivo do celular: o computador fica com os plays e a curtida');
+  await hear(d.cel, 'tz1');
+  await d.back();
+  eq(d.see(d.pc), [['Aurora', 3, 1]], 'arquivo do celular: e os próximos recados chegam à música certa');
+}
+{
+  // O MP3 virou FLAC e, antes de o FLAC chegar ao celular, a música saiu do computador: sai do celular também.
+  const d = await duo();
+  tune(d.pc, 'tm1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100 });
+  tune(d.pc, 'tm2', 'Poente', 'Dia Claro/2.mp3', { ...MP3, size: 101 });
+  d.pc.lib.rebuild();
+  await d.meet();
+  tune(d.pc, 'tf1', 'Aurora', 'Dia Claro/1.flac', { ...FLAC, size: 900 });
+  d.pc.lib.rebuild();
+  await d.pc.lib.dropCopies(['tm1']);
+  await hear(d.pc, 'tf1');
+  await d.tell();
+  eq(d.see(d.cel)[0], ['Aurora', 1, 0], 'esperando o arquivo novo: o que se ouve lá já conta aqui');
+  await d.pc.lib.removeTracks(['tf1'], true);
+  await d.tell();
+  eq(d.see(d.cel).map((x) => x[0]), ['Poente'], 'esperando o arquivo novo: se a música sai de lá, a daqui sai também');
+}
+{
+  // O álbum foi copiado para outra pasta do computador: o que o celular já tem serve, e nada é baixado de novo.
+  const d = await duo();
+  for (const n of [1, 2, 3]) tune(d.pc, 'tm' + n, 'Faixa ' + 'ABC'[n - 1], `Dia Claro/${n}.mp3`, { ...MP3, track: n, size: 99 + n, mtime: 5, src: 'handle', rootId: 'd1' });
+  d.pc.lib.rebuild();
+  await d.meet();
+  for (const n of [1, 2, 3, 4]) tune(d.pc, 'tn' + n, 'Faixa ' + 'ABCD'[n - 1], `Cópia/Dia Claro/${n}.mp3`, { ...MP3, track: n, size: 99 + n, mtime: 9, src: 'handle', rootId: 'd1' });
+  d.pc.lib.rebuild();
+  eq([...d.pc.lib.tracks.keys()].sort(), ['tn1', 'tn2', 'tn3', 'tn4'], 'pasta copiada: no computador aparece a mais completa');
+  eq([await d.meet(), d.see(d.cel).length], [['tn4'], 4], 'pasta copiada: ao celular chega só a música que faltava');
+  await hear(d.pc, 'tn1');
+  await d.tell();
+  eq(d.see(d.cel).find((x) => x[0] === 'Faixa A'), ['Faixa A', 1, 0], 'pasta copiada: e os plays continuam juntos');
+}
+{
+  // Curtida num arquivo, descurtida no outro antes de os dois se juntarem: continua curtida, nos dois aparelhos.
+  const d = await duo();
+  tune(d.pc, 'tm1', 'Aurora', 'Dia Claro/1.mp3', { ...MP3, size: 100, liked: 0, likedAt: 9000 });
+  tune(d.cel, 'tz1', 'Aurora', 'Download/Dia Claro/Aurora.flac', { ...FLAC, size: 700, liked: 5000, likedAt: 5000 });
+  for (const V of [d.pc, d.cel]) V.lib.rebuild();
+  await d.meet();
+  await d.meet();
+  eq([d.see(d.pc)[0][2], d.see(d.cel)[0][2]], [1, 1], 'curtida em um dos arquivos: igual nos dois aparelhos');
 }
 
 /* ---------- as curvas do equalizador ---------- */

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
-for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/artwork.js', 'js/retro.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/repetidas.js', 'js/artwork.js', 'js/retro.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 const { lib: L, art: A, store, u } = globalThis.V;
 await store.init(); // sem IndexedDB no Node: tudo em memória
 u.sleep = () => Promise.resolve(); // sem esperar o espaço entre pedidos nem as novas tentativas
@@ -371,10 +371,28 @@ await A.run();
 eq([A.error, got('EV'), got('Duplo'), calls.length], ['limite', null, null, 3], 'limite estourado: 3 tentativas, para e não marca nada');
 A.setOn(false); // cancela a nova tentativa marcada para daqui a 2 minutos
 A.init(true); // liga de novo sem começar uma rodada
-mode = 'rede';
-A.forget();
-await A.run();
-eq([A.error, got('EV'), got('Duplo')], ['rede', null, null], 'sem internet: para e não marca nada');
+{
+  const online = (v) => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { onLine: v } });
+  const timeout = globalThis.setTimeout;
+  const later = []; // o que ficou marcado para daqui a um minuto ou mais
+  globalThis.setTimeout = (fn, ms, ...a) => (ms >= 60000 ? (later.push(fn), 0) : timeout(fn, ms, ...a));
+  mode = 'rede';
+  online(false);
+  A.forget();
+  await A.run();
+  eq([A.error, got('EV'), got('Duplo'), later.length], ['rede', null, null, 1], 'sem internet: para, não marca nada e tenta de novo depois');
+  // Uma resposta que não chega, com a internet ligada: a busca parava até o app abrir de novo, dizendo "Sem internet".
+  online(true);
+  A.forget();
+  await A.run();
+  eq([A.error, /não respondeu/.test(A.statusText()), got('EV'), later.length], ['fora', true, null, 2], 'sem resposta, com a internet ligada: diz quem não respondeu e tenta de novo depois');
+  mode = 'ok';
+  await later.pop()();
+  eq([A.error, got('EV'), got('Duplo')], ['', 'none', 'none'], 'a nova tentativa continua de onde parou');
+  globalThis.setTimeout = timeout;
+  await L.setArt('r', ar('EV').key, null);
+  await L.setArt('r', ar('Duplo').key, null);
+}
 mode = (k) => (/^search(\/album)?\|EV /.test(k) ? 'texto estranho' : undefined);
 A.forget();
 await A.run();
@@ -439,6 +457,36 @@ for (const k of ['r', 'a']) for (const [key, v] of saved[k]) if (!L.art[k].has(k
 await L.clearAll();
 eq([L.art.r.size, L.art.a.size, (await store.range('kv', 'arte:', 'arte:\uffff')).length], [0, 0, 0], 'limpar biblioteca apaga as escolhas');
 A.setOn(false);
+
+/* ---------- músicas adicionadas no meio da busca ---------- */
+// Ela terminava sem olhar para elas, e as fotos e capas só vinham quando o app abria de novo. O módulo é lido outra vez,
+// com o aviso da biblioteca chegando na hora.
+{
+  const { debounce } = u;
+  const timeout = globalThis.setTimeout;
+  u.debounce = (fn) => fn;
+  vm.runInThisContext(fs.readFileSync(path.join(root, 'js/artwork.js'), 'utf8'), { filename: 'js/artwork.js' });
+  u.debounce = debounce;
+  const B = globalThis.V.art;
+  Object.assign(B, { available: true, send: A.send, fetchBytes: A.fetchBytes });
+  B.init(true);
+  globalThis.addEventListener = () => {};
+  globalThis.setTimeout = () => 0; // sem a busca que começa 3 s depois de abrir
+  B.start();
+  globalThis.setTimeout = timeout;
+  T({ title: 'Um', artists: ['Duplo'], path: 'M/Duplo/Um.mp3' });
+  L.rebuild();
+  const first = B.run();
+  T({ title: 'Gato', artists: ['Ako Pinho'], path: 'M/Ako Pinho/Gato.mp3' });
+  L.rebuild();
+  V.emit('library');
+  eq([B.running, B.total], [true, 1], 'a busca começou só com o artista de antes');
+  await first;
+  for (let i = 0; i < 500 && (B.running || B.saving); i++) await new Promise((ok) => setTimeout(ok, 2));
+  eq(['Duplo', 'Ako Pinho'].map(got), ['none', 'nome'], 'run: o artista que chega no meio da busca é procurado em seguida');
+  eq([B.running, B.todo().rs.length], [false, 0], 'run: e a busca termina');
+  B.setOn(false);
+}
 
 console.log(fails ? `✗ ${fails} de ${checks} verificações falharam` : `✓ ${checks}/${checks} verificações das fotos e capas`);
 process.exit(fails ? 1 : 0);

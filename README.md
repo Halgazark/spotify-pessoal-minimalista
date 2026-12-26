@@ -28,19 +28,20 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | --- | --- |
 | Biblioteca | Álbuns, artistas (cada artista de uma música separado, com "Aparece em" para participações), músicas, gêneros, décadas, curtidas, playlists |
 | Importação | Pasta inteira ou arquivos soltos, arrastar e soltar, leitura das tags (ID3, Vorbis, MP4, RIFF), capa embutida ou `cover.jpg`/`folder.jpg` da pasta, letras embutidas ou `.lrc` ao lado |
+| Músicas repetidas | A mesma música em mais de um arquivo aparece uma vez só, com a melhor qualidade. Uma cópia idêntica sai sozinha; as outras ficam em Ajustes, para você apagar quando quiser |
 | Sem tags? | Título, faixa, disco, álbum, ano e artista tirados do caminho (`Artista/Álbum (2003)/CD2/03 - Título.mp3`), inclusive pastas "Artista - Álbum" e "Álbum - Artista" |
-| Reprodução | "A seguir", que se arruma (mudar a ordem, tirar, desfazer); aleatório em que cada música toca uma vez só; repetir (tudo/uma), retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
+| Reprodução | "A seguir", que se arruma (mudar a ordem, tirar, desfazer); aleatório em que cada música toca uma vez só; repetir (tudo/uma), timer para parar de tocar, retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
 | Playlists | Uma tela para montar, com sugestões, busca, álbuns e artistas inteiros, um trecho de cada música e "Desfazer"; seleção de várias músicas; arrastar até uma playlist da barra lateral; ordenar, embaralhar, duplicar; salvar a fila como playlist; sugestões embaixo de cada playlist |
 | Tocando agora | Tela cheia com a capa grande e, embaixo dela e do nome da música, só o verso atual (toque para abrir a letra inteira); em abas, a letra inteira, a fila e os detalhes do arquivo; no computador, também o volume. No celular, puxe para baixo para fechar |
 | Compartilhar trecho | Um botão em destaque em "Tocando agora" e no Fluxo: escolha até cinco versos para criar um cartão ou um vídeo com a capa, o áudio e a letra. Tudo no aparelho |
 | Letras | Se a música tem letra que acompanha, o verso aparece em toda tela, sempre embaixo da capa e do nome da música. Valem as que vêm no arquivo ou num `.lrc` ao lado e, se você ligar, as do LRCLIB para as que faltam, guardadas no aparelho. "Trocar letra…", no menu da música que está tocando, mostra outras opções, abre um `.lrc` do aparelho ou tira a letra |
 | Fluxo | A outra interface, em tela cheia: campo de cor tirado da capa, que acompanha o volume da música; a onda da música como barra de progresso (clique, arraste ou setas); título que entra palavra por palavra; a capa que se arrasta para trocar de música; o verso atual embaixo da capa e do título, ou a letra inteira no lugar da capa; embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar, que tocam e abrem álbuns, artistas e playlists sem sair do Fluxo. Parado, some tudo menos a música |
-| Equalizador | 10 faixas, de 31 Hz a 16 kHz, de −15 a +15 dB. Curvas com nome e regras por música ou por artista, que trocam a curva sozinhas; intensidade; editor em que se ouve enquanto ajusta; colar, copiar, compartilhar e salvar em texto; cópia antes de cada mudança. Sem curva, a música toca como está no arquivo |
+| Equalizador | 10 faixas, de 31 Hz a 16 kHz, de −15 a +15 dB. Curvas com nome e regras por música ou por artista, que trocam a curva sozinhas; a mesma curva num álbum ou numa playlist inteira; comparar com e sem a curva, no mesmo volume; intensidade; editor em que se ouve enquanto ajusta; um pedido pronto para uma IA sugerir as curvas; colar, copiar, compartilhar e salvar em texto; cópia antes de cada mudança. Sem curva, a música toca como está no arquivo |
 | Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do aparelho. A busca só preenche o que falta: nunca troca uma imagem que você escolheu nem a capa que veio no arquivo |
 | Aparelhos | O celular (ou outro computador) conectado por QR code: as músicas passam direto pelo Wi-Fi e ficam guardadas nele; curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva, curvas do equalizador e imagens escolhidas iguais nos dois, também quando um deles está fechado. Pergunta quais músicas trazer (todas, ou só as curtidas e as das playlists), mostra o andamento e dá para parar e continuar |
 | Início | Saudação, com "Mix do dia" (muda a cada dia) e "Tocar tudo no aleatório" ao lado; "Continue ouvindo", com o que você ouviu por último; novos na coleção, mais tocados, redescubra, seus artistas |
 | Retrospectiva | Tempo ouvindo, músicas, artistas e álbuns mais tocados, horário e dia da semana preferidos, linha do tempo e destaques (maior sequência de dias, dia recorde, a música repetida no mesmo dia, a descoberta do período, seu gênero). Por ano, últimos 30 dias ou desde o começo. As mais ouvidas tocam com um clique ou viram a playlist "Trilha sonora de 2026" (ou do período escolhido). Gráficos com dica pelo mouse, toque e teclado, e versão em tabela |
-| Busca | Ignora acentos ("cancao" acha "Canção"), melhor resultado, músicas, artistas e álbuns |
+| Busca | Ignora acentos ("cancao" acha "Canção"), melhor resultado, músicas, playlists, artistas e álbuns |
 | Backup | Exporta e restaura curtidas, playlists, contagem de plays, histórico, o diário da Retrospectiva, as curvas do equalizador e as fotos e capas escolhidas da internet em JSON (sem o áudio e sem as imagens) |
 | Desempenho | Feito para coleções grandes: com 20 mil músicas, abre em menos de 1 s, cada tela desenha em menos de um décimo de segundo e a busca responde enquanto você digita |
 | Acessibilidade | Tudo funciona pelo teclado, alvos de toque de 44 px, rótulos para leitores de tela, respeita "reduzir movimento" |
@@ -192,6 +193,16 @@ Use o botão **Adicionar** (pasta ou arquivos) ou arraste arquivos e pastas para
 
 Se a importação passar de 2 GB, ou do espaço livre, o app pergunta qual modo usar.
 
+### Músicas repetidas
+
+A mesma música em mais de um arquivo (uma pasta adicionada duas vezes, um MP3 e um FLAC, uma cópia "(1)") aparece uma vez só (1.9.13). Fica à vista a de melhor qualidade, com a curtida, as contagens de plays, a letra e o lugar nas playlists de todas.
+
+- **Cópias idênticas:** a Trilha compara os dois arquivos do começo ao fim e apaga um sozinha. Um aviso diz quanto espaço voltou.
+- **Arquivos diferentes** da mesma música: nada é apagado sozinho. Em **Ajustes → Sua biblioteca → Músicas repetidas**, veja qual aparece e qual está escondida, e use **Apagar as cópias** quando quiser.
+- **Não são a mesma?** Ali mesmo, **Separar** faz as duas aparecerem. **Juntar de novo** desfaz.
+- **Numa pasta vinculada,** a Trilha só lê: esconde a repetida e não apaga nada do seu computador.
+- **Dois álbuns com o mesmo nome** só viram um quando pelo menos metade das músicas está nos dois.
+
 ### Qualidade do som
 
 A Trilha não tira qualidade de nada. Ela guarda o arquivo como ele é, byte por byte (também quando passa do computador para o celular), e o entrega ao tocador do próprio aparelho, sem conversão no caminho. A única coisa que muda o som é o [equalizador](#equalizador), se você usar um.
@@ -240,6 +251,8 @@ No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escol
 - **Escolher uma música** não recomeça o sorteio: ela toca na hora, e as que faltavam ainda vêm.
 - O botão só liga e desliga o modo. Para já começar a tocar, use **Tocar no aleatório**, no menu **⋯**.
 
+**Parar de tocar daqui a pouco** (1.9.13), para dormir ouvindo: no menu **⋯** da música que está tocando, **Parar de tocar…** e escolha 15, 30 ou 45 minutos, 1 hora ou **No fim desta música**. No computador, o botão direito na música da barra abre esse menu. Enquanto conta, uma lua com o tempo que falta aparece no player (no celular, em **Tocando agora** e no Fluxo): toque nela para mudar ou desistir. O som vai sumindo nos últimos segundos, sem mexer no volume que você escolheu.
+
 **Com a janela minimizada ou a tela apagada,** a lista segue sozinha (1.9.12):
 
 - **Uma música que não abre fica para trás,** e a Trilha conta quando você voltar: um arquivo que mudou de lugar, uma pasta que perdeu a permissão, um HD desligado.
@@ -267,7 +280,7 @@ A onda é lida do próprio arquivo, só da música que está tocando e só com o
 
 Cada música com o som que combina com ela, sem mexer em nada enquanto ouve. Você cria as curvas (ou cola as que já tem), diz em quais músicas ou artistas cada uma toca, e a Trilha troca sozinha a cada música. Uma música sem curva toca como está no arquivo.
 
-**Onde fica:** no computador, **Equalizador**, na barra lateral, ou o botão de três controles do player. No celular, **Ajustes → Equalizador**. Com uma música tocando, a etiqueta com o nome da curva, em "Tocando agora" e no Fluxo, abre a curva dela. No menu **⋯** de uma música ou de um artista, **Equalização…**.
+**Onde fica:** no computador, **Equalizador**, na barra lateral, ou o botão de três controles do player. No celular, **Ajustes → Equalizador**. Com uma música tocando, a etiqueta com o nome da curva, em "Tocando agora" e no Fluxo, abre a curva dela. No menu **⋯** de uma música, de um artista, de um álbum, de uma playlist ou de um gênero, **Equalização…**.
 
 **Colar as curvas que você já tem**
 
@@ -304,9 +317,21 @@ excluir Trio Garoa | Outra Música
 
 **Escolher para uma música:** com ela tocando, toque numa curva para ouvir. Ela só fica salva quando você disser onde usar: **Só esta música** ou **Todas deste artista**.
 
-**Criar e ajustar:** o editor tem um controle para cada faixa, com **−** e **+** (segure para repetir). O som muda na hora na música que está tocando, e nada fica salvo até você tocar em **Salvar**.
+**Escolher para muitas de uma vez** (1.9.13): **Equalização…**, no menu **⋯** de um álbum, de uma playlist, de um gênero, das Curtidas ou das músicas selecionadas. A janela mostra o que já toca ali e pergunta se a curva vale para todas ou só para as que ainda não têm uma. Uma música que entrar depois na playlist não ganha a curva sozinha.
 
-**Intensidade:** suaviza ou exagera todas as curvas de uma vez, só neste aparelho. **E** liga e desliga o equalizador, para comparar.
+**Criar e ajustar:** o editor tem um controle para cada faixa, com **−** e **+** (segure para repetir). Também dá para arrastar os pontos do desenho. O som muda na hora na música que está tocando, e nada fica salvo até você tocar em **Salvar**.
+
+**Comparar** (1.9.13): com uma música que tem curva tocando, **Com a curva** e **Sem a curva** trocam o som na hora. As duas tocam no mesmo volume, para a mais alta não parecer melhor só por ser mais alta. Ao trocar de música, a curva volta sozinha.
+
+**Pedir curvas a uma IA** (1.9.13): em **Equalizador → Arquivo**, ou em **Pedir a uma IA**, na janela **Equalização…** de um álbum ou de uma playlist, a Trilha escreve o pedido, com as músicas, o seu fone e o formato certo.
+
+1. Escreva o fone ou a caixa de som que você usa (opcional) e toque em **Copiar o pedido**.
+2. Cole na IA que preferir e copie a resposta inteira.
+3. Volte e toque em **Colar a resposta**. A Trilha mostra o que muda antes de aplicar.
+
+A Trilha não manda nada a ninguém: quem leva o texto é você. As curvas que uma IA escreve são sugestões, um bom ponto de partida para ajustar de ouvido.
+
+**Intensidade:** suaviza ou exagera todas as curvas de uma vez, só neste aparelho. **E** liga e desliga o equalizador inteiro.
 
 **Voltar atrás:** depois de cada mudança aparece **Desfazer**, e a Trilha guarda as 10 últimas versões em **Arquivo → Restaurar cópia anterior**. Excluir sempre pergunta antes.
 
@@ -502,7 +527,7 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | ↑ ↓ e Enter | Escolher e tocar numa lista |
 | Ctrl ou Shift + clique | Selecionar várias músicas |
 | Shift + ↑ ↓ ou Ctrl + A | Selecionar várias (ou todas) numa lista |
-| Shift + F10 | Menu da música em foco, ou das selecionadas |
+| Shift + F10 ou botão direito | Menu da música em foco, ou das selecionadas |
 | Alt + ↑ ↓ | Mudar a ordem numa playlist ou no que vem a seguir |
 | Delete | Tirar da playlist ou do que vem a seguir |
 | Esc | Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Fluxo |
@@ -560,6 +585,7 @@ js/nativo.js        a ponte com o app do Android que toca a música (V.nativo); 
 js/store.js         IndexedDB (V.store), com reserva em memória
 js/tags.js          leitor de tags e duração (V.tags): MP3, FLAC, OGG/Opus, MP4/M4A, WAV
 js/library.js       biblioteca (V.lib): importação, índices, busca, curtidas, playlists, backup
+js/repetidas.js     músicas repetidas (V.repetidas): quais são a mesma, qual aparece, a limpeza das idênticas
 js/artwork.js       fotos e capas pela internet (V.art): busca no Deezer, escolha, cópia no aparelho
 js/letras.js        letras pela internet (V.letras): busca no LRCLIB, escolha, o painel sem letra
 js/retro.js         Retrospectiva (V.retro): diário de escuta, períodos e as contas do resumo

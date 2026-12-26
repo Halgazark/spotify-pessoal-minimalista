@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.12">
+<meta name="versao" content="1.9.13">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -109,6 +109,7 @@
       </div>
     </div>
     <div class="bar-side">
+      <button class="ib nap" id="b-nap" data-act="nap" aria-haspopup="menu" hidden><i data-ic="moon"></i></button>
       <button class="ib x-lyr" data-act="open-lyrics" aria-label="Letra" title="Letra"><i data-ic="mic"></i></button>
       <button class="ib mode" id="b-queue" data-act="toggle-queue" aria-label="Fila" aria-pressed="false" title="Fila (Q)"><i data-ic="queue"></i></button>
       <button class="ib" id="b-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
@@ -153,7 +154,7 @@
     <button class="np-none" id="np-none" data-act="np-tab" data-tab="lyrics" hidden></button>
     <div class="prog np-prog">
       <input class="range" type="range" id="np-seek" min="0" max="1000" step="1" value="0" aria-label="Posição na música">
-      <div class="np-times"><span class="t" id="np-cur">0:00</span><span class="np-tags"><span class="badge" id="np-q"></span><button class="badge" id="np-eq" data-act="eq" data-key="now" hidden></button></span><span class="t" id="np-dur">0:00</span></div>
+      <div class="np-times"><span class="t" id="np-cur">0:00</span><span class="np-tags"><span class="badge" id="np-q"></span><button class="badge" id="np-eq" data-act="eq" data-key="now" hidden></button><button class="badge nap" id="np-nap" data-act="nap" aria-haspopup="menu" hidden><i data-ic="moon"></i><span></span></button></span><span class="t" id="np-dur">0:00</span></div>
     </div>
     <div class="btns np-btns">
       <button class="ib mode" id="np-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false"><i data-ic="shuffle"></i></button>
@@ -183,6 +184,7 @@
     <p class="fx-brand"><span class="logo" aria-hidden="true"></span><span>Trilha</span><span class="fx-badge">Fluxo</span></p>
     <p class="fx-from" id="fx-from"></p>
     <div class="fx-acts">
+      <button class="fx-pill nap" id="fx-nap-top" data-act="nap" aria-haspopup="menu" hidden><i data-ic="moon"></i><span></span></button>
       <button class="ib" id="fx-menu" data-act="np-menu" aria-label="Mais opções da música" aria-haspopup="menu"><i data-ic="more"></i></button>
       <button class="ib" id="fx-screen" aria-label="Tela inteira" aria-pressed="false" title="Tela inteira (F)" hidden><i data-ic="expand"></i></button>
       <button class="btn sm fx-classic" data-act="layout-classic" title="Voltar para a interface Clássica (V)"><i data-ic="layout"></i><span>Clássica</span></button>
@@ -208,6 +210,7 @@
       <button class="fx-pill" id="fx-lyr-btn" aria-pressed="true" aria-label="Letra" hidden><i data-ic="mic"></i><span>Letra</span></button>
       <button class="fx-pill" id="fx-lyr-all" aria-pressed="false" aria-label="Letra inteira" title="Letra inteira" hidden><i data-ic="lines"></i></button>
       <button class="fx-pill" id="fx-eq" data-act="eq" data-key="now" hidden></button>
+      <button class="fx-pill nap" id="fx-nap" data-act="nap" aria-haspopup="menu" hidden><i data-ic="moon"></i><span></span></button>
       <button class="fx-pill" id="fx-share" data-act="share-clip" aria-label="Compartilhar trecho" title="Compartilhar trecho: um cartão ou um vídeo com os versos" hidden><i data-ic="share"></i><span>Compartilhar trecho</span></button>
     </div>
     <span class="t" id="fx-dur">0:00</span>
@@ -271,6 +274,7 @@
 <script src="js/store.js"></script>
 <script src="js/tags.js"></script>
 <script src="js/library.js"></script>
+<script src="js/repetidas.js"></script>
 <script src="js/artwork.js"></script>
 <script src="js/letras.js"></script>
 <script src="js/retro.js"></script>

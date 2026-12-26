@@ -8,7 +8,8 @@
  *           └─ volume de entrada ─ 10 filtros ─ limitador ─ acerto ─ filtrado ─┘
  *
  * - "direto" é o som do arquivo, sem mudar nada. É o que toca nas músicas sem curva: a curva plana desliga mesmo o
- *   efeito, porque até o limitador mexeria nos picos de uma música alta.
+ *   efeito, porque até o limitador mexeria nos picos de uma música alta. Só ao comparar ("Sem a curva") ele toca mais
+ *   baixo, no volume que a música tem com a curva.
  * - o volume de entrada desce o tanto que a curva sobe no ponto mais alto (V.curvas.preamp), para não distorcer.
  *   O limitador segura o que sobrar.
  * - o limitador do navegador adianta a análise em 6 ms e soma um ganho fixo: o "atraso" deixa os dois ramos
@@ -52,7 +53,7 @@
   }
 
   // Monta os dois ramos num contexto (o de verdade ou um OfflineAudioContext, nos testes).
-  // Devolve { input, output, set(gains, quick), warm() }.
+  // Devolve { input, output, set(gains, quick, bare), hear(), warm() }.
   function chain(ctx) {
     const rate = ctx.sampleRate;
     const input = ctx.createGain();
@@ -74,6 +75,9 @@
     });
     const limiter = ctx.createDynamicsCompressor();
     for (const k in LIMIT) limiter[k].value = LIMIT[k];
+    const ear = ctx.createAnalyser(); // só escuta o que entra
+    ear.fftSize = 16384;
+    ear.smoothingTimeConstant = 0;
     input.connect(ahead).connect(dry).connect(output);
     [pre, ...bands, limiter, post, wet, output].reduce((a, b) => a.connect(b));
 
@@ -83,24 +87,30 @@
     const tones = bands.map((b) => knob(ctx, b.gain, 0));
     let on = false; // o que se ouve é o ramo dos filtros
     let fed = false; // o som da música entra nele (ainda, logo depois de desligar)
+    let plain = 1; // o volume do ramo direto, quando é ele que se ouve
+    let parts = null; // a energia da música em cada terço de oitava, nos últimos segundos
     let off = 0;
     // Passa de um ramo para o outro.
     const pass = (to, wait, quick) => {
       const secs = quick ? 0.008 : 0.04;
-      direct.move(1 - to, wait, secs);
+      direct.move(to ? 0 : plain, wait, secs);
       filtered.move(to, wait, secs);
     };
 
     // A curva em uso, já com a intensidade; null ou plana = sem efeito. quick: a música está trocando, e não há
-    // som passando para suavizar.
-    function set(gains, quick) {
+    // som passando para suavizar. bare: a pessoa compara, e ouve sem a curva, no volume que a música tem com ela. Os
+    // filtros continuam prontos: a volta é na hora.
+    function set(gains, quick, bare) {
       clearTimeout(off);
+      if (quick) parts = null; // é outra música
+      const was = plain;
+      plain = bare && !C.isFlat(gains) ? db(C.preamp(gains) + C.loud(gains, parts)) : 1;
       if (C.isFlat(gains)) {
-        if (on) pass(0, 0, quick);
+        if (on || was !== 1) pass(0, 0, quick);
         on = false;
         // Os filtros param de gastar bateria. O que ainda soava neles acaba sozinho, sem ninguém ouvir.
         off = setTimeout(() => {
-          if (fed) input.disconnect(pre);
+          if (fed) input.disconnect(pre), input.disconnect(ear);
           fed = false;
         }, 300);
         return;
@@ -118,10 +128,24 @@
       }
       // O ramo que estava parado fica pronto, com o som já correndo nele, antes de ser ouvido.
       const wait = Math.max(quick ? 0.012 : fed ? 0 : 0.1, warmAt - ctx.currentTime);
-      if (!fed) input.connect(pre);
+      if (!fed) input.connect(pre), input.connect(ear);
       fed = true;
-      if (!on) pass(1, wait, quick);
-      on = true;
+      if (bare ? on || was !== plain : !on) pass(bare ? 0 : 1, bare ? 0 : wait, quick);
+      on = !bare;
+    }
+
+    // Chamada algumas vezes por segundo, com a música tocando e uma curva em uso: o som mais recente pesa mais. Com isto,
+    // o volume de "Sem a curva" é o desta música: pelo de uma comum, a diferença chegaria a 3 dB.
+    const bins = new Float32Array(ear.frequencyBinCount);
+    function hear() {
+      ear.getFloatFrequencyData(bins);
+      const hz = rate / ear.fftSize;
+      const now = C.THIRDS.map((f) => {
+        let e = 0;
+        for (let k = Math.ceil((f * 2 ** (-1 / 6)) / hz), end = Math.min(bins.length, (f * 2 ** (1 / 6)) / hz); k < end; k++) e += 10 ** (bins[k] / 10);
+        return e;
+      });
+      if (now.some((e) => e > 1e-12)) parts = parts ? parts.map((e, i) => e * 0.97 + now[i]) : now;
     }
 
     // O limitador se solta antes de ser preciso, com um som fraco demais para existir (−160 dB): em silêncio, o
@@ -132,7 +156,7 @@
     hum.connect(pre);
     hum.start();
     hum.stop(warmAt + 0.05);
-    return { input, output, set, warm: () => ctx.currentTime >= warmAt };
+    return { input, output, set, hear, warm: () => ctx.currentTime >= warmAt };
   }
 
   /* ---------- o contexto de verdade ---------- */
@@ -148,6 +172,7 @@
   let graph = null;
   let source = null; // o <audio> já sai por aqui
   let gains = null;
+  let bare = false;
   let sleepT = 0;
   let tries = 0;
   let broken = false; // a saída de som falhou (um fone que desligou, a troca de saída no Windows)
@@ -161,7 +186,7 @@
       ctx = new AC({ latencyHint: 'playback' });
       graph = chain(ctx);
       graph.output.connect(ctx.destination);
-      graph.set(gains, true);
+      graph.set(gains, true, bare);
       ctx.addEventListener('statechange', watch);
       ctx.addEventListener('error', () => {
         broken = true;
@@ -234,10 +259,11 @@
     retryT = setTimeout(watch, Math.min(8000, 250 * 2 ** tries++));
   }
 
-  // A curva da música atual. quick: junto com o arquivo novo (player.js).
-  function set(g, quick) {
+  // A curva da música atual. quick: junto com o arquivo novo (player.js). plain: ouvir sem ela, para comparar.
+  function set(g, quick, plain) {
     gains = g;
-    if (graph) graph.set(g, quick);
+    bare = !!plain;
+    if (graph) graph.set(g, quick, bare);
   }
 
   // Alguém ligou o equalizador ou fez a primeira curva com a música já tocando.
@@ -271,6 +297,7 @@
   audio.addEventListener('play', playing);
   audio.addEventListener('playing', watch);
   audio.addEventListener('pause', sleep);
+  audio.addEventListener('timeupdate', () => source && gains && !document.hidden && !audio.paused && graph.hear());
 
   V.som = Object.assign(S, { wake, ready, set, start, routed: () => !!source, context: () => ctx });
 })();

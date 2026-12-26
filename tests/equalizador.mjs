@@ -3,7 +3,7 @@
 //
 // Uso: node tests/equalizador.mjs      (CAPTURAS=pasta guarda fotos; precisa do Playwright, como o e2e.mjs)
 //
-// As músicas do teste são tons puros, criados na hora: o volume que sai do app em cada frequência é medido e
+// As músicas do teste são tons puros, criados na hora (uma tem dois tons): o volume que sai do app em cada frequência é medido e
 // tem que ser o da conta (V.curvas.response). Confere as telas (js/equalizador-tela.js), o que é gravado
 // (js/equalizador.js) e o som (js/som.js); o texto das curvas tem o teste dele (tests/curvas.test.mjs).
 
@@ -27,7 +27,7 @@ function wav(file, hz, secs, tags) {
   if (tag.length % 2) tag = Buffer.concat([tag, Buffer.alloc(1)]);
   const data = Buffer.alloc(secs * RATE * 4);
   for (let i = 0; i < secs * RATE; i++) {
-    const v = Math.round(0.25 * 32767 * Math.sin((2 * Math.PI * hz * i) / RATE));
+    const v = Math.round((0.25 / hz.length) * 32767 * hz.reduce((sum, f) => sum + Math.sin((2 * Math.PI * f * i) / RATE), 0));
     data.writeInt16LE(v, i * 4);
     data.writeInt16LE(v, i * 4 + 2);
   }
@@ -55,7 +55,11 @@ const SONGS = [
 const HZ = Object.fromEntries(SONGS.map(([t, , f]) => [t, f]));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trilha-eq-'));
 process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
-SONGS.forEach(([title, artist, hz], i) => wav(path.join(dir, `${i + 1} ${title}.wav`), hz, 45, { TIT2: title, TPE1: artist, TALB: 'Tons', TPE2: 'Trio Garoa', TRCK: String(i + 1) }));
+SONGS.forEach(([title, artist, hz], i) => wav(path.join(dir, `${i + 1} ${title}.wav`), [hz], 45, { TIT2: title, TPE1: artist, TALB: 'Tons', TPE2: 'Trio Garoa', TRCK: String(i + 1) }));
+// Um grave e um médio juntos, para comparar com e sem a curva.
+const DUO = path.join(os.tmpdir(), path.basename(dir) + '-Dois Tons.wav');
+process.on('exit', () => fs.rmSync(DUO, { force: true }));
+wav(DUO, [62, 1000], 45, { TIT2: 'Dois Tons', TPE1: 'Banda Lume', TALB: 'Par', TRCK: '1' });
 
 const TEXT = `# Curvas do teste
 curva grave = +9 +7 +4 0 -2 -2 0 0 0 0
@@ -131,7 +135,9 @@ async function open(label, dev, setup) {
   const page = (tab) => js((tab) => (V.ui.go('inicio'), V.ui.go({ v: 'equalizador', tab })), tab);
   const dialogs = () => js(() => document.querySelectorAll('.dlg').length);
   const closed = (sel) => until((s) => !document.querySelector(s), sel, 'fechar ' + sel);
-  return { ...g, id, play, hears, text, gains, page, dialogs, closed };
+  // De onde vem a curva, ou que ela está fora (só uma das duas frases aparece; a outra guarda o lugar).
+  const from = (at = '') => js((q) => (document.querySelector(q + ' .ez-from span:not(.off)') || document.querySelector(q + ' .ez-from')).textContent, at);
+  return { ...g, id, play, hears, text, gains, page, dialogs, closed, from };
 }
 const CURVES = { grave: [9, 7, 4, 0, -2, -2, 0, 0, 0, 0], brilho: [-3, -2, 0, 0, 0, 0, 2, 4, 6, 6], leve: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1] };
 
@@ -169,7 +175,7 @@ async function computador() {
 
   await step('cada música toca com a curva dela, e quem não tem regra toca como no arquivo', async () => {
     await hears(CURVES.grave, 'a música que já tocava');
-    ok((await p.textContent('#ez-now .ez-nm b')) === 'grave' && (await p.textContent('.ez-from')).includes('Escolhida para esta música'), 'a tela devia dizer de onde vem a curva');
+    ok((await p.textContent('#ez-now .ez-nm b')) === 'grave' && (await g.from()).includes('Escolhida para esta música'), 'a tela devia dizer de onde vem a curva');
     ok((await p.getAttribute('#b-eq', 'aria-label')) === 'Equalização: grave', 'o botão da barra: ' + (await p.getAttribute('#b-eq', 'aria-label')));
     await p.click('#b-next');
     await g.playing('Garoa Fina - Ao Vivo');
@@ -177,11 +183,11 @@ async function computador() {
     await p.click('#b-next');
     await g.playing('Maré Cheia');
     await hears(CURVES.brilho, 'a curva do artista');
-    ok((await p.textContent('.ez-from')).includes('Escolhida para todas de Maré Alta'), 'de onde vem: ' + (await p.textContent('.ez-from')));
+    ok((await g.from()).includes('Escolhida para todas de Maré Alta'), 'de onde vem: ' + (await g.from()));
     await p.click('#b-next');
     await g.playing('Sem Regra');
     await hears(null, 'sem regra');
-    ok((await p.textContent('.ez-from')) === 'Nenhuma curva escolhida para esta música', 'sem regra: ' + (await p.textContent('.ez-from')));
+    ok((await g.from()) === 'Nenhuma curva escolhida para esta música', 'sem regra: ' + (await g.from()));
   });
 
   await step('a tecla E desliga e liga; a intensidade suaviza e exagera', async () => {
@@ -208,7 +214,7 @@ async function computador() {
     const before = await text();
     await tile('brilho').click();
     await hears(CURVES.brilho, 'a curva tocada');
-    ok((await p.textContent('.ez-from')).startsWith('Ouvindo, sem salvar ainda'), 'o aviso: ' + (await p.textContent('.ez-from')));
+    ok((await g.from()).startsWith('Ouvindo, sem salvar ainda'), 'o aviso: ' + (await g.from()));
     ok((await text()) === before, 'ainda não podia gravar');
     ok(await js(() => document.activeElement.dataset.val === 'brilho'), 'o foco devia ficar na curva tocada');
     await tile('grave').click();
@@ -801,5 +807,229 @@ async function celular() {
   });
 }
 
+/* ---------- comparar, arrastar no desenho, uma lista inteira e o pedido a uma IA ---------- */
+const eq = (a, b, what) => ok(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, e não ${JSON.stringify(b)}`);
+// Quanto um ouvido percebe de cada tom, pela norma de volume (ponderação K da BS.1770, 48 kHz).
+const weight = (f) => {
+  const at = (b, a) => {
+    const w = (2 * Math.PI * f) / 48000;
+    const mag = (c) => Math.hypot(c[0] + c[1] * Math.cos(w) + c[2] * Math.cos(2 * w), c[1] * Math.sin(w) + c[2] * Math.sin(2 * w));
+    return mag(b) / mag(a);
+  };
+  return at([1.53512485958697, -2.69169618940638, 1.19839281085285], [1, -1.69065929318241, 0.73248077421585]) * at([1, -2, 1], [1, -1.99004745483398, 0.99007225036621]);
+};
+// O que sai em cada um dos dois tons, em dB, e o volume dos dois juntos.
+const duo = async (g) => {
+  const [low, mid] = await g.js(() => [window.__db(62), window.__db(1000)]);
+  return { low, mid, all: 10 * Math.log10((10 ** (low / 20) * weight(62)) ** 2 + (10 ** (mid / 20) * weight(1000)) ** 2) };
+};
+const DUO_TEXT = TEXT + 'Banda Lume | Dois Tons | grave\n';
+async function novo(label, dev, setup) {
+  const g = await open(label, dev, setup);
+  await g.p.setInputFiles('#in-files', [DUO]);
+  await g.until(() => [...V.lib.tracks.values()].some((x) => x.title === 'Dois Tons') && !V.lib.importing, null, 'importar os dois tons');
+  await g.js((x) => V.eq.commit(V.curvas.lines(x), 'colar'), DUO_TEXT);
+  await g.js(() => V.ui.playCtx('album:' + [...V.lib.albums.values()].find((a) => a.title === 'Par').id));
+  await g.playing('Dois Tons');
+  return g;
+}
+
+async function maisComputador() {
+  const g = await novo('computador, mais', PC, (ctx) => ctx.grantPermissions(['clipboard-read', 'clipboard-write']));
+  const { p, js, until, step, toast } = g;
+  const bare = (on) => p.locator(`#ez-now [data-key="bare"][data-val="${on ? '1' : ''}"]`);
+  const ab = () => js(() => V.eq.bare);
+
+  await step('comparar: sem a curva, a música soa como no arquivo e no mesmo volume; os botões não andam', async () => {
+    await g.page('agora');
+    await until(() => !document.querySelector('#toasts .toast'), null, 'os avisos saírem', 12000); // um deles por cima do botão faria a página rolar
+    await p.waitForTimeout(1200); // o volume é medido na própria música
+    const com = await duo(g);
+    const gap = await js(() => [62, 1000].map((hz) => V.curvas.response(V.eq.now.real, hz)).reduce((a, b) => a - b));
+    ok(gap > 8 && Math.abs(com.low - com.mid - gap) < 0.4, `com a curva, o grave devia sobrar ${gap.toFixed(1)} dB: ${JSON.stringify(com)}`);
+    const was = await bare(true).boundingBox();
+    await bare(true).click();
+    await p.waitForTimeout(700);
+    const sem = await duo(g);
+    ok(Math.abs(sem.low - sem.mid) < 0.3, `sem a curva, os dois tons deviam sair iguais: ${JSON.stringify(sem)}`);
+    ok(Math.abs(sem.all - com.all) < 0.6, `o volume devia ser o mesmo: ${com.all.toFixed(2)} com, ${sem.all.toFixed(2)} sem`);
+    eq([await g.from(), await bare(true).getAttribute('aria-pressed'), await bare(true).boundingBox()], ['Tocando sem a curva, no mesmo volume', 'true', was], 'a tela');
+    eq(await p.getAttribute('#b-eq', 'aria-label'), 'Equalização: sem a curva, para comparar', 'o botão da barra');
+    await bare(false).click();
+    await p.waitForTimeout(700);
+    const again = await duo(g);
+    ok(Math.abs(again.low - com.low) < 0.3 && Math.abs(again.mid - com.mid) < 0.3, `de volta à curva: ${JSON.stringify([com, again])}`);
+  });
+
+  await step('comparar: volta sozinho à curva ao mudar de música, sair da tela ou mudar uma curva', async () => {
+    await bare(true).click();
+    await g.play('Garoa Fina');
+    eq(await ab(), false, 'outra música');
+    await bare(true).click();
+    eq(await ab(), true, 'comparando');
+    await js(() => V.ui.go('inicio'));
+    eq(await ab(), false, 'saindo da tela');
+    await g.page('agora');
+    await bare(true).click();
+    await p.locator('.ez-tile[data-val="brilho"]').click();
+    eq(await ab(), false, 'experimentando outra');
+    await bare(true).click();
+    ok((await g.from()).startsWith('Tocando sem a curva'), 'dá para comparar também a que ainda não foi salva');
+    await p.locator('.ez-tile[data-val="grave"]').click();
+    await g.play('Sem Regra');
+    eq(await p.locator('#ez-now .ez-ab').count(), 0, 'sem curva, não há o que comparar');
+  });
+
+  await step('editor: arrastar um ponto do desenho muda a faixa dele, e vale um passo para desfazer', async () => {
+    await g.play('Garoa Fina');
+    await js(() => void V.eqTela.edit({ name: 'grave' }));
+    await p.waitForSelector('.dlg.ez-ed');
+    await p.waitForTimeout(300);
+    const vals = () => js(() => [...document.querySelectorAll('.ez-b input')].map((x) => +x.value));
+    const box = await p.locator('.ez-eg').boundingBox();
+    const at = (b) => box.x + ((b + 0.5) / 10) * box.width;
+    const drag = async (b, dy) => {
+      await p.mouse.move(at(b), box.y + box.height * 0.5);
+      await p.mouse.down();
+      await p.mouse.move(at(b), box.y + box.height * 0.5 + dy, { steps: 6 });
+    };
+    await drag(7, -box.height * 0.2);
+    const say = await p.textContent('.ez-say');
+    const v = await vals();
+    ok(v[7] >= 3 && v[7] <= 8 && say.startsWith('4 kHz') && v.filter((x, i) => x !== CURVES.grave[i]).length === 1, `só a faixa 4 kHz devia subir: ${v} (${say})`);
+    await p.mouse.up();
+    eq([await p.locator('.ez-say').count(), await js(() => document.activeElement.closest('.ez-b')?.dataset.b)], [0, '7'], 'solto: sem a etiqueta, e com o foco no controle da faixa');
+    await p.keyboard.press('ArrowUp');
+    eq((await vals())[7], v[7] + 0.5, 'a seta continua de onde o ponto parou');
+    await p.keyboard.press('Control+z');
+    await p.keyboard.press('Control+z');
+    eq([await vals(), await p.locator('[data-e="undo"]').isDisabled()], [CURVES.grave, true], 'o arrasto inteiro se desfaz de uma vez');
+    // Esc com o ponto na mão só o devolve.
+    await drag(2, box.height * 0.2);
+    ok((await vals())[2] < 0, 'arrastado para baixo: ' + (await vals()));
+    await p.keyboard.press('Escape');
+    eq([await vals(), await p.locator('.dlg.ez-ed').count()], [CURVES.grave, 1], 'Esc no meio do arrasto');
+    await p.mouse.move(at(2), box.y + 4);
+    await p.mouse.up();
+    eq([await vals(), await p.locator('[data-e="undo"]').isDisabled()], [CURVES.grave, true], 'e o resto do gesto não vale');
+    await p.keyboard.press('Escape');
+    await g.closed('.dlg');
+  });
+
+  await step('um álbum inteiro: a janela diz o que toca nele, e “Só as sem curva” não mexe nas outras', async () => {
+    await js(() => V.ui.go({ v: 'album', id: [...V.lib.albums.values()].find((a) => a.title === 'Tons').id }));
+    await p.locator('#view [data-act="ctx-menu"]').first().click();
+    await g.menu('Equalização…');
+    const win = p.locator('.ez-win');
+    await win.waitFor();
+    eq([await win.locator('.ez-who b').textContent(), await win.locator('.ez-who > div > span').textContent(), await g.from('.ez-win')], ['Tons', 'Álbum · 4 músicas', '2 com grave, 1 com brilho e 1 sem curva'], 'a janela do álbum');
+    await win.locator('.ez-tile[data-val="leve"]').click();
+    await win.locator('[data-key="rest"]').click();
+    await toast('1 música: “leve”');
+    await g.closed('.dlg');
+    ok((await g.text()).includes('# ===== Álbum Tons =====') && (await g.text()).includes('Banda Lume | Sem Regra | leve'), await g.text());
+    eq(await js(() => [...V.lib.tracks.values()].filter((x) => x.album === 'Tons').sort((a, b) => a.track - b.track).map((x) => V.eq.of(x).name)), ['grave', 'grave', 'brilho', 'leve'], 'cada uma com a sua');
+  });
+
+  await step('músicas marcadas: “Todas” vale para cada uma, Desfazer volta, e dá para tirar', async () => {
+    const before = await g.text();
+    await js(() => void V.eqTela.open('l:album:' + [...V.lib.albums.values()].find((a) => a.title === 'Tons').id));
+    const win = p.locator('.ez-win');
+    await win.locator('.ez-tile[data-val="brilho"]').click();
+    await win.locator('[data-key="many"]').click();
+    await toast('4 músicas: “brilho”');
+    const names = () => js(() => [...V.lib.tracks.values()].filter((x) => x.album === 'Tons').sort((a, b) => a.track - b.track).map((x) => V.eq.of(x).name));
+    eq(await names(), ['brilho', 'brilho', 'brilho', 'brilho'], 'todas');
+    await p.locator('#toasts .toast').getByRole('button', { name: 'Desfazer' }).click();
+    await toast('Desfeito');
+    eq([await names(), (await g.text()) === before], [['grave', 'grave', 'brilho', 'leve'], true], 'desfeito');
+    await js(() => void V.eqTela.open('l:album:' + [...V.lib.albums.values()].find((a) => a.title === 'Tons').id));
+    await win.locator('[data-key="unrule"]').click();
+    await toast('não têm mais uma curva só delas');
+    eq(await names(), ['plano', 'plano', 'brilho', 'plano'], 'sobra a do artista');
+    await js(() => V.ui.closeDialogs());
+    await g.closed('.dlg');
+  });
+
+  await step('pedir a uma IA: o pedido leva as músicas e o fone, e a resposta colada vale na hora', async () => {
+    await js(() => void V.eqTela.open('l:album:' + [...V.lib.albums.values()].find((a) => a.title === 'Tons').id));
+    await p.locator('.ez-win [data-key="ai"]').click();
+    const ai = p.locator('.dlg.ez-ai');
+    await ai.waitFor();
+    await ai.locator('input').fill('Fone de teste X1');
+    await ai.locator('[data-e="copy"]').click();
+    await toast('Pedido copiado');
+    const ask = await js(() => navigator.clipboard.readText());
+    ok(['Trio Garoa | Garoa Fina', 'Banda Lume | Sem Regra', 'Fone de teste X1', 'curva '].every((x) => ask.includes(x)) && !ask.includes('Maré Cheia'), 'o pedido, sem a que já tem curva:\n' + ask);
+    await js(() => navigator.clipboard.writeText('Claro! Aqui estão:\n```\n# ===== Álbum Tons =====\ncurva calma = -2 -1 0 0 0 0 0 0 0 0\nTrio Garoa | Garoa Fina | calma\nBanda Lume | Sem Regra | calma\n```\nEspero que goste.'));
+    await ai.locator('[data-e="answer"]').click();
+    await p.waitForSelector('.ez-paste .ez-sum');
+    ok((await p.textContent('.ez-sum')).includes('uma curva nova') || /1\s+curva nova/.test(await p.textContent('.ez-sum')), 'resumo: ' + (await p.textContent('.ez-sum')));
+    await p.click('.ez-paste [data-e="apply"]');
+    await g.closed('.ez-paste');
+    await until(() => V.eq.now.name === 'calma', null, 'a música que toca usar a curva da resposta');
+    ok(await js(() => V.ui.route.v === 'album'), 'quem pediu de um álbum continua nele');
+    await js(() => V.ui.closeDialogs());
+    eq(await js(() => V.store.kv('eq:fone', '')), 'Fone de teste X1', 'o fone fica lembrado');
+  });
+}
+
+async function maisCelular() {
+  const g = await novo('celular, mais', PHONE);
+  const { p, js, step } = g;
+  const vals = () => js(() => [...document.querySelectorAll('.ez-b input')].map((x) => +x.value));
+
+  await step('editor: o dedo arrasta um ponto; se o sistema toma o gesto, a curva volta', async () => {
+    await js(() => void V.eqTela.edit({ name: 'grave' }));
+    await p.waitForSelector('.dlg.ez-ed');
+    await p.waitForTimeout(350);
+    const r = await p.locator('.ez-eg').boundingBox();
+    const x = r.x + r.width * 0.85;
+    const y = r.y + r.height * 0.5;
+    await g.swipe(x, y, x + 3, y - r.height * 0.2, { hold: 80 });
+    const v = await vals();
+    ok(v[8] >= 3 && v[8] <= 8 && v.filter((n, i) => n !== CURVES.grave[i]).length === 1, 'só a faixa 8 kHz devia subir: ' + v);
+    await g.touch('touchStart', x, y);
+    for (let i = 1; i <= 5; i++) await g.touch('touchMove', x, y + (r.height * 0.3 * i) / 5);
+    ok((await vals())[8] < v[8] - 2, 'com o dedo na tela: ' + (await vals()));
+    await g.touch('touchCancel', x, y);
+    await p.waitForTimeout(100);
+    eq(await vals(), v, 'o gesto tomado pelo sistema não vale');
+    await p.locator('[data-e="undo"]').tap();
+    eq([await vals(), await p.locator('[data-e="undo"]').isDisabled()], [CURVES.grave, true], 'e o primeiro arrasto se desfaz de uma vez');
+    await js(() => V.ui.closeDialogs());
+    await g.closed('.dlg');
+  });
+
+  await step('a janela da música tem o comparar, e o pedido a uma IA cabe na tela', async () => {
+    await js(() => void V.eqTela.open('t:' + V.player.current, true));
+    await p.waitForSelector('.ez-win .ez-ab');
+    await p.waitForTimeout(300);
+    const h = await js(() => [...document.querySelectorAll('.ez-win .ez-ab button')].map((b) => b.getBoundingClientRect()).map((r) => r.height >= 36 && r.left >= 0 && r.right <= innerWidth));
+    eq(h, [true, true], 'os dois botões');
+    await p.locator('.ez-win [data-key="bare"][data-val="1"]').tap();
+    eq([await js(() => V.eq.bare), await g.from('.ez-win')], [true, 'Tocando sem a curva, no mesmo volume'], 'comparando');
+    await g.back();
+    await g.closed('.ez-win');
+    eq(await js(() => V.eq.bare), false, 'fechar a janela devolve a curva');
+    await js(() => void V.eqTela.open('l:album:' + [...V.lib.albums.values()].find((a) => a.title === 'Tons').id));
+    await p.locator('.ez-win [data-key="ai"]').tap();
+    await p.waitForSelector('.dlg.ez-ai');
+    await p.waitForTimeout(350);
+    const fit = await js(() => {
+      const box = document.querySelector('.dlg.ez-ai');
+      const i = box.querySelector('input');
+      const c = document.createElement('canvas').getContext('2d');
+      const s = getComputedStyle(i);
+      c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+      return { wide: box.scrollWidth <= box.clientWidth, hint: Math.round(c.measureText(i.placeholder).width), room: Math.round(i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) };
+    });
+    ok(fit.wide && fit.hint <= fit.room, 'a dica do campo devia caber: ' + JSON.stringify(fit));
+    await g.back();
+    await g.closed('.dlg.ez-ai');
+  });
+}
+
 await Promise.all([computador(), celular()]);
+await Promise.all([maisComputador(), maisCelular()]);
 await t.done();

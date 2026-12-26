@@ -222,8 +222,10 @@
     document.getElementById('lyr-again').hidden = !lacking();
   }
   let again = null;
+  let late = false; // a biblioteca mudou no meio da busca: ao terminar, ela procura o que chegou
   async function run(force) {
     if (!A.available || !A.on || A.running || asleep()) return;
+    late = false;
     const list = todo(force);
     clearTimeout(again);
     Object.assign(A, { running: list.length > 0, done: 0, total: list.length, error: '' });
@@ -253,9 +255,14 @@
     } finally {
       A.running = false;
       progress();
+      if (late && !A.error) run();
     }
   }
-  const soon = u.debounce(() => A.on && !L.importing && run(), 9000);
+  const soon = u.debounce(() => {
+    if (!A.on || L.importing) return;
+    if (A.running) late = true;
+    else run();
+  }, 9000);
   // A música que começou a tocar passa na frente da fila. Quem pula várias seguidas não gera um pedido para cada uma.
   const playing = u.debounce(() => {
     const t = L.tracks.get(V.player.current);
@@ -425,6 +432,7 @@
     if (res == null) return;
     if (res === 'file') return fromFile(id);
     if (res === 'own' || res === 'off') {
+      id = L.shown(id);
       await L.setLyrics(id, res);
       told(id);
       return UI.toast(res === 'own' ? 'Voltou a letra do arquivo' : 'Letra tirada', { key: 'letra' });
@@ -433,7 +441,8 @@
     if (x) await put(id, x.sync ? words(x, 'syncedLyrics') : words(x, 'plainLyrics'), x.id);
   }
   async function put(id, text, ref) {
-    if (!L.tracks.has(id)) return; // saiu da biblioteca com a janela aberta
+    id = L.shown(id); // com a janela aberta, a música pode ter passado para outro arquivo dela
+    if (!L.tracks.has(id)) return; // ou saído da biblioteca
     const had = L.tracks.get(id).lyr;
     const saved = await L.setLyrics(id, 'mine', text, ref);
     if (saved) failed.delete(id);

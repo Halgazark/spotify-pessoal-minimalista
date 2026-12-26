@@ -155,6 +155,37 @@ eq(C.choose([], 'A|B;C', 'D|E', 'plano', false).filter((l) => l.includes(' | '))
 }
 eq([wrong(() => C.choose(F, '', 'x', 'voz')), wrong(() => C.choose(F, 'x', '', 'voz')), wrong(() => C.choose(F, 'x', 'x', 'sumiu'))], ['falta o nome do artista', 'falta o nome da música', "a curva 'sumiu' não existe"], 'recusas da escolha');
 
+x = C.choose(L('Solo | * | plano\ncurva a = 1 0 0 0 0 0 0 0 0 0'), 'Solo', '*', 'a', false);
+eq([curve(x, 'Solo', '*'), curve(x, 'Solo', 'Outra')], ['a', 'plano'], 'a música chamada * não é "todas do artista": a regra dele continua');
+
+/* ---------- a mesma curva para várias músicas ---------- */
+{
+  const s = (artist, title, ...more) => ({ artist, title, who: [artist, ...more, [artist, ...more].join(', ')] });
+  const list = [s('Trio Garoa', 'Chuva'), s('Trio Garoa', 'Neblina'), s('Solo', 'Uma'), s('Banda Nova', 'Farol', 'Ana Lume'), s('Trio Garoa', 'Chuva')];
+  const of = (lines) => list.map((m) => curve(lines, m.who, m.title));
+  let y = C.chooseMany(F, list, 'rock', 'Playlist Garoa');
+  eq(of(y), ['rock', 'rock', 'rock', 'rock', 'rock'], 'uma lista: todas ficam com a curva, também a que perderia para a regra de outro artista');
+  eq(y.slice(5, 13), ['# ===== Playlist Garoa =====', 'Trio Garoa | * | rock', 'Trio Garoa | Chuva | rock', '# esta é mais grave', F[9], 'Trio Garoa | Neblina | rock', 'Solo | Uma | rock', 'Banda Nova | Farol | rock'], '  quem já tinha regra troca no lugar; as novas entram no bloco da lista');
+  y = C.chooseMany(F, list, 'rock', 'Playlist Nova');
+  eq([of(y), y.slice(12, 14), y.slice(-3)], [['rock', 'rock', 'rock', 'rock', 'rock'], ['Banda Nova | Farol | rock', 'Maré Alta ; Ana Lume | Farol | voz'], ['# ===== Playlist Nova =====', 'Trio Garoa | Neblina | rock', 'Solo | Uma | rock']], '  num bloco novo, no fim, a que perderia vai para antes da outra');
+  eq([curve(y, 'Maré Alta', 'Farol'), curve(y, 'Trio Garoa', 'Manhã de Sol'), F.length], ['voz', '-7 -2 +1 0 0 0 0 0 0 0', 14], '  as outras músicas continuam como estavam, e a lista recebida não muda');
+  eq(C.chooseMany(y, list, 'rock', 'Playlist Nova'), y, '  escolher de novo não muda nada');
+  y = C.chooseMany(L('curva a = 1 0 0 0 0 0 0 0 0 0\n# ===== Playlist Sol (3 faixas) =====\nSolo | Uma | plano'), [s('Solo', 'Duas')], 'a', 'Playlist Sol');
+  eq(y.slice(1), ['# ===== Playlist Sol (3 faixas) =====', 'Solo | Uma | plano', 'Solo | Duas | a'], 'o bloco "Playlist Sol (3 faixas)" é o mesmo que "Playlist Sol"');
+  eq(C.chooseMany([...y], [s('Solo', 'Três')], 'a', C.PANEL).slice(1, 3), ['# ===== Escolhas feitas no painel (valem antes das de baixo) =====', 'Solo | Três | a'], 'as músicas marcadas vão para a seção das escolhas');
+  y = C.chooseMany(F, list, 'plano', 'Playlist Garoa');
+  eq([of(y), y.some((l) => l.startsWith('Solo'))], [['plano', 'plano', '-', 'plano', 'plano'], false], 'sem equalização: quem não tinha regra nenhuma continua sem');
+  y = C.chooseMany(F, [s('Solo', 'Uma')], 'linha-10-manha-de-sol', 'Álbum = Dois =');
+  eq([curve(y, 'Solo', 'Uma'), y.some((l) => l === '# ===== Álbum - Dois - =====')], ['-7 -2 +1 0 0 0 0 0 0 0', true], 'uma curva própria leva os valores; o nome do álbum não estraga o título do bloco');
+  // Mesmo título e mesmo artista, com convidados diferentes: a regra é uma só, e tem que valer para as duas.
+  const twins = [s('Um', 'Lua'), s('Um', 'Lua', 'Dois')];
+  y = C.chooseMany(L('curva a = 1 0 0 0 0 0 0 0 0 0\nDois | Lua | plano'), twins, 'a', 'Curtidas');
+  eq(twins.map((m) => curve(y, m.who, m.title)), ['a', 'a'], 'duas músicas de mesmo nome e artista, uma com convidado');
+  y = C.dropMany(C.chooseMany(F, list, 'voz', 'Playlist Garoa'), list);
+  eq([of(y), y.some((l) => l.includes('Chuva')), C.parse(y).errors], [['rock', 'rock', '-', '-', 'rock'], false, []], 'tirar a curva das músicas de uma lista: vale de novo a do artista');
+  eq(wrong(() => C.chooseMany(F, list, 'sumiu', 'x')), "a curva 'sumiu' não existe", 'curva que não existe');
+}
+
 /* ---------- gravar uma curva ---------- */
 x = C.save(F, 'Nova-1', [1, 2, 3, 0, 0, 0, 0, 0, -0.25, -15], true);
 eq([x.name, x.lines[6]], ['nova-1', 'curva nova-1 = +1 +2 +3 0 0 0 0 0 0 -15'], 'curva nova na seção das escolhas');
@@ -205,6 +236,21 @@ eq(bad('# só um comentário'), 'não achei nenhuma equalização no texto colad
 eq(bad('Solo | * | rock\nSolo | A | sumiu\ncurva b = 1'), "o texto tem erro, e nada foi salvo: linha 2: a curva 'sumiu' não existe (crie uma linha 'curva sumiu = …'); linha 3: tem 1 valores, precisa de 10", 'qualquer erro: nada é salvo, e as linhas são as do texto colado');
 eq(bad(Array(6).fill('x').join('\n')).split('; ').length, 4, 'no máximo quatro erros na mensagem');
 ok(bad(Array(6).fill('x').join('\n')).endsWith('e mais 2'), '  e quantos faltaram');
+
+/* ---------- pedir a uma IA, e colar a resposta ---------- */
+{
+  const ask = C.request({ songs: [{ artist: 'Solo', title: 'Uma' }, { artist: 'Solo;Dueto', title: 'Outra | B' }, { artist: 'Solo', title: 'Uma' }, { artist: '', title: 'x' }], lines: F, gear: ' caixa  de som ', title: 'Playlist = Sol' });
+  eq(L(ask).slice(-3), ['A lista:', 'Solo | Uma', 'Solo,Dueto | Outra B'], 'o pedido termina com a lista, sem repetir, com os nomes como entram numa regra');
+  ok(ask.includes('Eu escuto em: caixa de som.') && ask.includes('# ===== Playlist - Sol =====') && ask.includes('curva rock = -4 -1 +1 0 +1 +1 0 -1 -3 +1\ncurva voz ='), 'o pedido diz o fone, o bloco e as curvas que já existem');
+  ok(!C.request({ songs: [], title: 'x' }).includes('escuto') && !C.request({ songs: [], title: 'x' }).includes('já tenho'), 'sem fone e sem curvas, nem fala deles');
+  const back = `Claro! Aqui estão:\n\n\`\`\`text\n# ===== Playlist Sol =====\ncurva leve = 0 0 0 0 0 0 +1 +1 +1 0\nSolo | Uma | leve\nSolo,Dueto | Outra B | plano\n\`\`\`\n\nQuer que eu ajuste | mude alguma?`;
+  x = C.paste([], back);
+  eq([x.total, curve(x.lines, ['Solo;Dueto'], 'Outra | B'), x.lines[0]], ['1 curva nova, 2 músicas ou artistas novos', 'plano', '# ===== Playlist Sol ====='], 'a resposta com conversa em volta: vale o que está no bloco de código');
+  eq(bad(back.replace('Uma | leve', 'Uma | leva')), "o texto tem erro, e nada foi salvo: linha 6: a curva 'leva' não existe (crie uma linha 'curva leva = …')", '  e o número da linha é o do texto colado');
+  eq(C.paste([], 'Solo | * | plano\n\`\`\`').total, '1 música ou artista novo', 'copiado pela metade: um \`\`\` sozinho não esconde nada');
+  eq(C.paste([], 'Solo | * | plano\n\`\`\`\noi\n\`\`\`'.replace('\noi', '')).total, '1 música ou artista novo', 'um bloco de código vazio também não');
+  eq(bad(ask), 'este é o pedido, e não a resposta: cole-o numa IA e copie o que ela escrever', 'colar o próprio pedido: diz o que faltou');
+}
 
 /* ---------- excluir pelo texto colado ---------- */
 x = C.paste(F, 'excluir TRIO GAROA | chuva');
@@ -271,6 +317,14 @@ for (const [g, pre, at] of ref) {
   for (const f in at) near(C.response(g, +f), at[f], `resposta em ${f} Hz`);
 }
 eq([C.preamp(C.BANDS.map(() => 0)), C.preamp(C.BANDS.map(() => -3)), C.preamp(null)], [0, 0, 0], 'curva plana ou que só corta não mexe no volume');
+// Comparar com e sem a curva: quanto ela deixa a música mais alta (js/som.js iguala as duas).
+{
+  const only = (hz) => C.THIRDS.map((f) => (Math.abs(Math.log2(f / hz)) < 0.1 ? 1 : 0));
+  const g = [6, 4, 2, 0, -2, -2, 0, 2, 4, 6];
+  for (const hz of [62.5, 1000, 8000]) near(C.loud(g, only(hz)), C.response(g, hz), `uma música só de ${hz} Hz muda o tanto que a curva muda ali`, 0.02);
+  eq([C.loud(C.BANDS.map(() => 0)), C.loud(null), C.loud(g, C.THIRDS.map(() => 0))], [0, 0, 0], 'curva plana, ou silêncio: nada a igualar');
+  ok(C.loud([0, 0, 0, 0, 0, 0, 0, 0, 0, 6]) < 0.3 && C.loud([0, 6, 6, 0, 0, 0, 0, 0, 0, 0]) > 1.5, 'numa música comum, os graves pesam mais no volume que o último agudo');
+}
 eq([C.isFlat(C.BANDS.map(() => 0)), C.isFlat([0, 0.5]), C.isFlat(null)], [true, false, true], 'curva plana');
 eq([C.scale([2, -3, 0.5], 150), C.scale([2, -3, 0.5], 50), C.scale([2, -3, 0.5], 0)], [[3, -4.5, 0.75], [1, -1.5, 0.25], [0, 0, 0]], 'intensidade');
 

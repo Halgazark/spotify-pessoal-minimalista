@@ -24,6 +24,7 @@
     pct: 100, // intensidade
     copies: [], // [{ at, why, text }], a mais recente primeiro
     trying: null, // os valores do editor, enquanto a prévia toca
+    bare: false, // comparando: a música toca sem a curva, no mesmo volume
     now: null, // a música atual: { track, kind, rule, name, label, gains, real, pre }
   };
 
@@ -87,11 +88,12 @@
 
   /* ---------- aplicar ---------- */
   // Uma troca suave leva 60 ms: arrastando um controle, uma de cada vez.
-  const sound = u.throttle(() => V.som.set(E.now && E.now.real), 90);
+  const sound = u.throttle(() => V.som.set(E.now && E.now.real, false, E.bare), 90);
   // Sem nenhuma curva para usar, o som nem passa pelo caminho do equalizador (som.js).
   const need = () => E.on && E.pct > 0 && (!!E.trying || E.data.rules.some((r) => !C.isFlat(E.data.curves.get(r.curve))));
   function apply() {
     E.now = decide(L.tracks.get(P.current));
+    if (!E.now.real) E.bare = false; // sem curva, não há com o que comparar
     V.som.use = need();
     sound();
     V.som.start();
@@ -102,6 +104,7 @@
   const swap = () => V.som.set(E.now && E.now.real, true);
   V.on('track', (t) => {
     E.trying = null; // a prévia é da música que tocava
+    E.bare = false; // e a comparação também
     E.now = decide(t);
     V.som.use = need();
   });
@@ -127,6 +130,7 @@
     take(lines); // antes de gravar: outra mudança em seguida já parte desta
     E.at = Date.now();
     const ver = E.ver;
+    E.bare = false; // o que acaba de mudar é para ser ouvido
     apply();
     try {
       await store.putMany('kv', [{ k: 'eq:copias', v: E.copies }, { k: 'eq:texto', v: text }, { k: 'eq:quando', v: E.at }]);
@@ -151,13 +155,21 @@
   }
   function setPct(pct) {
     E.pct = u.clamp(Math.round(pct / 5) * 5 || 0, 0, 150);
+    E.bare = false;
     saveMode();
     apply();
   }
   // A curva do editor na música que toca, sem salvar; null volta para a dela.
   function attempt(gains) {
-    if (!gains && !E.trying) return;
+    if (!gains && !E.trying && !E.bare) return;
     E.trying = gains;
+    E.bare = false; // um ajuste novo é para ser ouvido
+    apply();
+  }
+  // Ouvir a música sem a curva dela (ou sem a do editor), no mesmo volume, para comparar; false volta para a curva.
+  function compare(bare) {
+    if (!!bare === E.bare) return;
+    E.bare = !!bare;
     apply();
   }
 
@@ -182,5 +194,5 @@
     return commit(C.paste(E.lines, C.parse(lines).errors.some((e) => !e.dup) ? C.exportText(lines, 'Do backup') : text).lines, 'backup');
   }
 
-  V.eq = Object.assign(E, { of, ofArtist, namesOf, labelOf, usage, apply, swap, commit, setOn, setPct, attempt, load, restore, text: () => C.text(E.lines), empty: () => !E.data.info.size && !E.data.rules.length });
+  V.eq = Object.assign(E, { of, ofArtist, namesOf, labelOf, usage, apply, swap, commit, setOn, setPct, attempt, compare, load, restore, text: () => C.text(E.lines), empty: () => !E.data.info.size && !E.data.rules.length });
 })();

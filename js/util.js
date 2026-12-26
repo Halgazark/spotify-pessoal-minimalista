@@ -263,6 +263,7 @@
     download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
     upload: '<path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    moon: '<path d="M20 14.6A8.3 8.3 0 0 1 9.4 4 8.3 8.3 0 1 0 20 14.6z"/>', // o timer para parar de tocar
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
     refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"/>',
     computer: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>',
@@ -287,13 +288,12 @@
   };
 
   // Barramento de eventos entre módulos: V.on('track', fn) / V.emit('track', dados).
-  // Eventos: library, track, state, time, volume, queue, mode, like, playlists, import,
-  // play-error, play-skip, play-stop, play-end, permission, view, settings-mounted, e os da sincronização entre aparelhos (listen,
-  // removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela
-  // completa no AGENTS.md.
+  // Eventos: library, track, state, time, volume, queue, mode, like, playlists, import, gemeas, repetidas, nap,
+  // play-error, play-skip, play-stop, play-end, play-nap, permission, view, settings-mounted, e os da sincronização entre
+  // aparelhos (listen, removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.9.12';
+  V.versao = '1.9.13';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

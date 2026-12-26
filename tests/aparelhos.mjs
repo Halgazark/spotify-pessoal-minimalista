@@ -719,7 +719,15 @@ await step('cópia apagada no celular continua no computador e não volta; “Re
   // conexão já estava feito: a cópia apagada tem de vir na seguinte.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trilha-nova-'));
   const nova = path.join(dir, 'Faixa Nova.mp3');
-  fs.copyFileSync(path.join(FIX, 'biblioteca', 'Maré Alta', 'Faróis (2021)', '02 Canção do Mar.mp3'), nova);
+  // Uma das músicas de teste com outro título (do mesmo tamanho): com o título igual, ela seria só mais um arquivo da mesma.
+  const bytes = fs.readFileSync(path.join(FIX, 'biblioteca', 'Maré Alta', 'Faróis (2021)', '02 Canção do Mar.mp3'));
+  let swaps = 0;
+  for (const enc of ['utf8', 'latin1', 'utf16le']) {
+    const from = Buffer.from('Canção do Mar', enc);
+    for (let at = bytes.indexOf(from); at >= 0; at = bytes.indexOf(from, at + 1)) swaps += !!Buffer.from('Canção do Rio', enc).copy(bytes, at);
+  }
+  ok(swaps > 0, 'o título não está no arquivo de teste');
+  fs.writeFileSync(nova, bytes);
   try {
     await js(pc, () => {
       const get = V.lib.getFile;

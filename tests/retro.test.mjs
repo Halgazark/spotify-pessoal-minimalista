@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 process.env.TZ = 'America/Sao_Paulo';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
-for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/retro.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/repetidas.js', 'js/retro.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 const { lib: L, retro: R, store } = globalThis.V;
 await store.init(); // sem IndexedDB no Node: tudo em memória
 

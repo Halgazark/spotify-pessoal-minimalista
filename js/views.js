@@ -245,7 +245,7 @@
   const emptyBlock = (ic, title, text, btn = true) => `<div class="empty">${icon(ic)}<h2>${esc(title)}</h2><p>${esc(text)}</p>${btn ? `<button class="btn primary" data-act="add-folder">Adicionar pasta</button>` : ''}</div>`;
 
   views.album = (r) => {
-    const a = L.albums.get(r.id);
+    const a = L.album(r.id);
     if (!a) return notFound();
     // Cada nome do álbum ("A, B") leva à página do artista; "Mais de" fica com o primeiro.
     const links = a.artists.map((n) => {
@@ -783,7 +783,7 @@
     const r = UI.resolve('retro:' + retroSel);
     if (!r || !r.ids.length) return UI.toast('Nada para salvar aqui.');
     const p = L.createPlaylist(r.src.name, r.ids);
-    UI.toast(`Playlist “${p.name}” criada com ${u.plural(p.ids.length, 'música', 'músicas')}`, { action: 'Abrir', run: () => UI.go({ v: 'playlist', id: p.id }) });
+    UI.toast(`Playlist “${p.name}” criada com ${u.plural(p.ids.length, 'música', 'músicas')}`, { action: 'Abrir', run: () => UI.leaveTo({ v: 'playlist', id: p.id }) });
   };
   // Ano do atalho da tela inicial (o mesmo que a Retrospectiva abre): em janeiro, o ano que acabou.
   function retroYear() {
@@ -854,6 +854,7 @@
       : 'As músicas são copiadas para a Trilha e continuam aqui mesmo sem os arquivos originais.';
     const whole = (s) => s.replace(/ /g, '\u00a0'); // "31 h 17 min" não se divide entre duas linhas
     const row = (title, text, side) => `<div class="set-row"><div><b>${title}</b><p class="d">${text}</p></div>${side}</div>`;
+    const twice = L.copies().size;
     return {
       title: 'Ajustes',
       html: `<div class="view set">${pageH('Ajustes', '')}
@@ -863,6 +864,7 @@
         <div id="storage"><p class="muted">Calculando o espaço usado…</p></div>
         <p class="hint" style="margin:6px 0 16px">${linkText}</p>
         <div class="row"><button class="btn" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button><button class="btn" data-act="my-videos">${icon('folder')}Meus vídeos</button></div>
+        ${twice || apart().length ? row('Músicas repetidas', `${twice ? `${whole(u.plural(twice, 'música está', 'músicas estão'))} em mais de um arquivo. Aparece uma de cada, a de melhor qualidade${st.spare ? `; as outras cópias ocupam ${whole(u.fmtBytes(st.spare))}` : ''}.` : 'Nenhuma escondida: você separou as que havia.'}`, '<button class="btn" data-act="repeated" aria-label="Ver as músicas repetidas">Ver</button>') : ''}
       </section>
       ${roots.length ? `<section><h2>Pastas vinculadas</h2><div class="roots">${roots.map((r) => `<div class="root">${icon('folder')}<div><b>${esc(r.name)}</b><p class="muted" data-perm="${esc(r.id)}">${u.plural([...L.tracks.values()].filter((t) => t.rootId === r.id).length, 'música', 'músicas')}</p></div><button class="btn sm" data-act="rescan" data-id="${esc(r.id)}">${icon('refresh')}Ler de novo</button><button class="btn sm ghost danger" data-act="unlink" data-id="${esc(r.id)}">Desvincular</button></div>`).join('')}</div></section>` : ''}
       ${V.devices ? V.devices.section() : ''}
@@ -920,6 +922,80 @@
       },
     };
   };
+
+  /* ---------- músicas repetidas (repetidas.js) ---------- */
+  // Quais estão em mais de um arquivo, qual deles aparece, e apagar os outros. As cópias idênticas nem chegam aqui: saem
+  // sozinhas. As de uma pasta vinculada só aparecem, porque nela a Trilha não mexe.
+  const apart = () => [...L.tracks.values()].filter((t) => t.solo);
+  const fileText = (t) => [...L.quality(t).split(' · '), t.size ? u.fmtBytes(t.size) : ''].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join(' · ') || 'arquivo';
+  const ours = () => [...L.spare.values()].filter((t) => t.src === 'blob');
+  function repeatedHTML() {
+    const all = L.copies();
+    const MAX = 300;
+    const ids = L.sorted([...all.keys()], 'artist');
+    let last = null;
+    const list = ids.slice(0, MAX).map((id) => {
+      const t = L.tracks.get(id);
+      const a = L.albums.get(L.albumOf.get(id));
+      const head = a === last ? '' : `<h3>${esc(a && !a.loose ? `${a.title} · ${a.artist}` : L.artistName(t))}</h3>`;
+      last = a;
+      const others = all.get(id).map((x) => L.any(x)).map((x) => {
+        const root = x.src === 'handle' && L.roots.get(x.rootId);
+        return `<p class="d">${root ? `Na pasta “${esc(root.name)}”` : 'Escondido'}: ${fileText(x)}</p>`;
+      });
+      return `${head}<div class="set-row"><div><b>${esc(t.title)}</b><p class="d">Aparece: ${fileText(t)}</p>${others.join('')}</div><button class="btn sm" data-apart="${esc(id)}" aria-label="Separar ${esc(t.title)}">Separar</button></div>`;
+    });
+    const solo = apart().length;
+    return `${ids.length ? `<p>A mesma música em arquivos diferentes. Aparece o de melhor qualidade, com as curtidas, as contagens e os lugares nas playlists dos outros. Se duas não forem a mesma, use “Separar”.</p>${list.join('')}${ids.length > MAX ? `<p>E mais ${u.num(ids.length - MAX)}.</p>` : ''}` : '<p>Nenhuma música repetida escondida.</p>'}
+      ${solo ? `<p class="hint">${solo > 1 ? `${u.num(solo)} arquivos que você separou aparecem como outras músicas.` : 'Um arquivo que você separou aparece como outra música.'} <button class="link" data-join>Juntar de novo</button></p>` : ''}`;
+  }
+  async function repeated() {
+    const mine = () => ours().reduce((n, t) => n + t.size, 0);
+    const go = await UI.dialog({
+      title: 'Músicas repetidas',
+      wide: true,
+      cls: 'rep',
+      body: `<div class="rep-list">${repeatedHTML()}</div>`,
+      actions: [...(ours().length ? [{ label: `Apagar as cópias · ${u.fmtBytes(mine())}`, value: 'drop', danger: true }] : []), { label: 'Fechar', value: null, primary: true }],
+      onOpen: (box) => {
+        const paint = () => {
+          box.querySelector('.rep-list').innerHTML = repeatedHTML();
+          const b = box.querySelector('.acts .danger');
+          if (b) (b.hidden = !ours().length), (b.textContent = `Apagar as cópias · ${u.fmtBytes(mine())}`);
+          box.focus({ preventScroll: true });
+        };
+        box.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-apart], [data-join]');
+          if (!b) return;
+          const id = b.dataset.apart;
+          if (id) for (const x of L.twinsOf(id)) L.setApart(x, true);
+          else for (const t of apart()) L.setApart(t.id, false);
+          paint();
+        });
+      },
+    });
+    if (go !== 'drop') return;
+    const list = ours();
+    if (!list.length) return;
+    const size = u.fmtBytes(list.reduce((n, t) => n + t.size, 0));
+    const away = V.devices && V.devices.paired() && list.some((t) => !t.from) ? ' Nos aparelhos conectados, as cópias que foram daqui também saem.' : '';
+    const ok = await UI.confirmDlg(list.length > 1 ? `Apagar ${u.num(list.length)} cópias?` : 'Apagar a cópia?', `${list.length > 1 ? 'Saem os arquivos escondidos' : 'Sai o arquivo escondido'} (${size}). As músicas continuam, com o arquivo que aparece.${away} Não dá para desfazer.`, 'Apagar', true);
+    if (!ok) return repeated();
+    const n = await L.dropCopies(list.map((t) => t.id));
+    UI.toast(`${n === 1 ? 'Uma cópia apagada' : `${u.num(n)} cópias apagadas`}: ${size} livres.`, { key: 'repetidas' });
+    if (UI.route && UI.route.v === 'ajustes') UI.refresh();
+  }
+  UI.repeated = repeated;
+  // A limpeza terminou (repetidas.js). Na primeira vez em que sobram cópias escondidas, a pessoa fica sabendo delas.
+  V.on('repetidas', ({ n, bytes }) => {
+    const left = L.copies().size;
+    const first = left && !UI.settings.repeated;
+    if (first) (UI.settings.repeated = true), UI.saveSettings();
+    const see = first ? { action: 'Ver', run: repeated } : {};
+    if (n) UI.toast(`${n === 1 ? 'Uma cópia idêntica foi apagada' : `${u.num(n)} cópias idênticas foram apagadas`}: ${u.fmtBytes(bytes)} livres.`, { key: 'repetidas', ms: 8000, ...see });
+    else if (first) UI.toast(`${left === 1 ? 'Uma música estava em mais de um arquivo' : `${u.num(left)} músicas estavam em mais de um arquivo`}. Agora aparece uma de cada.`, { key: 'repetidas', ms: 8000, ...see });
+    if (n && UI.route && UI.route.v === 'ajustes') UI.refresh();
+  });
 
   V.views = views;
 })();

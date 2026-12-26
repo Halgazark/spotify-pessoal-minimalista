@@ -30,7 +30,12 @@
   const isVarious = (n) => VARIOUS_TAG.test(u.norm(n));
 
   const L = {
-    tracks: new Map(), // id → track (persistido)
+    tracks: new Map(), // id → track (persistido): uma de cada música, as que aparecem
+    spare: new Map(), // id → track (persistido): outros arquivos de uma música que já aparece (repetidas.js), fora das telas
+    twin: new Map(), // id de uma cópia (em spare) → id da música que aparece
+    was: new Map(), // id de um arquivo que já saiu → id do outro, da mesma música, que ficou (kv "repetidas")
+    homes: new Map(), // pares de pastas que são um álbum só, embora as cópias que mostravam isso já tenham saído (o mesmo kv)
+    joined: new Map(), // id de um álbum que se juntou a outro → id desse outro (tudo o que se juntou nesta sessão)
     covers: new Map(), // id → { id, thumb, full, color }
     held: new Set(), // conjuntos de capas que a limpeza não leva: as de músicas que ainda vêm de outro aparelho (sync.js)
     playlists: new Map(),
@@ -444,17 +449,17 @@
   // arquivos, senão a achada na internet. Artista: a foto, senão a capa do álbum mais recente dele.
   // Barato (passa só por álbuns e artistas): roda no fim de rebuild() e a cada escolha.
   // O que a busca automática achou só aparece com ela ligada (L.artAuto, ligado por artwork.js).
-  const shown = (e) => (e && (e.by === 'manual' || L.artAuto) ? e : null);
+  const artOn = (e) => (e && (e.by === 'manual' || L.artAuto) ? e : null);
   function applyArt() {
     L.web.clear(); // refeito abaixo: assim não sobra endereço de escolha antiga
     for (const a of L.albums.values()) {
-      const e = a.loose ? null : shown(L.art.a.get(a.id));
+      const e = a.loose ? null : artOn(L.art.a.get(a.id));
       const w = artCover(e);
       a.coverSet = !!(w && e.by === 'manual');
       a.cover = a.coverSet ? w : a.cover0 || w || null;
     }
     for (const r of L.artists.values()) {
-      const w = artCover(shown(L.art.r.get(r.key)));
+      const w = artCover(artOn(L.art.r.get(r.key)));
       const first = L.albums.get(r.first);
       r.photo = !!w;
       r.cover = w || (first ? first.cover : null);
@@ -590,13 +595,15 @@
     return s;
   };
   function rebuild() {
+    for (const id of L.spare.keys()) if (L.tracks.has(id)) L.spare.delete(id); // cada arquivo está de um lado só
+    const all = [...L.tracks.values(), ...L.spare.values()];
     // Regra 4 dos artistas: quem aparece inteiro em alguma música ou artista do álbum.
     known = new Set();
     parts.clear();
     albumCache.clear();
     L.credits.clear();
     const aaSeen = new Set();
-    for (const t of L.tracks.values()) {
+    for (const t of all) {
       for (const n of t.artists || []) known.add(u.norm(n));
       if (t.albumArtist && !aaSeen.has(t.albumArtist)) {
         aaSeen.add(t.albumArtist);
@@ -613,10 +620,11 @@
       for (const k of compound) known.delete(k);
       parts.clear();
     }
-    for (const t of L.tracks.values()) {
+    for (const t of all) {
       const c = creditNames(t.artists || []);
       if (c !== t.artists) L.credits.set(t.id, c);
     }
+    const news = fold(all);
     const albums = new Map();
     const artists = new Map();
     const genres = new Map();
@@ -630,7 +638,8 @@
       a.names.push(name);
       return a;
     };
-    const keys = albumKeys(L.tracks.values());
+    const keys = albumKeys(all);
+    unite(keys);
     for (const t of L.tracks.values()) {
       const key = keys.get(t.id);
       let a = albums.get(key);
@@ -712,6 +721,218 @@
     L.decades = decades;
     applyArt();
     L.ver++;
+    if (news.size) V.emit('gemeas', news); // o player troca a música sem parar o som
+  }
+
+  /* ---------- a mesma música em mais de um arquivo ---------- */
+  // As regras estão em repetidas.js. Aqui, a cada rebuild: as cópias saem de L.tracks para L.spare, e tudo que a pessoa
+  // tinha nelas (curtida, plays, lugar nas playlists) passa para a que aparece. O arquivo da cópia continua guardado.
+  const NONE = new Set();
+  let leaving = NONE; // arquivos que estão de saída (removeTracks): se a música tem outro, é o outro que aparece
+  function fold(all) {
+    const twin = V.repetidas.find(all, leaving);
+    const news = new Map(); // cópia → a que aparece, só as que mudaram
+    for (const [id, t] of L.spare) if (!twin.has(id)) L.spare.delete(id), L.tracks.set(id, t);
+    for (const [id, to] of twin) {
+      if (L.twin.get(id) !== to) news.set(id, to);
+      const t = L.tracks.get(id);
+      if (t) L.tracks.delete(id), L.spare.set(id, t);
+    }
+    L.twin = twin;
+    if (news.size) pass(news);
+    return news;
+  }
+  // O que era da cópia passa para a que aparece. A cópia fica zerada: repetir a conta não soma duas vezes.
+  function pass(news) {
+    const touched = new Set();
+    for (const [id, to] of news) {
+      const a = L.spare.get(id);
+      const b = L.tracks.get(to);
+      const has = (k) => !!(a[k] && touched.add(a).add(b));
+      if (has('liked') || has('likedAt')) {
+        // Curtida em um dos dois arquivos: continua curtida, mesmo que o outro tenha sido descurtido depois. Aí a data anda
+        // um passo, para o outro aparelho, que só viu a descurtida, ficar igual a este.
+        const [x, y] = [a, b].map((t) => t.likedAt || t.liked || 0);
+        const undone = (a.liked && !b.liked && y >= x) || (b.liked && !a.liked && x >= y);
+        b.likedAt = Math.max(x, y) + (undone ? 1 : 0);
+        b.liked = b.liked || a.liked || 0;
+      }
+      if (has('plays')) b.plays = (b.plays || 0) + a.plays;
+      if (has('lastPlayed')) b.lastPlayed = Math.max(b.lastPlayed || 0, a.lastPlayed);
+      a.liked = a.likedAt = a.plays = a.lastPlayed = 0;
+      if (a.added && a.added < b.added) (b.added = a.added), touched.add(b); // a música já era da biblioteca
+      if (a.cover && !b.cover) (b.cover = a.cover), touched.add(b);
+      passLyrics(a, b);
+    }
+    if (touched.size) store.putMany('tracks', [...touched]).catch(() => {});
+    repoint(news);
+  }
+  // A letra da cópia vale quando foi a pessoa que escolheu, ou quando a que aparece não tem nenhuma tão completa.
+  async function passLyrics(a, b) {
+    const chosen = (t) => (t.lyrWeb && (t.lyrWeb.k === 'mine' || t.lyrWeb.k === 'off') ? t.lyrWeb.at : 0);
+    if (!(chosen(a) > chosen(b) || (!chosen(b) && (a.lyr || 0) > (b.lyr || 0)))) return;
+    try {
+      const r = (await store.get('lyrics', a.id)) || (chosen(a) ? { text: '' } : null);
+      if (!r || L.tracks.get(b.id) !== b) return;
+      await store.put('lyrics', { ...r, id: b.id });
+      if (L.tracks.get(b.id) !== b) return;
+      b.lyr = a.lyr || 0;
+      if (a.lyrWeb) b.lyrWeb = a.lyrWeb;
+      else delete b.lyrWeb;
+      await saveTrack(b);
+    } catch {}
+  }
+  // Playlists e histórico passam a apontar para a que ficou. Não é uma mudança da pessoa: a data da playlist continua, e o
+  // outro aparelho faz a mesma conta por lá.
+  function repoint(news) {
+    for (const p of L.playlists.values()) {
+      if (!p.ids.some((id) => news.has(id))) continue;
+      const have = new Set(p.ids);
+      const ids = [];
+      for (const id of p.ids) {
+        const to = news.get(id);
+        if (!to) ids.push(id);
+        else if (!have.has(to)) have.add(to), ids.push(to);
+      }
+      p.ids = ids;
+      savePl(p);
+    }
+    let moved = false;
+    for (const h of L.history) if (news.has(h.id)) (h.id = news.get(h.id)), (moved = true);
+    if (moved) saveHistory();
+  }
+  // As pastas que já foram um álbum só (homes): as chaves delas, se as duas ainda têm músicas e um artista em comum.
+  function together(keys) {
+    const out = [];
+    if (!L.homes.size) return out;
+    const used = new Map(); // o álbum numa pasta → chave → artistas
+    for (const pair of L.homes.values()) for (const h of pair) used.set(h, new Map());
+    for (const t of L.tracks.values()) {
+      const m = t.album && used.get(V.repetidas.home(t));
+      if (!m) continue;
+      const k = keys.get(t.id);
+      if (!m.has(k)) m.set(k, new Set());
+      for (const n of artistsOf(t)) m.get(k).add(u.norm(n));
+    }
+    for (const [a, b] of L.homes.values())
+      for (const [k, x] of used.get(a)) for (const [j, y] of used.get(b)) if ([...x].some((n) => y.has(n))) out.push([k, j]);
+    return out;
+  }
+  // Um álbum só, mesmo com as cópias em pastas diferentes: vale a chave da pasta com mais músicas à vista, com a capa que
+  // a pessoa tinha escolhido em qualquer uma delas.
+  function unite(keys) {
+    if (!L.twin.size && !L.homes.size) return;
+    const up = new Map();
+    const root = (k) => {
+      while (up.has(k)) k = up.get(k);
+      return k;
+    };
+    const join = (a, b) => {
+      [a, b] = [root(a), root(b)];
+      if (a !== b) up.set(a, b);
+    };
+    for (const [id, to] of L.twin) if (L.tracks.get(to).album) join(keys.get(id), keys.get(to));
+    for (const [a, b] of together(keys)) join(a, b);
+    if (!up.size) return;
+    const n = new Map();
+    for (const id of L.tracks.keys()) n.set(keys.get(id), (n.get(keys.get(id)) || 0) + 1);
+    const best = new Map(); // raiz → a chave que vale
+    for (const k of new Set([...up.keys(), ...up.values()])) {
+      const r = root(k);
+      const b = best.get(r);
+      const d = b === undefined ? 1 : (n.get(k) || 0) - (n.get(b) || 0);
+      if (d > 0 || (d === 0 && k < b)) best.set(r, k);
+    }
+    for (const [id, k] of keys) if (best.has(root(k))) keys.set(id, best.get(root(k)));
+    const now = new Map();
+    for (const k of new Set([...up.keys(), ...up.values()])) {
+      const [from, to] = [k, best.get(root(k))].map((x) => 'a' + u.hashId(x));
+      if (from === to) continue;
+      now.set(from, to);
+      L.joined.set(from, to);
+      const e = L.art.a.get(from);
+      const cur = L.art.a.get(to);
+      if (!e || e.none || (cur && !(e.by === 'manual' && cur.by !== 'manual'))) continue;
+      L.art.a.set(to, e);
+      store.put('kv', { k: ART_KV + 'a:' + to, v: e }).catch(() => {});
+    }
+    let moved = false;
+    for (const h of L.history) {
+      const to = h.src && h.src.type === 'album' && now.get(h.src.id);
+      if (to) (h.src = { ...h.src, id: to }), (moved = true);
+    }
+    if (moved) saveHistory();
+  }
+  // Um álbum pelo id, mesmo que ele tenha se juntado a outro (uma página aberta, um endereço guardado, o que está tocando).
+  function album(id) {
+    for (let x = id, n = 0; x && n < 30; n++) {
+      if (L.albums.has(x)) return L.albums.get(x);
+      x = L.joined.get(x);
+    }
+  }
+  // O arquivo com este id, apareça ele ou não.
+  const any = (id) => L.tracks.get(id) || L.spare.get(id);
+  // O id da música que aparece, dado o de qualquer arquivo dela, até de um que já saiu. Se ela não está aqui, o último id
+  // que teve: é com ele que ela ainda pode chegar de outro aparelho.
+  function shown(id) {
+    let x = id;
+    for (let n = 0; n < 200 && !L.tracks.has(x); n++) {
+      const to = L.twin.get(x) || L.was.get(x);
+      if (!to) break;
+      x = to;
+    }
+    return x;
+  }
+  const find = (id) => L.tracks.get(shown(id));
+  // Música que aparece → ids das cópias dela.
+  function copies() {
+    const out = new Map();
+    for (const [id, to] of L.twin) out.has(to) ? out.get(to).push(id) : out.set(to, [id]);
+    return out;
+  }
+  // Os outros arquivos da mesma música.
+  const twinsOf = (id, all = copies()) => {
+    const to = L.twin.get(id) || id;
+    return [to, ...(all.get(to) || [])].filter((x) => x !== id);
+  };
+  // Estes ids (de arquivos que não estão aqui) são destas músicas: { id → id daqui }. Vale para o que ainda chegar com
+  // eles: um recado do outro aparelho, o diário, um backup.
+  const WAS_MAX = 20000;
+  function alias(news) {
+    // No fim, porque os mais antigos saem primeiro. O id de destino é o atual: se um dia ele levou a outro, não leva mais.
+    for (const [id, to] of news) L.was.delete(id), L.was.set(id, to), L.was.delete(to);
+    for (const [m, max] of [[L.was, WAS_MAX], [L.homes, 2000]]) for (const k of m.keys()) m.size > max && m.delete(k);
+    store.setKv('repetidas', { f: [...L.was], a: [...L.homes.values()] });
+  }
+  // Arquivos que saem de vez, de músicas que continuam com outro. Devolve quantos saíram.
+  async function dropCopies(ids) {
+    const gone = ids.filter((id) => L.spare.has(id) && L.tracks.has(L.twin.get(id)));
+    if (!gone.length) return 0;
+    V.emit('removed', gone.map((id) => L.spare.get(id))); // sync.js olha L.twin para saber que a música continua
+    for (const id of gone) {
+      const pair = [L.spare.get(id), L.tracks.get(L.twin.get(id))].map(V.repetidas.home);
+      if (pair[0] && pair[1] && pair[0] !== pair[1]) L.homes.set(pair.join('\n'), pair);
+    }
+    alias(new Map(gone.map((id) => [id, L.twin.get(id)])));
+    const covers = new Set();
+    for (const id of gone) {
+      covers.add(L.spare.get(id).cover);
+      L.spare.delete(id);
+      L.twin.delete(id);
+      L.session.delete(id);
+    }
+    L.ver++; // sync.js refaz a lista do que está aqui
+    await erase(gone, covers);
+    return gone.length;
+  }
+  // A pessoa disse que esta cópia é outra música (on), ou voltou atrás.
+  function setApart(id, on) {
+    const t = any(id);
+    if (!t) return;
+    if (on) t.solo = 1;
+    else delete t.solo;
+    saveTrack(t);
+    changed();
   }
 
   const emitLibrary = u.debounce(() => V.emit('library'), 60);
@@ -739,7 +960,7 @@
   const codecOk = new Map();
   const MIME = { MP3: 'audio/mpeg', FLAC: 'audio/flac', AAC: 'audio/mp4; codecs="mp4a.40.2"', ALAC: 'audio/mp4; codecs="alac"', Opus: 'audio/ogg; codecs="opus"', Vorbis: 'audio/ogg; codecs="vorbis"', WAV: 'audio/wav' };
   function playable(t) {
-    if (!t.codec || !MIME[t.codec]) return true;
+    if (!t.codec || !MIME[t.codec] || typeof document === 'undefined') return true; // sem página: os testes de Node
     if (!codecOk.has(t.codec)) {
       const a = document.createElement('audio');
       codecOk.set(t.codec, a.canPlayType(MIME[t.codec]) !== '' || (t.codec === 'Opus' && a.canPlayType('audio/webm; codecs="opus"') !== ''));
@@ -934,7 +1155,9 @@
   }
   async function runImport(entries, opts) {
     const { audio, images, lrcs } = classify(entries);
-    const job = { total: audio.length, done: 0, added: 0, updated: 0, failed: 0, cancel: false, quota: false, mode: opts.mode || 'copy', rootId: opts.rootId || null };
+    // same: arquivo que não entrou porque um idêntico já está aqui (id → id dele). twins: entraram, mas a música já estava
+    // aqui em outro arquivo; better: e este é melhor.
+    const job = { total: audio.length, done: 0, added: 0, updated: 0, twins: 0, better: 0, same: new Map(), failed: 0, cancel: false, quota: false, mode: opts.mode || 'copy', rootId: opts.rootId || null };
     if (!audio.length) return job;
     if (L.importing) L.importing.cancel = true;
     L.importing = job;
@@ -962,7 +1185,7 @@
     const flush = async (last) => {
       // Só as que continuam na biblioteca: uma música removida enquanto esperava o lote (ela já
       // aparece na tela) voltaria ao banco sem áudio e reapareceria quebrada ao recarregar.
-      const b = batch.filter((t) => L.tracks.get(t.id) === t);
+      const b = batch.filter((t) => any(t.id) === t);
       batch = [];
       if (b.length) await store.putMany('tracks', b).catch(() => {});
       if (last || Date.now() - built >= 2000) {
@@ -972,13 +1195,34 @@
     };
     const queue = audio.slice();
     const now = Date.now();
+    const fresh = new Set(); // ids que entraram agora
+    // As guardadas na Trilha, pelo tamanho do arquivo: uma que já está aqui não ocupa espaço de novo.
+    const bySize = new Map();
+    const stock = (t) => t.src === 'blob' && (bySize.has(t.size) ? bySize.get(t.size).push(t) : bySize.set(t.size, [t]));
+    if (job.mode !== 'link') for (const m of [L.tracks, L.spare]) for (const t of m.values()) stock(t);
+    async function twinOf(t, file) {
+      for (const x of bySize.get(file.size) || []) {
+        if (any(x.id) !== x || !V.repetidas.like(t, x)) continue;
+        const kept = await getFile(x).catch(() => null);
+        if (kept && (await V.repetidas.equal(file, kept)) && any(x.id) === x) return x;
+      }
+      return null;
+    }
 
+    // Dois do mesmo tamanho na mesma leva podem ser o mesmo arquivo: o segundo espera o primeiro entrar.
+    const lined = new Map();
     async function one(e) {
       const file = await fileOf(e);
       if (!file.size) throw new Error('arquivo vazio ou ilegível');
+      const before = lined.get(file.size);
+      const mine = Promise.resolve(before).then(() => take(e, file));
+      lined.set(file.size, mine.catch(() => {}));
+      await mine;
+    }
+    async function take(e, file) {
       const inDir = e.path.includes('/');
       const id = trackId(e.path, file.size, inDir);
-      const old = L.tracks.get(id);
+      const old = any(id);
       const same = old && old.mtime === file.lastModified && old.size === file.size && old.src !== 'demo';
       let t = old;
       if (!same) {
@@ -1031,6 +1275,19 @@
           lastPlayed: (old && old.lastPlayed) || 0,
           liked: (old && old.liked) || 0,
         };
+        if (old && old.solo) t.solo = 1;
+        const twin = !old && job.mode !== 'link' && (await twinOf(t, file));
+        if (twin) {
+          if (twin.from) twin.own = 1; // agora ela também é daqui (sync.js)
+          // O áudio é o mesmo, mas esta pasta pode ter a capa ou a letra que faltava.
+          const to = find(twin.id) || twin;
+          if (t.cover && !to.cover) to.cover = t.cover;
+          if (lyrics && lyrics.trim() && !to.lyr) await fileLyrics(to, lyrics, to);
+          batch.push(twin, to);
+          job.same.set(id, twin.id);
+          job.updated++;
+          return;
+        }
         await fileLyrics(t, lyrics && lyrics.trim() ? lyrics : '', old);
       }
       // A pasta foi desvinculada (ou a biblioteca limpa) durante a leitura: para sem pôr a música.
@@ -1053,10 +1310,14 @@
       t.src = src;
       if (src === 'handle') t.rootId = opts.rootId;
       else delete t.rootId;
-      L.tracks.set(id, t);
+      (L.spare.has(id) ? L.spare : L.tracks).set(id, t);
       batch.push(t);
       if (old && old.src !== 'demo') job.updated++; // já era da biblioteca, mesmo que o arquivo tenha mudado
-      else job.added++;
+      else {
+        job.added++;
+        fresh.add(id);
+        if (job.mode !== 'link') stock(t);
+      }
     }
 
     const worker = async () => {
@@ -1075,7 +1336,17 @@
     };
     await Promise.all([worker(), worker(), worker()]);
     await flush(true);
-    if (hadDemo && job.added + job.updated > 0) await removeDemo();
+    // Das que entraram, as que já eram da biblioteca, em outro arquivo.
+    const twins = copies();
+    for (const id of L.spare.size ? fresh : []) {
+      const before = any(id) ? twinsOf(id, twins).filter((x) => !fresh.has(x)) : [];
+      if (!before.length && !L.spare.has(id)) continue;
+      job.added--;
+      const [mine, best] = [V.repetidas.grade(any(id)), Math.max(0, ...before.map((x) => V.repetidas.grade(any(x))))];
+      if (before.length && L.tracks.has(id) && mine > best) job.better++;
+      else job.twins++;
+    }
+    if (hadDemo && job.added + job.updated + job.twins + job.better > 0) await removeDemo();
     job.finished = true;
     if (L.importing === job) L.importing = null;
     V.emit('import', job);
@@ -1123,16 +1394,30 @@
     if (!job.cancel) {
       const seen = new Set();
       for (const e of entries) if (AUDIO.test(e.path)) seen.add(e.path.toLowerCase());
-      const missing = () => [...L.tracks.values()].filter((t) => t.rootId === root.id && !seen.has(t.path.toLowerCase())).map((t) => t.id);
-      const total = [...L.tracks.values()].filter((t) => t.rootId === root.id).length;
+      const here = () => [L.tracks, L.spare].flatMap((m) => [...m.values()].filter((t) => t.rootId === root.id));
+      const missing = () => here().filter((t) => !seen.has(t.path.toLowerCase())).map((t) => t.id);
+      const songs = (ids) => new Set(ids.map(shown)).size;
+      // Um arquivo que só mudou de nome ou de pasta acabou de entrar com o endereço novo: a música dele não sumiu.
+      const lost = (ids) => {
+        const [out, twins] = [new Set(ids), copies()];
+        return ids.filter((id) => twinsOf(id, twins).every((x) => out.has(x)));
+      };
+      const total = songs(here().map((t) => t.id));
       let gone = missing();
-      if (gone.length && (gone.length === total || (gone.length >= 20 && gone.length > total / 2))) {
-        const ok = ask ? await ask({ root, gone: gone.length, total }).catch(() => false) : false;
-        if (!ok) job.kept = gone.length;
-        gone = ok ? missing() : []; // a biblioteca pode ter mudado enquanto a pessoa pensava
+      let n = songs(lost(gone));
+      if (n && (n === total || (n >= 20 && n > total / 2))) {
+        const ok = ask ? await ask({ root, gone: n, total }).catch(() => false) : false;
+        gone = missing(); // a biblioteca pode ter mudado enquanto a pessoa pensava
+        const out = new Set(lost(gone));
+        n = songs([...out]);
+        if (!ok) {
+          job.kept = n;
+          n = 0;
+          gone = gone.filter((id) => !out.has(id));
+        }
       }
-      if (gone.length) await removeTracks(gone);
-      job.removed = gone.length;
+      if (gone.length) await removeTracks(gone, true);
+      job.removed = n;
     }
     return job;
   }
@@ -1141,8 +1426,8 @@
     // leitura continuava pondo músicas de uma pasta que não existe mais, que nunca tocariam.
     L.roots.delete(id);
     if (L.importing && L.importing.rootId === id) await stopImports();
-    const ids = [...L.tracks.values()].filter((t) => t.rootId === id).map((t) => t.id);
-    await removeTracks(ids);
+    const ids = [L.tracks, L.spare].flatMap((m) => [...m.values()].filter((t) => t.rootId === id).map((t) => t.id));
+    await removeTracks(ids, true);
     await store.del('roots', id).catch(() => {});
     changed();
   }
@@ -1182,21 +1467,49 @@
   /* ---------- edição ---------- */
   const saveTrack = (t) => store.put('tracks', t).catch(() => {});
 
-  async function removeTracks(ids) {
+  // Tira músicas da biblioteca, com as cópias delas. files: só estes arquivos saem, e quem decidiu não foi a pessoa (eles
+  // sumiram da pasta, ela foi desvinculada, o outro aparelho os tirou). Aí a música que tem outro arquivo aqui continua, com
+  // ele e com tudo que era dela. Avisos e memória mudam antes do primeiro await: sync.js depende disso.
+  async function removeTracks(ids, files) {
     if (!ids.length) return;
-    V.emit('removed', ids.map((id) => L.tracks.get(id)).filter(Boolean)); // antes de apagar: sync.js precisa dos dados
+    let copy = null;
+    if (L.spare.size && files) {
+      leaving = new Set(ids);
+      const all = copies();
+      const heirs = ids.map((id) => [id, L.tracks.has(id) && twinsOf(id, all).find((x) => !leaving.has(x))]).filter(([, x]) => x);
+      rebuild();
+      leaving = NONE;
+      // Com três arquivos parecidos, a conta nova pode deixar sem par um que sai: o que era dele vai para o par de antes.
+      const news = new Map(heirs.filter(([id]) => L.tracks.has(id)).map(([id, x]) => [id, shown(x)]));
+      for (const [id, to] of news) L.spare.set(id, L.tracks.get(id)), L.tracks.delete(id), L.twin.set(id, to);
+      for (const [id, to] of L.twin) if (news.has(to)) L.twin.set(id, news.get(to));
+      if (news.size) pass(news), V.emit('gemeas', news);
+      copy = dropCopies(ids.filter((id) => L.spare.has(id)));
+      ids = ids.filter((id) => L.tracks.has(id));
+    } else if (L.spare.size) {
+      const all = copies();
+      ids = [...new Set(ids.flatMap((id) => [id, ...twinsOf(id, all)]))];
+    }
+    const list = ids.map(any).filter(Boolean);
+    if (list.length) V.emit('removed', list); // antes de apagar: sync.js precisa dos dados
+    const names = new Map(ids.filter((id) => L.twin.has(id)).map((id) => [id, L.twin.get(id)]));
+    if (names.size) alias(names); // se uma delas voltar, os outros ids continuam sendo dela
     const covers = new Set();
     for (const id of ids) {
-      const t = L.tracks.get(id);
+      const t = any(id);
       if (t && t.cover) covers.add(t.cover);
       L.tracks.delete(id);
+      L.spare.delete(id);
+      L.twin.delete(id);
       L.session.delete(id);
     }
     // A tela e a fila ficam sabendo já: o banco pode demorar a apagar, e até lá elas continuariam na lista, sem tocar.
     changed();
-    await store.delMany('tracks', ids).catch(() => {});
-    await store.delMany('media', ids).catch(() => {});
-    await store.delMany('lyrics', ids).catch(() => {});
+    await erase(ids, covers);
+    await copy;
+  }
+  async function erase(ids, covers) {
+    for (const s of ['tracks', 'media', 'lyrics']) await store.delMany(s, ids).catch(() => {});
     await gcCovers(covers);
   }
   // Apaga, das capas indicadas (cand), as que ninguém usa mais. Só as indicadas: as outras sem dona podem
@@ -1205,7 +1518,7 @@
   // arquivos. Uma indicada também fica se a importação já a entregou a uma música que ainda está lendo
   // (claimed) ou se ela é de uma música que ainda vem de outro aparelho (held).
   async function gcCovers(cand) {
-    const used = new Set([...L.tracks.values()].map((t) => t.cover));
+    const used = new Set([...L.tracks.values(), ...L.spare.values()].map((t) => t.cover));
     for (const c of claimed) used.add(c);
     for (const set of L.held) for (const c of set) used.add(c);
     for (const m of [L.art.r, L.art.a]) for (const e of m.values()) if (e.cover) used.add(e.cover); // imagens escolhidas do computador
@@ -1242,7 +1555,7 @@
     // A memória antes do banco: uma curtida ou um play enquanto ele apaga gravaria a música de novo.
     dropUrls([...coverUrls.values()]);
     coverUrls.clear();
-    L.tracks.clear();
+    for (const m of [L.tracks, L.spare, L.twin, L.was, L.homes]) m.clear();
     L.covers.clear();
     L.playlists.clear();
     L.roots.clear();
@@ -1255,6 +1568,7 @@
     for (const s of ['tracks', 'media', 'covers', 'lyrics', 'playlists', 'roots']) await store.clear(s).catch(() => {});
     for (const k of [ART_KV, 'onda:']) await store.delRange('kv', k, k + '\uffff').catch(() => {}); // imagens escolhidas e ondas do Fluxo
     await store.setKv('history', []);
+    await store.setKv('repetidas', {});
     await V.retro.clear();
     await store.setKv('demoDone', true);
   }
@@ -1278,13 +1592,13 @@
   // liked: quando foi curtida (0 = não curtida). likedAt: quando a curtida mudou pela última vez, para
   // a sincronização entre aparelhos (sync.js) saber qual mudança é a mais nova.
   function toggleLike(id, on) {
-    const t = L.tracks.get(id);
+    const t = find(id);
     if (!t) return false;
     const was = !!t.liked;
     t.liked = (on === undefined ? !t.liked : on) ? t.liked || Date.now() : 0;
     if (was !== !!t.liked) t.likedAt = Math.max(Date.now(), (t.likedAt || 0) + 1); // sempre cresce, mesmo no mesmo milissegundo
     saveTrack(t);
-    V.emit('like', id);
+    V.emit('like', t.id);
     return !!t.liked;
   }
 
@@ -1293,12 +1607,12 @@
   const saveHistory = () => store.setKv('history', L.history.slice(0, 300));
   // Soma um play e devolve o momento gravado (o diário da retrospectiva usa o mesmo).
   function countPlay(id, src) {
-    const t = L.tracks.get(id);
+    const t = find(id);
     if (!t) return 0;
     t.plays = (t.plays || 0) + 1;
     t.lastPlayed = Date.now();
     saveTrack(t);
-    L.history.unshift({ id, at: t.lastPlayed, src: src || null });
+    L.history.unshift({ id: t.id, at: t.lastPlayed, src: src || null });
     if (L.history.length > 300) L.history.length = 300;
     saveHistory();
     return t.lastPlayed;
@@ -1309,8 +1623,10 @@
   // Data da última mudança: sempre cresce, mesmo com duas mudanças no mesmo milissegundo (a
   // sincronização entre aparelhos fica com a mudança de data maior).
   const bump = (p) => (p.updated = Math.max(Date.now(), (p.updated || 0) + 1));
+  // Cada música uma vez, pelo id da que aparece: um "Desfazer" ou uma tela aberta pode ter guardado o de um arquivo que virou cópia.
+  const once = (ids) => [...new Set(ids.map(shown))];
   function createPlaylist(name, ids = []) {
-    const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || 'Nova playlist', ids: [...new Set(ids)], created: Date.now(), updated: Date.now() };
+    const p = { id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || 'Nova playlist', ids: once(ids), created: Date.now(), updated: Date.now() };
     L.playlists.set(p.id, p);
     savePl(p);
     V.emit('playlists', { id: p.id });
@@ -1320,7 +1636,7 @@
     const p = L.playlists.get(pid);
     if (!p) return 0;
     const have = new Set(p.ids);
-    const fresh = ids.filter((id) => !have.has(id));
+    const fresh = once(ids).filter((id) => !have.has(id));
     for (const id of fresh) p.ids.push(id); // sem push(...fresh): estoura a pilha com listas enormes
     bump(p);
     savePl(p);
@@ -1361,7 +1677,7 @@
   function setPlaylistIds(pid, ids) {
     const p = L.playlists.get(pid);
     if (!p) return;
-    p.ids = [...new Set(ids)];
+    p.ids = once(ids);
     bump(p);
     savePl(p);
     V.emit('playlists', { id: p.id });
@@ -1635,21 +1951,29 @@
     // Backups feitos quando o app se chamava Vitrola (até a 1.2) ou Onda (primeira publicação da
     // 1.3) continuam valendo.
     if (!data || !['trilha', 'onda', 'vitrola'].includes(data.app) || !Array.isArray(data.tracks)) throw new Error('Este arquivo não é um backup da Trilha.');
-    const byPath = new Map([...L.tracks.values()].map((t) => [t.path.toLowerCase() + '|' + t.size, t]));
+    const all = [...L.spare.values(), ...L.tracks.values()];
+    const byPath = new Map(all.map((t) => [t.path.toLowerCase() + '|' + t.size, t]));
     // O mesmo arquivo em outra pasta, ou escolhido sem pasta nenhuma (no celular, "Escolher arquivos"):
     // nome e tamanho iguais, quando só uma música daqui os tem.
     const fileKey = (x) => String(x.path || '').split('/').pop().toLowerCase() + '|' + x.size;
     const byFile = new Map();
-    for (const t of L.tracks.values()) if (t.size) byFile.set(fileKey(t), byFile.has(fileKey(t)) ? null : t);
+    for (const t of all) {
+      if (!t.size) continue;
+      const was = byFile.get(fileKey(t));
+      byFile.set(fileKey(t), byFile.has(fileKey(t)) && !(was && shown(was.id) === shown(t.id)) ? null : t);
+    }
     const map = new Map();
+    const plays = new Map(); // id daqui → plays no backup: até a 1.9.12, cada arquivo de uma música contava os dele
     let matched = 0;
     const touched = [];
     for (const b of data.tracks) {
-      const t = L.tracks.get(b.id) || byPath.get(String(b.path || '').toLowerCase() + '|' + b.size) || byFile.get(fileKey(b));
+      const file = byPath.get(String(b.path || '').toLowerCase() + '|' + b.size) || byFile.get(fileKey(b));
+      const t = find(b.id) || (file && find(file.id));
       if (!t) continue;
       map.set(b.id, t.id);
       matched++;
-      t.plays = Math.max(t.plays || 0, b.plays || 0);
+      plays.set(t.id, (plays.get(t.id) || 0) + (b.plays || 0));
+      t.plays = Math.max(t.plays || 0, plays.get(t.id));
       t.lastPlayed = Math.max(t.lastPlayed || 0, b.lastPlayed || 0);
       // Uma curtida de agora: vale nos outros aparelhos, mesmo se a última mudança veio de um com o relógio adiantado.
       if (b.liked && !t.liked) (t.liked = b.liked), (t.likedAt = Math.max(Date.now(), (t.likedAt || 0) + 1));
@@ -1744,7 +2068,7 @@
   async function load() {
     let fine = true;
     const must = (p) => p.catch(() => ((fine = false), []));
-    const [tracks, covers, playlists, roots, history, rules, art] = await Promise.all([
+    const [tracks, covers, playlists, roots, history, rules, art, was] = await Promise.all([
       must(store.all('tracks')),
       store.all('covers').catch(() => []),
       store.all('playlists').catch(() => []),
@@ -1752,8 +2076,12 @@
       store.kv('history', []),
       store.kv('pathRules', 0),
       must(store.range('kv', ART_KV, ART_KV + '\uffff')),
+      store.kv('repetidas', {}),
     ]);
     whole = fine;
+    const pairs = (list) => (Array.isArray(list) ? list : []).filter((x) => Array.isArray(x) && x.length === 2 && x[0] !== x[1]).map((x) => x.map(String));
+    for (const [id, to] of pairs(was && was.f)) L.was.set(id, to);
+    for (const pair of pairs(was && was.a)) L.homes.set(pair.join('\n'), pair);
     for (const rec of art) {
       const m = rec && /^arte:([ra]):(.+)$/.exec(rec.k);
       const v = m && cleanArt(rec.v);
@@ -1785,7 +2113,9 @@
       if (t.src === 'blob') bytes += t.size || 0;
       if (!available(t)) unavailable++;
     }
-    return { tracks: L.tracks.size, albums: [...L.albums.values()].filter((a) => !a.loose).length, artists: L.artists.size, duration, bytes, unavailable };
+    let spare = 0; // o que as cópias guardadas na Trilha ocupam
+    for (const t of L.spare.values()) if (t.src === 'blob') spare += t.size || 0;
+    return { tracks: L.tracks.size, albums: [...L.albums.values()].filter((a) => !a.loose).length, artists: L.artists.size, duration, bytes: bytes + spare, unavailable, copies: L.spare.size, spare };
   }
 
   Object.assign(L, {
@@ -1793,6 +2123,7 @@
     coverOf, setArt, keepArt, applyArt, cleanArt, webOk, artSaved,
     rebuild, changed, sorted, playable, available, getFile, rootOpens, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
+    any, shown, find, copies, twinsOf, alias, repoint, dropCopies, setApart, dirKey, album,
     saveTrack, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
     createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,
     suggest, search, recentSources, dailyMix, rediscover, exportBackup, importBackup, load, stats, trackId,

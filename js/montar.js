@@ -109,7 +109,7 @@
   }
   // Um álbum ou artista: tocar abre as músicas dele; o + leva todas.
   function groupRow(type, id, set) {
-    const o = type === 'album' ? L.albums.get(id) : L.artists.get(id);
+    const o = type === 'album' ? L.album(id) : L.artists.get(id);
     if (!o) return '<div class="mt-r"></div>';
     const name = type === 'album' ? o.title : o.name;
     const n = o.tracks.length;
@@ -441,12 +441,17 @@
   };
   const saveNameSoon = u.debounce(() => S && saveName(), 500);
 
-  function openInto(key) {
+  // O álbum ou artista de uma linha, com as músicas de agora; null se ele saiu da biblioteca.
+  function inside(key) {
     const [type, ...r] = key.split(':');
     const id = r.join(':');
-    const o = type === 'album' ? L.albums.get(id) : L.artists.get(id);
-    if (!o) return;
-    S.into = { key, name: type === 'album' ? o.title : o.name, ids: type === 'album' ? o.tracks : UI.artistTracks(o), top: S.a.scroll.scrollTop, k: S.a.focusK };
+    const o = type === 'album' ? L.album(id) : L.artists.get(id);
+    return o ? { name: type === 'album' ? o.title : o.name, ids: type === 'album' ? o.tracks : UI.artistTracks(o) } : null;
+  }
+  function openInto(key) {
+    const it = inside(key);
+    if (!it) return;
+    S.into = { key, ...it, top: S.a.scroll.scrollTop, k: S.a.focusK };
     paintPick(true);
     S.a.focusRow(0);
   }
@@ -664,8 +669,13 @@
   V.on('library', () => {
     if (!S) return;
     S.cache = {};
+    // O que saiu, ou virou cópia de outra (repetidas.js), deixaria uma linha vazia no lugar.
+    S.sug = [...new Set(S.sug.map(L.shown))].filter((id) => L.tracks.has(id));
+    const now = S.into && inside(S.into.key);
+    S.into = now && { ...S.into, ...now };
     paintHave();
     paintPick();
+    if (S.sug.length < 12) tuneSoon();
   });
 
   /* ---------- sugestões na tela da playlist ---------- */

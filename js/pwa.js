@@ -106,7 +106,8 @@
     const { audio } = L.classify(entries);
     const job = await UI.importFlow(entries);
     if (!job || job.cancel) return;
-    const ids = audio.map((e) => L.trackId(e.path, e.file.size, e.path.includes('/'))).filter((id) => L.tracks.has(id));
+    const at = (id) => L.shown(job.same.get(id) || id); // um arquivo idêntico a outro daqui não entra: toca o que já estava
+    const ids = [...new Set(audio.map((e) => at(L.trackId(e.path, e.file.size, e.path.includes('/')))))].filter((id) => L.tracks.has(id));
     if (ids.length) P.playContext(ids, 0, { type: 'songs', id: 'songs', name: 'Músicas' });
   }
   async function onLaunch(params) {
