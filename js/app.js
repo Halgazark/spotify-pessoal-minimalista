@@ -99,7 +99,7 @@
     'close-np': () => UI.closeNp(),
     'np-tab': (el, e) => {
       UI.npGo(el.dataset.tab);
-      if (!e.detail && !el.closest('.seg')) ($('#np-panel .ln[tabindex="0"]') || $('#tab-lyrics')).focus({ preventScroll: true });
+      if (!e.detail && el.dataset.tab === 'lyrics' && !el.closest('.seg')) ($('#np-panel .ln[tabindex="0"]') || $('#tab-lyrics')).focus({ preventScroll: true });
     },
     'np-menu': (el) => P.current && UI.trackMenu(el, P.current),
     // Interface: Fluxo (fluxo.js) ou Clássica. A escolha fica guardada para a próxima vez.

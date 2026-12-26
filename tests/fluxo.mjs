@@ -547,6 +547,9 @@ async function celular() {
   });
 
   await step('um toque fora do menu ⋯ só o fecha: a onda e a capa que estão ali não fazem nada', async () => {
+    // Logo depois do arrasto rápido pelo CDP, o Chromium pode entregar o toque no menu sem gerar o clique.
+    // Separe os dois gestos antes de abrir o menu. O toque que o fecha continua logo em seguida.
+    await p.waitForTimeout(350);
     const now = () => js(() => ({ at: V.player.time(), id: V.player.current, menu: !!document.querySelector('#layer .menu'), idle: document.querySelector('#fx').classList.contains('idle') }));
     for (const sel of ['#fx-wave', '#fx-deck']) {
       await p.locator('#fx-menu').tap();

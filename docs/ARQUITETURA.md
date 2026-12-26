@@ -439,9 +439,10 @@ Com a janela minimizada ou a tela apagada, ninguém vê um aviso nem escolhe out
 - **O alto da tela:** de um lado, fechar e de onde vem a música; do outro, compartilhar um trecho (`#np-share`, 1.9.10, seção 22), o Fluxo e o ⋯. No computador e com o celular deitado, as abas ficam no meio; deitado e com menos de 620 px de largura, logo depois do botão de fechar.
 - A tela abre sempre na aba **Capa**, com o foco no botão de tocar. `npGo(aba)` troca de aba. Esc (`UI.npUp`) e Voltar desfazem uma coisa por vez: primeiro voltam para a capa, depois fecham. No celular, puxar a tela para baixo também fecha (o começo do gesto não pode ser numa faixa, numa letra que rola nem num painel). A tecla Q mostra a aba A seguir.
 - Quatro abas:
-  - **Capa:** a capa e, embaixo do nome, apenas o verso atual (`#np-verso`). Um toque abre a letra inteira. Sem letra, `#np-none` diz o motivo em poucas palavras (`V.letras.whyNot`), e clicar leva à aba Letra;
+  - **Capa:** a capa e, embaixo do nome, apenas o verso atual (`#np-verso`). Um toque no verso abre a letra inteira. Sem letra, `#np-none` diz o motivo em poucas palavras (`V.letras.whyNot`), e clicar leva à aba Letra;
   - **Letra:** a letra inteira, no lugar da capa (`#np-panel`, um rolo; seção 21). Sem letra, o painel diz por quê e oferece a busca (`V.letras.emptyHTML`, 20.5);
   - **A seguir** e **Detalhes:** a partir de 1000 px de largura (`npWide`), abrem ao lado da coluna (`.beside`). A coluna mantém o tamanho e só se desloca para a esquerda quando necessário para acomodar o painel. Abaixo disso, no lugar da capa (`.panel`), com uma linha do verso embaixo.
+- **Visualização simples (1.9.14)**. O botão `.np-art` alterna entre `npGo('simple')` e `npGo('cover')`. O estado `simple` usa a aba Capa, a mesma pilha de Voltar e os mesmos elementos de reprodução e de letra. `paintNp()` atualiza `aria-pressed` e alterna a classe `.simple` em `#np`. A troca de música conserva a escolha. `closeNp()` volta para `cover`. Tocar no verso abre Letra, de onde Voltar leva à capa completa. Sem tempos, `text()` devolve falso nessa visualização e o CSS esconde o aviso de letra ausente.
 - **Volume** (1.9, só no computador): `#np-mute` e `#np-vol`, no canto de baixo à direita. A tela cheia cobre a barra do player, onde fica o outro. `UI.paintVolume` pinta os três (barra, tela cheia e Fluxo).
 - **Celular deitado** (altura até 480 px, 1.7.1): a capa de um lado, o nome, a barra e os botões do outro; embaixo dos dois, de ponta a ponta, o verso. As abas ficam no alto, e nada rola (1.9.3).
 - Um único `requestAnimationFrame` atualiza o tempo e a letra (`V.verso.tick`) enquanto toca, e só escreve na página o que mudou (1.9.3: antes, eram os mesmos textos, 60 vezes por segundo). Pausado, nada roda.
@@ -1573,7 +1574,8 @@ A legenda tem só o verso atual (`.v-now`). É um botão que abre a letra inteir
 
 - **A caixa tem altura fixa, no CSS:** duas linhas no computador e três no celular. O verso fica no meio dela (`justify-content: safe center`; 1.9.10). O comprido diminui até 14 px; se nem assim couber, vira uma linha só.
 - **Uma linha só** (a classe `one`, no HTML, ou uma caixa em que não cabem duas): o verso que passa da largura corre para o lado enquanto é cantado, com a duração do próprio verso, e para quando a música pausa.
-- `text()`: exibe a primeira linha se a letra não tiver tempos.
+- Na troca de verso, `write()` informa se sobram pelo menos 0,6 em abaixo do texto centralizado. Se a subida cortaria o texto, a entrada anima só a opacidade. A preferência por movimento reduzido desliga ambas as animações.
+- `text()` determina se aparece a primeira linha quando a letra não tem tempos.
 
 ### 21.4 Onde cada uma está
 

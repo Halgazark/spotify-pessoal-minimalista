@@ -1788,7 +1788,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   V.on('letra', paintVerso);
   V.on('library', paintVerso);
   UI.mobile.addEventListener('change', paintVerso);
-  // tab: 'cover', 'lyrics', 'queue' ou 'info'.
+  // 'simple' é a capa com menos detalhes. Usa a mesma pilha das abas para Voltar e Esc
+  // devolverem a tela completa antes de fechar. A escolha dura até sair desta tela.
   function npGo(tab) {
     npTab = tab;
     if (tab !== 'cover' && !tabBack) tabBack = onBack(() => ((tabBack = null), npGo('cover')));
@@ -1893,11 +1894,18 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#np-q').hidden = !q;
     $('#np-from').innerHTML = fromHTML();
     // beside: o painel ao lado da coluna. panel: o painel no lugar da capa.
+    const simple = npTab === 'simple';
+    const tab = simple ? 'cover' : npTab;
+    const toggle = $('.np-art', np);
+    toggle.dataset.tab = simple ? 'cover' : 'simple';
+    toggle.setAttribute('aria-pressed', String(simple));
+    toggle.title = simple ? 'Mostrar todos os detalhes' : 'Mostrar menos detalhes';
+    np.classList.toggle('simple', simple);
     np.classList.toggle('beside', npBeside());
-    np.classList.toggle('panel', npTab !== 'cover' && !npBeside());
-    for (const b of $$('#np .seg button')) b.setAttribute('aria-selected', String(b.dataset.tab === npTab));
+    np.classList.toggle('panel', tab !== 'cover' && !npBeside());
+    for (const b of $$('#np .seg button')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     const panel = $('#np-panel');
-    panel.setAttribute('aria-labelledby', 'tab-' + npTab);
+    panel.setAttribute('aria-labelledby', 'tab-' + tab);
     if (npTab === 'queue') paintQueue();
     else if (npTab === 'info') panel.innerHTML = t ? infoHTML(t) : '';
   }

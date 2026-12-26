@@ -239,10 +239,12 @@ Só a Retrospectiva tem gráficos. As regras valem para qualquer gráfico novo:
 
 ## Letra
 
-### Onde fica (1.9.7, 1.9.10)
+### Onde fica (1.9.7, 1.9.10, 1.9.14)
 
 Em qualquer janela, a capa vem primeiro, depois o título, o artista e **somente o verso atual**. Esse verso pode ocupar várias linhas. Tocar nele abre a letra inteira no lugar da capa.
 
+- **Visualização simples da Clássica** (`.np.simple`). A própria capa é o botão para alternar os detalhes. A imagem, o título, o artista e o verso ficam centralizados. Embaixo, a barra de progresso sem tempos e os botões Anterior, Tocar/Pausar e Próxima. O cabeçalho, as abas, as etiquetas e as ações secundárias ficam ocultos. Sem letra sincronizada, o espaço do verso fica livre.
+- A coluna simples fica no centro, com a capa quadrada de até 680 px e margens iguais no alto e embaixo. No celular deitado, título, artista e controles ficam à direita da capa, com o verso abaixo dos dois lados. A entrada do verso só tem movimento vertical quando há espaço para a linha inteira durante toda a transição.
 - **O lugar dela é fixo.** A altura sai da janela, e a letra se ajeita dentro dela. Um verso de uma palavra ou de quatro linhas não empurra a capa, o título nem um botão.
 - **O lugar é do tamanho dos versos de verdade** (1.9.10). São duas linhas no computador e três no celular, com a letra no tamanho cheio. A medida veio de 3.323 versos de 59 músicas conhecidas (só os números, nunca os textos): metade tem até 32 letras; 90%, até 51; 99%, até 69. Na Clássica do computador, entre 16% e 24% deles ocupam duas linhas, conforme a janela; no celular, mais de 40% ocupam duas, e até 3%, três. **Não tire esse espaço para fechar um vão:** o verso comprido encolheria ou correria para o lado.
 - **O verso curto fica no meio do lugar dele**, com o mesmo espaço em cima e embaixo. Antes ele encostava no nome, e o resto virava um vão antes da barra.

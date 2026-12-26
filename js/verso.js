@@ -187,7 +187,6 @@
     const now = Object.assign(document.createElement('span'), { className: 'v-now' });
     el.replaceChildren(now);
     let run = null;
-    let line = single;
     // A altura que o texto pode usar: a da caixa sem a margem de dentro, que no celular aumenta só a área do dedo.
     const room = (css) => el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
     function write() {
@@ -198,16 +197,18 @@
       const css = getComputedStyle(el);
       const high = room(css);
       let px = parseFloat(css.fontSize);
-      line = single || high < px * 2.4;
+      let line = single || high < px * 2.4;
       el.classList.toggle('one', line);
       el.classList.remove('long');
       // O verso comprido diminui até caber; se nem com 14 px couber, vira a linha que corre.
       while (!line && now.offsetHeight > high) px > 14 ? (now.style.fontSize = (px = Math.max(14, px - 1.5)) + 'px') : (line = true);
-      if (!line) return;
+      // O texto fica centralizado. Só pode subir 0,6 em se houver essa folga embaixo.
+      if (!line) return high - now.offsetHeight >= 1.2 * px;
       el.classList.add('one');
       now.style.fontSize = '';
       now.textContent = s.split('\n')[0]; // sem a tradução
       slide();
+      return false;
     }
     // Uma linha só: o verso que não cabe corre para o lado enquanto é cantado, e para com a música.
     function slide() {
@@ -233,9 +234,9 @@
       },
       sync(was) {
         if (el.hidden) return;
-        write();
+        const lift = write();
         if (W.i !== was + 1 || still.matches || !el.animate) return;
-        now.animate(line ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'translateY(.6em)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+        now.animate(lift ? [{ transform: 'translateY(.6em)', opacity: 0 }, { transform: 'none', opacity: 1 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
       },
     };
     new ResizeObserver(() => el.hidden || write()).observe(el);

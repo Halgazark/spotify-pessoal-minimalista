@@ -264,6 +264,8 @@ No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escol
 A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
 
 - **Clássica:** a barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.
+  - Em **Tocando agora → Capa**, toque na imagem para ver só a capa, o título, o artista, o verso atual, a barra de progresso e os botões **Anterior**, **Tocar/Pausar** e **Próxima**. A barra continua funcionando e você pode tocar no verso para abrir a letra inteira.
+  - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
 - **Fluxo:** tela cheia, para deixar tocando.
   - O fundo é um campo de cor tirado da capa, que se move devagar e acompanha o volume da música.
   - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
@@ -341,7 +343,7 @@ A Trilha não manda nada a ninguém: quem leva o texto é você. As curvas que u
 
 A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na mesma pasta. Desde a 1.9, ela também pode buscar as que faltam no [LRCLIB](https://lrclib.net), um acervo aberto e gratuito de letras com os tempos de cada verso.
 
-- Em **Tocando agora** e no **Fluxo**, só o verso atual aparece embaixo do nome. No computador, a aba **Capa** aproveita a altura disponível para ampliar a capa e aproximar a barra do verso. Os botões ficam na parte de baixo. O tamanho da capa e a posição dos botões se mantêm ao trocar de música. Se a letra não tem tempos, aparece a primeira linha. Toque no texto para abrir a letra inteira. Você também pode usar a aba **Letra** ou o botão das linhas no Fluxo. Nas demais telas, desligue o verso do player em **Ajustes → Letras → Letra no player**.
+- Em **Tocando agora** e no **Fluxo**, só o verso atual aparece embaixo do nome. No computador, a aba **Capa** aproveita a altura disponível para ampliar a capa e aproximar a barra do verso. Os botões ficam na parte de baixo. O tamanho da capa e a posição dos botões se mantêm ao trocar de música. Se a letra não tem tempos, aparece a primeira linha, exceto na visualização simples da Clássica, que só mostra versos sincronizados. Toque no texto para abrir a letra inteira. Você também pode usar a aba **Letra** ou o botão das linhas no Fluxo. Nas demais telas, desligue o verso do player em **Ajustes → Letras → Letra no player**.
 - **Ligar a busca:** numa música sem letra, abra **Tocando agora** e escolha **Buscar letras na internet**, ou ligue em **Ajustes → Letras**. No Fluxo, é o botão **Letra**. Começa desligado.
 - **O que acontece:** a Trilha procura primeiro a letra da música que está tocando e depois passa pela coleção inteira, uma música por vez, sem atrapalhar o que você ouve. **Ajustes → Letras** mostra quantas já têm letra.
 - **O que sai do aparelho:** só o nome da música, o do artista e a duração. Nenhum arquivo, nenhuma conta.

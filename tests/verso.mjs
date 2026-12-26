@@ -1,7 +1,7 @@
 // A letra que acompanha a música e a capa que não muda de tamanho (1.9.3), na Clássica e no Fluxo, com músicas fictícias.
 //
 //   node tests/verso.mjs
-//   node tests/verso.mjs celular fluxo    só alguns grupos (tamanhos, vazios, telas, computador, celular, fluxo, trechos)
+//   node tests/verso.mjs celular fluxo    só alguns grupos (tamanhos, vazios, telas, computador, celular, simples, fluxo, trechos)
 //
 // O que ele guarda: em qualquer janela, a capa e o botão de tocar ficam no mesmo lugar e do mesmo tamanho com versos
 // curtos, compridos, letra sem tempos ou nenhuma letra; não sobra um vão em volta da letra, e o verso comprido continua com
@@ -1175,7 +1175,104 @@ async function trechos() {
   await g.close();
 }
 
-const groups = { tamanhos, vazios, telas, computador, celular, fluxo, trechos };
+/* =================== menos detalhes em Tocando agora =================== */
+async function simples() {
+  const g = await t.open('capa simples', { ...t.devices[PHONE], viewport: { width: 390, height: 805 } });
+  const { p, js, step, until } = g;
+  const art = p.locator('.np-art');
+  const simple = async () => (await art.getAttribute('aria-pressed')) === 'true';
+  const extras = p.locator('#np :is(.np-top, .np-head .ib, .np-none, .np-times, .np-loud, .seg, .np-panel):visible');
+  const layout = async () => (await Promise.all(['.np-art', '#np-seek', '#np-play'].map((sel) => rect(g, sel)))).join('/');
+  await songs(g);
+  await put(g, 'mista', 28.5);
+  await mode(g, 'agora');
+  await p.waitForTimeout(400);
+
+  await step('um toque na capa deixa só capa, título, artista, verso, barra e três botões. Outro toque restaura a tela', async () => {
+    const before = await layout();
+    await art.tap();
+    ok((await simple()) && !(await extras.count()), 'ficaram detalhes na tela');
+    const buttons = await p.locator('.np-btns button:visible').evaluateAll((all) => all.map((b) => b.dataset.act));
+    ok(buttons.join() === 'prev,toggle,next', 'botões à vista ' + buttons);
+    ok((await p.locator('#np-art:visible, #np-title:visible, #np-artist:visible, #np-seek:visible').count()) === 4, 'faltou parte da música');
+    ok(!(await wrong(g)), await wrong(g));
+    await art.tap();
+    ok(!(await simple()) && (await extras.count()) && (await layout()) === before, 'devia voltar à tela completa');
+    ok(await js(() => !V.player.isPlaying() && Math.abs(V.player.time() - 28.5) < 0.1), 'mudou a reprodução ao tocar na capa');
+  });
+
+  await step('a barra e os três botões funcionam e trocar de faixa mantém a tela simples', async () => {
+    await art.tap();
+    await p.locator('#np-seek').tap();
+    await until(() => Math.abs(V.player.time() - 120) < 2, null, 'a barra levar ao meio da música');
+    await p.locator('#np-play').tap();
+    await g.playing();
+    await p.locator('#np-play').tap();
+    await until(() => !V.player.isPlaying(), null, 'pausar');
+    await p.locator('.np-btns [data-act="next"]').tap();
+    await until(() => V.player.current === 'longa', null, 'ir para a próxima');
+    await p.locator('.np-btns [data-act="prev"]').tap();
+    await until(() => V.player.current === 'mista', null, 'voltar à anterior');
+    ok((await simple()) && !(await extras.count()), 'saiu da tela simples');
+  });
+
+  await step('a capa e os controles ficam no lugar com verso curto, longo, sem tempos e sem letra', async () => {
+    const before = await layout();
+    for (const id of ['sem', 'texto', 'longa', 'mista']) {
+      await put(g, id, 4.5);
+      await p.waitForTimeout(100);
+      ok((await layout()) === before && !(await extras.count()), 'algo mudou de lugar em ' + id);
+      if (id === 'sem' || id === 'texto') ok(!(await p.locator('#np-verso').isVisible()), 'mostrou texto sem sincronização');
+      else ok(!(await wrong(g)), await wrong(g));
+    }
+  });
+
+  await step('do celular pequeno ao tablet e ao computador, o verso cabe e os controles respondem ao dedo', async () => {
+    await put(g, 'mista', 28.5);
+    for (const [width, height] of [[320, 568], [568, 320], [740, 360], [800, 1280], [1360, 820], [390, 805]]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(120);
+      const bad = await small(g, '.np-art', '#np-seek', '#np-play', '.np-btns [data-act="prev"]', '.np-btns [data-act="next"]');
+      const problem = await wrong(g);
+      const fits = await js(() => {
+        const box = document.querySelector('.np-body');
+        return box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;
+      });
+      ok(fits && !problem && !bad.length && !(await extras.count()), width + '×' + height + ' ' + (problem || bad.join() || 'rolagem ou detalhes à vista'));
+    }
+  });
+
+  await step('o verso abre a letra, Voltar devolve a capa completa e puxar a capa para baixo fecha', async () => {
+    await p.locator('#np-verso').tap();
+    ok((await np(g)).tab === 'Letra' && !(await simple()), 'o verso devia abrir a letra');
+    await g.back();
+    await art.tap();
+    await g.back();
+    ok((await np(g)).open && !(await simple()), 'Voltar devia mostrar a capa completa');
+    await art.tap();
+    await g.swipe(180, 150, 180, 460, { hold: 120 });
+    await until(() => document.querySelector('#np').hidden, null, 'fechar puxando a capa');
+    await js(() => V.ui.openNp());
+    ok(!(await simple()) && (await extras.count()), 'reabriu sem os detalhes');
+  });
+  await g.close();
+
+  const pc = await t.open('capa simples no computador', PC);
+  await pc.step('o teclado alterna a capa sem perder o foco e Esc volta antes de fechar', async () => {
+    await songs(pc);
+    await put(pc, 'mista', 28.5);
+    await mode(pc, 'agora');
+    await pc.p.locator('.np-art').press('Enter');
+    ok(await pc.js(() => document.activeElement.matches('#np.simple .np-art[aria-pressed="true"]')), 'o foco devia ficar na capa');
+    await pc.p.keyboard.press('Escape');
+    ok((await np(pc)).open && (await pc.p.locator('#tab-cover').isVisible()), 'Esc devia devolver os detalhes');
+    await pc.p.keyboard.press('Escape');
+    ok(!(await np(pc)).open, 'o segundo Esc devia fechar');
+  });
+  await pc.close();
+}
+
+const groups = { tamanhos, vazios, telas, computador, celular, simples, fluxo, trechos };
 const want = process.argv.slice(2);
 for (const n of want) ok(groups[n], `grupo desconhecido: ${n}`);
 const chosen = (want.length ? want : Object.keys(groups)).map((n) => groups[n]);

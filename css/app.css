@@ -696,7 +696,7 @@ button.r-ar:hover { background: var(--hover); }
   --np-col: max(var(--np-art), 400px);
 }
 .np-body { flex: 1; min-height: 0; display: grid; grid-template: ". art side" auto ". head side" auto ". lyr side" minmax(0, 1fr) ". prog side" auto ". btns btns" auto / minmax(0, 1fr) minmax(0, var(--np-col)) minmax(0, 1fr); column-gap: var(--np-space); padding: calc(6px + var(--np-inset)) var(--np-edge) calc(26px + var(--np-inset)); }
-.np-art { grid-area: art; justify-self: center; width: var(--np-art); }
+.np-art { grid-area: art; justify-self: center; width: var(--np-art); align-self: center; border-radius: 10px; }
 .np-art .cover { border-radius: 10px; box-shadow: 0 30px 80px rgb(0 0 0 / 38%); }
 .np-head { grid-area: head; display: flex; align-items: center; gap: 12px; margin-top: 18px; }
 .np-names { flex: 1; min-width: 0; }
@@ -1928,6 +1928,42 @@ button.r-ar:hover { background: var(--hover); }
   .np .seg { left: calc(env(safe-area-inset-left, 0px) + 62px); transform: none; }
   .np .seg button { padding: 0 6px; }
 }
+
+/* Um toque na capa deixa só a música, o verso, a barra e os três controles.
+   A coluna se centraliza mesmo quando a largura, e não a altura, limita a capa. */
+.np.simple :is(.np-top, .np-head .ib, .np-none, .np-times, .np-btns .mode, .np-loud, .seg) { display: none; }
+.np.simple {
+  --np-pad-y: clamp(16px, 4dvh, 48px);
+  --np-title-gap: clamp(16px, 3.6dvh, 36px);
+  --np-controls-gap: clamp(8px, 1.6dvh, 20px);
+  --ts: clamp(22px, 3.5dvh, 32px);
+  /* Altura do artista com respiro (26), barra (44) e tocar (64). */
+  --np-art: clamp(112px, 100dvh - var(--edge) - 2 * var(--np-pad-y) - var(--np-title-gap) - 1.15 * var(--ts) - var(--np-lyr) - var(--np-controls-gap) - 134px, 680px);
+}
+.np.simple .np-body {
+  grid-template: "art" auto "head" auto "lyr" var(--np-lyr) "prog" auto "btns" auto / minmax(0, max(360px, var(--np-art)));
+  place-content: safe center;
+  padding: var(--np-pad-y) clamp(18px, 5vw, 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.np.simple .np-art { width: min(100%, var(--np-art)); }
+.np.simple .np-head { text-align: center; margin-top: var(--np-title-gap); }
+.np.simple .np-names { display: flex; flex-direction: column; gap: 4px; }
+.np.simple .np-head p { line-height: 22px; }
+.np.simple #np-verso:not(.long) { text-align: center; text-wrap: balance; }
+.np.simple #np-seek { margin: 0; }
+.np.simple .np-btns { grid-area: btns; gap: clamp(22px, 7vw, 40px); margin-top: var(--np-controls-gap); }
+@media (max-height: 480px) and (orientation: landscape) {
+  .np.simple { --np-art: min(40vw, 100dvh - var(--edge) - var(--np-lyr) - 2 * var(--np-pad-y)); }
+  .np.simple .np-body {
+    grid-template: "art head" minmax(0, 1fr) "art prog" auto "art btns" auto "lyr lyr" var(--np-lyr) / var(--np-art) minmax(0, 440px);
+    column-gap: clamp(16px, 4vw, 40px);
+  }
+  .np.simple .np-head, .np.simple .np-btns { margin-top: 0; }
+  .np.simple .np-btns { gap: clamp(6px, 4vw, 32px); }
+}
+
 /* A alça do rio é do dedo, e só com a lista aberta: o mouse arrasta o cartão inteiro, e na fileira o dedo a corre para o lado. */
 @media (hover: hover) { .fx .grip { display: none; } }
 @media (hover: none) {

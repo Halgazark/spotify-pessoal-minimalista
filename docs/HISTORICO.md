@@ -1107,3 +1107,21 @@ No ⋯ da música que toca: em 15, 30 ou 45 minutos, em 1 hora ou no fim da mús
 - **As telas novas** no claro e no escuro, no computador e em celulares de 360 e 320 px, e com um verificador de acessibilidade. Ele achou sete problemas nelas (valores apagados demais ao comparar, o nome do botão do timer, um texto que rolava e não recebia o foco do teclado), todos corrigidos.
 - **A bateria inteira,** no código final: as 32 suítes passaram, em 7 minutos.
 - **O que não foi testado:** um Windows e um celular de verdade.
+
+## Versão 1.9.14
+
+### Um toque na capa para ver menos detalhes
+
+Na interface Clássica, a pessoa quis escolher o que ver em **Tocando agora**. Um toque na capa deixa só a imagem, o título, o artista, o verso que está sendo cantado, a barra de progresso e os botões Anterior, Tocar/Pausar e Próxima. Outro toque, Voltar ou Esc traz a tela completa. A visualização simples continua na próxima faixa. Fechar e reabrir a tela traz os detalhes de volta.
+
+- A imagem virou um botão com nome acessível e estado `aria-pressed`. A visualização usa a própria aba Capa e os mesmos controles. A troca preserva a posição da música e a fila. O gesto de puxar para baixo continua fechando a tela.
+- Tocar no verso abre a letra inteira. Quando faltam os tempos ou a letra, o espaço fica livre para manter os controles no lugar. Na passagem para um verso comprido, a animação de entrada podia cortar a última linha por um instante. Agora o texto só sobe quando cabe do começo ao fim do movimento.
+- O título, o artista e o verso ficam centralizados. No celular deitado, a capa fica à esquerda e o verso continua embaixo da capa e do nome. O painel do Fluxo mantém os próprios gestos.
+
+### Como foi conferido
+
+As seis etapas novas de `node tests/verso.mjs simples` cobrem os dois toques, a barra e os três controles, as trocas de música, a falta de letra ou de tempos, o verso comprido, o teclado, Voltar e o gesto de fechar. As medidas vão do celular de 320 × 568 ao computador de 1360 × 820, incluindo tablet e celular deitado. As capturas no Chromium também cobrem os temas claro e escuro com título comprido.
+
+O teste do menu do Fluxo às vezes parava antes de o menu abrir. O registro dos eventos mostrou que, logo depois do arrasto simulado com dois dedos, o Chromium podia registrar o toque seguinte sem gerar o clique. Aconteceu tanto na 1.9.13 quanto na 1.9.14. O teste agora separa os gestos por mais 350 ms. Continua verificando que o toque fora do menu só o fecha.
+
+Passaram as 11 suítes de lógica e 205 etapas no Chromium, incluindo versos, letras, navegação, timer, atualização, Fluxo e os grupos de tela e de toque de `situacoes.mjs`. A mudança chega pelo site, sem trocar o APK. Não houve teste em celular ou tablet físico.
