@@ -1774,7 +1774,7 @@ await step('Fluxo: escolhido em Ajustes, abre na frente e continua aberto ao rec
   await page.click('#ui-set [data-val="fluxo"]');
   await page.waitForSelector('#fx:not([hidden])');
   const s = await js(() => ({ inert: document.querySelector('#app').inert, focus: document.activeElement.id, title: document.querySelector('#fx-title').textContent, pressed: document.querySelector('#ui-set [data-val="fluxo"]').getAttribute('aria-pressed') }));
-  ok(s.inert && s.focus === 'fx-visual' && s.pressed === 'true', 'ao abrir: ' + JSON.stringify(s));
+  ok(s.inert && s.focus === 'fx-books' && s.pressed === 'true', 'ao abrir: ' + JSON.stringify(s));
   ok(s.title === 'Nada tocando', 'título: ' + s.title);
   const st = await fxState();
   ok(st.tab === 'mix' && st.cards > 0, 'sem nada ouvido, o rio devia abrir no Mix do dia: ' + JSON.stringify(st));
@@ -1920,7 +1920,7 @@ await step('Fluxo: Esc esconde sem mudar a escolha; o botão Clássica guarda e 
   ok((await savedLayout()) === 'fluxo', 'a tecla V devia guardar o Fluxo');
 });
 
-await step('Fluxo: o nome do artista abre no rio, sem sair dele; escondido com Esc, o botão de onda do player traz o Fluxo de volta', async () => {
+await step('Fluxo: o nome do artista abre no rio, sem sair dele; escondido com Esc, o botão de CD do player traz o Fluxo de volta', async () => {
   await page.locator('#fx-sub a').first().click();
   await until(() => V.fluxo.on && (V.fluxo.state().into || '').startsWith('artist:'));
   // Uma camada por vez: a lista do artista, e depois o Fluxo.
@@ -2019,7 +2019,7 @@ await page.context().close();
 console.log('\nFluxo no celular (390×844, toque)');
 await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-await step('Fluxo no celular: o botão de onda do Tocando agora abre o Fluxo, e a busca do rio acha', async () => {
+await step('Fluxo no celular: o botão de CD do Tocando agora abre o Fluxo, e a busca do rio acha', async () => {
   await homeCard('Janela Aberta').locator('.c-t').tap();
   await page.waitForSelector('.hero h1:text-is("Janela Aberta")');
   await page.locator('#tracklist .tr').first().tap({ position: { x: 60, y: 16 } });
@@ -2044,7 +2044,7 @@ await step('Fluxo no celular: o botão Clássica explica onde o Fluxo fica', asy
   await until(() => !V.fluxo.state().open);
   await page.locator('#fx .fx-classic').tap();
   await until(() => document.querySelector('#fx').hidden);
-  await toastHas('botão de onda do Tocando agora');
+  await toastHas('botão de CD do Tocando agora');
   ok((await savedLayout()) === 'classica', 'o botão Clássica devia guardar a escolha');
 });
 await page.context().close();

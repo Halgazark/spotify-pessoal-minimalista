@@ -465,7 +465,7 @@
     for (const k of ['webArt', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
     UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
     // As preferências antigas entram na coleção. Só os estilos escolhidos a partir dos CDs são gravados com cd:.
-    UI.settings.visual = ({ 'cd:tocando': 'tocando', 'cd:pulso': 'pulso' })[settings.visual] || 'encarte';
+    UI.settings.visual = ['cd:tocando', 'cd:pulso'].includes(settings.visual) ? 'tocando' : 'encarte';
     UI.settings.verso = settings.verso !== false;
     UI.settings.repeated = settings.repeated === true;
     UI.settings.sorts = (await V.store.kv('sorts', {})) || {};

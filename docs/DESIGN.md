@@ -12,7 +12,7 @@ Guia visual e de texto. Os valores abaixo são os que estão em `css/app.css`. S
   - o logo e o ícone do app instalado: a onda branca sobre o coral;
   - as capas que faltam;
   - a onda pequena dos cartões de gênero e o enfeite do resumo da Retrospectiva.
-- Duas interfaces (versão 1.4): a **Clássica**, que é a biblioteca, e o **Fluxo**, que é a música em tela cheia (seção "Fluxo"). As regras deste guia valem para as duas; o Fluxo tem as dele por cima.
+- Duas interfaces (versão 1.4): a **Clássica**, que é a biblioteca, e o **Modo CD**, que é a música em tela cheia (seção "Modo CD"). As regras deste guia valem para as duas; o Modo CD tem as dele por cima.
 - Até a versão 1.2 o app se chamava Vitrola e o motivo era o disco de vinil. Na 1.3 a pessoa pediu um nome moderno, porque não ouve vinil: saíram o nome e todos os discos. O app se chamou Onda por algumas horas e ficou Trilha; o desenho da onda continuou.
 
 ## Princípios
@@ -73,8 +73,8 @@ O cabeçalho das telas de detalhe (`.hero`) usa a mesma cor como `--tint`: um de
 | Saudação do Início (`.home-h h1`) | `clamp(32px, 4vw, 44px)` | 800 | Espaçamento −0,025em. No celular, fica só na barra do alto |
 | Título de seção (`.sec-h h2`) | 22 px | 800 | |
 | Título na tela cheia | `clamp(22px, 3vw, 32px)` | 800 | |
-| Verso atual embaixo da capa (`.verso`) | "Tocando agora", `clamp(20px, 2.6dvh, 28px)`; Fluxo, `clamp(22px, min(2.7vw, 3.6dvh), 38px)` | 800 | Apenas o verso cantado em `--ink` |
-| Letra inteira | "Tocando agora", `clamp(24px, 2.6vw, 34px)`; Fluxo, `clamp(26px, min(3.2vw, 5dvh), 44px)` | 800 | Os próximos em 61% da tinta e os anteriores em 48% |
+| Verso atual embaixo da capa (`.verso`) | "Tocando agora", `clamp(20px, 2.6dvh, 28px)`; Modo CD, `clamp(22px, min(2.7vw, 3.6dvh), 38px)` | 800 | Apenas o verso cantado em `--ink` |
+| Letra inteira | "Tocando agora", `clamp(24px, 2.6vw, 34px)`; Modo CD, `clamp(26px, min(3.2vw, 5dvh), 44px)` | 800 | Os próximos em 61% da tinta e os anteriores em 48% |
 | Verso no celular | `clamp(20px, 5.8vw, 24px)` | 800 | Diminui até 14 px para caber inteiro |
 | Verso no player | 15 px | 800 | Uma linha |
 | Nome em cartão e em linha | 15 px | 700 / 600 | Uma linha com reticências |
@@ -95,8 +95,8 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | Cantos | 6 px nas capas, 8 px nos itens de menu lateral, 10 px (`--r`) em painéis, 12 px em cartões, pílula (999 px) em botões, chips e busca |
 | Barra do player (`--bar-h`) | 88 px; 64 px no celular. Com o verso (`html.sing`), 116 px no computador, 123 px numa tela de toque larga e 96 px no celular |
 | Capa em "Tocando agora" (`--np-art`) | O que sobra da altura, tirando as outras partes da coluna (`--rest`), o lugar do verso (`--np-lyr`) e, no computador, as duas margens extras (`--np-in`). A largura disponível limita o quadrado. No celular em pé, quase sempre é a largura da tela menos as margens |
-| Capa no Fluxo (`--art`) | a mesma ideia: o que sobra da altura (`--room`), tirando a onda (`--wave`), o texto (`--text`) e o resto (`--rest`). De 120 a 960 px no computador. Ela sobe até o alto da tela, entre a marca e os botões; numa janela estreita e alta, fica maior embaixo deles |
-| Lugar do verso | **Duas linhas no computador e três no celular, com a letra no tamanho cheio.** "Tocando agora" (`--np-lyr`): `clamp(88px, 6.6dvh + 24px, 104px)`, e 3,75 vezes o corpo do verso mais 18 px no celular. Fluxo: `--lines` (2,5 e 3,1) vezes o corpo do verso, dentro de `--text`. Fica guardado também sem letra |
+| Capa no Modo CD (`--art`) | a mesma ideia: o que sobra da altura (`--room`), tirando a onda (`--wave`), o texto (`--text`) e o resto (`--rest`). De 120 a 960 px no computador. Ela sobe até o alto da tela, entre a marca e os botões; numa janela estreita e alta, fica maior embaixo deles |
+| Lugar do verso | **Duas linhas no computador e três no celular, com a letra no tamanho cheio.** "Tocando agora" (`--np-lyr`): `clamp(88px, 6.6dvh + 24px, 104px)`, e 3,75 vezes o corpo do verso mais 18 px no celular. Modo CD: `--lines` (2,5 e 3,1) vezes o corpo do verso, dentro de `--text`. Fica guardado também sem letra |
 | Linha de música | 56 px |
 
 ## Quebras de tela
@@ -104,16 +104,16 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 | Largura | Layout |
 | --- | --- |
 | A partir de 1200 px | Barra lateral completa (248 px) e conteúdo; a fila, quando aberta, vira uma terceira coluna de 340 px |
-| 1000 a 1199 px | Barra lateral completa; a fila abre por cima, à direita (abaixo da tela cheia e do Fluxo) |
+| 1000 a 1199 px | Barra lateral completa; a fila abre por cima, à direita (abaixo da tela cheia e do Modo CD) |
 | A partir de 1000 px | Em "Tocando agora", a fila ou os detalhes ficam à direita. A coluna da música só se desloca se o painel precisar de espaço para manter 256 px de largura |
 | Até 999 px | Em "Tocando agora", a fila e os detalhes abrem no lugar da capa, com uma linha do verso embaixo |
-| Janela com menos de 920 px de altura (celular em pé, menos de 830 px) | No Fluxo, do rio parado ficam só as abas, e o lugar dos cartões vai para a capa e a letra; clicar numa aba abre a lista |
+| Janela com menos de 920 px de altura (celular em pé, menos de 830 px) | No Modo CD, do rio parado ficam só as abas, e o lugar dos cartões vai para a capa e a letra; clicar numa aba abre a lista |
 | 760 a 999 px | Barra lateral vira trilho de ícones (76 px); o atalho da letra some da barra do player |
 | 760 a 899 px | O + (pôr a música numa playlist) também some da barra do player; continua no menu ⋯ e na tecla A |
 | Até 1100 px | A coluna "Álbum" das listas some |
 | Até 1239 px | A faixa do volume da barra do player encurta de 110 para 80 px (72 px abaixo de 1000) |
 | Abaixo de 760 px | Celular: barra no alto de 60 px, com o nome da tela (veja "Barra do alto"); abas embaixo (Início, Buscar, Biblioteca, Ajustes); mini player de 64 px com uma linha de progresso de 2 px no topo, que abre "Tocando agora" em qualquer ponto fora dos botões; cabeçalhos centralizados; atalhos do Início em 2 colunas; a tela de montar uma playlist ocupa tudo, com duas abas |
-| Até 349 px (celular pequeno, zoom do Android no máximo, duas janelas lado a lado) | Os botões dos cabeçalhos perdem o ícone e podem quebrar de linha; some a etiqueta "Fluxo" ao lado do nome; até 340 px, os números da curva ficam em 12 px, mais juntos |
+| Até 349 px (celular pequeno, zoom do Android no máximo, duas janelas lado a lado) | Os botões dos cabeçalhos perdem o ícone e podem quebrar de linha; some a etiqueta "Modo CD" ao lado do nome; até 340 px, os números da curva ficam em 12 px, mais juntos |
 | Altura até 480 px, deitado (1.7.1; refeito na 1.9.3) | "Tocando agora": a capa à esquerda, com o nome, o tempo e os botões ao lado; embaixo dos dois, de ponta a ponta, o verso; as abas na linha de cima. Nada rola |
 
 - **Nomes enormes:** todo texto que a pessoa não controla (título, artista, álbum, busca) quebra em qualquer ponto (`overflow-wrap: anywhere`) ou termina em reticências. Um nome sem espaços não pode empurrar a tela para o lado. `node tests/situacoes.mjs telas` confere todas as telas, menus e janelas em seis tamanhos, com uma biblioteca de nomes estranhos (`tests/estranha.mjs`).
@@ -133,7 +133,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Barra do alto (`.top`), no celular | Todas as telas | O nome da tela aparece uma vez só (1.9.1): na barra, com o `<h1>` da página escondido, mas presente para o leitor de tela; numa tela com cabeçalho de capa, embaixo da capa, e a barra fica sem o nome e com a cor em que o cabeçalho começa (`.on-hero`, 42% do `--tint`) até o nome sair da tela. A seta de voltar aparece em toda tela que não é uma das quatro abas. O + de adicionar músicas só aparece na Biblioteca |
 | Atalho (`.start`) | Topo do Início; Biblioteca, no celular | Botão de 44 px em pílula, sem borda, fundo `--panel`, ícone em `--mute`. Fica na linha da saudação, à direita. No celular, grade de 2 colunas, 48 px de altura e cantos de 10 px, com Curtidas e Retrospectiva junto (no computador, elas estão na barra lateral); se sobrar um sozinho, ele ocupa a linha. Na Biblioteca do celular (1.9.1), os mesmos botões, com a conta de cada um à direita, em `--mute` |
 | Capa com ícone (`.src-art`) | Prateleira "Continue ouvindo" | Curtidas e Mix do dia, que não têm capa própria: as capas das músicas deles, escurecidas em 46%, com um ícone branco de 32% no meio. Um gênero ou uma década é um quadrado na cor do nome (a mesma do cartão dele em Buscar), com o ícone de nota |
-| Gênero e década (`.genre`) | Buscar, sem texto (1.9.2) | Um cartão baixo (56 px) e neutro, em `--panel`: uma onda de 20 px na cor do nome (`u.hueOf(nome)`), o nome, em até 2 linhas, e quantas músicas há. No celular, duas colunas e sem o número, que o leitor de tela diz. A cor é a mesma na página do gênero, em "Continue ouvindo" e no rio do Fluxo |
+| Gênero e década (`.genre`) | Buscar, sem texto (1.9.2) | Um cartão baixo (56 px) e neutro, em `--panel`: uma onda de 20 px na cor do nome (`u.hueOf(nome)`), o nome, em até 2 linhas, e quantas músicas há. No celular, duas colunas e sem o número, que o leitor de tela diz. A cor é a mesma na página do gênero, em "Continue ouvindo" e no rio do Modo CD |
 | Cabeçalho (`.hero`) | Telas de detalhe | Capa grande com sombra, tipo ("Álbum"), título enorme, metadados separados por "·" |
 | Lista de músicas (`.tl`) | Álbuns, playlists, busca | Colunas: número (vira ▶ ao passar o mouse, vira barrinhas de equalizador na música tocando), título e artista, álbum, curtir, duração, mais. Linha tocando com título no destaque. Linha selecionada com 14% do destaque no fundo e um ✓ depois do nome. Com o mouse, os nomes do artista e do álbum são links; com o dedo, a linha inteira toca a música, e as páginas deles ficam no menu ⋯ |
 | Tocar e pausar (`UI.playBtn`) | O botão grande de uma tela, o de cada cartão, o da linha da música e o rio (1.9.11) | No que está tocando, o ▶ vira ⏸, sempre: o mesmo botão que começou é o que para |
@@ -162,15 +162,15 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Gráfico de colunas (`.viz`) | Retrospectiva | Veja "Gráficos" |
 | Verso no player (`#bar-verso`) | Barra do player, em todas as telas da Clássica (1.9.3) | O verso cantado, numa linha, alinhado à esquerda, embaixo da capa, do nome e dos botões. No computador, a barra guarda o lugar dele em todas as músicas, se a biblioteca tem alguma letra que acompanhe: os botões não saem do lugar. No celular, ela cresce só nas músicas com verso, e a faixa toda, de 44 px, responde ao dedo. Clicar abre a letra inteira. A chave "Letra no player", em Ajustes → Letras, tira |
 | Capa do player (`.bar-art`) | Barra do player | A capa e o nome da música abrem "Tocando agora"; não há um botão só para isso (1.9.2). No computador, o nome da música e o do artista têm 24 px de altura para acertar com o mouse, sem ocupar mais lugar (1.9.13). Com o mouse em cima, um véu preto de 52% mostra o ícone `expand`, e a dica diz a tecla (F). Com o foco, só o contorno: ele volta para a capa quando a tela fecha, e ela não pode ficar escura |
-| Lado direito do player (`.bar-side`) | Barra do player | Letra, fila, volume, equalizador e Fluxo. A coluna nunca é menor do que os botões (`max-content`): numa janela estreita, quem cede lugar é o nome da música, e nada passa por cima do tempo (1.9.2) |
-| Timer (`.nap`) | Barra do player, "Tocando agora" e Fluxo (1.9.13) | Só existe enquanto conta: a lua no destaque e, nas telas cheias, "27 min" ou "Fim da música". Na barra (a partir de 1000 px), só a lua, com o tempo na dica. No Fluxo do celular, fica no alto, no lugar do nome da Trilha. Tocar abre o menu para mudar ou desistir. Para ligar, o ⋯ da música que toca: um timer desligado não ocupa lugar na tela |
+| Lado direito do player (`.bar-side`) | Barra do player | Letra, fila, volume, equalizador e Modo CD. A coluna nunca é menor do que os botões (`max-content`): numa janela estreita, quem cede lugar é o nome da música, e nada passa por cima do tempo (1.9.2) |
+| Timer (`.nap`) | Barra do player, "Tocando agora" e Modo CD (1.9.13) | Só existe enquanto conta: a lua no destaque e, nas telas cheias, "27 min" ou "Fim da música". Na barra (a partir de 1000 px), só a lua, com o tempo na dica. No Modo CD do celular, fica no alto, no lugar do nome da Trilha. Tocar abre o menu para mudar ou desistir. Para ligar, o ⋯ da música que toca: um timer desligado não ocupa lugar na tela |
 | Músicas repetidas (`.dlg.rep`) | Ajustes → Sua biblioteca (1.9.13) | A linha só aparece quando há alguma. A janela agrupa por álbum e diz, em cada música, "Aparece: FLAC · 24 MB" e "Escondido: MP3 · 8 MB", com "Separar" à direita. "Apagar as cópias · 312 MB", em coral, já diz quanto espaço volta, e pergunta antes |
 | Volume na tela cheia (`.np-loud`) | "Tocando agora", só no computador (1.9) | O alto-falante, que silencia, e a faixa, no canto de baixo à direita, na linha dos botões (180 px), como no player. Mais discreto que eles: sem número e sem rótulo à vista |
-| Compartilhar trecho (`#np-share`, `#fx-share`) | "Tocando agora", no alto à direita; Fluxo, ao lado de "Letra" (1.9.10) | O fundo na cor de destaque e o texto em `--on-accent`: numa tela de botões neutros, é o que se vê primeiro. "Compartilhar trecho" por extenso no computador; no celular e em janelas de até 999 px na Clássica (759 px no Fluxo), só o símbolo, com 44 px de toque. Não se repete no ⋯. Sem música, some |
-| Letra andando (`.rolo`) | "Tocando agora", Fluxo | A letra inteira, que anda sozinha. Cada ponta some num degradê do tamanho do que está escondido daquele lado: no começo e no fim da letra, não há degradê nem vão. Cada verso é um botão que leva a música até ele. Só com o texto (`.plain`), 18 px, tudo em `--ink`, e rola à mão. Veja "Letra" |
-| Verso (`.verso`) | Clássica e Fluxo, inclusive no player e com o rio aberto | Apenas o verso atual. Com `.one`, uma linha só. Tocar abre a letra inteira. Veja "Letra" |
+| Compartilhar trecho (`#np-share`, `#fx-share`) | "Tocando agora", no alto à direita; Modo CD, ao lado de "Letra" (1.9.10) | O fundo na cor de destaque e o texto em `--on-accent`: numa tela de botões neutros, é o que se vê primeiro. "Compartilhar trecho" por extenso no computador; no celular e em janelas de até 999 px na Clássica (759 px no Modo CD), só o símbolo, com 44 px de toque. Não se repete no ⋯. Sem música, some |
+| Letra andando (`.rolo`) | "Tocando agora", Modo CD | A letra inteira, que anda sozinha. Cada ponta some num degradê do tamanho do que está escondido daquele lado: no começo e no fim da letra, não há degradê nem vão. Cada verso é um botão que leva a música até ele. Só com o texto (`.plain`), 18 px, tudo em `--ink`, e rola à mão. Veja "Letra" |
+| Verso (`.verso`) | Clássica e Modo CD, inclusive no player e com o rio aberto | Apenas o verso atual. Com `.one`, uma linha só. Tocar abre a letra inteira. Veja "Letra" |
 | Escolha de letra (`.lyr-hit`) | Diálogo "Letra de …" (1.9) | Linhas de pelo menos 56 px: o título em negrito, artista e álbum em `--mute` e, à direita, a duração e "Acompanha", "Só o texto" ou "Atual". A duração igual à da música fica em `--ink` e negrito: é ela que diz qual letra vai acompanhar. A atual tem borda de 2 px no destaque |
-| Escolha de interface (`.choice.lay`) | Ajustes → Interface | Dois cartões lado a lado, cada um com um desenho pequeno da interface (`.lay-pv`, 92 × 64 px): a Clássica com barra lateral e player, o Fluxo com o campo de cor e a onda. O escolhido (`aria-pressed`) tem borda e um fundo leve no destaque |
+| Escolha de interface (`.choice.lay`) | Ajustes → Interface | Dois cartões lado a lado, cada um com um desenho pequeno da interface (`.lay-pv`, 92 × 64 px): a Clássica com barra lateral e player, o Modo CD com o disco e a onda. O escolhido (`aria-pressed`) tem borda e um fundo leve no destaque |
 | Aparelho (`.dev`) | Ajustes → Seus aparelhos | Cartão `--panel`, cantos de 12 px: o ícone (`computer` ou `phone`, em `--mute`), o nome em negrito, o estado e "N músicas vieram de lá" em `--mute`, a barra de progresso (`.meter`, 6 px, trilho `--bg`) durante o envio e, se houver, um aviso, com os botões que resolvem a falha logo embaixo (`.dev-fix`: "Permitir a câmera", principal e pequeno, com o ícone `camera`; "O que fazer", pequeno, com o ícone `info` (1.9.9); e "Copiar detalhes", fantasma e pequeno, com o ícone `copy`; o fantasma que começa a linha recua 15 px, para o ícone ficar alinhado ao texto do aviso, e no celular eles ficam um embaixo do outro). Num computador sem câmera, "Permitir o microfone", com o ícone `mic`. "Trazer músicas de lá" (`.dev-rule`) são chips com fundo `--bg`; o escolhido, fundo `--ink`. À direita, "Sincronizar agora", que vira "Parar" enquanto as músicas passam, e "Desconectar" (fantasma, em coral). No celular (até 559 px), a regra e os botões descem para a largura toda, o rótulo da regra fica numa linha só dele e os dois botões vão para as pontas |
 | QR code do pareamento (`.pair`) | Diálogo "Conectar um celular" | Diálogo largo: o QR à esquerda (`.pair-qr`) e, à direita, três passos numerados (`.pair-steps`, números em `--ink`), o estado em negrito (`.pair-st`, `aria-live`) e "Copiar link". O QR é preto sobre branco nos dois temas (as câmeras leem escuro sobre claro), com a margem de 4 módulos da norma e módulos de 5 px inteiros (`--qr` = módulos com a margem; o link dá 49, ou 245 px). Enquanto o código não fica pronto, um quadrado `--panel` pulsa no lugar (`.pair-ph`). No celular, o QR fica centralizado em cima e o texto embaixo |
 | Leitor de código (`.scan`) | Diálogo "Ler código" (celular) | O vídeo da câmera traseira num quadrado (até 320 px, cantos de 14 px, fundo `#111` enquanto a câmera abre), com uma moldura branca de 3 px no meio (`.scan-frame`, a 15% das bordas) e o resto escurecido em 28%. Embaixo, o estado em negrito (`.pair-st`, `aria-live`), a ajuda em `--mute` (`.scan-help`) e "Colar o link" (fantasma, pequeno, ícone `link`, alinhado ao texto como o "Copiar detalhes"), que abre um campo com "Conectar" (`.scan-paste`). Sem câmera, o quadrado some e o campo aparece direto |
@@ -181,10 +181,10 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 
 | Camada | `z-index` | Notas |
 | --- | --- | --- |
-| Fila flutuante (até 1199 px) | 30 | Abaixo da tela cheia e do Fluxo, que a cobrem; continua aberta quando eles fecham |
+| Fila flutuante (até 1199 px) | 30 | Abaixo da tela cheia e do Modo CD, que a cobrem; continua aberta quando eles fecham |
 | Seleção (`.selbar`) | 35 | Acima da fila, abaixo do que ocupa a tela toda |
 | Tela cheia (`#np`) | 40 | Deixa o `#app` inerte |
-| Fluxo (`#fx`) | 44 | Deixa o `#app` inerte; nunca fica aberto junto com a tela cheia |
+| Modo CD (`#fx`) | 44 | Deixa o `#app` inerte; nunca fica aberto junto com a tela cheia |
 | Progresso da importação (`#task`) | 50 | |
 | Diálogos (`.scrim`) | 70 | |
 | Menus (`.menu`) | 75 | Também por cima de um diálogo (1.8): a janela de equalização abre um. Abrir um diálogo fecha o menu que houver |
@@ -193,7 +193,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | O que se arrasta (`.drag-tip`) | 95 | Só com o mouse |
 | Outra Trilha aberta (`.copia`) | 100 | Tela cheia, por cima de tudo; deixa os outros filhos do `body` inertes (1.6.1) |
 
-A tela cheia, o Fluxo, o progresso, os avisos, os menus e os diálogos ficam fora do `#app` no `index.html`: assim funcionam por cima da Clássica inerte.
+A tela cheia, o Modo CD, o progresso, os avisos, os menus e os diálogos ficam fora do `#app` no `index.html`: assim funcionam por cima da Clássica inerte.
 
 ## Ícones
 
@@ -205,7 +205,7 @@ A tela cheia, o Fluxo, o progresso, os avisos, os menus e os diálogos ficam for
   - `heartf` e `more`;
   - o alto-falante de `vol` e `mute`.
 - **No HTML estático:** use `<i data-ic="nome"></i>`. O `ui.js` troca pelo SVG no carregamento.
-- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo, Mix do dia e o botão que abre o Fluxo). **`layout`** desenha a Clássica (barra lateral e player) e volta do Fluxo para ela; **`image`** é "Trocar foto…" e "Trocar capa…". **`grip`** é a alça de mudar a ordem, **`lines`** abre a letra inteira no Fluxo, e **`copy`** é "Duplicar". **`eq`** (1.8) são três controles em pé, em alturas diferentes: tudo o que é do equalizador. **`moon`** (1.9.13) é o timer para parar de tocar. **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco. **`computer`** e **`phone`** são os aparelhos em "Seus aparelhos" (o do cartão segue o nome: "Celular Android", "Tablet Android", "iPhone" e "iPad" ganham `phone`).
+- **`wave`** é a onda do logo na grade de 24 (aviso das músicas de exemplo, Mix do dia). O ícone `cd` abre o Modo CD. **`layout`** desenha a Clássica (barra lateral e player) e volta do Modo CD para ela; **`image`** é "Trocar foto…" e "Trocar capa…". **`grip`** é a alça de mudar a ordem, **`lines`** abre a letra inteira no Modo CD, e **`copy`** é "Duplicar". **`eq`** (1.8) são três controles em pé, em alturas diferentes: tudo o que é do equalizador. **`moon`** (1.9.13) é o timer para parar de tocar. **`disc`** ficou só nos separadores "Disco 1 / Disco 2" de álbuns com mais de um disco, onde quer dizer o número do disco. **`computer`** e **`phone`** são os aparelhos em "Seus aparelhos" (o do cartão segue o nome: "Celular Android", "Tablet Android", "iPhone" e "iPad" ganham `phone`).
 
 ## Gráficos
 
@@ -248,18 +248,18 @@ Em qualquer janela, a capa vem primeiro, depois o título, o artista e **somente
 - **O lugar dela é fixo.** A altura sai da janela, e a letra se ajeita dentro dela. Um verso de uma palavra ou de quatro linhas não empurra a capa, o título nem um botão.
 - **O lugar é do tamanho dos versos de verdade** (1.9.10). São duas linhas no computador e três no celular, com a letra no tamanho cheio. A medida veio de 3.323 versos de 59 músicas conhecidas (só os números, nunca os textos): metade tem até 32 letras; 90%, até 51; 99%, até 69. Na Clássica do computador, entre 16% e 24% deles ocupam duas linhas, conforme a janela; no celular, mais de 40% ocupam duas, e até 3%, três. **Não tire esse espaço para fechar um vão:** o verso comprido encolheria ou correria para o lado.
 - **O verso curto fica no meio do lugar dele**, com o mesmo espaço em cima e embaixo. Antes ele encostava no nome, e o resto virava um vão antes da barra.
-- **O que nenhum verso usa não fica embaixo da letra.** No Fluxo, vai para a capa. Na aba Capa do computador, para as margens de cima e de baixo, iguais: `--np-in`, que cresce com a janela até 52 px (o meio-termo da 1.9.7 entre a capa maior e o conjunto no centro), e, quando é a largura que limita a capa, `--np-inset`. No celular alto, divide-se entre as partes da coluna (`--air`, até 28 px em cada uma).
+- **O que nenhum verso usa não fica embaixo da letra.** No Modo CD, vai para o disco. Na aba Capa do computador, para as margens de cima e de baixo, iguais: `--np-in`, que cresce com a janela até 52 px (o meio-termo da 1.9.7 entre a capa maior e o conjunto no centro), e, quando é a largura que limita a capa, `--np-inset`. No celular alto, divide-se entre as partes da coluna (`--air`, até 28 px em cada uma).
 - **Tamanho:** o que o lugar permitir, sem passar de um limite. Um verso comprido diminui até 14 px; se nem assim couber, corre para o lado enquanto é cantado, e para com a música.
 - **A letra inteira começa logo embaixo do nome e termina logo acima da barra** (1.9.10). Antes, mais da metade da caixa ficava em branco depois do último verso, para ele poder chegar ao alto.
 - **Na letra inteira**, o verso cantado está em `--ink`, os próximos em 61% da tinta e os anteriores em 48%.
 - **Numa caixa baixa,** o verso cantado fica no alto, com os próximos embaixo. Numa alta, a um terço, com o que acabou de passar em cima.
 - **A troca de verso** leva 0,42 s. Com "reduzir movimento", é na hora.
-- **Alinhamento:** à esquerda na Clássica, como o nome; no meio no Fluxo, como o título, com as linhas do mesmo comprimento (`text-wrap: balance`).
+- **Alinhamento:** à esquerda na Clássica, como o nome; no meio no Modo CD, como o título, com as linhas do mesmo comprimento (`text-wrap: balance`).
 - **Sem letra,** no lugar dela, o motivo em poucas palavras, em `--mute` ("Buscar letras na internet", "Instrumental"). Clicar leva à aba Letra.
 
 ### Compartilhar trecho
 
-Um botão na cor de destaque abre a mesma janela na Clássica e no Fluxo (1.9.10; antes, era um item do ⋯). Ele fica perto de quem lê a letra e de quem procura no ⋯: no alto à direita em "Tocando agora", em todas as abas, e ao lado de "Letra" no Fluxo. Não ocupa o lugar da capa, do nome nem do verso. A prévia aparece acima dos controles no celular e ao lado deles em telas largas. A seleção tem marcas de confirmação e aceita as setas do teclado. O cartão e o vídeo têm 1080 × 1080 px, com título e artista ao lado da capa local, versos em destaque e a marca da Trilha no rodapé. O fundo combina a cor da capa com `--bg`. Sem capa, aparece a onda da Trilha.
+Um botão na cor de destaque abre a mesma janela na Clássica e no Modo CD (1.9.10; antes, era um item do ⋯). Ele fica perto de quem lê a letra e de quem procura no ⋯: no alto à direita em "Tocando agora", em todas as abas, e ao lado de "Letra" no Modo CD. Não ocupa o lugar da capa, do nome nem do verso. A prévia aparece acima dos controles no celular e ao lado deles em telas largas. A seleção tem marcas de confirmação e aceita as setas do teclado. O cartão e o vídeo têm 1080 × 1080 px, com título e artista ao lado da capa local, versos em destaque e a marca da Trilha no rodapé. O fundo combina a cor da capa com `--bg`. Sem capa, aparece a onda da Trilha.
 
 Nas duas abas, a lista deixa visíveis as marcas dos versos escolhidos e a contagem até cinco. Trocar de aba preserva a escolha. Em **Vídeo com áudio**, a prévia começa no primeiro verso marcado. Com letra sincronizada, o intervalo aparece abaixo da lista e o botão de gerar mostra a duração. Ao lado do intervalo, **−** e **+** ajustam a margem **Final** em passos de 0,25 s. Cada botão tem 44 px de área de toque. O ajuste some quando não há espaço para estender o canto. Sem marcações de tempo, aparecem os controles de início e fim.
 
@@ -282,31 +282,33 @@ Em "Tocando agora", a aba **Letra** (1.9) nunca é um beco sem saída. Sem letra
 - **O diálogo** já abre com a busca feita. As que acompanham a música vêm primeiro. "Abrir arquivo .lrc…", "Usar a do arquivo" e "Tirar a letra" só aparecem quando servem. No toque, o teclado não sobe sozinho.
 - **Palavras:** "acompanha" e "só o texto". Nunca "sincronizada", "LRC" (fora do nome do arquivo), "timestamp" nem "metadados".
 
-No Fluxo, o botão "Letra" fica no lugar de sempre também sem letra, e leva à mesma busca.
+No Modo CD, o botão "Letra" fica no lugar de sempre também sem letra, e leva à mesma busca.
 
-## Fluxo
+## Modo CD
+
+**Direção permanente**. A referência é o gesto de ouvir um CD físico. A caixa guarda a foto e a lombada, o papel traz faixas e letras, o disco tem serigrafia sobre metal e o aparelho tem teclas e visor. Preserve essas diferenças em toda evolução deste modo. A pessoa quer se aproximar da experiência analógica, sem vinil. Folhear as caixas deixa a música atual continuar.
 
 **A coleção de CDs (1.9.18)** é o ponto de partida. As abas Álbuns e Playlists ficam entre a busca e a fila. A caixa central tem uma lombada estriada, tampa transparente e parte do CD à mostra. A luz de fundo acompanha a caixa selecionada. Até duas vizinhas de cada lado dão continuidade ao gesto lateral. O título e as setas continuam fixos enquanto a coleção se desloca. Na parte inferior, a capa pequena e o nome identificam o som que continua tocando.
 
-**O encarte** tem papel claro e tinta escura nos dois temas. No tablet e no computador, a capa e a lombada ocupam a página esquerda. No celular, a capa vira uma miniatura no topo. O índice usa números de largura fixa e duração à direita. Cada letra tem uma página em fonte serifada, com rolagem vertical e mudança de página pelas setas ou gesto lateral. No aparelho de CD, a letra sincronizada continua abaixo da capa e do título.
+**O encarte** tem papel claro e tinta escura nos dois temas. No tablet e no computador, a capa e a lombada ocupam a página esquerda. No celular, a capa vira uma miniatura no topo. O índice usa números de largura fixa e duração à direita. Cada letra tem uma página em fonte serifada, com rolagem vertical e mudança de página pelas setas ou gesto lateral. No aparelho de CD, a letra sincronizada continua abaixo do disco e do título.
 
-A interface alternativa (versão 1.4, refeita na 1.7): tela cheia, para deixar tocando. Na Clássica, a capa colore a moldura; no Fluxo, a capa vira o ambiente. Ele tem duas partes: o **palco**, com a música, e o **rio**, com o que ouvir em seguida.
+A interface em tela cheia lembra o último destino escolhido. **Coleção** e **Tocando** são botões diretos. A opção ativa fica preenchida e tem `aria-pressed`. Os nomes permanecem legíveis no celular, onde a marca grande cede espaço às ações.
 
 - **Fundo:** um campo de cor com três manchas radiais (78, 66 e 48 vmax), nas cores `--c1`, `--c2` e `--c3`. Elas saem da cor da capa e de duas vizinhas no círculo das cores (`fieldColors`); capa cinza dá campo cinza, música sem cor de capa usa o tom do nome do álbum, e sem música fica o coral do logo. As manchas andam devagar (34, 41 e 47 s, ida e volta), e o campo cresce até 6% com o volume do trecho que toca (`--amp`). Ao trocar de música, as cores mudam em 1,2 s.
 - **Texto sobre a cor:** a tinta com transparência (`--fx-soft`, 68% de `--ink`), e não `--mute`, para o contraste valer sobre qualquer cor do campo. O destaque continua sendo a cor da capa.
 - **De cima para baixo:**
-  1. barra do topo: à esquerda, a marca, o nome Fluxo e o botão para alternar entre Encartes, CD e Pulso e o "Tocando de" (leva ao álbum ou à playlist; abaixo de 1400 px, só o nome; abaixo de 1000, some); à direita, o menu da música, a tela inteira e o botão "Clássica". O meio é da capa, que sobe até o alto da tela;
-  2. a capa no centro, no Pulso ou no CD, com o título, o artista e o verso atual logo abaixo. Com a lista aberta, o disco dá lugar a uma capa compacta.
+  1. no topo ficam Coleção, Tocando, o menu e o retorno à Clássica. Nas telas maiores há espaço para a origem da música e a tela inteira.
+  2. o disco fica no centro. Logo abaixo vêm o título, o artista e o verso atual. Com a lista aberta, a capa compacta identifica a música.
   3. a onda, que é a barra de progresso (`clamp(52px, 7.5dvh, 96px)`);
   4. os tempos e, entre eles, os botões "Letra" (mostra ou esconde), o das linhas (a letra inteira), a curva do equalizador, se houver, e "Compartilhar trecho", no destaque (30 px de desenho, 44 px de alvo);
   5. os controles, com o tocar de 68 px no destaque: curtir e pôr numa playlist à esquerda; aleatório, anterior, tocar, próxima e repetir no meio; o som à direita, só no computador, com a faixa de volume a partir de 1000 px;
   6. o rio: as abas e os cartões.
-- **Pulso (1.9.16)** é opcional. A capa quadrada, com 72% do lado do palco, fica em pé sobre uma fita de luz. A cor parte da arte e a posição das dobras varia de faixa para faixa. Os graves expandem o anel, os médios alteram as dobras e os agudos realçam o contorno e os pontos. Ao arrastar, a luz se inclina com a capa. No descanso, o anel se abre em duas ondas. Uma máscara deixa o título e o verso fora do desenho. Com movimento reduzido, o desenho fica estático e as trocas são imediatas.
-- **Movimento do Pulso (1.9.17)**. Os fios compartilham a mesma curva central. As dobras variam de largura e quatro reflexos percorrem a fita no tema escuro. No tema claro, o traço recebe mais contraste. Quando muda a arte, os tons percorrem o caminho mais curto pelo círculo de cores. Ao soltar o arrasto ou inverter a abertura, o movimento desacelera a partir da velocidade que já tinha. A capa e o verso continuam estáveis.
-- **Escolha do visual**. O botão no alto à esquerda mostra o visual atual e duas setas. Um toque troca o visual sem sair do Fluxo. Em telas estreitas o nome da interface cede lugar ao botão. O timer tem prioridade sobre a marca.
-- **CD (1.9.18)**. O aro prateado de policarbonato mostra reflexos iridescentes. A impressão ocupa 80% do diâmetro e gira em 9 segundos com a reprodução. A luz e o visor da faixa ficam parados. A pausa preserva o ângulo e a preferência de movimento reduzido desliga o giro.
+- **Caixa**. A tampa abre o encarte. Tocar ou puxar a borda prateada para a direita leva o CD ao aparelho. O botão Ouvir CD dá acesso à mesma ação por teclado. Um arrasto breve volta ao lugar. Dentro do encarte, Voltar às capas fica disponível em qualquer página.
+- **Disco**. A luz se decompõe sobre o metal. O centro deixa ver o fundo através do plástico, com presilhas no furo de 15 mm em escala para 120 mm. A serigrafia de título, artista ou playlist gira com o eixo. A caixa preserva a imagem original inteira.
+- **Movimento**. Ao tocar, a impressão acelera. Ao pausar, ela desacelera no mesmo sentido até se imobilizar. A velocidade é reduzida para permitir acompanhar o desenho. A luz quase imóvel separa o reflexo da tinta. Reduzir movimento conserva a impressão alinhada.
+- **Aparelho**. A bandeja escura tem aro chanfrado, o visor verde mostra a faixa, o estado da reprodução e o tempo. As três teclas de transporte simulam um curso curto ao pressionar. O botão principal mantém o destaque escolhido.
 - **Faixas vizinhas**. Os botões mostram as miniaturas da faixa anterior e da próxima com setas, nome acessível e pelo menos 44 px de área de toque. Em telas grandes também mostram os títulos. No descanso e em telas baixas na horizontal as laterais somem. O nome da faixa de destino aparece sobre a capa durante o arrasto.
-- **A capa se arrasta** para o lado, como uma carta: a próxima aparece por baixo, e, solta depois de 28% da largura, ela sai da tela. Para a direita, volta a anterior. Sem música daquele lado, a capa resiste e volta.
+- **Arrasto no aparelho**. O disco acompanha o dedo só um pouco e o nome da próxima faixa aparece. Passados 28% da largura ou com um gesto rápido, soltar troca a música. Para a direita, volta à anterior. Para cancelar, volte ao centro.
 - **Título:** peso 800, `letter-spacing` -0,035em, no máximo 3 linhas, de comprimentos parecidos, em três tamanhos pelo comprimento (até 108, 76 ou 54 px). Com a letra na tela, `clamp(22px, min(2.4vw, 4.4dvh), 34px)`, e o comprido diminui até caber numa linha; com 17 px, passa a ter duas, na mesma altura. O destaque passa a ser o verso. As palavras entram uma a uma: sobem 0,42em saindo de um desfoque, em 0,8 s, com 60 ms entre elas.
 - **Letra** (1.9.4) mostra o verso atual embaixo do artista, no meio do lugar dele: duas linhas no computador, três no celular (1.9.10). Veja "Letra".
 - **Letra inteira:** o botão das linhas ou um toque no verso põe a letra no lugar da capa e do rio, com linhas de até 44 px. O título fica em cima, numa linha. O mesmo botão, Esc ou Voltar desfazem.
@@ -340,7 +342,7 @@ Versão 1.8. A ideia é uma só: **cada música tem o som dela, e quem troca é 
 - **Um controle que tem zero no meio** pinta do zero até onde está (`.ez-r`), e não da ponta.
 - **Colar** (`.dlg.ez-paste`): "Colar do que copiei" e "Abrir arquivo", a caixa de texto e "Conferir". O resumo vem antes de "Aplicar": uma frase com quantas curvas e regras mudam e a lista, com + (nova), as setas de `refresh` (troca) e a lixeira (sai). Com erro, a frase em coral diz a linha e o que há de errado, e a caixa continua como estava.
 - **Pedir curvas a uma IA** (`.dlg.ez-ai`, 1.9.13): aberto pela aba Arquivo ou, para as músicas de uma lista, pelo último botão da janela dela ("Pedir a uma IA"). Dois passos numerados, no destaque: "Leve o pedido" e "Traga a resposta". O texto do pedido fica recolhido em "Ver o pedido". A resposta passa pelo mesmo resumo de "Colar".
-- **No player:** o botão `eq` na barra (a partir de 1000 px), ligado quando há uma curva tocando; em "Tocando agora" e no Fluxo, uma etiqueta com o nome da curva ("Sem curva", "Experimentando", "Desligado"). A etiqueta só existe para quem tem alguma curva: quem não usa o equalizador não vê nada de novo.
+- **No player:** o botão `eq` na barra (a partir de 1000 px), ligado quando há uma curva tocando; em "Tocando agora" e no Modo CD, uma etiqueta com o nome da curva ("Sem curva", "Experimentando", "Desligado"). A etiqueta só existe para quem tem alguma curva: quem não usa o equalizador não vê nada de novo.
 - **Palavras.** A pessoa lê "curva", "regra", "intensidade", "grave" e "agudo". Não lê dB, ganho, banda, preamp, limitador nem Q. Quando o volume baixa para a curva caber, o cartão diz "toca mais baixo, para não distorcer". Hz aparece só como nome da faixa. "Sem equalização" é a curva plana; `plano` só no texto.
 - **Excluir** pergunta antes e lista as regras que saem junto. Toda mudança tem "Desfazer" no aviso.
 - **Uma busca sem resultado** diz isso uma vez só, com o que foi procurado (Nada encontrado para “xyz”).
@@ -422,17 +424,17 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - 0,2 s nos toasts;
   - 0,28 s na entrada da tela cheia, que sobe 24 px. No celular, puxada para baixo, ela acompanha o dedo e sai em 0,18 s, ou volta ao lugar em 0,24 s (1.9.3);
   - 0,42 s na troca de verso, com 50 ms entre uma linha e a seguinte;
-  - 0,45 s na entrada do Fluxo, que aparece com um leve zoom (de 101,5%);
+  - 0,45 s na entrada do Modo CD, que aparece com um leve zoom (de 101,5%);
   - 0,44 s nas mudanças grandes dentro dele (abrir o rio, a letra inteira): cada peça vai do lugar antigo ao novo, só com `transform`;
   - 0,15 s nas linhas que abrem espaço para a que se arrasta, ao mudar a ordem de uma playlist, e 1 s no fundo da linha que acabou de entrar.
 - **Animações contínuas** só com significado:
   - barrinhas de equalizador na música que está tocando (param quando pausa);
   - pulso no botão de tocar enquanto carrega;
   - o logo respirando (diminui e volta, 1,4 s) no lugar do conteúdo enquanto o app abre. Ele só aparece se a abertura passar de 0,4 s (`.booting`);
-  - no Fluxo: as manchas do campo de cor (34 a 47 s por ida), o campo que respira com o volume, as palavras do título e a troca de linha da letra. Pausado, o campo para de respirar;
+  - no Modo CD: as manchas do campo de cor (34 a 47 s por ida), o campo que respira com o volume, as palavras do título e a troca de linha da letra. Pausado, o campo para de respirar;
   - o ícone sobre a capa pulsando enquanto o trecho de uma música carrega, ao montar uma playlist.
 - **Rolagens suaves** (prateleiras, letra) viram instantâneas com "reduzir movimento".
-- **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas. No Fluxo, as palavras do título já aparecem inteiras, o campo fica parado e o rio abre de uma vez.
+- **Com `prefers-reduced-motion: reduce`**, todas as animações e transições são desligadas. No Modo CD, as palavras do título já aparecem inteiras, o campo fica parado e o rio abre de uma vez.
 
 ## Acessibilidade
 
@@ -446,8 +448,8 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
   - `aria-valuetext` nas faixas ("1:02 de 3:45");
   - cada linha da lista anuncia "título, artista, tocando agora".
 - **Tela cheia:** é um `role="dialog"` com `aria-modal`. O resto do app fica `inert` enquanto ela está aberta, e o foco volta ao botão que a abriu.
-- **Fluxo:** a Clássica fica `inert` por baixo. A onda é um `role="slider"` com `aria-valuetext`; as abas são um `tablist`; cada cartão diz o que toca. Ao esconder, o foco volta a quem abriu o Fluxo.
-- **Nada só com o mouse:** o que se arrasta também se faz de outro jeito. A ordem de uma playlist muda com Alt + ↑ ↓; músicas entram numa playlist pelo menu ou pela tecla A; a capa do Fluxo tem os botões de anterior e próxima ao lado; várias músicas se selecionam com Shift + ↑ ↓ e Ctrl + A.
+- **Modo CD:** a Clássica fica `inert` por baixo. A onda é um `role="slider"` com `aria-valuetext`; as abas são um `tablist`; cada cartão diz o que toca. Ao esconder, o foco volta a quem abriu o Modo CD.
+- **Nada só com o mouse:** o que se arrasta também se faz de outro jeito. A ordem de uma playlist muda com Alt + ↑ ↓; músicas entram numa playlist pelo menu ou pela tecla A; a capa do Modo CD tem os botões de anterior e próxima ao lado; várias músicas se selecionam com Shift + ↑ ↓ e Ctrl + A.
 - **Contraste:** texto e destaque com pelo menos 4,5:1 (veja "Cores").
 - **Alto contraste do Windows** (`forced-colors: active`, 1.8.1): o sistema troca as cores pelas da pessoa e apaga fundos e sombras. Some tudo o que é desenhado só com fundo: a barra de tempo, as chaves, a aba escolhida, os gráficos. O bloco do fim de `css/app.css` devolve cada um, só com as cores do sistema (`CanvasText`, `Canvas`, `Highlight`, `HighlightText`). Um componente novo desse tipo entra nele, e o grupo `contraste` de `tests/situacoes.mjs` confere pelas cores da foto.
 - **Rolar é diferente de mexer:** o dedo que passa por cima de um controle deslizante ou da onda, indo para cima ou para baixo, rola a tela e não muda nada.

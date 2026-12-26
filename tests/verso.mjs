@@ -74,7 +74,7 @@ async function put(g, id, at, playing = false) {
   await g.js(([at, playing]) => (playing ? V.player.play() : V.player.pause(), V.player.seek(at)), [at, playing]);
 }
 const verseAt = (sec) => Math.floor((sec + 0.15 - FIRST) / STEP);
-const mode = (g, m) => g.js((m) => (V.ui.closeNp(), V.ui.settings.visual = 'pulso', V.fluxo.show(m === 'fluxo', { instant: true }), m === 'agora' && V.ui.openNp()), m);
+const mode = (g, m) => g.js((m) => (V.ui.closeNp(), V.ui.settings.visual = 'tocando', V.fluxo.show(m === 'fluxo', { instant: true }), m === 'agora' && V.ui.openNp()), m);
 
 /* ---------- o que está na tela ---------- */
 // O que há de errado com o verso cantado: '' se ele está à vista uma vez só, inteiro, sem nada por cima e embaixo da capa

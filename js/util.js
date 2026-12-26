@@ -256,6 +256,7 @@
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
     mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
     disc: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/>',
+    cd: '<circle cx="12" cy="12" r="9.6"/><circle cx="12" cy="12" r="2.4"/><path d="M6 11a6 6 0 0 1 5-5m7 7a6 6 0 0 1-5 5"/>',
     wave: '<path d="M3 12C6 6.7 9 6.7 12 12s6 5.3 9 0"/>', // a onda do logo
     layout: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9 4.5v11M3.5 15.5h17"/>', // a Clássica: barra lateral e player embaixo
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
@@ -293,7 +294,7 @@
   // aparelhos (listen, removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '1.9.18';
+  V.versao = '1.9.19';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

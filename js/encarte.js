@@ -1,5 +1,5 @@
 /* Trilha · encarte.js
- * A coleção de CDs do Fluxo. Escolher uma caixa ou virar uma página não mexe no som.
+ * A coleção do Modo CD. Escolher uma caixa ou virar uma página não mexe no som.
  * page = -1 nas caixas, 0 no índice e 1 em diante nas letras, na ordem impressa.
  */
 (() => {
@@ -232,7 +232,7 @@
       if (!b) return;
       const loaded = !P.fromQueue && UI.ctxOn(current.ctx) && P.isOn();
       const name = loaded ? 'Ver CD' : 'Ouvir CD';
-      if (b.textContent !== name) b.innerHTML = icon(loaded ? 'album' : 'play') + name;
+      if (b.textContent !== name) b.innerHTML = icon(loaded ? 'cd' : 'play') + name;
       return;
     }
     const active = current.ids.indexOf(P.current);
@@ -271,16 +271,17 @@
     F.visual('tocando');
     offReturn = UI.onBack(back);
     $('#fx-play').focus({ preventScroll: true });
-    const deck = $('#fx-deck');
+    const deck = $('.fx-cd');
     if (still.matches || !deck.animate || !rect.width) return;
     const dest = deck.getBoundingClientRect();
     if (!dest.width) return;
     const x = rect.x - dest.x + (rect.width - dest.width) / 2;
     const y = rect.y - dest.y + (rect.height - dest.height) / 2;
     deck.animate([
-      { transform: `translate(${x}px,${y}px) scale(${rect.width / dest.width}) rotate(-24deg)`, opacity: .6 },
+      { transform: `translate(${x}px,${y}px) scale(${rect.width / dest.width})`, opacity: .82 },
+      { transform: `translate(${x * .18}px,${y * .18}px) scale(1.036)`, offset: .69, opacity: 1 },
       { transform: 'none', opacity: 1 }
-    ], { duration: 570, easing: 'cubic-bezier(.18,.79,.17,1)' });
+    ], { duration: 620, easing: 'cubic-bezier(.34,.09,.18,1)' });
   }
   function play(k) {
     if (current.ids[k] === P.current && UI.ctxOn(current.ctx)) P.toggle();
@@ -290,9 +291,12 @@
   book.addEventListener('click', e => {
     const b = e.target.closest('[data-book]');
     if (!b || b.disabled) return;
+    // A parte exposta do disco é um atalho para o mesmo botão Ouvir CD.
+    if (current?.ids.length && e.target.closest('[data-offset="0"] .cd-face')) return insert();
     const act = b.dataset.book;
     switch (act) {
       case 'album': case 'playlist': return select(act);
+      case 'shelf': return turn(-1);
       case 'search': return F.chip('search', true);
       case 'queue': return F.chip('next', true);
       case 'new': return UI.newPlaylist();
@@ -324,7 +328,9 @@
   // Rolagem vertical livre no papel. Um arrasto lateral captura o dedo só depois de decidir a direção.
   let drag = null;
   body.addEventListener('pointerdown', e => {
-    if (e.isPrimary && e.button === 0) drag = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
+    if (!e.isPrimary || e.button !== 0) return;
+    const edge = current?.ids.length && e.target.closest('[data-offset="0"] .cd-face');
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, edge };
   });
   body.addEventListener('pointermove', e => {
     if (!drag || drag.id !== e.pointerId) return;
@@ -332,22 +338,33 @@
     if (!drag.on) {
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return void (drag = null);
       if (Math.abs(dx) < 10) return;
+      // Puxar para a direita tira o CD da caixa. Deslizar para a esquerda ainda passa à próxima caixa.
+      if (dx < 0) drag.edge = null;
       body.setPointerCapture(e.pointerId);
       drag.on = true;
       body.classList.add('dragging');
     }
-    if (!still.matches) body.style.setProperty('--pull', u.clamp(dx * .6, -160, 160) + 'px');
+    if (still.matches) return;
+    if (drag.edge) {
+      const pull = u.clamp(dx, 0, drag.edge.clientWidth * .67);
+      drag.edge.style.transform = 'translateX(' + pull + 'px)';
+      body.style.setProperty('--pull', -pull * .54 + 'px');
+    } else body.style.setProperty('--pull', u.clamp(dx * .6, -160, 160) + 'px');
   });
   function release(e) {
     // Ao capturar no corpo, o botão que estava debaixo do dedo perde sua captura implícita.
     if (e.type === 'lostpointercapture' && e.target !== body) return;
     if (!drag || drag.id !== e.pointerId) return;
     const dx = e.clientX - drag.x;
-    const move = drag.on && e.type === 'pointerup' && Math.abs(dx) > Math.min(60, body.clientWidth * .14);
+    const edge = drag.edge;
+    const limit = edge ? Math.min(36, body.clientWidth * .075) : Math.min(60, body.clientWidth * .14);
+    const move = drag.on && e.type === 'pointerup' && Math.abs(dx) > limit;
     drag = null;
+    if (move && dx > 0 && edge?.isConnected && page < 0 && !book.hidden) insert();
+    if (edge) edge.style.transform = '';
     body.classList.remove('dragging');
     body.style.removeProperty('--pull');
-    if (move) step(dx < 0 ? 1 : -1, 'open');
+    if (move && !edge) step(dx < 0 ? 1 : -1, 'open');
   }
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) body.addEventListener(name, release);
   const refresh = u.debounce(() => {

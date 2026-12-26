@@ -394,7 +394,7 @@
   function groupView(kind, g, ctx, label) {
     const ids = L.sorted(g.tracks, 'artist');
     const albums = [...new Set(ids.map((id) => L.albumOf.get(id)))].map((id) => L.albums.get(id)).filter((a) => a && !a.loose);
-    const hue = u.hueOf(g.name); // a mesma cor em Buscar, no Início e no rio do Fluxo
+    const hue = u.hueOf(g.name); // a mesma cor em Buscar, no Início e no rio do Modo CD
     return {
       title: g.name,
       html: `<div class="view">${hero({ cls: 'genre-h', hue, tint: `hsl(${hue} 50% 45%)`, art: `<div class="mix-art" style="--h:${hue}">${icon('note')}</div>`, kind: label, title: g.name, meta: `<span>${u.plural(ids.length, 'música', 'músicas')}, ${dur(ids)}</span>${albums.length ? `<span>${u.plural(albums.length, 'álbum', 'álbuns')}</span>` : ''}` })}
@@ -808,9 +808,9 @@
     ['A', 'Pôr a música que está tocando numa playlist'],
     ['N', 'Nova playlist'],
     ['E', 'Ligar ou desligar o equalizador'],
-    ['Q', 'Mostrar ou esconder a fila (no Fluxo e na tela cheia, ir para A seguir)'],
-    ['F', 'Tocando agora em tela cheia (no Fluxo, ocupar a tela inteira)'],
-    ['V', 'Trocar entre a interface Clássica e o Fluxo'],
+    ['Q', 'Mostrar ou esconder a fila (no Modo CD e na tela cheia, ir para A seguir)'],
+    ['F', 'Tocando agora em tela cheia (no Modo CD, ocupar a tela inteira)'],
+    ['V', 'Trocar entre a interface Clássica e o Modo CD'],
     ['/ ou Ctrl + K', 'Buscar'],
     ['Alt + ← →', 'Voltar ou avançar entre telas'],
     ['↑ ↓ e Enter', 'Escolher e tocar numa lista'],
@@ -819,7 +819,7 @@
     ['Shift + F10', 'Menu da música em foco, ou das selecionadas'],
     ['Alt + ↑ ↓', 'Mudar a ordem numa playlist ou no que vem a seguir'],
     ['Delete', 'Tirar da playlist ou do que vem a seguir'],
-    ['Esc', 'Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Fluxo'],
+    ['Esc', 'Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Modo CD'],
     ['?', 'Ver os atalhos'],
   ];
   UI.KEYS = KEYS;
@@ -832,7 +832,7 @@
     const on = UI.settings.layout === 'fluxo' ? 'fluxo' : 'classica';
     const wave = `<svg viewBox="0 0 84 20" aria-hidden="true">${BARS.map((v, i) => `<rect x="${i * 6 + 1}" y="${(10 - v * 9).toFixed(1)}" width="3" height="${(v * 18).toFixed(1)}" rx="1.5"${i < 6 ? ' class="on"' : ''}/>`).join('')}</svg>`;
     const opt = (val, name, text, pv) => `<button class="choice lay" data-act="layout" data-val="${val}" aria-pressed="${on === val}">${pv}<span class="lay-t"><b>${name}</b><span>${text}</span></span></button>`;
-    return `<div class="lays" role="group" aria-label="Interface">${opt('classica', 'Clássica', 'Barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.', '<span class="lay-pv cl" aria-hidden="true"><i></i><i></i><i></i><i></i></span>')}${opt('fluxo', 'Fluxo', 'Tela cheia com a cor da capa, a onda da música como barra de progresso, a letra em destaque e o que ouvir logo embaixo.', `<span class="lay-pv fl" aria-hidden="true">${wave}</span>`)}</div>`;
+    return `<div class="lays" role="group" aria-label="Interface">${opt('classica', 'Clássica', 'Barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.', '<span class="lay-pv cl" aria-hidden="true"><i></i><i></i><i></i><i></i></span>')}${opt('fluxo', 'Modo CD', 'Escolha um álbum ou uma playlist na Coleção, abra o encarte e acompanhe o CD em Tocando.', `<span class="lay-pv fl" aria-hidden="true">${wave}</span>`)}</div>`;
   };
   const CREDITS = [
     ['Navidrome', 'https://github.com/navidrome/navidrome'],

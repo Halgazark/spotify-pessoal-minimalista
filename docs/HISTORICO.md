@@ -1211,3 +1211,27 @@ Passaram as 11 suítes de lógica, incluindo 65 verificações das contas do Flu
 **Verificação**. O Robolectric exercitou o módulo player nos níveis de API 26, 29, 34 e 36. O Chromium exercitou a ponte simulada, 15 etapas de interrupções com e sem equalizador, 19 de segundo plano, 7 da coleção de CDs e 48 do Fluxo. Foram verificados o toque, o teclado, o movimento reduzido e telas de celular, tablet e computador. O teste de ponta a ponta passou em 106 de 107 etapas. A política do Chromium do ambiente bloqueou a abertura de `file://` na etapa que também testaria o iframe. A verificação do iframe passou separadamente, com zero registros de service worker. A entrega HTTP local e as atualizações foram testadas à parte. Depois de ajustar os limites das capas laterais e a transição dos controles, as 30 etapas de tamanhos de tela passaram.
 
 **Limites**. Falta confirmar em um aparelho físico a interação do Android System WebView com ligações, notificações, Bluetooth e aplicativos de vídeo. A retomada automática depende do sistema sinalizar que devolveu o áudio. Uma perda permanente exige novo comando de tocar.
+
+## Versão 1.9.19
+
+**Direção do Modo CD**
+
+“Parece uma capa redonda girando, falta parecer um CD de verdade.” A pessoa também pediu para simplificar a navegação, trocar o nome Fluxo por Modo CD, tirar o Pulso e manter a experiência sempre o mais próxima possível da analógica. Essa preferência fica registrada nas instruções de colaboração e no guia de design.
+
+**Coleção e Tocando**
+
+Os dois botões substituem a alternância entre visuais. A escolha fica guardada. A capa abre o encarte e “Voltar às capas” fecha o encarte de qualquer página. Folhear não interrompe a música. Tocar na borda prateada ou puxá-la à direita coloca o CD no aparelho. “Ouvir CD” e “Ver CD” oferecem o mesmo caminho sem arrastar. O gesto curto volta à caixa. A tecla V e o botão de CD da Clássica abrem a interface.
+
+**O aparelho**
+
+A imagem quadrada continua na caixa. O disco tem superfície prateada, difração de luz, centro translúcido, eixo e impressão própria com o nome do álbum ou da playlist. A impressão acelera e freia com o mesmo relógio da onda. A rotação em câmera lenta permite acompanhar os detalhes. Reduzir movimento mantém o rótulo na posição de leitura. A bandeja, o visor de faixa e tempo e as teclas mantêm a posição quando o disco entra. A mudança é visual e de navegação. O áudio e os dois projetos Android permanecem iguais.
+
+**Atualização e compatibilidade**
+
+As chaves internas de interface continuam iguais. Quem usava o Pulso passa a Tocando. A barra de progresso conserva os 480 pontos da onda e lê os registros antigos sem recalcular a música. O processamento exclusivo de frequências e o canvas do Pulso saíram. Em uma atualização manual usando apenas o ZIP de diferenças, remova também o antigo arquivo `js/pulso.js`. O ZIP completo já traz a árvore atual e inclui o gerador opcional da superfície em `tools/cd.mjs`.
+
+**Verificação**
+
+Passaram as 11 suítes de Node, incluindo 52 verificações de cálculos do Modo CD. No Chromium passaram as 9 etapas da coleção, 43 do Modo CD, 30 de telas, 20 de versos nos grupos fluxo, vazios e tamanhos, 10 do temporizador, 26 de letras, 17 de navegação e 5 de atualização. Os testes incluem puxar a borda, cancelar, alternar sem reiniciar, respeitar movimento reduzido, migrar a preferência antiga e reutilizar a onda do arquivo.
+
+O teste de ponta a ponta passou em 106 de 107 etapas. O Chromium deste ambiente bloqueia o acesso direto por arquivo local com ERR_BLOCKED_BY_ADMINISTRATOR. O trecho em iframe passou na verificação isolada. A interface foi conferida em telas simuladas de celular, tablet e computador. O comportamento em aparelhos físicos ainda precisa de confirmação.

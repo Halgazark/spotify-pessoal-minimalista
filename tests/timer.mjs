@@ -183,7 +183,7 @@ async function celular(width, height) {
     if (width === 360) {
       for (const w of [380, 420, 440, 448, 480]) {
         await p.setViewportSize({ width: w, height });
-        eq(await free('.fx-brand > *, .fx-acts > *'), [], `Pulso e timer em ${w} px`);
+        eq(await free('.fx-brand > *, .fx-acts > *'), [], `Abas e timer em ${w} px`);
       }
     }
   });

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.18">
+<meta name="versao" content="1.9.19">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -115,7 +115,7 @@
       <button class="ib" id="b-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
       <input class="range vol" type="range" id="vol" min="0" max="100" step="1" value="100" aria-label="Volume">
       <button class="ib mode x-eq" id="b-eq" data-act="eq" data-key="now" aria-label="Equalizador" aria-pressed="false" title="Equalizador"><i data-ic="eq"></i></button>
-      <button class="ib x-fx" data-act="fluxo" aria-label="Abrir o Fluxo" title="Fluxo (V)"><i data-ic="wave"></i></button>
+      <button class="ib x-fx" data-act="fluxo" aria-label="Abrir o Modo CD" title="Modo CD (V)"><i data-ic="cd"></i></button>
     </div>
     <button class="play mini" data-act="toggle" aria-label="Tocar" id="b-play-m"><i data-ic="play"></i></button>
   </footer>
@@ -135,7 +135,7 @@
     <p class="np-from" id="np-from"></p>
     <div class="np-acts">
       <button class="btn primary sm" id="np-share" data-act="share-clip" aria-label="Compartilhar trecho" title="Compartilhar trecho: um cartão ou um vídeo com os versos" hidden><i data-ic="share"></i><span>Compartilhar trecho</span></button>
-      <button class="ib" data-act="fluxo" aria-label="Abrir o Fluxo" title="Fluxo (V)"><i data-ic="wave"></i></button>
+      <button class="ib" data-act="fluxo" aria-label="Abrir o Modo CD" title="Modo CD (V)"><i data-ic="cd"></i></button>
       <button class="ib" data-act="np-menu" aria-label="Mais opções"><i data-ic="more"></i></button>
     </div>
   </header>
@@ -177,31 +177,29 @@
   </div>
 </section>
 
-<!-- Fluxo (js/fluxo.js; o rio de baixo, js/rio.js): a interface alternativa, em tela cheia por cima da Clássica. -->
-<section class="fx" id="fx" aria-label="Fluxo" hidden>
+<!-- Modo CD (js/fluxo.js; o rio de baixo, js/rio.js): a interface alternativa, em tela cheia por cima da Clássica. -->
+<section class="fx" id="fx" aria-label="Modo CD" hidden>
   <div class="fx-field" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="fx-top">
     <div class="fx-brand">
-      <span class="logo" aria-hidden="true"></span><span>Fluxo</span>
-      <button id="fx-books" type="button" class="ib" aria-label="Abrir os encartes" title="Encartes" hidden><i data-ic="album"></i></button>
-      <button id="fx-visual" type="button">
-        <span>Pulso</span>
-        <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8">
-          <path d="M3 6h14l-3-3M17 14H3l3 3"/>
-        </svg>
-      </button>
+      <span class="logo" aria-hidden="true"></span><span>Modo CD</span>
+      <div class="fx-tabs" role="group" aria-label="Modo CD">
+        <button id="fx-books" type="button" aria-controls="fx-book">Coleção</button>
+        <button id="fx-visual" type="button" aria-controls="fx-stage">Tocando</button>
+      </div>
     </div>
     <p class="fx-from" id="fx-from"></p>
     <div class="fx-acts">
       <button class="fx-pill nap" id="fx-nap-top" data-act="nap" aria-haspopup="menu" hidden><i data-ic="moon"></i><span></span></button>
       <button class="ib" id="fx-menu" data-act="np-menu" aria-label="Mais opções da música" aria-haspopup="menu"><i data-ic="more"></i></button>
       <button class="ib" id="fx-screen" aria-label="Tela inteira" aria-pressed="false" title="Tela inteira (F)" hidden><i data-ic="expand"></i></button>
-      <button class="btn sm fx-classic" data-act="layout-classic" title="Voltar para a interface Clássica (V)"><i data-ic="layout"></i><span>Clássica</span></button>
+      <button class="btn sm fx-classic" aria-label="Voltar à Clássica" data-act="layout-classic" title="Voltar para a interface Clássica (V)"><i data-ic="layout"></i><span>Clássica</span></button>
     </div>
   </header>
   <section id="fx-book" aria-label="Encartes dos CDs" hidden>
     <div class="cd-nav">
       <button class="ib" type="button" data-book="search" aria-label="Buscar na biblioteca" title="Buscar"><i data-ic="search"></i></button>
+      <button type="button" class="cd-back" data-book="shelf"><i data-ic="left"></i>Voltar às capas</button>
       <div class="cd-switch" role="group" aria-label="Coleção">
         <button type="button" data-book="album">Álbuns</button>
         <button type="button" data-book="playlist">Playlists</button>
@@ -214,11 +212,12 @@
     <div class="fx-art" id="fx-deck">
       <button type="button" class="fx-neighbor" id="fx-before" hidden></button>
       <button type="button" class="fx-neighbor" id="fx-after" hidden></button>
-      <canvas id="fx-pulse" width="1" height="1" aria-hidden="true"></canvas>
-      <div class="fx-cd cd-face" aria-hidden="true"><i></i></div>
+      <div class="fx-cd" aria-hidden="true"><div class="cd-optic"></div><div class="cd-ink"></div></div>
       <span class="cover ph" id="fx-art"></span>
-      <div class="cd-hub" aria-hidden="true"></div>
-      <span id="fx-track-number" hidden></span>
+      <div class="cd-display">
+        <span id="fx-track-number" hidden></span>
+        <span class="cd-clock" aria-hidden="true">00:00</span>
+      </div>
       <span id="fx-preview" hidden></span>
     </div>
     <div class="fx-type">
@@ -322,7 +321,7 @@
 <script src="js/ui.js"></script>
 <script src="js/views.js"></script>
 <script src="js/montar.js"></script>
-<script src="js/pulso.js"></script>
+<script src="js/cd.js"></script>
 <script src="js/fluxo.js"></script>
 <script src="js/rio.js"></script>
 <script src="js/encarte.js"></script>

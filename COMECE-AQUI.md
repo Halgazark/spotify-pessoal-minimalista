@@ -11,6 +11,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+Na versão **1.9.19**, abra **Ajustes → Interface → Modo CD**. Na Coleção, a capa abre o encarte. A parte prateada sai da caixa com um toque ou um puxão para a direita. A aba Tocando mostra o CD que está no aparelho. O APK independente 2.3 carrega a página atualizada.
+
 O instalador Android é entregue à parte. Para instalar o **Trilha 2.3** no tablet ou celular e receber músicas em segundo plano, veja [App para Android](README.md#app-para-android-apk). A edição independente tem biblioteca própria. Não desinstale a versão anterior para abrir a nova.
 
 ### 1. Mande o projeto para a IA
@@ -97,7 +99,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | A letra na tela | 21 | `js/verso.js` | `verso letras` |
 | O espaço em volta da letra e o tamanho da capa | 6.3, 15.2 e "Letra" em `docs/DESIGN.md` | `css/app.css` | `verso:tamanhos,vazios fluxo:telas` |
 | A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
-| O Fluxo | 15 | `js/encarte.js` (caixas e páginas), `js/fluxo.js` (o palco), `js/pulso.js` (luz e frequências), `js/rio.js` (as listas embaixo) | `fluxo.test encarte fluxo verso:fluxo` |
+| O Modo CD | 15 | `js/encarte.js` (caixas e páginas), `js/cd.js` (impressão e giro), `css/cd.webp` e `tools/cd.mjs` (material do disco), `js/fluxo.js` (aparelho), `js/rio.js` (listas) | `fluxo.test encarte fluxo verso:fluxo` |
 | Retomar depois de outra fonte de som | 5.6 e 17.7 | `js/player.js`, `js/nativo.js`, `js/som.js`, `android/player` | `interrupcao nativo segundo-plano equalizador timer` e os testes de `android/player` |
 | Tocar, aleatório, repetir, volume | 5 | `js/player.js` | `ordem segundo-plano situacoes:volume,abrir verso e2e` |
 | A música com o app minimizado ou a tela apagada, e o que fazer quando uma não abre | 5.6 | `js/player.js`, `js/emenda.js`, `js/som.js`, `js/ui.js` | `segundo-plano ordem situacoes:abrir duas-copias` |

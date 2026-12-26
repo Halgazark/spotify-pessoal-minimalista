@@ -8,7 +8,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 - **O som do arquivo, sem perda:** a Trilha entrega ao aparelho o arquivo original, sem converter nem mexer no som, também depois de passar de um aparelho para o outro. Veja [Qualidade do som](#qualidade-do-som).
 - **Equalizador que troca sozinho (1.8):** dê uma curva de som a cada música ou a todas de um artista, e a Trilha troca de uma para outra enquanto toca. Aceita as curvas prontas em texto: cole tudo de uma vez, e ela mostra o que vai mudar antes de aplicar. Veja [Equalizador](#equalizador).
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
-- **Duas interfaces:** a **Clássica**, com a barra lateral, as telas da biblioteca e o player embaixo, e o **Fluxo**, em tela cheia: ondas de luz acompanham os graves, médios e agudos, a onda da própria música é a barra de progresso, a letra vira o destaque, a capa se arrasta para trocar de música e o que ouvir em seguida fica logo embaixo. Troque em Ajustes ou pela tecla V.
+- **Duas interfaces**. Na **Clássica**, a biblioteca e o player ficam juntos. O **Modo CD** traz caixas de álbuns e playlists, encartes com letras e um aparelho com disco, visor e teclas.
 - **Playlists fáceis de montar (1.7):** uma tela só, com de onde tirar as músicas de um lado e a playlist do outro, sugestões da sua própria biblioteca que combinam com o que você já pôs e um trecho para ouvir antes de escolher. Também dá para selecionar várias músicas de uma vez ou arrastá-las para a barra lateral. Veja [Montar playlists](#montar-playlists).
 - **Letras que acompanham a música (1.9, opcional):** ligue uma vez, e a Trilha busca no LRCLIB, um acervo aberto, as letras que faltam na sua coleção. Elas ficam guardadas no aparelho, seguem a música verso por verso, em qualquer tela, e aparecem mesmo sem internet. Veja [Letras da internet](#letras-da-internet).
 - **Fotos e capas da internet (opcional):** fotos para os artistas e capas para os álbuns que não têm, buscadas no Deezer e guardadas no aparelho, para aparecer mesmo sem internet. No menu de cada artista ou álbum dá para escolher outra imagem, ou uma do aparelho.
@@ -33,9 +33,9 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Reprodução | "A seguir", que se arruma (mudar a ordem, tirar, desfazer); aleatório em que cada música toca uma vez só; repetir (tudo/uma), timer para parar de tocar, retomar de onde parou, ReplayGain opcional, teclas de mídia e tela de bloqueio (Media Session). Uma música conta como ouvida depois de 30 s (ou metade, se for curta); recarregar a página no meio dela não conta de novo |
 | Playlists | Uma tela para montar, com sugestões, busca, álbuns e artistas inteiros, um trecho de cada música e "Desfazer"; seleção de várias músicas; arrastar até uma playlist da barra lateral; ordenar, embaralhar, duplicar; salvar a fila como playlist; sugestões embaixo de cada playlist |
 | Tocando agora | Tela cheia com a capa grande e, embaixo dela e do nome da música, só o verso atual (toque para abrir a letra inteira); em abas, a letra inteira, a fila e os detalhes do arquivo; no computador, também o volume. No celular, puxe para baixo para fechar |
-| Compartilhar trecho | Um botão em destaque em "Tocando agora" e no Fluxo: escolha até cinco versos para criar um cartão ou um vídeo com a capa, o áudio e a letra. Tudo no aparelho |
+| Compartilhar trecho | Um botão em destaque em "Tocando agora" e no Modo CD: escolha até cinco versos para criar um cartão ou um vídeo com a capa, o áudio e a letra. Tudo no aparelho |
 | Letras | Se a música tem letra que acompanha, o verso aparece em toda tela, sempre embaixo da capa e do nome da música. Valem as que vêm no arquivo ou num `.lrc` ao lado e, se você ligar, as do LRCLIB para as que faltam, guardadas no aparelho. "Trocar letra…", no menu da música que está tocando, mostra outras opções, abre um `.lrc` do aparelho ou tira a letra |
-| Fluxo | Escolha uma caixa de CD, abra o encarte com as faixas e letras ou ouça no aparelho de CD. A onda da música controla a posição. |
+| Modo CD | Escolha uma caixa de CD, abra o encarte com as faixas e letras ou ouça no aparelho de CD. A onda da música controla a posição. |
 | Equalizador | 10 faixas, de 31 Hz a 16 kHz, de −15 a +15 dB. Curvas com nome e regras por música ou por artista, que trocam a curva sozinhas; a mesma curva num álbum ou numa playlist inteira; comparar com e sem a curva, no mesmo volume; intensidade; editor em que se ouve enquanto ajusta; um pedido pronto para uma IA sugerir as curvas; colar, copiar, compartilhar e salvar em texto; cópia antes de cada mudança. Sem curva, a música toca como está no arquivo |
 | Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do aparelho. A busca só preenche o que falta: nunca troca uma imagem que você escolheu nem a capa que veio no arquivo |
 | Aparelhos | O celular (ou outro computador) conectado por QR code: as músicas passam direto pelo Wi-Fi e ficam guardadas nele; curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva, curvas do equalizador e imagens escolhidas iguais nos dois, também quando um deles está fechado. Pergunta quais músicas trazer (todas, ou só as curtidas e as das playlists), mostra o andamento e dá para parar e continuar |
@@ -96,7 +96,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
   - no celular, **Escolher arquivos** copia as músicas para o app.
 - **Abrir pelo Windows:** clique com o botão direito numa música → **Abrir com → Trilha**. Na primeira vez, o navegador pede permissão. A música entra na biblioteca (copiada) e começa a tocar, na janela que já estiver aberta.
 - **Atalhos do ícone:** com o botão direito no ícone da barra de tarefas (ou tocando e segurando no Android), há atalhos para Retrospectiva, Buscar e Curtidas.
-- **Voltar, no Android** (1.7): o botão ou o gesto de voltar fecha o que está aberto por cima (um menu, a letra, o Fluxo) e, sem nada aberto, volta uma tela. Só sai da Trilha quando não há mais para onde voltar.
+- **Voltar, no Android** (1.7): o botão ou o gesto de voltar fecha o que está aberto por cima (um menu, a letra, o Modo CD) e, sem nada aberto, volta uma tela. Só sai da Trilha quando não há mais para onde voltar.
 - **Sem internet:** depois da primeira abertura, o app abre e toca sem internet.
 - **Atualizar:** quando sai uma versão nova, o app a pega na próxima vez que abrir com internet. Não precisa reinstalar. A versão aparece em **Ajustes → Sobre**. Vindo da 1.7 ou de antes, é na segunda vez: abra, feche e abra de novo (e o GitHub Pages pode levar uns 10 minutos para entregar os arquivos novos).
 - **Nome e ícone novos no Windows** (como na troca de Vitrola para Trilha): o navegador pede a sua confirmação. A janela da Trilha mostra **Atualização de aplicativo disponível** no canto de cima; clique, confira o nome e o ícone novos e aceite. Até lá, o menu Iniciar e a barra de tarefas mostram os antigos. Não desinstale para trocar o nome: a desinstalação pode apagar a biblioteca e o histórico.
@@ -216,7 +216,7 @@ A Trilha não tira qualidade de nada. Ela guarda o arquivo como ele é, byte por
 
 ### Montar playlists
 
-**Nova playlist** (na barra lateral, em **Playlists** ou pela tecla **N**) abre a tela de montar. Ela também abre dentro do Fluxo.
+**Nova playlist** (na barra lateral, em **Playlists** ou pela tecla **N**) abre a tela de montar. Ela também abre dentro do Modo CD.
 
 - **De onde tirar:** as abas Sugestões, Recentes, Novas, Curtidas, Álbuns e Artistas, ou a busca. O **+** põe a música na playlist; num álbum ou artista, põe todas. Tocar nele de novo tira.
 - **Sugestões:** saem da sua própria biblioteca, sem internet: músicas dos mesmos artistas, gêneros e épocas das que já estão lá, as que você costuma ouvir junto com elas e o que combina com o nome da playlist ("Anos 90", "Samba"). Elas mudam conforme você escolhe.
@@ -230,7 +230,7 @@ Outros jeitos de pôr músicas numa playlist:
 
 - **Várias de uma vez:** no computador, Ctrl ou Shift + clique; no celular, **Selecionar**, no menu **⋯** de uma música. A barra que aparece tem **Adicionar à playlist**.
 - **Arrastar** (computador): leve uma música, as selecionadas, um álbum ou um artista até uma playlist da barra lateral, até **Nova playlist** ou até a fila.
-- **A música que está tocando:** o **+** ao lado do coração, no player e no Fluxo, ou a tecla **A**.
+- **A música que está tocando:** o **+** ao lado do coração, no player e no Modo CD, ou a tecla **A**.
 - **A fila:** com ela aberta, **Salvar como playlist**.
 
 Pôr ou tirar músicas de uma playlist enquanto ela toca muda também o que vem a seguir (1.9.11).
@@ -239,7 +239,7 @@ No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escol
 
 ### O que vem a seguir e o aleatório
 
-**A seguir** mostra a fila, com o que você escolheu, e depois dela o resto do álbum, da playlist ou da lista de onde a música veio. Abra pelo botão da fila, pela tecla **Q**, pela aba em **Tocando agora** ou no Fluxo. Desde a 1.9.11, dá para arrumar ali mesmo, nas duas interfaces:
+**A seguir** mostra a fila, com o que você escolheu, e depois dela o resto do álbum, da playlist ou da lista de onde a música veio. Abra pelo botão da fila, pela tecla **Q**, pela aba em **Tocando agora** ou no Modo CD. Desde a 1.9.11, dá para arrumar ali mesmo, nas duas interfaces:
 
 - **Mudar a ordem:** arraste a música com o mouse, ou pela alça **≡** com o dedo. No teclado, Alt + ↑ ↓.
 - **Tirar:** o **×** das que estão na fila; nas outras, **Tirar de “A seguir”**, no menu **⋯**. No teclado, Delete. **Limpar fila** tem **Desfazer**.
@@ -252,7 +252,7 @@ No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escol
 - **Escolher uma música** não recomeça o sorteio: ela toca na hora, e as que faltavam ainda vêm.
 - O botão só liga e desliga o modo. Para já começar a tocar, use **Tocar no aleatório**, no menu **⋯**.
 
-**Parar de tocar daqui a pouco** (1.9.13), para dormir ouvindo: no menu **⋯** da música que está tocando, **Parar de tocar…** e escolha 15, 30 ou 45 minutos, 1 hora ou **No fim desta música**. No computador, o botão direito na música da barra abre esse menu. Enquanto conta, uma lua com o tempo que falta aparece no player (no celular, em **Tocando agora** e no Fluxo): toque nela para mudar ou desistir. O som vai sumindo nos últimos segundos, sem mexer no volume que você escolheu.
+**Parar de tocar daqui a pouco** (1.9.13), para dormir ouvindo: no menu **⋯** da música que está tocando, **Parar de tocar…** e escolha 15, 30 ou 45 minutos, 1 hora ou **No fim desta música**. No computador, o botão direito na música da barra abre esse menu. Enquanto conta, uma lua com o tempo que falta aparece no player (no celular, em **Tocando agora** e no Modo CD): toque nela para mudar ou desistir. O som vai sumindo nos últimos segundos, sem mexer no volume que você escolheu.
 
 **Com a janela minimizada ou a tela apagada,** a lista segue sozinha (1.9.12):
 
@@ -266,37 +266,35 @@ No APK independente **2.3** com o site **1.9.18**, a Trilha escuta os avisos de 
 
 Se outro aplicativo assumir o áudio por tempo indeterminado, use **Tocar** para voltar. O Android decide o tipo de interrupção. Até um vídeo curto pode pedir o som de forma definitiva. No navegador, a volta automática depende dos avisos de áudio disponíveis. Só acender a tela ou reabrir a Trilha não dá início à reprodução.
 
-### Clássica ou Fluxo
+### Clássica ou Modo CD
 
 A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
 
 - **Clássica:** a barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.
   - Em **Tocando agora → Capa**, toque na imagem para ver só a capa, o título, o artista, o verso atual, a barra de progresso e os botões **Anterior**, **Tocar/Pausar** e **Próxima**. A barra continua funcionando e você pode tocar no verso para abrir a letra inteira.
   - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
-- **Fluxo** abre na coleção de CDs. Toque no botão de onda ou escolha **Ajustes → Interface → Fluxo**.
-  - Escolha **Álbuns** ou **Playlists** e deslize as caixas para os lados. Use as setas se preferir. Escolher uma caixa mantém a música que já toca.
-  - Toque na capa ou em **Abrir encarte**. A primeira página lista as faixas. Toque em uma para ouvir ou em **Letras** para ler. Folheie para os lados, role o texto para cima e use **Voltar** ou **Esc** para retornar ao índice e à caixa.
-  - **Ouvir CD** põe o álbum ou a playlist no aparelho. **Ver CD** mostra o que já está tocando no mesmo ponto. O botão com o desenho da caixa leva de volta à coleção. A lupa procura em toda a biblioteca e o botão à direita abre **A seguir**.
-  - O botão com duas setas alterna entre **Encartes**, **CD** e **Pulso**. A última escolha fica guardada no aparelho.
-  - No **Pulso**, a capa inteira fica no centro. Os graves expandem a fita de luz, os médios mudam as curvas e os agudos realçam os reflexos que percorrem a fita. Ao trocar de música, as cores da nova capa entram aos poucos. Toque na capa para abrir a fita em ondas. Outro toque traz as prévias de volta, mesmo no meio da animação.
-  - Pause para congelar o desenho. Arraste a barra de progresso para ver as ondas em outro trecho. A análise acontece no aparelho, sem microfone. Se a música for muito longa, pesada ou incompatível com a análise, as luzes ainda se movem, sem reagir às frequências.
-  - No **CD**, a arte impressa gira com a reprodução. O visor mostra o número da faixa no encarte mesmo no aleatório. Pausar para o giro, e a opção de reduzir movimento mantém a arte parada.
+- **Modo CD**. Use o botão de CD ou vá a **Ajustes → Interface → Modo CD**. No alto, **Coleção** e **Tocando** levam direto ao destino escolhido. A Trilha lembra onde você parou.
+  - Em **Coleção**, escolha **Álbuns** ou **Playlists**. Deslize as capas ou use as setas. A lupa procura na biblioteca. O botão à direita abre **A seguir**. Você pode procurar outro CD enquanto o atual toca.
+  - Toque na capa ou em **Abrir encarte**. Escolha uma faixa para ouvi-la ou toque em **Letras** para ler. Deslize para folhear. **Voltar às capas** fecha o encarte de qualquer página. **Voltar** ou **Esc** passa pelo índice antes de chegar à caixa.
+  - Toque na parte prateada ou puxe-a para a direita para colocar o disco no aparelho. O botão **Ouvir CD** faz o mesmo. **Ver CD** mostra o que já toca, sem reiniciar a faixa.
+  - **Tocando** mostra o disco atual, mesmo que você tenha escolhido outra caixa para folhear. Para voltar ao encarte ou às caixas, toque em **Coleção**.
+  - O visor mostra a posição na música e o número da faixa no encarte, inclusive no aleatório. Ao pausar, o disco desacelera até parar. Com a opção de reduzir movimento do aparelho, a impressão fica parada.
   - Toque na capa da direita para tocar a próxima música ou na da esquerda para voltar à faixa anterior. As prévias seguem a fila, inclusive no aleatório. No celular deitado, use o gesto de arrastar ou os botões.
   - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
-  - Arraste a capa para a esquerda para ver o nome e a capa da próxima faixa. Solte para trocar ou volte ao centro para desistir. Arraste para a direita para ver a anterior.
-  - Só o verso atual aparece embaixo da capa, do título e do artista. O botão "Letra" o esconde. Toque no verso ou no botão das linhas para abrir a letra inteira. Ali, clicar num verso leva a música até ele. Enquanto você lê, a tela não apaga.
-  - Embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar tocam sem sair do Fluxo. O **⌃** no canto (no celular, puxar para cima) abre a lista toda; ali, tocar num álbum, artista ou playlist mostra as músicas dele. O botão direito (ou a tecla de menu) num cartão abre o menu dele.
-  - No aparelho de CD e no Pulso, toque no centro para ocultar os detalhes ou para trazê-los de volta. No celular ficam os controles principais. O descanso também começa após alguns segundos de reprodução. Enquanto você folheia a coleção, os controles continuam à vista.
+  - Arraste o CD à esquerda para ver o nome da próxima faixa ou à direita para ver a anterior. Solte para trocar ou volte ao centro para desistir.
+  - Só o verso atual aparece embaixo do disco, do título e do artista. O botão "Letra" o esconde. Toque no verso ou no botão das linhas para abrir a letra inteira. Ali, clicar num verso leva a música até ele. Enquanto você lê, a tela não apaga.
+  - Embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar tocam sem sair do Modo CD. O **⌃** no canto (no celular, puxar para cima) abre a lista toda; ali, tocar num álbum, artista ou playlist mostra as músicas dele. O botão direito (ou a tecla de menu) num cartão abre o menu dele.
+  - Em **Tocando**, toque no centro para ocultar os detalhes ou para trazê-los de volta. No celular ficam os controles principais. O descanso também começa após alguns segundos de reprodução. Enquanto você folheia a coleção, os controles continuam à vista.
 
-Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de onda no player (no celular, no Tocando agora) ou o botão **Clássica** no canto do Fluxo. A escolha vale também para as próximas vezes que você abrir o app. **Esc** (no Android, o Voltar) fecha uma coisa por vez: a letra inteira, o álbum aberto, a lista e, por último, o Fluxo, sem mudar a escolha. "Mostrar tudo" e Ajustes levam à Clássica.
+Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de CD no player (no celular, no Tocando agora) ou o botão **Clássica** no canto do Modo CD. A escolha vale também para as próximas vezes que você abrir o app. **Esc** (no Android, o Voltar) fecha uma coisa por vez: a letra inteira, o álbum aberto, a lista e, por último, o Modo CD, sem mudar a escolha. "Mostrar tudo" e Ajustes levam à Clássica.
 
-A onda é lida do próprio arquivo, só da música que está tocando e só com o Fluxo aberto. Até ela ficar pronta aparece uma ondulação regular, que não finge ser a música. A ondulação também fica quando o arquivo é grande demais para ler rápido: músicas de mais de 12 minutos (6 no celular).
+A onda é lida do próprio arquivo, para a música que toca e a próxima, com o Modo CD aberto. Até ela ficar pronta aparece uma ondulação regular, que não finge ser a música. A ondulação também fica quando o arquivo é grande demais para ler rápido: músicas de mais de 12 minutos (6 no celular).
 
 ### Equalizador
 
 Cada música com o som que combina com ela, sem mexer em nada enquanto ouve. Você cria as curvas (ou cola as que já tem), diz em quais músicas ou artistas cada uma toca, e a Trilha troca sozinha a cada música. Uma música sem curva toca como está no arquivo.
 
-**Onde fica:** no computador, **Equalizador**, na barra lateral, ou o botão de três controles do player. No celular, **Ajustes → Equalizador**. Com uma música tocando, a etiqueta com o nome da curva, em "Tocando agora" e no Fluxo, abre a curva dela. No menu **⋯** de uma música, de um artista, de um álbum, de uma playlist ou de um gênero, **Equalização…**.
+**Onde fica:** no computador, **Equalizador**, na barra lateral, ou o botão de três controles do player. No celular, **Ajustes → Equalizador**. Com uma música tocando, a etiqueta com o nome da curva, em "Tocando agora" e no Modo CD, abre a curva dela. No menu **⋯** de uma música, de um artista, de um álbum, de uma playlist ou de um gênero, **Equalização…**.
 
 **Colar as curvas que você já tem**
 
@@ -357,8 +355,8 @@ A Trilha não manda nada a ninguém: quem leva o texto é você. As curvas que u
 
 A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na mesma pasta. Desde a 1.9, ela também pode buscar as que faltam no [LRCLIB](https://lrclib.net), um acervo aberto e gratuito de letras com os tempos de cada verso.
 
-- Em **Tocando agora** e no **Fluxo**, só o verso atual aparece embaixo do nome. No computador, a aba **Capa** aproveita a altura disponível para ampliar a capa e aproximar a barra do verso. Os botões ficam na parte de baixo. O tamanho da capa e a posição dos botões se mantêm ao trocar de música. Se a letra não tem tempos, aparece a primeira linha, exceto na visualização simples da Clássica, que só mostra versos sincronizados. Toque no texto para abrir a letra inteira. Você também pode usar a aba **Letra** ou o botão das linhas no Fluxo. Nas demais telas, desligue o verso do player em **Ajustes → Letras → Letra no player**.
-- **Ligar a busca:** numa música sem letra, abra **Tocando agora** e escolha **Buscar letras na internet**, ou ligue em **Ajustes → Letras**. No Fluxo, é o botão **Letra**. Começa desligado.
+- Em **Tocando agora** e no **Modo CD**, só o verso atual aparece embaixo do nome. No computador, a aba **Capa** aproveita a altura disponível para ampliar a capa e aproximar a barra do verso. Os botões ficam na parte de baixo. O tamanho da capa e a posição dos botões se mantêm ao trocar de música. Se a letra não tem tempos, aparece a primeira linha, exceto na visualização simples da Clássica, que só mostra versos sincronizados. Toque no texto para abrir a letra inteira. Você também pode usar a aba **Letra** ou o botão das linhas no Modo CD. Nas demais telas, desligue o verso do player em **Ajustes → Letras → Letra no player**.
+- **Ligar a busca:** numa música sem letra, abra **Tocando agora** e escolha **Buscar letras na internet**, ou ligue em **Ajustes → Letras**. No Modo CD, é o botão **Letra**. Começa desligado.
 - **O que acontece:** a Trilha procura primeiro a letra da música que está tocando e depois passa pela coleção inteira, uma música por vez, sem atrapalhar o que você ouve. **Ajustes → Letras** mostra quantas já têm letra.
 - **O que sai do aparelho:** só o nome da música, o do artista e a duração. Nenhum arquivo, nenhuma conta.
 - **Sem internet:** a letra achada fica guardada no aparelho e aparece sempre.
@@ -370,7 +368,7 @@ A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na me
 
 ### Compartilhar um trecho (1.9.7)
 
-Toque em **Compartilhar trecho**, o botão colorido: no alto à direita em **Tocando agora** e ao lado de **Letra** no **Fluxo**. No celular, ele mostra só o símbolo de compartilhar. Escolha **Cartão** ou **Vídeo com áudio**.
+Toque em **Compartilhar trecho**, o botão colorido: no alto à direita em **Tocando agora** e ao lado de **Letra** no **Modo CD**. No celular, ele mostra só o símbolo de compartilhar. Escolha **Cartão** ou **Vídeo com áudio**.
 
 O verso atual já vem marcado quando a letra é sincronizada. Toque nos versos vizinhos para juntar até cinco versos seguidos. Toque numa ponta para encurtar a seleção ou num verso distante para recomeçar. A seleção continua a mesma quando você troca de aba.
 
@@ -538,8 +536,8 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | N | Nova playlist |
 | E | Ligar ou desligar o equalizador |
 | Q | Mostrar ou esconder a fila |
-| F | Tocando agora em tela cheia (no Fluxo, ocupar a tela inteira) |
-| V | Trocar entre a interface Clássica e o Fluxo |
+| F | Tocando agora em tela cheia (no Modo CD, ocupar a tela inteira) |
+| V | Trocar entre a interface Clássica e o Modo CD |
 | / ou Ctrl + K | Buscar |
 | Alt + ← → | Voltar ou avançar entre telas |
 | ↑ ↓ e Enter | Escolher e tocar numa lista |
@@ -548,10 +546,10 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | Shift + F10 ou botão direito | Menu da música em foco, ou das selecionadas |
 | Alt + ↑ ↓ | Mudar a ordem numa playlist ou no que vem a seguir |
 | Delete | Tirar da playlist ou do que vem a seguir |
-| Esc | Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Fluxo |
+| Esc | Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Modo CD |
 | ? | Ver todos os atalhos |
 
-No Fluxo e na tela cheia, Q vai para a aba "A seguir". No Fluxo, ← → andam entre as abas e entre os cartões, ↓ e ↑ passam das abas para os cartões e de volta (↓ num álbum abre as músicas dele), e na onda ← → voltam ou avançam 5 segundos (Page Up e Page Down, 30).
+No Modo CD e na tela cheia, Q vai para a aba "A seguir". No Modo CD, ← → andam entre as abas e entre os cartões, ↓ e ↑ passam das abas para os cartões e de volta (↓ num álbum abre as músicas dele), e na onda ← → voltam ou avançam 5 segundos (Page Up e Page Down, 30).
 
 ## Formatos
 
@@ -592,7 +590,7 @@ README.md           este arquivo
 COMECE-AQUI.md      para pedir uma mudança a uma IA e pô-la no ar; e, para a IA, por onde começar
 AGENTS.md           guia para IAs: regras, mapa dos arquivos, modelo de dados, eventos, receitas, testes
 CLAUDE.md           só aponta para os dois de cima
-index.html          casca estática: barra lateral, topo, área principal, fila, player, tela "tocando agora", Fluxo
+index.html          casca estática: barra lateral, topo, área principal, fila, player, tela "tocando agora", Modo CD
 manifest.json       manifesto do app instalável: nome, ícones, cores, atalhos, arquivos de áudio que ele abre
 sw.js               service worker: guarda os arquivos do app para abrir sem internet (rede primeiro)
 css/app.css         todo o visual (tokens de cor, layout, componentes, quebras de tela)
@@ -623,9 +621,10 @@ js/ordem.js         arrumar "A seguir" (V.ordem): arrastar, tirar e as teclas, n
 js/ui.js            peças de interface (V.ui): navegação, lista virtual, menus, diálogos, barra, fila
 js/views.js         as telas (V.views): início, busca, álbuns, artista, playlists, Retrospectiva, ajustes...
 js/montar.js        a tela de montar uma playlist (V.montar) e as sugestões embaixo de cada uma
-js/pulso.js         o visual Pulso, com a análise das três faixas de frequência e o desenho das ondas
-js/fluxo.js         a interface Fluxo (V.fluxo): campo de cor, capa, onda da música, letra, descanso
-js/rio.js           o rio do Fluxo: o que ouvir em seguida, em abas, e os álbuns abertos dentro dele
+js/cd.js            a impressão e o giro do CD
+css/cd.webp         a superfície prateada do CD, gerada com tools/cd.mjs
+js/fluxo.js         a interface Modo CD (V.fluxo): campo de cor, disco, onda da música, letra, descanso
+js/rio.js           o rio do Modo CD: o que ouvir em seguida, em abas, e os álbuns abertos dentro dele
 js/platform.js      integração opcional com a plataforma de artefatos do Claude (V.plat)
 js/pwa.js           app instalável (V.pwa): registra o sw.js, botão "Instalar", "Abrir com" e atalhos do ícone
 js/aparelhos.js     telas dos aparelhos conectados (V.devices): Ajustes → Seus aparelhos, QR code, avisos
