@@ -285,9 +285,11 @@
         b.type = 'button';
         b.className = 'cd-case';
         b.dataset.at = k;
-        b.innerHTML = `<span class="cd-face" aria-hidden="true">${V.cd.sleeve(a, kind === 'playlist', k)}</span><span class="cd-plastic">${cover(a, Math.abs(d) < 2)}</span>`;
+        b.innerHTML = `<span class="cd-face" aria-hidden="true"></span><span class="cd-plastic">${cover(a, Math.abs(d) < 2)}</span>`;
         stack.append(b);
       }
+      // Nas outras caixas o disco fica escondido. Só abra o arquivo do CD à vista.
+      if (!d && b.dataset.offset !== '0') void V.rotulo.sleeve($('.cd-face', b), a, kind === 'playlist');
       b.dataset.book = d ? 'choose' : 'open';
       b.dataset.offset = d;
       b.tabIndex = d ? -1 : 0;
@@ -299,7 +301,7 @@
       <div><small>CD &nbsp; ${num(index + 1)} / ${num(items.length)}</small><h2 title="${esc(title)}">${esc(title)}</h2><p title="${esc(sub)}">${esc(sub)}</p></div>
       ${btn('next', 'right', 'Próximo CD', index === items.length - 1)}</div>
       <div class="cd-actions"><button class="btn" data-book="open">${icon('lines')}Abrir encarte</button>
-      ${ids.length ? '<button type="button" class="btn" data-book="load"></button>' : btn('add', 'plus', 'Adicionar músicas')}</div>`;
+      ${ids.length ? '<button type="button" class="btn" data-book="load"></button>' : btn('add', 'plus', 'Adicionar músicas')}${btn('custom', 'edit', 'Personalizar CD')}</div>`;
   }
 
   function booklet(dir) {
@@ -457,6 +459,7 @@
       case 'choose': return step(+b.dataset.at - index, 'open');
       case 'prev': case 'next': return step(act === 'prev' ? -1 : 1, act);
       case 'open': return turn(0);
+      case 'custom': return V.rotulo.edit(V.rotulo.edition(current.a, kind === 'playlist'));
       case 'tracks': return turn(0);
       case 'lyrics': if (page > 0) return; return turn(Math.max(0, current.ids.indexOf(P.current)) + 1);
       case 'earlier': case 'later': return turn(page + (act === 'earlier' ? -1 : 1));
@@ -531,7 +534,10 @@
     else if (action) focus(action);
   }, 180);
   for (const name of ['library', 'playlists', 'art']) V.on(name, refresh);
+  V.on('cd-print', key => {
+    if (!key || key === 'cd-print:' + current?.ctx) refresh();
+  });
   V.on('lyrics', id => { if (page > 0 && id === current?.ids[page - 1]) refresh(); });
   for (const name of ['track', 'state']) V.on(name, mark);
-  F.encarte = { show, reset, back, pick, clearReturn, toShelf: () => turn(-1) };
+  F.encarte = { show, reset, back, pick, clearReturn, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, kind === 'playlist') : null, toShelf: () => turn(-1) };
 })();

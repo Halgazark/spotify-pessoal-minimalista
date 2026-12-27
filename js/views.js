@@ -886,6 +886,11 @@
         <p class="muted lyr-state"><span id="art-status" aria-live="polite">${esc(V.art.statusText())}</span>${V.art.available && V.art.on ? ' <button class="link" data-act="art-again">Procurar de novo</button>' : ''}</p>
         <p class="hint">Para trocar uma imagem, abra o menu do artista ou do álbum: “Trocar foto…” ou “Trocar capa…”.</p>
       </section>
+      ${V.art.available ? `<section id="cd-set"><h2>Rótulos de CD</h2>
+        ${row('Buscar rótulos de CD na internet', 'Procura fotos dos discos no Cover Art Archive e guarda neste aparelho. Só os nomes do álbum e do artista vão para o MusicBrainz. As suas escolhas e os rótulos dos arquivos têm prioridade.', sw('toggle-cd-art', V.rotulo.web.on, 'Buscar rótulos de CD na internet'))}
+        <p class="muted lyr-state"><span id="cd-status" aria-live="polite">${esc(V.rotulo.web.statusText())}</span>
+        <button class="link" id="cd-again" data-act="cd-again"${!V.rotulo.web.on || V.rotulo.web.running ? ' hidden' : ''}>Procurar de novo</button></p>
+      </section>` : ''}
       <section id="desk-set" hidden><h2>Aplicativo</h2><div id="desk-body"></div><div id="pwa-body"></div></section>
       <section><h2>Backup</h2>
         <p class="muted" style="margin-bottom:14px">Guarda num arquivo as curtidas, as playlists, as curvas do equalizador e o histórico de escuta. As músicas não vão junto: ao restaurar, elas são reconhecidas pelo nome e pela pasta do arquivo.</p>

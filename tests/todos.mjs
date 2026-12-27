@@ -37,7 +37,8 @@ if (wrong.length) {
 
 // Os arquivos de áudio: feitos uma vez, só se algum teste da lista precisar.
 let noAudio = '';
-if (list.some((x) => AUDIO.has(nameOf(x))) && !fs.existsSync(path.join(FIX, 'expected.json'))) {
+const expected = path.join(FIX, 'expected.json');
+if (list.some((x) => AUDIO.has(nameOf(x))) && (!fs.existsSync(expected) || !fs.readFileSync(expected, 'utf8').includes('"discPicture"'))) {
   console.log(`Fazendo os arquivos de áudio de teste em ${FIX}…`);
   const make = (py) => spawnSync(py, [path.join(TESTS, 'make_fixtures.py'), FIX], { encoding: 'utf8' });
   let r = make('python3');

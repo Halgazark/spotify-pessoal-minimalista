@@ -1279,3 +1279,27 @@ A tinta em movimento tem um desfoque angular de 116° sobre a média da volta in
 **Verificação**
 
 Os testes comparam as seis estampas de demonstração em repouso e em reprodução, além da continuidade entre caixa e aparelho. O teste do motor calcula partida, frenagem e retomada a 30, 60 e 120 quadros por segundo. No Chromium, o deslocamento angular medido no início da primeira faixa ficou entre 464 e 466 rpm em 390 × 806, 800 × 1280 e 740 × 360, com o relógio do áudio avançando e a luz fixa. Também foram verificados pausa, redução de movimento e retorno à coleção. As medidas são de telas simuladas. O desempenho e o conforto em um aparelho Android físico ainda precisam de avaliação.
+
+## Versão 1.9.22
+
+**Pedido**
+
+A impressão genérica às vezes não tinha relação com o álbum. A pessoa pediu a aparência de um CD físico, com encaixe automático, sem a marca da Trilha e com uma opção de buscar a foto do disco em Ajustes, junto das outras buscas.
+
+**Impressão e escolha da foto**
+
+A caixa, a prévia e o aparelho passam a compartilhar a impressão preparada em `js/rotulo.js`. A escolha da pessoa tem prioridade, seguida da imagem da mídia gravada na música, da foto encontrada pela busca opcional e da composição feita com a capa. O leitor distingue a imagem da mídia, tipo 6, da capa frontal. Ao importar, a faixa guarda só a indicação de que há rótulo. Para músicas antigas ou recebidas sem indicação, a Trilha tenta a primeira faixa sem essa informação.
+
+O enquadramento da capa compara os detalhes que continuam visíveis em torno do furo, dentro da borda e acima do título. Usa as cores da imagem. O ano e a quantidade de faixas ficam no aro superior. Em playlists, a arte reúne até quatro capas. Sem imagem, a impressão usa os dados do disco. O material prateado, os reflexos, o giro e a frenagem continuam. As exposições agora usam a impressão inteira, redimensionada para a textura de movimento.
+
+O lápis da coleção atua sobre o CD selecionado. O menu em Tocando edita o que está no aparelho. É possível arrastar, usar as setas, ampliar, ocultar os textos, escolher uma imagem local e restaurar o ajuste automático. A capa da biblioteca fica intacta.
+
+**Busca em Ajustes**
+
+A chave em **Rótulos de CD** começa desligada. Quando ligada, a Trilha procura automaticamente por artista e álbum no MusicBrainz, começando pelo que toca. Verifica o formato CD, a edição oficial, os nomes, o ano e a quantidade de faixas. Pede ao Cover Art Archive fotos aprovadas da mídia. A busca não envia áudio, imagens locais, títulos de faixas nem letras. Desligar interrompe a busca. As fotos ficam no aparelho e voltam ao reativar. A foto pode ser de outra edição. Quando falta uma imagem adequada, o ajuste local continua disponível.
+
+**Verificação**
+
+Testes no Chromium com telas de celular, tablet e computador cobrem a arte na caixa e na bandeja, o furo livre, pausa e giro, teclado, cancelamento, restauração, preferência da busca, filtragem de resultados, uso sem nova consulta e interrupção de uma resposta em andamento. Um MP3 de teste com duas imagens verifica a separação da capa e do rótulo. A busca automática usa respostas simuladas nos testes. Em conferência separada, foram consultados os serviços públicos e reproduzidas no editor as respostas e a foto da edição japonesa de Abbey Road de 1983. Nenhum áudio externo foi usado.
+
+Na suíte de ponta a ponta, 107 de 108 etapas passaram. A política do Chromium deste ambiente bloqueou a navegação direta para `file://`. A parte em iframe foi conferida separadamente. Não houve ensaio em Android físico. O APK 2.3 continua abrindo a versão publicada no site.

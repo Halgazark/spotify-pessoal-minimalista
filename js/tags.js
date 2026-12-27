@@ -15,7 +15,7 @@
  * API pública:
  *   V.tags.parse(blob) -> Promise<Meta>
  *   Meta = { title, artists[], albumArtist, album, year, track, trackTotal, disc,
- *            discTotal, genre, compilation, duration (s), lyrics, picture
+ *            discTotal, genre, compilation, duration (s), lyrics, picture, discPicture
  *            {mime, data: Uint8Array} | null, codec, sampleRate, bitsPerSample,
  *            channels, bitrate (bps), lossless, rgTrack, rgAlbum, error? }
  */
@@ -135,6 +135,8 @@
   // Prefere a capa frontal (tipo 3); senão fica com a primeira imagem encontrada.
   function setPic(meta, pic) {
     if (!pic || !pic.data || !pic.data.length) return;
+    // Tipo 6 em ID3 e FLAC é a face impressa da mídia. Preserve a escolha da capa frontal.
+    if (pic.type === 6 && !meta.discPicture) meta.discPicture = pic;
     if (!meta.picture || (pic.type === 3 && meta.picture.type !== 3)) meta.picture = pic;
   }
   function b64bytes(s) {
@@ -706,7 +708,7 @@
   async function parse(file) {
     const meta = {
       title: '', artists: [], albumArtist: '', album: '', year: 0, track: 0, trackTotal: 0, disc: 0, discTotal: 0,
-      genre: '', compilation: false, duration: 0, lyrics: '', picture: null, codec: '', sampleRate: 0,
+      genre: '', compilation: false, duration: 0, lyrics: '', picture: null, discPicture: null, codec: '', sampleRate: 0,
       bitsPerSample: 0, channels: 0, bitrate: 0, lossless: false, rgTrack: null, rgAlbum: null,
     };
     try {

@@ -36,10 +36,11 @@ for (const [rel, exp] of Object.entries(expected)) {
     checks++;
     if (Math.abs(m.duration - exp.duration) > exp.tol) errs.push(`duration: esperado ${exp.duration}±${exp.tol}, veio ${m.duration.toFixed(3)}`);
   }
-  if ('picture' in exp) {
+  for (const key of ['picture', 'discPicture']) {
+    if (!(key in exp)) continue;
     checks++;
-    const got = m.picture ? [m.picture.mime, m.picture.data.length] : null;
-    if (!same(got, exp.picture)) errs.push(`picture: esperado ${JSON.stringify(exp.picture)}, veio ${JSON.stringify(got)}`);
+    const got = m[key] ? [m[key].mime, m[key].data.length] : null;
+    if (!same(got, exp[key])) errs.push(`${key}: esperado ${JSON.stringify(exp[key])}, veio ${JSON.stringify(got)}`);
   }
   if ('lyricsStart' in exp) {
     checks++;

@@ -4,7 +4,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 - **Sem instalação e sem build:** é HTML, CSS e JavaScript puros. Abra o `index.html` e pronto.
 - **App de celular e de computador:** publicado num endereço `https` (o GitHub Pages é grátis), vira um app instalável no Android, no iPhone e no Windows, com ícone próprio, janela só sua e funcionando sem internet. Veja [Instalar no celular e no Windows](#instalar-no-celular-e-no-windows). No Android, também há APKs, um deles com a própria Trilha tocando a música: veja [App para Android (APK)](#app-para-android-apk).
-- **Local de verdade:** metadados, capas, playlists e (no modo cópia) o áudio ficam no IndexedDB do navegador. Até a fonte (Figtree) vem junto. Só três coisas usam a internet, e as três só ligam quando você pede: a busca de letras, que manda só o nome da música, o do artista e a duração; a de fotos e capas, que manda só nomes de artistas, álbuns e músicas; e a conexão entre os seus aparelhos, cifrada de ponta a ponta.
+- **Biblioteca local**. Os dados e as músicas copiadas ficam no navegador. Até a fonte Figtree vem junto. Você escolhe se quer conectar aparelhos e se quer buscar letras, fotos e capas ou rótulos de CD na internet. Cada busca tem uma chave própria em Ajustes.
 - **O som do arquivo, sem perda:** a Trilha entrega ao aparelho o arquivo original, sem converter nem mexer no som, também depois de passar de um aparelho para o outro. Veja [Qualidade do som](#qualidade-do-som).
 - **Equalizador que troca sozinho (1.8):** dê uma curva de som a cada música ou a todas de um artista, e a Trilha troca de uma para outra enquanto toca. Aceita as curvas prontas em texto: cole tudo de uma vez, e ela mostra o que vai mudar antes de aplicar. Veja [Equalizador](#equalizador).
 - **Interface limpa:** tema claro e escuro automáticos, capas grandes, destaque que ganha a cor da capa que está tocando e layout próprio para computador, tela média e celular.
@@ -281,7 +281,9 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
   - Toque na capa ou em **Abrir encarte**. Em **Faixas**, escolha uma música para ouvir. Em **Letras**, deslize para folhear. **Capas** volta direto às caixas. **Voltar** ou **Esc** passa pelas faixas antes de chegar à caixa.
   - Toque na borda exposta do CD ou puxe-a para a direita para colocar o disco no aparelho. O botão **Ouvir CD** faz o mesmo. **Ver CD** mostra o que já toca, sem reiniciar a faixa.
   - Toque na miniatura junto aos controles ou em **Tocando** para ver o disco atual. **Coleção** volta à caixa ou à página do encarte onde você estava, mesmo depois de mudar de faixa. Se já estiver no encarte, tocar em **Coleção** volta às capas.
-  - Cada álbum ou playlist ganha uma estampa própria. A borda que aparece na caixa mostra a mesma impressão do aparelho. A Trilha usa a cor da capa disponível e também cria uma paleta quando falta imagem.
+  - O CD usa a foto do rótulo gravada no arquivo, quando disponível. Se não houver foto, a Trilha ajusta a arte da capa ao disco, deixando o centro livre. Para playlists, combina até quatro capas. Sem imagens, imprime os dados da coleção.
+  - Para procurar fotos de CDs físicos, ative **Ajustes → Rótulos de CD → Buscar rótulos de CD na internet**, abaixo de **Fotos e capas**. A busca é automática e começa pelo álbum que está tocando. **Procurar de novo** repete a busca dos que faltam. Se não houver uma foto compatível, a arte feita com a capa continua no lugar. Um álbum pode ter várias edições com impressões diferentes.
+  - Para mudar só um disco, use o **lápis** na caixa ou **⋯ → Personalizar CD** no aparelho. Arraste a imagem ou use as setas do teclado, ajuste o zoom e marque se quer o título e o artista. **Escolher imagem** aceita uma foto do seu CD e começa com o texto desligado. **Salvar** mantém a escolha neste aparelho. **Restaurar → Salvar** devolve o ajuste automático. A capa do álbum permanece intacta.
   - Em **Tocando**, o CD acelera e a tinta se mistura durante o giro. Os reflexos ficam no lugar. Ao pausar, o disco freia até o título ficar de pé. A faixa, o artista, o visor e o progresso continuam visíveis. Para deixar o rótulo parado também durante a música, ative a opção de reduzir movimento do aparelho.
   - Toque na capa da direita para tocar a próxima música ou na da esquerda para voltar à faixa anterior. As prévias seguem a fila, inclusive no aleatório. No celular deitado, use o gesto de arrastar ou os botões.
   - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
@@ -572,6 +574,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 - Tudo fica no banco IndexedDB `vitrola` deste navegador, neste endereço (o banco manteve o nome antigo do app, para ninguém perder a biblioteca na troca de nome). Outro navegador ou outro endereço tem a própria biblioteca (veja "Cuidados", acima).
 - **Compartilhar trecho** prepara o cartão ou vídeo no próprio aparelho. Só o arquivo ou texto escolhido vai para o destino que você indicar. A Trilha não publica o trecho na internet.
 - **Meus vídeos** fica neste navegador e neste aparelho. Os vídeos ficam fora da sincronização e do backup em JSON. Limpar a biblioteca mantém os vídeos, mas apagar os dados do site pode removê-los. Guarde também o arquivo baixado.
+- **Rótulos de CD** começa desligado. Ao ativar, os nomes do artista e do álbum vão para o MusicBrainz. O Cover Art Archive recebe identificadores das edições e das fotos. O ano e o número de faixas ajudam a escolher entre edições no próprio aparelho. A busca dispensa envio de música, capa ou letra. Desligar interrompe a busca e oculta as fotos automáticas, guardadas para uso sem internet. As personalizações e as fotos ficam fora do backup em JSON e da sincronização. Limpar a biblioteca remove ambas.
 - **Fotos e capas** (opcional, começa desligado): com a busca ligada, a Trilha manda ao Deezer só nomes (artista, álbum, título de música) e baixa as imagens que aparecem na tela. Os pedidos saem de uma moldura isolada (um `iframe` com `sandbox`), sem acesso à biblioteca, e só entram endereços de imagem do próprio Deezer. As cópias ficam no mesmo banco das capas.
 - **Letras** (opcional, começa desligado): com a busca ligada, a Trilha manda ao LRCLIB o nome da música, o do artista e a duração, e recebe a letra. O pedido vai sem cookies e sem nada que identifique você ou o app; o servidor vê o endereço IP e o endereço do site, como em qualquer site. Sem ligar, só saem os pedidos que você mesmo fizer em "Buscar letra…" ou "Trocar letra…". As letras ficam no banco do aparelho.
 - **Aparelhos conectados** (só liga quando você conecta um aparelho):
@@ -625,7 +628,10 @@ js/ordem.js         arrumar "A seguir" (V.ordem): arrastar, tirar e as teclas, n
 js/ui.js            peças de interface (V.ui): navegação, lista virtual, menus, diálogos, barra, fila
 js/views.js         as telas (V.views): início, busca, álbuns, artista, playlists, Retrospectiva, ajustes...
 js/montar.js        a tela de montar uma playlist (V.montar) e as sugestões embaixo de cada uma
-js/cd.js            a impressão e o efeito de alta rotação do CD
+js/rotulo.js        arte do CD, enquadramento automático e editor local
+js/rotulo-web.js    busca opcional de fotos da mídia no MusicBrainz e no Cover Art Archive
+js/cd.js            material, alta rotação e frenagem do CD
+js/encarte.js       navegação na coleção e páginas do encarte
 css/cd.webp         a superfície prateada do CD, gerada com tools/cd.mjs
 js/fluxo.js         a interface Modo CD (V.fluxo): campo de cor, disco, onda da música, letra, descanso
 js/rio.js           o rio do Modo CD: o que ouvir em seguida, em abas, e os álbuns abertos dentro dele

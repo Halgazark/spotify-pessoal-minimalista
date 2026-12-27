@@ -94,13 +94,14 @@ def main():
     t.add(TRCK(encoding=3, text="2/9"))
     t.add(TPOS(encoding=3, text="1/2"))
     t.add(TCON(encoding=3, text="MPB"))
+    t.add(APIC(encoding=3, mime="image/png", type=6, desc="CD", data=png))
     t.add(APIC(encoding=3, mime="image/jpeg", type=3, desc="Capa", data=jpg))
     t.add(USLT(encoding=3, lang="por", desc="", text=lrc))
     t.add(TXXX(encoding=3, desc="REPLAYGAIN_TRACK_GAIN", text="-6.50 dB"))
     t.save(f, v2_version=4)
     expect(str(f.relative_to(LIB)), title="Canção do Mar", artists=["Maré Alta", "Convidada Especial"], albumArtist="Maré Alta",
            album="Faróis", year=2021, track=2, trackTotal=9, disc=1, discTotal=2, genre="MPB", codec="MP3",
-           duration=length(f), tol=0.12, picture=("image/jpeg", len(jpg)), lyricsStart="[00:00.50]", rgTrack=-6.5, sampleRate=44100)
+           duration=length(f), tol=0.12, picture=("image/jpeg", len(jpg)), discPicture=("image/png", len(png)), lyricsStart="[00:00.50]", rgTrack=-6.5, sampleRate=44100)
 
     # 2) MP3 CBR 192k com cabeçalho Info, ID3v2.3 UTF-16, gênero numérico, capa PNG, título japonês
     f = a / "05 夜の海.mp3"

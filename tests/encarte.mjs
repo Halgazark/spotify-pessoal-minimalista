@@ -89,7 +89,7 @@ await step('atalhos diretos, voltar às capas e manusear o disco sem reiniciar a
 await step('playlist com nome especial, ordem, faixa, pausa e retomada', async () => {
   await tap('playlist');
   ok(await title() === name, 'nome da playlist');
-  const stamp = await p.locator('.cd-case[data-offset="0"] .cd-face g[opacity]').innerHTML();
+  const stamp = await p.locator('.cd-case[data-offset="0"] .cd-face canvas').evaluate(el => el.toDataURL());
   await tap('open');
   await p.locator('.cd-row').nth(2).tap();
   await until(id => V.player.ctx.src.id === id && V.player.ctx.pos === 2 && V.player.isPlaying(), pl, 'a terceira faixa da playlist');
@@ -100,7 +100,13 @@ await step('playlist com nome especial, ordem, faixa, pausa e retomada', async (
   await g.playing();
   ok(await js(id => V.player.ctx.src.id === id && V.player.ctx.pos === 2, pl), 'retomada da playlist');
   ok((await p.locator('.cd-ink').textContent()).includes(name), 'playlist impressa como texto');
-  ok(await p.locator('.cd-ink g[opacity]').innerHTML() === stamp, 'a playlist conserva a estampa da caixa');
+  await p.waitForSelector('.fx-cd.exposed .cd-ink canvas');
+  ok(await js(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 384;
+    c.getContext('2d').drawImage(document.querySelector('.cd-ink canvas'), 0, 0, 384, 384);
+    return c.toDataURL();
+  }) === stamp, 'a playlist conserva a estampa da caixa');
   await p.locator('#fx-books').tap();
   ok(await title() === name, 'a playlist tocando');
 });
@@ -114,6 +120,28 @@ await step('a fila volta à coleção e a busca abre o encarte encontrado', asyn
   await p.waitForSelector('.cd-leaf');
   ok(await p.locator('.cd-heading h2').textContent() === album, 'álbum da busca');
   await g.back();
+});
+const dialog = p.locator('.cd-editor');
+const key = await js(() => V.rotulo.keyOf(V.fluxo.encarte.selected()));
+const saved = () => js(k => V.store.kv(k, null), key);
+const proof = () => dialog.locator('canvas').evaluate(el => V.u.hashId(el.toDataURL()));
+const art = Buffer.from(await js(async () => {
+  const other = [...V.lib.albums.values()].find(a => a.title === 'Maré Mansa');
+  return Array.from(new Uint8Array(await V.lib.covers.get(other.cover).thumb.arrayBuffer()));
+}));
+await step('ajustar e cancelar não grava nem troca a capa ou o áudio', async () => {
+  const before = await js(() => V.player.current);
+  await tap('custom');
+  const initial = await proof();
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'disco.jpg', mimeType: 'image/jpeg', buffer: art });
+  await until(() => !document.querySelector('.cd-editor [type=checkbox]').checked, null, 'foto sem texto por cima');
+  ok(await proof() !== initial, 'a imagem local entrou na prévia');
+  await dialog.locator('[type=range]').fill('1.5');
+  const zoom = await proof();
+  await dialog.locator('canvas').press('ArrowLeft');
+  ok(await proof() !== zoom, 'teclado desloca a arte');
+  await dialog.locator('.acts button').first().tap();
+  ok(!await saved() && await js(id => V.player.current === id, before), 'cancelar não muda o CD nem troca o som');
 });
 await step('setas e movimento reduzido, em telas pequenas, deitadas e grandes', async () => {
   await p.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
@@ -276,6 +304,117 @@ await step('uma preferência antiga de Pulso abre em Tocando', async () => {
   await p.waitForSelector('#fx-visual[aria-pressed=true]');
   ok(await js(() => V.ui.settings.sorts.cdAlbums === 'artist' && V.ui.settings.sorts.cdPlaylists === 'size'), 'ordem depois de reabrir');
   ok(await js(() => V.fluxo.state().visual === 'tocando'), 'migração');
+});
+await step('personalizar e restaurar mantém a capa e não abre a rede no editor', async () => {
+  await js(() => { V.fluxo.show(false); V.ui.go('ajustes'); });
+  await p.waitForSelector('#cd-set');
+  const initial = await js(async () => {
+    const a = [...V.lib.albums.values()].find(a => a.title === 'Janela Aberta');
+    const data = V.rotulo.edition(a, false);
+    return V.u.hashId((await V.rotulo.render(data)).toDataURL());
+  });
+  const open = async () => {
+    await js(() => {
+      const a = [...V.lib.albums.values()].find(a => a.title === 'Janela Aberta');
+      void V.rotulo.edit(V.rotulo.edition(a, false));
+    });
+    await dialog.waitFor();
+  };
+  await open();
+  ok(!await dialog.locator('[data-cd=web]').count(), 'a busca só deve estar nos Ajustes');
+  await dialog.locator('input[type=file]').setInputFiles({ name: 'disco.jpg', mimeType: 'image/jpeg', buffer: art });
+  await until(() => !document.querySelector('.cd-editor [type=checkbox]').checked, null, 'foto sem título');
+  await dialog.locator('.primary').tap();
+  await until(async k => (await V.store.kv(k))?.image?.size > 0, key, 'gravar a imagem neste aparelho');
+  await open();
+  ok(!await dialog.locator('[type=checkbox]').isChecked(), 'reabre a cópia local');
+  await dialog.locator('[data-cd=reset]').tap();
+  await until(() => document.querySelector('.cd-editor [type=checkbox]').checked, null, 'restaurar arte da capa');
+  await dialog.locator('.primary').tap();
+  await until(async k => !await V.store.kv(k), key, 'apagar a escolha');
+  ok(await js(async hash => {
+    const a = [...V.lib.albums.values()].find(a => a.title === 'Janela Aberta');
+    return V.u.hashId((await V.rotulo.render(V.rotulo.edition(a, false))).toDataURL()) === hash;
+  }, initial), 'a capa original continua igual');
+});
+await step('Ajustes procura só o rótulo da edição compatível e guarda a foto para uso sem rede', async () => {
+  const calls = [];
+  const id = '12345678-abcd-1234-1234-123456789012';
+  const route = /^https:\/\/(musicbrainz\.org|coverartarchive\.org)\//;
+  const mock = async r => {
+    const url = new URL(r.request().url());
+    calls.push(url);
+    const headers = { 'access-control-allow-origin': '*' };
+    if (url.hostname === 'musicbrainz.org') {
+      const cd = { id: '11111111-1111-1111-1111-111111111111', title: 'Janela Aberta', 'artist-credit': [{ name: 'Ana Lume' }], status: 'Official', media: [{ format: 'CD' }] };
+      return r.fulfill({ headers, json: { releases: [
+        { ...cd, id: 'id/inválido' }, { ...cd, title: 'Outro' }, { ...cd, 'artist-credit': [{ name: 'Outra' }] },
+        { ...cd, media: [{ format: 'Vinyl' }] }, { ...cd, id }
+      ] } });
+    }
+    if (url.pathname.endsWith(id)) return r.fulfill({ headers, json: { images: [
+      { id: 1, approved: true, types: ['Front'], front: true },
+      { id: 2, approved: true, types: ['Medium'], image: 'https://invalid.example/' },
+      { id: 3, approved: false, types: ['Medium'] }
+    ] } });
+    return r.fulfill({ headers, contentType: 'image/jpeg', body: art });
+  };
+  await p.route(route, mock);
+  const toggle = p.locator('#cd-set [data-act=toggle-cd-art]');
+  try {
+    const target = await js(async () => {
+      const a = [...V.lib.albums.values()].find(a => a.title === 'Janela Aberta');
+      const t = V.lib.tracks.get(a.tracks[0]);
+      t.src = 'blob';
+      t.discPicture = false;
+      const other = [...V.lib.albums.values()].find(a => a.title === 'Café Lunar');
+      Object.assign(V.lib.tracks.get(other.tracks[0]), {src: 'blob', discPicture: true});
+      const c = await V.rotulo.render(V.rotulo.edition(a, false));
+      return { id: a.id, initial: V.u.hashId(c.toDataURL()) };
+    });
+    const hash = () => js(async id => V.u.hashId((await V.rotulo.render(V.rotulo.edition(V.lib.albums.get(id), false))).toDataURL()), target.id);
+    ok(!calls.length && await toggle.getAttribute('aria-checked') === 'false', 'busca desligada por padrão');
+    await toggle.tap();
+    await until(() => V.rotulo.web.on && !V.rotulo.web.running && V.rotulo.web.found === 1, null, 'guardar o rótulo');
+    ok(calls.length === 3 && calls[0].searchParams.get('query').includes('artist:"Ana Lume"') &&
+      calls[2].pathname.endsWith('/2-1200.jpg'), 'pula exemplos, mídia com rótulo, capa e outro artista');
+    const downloaded = await hash();
+    ok(downloaded !== target.initial && await js(async () => (await V.store.kv('settings')).webCD), 'aplica o rótulo e grava a preferência');
+    await toggle.tap();
+    await until(() => !V.rotulo.web.on, null, 'desligar');
+    ok(await hash() === target.initial, 'desligar volta à arte da capa');
+    await toggle.tap();
+    await until(() => V.rotulo.web.on && !V.rotulo.web.running, null, 'reativar');
+    ok(await hash() === downloaded && calls.length === 3, 'reutiliza a cópia local');
+    await toggle.tap();
+  } finally {
+    await p.unroute(route, mock);
+  }
+});
+await step('desligar durante a busca cancela a resposta e mantém os rótulos locais', async () => {
+  const id = await js(() => {
+    const a = [...V.lib.albums.values()].find(a => a.title === 'Órbita Baixa');
+    Object.assign(V.lib.tracks.get(a.tracks[0]), { src: 'blob', discPicture: false });
+    return a.id;
+  });
+  const toggle = p.locator('#cd-set [data-act=toggle-cd-art]');
+  let respond;
+  const started = new Promise(resolve => {
+    const pending = new Promise(done => { respond = done; });
+    void p.route('https://musicbrainz.org/**', async r => {
+      resolve();
+      await pending;
+      await r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { releases: [] } }).catch(() => {});
+    }, { times: 1 });
+  });
+  await toggle.tap();
+  await Promise.race([started, p.waitForTimeout(3000)]);
+  ok(await js(() => V.rotulo.web.running), 'aguarda o servidor');
+  await toggle.tap();
+  await until(() => !V.rotulo.web.on && !V.rotulo.web.running, null, 'cancelar a busca');
+  respond();
+  await p.waitForTimeout(200);
+  ok(!await js(id => V.rotulo.web.cached(id), id), 'não gravou resposta tardia');
 });
 await g.close();
 await t.done();

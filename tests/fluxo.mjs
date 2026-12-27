@@ -999,17 +999,16 @@ async function disco() {
         const label = document.querySelector('.fx-cd.exposed .cd-ink');
         return label?.textContent.includes(name) && getComputedStyle(label).opacity === '0';
       }, title, 'impressão de ' + title);
-      const result = await js(name => {
-        const el = document.querySelector('.cd-ink g[opacity]');
+      const result = await js(async name => {
+        const el = document.querySelector('.cd-ink canvas');
         const item = [...V.lib.albums.values()].find(a => a.title === name);
-        const row = document.createElement('span');
-        row.innerHTML = V.cd.sleeve(item, false, 0);
+        const source = await V.rotulo.render(V.rotulo.edition(item, false));
         const arc = document.querySelector('.cd-arc');
         const pixels = arc.getContext('2d').getImageData(0, 0, arc.width, arc.height).data;
         const center = 4 * (arc.width * arc.height / 2 + arc.width / 2);
         return {
-          same: row.querySelector('g[opacity]').innerHTML === el.innerHTML,
-          print: V.u.hashId(el.innerHTML), trace: V.u.hashId(document.querySelector('.cd-trace').toDataURL()),
+          same: source.toDataURL() === el.toDataURL(),
+          print: V.u.hashId(el.toDataURL()), trace: V.u.hashId(document.querySelector('.cd-trace').toDataURL()),
           clear: pixels[center + 3] === 0,
           moving: pixels.some((v, i) => {
             const channel = i % 4;

@@ -523,6 +523,19 @@ if (FIX) {
     ok(JSON.stringify(r) === JSON.stringify(want), 'obtido ' + JSON.stringify(r));
   });
 
+  await step('a imagem do tipo 6 vai para o CD sem substituir a capa frontal', async () => {
+    const info = await js(async () => {
+      const a = [...V.lib.albums.values()].find(a => a.title === 'Faróis');
+      const data = V.rotulo.edition(a, false);
+      const t = V.lib.tracks.get(data.discTrack);
+      const art = await V.rotulo.render(data);
+      const cover = await V.rotulo.render({ ...data, discTrack: null });
+      return { labelled: t?.discPicture, different: art.toDataURL() !== cover.toDataURL(),
+        clear: !art.getContext('2d').getImageData(384, 384, 1, 1).data[3] };
+    });
+    ok(info.labelled && info.different && info.clear, 'duas imagens independentes e eixo livre');
+  });
+
   await step('arquivo sem tags usa o caminho e a capa da pasta', async () => {
     const t = await js(() => {
       const t = [...V.lib.tracks.values()].find((x) => x.path.endsWith('03 - Faixa Três.mp3'));

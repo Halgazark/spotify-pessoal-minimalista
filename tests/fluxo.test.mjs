@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
-for (const f of ['js/util.js', 'js/verso.js', 'js/cd.js', 'js/fluxo.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+for (const f of ['js/util.js', 'js/verso.js', 'js/rotulo.js', 'js/cd.js', 'js/fluxo.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 const F = globalThis.V.fluxo;
 const { lineAt } = globalThis.V.verso;
 
@@ -74,21 +74,24 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
 
 /* ---------- impressão fixa do CD ---------- */
 {
-  const album = { title: 'Luz <azul>', artist: 'A & B', year: '2025', count: 3 };
-  const svg = V.cd.print(album);
-  ok(svg.includes('Luz &lt;azul&gt;'), 'título como texto');
-  ok(svg.includes('A &amp; B'), 'artistas como texto');
-  ok(svg.includes('3 FAIXAS') && svg.includes('2025'), 'ano e quantidade de faixas');
-  ok(!/<animate|rotate\(/i.test(svg), 'impressão sem rotação');
-  const list = V.cd.print({ ...album, title: 'A'.repeat(80), artist: 'PLAYLIST', year: '', count: 1 });
-  ok(list.includes('…') && list.includes('PLAYLIST'), 'título comprido de playlist');
-  ok(!list.includes(' · ') && list.includes('1 FAIXA<'), 'faixa única sem ano');
-  ok(V.cd.print({ ...album, count: 1000 }).includes('>ÁUDIO<'), 'contagem grande cabe no rótulo');
-  eq(V.cd.print(album), svg, 'o mesmo álbum conserva a impressão');
-  ok(!svg.includes('NaN'), 'rótulo disponível mesmo sem capa');
-  ok(V.cd.print({ ...album, color: [10, 170, 225] }) !== svg, 'a cor da capa entra na impressão');
-  ok(V.cd.print({ ...album, id: 'outro' }) !== svg, 'edições homônimas têm tintas próprias');
-  ok(!svg.includes('<image'), 'não transforma a capa num recorte redondo');
+  const { position, compose, titleLines } = V.rotulo;
+  const area = { x: 56, y: 56, w: 888, h: 666 };
+  const r = position(640, 640, area, { x: .5, y: .5, zoom: 1 });
+  eq([r.x, r.y, r.w, r.h], [56, -55, 888, 888], 'mantém proporções');
+  for (const [w,h] of [[350,900],[600,600],[1100,420]]) {
+    for (const f of [0,1]) {
+      const b = position(w, h, area, { zoom: 1.18, x: f, y: 1-f });
+      ok(b.x <= 56 && b.y <= 56 && b.x+b.w >= 944 && b.y+b.h >= 722, 'sem faixa vazia no limite do arrasto');
+    }
+  }
+  const points = [{u: .5, v: .5, weight: 1}];
+  const opt = compose(points, 400, 400);
+  const b = position(400, 400, area, opt);
+  ok(b.y + b.h / 2 < 309 && b.y + b.h / 2 > 56, 'desvia o detalhe central do furo sem perder na borda');
+  eq(compose(points, 400, 400), opt, 'enquadramento estável');
+  eq(compose([], 400, 400).zoom, 1, 'uma cor sólida não precisa de zoom');
+  eq(titleLines('Um título longo com duas partes').join(' '), 'Um título longo com duas partes', 'quebra sem perder palavras');
+  eq(titleLines('Luz<azul>'), ['Luz<azul>'], 'texto literal');
 }
 
 /* ---------- rotação do disco ---------- */

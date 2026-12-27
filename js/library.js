@@ -1270,6 +1270,7 @@
           rgTrack: meta.rgTrack,
           rgAlbum: meta.rgAlbum,
           cover,
+          discPicture: !!meta.discPicture,
           lyr: 0,
           plays: (old && old.plays) || 0,
           lastPlayed: (old && old.lastPlayed) || 0,
@@ -1574,7 +1575,7 @@
     changed();
     V.emit('playlists');
     for (const s of ['tracks', 'media', 'covers', 'lyrics', 'playlists', 'roots']) await store.clear(s).catch(() => {});
-    for (const k of [ART_KV, 'onda:']) await store.delRange('kv', k, k + '\uffff').catch(() => {}); // imagens escolhidas e ondas do Fluxo
+    for (const k of [ART_KV, 'onda:', 'cd-print:', 'cd-web:']) await store.delRange('kv', k, k + '\uffff').catch(() => {}); // imagens escolhidas, ondas e impressões dos CDs
     await store.setKv('history', []);
     await store.setKv('repetidas', {});
     await V.retro.clear();
@@ -1709,6 +1710,7 @@
   function deletePlaylist(pid) {
     if (!L.playlists.delete(pid)) return;
     store.del('playlists', pid).catch(() => {});
+    store.del('kv', 'cd-print:playlist:' + pid).catch(() => {});
     V.emit('playlists', { id: pid, del: true });
   }
   // Ids presentes na biblioteca, na ordem da playlist (os ausentes ficam guardados).
@@ -2127,7 +2129,7 @@
   }
 
   Object.assign(L, {
-    VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, fileTitle, repath, parseLRC, coverFromBytes, coverURL, coverColor,
+    VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, fileTitle, repath, parseLRC, coverFromBytes, coverURL, coverColor, decodeImage, scaled,
     coverOf, setArt, keepArt, applyArt, cleanArt, webOk, artSaved,
     rebuild, changed, sorted, playable, available, getFile, rootOpens, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,

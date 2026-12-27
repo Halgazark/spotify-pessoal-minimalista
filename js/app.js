@@ -17,12 +17,12 @@
     const r = el.closest('[data-k]');
     return l && l._list && r ? { list: l._list, k: +r.dataset.k, id: r.dataset.id } : null;
   };
-  // webArt e webLyr: a busca de fotos e capas e a de letras, ligada (true), recusada (false) ou ainda sem
+  // webArt, webCD e webLyr: a busca de fotos, rótulos e letras, ligada (true), recusada (false) ou ainda sem
   // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js). repeated: a pessoa já
   // soube que há músicas repetidas escondidas.
   const saveSettings = () => {
-    const { dynColor, webArt, webLyr, layout, visual, verso, repeated } = UI.settings;
-    return V.store.setKv('settings', { dynColor, webArt, webLyr, layout, visual: 'cd:' + visual, verso, repeated });
+    const { dynColor, webArt, webCD, webLyr, layout, visual, verso, repeated } = UI.settings;
+    return V.store.setKv('settings', { dynColor, webArt, webCD, webLyr, layout, visual: 'cd:' + visual, verso, repeated });
   };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
@@ -211,6 +211,11 @@
       if (V.art.running) return UI.toast('A busca já está em andamento.');
       V.art.run(true);
     },
+    'toggle-cd-art': (el) => {
+      V.rotulo.web.setOn(!V.rotulo.web.on);
+      el.setAttribute('aria-checked', String(V.rotulo.web.on));
+    },
+    'cd-again': () => V.rotulo.web.run(true),
     // Letras pela internet (letras.js): ligar no painel "Letra" ou em Ajustes, e procurar a da música que toca.
     'lyr-on': () => {
       V.letras.setOn(true);
@@ -462,7 +467,7 @@
     }
     const settings = await V.store.kv('settings', {});
     UI.settings.dynColor = settings.dynColor !== false;
-    for (const k of ['webArt', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
+    for (const k of ['webArt', 'webCD', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
     UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
     // As preferências antigas entram na coleção. Só os estilos escolhidos a partir dos CDs são gravados com cd:.
     UI.settings.visual = ['cd:tocando', 'cd:pulso'].includes(settings.visual) ? 'tocando' : 'encarte';
@@ -472,6 +477,7 @@
     await L.load();
     V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada
     V.letras.init(UI.settings.webLyr === true);
+    V.rotulo.web.on = V.art.available && UI.settings.webCD === true;
     if (!L.tracks.size && !(await V.store.kv('demoDone', false))) await V.demo.install().catch((e) => console.warn('Trilha: exemplos', e));
     await V.eq.load(); // antes do player: a música restaurada já aparece com a curva dela
     await P.restore();
@@ -495,6 +501,7 @@
     V.pwa.start();
     V.art.start();
     V.letras.start();
+    V.rotulo.web.start();
     V.repetidas.start(); // confere as cópias idênticas, com calma, e apaga as que sobram
     V.devices.start(); // aparelhos conectados; e o link do QR, se a Trilha abriu por ele
     // Com o disco quase cheio, o navegador apaga os dados de quem não pediu proteção, e só atende ao pedido de um app

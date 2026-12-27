@@ -6,114 +6,6 @@
   const V = window.V;
   const { lib: L, player: P, u } = V;
 
-  // A caixa e o aparelho dividem a mesma matriz. A cor é a que já está na biblioteca do aparelho.
-  function edition(a, playlist) {
-    if (playlist) {
-      const covers = L.playlistCovers(a);
-      return { id: a.id, title: a.name, artist: 'PLAYLIST', year: '', count: L.playlistTracks(a).length,
-        color: covers.map(L.coverColor).find(Boolean) || null };
-    }
-    return { id: a.id, title: a.title, artist: a.artist, year: a.year, count: a.tracks.length,
-      color: L.coverColor(a.cover) || L.coverColor(a.cover0) };
-  }
-  function label(t) {
-    const src = P.ctx?.src;
-    const pl = !P.fromQueue && src?.type === 'playlist' && L.playlists.get(src.id);
-    if (pl) return edition(pl, true);
-    const album = L.albums.get(L.albumOf.get(t.id));
-    if (album && !album.loose) return edition(album, false);
-    return { id: t.id, title: t.album || t.title, artist: L.artistName(t), year: t.year, count: 1, color: L.coverColor(L.coverOf(t)) };
-  }
-
-  // Seis composições de serigrafia. A família vem do crédito e do título. A edição escolhe
-  // a segunda tinta, a posição dos detalhes e a largura das faixas, inclusive sem capa.
-  function print({ id, title, artist, year, count, color }, slot = 'deck') {
-    const family = parseInt(u.hashId(artist + '/' + title), 36) % 6;
-    const code = u.hashId(JSON.stringify([id, artist, title, year]));
-    const rnd = u.rng(parseInt(code, 36));
-    const [h, s] = color ? u.rgbToHsl(...color) : [0, 0];
-    const hue = s < .12 ? u.hueOf(code) : h;
-    const tone = (sat, lum, shift = 0) => 'rgb(' + u.hslToRgb((hue + shift + 360) % 360, sat, lum).join(',') + ')';
-    const dark = tone(.48, .105 + rnd() * .095);
-    const paper = tone(.44, .94);
-    const main = tone(u.clamp(s + .28, .62, .94), .40 + rnd() * .12);
-    const accent = tone(.88, .64, (rnd() > .5 ? 1 : -1) * (23 + rnd() * 66));
-    const variant = Math.round(68 * rnd());
-    const fit = (str, n) => {
-      const letters = Array.from(str);
-      return u.esc(letters.length > n ? letters.slice(0, n - 1).join('') + '…' : str);
-    };
-    const dot = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
-    const ring = (r, width, ink) => `<circle cx="500" cy="500" r="${r}" fill="none" stroke="${ink}" stroke-width="${width}"/>`;
-    const path = (ink, d) => `<path fill="${ink}" d="${d}"/>`;
-    const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
-    const bottom = family === 2 || family === 4;
-    const light = family === 0 || family === 5;
-    let art;
-    switch (family) {
-      case 0: // Planetário
-        art = dot(500, 500, 474, dark) + ring(441, 26, main)
-          + dot(705, 712, 88 + variant, accent)
-          + `<ellipse cx="500" cy="524" rx="545" ry="63" transform="matrix(.94 -.342 .342 .94 -149 195)" stroke="${paper}" stroke-width="6" fill="none"/>`
-          + repeat(27, () => dot(Math.round(rnd() * 1000), 330 + Math.round(rnd() * 480), 2 + Math.round(rnd() * 4), paper))
-          + ring(460, 8, main);
-        break;
-      case 1: // Cordilheira
-        art = dot(500, 500, 471, paper) + dot(700, 482, 128 + variant, main)
-          + path(accent, 'M0 403L230 345 558 611 870 396 1000 464V1000H0Z')
-          + path(main, 'M0 638L280 467 622 760 922 538 1000 610V1000H0Z')
-          + path(dark, 'M0 502L420 751 682 630 1000 738V1000H0Z') + ring(458 - variant, 6, paper);
-        break;
-      case 2: // Colunas em perspectiva
-        art = path(dark, 'M0 0H1000V596L0 302Z')
-          + repeat(10, i => {
-            const x = i * 104, y = 350 - variant + Math.round(240 * rnd());
-            return path([main, accent, dark][i % 3], `M${x} ${y}l94 -70v${720 - y}l-94 70Z`);
-          }) + ring(450, 38, main) + ring(470, 6, dark);
-        break;
-      case 3: // Sol recortado
-        art = ring(443, 48, main)
-          + path(dark, 'M0 554H1000V1000H0Z')
-          + dot(484 + variant, 616, 265, main)
-          + repeat(8, i => path(i < 5 ? accent : dark, `M0 ${610 + 34 * i}h1000v${6 + i * 3}H0Z`))
-          + ring(206, 28, accent);
-        break;
-      case 4: // Eclipse
-        art = path(dark, 'M0 0H1000V445L0 690Z') + `<path d="M150 647A${335 + variant} ${335 + variant} 0 1 1 850 647" stroke="${main}" stroke-width="46" fill="none"/>`
-          + dot(505, 232, 128, accent) + dot(564 + variant, 188, 136, dark)
-          + path(paper, 'M278 230l9 32 32 9-32 8-9 32-8-32-32-8 32-9ZM711 227l6 20 20 6-20 5-6 21-5-21-21-5 21-6Z')
-          + ring(452, 14, accent);
-        break;
-      default: // Maré
-        art = path(dark, 'M0 0H1000V414Q650 662 0 380Z')
-          + path(main, `M0 324Q480 ${490 + variant} 1000 353V691Q622 838 0 590Z`)
-          + repeat(6, i => path(i === 2 ? accent : paper, `M0 ${442 + 28 * i}C330 295 600 840 1000 ${467 + i * 27}v12C611 859 330 326 0 ${461 + i * 28}Z`))
-          + ring(441, 14, main);
-    }
-    const topInk = light ? paper : dark;
-    const type = family === 1 || family === 4 ? 'font-family="serif" font-style="italic"' : '';
-    const marks = family === 0 || family === 4 || family === 2 ? paper : dark;
-    const mask = 'cd-plate-' + u.esc(slot);
-    // Furo, anel de fixação e borda ficam sem tinta. O metal transparece sob a serigrafia.
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" text-anchor="middle" font-weight="800">
-      <defs><clipPath id="${mask}"><path clip-rule="evenodd" d="M24 500a476 476 0 1 0 952 0a476 476 0 1 0 -952 0M317 500a183 183 0 1 0 366 0a183 183 0 1 0 -366 0"/></clipPath></defs>
-      <g clip-path="url(#${mask})">
-        <g opacity=".86">${art}</g>
-        <g fill="${topInk}">
-          <text x="500" y="${bottom ? 863 : 172}" font-size="34" letter-spacing="6" data-width="484">${fit(artist.toUpperCase(), 30)}</text>
-          <text x="500" y="${bottom ? 797 : 268}" ${type} font-size="82" letter-spacing="-3" data-width="646">${fit(title, 29)}</text>
-        </g>
-        <g fill="${marks}" stroke="${marks === dark ? paper : dark}" stroke-width="3" paint-order="stroke">
-          <path fill="none" stroke="${marks}" stroke-linecap="round" stroke-width="11" d="M130 470q22-38 44 0t44 0"/>
-          <text x="174" y="528" font-size="42" letter-spacing="-2">Trilha</text>
-          <text x="826" y="488" font-size="43" letter-spacing="3">CD</text>
-          <text x="826" y="524" font-size="20" letter-spacing="2">${count > 999 ? 'ÁUDIO' : u.plural(count, 'FAIXA', 'FAIXAS')}</text>
-        </g>
-        <text x="500" y="${bottom ? 104 : 910}" fill="${family === 5 ? dark : paper}" font-size="21" letter-spacing="4">${year ? u.esc(String(year)) + '  ·  ' : ''}ÁUDIO DIGITAL</text>
-      </g>
-    </svg>`;
-  }
-
   // Média angular em anéis de um pixel. Transparência entra na média, sem escurecer as bordas das letras.
   function exposure(pixels, size) {
     const radius = size / 2;
@@ -243,24 +135,18 @@
       trace.style.opacity = blur * (.42 + .28 * blend);
       return true;
     }
-    let id;
-    // A origem é o mesmo SVG local com os nomes já escapados. O trabalho independe do tamanho da tela.
-    async function develop(svg) {
+    let id, currentKey;
+    // A mesma impressão em alta resolução fica visível na pausa e dá origem às duas exposições.
+    async function develop(data, request) {
       try {
+        const img = await V.rotulo.render(data);
+        if (id !== request) return;
+        ink.replaceChildren(img);
         const size = trace.width;
         const half = size / 2;
-        const img = new Image();
-        const copy = svg.cloneNode(true);
-        copy.setAttribute('width', size);
-        copy.setAttribute('height', size);
-        copy.setAttribute('font-family', 'sans-serif');
-        copy.setAttribute('color', getComputedStyle(ink).color);
-        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(copy));
-        await img.decode();
-        if (ink.firstElementChild !== svg) return; // já está em outro CD
         const ctx = trace.getContext('2d', { willReadFrequently: true });
         ctx.clearRect(0, 0, size, size);
-        ctx.drawImage(img, 0, 0);
+        ctx.drawImage(img, 0, 0, size, size);
         const rings = exposure(ctx.getImageData(0, 0, size, size).data, size);
         const light = ctx.createRadialGradient(half, half, 0, half, half, half);
         rings.forEach(([r, g, b, a], i) => light.addColorStop((i + .5) / half, 'rgba(' + [r, g, b, a].join(',') + ')'));
@@ -288,37 +174,24 @@
         // Se o navegador recusar a leitura do canvas, permanece a impressão nítida e imóvel.
       }
     }
-    function fit() {
-      for (const el of ink.querySelectorAll('text[data-width]')) {
-        el.removeAttribute('textLength');
-        const width = Number(el.dataset.width);
-        if (el.getComputedTextLength() > width) {
-          el.setAttribute('lengthAdjust', 'spacingAndGlyphs');
-          el.setAttribute('textLength', width);
-        }
-      }
+    function label(t, changed) {
+      start = t ? startOf(t) : 0;
+      const data = t && V.rotulo.playing(t);
+      const key = JSON.stringify(data);
+      if (key === currentKey && !changed) return;
+      currentKey = key;
+      id = {};
+      freeze();
+      disc.classList.remove('exposed');
+      ink.textContent = '';
+      if (data) void develop(data, id);
     }
-    // O álbum pode ter sido escolhido com o aparelho ainda oculto atrás da coleção.
-    new ResizeObserver(() => { if (ink.clientWidth) fit(); }).observe(ink);
-    document.fonts.addEventListener('loadingdone', fit);
-    return {
-      frame, freeze,
-      label(t) {
-        start = t ? startOf(t) : 0;
-        const data = t && label(t);
-        const key = JSON.stringify(data);
-        if (key === id) return;
-        id = key;
-        freeze();
-        disc.classList.remove('exposed');
-        ink.innerHTML = data ? print(data) : '';
-        if (ink.clientWidth) fit();
-        if (data) void develop(ink.firstElementChild);
-      }
-    };
+    V.on('cd-print', key => {
+      const t = L.tracks.get(P.current);
+      if (t && (!key || key === V.rotulo.keyOf(V.rotulo.playing(t)))) label(t, true);
+    });
+    return { frame, freeze, label };
   };
-  V.cd.print = print;
-  V.cd.sleeve = (a, playlist, slot) => print(edition(a, playlist), 'case' + slot);
   V.cd.exposure = exposure;
   V.cd.motor = motor;
   V.cd.rate = rate;

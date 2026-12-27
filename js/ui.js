@@ -1213,6 +1213,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const albumId = L.albumOf.get(id);
     const pl = list && list.o.playlist;
     const now = !list && id === P.current; // o ⋯ da música que está tocando: ali, tocar, curtir e + já estão à vista
+    const cd = now && anchor?.id === 'fx-menu' && (V.fluxo.encarte.selected() || V.rotulo.playing(t));
     const at = (list && !ahead && !fluxoOn() && UI.route) || {}; // a página em que a lista está: "Ir para" ela não leva a lugar nenhum
     menu(
       anchor,
@@ -1235,6 +1236,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
               ...(list && list.paintSel && list.items.length > 1 ? [{ label: 'Selecionar', icon: 'check', key: FINE ? 'Ctrl + clique' : '', run: () => selStart(id) }] : []),
               '-',
             ]),
+        ...(cd ? [{ label: 'Personalizar CD', icon: 'edit', run: () => void V.rotulo.edit(cd) }] : []),
         ...(albumId && t.album && !(at.v === 'album' && at.id === albumId) ? [{ label: 'Ir para o álbum', icon: 'album', run: () => go({ v: 'album', id: albumId }) }] : []),
         ...artistItems(L.artistsOf(t), at.v === 'artista' ? at.id : null),
         ...(pl ? [{ label: 'Remover desta playlist', icon: 'x', run: () => removeFromPlaylist(pl, list.items[k]) }] : []),

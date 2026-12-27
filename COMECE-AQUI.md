@@ -11,9 +11,11 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-Na versão **1.9.21**, abra **Ajustes → Interface → Modo CD → Coleção**. Escolha **Ordenar → Artista e ano** para juntar os discos de cada artista ou use **Artistas** para ver só os de uma pessoa ou grupo. **Lista** vai direto à caixa escolhida sem trocar a música.
+Na versão **1.9.22**, abra **Ajustes → Interface → Modo CD → Coleção**. Escolha **Ordenar → Artista e ano** para juntar os discos de cada artista ou use **Artistas** para ver só os de uma pessoa ou grupo. **Lista** vai direto à caixa escolhida sem trocar a música.
 
-Toque na capa para abrir **Faixas** e **Letras**. Toque em **Capas** para voltar. Toque na borda do disco ou puxe-a para a direita. Cada CD traz sua própria estampa. Em **Tocando**, o disco gira depressa, com reflexos fixos. Pause para ler o rótulo ou use a opção de reduzir movimento do aparelho para mantê-lo parado. O APK independente 2.3 carrega a página atualizada.
+Toque na capa para abrir **Faixas** e **Letras**. Toque em **Capas** para voltar. Toque na borda do disco ou puxe-a para a direita. A impressão parte da foto do rótulo gravada na música ou da capa do álbum. Para ajustá-la só neste aparelho, use o lápis na caixa. Em **Tocando**, o disco gira depressa, com reflexos fixos. Pause para ler o rótulo ou use a opção de reduzir movimento do aparelho para mantê-lo parado. O APK independente 2.3 carrega a página atualizada.
+
+Em **Ajustes → Rótulos de CD**, abaixo de **Fotos e capas**, ligue **Buscar rótulos de CD na internet** para procurar fotos de edições físicas. A busca começa desligada. Escolhas manuais e fotos gravadas nos arquivos têm prioridade. Sem foto disponível, a Trilha ajusta a arte da capa automaticamente.
 
 O instalador Android é entregue à parte. Para instalar o **Trilha 2.3** no tablet ou celular e receber músicas em segundo plano, veja [App para Android](README.md#app-para-android-apk). A edição independente tem biblioteca própria. Não desinstale a versão anterior para abrir a nova.
 
@@ -101,7 +103,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | A letra na tela | 21 | `js/verso.js` | `verso letras` |
 | O espaço em volta da letra e o tamanho da capa | 6.3, 15.2 e "Letra" em `docs/DESIGN.md` | `css/app.css` | `verso:tamanhos,vazios fluxo:telas` |
 | A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
-| O Modo CD | 15 | `js/encarte.js` (ordem, filtro, lista, caixas e páginas), `js/cd.js` (impressão e alta rotação), `css/cd.webp` e `tools/cd.mjs` (material do disco), `js/fluxo.js` (aparelho), `js/rio.js` (listas) | `fluxo.test encarte fluxo verso:fluxo` |
+| O Modo CD | 15 | `js/encarte.js` (ordem, filtro, lista, caixas e páginas), `js/rotulo.js` (arte e editor), `js/rotulo-web.js` (busca opcional em Ajustes), `js/cd.js` (alta rotação), `css/cd.webp` e `tools/cd.mjs` (material do disco), `js/fluxo.js` (aparelho), `js/rio.js` (listas) | `fluxo.test encarte fluxo verso:fluxo` |
 | Retomar depois de outra fonte de som | 5.6 e 17.7 | `js/player.js`, `js/nativo.js`, `js/som.js`, `android/player` | `interrupcao nativo segundo-plano equalizador timer` e os testes de `android/player` |
 | Tocar, aleatório, repetir, volume | 5 | `js/player.js` | `ordem segundo-plano situacoes:volume,abrir verso e2e` |
 | A música com o app minimizado ou a tela apagada, e o que fazer quando uma não abre | 5.6 | `js/player.js`, `js/emenda.js`, `js/som.js`, `js/ui.js` | `segundo-plano ordem situacoes:abrir duas-copias` |
@@ -175,7 +177,7 @@ A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem el
 ### Nunca
 
 - **Trocar o nome do banco `vitrola`,** apagar os stores dele ou mudar o que há neles sem uma migração com teste: apagaria a biblioteca da pessoa. Os nomes internos `vitrola` ficaram de propósito.
-- **Acrescentar rede:** outro servidor, conta, estatística de uso, CDN ou fonte de fora. As três exceções que existem estão na regra 9 do `AGENTS.md`.
+- **Acrescentar rede:** outro servidor, conta, estatística de uso, CDN ou fonte de fora. As quatro exceções que existem estão na regra 9 do `AGENTS.md`.
 - **Pôr no projeto algo da pessoa:** nome, e-mail, títulos da coleção dela, fotos da tela. O repositório é público. Nos testes e nos documentos, use nomes inventados e versos inventados (letra de verdade tem dono).
 - **Copiar código de outros projetos.** Vários dos que serviram de inspiração são GPL ou AGPL.
 - **Acrescentar build, npm ou framework** ao app.

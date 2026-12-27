@@ -302,3 +302,9 @@ Conferido em 25 de dezembro de 2026, depois de as músicas voltarem a não passa
   - As [perguntas frequentes do Google](https://support.google.com/android-developer-console/answer/16561738) falam de forma mais ampla ("indisponíveis para novas instalações em aparelhos certificados"), então a regra pode apertar.
   - O Google planeja estender a verificação para o mundo todo em 2027.
   - O que se viu de fato: em dezembro de 2026, a pessoa instalou no Android, no Brasil, um APK feito por ela, sem cadastro.
+
+### Rótulos de CD (versão 1.9.22)
+
+- [ID3v2.4, APIC](https://id3.org/id3v2.4.0-frames) e [FLAC, PICTURE](https://xiph.org/flac/format.html#metadata_block_picture) distinguem a capa frontal (3) da imagem da mídia (6).
+- [MusicBrainz, busca de edições](https://musicbrainz.org/doc/MusicBrainz_API/Search#Release) e [limites da API](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting).
+- [Cover Art Archive, API](https://musicbrainz.org/doc/Cover_Art_Archive/API) e [tipos de imagem](https://musicbrainz.org/doc/Cover_Art/Types). A busca da Trilha usa o tipo Medium. Os testes automáticos simulam as respostas com imagens próprias.
