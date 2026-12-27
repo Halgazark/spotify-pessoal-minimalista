@@ -854,7 +854,7 @@
     if (!UI.route || UI.route.v !== 'ajustes') UI.go('ajustes');
     requestAnimationFrame(() => {
       const el = document.getElementById('sync-set');
-      if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (el) el.scrollIntoView({ block: 'start', behavior: u.glide() });
     });
   }
 
@@ -929,5 +929,5 @@
   // Escutas e tocadas recentemente que vieram de outro aparelho: Início e Retrospectiva mostram.
   V.on('synced', () => UI.route && ['inicio', 'retrospectiva'].includes(UI.route.v) && UI.refreshSoon());
 
-  V.devices = { start, section, invite, join, scan, allowLan, allowCamera, help, copyDetails, syncNow, unpair, setRule, stop, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0), pairing: () => inviting || joining, hasCode: () => pending != null };
+  V.devices = { start, section, invite, join, scan, allowLan, allowCamera, help, copyDetails, syncNow, unpair, setRule, stop, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0), pairing: () => inviting || joining, joining: () => joining, hasCode: () => pending != null };
 })();

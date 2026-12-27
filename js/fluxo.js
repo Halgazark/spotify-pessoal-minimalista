@@ -295,7 +295,6 @@
   let dragAt = null; // no toque: onde o dedo encostou, enquanto não se sabe se é mesmo um arrasto de lado
   let hoverFrac = null;
   let hoverDrawn = null;
-  let raf = 0;
   const colors = { acc: '#f2555a', ink: '#888' };
 
   function setWave(d, id, instant) {
@@ -489,8 +488,7 @@
   }
 
   /* ---------- quadro a quadro (só com o Modo CD aberto e tocando, arrastando ou mudando a onda) ---------- */
-  function frame(now) {
-    raf = 0;
+  const pace = u.pacer((now) => {
     if (!F.on) return;
     let busy = false;
     if (morph) {
@@ -536,11 +534,12 @@
       if (cd.frame(now, playing, elapsedTime)) busy = true;
     } else cd.freeze();
     W.tick(cur); // no meio de um arrasto, a letra mostra o verso daquele ponto
-    if (!document.hidden && (playing || busy || dragging)) raf = requestAnimationFrame(frame);
-  }
-  const kick = () => {
-    if (F.on && !raf) raf = requestAnimationFrame(frame);
-  };
+    // Só o disco girando, a onda mudando e o arrasto pedem todos os quadros.
+    if (document.hidden) return;
+    if (busy || dragging) pace.run();
+    else if (playing) pace.later(W.due(100));
+  });
+  const kick = () => F.on && pace.run();
 
   /* ---------- arrastar, apontar e teclado na onda ---------- */
   const fracAt = (e) => {
@@ -606,7 +605,7 @@
     kick();
   });
   wave.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || !P.current) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !P.current) return; // com Shift: o volume e as faixas (app.js)
     const dur = P.duration();
     const d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30 }[e.key];
     let to = null;
@@ -843,8 +842,7 @@
       fx.hidden = true;
       if ($('#np').hidden) $('#app').inert = false;
       document.documentElement.classList.remove('fx-on');
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
+      pace.stop();
       dragging = false;
       hoverFrac = null;
       tip.hidden = true;

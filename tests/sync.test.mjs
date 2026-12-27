@@ -336,6 +336,109 @@ eq([pc.retro.log.length, cel.retro.log.length], [cel.retro.log.length, pc.retro.
   eq(H.log.length >= 1, true, 'diário de saída guarda o que ainda não foi confirmado');
 }
 
+/* ---------- os recados: o que falta, e só o que falta, pede para comparar tudo ---------- */
+{
+  const pc = await device('computador');
+  const cel = await device('celular');
+  const P = pc.sync._t;
+  const C = cel.sync._t;
+  const { aes } = await P.pairKeys(crypto.getRandomValues(new Uint8Array(32)));
+  const a = pairOf('pA', 'bbbb000000000002'); // no computador, o celular
+  const b = pairOf('pA', 'aaaa000000000001'); // no celular, o computador
+  const outro = pairOf('pB', 'eeee000000000005');
+  a.need = b.need = outro.need = false;
+  P.setPairs([a, outro]);
+  C.setPairs([b]);
+  for (const V of [pc, cel]) for (const id of ['r1', 'r2']) T(V, { id, title: 'Recado ' + id, path: id + '.mp3', size: 5 });
+  // Um recado inteiro, do computador ao celular, e a confirmação que volta.
+  let clock = Date.now();
+  const mail = async (confirma = true) => {
+    const { content } = await P.makeBox(a, aes);
+    const body = await P.open(aes, content, 'box');
+    await C.onBox({ pair: b, aes, off: false }, { content });
+    b.boxAt = 0; // vários recados no mesmo milissegundo
+    if (confirma) await P.onBox({ pair: a, aes, off: false }, { content: await P.seal(aes, { v: 1, from: 'bbbb000000000002', at: ++clock, ack: b.got, from0: 1, upto: 0, seq: 0, ops: [] }, 'box') });
+    return { body, bytes: content.length * 0.75 };
+  };
+  // Três aparelhos: o que veio do celular não volta para ele, e sai do registro quando o outro confirma.
+  for (let i = 1; i <= 3; i++) {
+    const fx = P.newFx();
+    await P.applyOps(a, [[i, { k: 'lk', id: 'r1', key: '5:r1.mp3', v: i % 2 ? i : 0, t: clock + i }]], fx);
+    await P.finish(a, fx);
+  }
+  eq(P.log.map((e) => e.skip), ['pA', 'pA', 'pA'], 'três mudanças do celular, só para o outro aparelho');
+  await P.onBox({ pair: outro, aes, off: false }, { content: await P.seal(aes, { v: 1, from: 'eeee000000000005', at: clock, ack: 3, from0: 1, upto: 0, seq: 0, ops: [] }, 'box') });
+  eq(P.log.length, 0, 'e saem do registro quando ele confirma');
+  pc.lib.toggleLike('r2');
+  await mail();
+  pc.lib.toggleLike('r2');
+  await mail();
+  eq([b.need, a.ack, b.got], [false, P.seq, P.seq], 'com três aparelhos, o que era de um dos dois não conta como falta');
+
+  // Uma playlist que não cabe num recado não segura o que veio depois.
+  const ids = Array.from({ length: 6000 }, (_, i) => crypto.getRandomValues(new Uint32Array(3)).join('') + i);
+  for (const [i, id] of ids.entries()) T(pc, { id, title: 'Faixa ' + id, path: `Coleção/${id}.mp3`, size: 1000 + i });
+  const enorme = pc.lib.createPlaylist('Enorme', ids);
+  pc.lib.toggleLike('r1', true);
+  const antes = cel.lib.tracks.get('r1').liked;
+  const { body, bytes } = await mail();
+  eq([bytes < 37 * 1024, body.ops.map((o) => o[1].k)], [true, ['lk']], 'a playlist enorme fica fora do recado, e a curtida vai');
+  eq([!!antes, !!cel.lib.tracks.get('r1').liked, b.need, a.ack], [false, true, true, P.seq], 'a curtida chega, e o celular sabe que falta algo');
+  eq(cel.lib.playlists.has(enorme.id), false, 'a playlist espera a conexão direta');
+  await C.mergeState(b, await P.buildState(a));
+  eq(cel.lib.playlists.get(enorme.id)?.name, 'Enorme', 'e chega por ela');
+
+  // Um aparelho sumido há muito tempo: o registro enche, as mudanças mais antigas saem, e ele percebe.
+  b.need = false;
+  a.ack = b.got = P.seq;
+  const from = P.seq;
+  for (let i = 0; i < 5003; i++) pc.lib.toggleLike(i % 2 ? 'r1' : 'r2');
+  eq([P.log.length, a.hole], [5000, from + 3], 'o registro guarda as 5 mil mais novas');
+  await mail();
+  eq(b.need, true, 'quem perdeu mudanças compara tudo na próxima conexão');
+}
+
+/* ---------- um relay que aceita a conexão e a derruba em seguida ---------- */
+{
+  const waits = [];
+  let opened = 0;
+  let now = 1e12;
+  let keep = 0; // quanto a conexão dura, em ms
+  class Socket {
+    constructor() {
+      this.readyState = 0;
+      setTimeout(() => {
+        this.readyState = 1;
+        opened++;
+        this.onopen();
+        now += keep;
+        this.readyState = 3;
+        this.onclose();
+      });
+    }
+    send() {}
+    close() {}
+  }
+  class Clock extends Date {
+    static now() {
+      return now;
+    }
+  }
+  const ctx = { console, crypto: globalThis.crypto, TextEncoder, TextDecoder, EventTarget, CustomEvent, WebSocket: Socket, Date: Clock, clearTimeout, setTimeout: (fn, ms = 0) => (waits.push(ms), setTimeout(fn)) };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  for (const f of ['js/util.js', 'js/nostr.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+  const pool = ctx.V.nostr.pool(['wss://um.test'], {});
+  while (opened < 5) await flush();
+  const first = waits.slice(0, 5).map((ms) => Math.floor(ms / 1000));
+  eq(first.every((s, i) => s >= 2 ** (i + 1) && s <= 2 ** (i + 1) + 1), true, 'cada tentativa espera mais que a anterior: ' + first);
+  keep = 60000;
+  const n = waits.length;
+  while (waits.length < n + 3) await flush();
+  pool.close();
+  eq(waits.slice(n + 1, n + 3).every((ms) => ms < 3100), true, 'uma conexão que durou volta a ser refeita logo: ' + waits.slice(n, n + 3));
+}
+
 /* ---------- playlist montada música por música: um recado só ---------- */
 {
   const pc = await device('computador');

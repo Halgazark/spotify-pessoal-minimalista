@@ -560,7 +560,7 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | Esc | Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Modo CD |
 | ? | Ver todos os atalhos |
 
-No Modo CD e na tela cheia, Q leva a "A seguir". No Modo CD, / abre **Procurar**: ali, ↑ ↓ escolhem um resultado, e Enter abre o primeiro. Com a onda selecionada, ← → voltam ou avançam 5 segundos (Page Up e Page Down, 30).
+No Modo CD e na tela cheia, Q leva a "A seguir". No Modo CD, / abre **Procurar**: ali, ↑ ↓ escolhem um resultado, e Enter abre o primeiro. Com a onda selecionada, ← → voltam ou avançam 5 segundos (Page Up e Page Down, 30). Numa fileira de abas, como a de **Tocando agora**, ← → trocam de aba quando se chega a ela pelo teclado.
 
 ## Formatos
 

@@ -34,14 +34,20 @@ const SCRIPTS = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').match
 
 // Um site por cenário: cada um com a sua versão, a sua lentidão e as suas falhas.
 async function site() {
-  const s = { version: 'A', slow: () => 0, cut: () => false, asked: [] };
+  // fail: o código de erro com que o servidor responde (0: nenhum). extra: a versão B traz um script a mais. sw: a versão B
+  // traz também um service worker novo.
+  const s = { version: 'A', slow: () => 0, cut: () => false, fail: () => 0, extra: false, sw: false, asked: [] };
   const server = http.createServer(async (q, r) => {
     let rel = decodeURIComponent(new URL(q.url, 'http://x').pathname);
     if (rel === '/') rel = '/index.html';
+    if (s.fail(rel)) return r.writeHead(s.fail(rel), { 'content-type': 'text/html' }), r.end('<!doctype html><title>erro do servidor</title>');
     const file = path.join(ROOT, rel);
-    if (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return r.writeHead(404), r.end();
     const v = s.version;
-    let body = fs.readFileSync(file);
+    const added = v === 'B' && s.extra;
+    if (!(added && rel === '/js/arquivo-novo.js') && (!file.startsWith(ROOT) || !fs.existsSync(file) || !fs.statSync(file).isFile())) return r.writeHead(404), r.end();
+    let body = rel === '/js/arquivo-novo.js' ? '' : fs.readFileSync(file);
+    if (rel === '/index.html' && added) body = Buffer.from(body.toString().replace('</body>', '<script src="js/arquivo-novo.js"></script></body>'));
+    if (rel === '/sw.js' && v === 'B' && s.sw) body = Buffer.from(body + '\n// versão B');
     if (rel === '/index.html') body = Buffer.from(body.toString().replace('<html', `<html data-version="${v}"`));
     if (rel.startsWith('/js/')) body = Buffer.from(`${body}\n;(window.__v = window.__v || []).push('${v}');`);
     s.asked.push(rel);
@@ -84,13 +90,19 @@ async function scenario(name, fn) {
       await (again ? p.goto(s.url) : p.reload());
       await ready();
       const r = await p.evaluate(() => ({ page: document.documentElement.dataset.version, js: window.__v }));
-      if (r.js.length !== SCRIPTS) throw new Error(`${r.js.length} scripts rodaram, de ${SCRIPTS}`);
+      const all = SCRIPTS + (r.page === 'B' && s.extra ? 1 : 0);
+      if (r.js.length !== all) throw new Error(`${r.js.length} scripts rodaram, de ${all}`);
       return [...new Set([r.page, ...r.js])].sort().join('+');
     };
     const is = (got, want, when) => {
       if (got !== want) throw new Error(`${when}: a página abriu com a versão ${got} (devia ser ${want})`);
     };
-    await fn({ s, load, is });
+    await fn({ s, load, is, js: (f, a) => p.evaluate(f, a), stopWorker: async () => {
+      const c = await ctx.newCDPSession(p);
+      await c.send('ServiceWorker.enable');
+      await c.send('ServiceWorker.stopAllWorkers');
+      await c.detach();
+    } });
     if (wrong.length) throw new Error('erro na página: ' + wrong[0]);
     passed++;
     console.log(`  ✓ ${name} (${((Date.now() - at) / 1000).toFixed(1)} s)`);
@@ -117,6 +129,12 @@ await Promise.all([
     is(await load({ offline: true }), 'B', 'sem internet');
     is(await load({ again: true }), 'B', 'fechou e abriu');
   }),
+  scenario('com o app fechado, o service worker dorme, e sai a versão nova: a primeira abertura já é ela, inteira', async ({ load, is, stopWorker }) => {
+    // O navegador tem a página A no cache dele, com 10 minutos de validade: só o servidor sabe da B.
+    await stopWorker();
+    is(await load({ again: true }), 'B', 'abriu');
+    is(await load({ offline: true }), 'B', 'sem internet');
+  }),
   scenario('três scripts demoram 6 s: a página espera por eles, em vez de usar os da versão anterior', async ({ s, load, is }) => {
     s.slow = (f) => (/\/(ui|views|sync)\.js$/.test(f) ? 6000 : 0);
     is(await load(), 'B', 'com a rede lenta');
@@ -134,6 +152,45 @@ await Promise.all([
     s.cut = () => false;
     is(await load(), 'B', 'com a rede de volta');
     is(await load({ offline: true }), 'B', 'sem internet, depois');
+  }),
+  scenario('o servidor responde com erro (503, 404): abre a cópia guardada, e não a página de erro', async ({ s, load, is }) => {
+    for (const code of [503, 404]) {
+      s.fail = () => code;
+      is(await load(), 'A', `com o erro ${code}`);
+    }
+    s.version = 'A';
+    s.fail = (f) => (/\/(ui|views)\.js$/.test(f) ? 503 : 0);
+    is(await load(), 'A', 'com erro só em dois scripts');
+    s.version = 'B';
+    s.fail = () => 0;
+    is(await load(), 'B', 'com o servidor de volta');
+  }),
+  scenario('a versão nova traz um arquivo a mais: a cópia para abrir sem internet o leva também', async ({ s, load, is }) => {
+    s.extra = true;
+    is(await load(), 'B', 'recarregou');
+    await new Promise((k) => setTimeout(k, 1500));
+    is(await load({ offline: true }), 'B', 'sem internet');
+  }),
+  scenario('no mesmo endereço há outro site: a cópia dele fica, e a da Trilha, se alguém a apagar, volta sozinha', async ({ s, load, is, js }) => {
+    await js(async () => (await caches.open('outro-site'), await caches.open('trilha-de-antes'), 0));
+    s.sw = true;
+    is(await load(), 'B', 'recarregou');
+    let names = [];
+    for (let i = 0; i < 100 && (!names.length || names.includes('trilha-de-antes')); i++) await new Promise((k) => setTimeout(k, 100)), (names = await js(() => caches.keys()));
+    if (names.sort().join() !== 'outro-site,vitrola') throw new Error('as cópias que ficaram: ' + names);
+    await js(() => caches.delete('vitrola'));
+    is(await load(), 'B', 'sem a cópia');
+    for (let i = 0; i < 100 && !(await js(async () => !!(await caches.match('js/app.js')))); i++) await new Promise((k) => setTimeout(k, 100));
+    is(await load({ offline: true }), 'B', 'sem internet, com a cópia refeita');
+  }),
+  scenario('o navegador encerra o service worker no meio da troca: um pedido avulso não mistura versões na cópia', async ({ s, load, is, js, stopWorker }) => {
+    s.cut = (f) => f === '/icons/maskable-512.png'; // só a cópia pede este: ela não consegue ser trocada, e a página abre
+    is(await load(), 'B', 'recarregou');
+    await new Promise((k) => setTimeout(k, 1000));
+    await stopWorker();
+    await js(() => Promise.all(['js/util.js', 'js/ui.js', 'js/views.js'].map((f) => fetch(f).then((r) => r.text()))));
+    await new Promise((k) => setTimeout(k, 500));
+    is(await load({ offline: true }), 'A', 'sem internet');
   }),
 ]);
 await browser.close();

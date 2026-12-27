@@ -94,7 +94,7 @@
   // Executa fn(objectStore) numa transação e resolve com o resultado do último pedido.
   function run(store, mode, fn, force, retried) {
     if (mode === 'readwrite' && !force && muted()) return Promise.resolve();
-    return new Promise((resolve, reject) => {
+    const done = new Promise((resolve, reject) => {
       let t;
       try {
         t = db.transaction(store, mode);
@@ -110,6 +110,10 @@
       t.onerror = (e) => reject((e.target && e.target.error) || t.error);
       t.onabort = () => reject(t.error || new Error('Transação cancelada'));
     });
+    // Quem grava uma curtida ou uma playlist não espera a resposta: sem este aviso, um aparelho cheio perderia tudo calado.
+    // O áudio que não coube tem o aviso dele, no fim da importação.
+    if (mode === 'readwrite' && store !== 'media') done.catch((e) => S.isFull(e) && V.emit('store-full'));
+    return done;
   }
 
   const S = {

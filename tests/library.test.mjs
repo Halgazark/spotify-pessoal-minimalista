@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 globalThis.window = globalThis;
-for (const f of ['js/util.js', 'js/store.js', 'js/library.js', 'js/repetidas.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
+for (const f of ['js/util.js', 'js/store.js', 'js/tags.js', 'js/library.js', 'js/repetidas.js', 'js/retro.js']) vm.runInThisContext(fs.readFileSync(path.join(root, f), 'utf8'), { filename: f });
 const L = globalThis.V.lib;
 const clearSongs = () => [L.tracks, L.spare, L.twin, L.was, L.homes].forEach((m) => m.clear()); // com as cópias e os ids de antes (repetidas.js)
 
@@ -370,6 +370,124 @@ await L.setArt('r', 'a', null);
   Object.assign(V.store, { all, range });
   for (const m of [L.covers, L.art.r, L.art.a]) m.clear();
   clearSongs();
+}
+
+/* pastas vinculadas: duas de mesmo nome, uma pasta de dentro que não abre e a capa do álbum de vários discos */
+{
+  const wav = (n) => {
+    const v = new DataView(new ArrayBuffer(44 + n));
+    const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'), v.setUint32(4, 36 + n, true), w(8, 'WAVE'), w(12, 'fmt ');
+    v.setUint32(16, 16, true), v.setUint16(20, 1, true), v.setUint16(22, 1, true), v.setUint32(24, 8000, true);
+    v.setUint32(28, 8000, true), v.setUint16(32, 1, true), v.setUint16(34, 8, true), w(36, 'data'), v.setUint32(40, n, true);
+    return new Uint8Array(v.buffer);
+  };
+  const arquivo = (name, bytes) => ({ kind: 'file', name, getFile: async () => new File([bytes], name, { lastModified: 1000 }) });
+  const pasta = (name, kids) => {
+    const h = { kind: 'directory', name, kids, fechada: false, isSameEntry: async (o) => o === h };
+    h.entries = async function* () {
+      if (h.fechada) throw new DOMException('Access denied', 'NotAllowedError');
+      yield* kids.map((k) => [k.name, k]);
+    };
+    return h;
+  };
+  const vincula = async (h) => {
+    globalThis.showDirectoryPicker = async () => h;
+    const root = await L.pickRoot();
+    return { root, job: await L.scanRoot(root) };
+  };
+  clearSongs();
+  const a = await vincula(pasta('Música', [pasta('Faróis', [arquivo('01 - Norte.wav', wav(8000))])]));
+  const [norte] = [...L.tracks.values()];
+  L.toggleLike(norte.id);
+  const b = await vincula(pasta('Música', [pasta('Faróis', [arquivo('01 - Norte.wav', wav(90000)), arquivo('02 - Sul.wav', wav(9500))])]));
+  const de = (r) => [...L.tracks.values()].filter((t) => t.rootId === r.id).map((t) => [t.path, t.liked > 0]).sort();
+  eq([a.root.name, b.root.name], ['Música', 'Música (2)'], 'a segunda pasta de mesmo nome ganha um número');
+  eq([de(a.root), de(b.root)], [[['Música/Faróis/01 - Norte.wav', true]], [['Música (2)/Faróis/01 - Norte.wav', false], ['Música (2)/Faróis/02 - Sul.wav', false]]], 'e as músicas de uma não tomam o lugar das da outra');
+  for (const x of [a, b]) await L.unlinkRoot(x.root.id);
+
+  const dentro = pasta('Protegida', [arquivo('01 - Oeste.wav', wav(8100))]);
+  const c = await vincula(pasta('Acervo', [dentro, pasta('Aberta', [arquivo('01 - Leste.wav', wav(8200)), arquivo('02 - Cais.wav', wav(8300))])]));
+  eq([c.job.added, c.job.unread], [3, 0], 'todas as pastas de dentro abrem');
+  dentro.fechada = true;
+  c.root.handle.kids[1].kids.pop();
+  const again = await L.scanRoot(c.root).catch((e) => ({ erro: e.message }));
+  eq([again.erro, again.unread, again.removed, de(c.root).map(([p]) => p)], [undefined, 1, 1, ['Acervo/Aberta/01 - Leste.wav', 'Acervo/Protegida/01 - Oeste.wav']], 'uma pasta que não abre não para a leitura, e as músicas dela não contam como sumidas');
+  c.root.handle.fechada = true;
+  eq(await L.scanRoot(c.root).then(() => 'leu', (e) => e.name), 'NotAllowedError', 'a pasta inteira não abrir continua sendo um erro');
+  await L.unlinkRoot(c.root.id);
+
+  const imagem = Uint8Array.from({ length: 200 }, (_, i) => i);
+  const capa = 'c' + globalThis.V.u.hashBytes(imagem);
+  L.covers.set(capa, { id: capa }); // já guardada: sem navegador não há como diminuir a imagem
+  const d = await vincula(pasta('Discos', [pasta('Maré Alta - Ao Vivo', [arquivo('cover.jpg', imagem), pasta('CD1', [arquivo('01 - Um.wav', wav(8400))]), pasta('CD 2', [arquivo('01 - Dois.wav', wav(8500))]), pasta('Extras', [arquivo('01 - Três.wav', wav(8600))])])]));
+  eq([...L.tracks.values()].map((t) => [t.title, t.cover]).sort(), [['Dois', capa], ['Três', null], ['Um', capa]].sort(), 'a imagem da pasta do álbum vale para as pastas dos discos dele, e só para elas');
+  await L.unlinkRoot(d.root.id);
+  L.covers.clear();
+  delete globalThis.showDirectoryPicker;
+}
+
+/* o Mix do dia e o Redescubra são os mesmos o dia inteiro, mesmo que a biblioteca mude no meio */
+{
+  clearSongs();
+  for (let i = 0; i < 400; i++) S({ id: 'mix' + i, title: `Canção ${i}`, artists: `Artista ${i % 90}`, album: `Disco ${i % 130}`, path: `Mix/Artista ${i % 90}/Disco ${i % 130}/${i}.mp3` });
+  L.rebuild();
+  const [mix, discos] = [L.dailyMix(), L.rediscover()];
+  eq([mix.length, new Set(mix).size, discos.length], [40, 40, 10], 'Mix do dia com 40 músicas e Redescubra com 10 álbuns');
+  const todas = [...L.tracks.values()];
+  L.tracks.clear();
+  for (const t of todas.reverse()) L.tracks.set(t.id, t); // recarregar a página muda a ordem da lista
+  L.rebuild();
+  eq([L.dailyMix(), L.rediscover()], [mix, discos], 'os mesmos depois de recarregar');
+  const fora = todas.filter((t) => !mix.includes(t.id)).slice(0, 30);
+  for (const t of fora) L.tracks.delete(t.id);
+  L.tracks.delete(mix[5]);
+  L.rebuild();
+  const depois = L.dailyMix();
+  eq([depois.length, mix.filter((id) => !depois.includes(id))], [40, [mix[5]]], 'uma música que sai da biblioteca só tira ela mesma do Mix');
+  const [hoje, dia] = [mix.join(), globalThis.V.u.daySeed];
+  const RealDate = Date;
+  globalThis.Date = class extends RealDate { constructor(...x) { super(...(x.length ? x : [RealDate.now() + 864e5])); } };
+  const amanha = L.dailyMix();
+  globalThis.Date = RealDate;
+  eq([amanha.join() === hoje, amanha.filter((id) => mix.includes(id)).length < 20, typeof dia], [false, true, 'function'], 'e no outro dia são outras');
+}
+
+/* um backup estragado, ou de outra versão, não derruba a restauração nem o Início */
+{
+  clearSongs();
+  S({ id: 'boa', title: 'Boa', artists: 'Trio Garoa', album: 'Orvalho', path: 'B/boa.mp3', size: 10 });
+  L.rebuild();
+  const erro = (x) => L.importBackup(x).then((r) => r.matched ?? 'leu', (e) => e.message);
+  for (const x of ['', 'isto não é um backup', '{"app":"trilha","tracks":[', '[]', '{"app":"trilha"}']) eq(await erro(x), 'Este arquivo não é um backup da Trilha.', `arquivo que não é um backup: ${x.slice(0, 24)}`);
+  eq(await erro(JSON.stringify({ app: 'trilha', tracks: [null, 5, 'x', { id: 'boa', path: 'B/boa.mp3', size: 10, liked: 7 }] })), 1, 'linhas estragadas são puladas, e o resto volta');
+  L.history.length = 0;
+  L.history.push({ id: 'boa', at: 1, src: { type: 'constructor', id: 'x' } }, { id: 'boa', at: 2, src: { type: 'toString', id: 'x' } }, { id: 'boa', at: 3, src: { type: 'album', id: L.albumOf.get('boa') } });
+  eq(L.recentSources().map((s) => s.type), ['album'], 'Ouvidos recentemente pula um tipo que não existe');
+  L.history.length = 0;
+}
+
+/* cor de destaque: contraste em qualquer cor de capa, no claro e no escuro */
+{
+  const u = globalThis.V.u;
+  // o texto sobre o destaque, e o destaque sobre cada fundo do app (docs/DESIGN.md)
+  const fundos = [
+    [false, [255, 255, 255], [[255, 255, 255], [245, 245, 246], [240, 240, 242]]],
+    [true, [26, 10, 11], [[11, 11, 12], [17, 17, 19], [24, 24, 27], [30, 30, 34]]],
+  ];
+  let [texto, fundo, sem] = [99, 99, 0];
+  for (let h = 0; h < 360; h += 2) for (const s of [0.16, 0.5, 1]) for (const l of [0.2, 0.5, 0.8])
+    for (const [dark, on, bgs] of fundos) {
+      const c = u.accentFrom(u.hslToRgb(h, s, l), dark);
+      if (!c) { sem++; continue; }
+      texto = Math.min(texto, u.contrast(c, on));
+      for (const b of bgs) fundo = Math.min(fundo, u.contrast(c, b));
+    }
+  eq([texto >= 5, fundo >= 4.5, sem], [true, true, 0], `destaque: texto sobre ele ${texto.toFixed(2)}, ele sobre os fundos ${fundo.toFixed(2)}`);
+  const css = fs.readFileSync(path.join(root, 'css/app.css'), 'utf8');
+  const [, claro, escuro] = css.match(/--coral: light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)/);
+  const cor = (x) => [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16));
+  for (const [x, [, on, bgs]] of [[claro, fundos[0]], [escuro, fundos[1]]]) eq([u.contrast(cor(x), on) >= 5, bgs.every((b) => u.contrast(cor(x), b) >= 4.5)], [true, true], `o coral ${x} também`);
 }
 
 /* biblioteca enorme sem tags: um "Faixas avulsas" com mais de 120 mil músicas não pode estourar a pilha */

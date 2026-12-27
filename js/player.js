@@ -26,7 +26,7 @@
     rg: false,
     nap: null, // o timer: { at, min } (a hora de parar e quantos minutos foram pedidos) ou { end: true } (no fim da música)
     loading: false,
-    interrupted: false, // o sistema avisou que vai devolver a saída de som
+    interrupted: false, // o iPhone avisou que vai devolver a saída de som (navigator.audioSession)
     pendingTime: 0,
   };
 
@@ -85,10 +85,9 @@
   // O volume com que uma música sai, de 0 a 1. Em 1, o som é o do arquivo, sem mudar nada.
   const level = (t) => u.clamp((KEYS ? 1 : P.volume * P.volume) * gainFor(t), 0, 1);
   let dim = 1; // o timer: quanto desse volume ainda sai enquanto a música vai sumindo
-  let duck = false; // aviso curto em que o Android pediu para a própria Trilha baixar o som
   function applyVolume() {
     audio.muted = !KEYS && P.muted;
-    audio.volume = level(L.tracks.get(P.current)) * dim * (duck ? 0.2 : 1);
+    audio.volume = level(L.tracks.get(P.current)) * dim;
   }
 
   /* ---------- parar de tocar daqui a pouco ---------- */
@@ -159,6 +158,7 @@
     const my = ++token;
     P.interrupted = false;
     externalPause = -Infinity;
+    away = '';
     const at = o.at || 0;
     const ask = !!o.ask && !document.hidden; // a tecla "próxima" do teclado, com a janela minimizada: ninguém veria o pedido
     how = o;
@@ -420,7 +420,7 @@
     const fed = audio.readyState > 2; // há o que tocar: quem não anda é a saída de som
     if (++still < (fed ? 3 : 6)) return;
     still = 0;
-    if (audio.ended || audio.duration - now < 0.5) next(false);
+    if (audio.ended || audio.duration - now < 0.5) finished();
     else broke(fed ? 'sound' : 'slow', placed ? now : P.pendingTime);
   }, 5000);
 
@@ -439,6 +439,11 @@
   // past são os ids do que já tocou nesta volta da lista, da mais antiga para a mais nova. É por ele que o aleatório não
   // repete: o que está ali só volta quando a lista acaba (next) ou começa de novo (playContext).
   const here = (c) => c.ids[c.order[c.pos]];
+  // A música acabou, pelo evento ended ou pela vigia (o <audio> que empaca no fim): a próxima, e o timer "no fim da música".
+  function finished() {
+    next(false);
+    if (P.nap && P.nap.end) rest(); // a próxima já fica na tela, pausada
+  }
   const note = (c, id) => (c.past = [...c.past.filter((x) => x !== id), id]);
   function go(pos, autoplay = true, o) {
     const c = P.ctx;
@@ -577,7 +582,7 @@
   async function next(manual = true) {
     if (manual) fresh();
     const o = { ask: manual };
-    if (!manual && P.repeat === 'one' && loadedId === P.current) {
+    if (!manual && P.repeat === 'one' && P.current && loadedId === P.current) {
       newListen();
       lastTime = 0;
       audio.currentTime = 0;
@@ -668,44 +673,33 @@
     return pos < 0 ? null : c.ids[c.order[pos]];
   }
 
-  // Uma pausa do elemento pode chegar um pouco antes do aviso do sistema. Só o aviso
-  // explícito arma a volta. A janela coincide com a espera da notificação em nativo.js.
+  /* Outro som precisa da saída: uma ligação, um vídeo, a voz do mapa. A Trilha não disputa nem adivinha: abrir a janela ou
+     acender a tela não diz nada sobre quem está usando o som.
+     No Android, quem pausa a música é o navegador, e é ele que a faz tocar de novo no fim: away fica 'volta'. Se nesse
+     meio-tempo alguém pausou (o timer, o fone que saiu do lugar), ela não volta: 'fica'. */
+  let away = '';
+  // No iPhone, o navegador avisa (navigator.audioSession), e quem pausa e volta é a Trilha. A pausa dele pode chegar um
+  // pouco antes do aviso.
   let externalPause = -Infinity;
-  function attenuate(on) {
-    if (duck === on) return;
-    duck = on;
-    applyVolume();
+  function interrupt() {
+    if (P.interrupted || !P.current || audio.ended || (!wants && performance.now() - externalPause > 600)) return;
+    P.interrupted = true;
+    // Se o primeiro play ainda aguarda o evento playing, ele vai receber AbortError.
+    if (loadedId === P.current && !audio.paused) P.loading = false;
+    halt();
   }
-  function focus(action) {
-    if (action === 'reduzir') return attenuate(wants && !P.interrupted);
-    if (action === 'perder') return pause();
-    if (action === 'interromper') {
-      if (P.interrupted || !P.current || audio.ended || (!wants && performance.now() - externalPause > 600)) return;
-      P.interrupted = true;
-      // Se o primeiro play ainda aguarda o evento playing, ele vai receber AbortError.
-      if (loadedId === P.current && !audio.paused) P.loading = false;
-      halt();
-      return;
-    }
-    if (action !== 'devolver') return;
-    attenuate(false);
-    if (!P.interrupted) return;
-    if (P.nap && P.nap.at <= Date.now()) return rest();
-    play();
-  }
-  // Sem a ponte do Android, só volta por um sinal de áudio. Abrir a janela ou
-  // acender a tela não diz nada sobre quem está usando o som.
-  const session = !V.nativo.focus && navigator.audioSession;
+  const session = navigator.audioSession;
   if (session && session.addEventListener) {
     session.addEventListener('statechange', () => {
-      if (session.state === 'interrupted') focus('interromper');
-      else if (session.state === 'active') focus('devolver');
+      if (session.state === 'interrupted') interrupt();
+      else if (session.state === 'active' && P.interrupted) P.nap && P.nap.at <= Date.now() ? rest() : play();
     });
   }
 
   function play() {
     P.interrupted = false;
     externalPause = -Infinity;
+    away = '';
     unlock();
     if (!P.current) {
       const all = L.sorted([...L.tracks.keys()], 'artist');
@@ -729,10 +723,10 @@
   };
   function halt() {
     externalPause = -Infinity;
+    if (away) away = 'fica';
     wants = false; // se a música ainda está abrindo, ela fica pronta, mas não começa
     V.emenda.drop(); // antes dela, senão a notificação continuaria dizendo que toca
     audio.pause();
-    attenuate(false);
     V.emit('state');
   }
   const toggle = () => (isOn() ? pause() : play());
@@ -882,7 +876,8 @@
 
   /* ---------- eventos do <audio> ---------- */
   audio.addEventListener('play', () => {
-    if (P.interrupted && !audio.paused) return audio.pause();
+    if ((P.interrupted || (away === 'fica' && !wants)) && !audio.paused) return audio.pause();
+    away = '';
     if (loadedId && isPlaying()) wants = true; // também quando é o sistema que retoma, depois de uma ligação
     V.emit('state');
   });
@@ -890,7 +885,8 @@
     // Ninguém da Trilha pausou, e a música não acabou: o sistema precisou do som (uma ligação, outro app).
     if (wants && audio.paused && !P.loading && loadedId === P.current && !audio.ended) {
       externalPause = performance.now();
-      if (!V.nativo.focus && !session && !how.ask && audio.currentTime < 2) held(L.tracks.get(P.current));
+      away = 'volta';
+      if (!session && !how.ask && audio.currentTime < 2) held(L.tracks.get(P.current));
       else wants = false;
     }
     V.emit('state');
@@ -904,8 +900,7 @@
   audio.addEventListener('waiting', () => V.emit('state'));
   audio.addEventListener('ended', () => {
     if (!loadedId || loadedId !== P.current) return; // a de antes acabou com a nova abrindo: a nova já vem
-    next(false);
-    if (P.nap && P.nap.end) rest(); // a próxima já fica na tela, pausada
+    finished();
   });
   audio.addEventListener('loadedmetadata', () => {
     const t = L.tracks.get(loadedId);
@@ -1091,9 +1086,10 @@
       }
       P.muted = !!s.muted;
       P.rg = !!s.rg;
-      P.queue = relinked(s.queue || []).filter((id) => L.tracks.has(id));
+      // Um estado estragado (outra versão, gravação cortada) não pode impedir a Trilha de abrir.
+      P.queue = relinked(Array.isArray(s.queue) ? s.queue.filter((id) => typeof id === 'string') : []).filter((id) => L.tracks.has(id));
       const c = s.ctx;
-      const valid = c && Array.isArray(c.ids) && Array.isArray(c.order) && c.ids.length === c.order.length && c.pos >= 0 && c.pos < c.order.length;
+      const valid = c && Array.isArray(c.ids) && Array.isArray(c.order) && c.ids.length === c.order.length && Number.isInteger(c.pos) && c.pos >= 0 && c.pos < c.order.length && new Set(c.order).size === c.order.length;
       if (valid && c.order.every((i) => Number.isInteger(i) && i >= 0 && i < c.ids.length)) P.ctx = relink(c);
       P.fromQueue = !!s.fromQueue && !!P.ctx;
       inList = listIds();
@@ -1124,10 +1120,13 @@
   // A biblioteca mudou (remoções): tira do player o que sumiu.
   V.on('library', () => {
     P.queue = P.queue.filter((id) => L.tracks.has(id));
-    if (P.ctx) P.ctx = P.ctx.ids.every((id) => L.tracks.has(id)) ? follow(P.ctx) : pruneCtx(P.ctx);
-    if (P.current && !L.tracks.has(P.current)) {
+    const c = P.ctx;
+    const cut = P.current && !L.tracks.has(P.current);
+    // Nada sobrou da que saiu para trás: a que viria a seguir é a primeira da lista, e não a segunda.
+    const first = cut && c && !c.order.slice(0, c.pos + 1).some((i) => L.tracks.has(c.ids[i]));
+    if (c) P.ctx = c.ids.every((id) => L.tracks.has(id)) ? follow(c) : pruneCtx(c);
+    if (cut) {
       P.interrupted = false;
-      attenuate(false);
       token++; // um load() dessa música ainda esperando o arquivo não pode mais tocá-la
       wants = false;
       V.retro.end();
@@ -1141,8 +1140,16 @@
       try {
         if (navigator.mediaSession) navigator.mediaSession.metadata = null; // a notificação não fica com a que saiu
       } catch {}
-      V.emit('state');
-      V.emit('track', null);
+      // A lista não acaba com ela: a que viria a seguir fica na tela, pausada.
+      const p = first && P.ctx ? findFrom(0, 1) : -1;
+      const queued = P.queue.some(ok);
+      if (p >= 0 && !queued) go(p, false);
+      else {
+        if (p >= 0) P.queue.push(P.ctx.ids[P.ctx.order[p]]); // as da fila vêm antes, e a primeira da lista não é pulada
+        next(false);
+        halt();
+      }
+      if (!P.current) V.emit('track', null);
     }
     V.emit('queue');
   });
@@ -1165,7 +1172,7 @@
   };
 
   Object.assign(P, {
-    unlock, focus, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
+    unlock, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
     playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, sleepIn, level, restore, isPlaying, isOn, time, duration, retry, flush,
     isBusy: () => wants || P.interrupted, // também no instante entre uma música e outra
     isLoaded: () => loadedId === P.current,

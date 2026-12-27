@@ -1092,6 +1092,7 @@
   /* ---------- importação ---------- */
   const trackId = (path, size, inDir) => 't' + u.hashId(inDir ? 'p:' + path.toLowerCase() : 'f:' + path.toLowerCase() + '|' + size);
   const dirOf = (p) => p.slice(0, Math.max(0, p.lastIndexOf('/')));
+  const baseDir = (p) => dirOf(p).split('/').pop();
   const baseOf = (p) => p.slice(p.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '').toLowerCase();
 
   // Lista {path, file?, handle?} → separa áudio, imagens e .lrc por pasta.
@@ -1233,6 +1234,7 @@
         let cover = null;
         if (meta.picture) cover = await coverFromBytes(meta.picture.data, meta.picture.mime);
         if (!cover) cover = await dirCover(dirOf(e.path));
+        if (!cover && DISC_DIR.test(baseDir(e.path))) cover = await dirCover(dirOf(dirOf(e.path))); // "Álbum/CD2": a do álbum
         if (cover) claimed.add(cover);
         let lyrics = meta.lyrics;
         const side = lrcs.get(dirOf(e.path) + '/' + baseOf(e.path));
@@ -1363,12 +1365,15 @@
   }
 
   /* ---------- fontes de arquivos ---------- */
-  async function walk(dir, prefix, out) {
+  // failed recebe as pastas de dentro que não abrem (lost+found, System Volume Information…): a leitura segue sem elas.
+  // A própria pasta vinculada não abrir é um erro, e sobe.
+  async function walk(dir, prefix, out, failed) {
     for await (const [name, h] of dir.entries()) {
       if (name.startsWith('.')) continue;
       const path = prefix + '/' + name;
-      if (h.kind === 'directory') await walk(h, path, out);
-      else if (AUDIO.test(name) || IMAGE.test(name) || LRC.test(name)) out.push({ path, handle: h });
+      if (h.kind === 'directory') {
+        await walk(h, path, out, failed).catch(() => failed.push(path.toLowerCase() + '/'));
+      } else if (AUDIO.test(name) || IMAGE.test(name) || LRC.test(name)) out.push({ path, handle: h });
     }
     return out;
   }
@@ -1388,7 +1393,12 @@
     // O id é interno (vem do nome antigo do app): o navegador lembra por ele a última pasta escolhida.
     const dir = await window.showDirectoryPicker({ id: 'vitrola-musica', mode: 'read' });
     for (const r of L.roots.values()) if (r.handle && (await r.handle.isSameEntry(dir).catch(() => false))) return r;
-    const root = { id: 'd' + u.hashId(dir.name + ':' + Date.now()), name: dir.name, handle: dir, added: Date.now() };
+    // Outra pasta de mesmo nome (a "Música" do computador e a do HD): o endereço das músicas começa pelo nome dela, e as duas
+    // dividiriam as mesmas. A segunda ganha um número. A primeira fica como está, com as curtidas e contagens dela.
+    const taken = new Set([...L.roots.values()].map((r) => r.name.toLowerCase()));
+    let name = dir.name;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${dir.name} (${n})`;
+    const root = { id: 'd' + u.hashId(dir.name + ':' + Date.now()), name, handle: dir, added: Date.now() };
     await store.put('roots', root).catch(() => {});
     L.roots.set(root.id, root);
     return root;
@@ -1398,13 +1408,16 @@
   // tudo levaria junto curtidas, contagens e as cópias nos outros aparelhos. Nesse caso, só com a resposta de
   // ask({ root, gone, total }); sem ela, as músicas ficam (job.kept).
   async function scanRoot(root, ask) {
-    const entries = await walk(root.handle, root.handle.name, []);
+    const failed = [];
+    const entries = await walk(root.handle, root.name, [], failed);
     const job = await importEntries(entries, { mode: 'link', rootId: root.id });
+    job.unread = failed.length; // o que está nelas não conta como sumido
     if (!job.cancel) {
       const seen = new Set();
       for (const e of entries) if (AUDIO.test(e.path)) seen.add(e.path.toLowerCase());
       const here = () => [L.tracks, L.spare].flatMap((m) => [...m.values()].filter((t) => t.rootId === root.id));
-      const missing = () => here().filter((t) => !seen.has(t.path.toLowerCase())).map((t) => t.id);
+      const away = (p) => !seen.has(p) && !failed.some((f) => p.startsWith(f));
+      const missing = () => here().filter((t) => away(t.path.toLowerCase())).map((t) => t.id);
       const songs = (ids) => new Set(ids.map(shown)).size;
       // Um arquivo que só mudou de nome ou de pasta acabou de entrar com o endereço novo: a música dele não sumiu.
       const lost = (ids) => {
@@ -1757,7 +1770,8 @@
   function recentSources(limit = 8) {
     const out = [];
     const seen = new Set();
-    const exists = { album: L.albums, artist: L.artists, playlist: L.playlists, genre: L.genres, decade: L.decades };
+    // Sem protótipo: um tipo estranho, vindo de um backup ("constructor"), não acha nada.
+    const exists = { __proto__: null, album: L.albums, artist: L.artists, playlist: L.playlists, genre: L.genres, decade: L.decades };
     for (const h of L.history) {
       if (!L.tracks.has(h.id)) continue;
       const s = h.src;
@@ -1772,9 +1786,21 @@
     return out;
   }
   // Mix do dia: até 40 músicas sorteadas com a semente do dia, no máximo 3 por artista.
+  // Um sorteio que é o mesmo o dia todo: cada item tira um número a partir do id dele e do dia, e a ordem é a dos números.
+  // Embaralhar a lista não serve: a ordem dela muda ao recarregar, e uma música que entra ou sai mudaria o sorteio inteiro.
+  const drawn = (items, seed) => {
+    const nums = new Float64Array(items.length); // o número tirado (32 bits) e, no fim dele, a posição do item (21 bits)
+    items.forEach(({ id }, i) => {
+      let h = seed;
+      for (let k = 0; k < id.length; k++) h = Math.imul(h ^ id.charCodeAt(k), 16777619);
+      h = Math.imul(h ^ (h >>> 16), 2246822507);
+      h = Math.imul(h ^ (h >>> 13), 3266489909);
+      nums[i] = ((h ^ (h >>> 16)) >>> 0) * 2 ** 21 + i;
+    });
+    return Array.from(nums.sort(), (n) => items[n % 2 ** 21]);
+  };
   function dailyMix() {
-    const rnd = u.rng(u.daySeed());
-    const pool = u.shuffle([...L.tracks.values()].filter(available), rnd);
+    const pool = drawn([...L.tracks.values()].filter(available), u.daySeed());
     const per = new Map();
     const out = [];
     for (const t of pool) {
@@ -1790,7 +1816,7 @@
   function rediscover(limit = 10) {
     const month = Date.now() - 30 * 864e5;
     const list = [...L.albums.values()].filter((a) => !a.loose && (a.lastPlayed || 0) < month);
-    return u.shuffle(list, u.rng(u.daySeed() + 7)).slice(0, limit).map((a) => a.id);
+    return drawn(list, u.daySeed() + 7).slice(0, limit).map((a) => a.id);
   }
 
   /* ---------- sugestões para uma playlist ---------- */
@@ -1957,7 +1983,12 @@
     );
   }
   async function importBackup(text) {
-    const data = JSON.parse(text);
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error('Este arquivo não é um backup da Trilha.');
+    }
     // Backups feitos quando o app se chamava Vitrola (até a 1.2) ou Onda (primeira publicação da
     // 1.3) continuam valendo.
     if (!data || !['trilha', 'onda', 'vitrola'].includes(data.app) || !Array.isArray(data.tracks)) throw new Error('Este arquivo não é um backup da Trilha.');
@@ -1977,6 +2008,7 @@
     let matched = 0;
     const touched = [];
     for (const b of data.tracks) {
+      if (!b || typeof b !== 'object') continue; // uma linha estragada não derruba a restauração inteira
       const file = byPath.get(String(b.path || '').toLowerCase() + '|' + b.size) || byFile.get(fileKey(b));
       const t = find(b.id) || (file && find(file.id));
       if (!t) continue;

@@ -12,6 +12,31 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // O laço de uma tela que anda com a música. run: no próximo quadro. later: só daqui a ms, porque o relógio, a barrinha e o
+  // verso mudam poucas vezes por segundo, e acordar a cada quadro só gastava bateria. Com a página escondida, o quadro não
+  // vem, e ele espera.
+  const pacer = (draw) => {
+    let raf = 0;
+    let nap = 0;
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(nap);
+      raf = nap = 0;
+    };
+    const run = () => {
+      clearTimeout(nap);
+      nap = 0;
+      raf = raf || requestAnimationFrame((now) => {
+        raf = 0;
+        draw(now);
+      });
+    };
+    const later = (ms) => {
+      if (!raf && !nap) nap = setTimeout(run, ms);
+    };
+    return { run, later, stop, get on() { return !!(raf || nap); } };
+  };
+  const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'); // o behavior de uma rolagem
 
   const fmtTime = (s) => {
     s = Math.max(0, Math.floor(s || 0));
@@ -174,8 +199,8 @@
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
   };
   // Cor de destaque a partir da cor da capa, com contraste garantido; null se a capa é cinza demais.
-  // Claro: texto branco sobre o destaque (e destaque sobre o branco) com pelo menos 5:1.
-  // Escuro: texto quase preto (--on-accent) sobre o destaque com pelo menos 5:1.
+  // Texto sobre o destaque (branco no claro, --on-accent no escuro) com pelo menos 5:1, e o destaque sobre o fundo que
+  // menos contrasta com ele (--panel no claro, --raise no escuro) com pelo menos 4,5:1.
   // Começa no tom mais vivo e escurece (claro) ou clareia (escuro) até chegar lá.
   function accentFrom(rgb, dark) {
     if (!rgb) return null;
@@ -183,9 +208,10 @@
     if (s < 0.14) return null;
     const sat = clamp(s, 0.5, 0.85);
     const ref = dark ? [26, 10, 11] : [255, 255, 255];
+    const base = dark ? [30, 30, 34] : [240, 240, 242];
     for (let i = 0; i <= 14; i++) {
       const c = hslToRgb(h, sat, dark ? 0.62 + i * 0.02 : 0.46 - i * 0.02);
-      if (contrast(c, ref) >= 5) return c;
+      if (contrast(c, ref) >= 5 && contrast(c, base) >= 4.5) return c;
     }
     return null;
   }
@@ -284,7 +310,7 @@
   const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
   V.u = {
-    $, $$, esc, clamp, sleep, fmtTime, fmtLong, fmtBytes, num, plural, norm, cmp, hashId, hashBytes, debounce, throttle,
+    $, $$, esc, clamp, sleep, pacer, glide, fmtTime, fmtLong, fmtBytes, num, plural, norm, cmp, hashId, hashBytes, debounce, throttle,
     rng, shuffle, daySeed, greeting, isTyping, rgbToHsl, hslToRgb, accentFrom, luminance, contrast, dominantColor, hueOf, icon, readText,
   };
 
@@ -294,7 +320,7 @@
   // aparelhos (listen, removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '2.0';
+  V.versao = '2.0.1';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

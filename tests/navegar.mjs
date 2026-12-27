@@ -217,6 +217,57 @@ async function computador() {
     }
   });
 
+  await step('nas abas, as setas do teclado vão para a vizinha; depois de um clique, continuam a andar na música', async () => {
+    // Onde está o foco, e a aba escolhida: devem ser a mesma.
+    const tab = (list) => js((list) => {
+      const all = [...document.querySelectorAll(list + ' [role="tab"]')];
+      const on = all.findIndex((x) => x.getAttribute('aria-selected') === 'true');
+      return { n: all.length, on, focus: all.indexOf(document.activeElement) };
+    }, list);
+    const walk = async (list, where) => {
+      const { n } = await tab(list);
+      ok(n > 1, where + ': sem abas');
+      await p.keyboard.press('Tab'); // o foco chega pelo teclado
+      await p.locator(list + ' [role="tab"][aria-selected="true"]').focus();
+      for (const [key, to] of [['Home', 0], ['ArrowRight', 1], ['End', n - 1], ['ArrowRight', 0], ['ArrowLeft', n - 1], ['ArrowLeft', (2 * n - 2) % n]]) {
+        await p.keyboard.press(key);
+        const is = await tab(list);
+        ok(is.on === to && is.focus === to, `${where}, ${key}: devia ir para a aba ${to}: ${JSON.stringify(is)}`);
+      }
+    };
+    await js(() => (V.player.pause(), V.player.seek(2)));
+    await p.keyboard.press('f');
+    await until(() => !document.querySelector('#np').hidden, null, 'F abrir');
+    const at = await js(() => V.player.time());
+    await walk('#np', '“Tocando agora”');
+    ok(Math.abs((await js(() => V.player.time())) - at) < 0.3, 'as setas nas abas andaram na música');
+    await p.click('#np #tab-cover');
+    await p.keyboard.press('ArrowRight');
+    ok((await js(() => V.player.time())) > at + 4, 'depois de um clique na aba, a seta devia andar na música');
+    await p.keyboard.press('Escape');
+    await until(() => document.querySelector('#np').hidden, null, 'Esc fechar');
+    await js(async () => {
+      await V.eq.commit(V.curvas.lines('curva rock = +4 +3 +1 0 -1 0 +1 +2 +3 +3\nVários | * | rock'), 'colar');
+      V.ui.go('equalizador');
+    });
+    await walk('#ez', 'equalizador');
+    await js(() => V.eq.commit([], 'excluir'));
+  });
+
+  await step('uma pergunta diz o texto dela junto com o título, e quem já tem um texto só para o leitor de tela fica com ele', async () => {
+    void js(() => void V.ui.confirmDlg('Excluir a playlist?', 'As músicas <b> continuam na biblioteca.', 'Excluir', true));
+    await p.waitForSelector('.dlg');
+    const said = () => js(() => {
+      const d = document.querySelector('.dlg');
+      const id = d.getAttribute('aria-describedby');
+      return { text: id ? document.getElementById(id)?.textContent : null, ids: new Set([...document.querySelectorAll('[id]')].map((x) => x.id)).size === document.querySelectorAll('[id]').length };
+    });
+    const a = await said();
+    ok(a.text === 'As músicas <b> continuam na biblioteca.' && a.ids, JSON.stringify(a));
+    await p.keyboard.press('Escape');
+    await until(() => !document.querySelector('.dlg'), null, 'a pergunta fechar');
+  });
+
   await step('“Ver atalhos”, em Ajustes, abre a lista, e o foco volta para o botão', async () => {
     await p.click('.side [data-nav="ajustes"]');
     await p.click('[data-act="keys"]');
@@ -273,6 +324,14 @@ async function celular() {
       await until((up) => V.ui.route.v === up, up, `de ${v}, voltar levar a ${up}`);
       ok(await js(() => V.ui.hist.length === 1), 'voltar não devia empilhar telas');
     }
+    // O Voltar do Android faz o mesmo que a seta. Na aba, ele sai da Trilha: não há mais nada aqui para ele.
+    await js(() => V.ui.go('curtidas'));
+    await until(() => location.hash === '#curtidas', null, 'o endereço mudar');
+    await p.reload();
+    await p.waitForSelector('html.ready');
+    await g.back();
+    ok(await js(() => V.ui.route.v === 'biblioteca' && V.ui.hist.length === 1), 'o Voltar do Android devia levar à aba: ' + (await js(() => V.ui.route.v)));
+    ok(!(await js(() => V.ui.goBack())), 'na aba, o Voltar é do sistema');
     // Com uma tela anterior, é ela que volta.
     await js(() => (V.ui.go('inicio'), V.ui.go({ v: 'album', id: [...V.lib.albums.keys()][0] })));
     await back.tap();

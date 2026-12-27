@@ -40,7 +40,7 @@
   let watcher = null;
   function armBack() {
     if (!ANDROID) return;
-    const need = backs.length > 0 || UI.hi > 0;
+    const need = backs.length > 0 || UI.hi > 0 || !!upper();
     if (need === !!watcher) return;
     if (!need) {
       const w = watcher;
@@ -61,7 +61,7 @@
   // false quando não há nada para fechar nem tela para voltar.
   function goBack() {
     const top = backs.pop();
-    if (!top && UI.hi <= 0) return false;
+    if (!top && UI.hi <= 0 && !upper()) return false;
     if (top) top.fn();
     else step(-1);
     armBack();
@@ -97,9 +97,9 @@
     // sem tom (nada tocando), o CSS usa o coral do logo
     return `<span class="cover ph${cls}"${o.hue == null ? '' : ` style="--h:${o.hue}"`} ${label}></span>`;
   }
-  function mosaic(covers, hue) {
+  function mosaic(covers, hue, full) {
     if (!covers.length) return cover(null, { hue });
-    if (covers.length < 4) return cover(covers[0]);
+    if (covers.length < 4) return cover(covers[0], { full });
     return `<div class="mosaic">${covers.map((c) => cover(c)).join('')}</div>`;
   }
   const artistId = (name) => {
@@ -767,7 +767,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!$('#np').hidden && !opts.keepNp) closeNp();
     if (UI.mobile.matches && !$('#queue').hidden) toggleQueue(false);
     if (sameRoute(route, UI.route) && !opts.force) {
-      main.scrollTo({ top: 0, behavior: 'smooth' });
+      main.scrollTo({ top: 0, behavior: u.glide() });
       return;
     }
     keepPlace();
@@ -1373,6 +1373,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         .map((a, i) => `<button class="btn${a.primary ? ' primary' : ''}${a.danger ? ' danger' : ''}" data-i="${i}">${esc(a.label)}</button>`)
         .join('')}</div></div>`;
       const box = scrim.firstElementChild;
+      const said = box.querySelector(':scope > p:not([id])'); // o leitor de tela lê o texto junto com o título, e não só o botão com o foco
+      if (said) (said.id = id + 'p'), box.setAttribute('aria-describedby', said.id);
       const done = (v) => {
         if (!openDialogs.delete(done)) return; // já fechou
         back();
@@ -1500,12 +1502,25 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     el.keep = o.keep;
     while (box.children.length >= 2) ([...box.children].find((x) => !x.keep) || box.firstElementChild).remove();
     box.append(el);
-    // O tempo só conta com a janela à vista: um aviso que surge com ela minimizada espera a pessoa voltar.
+    // O tempo só conta com a janela à vista: um aviso que surge com ela minimizada espera a pessoa voltar. E para enquanto o
+    // mouse está em cima dele ou o teclado está no botão: ninguém perde um "Desfazer" no meio do caminho.
+    let left = o.ms || (o.action ? 8000 : 3200);
+    let at = 0;
+    let timer = 0;
+    let over = false;
     const count = () => {
-      if (document.hidden) return;
-      document.removeEventListener('visibilitychange', count);
-      setTimeout(() => el.remove(), o.ms || (o.action ? 6000 : 3200));
+      if (!el.isConnected) return document.removeEventListener('visibilitychange', count);
+      clearTimeout(timer);
+      if (at) left = Math.max(1500, left - (Date.now() - at));
+      at = 0;
+      if (document.hidden || over || el.contains(document.activeElement)) return;
+      at = Date.now();
+      timer = setTimeout(() => (el.remove(), count()), left);
     };
+    el.addEventListener('pointerenter', (e) => ((over = e.pointerType === 'mouse'), count()));
+    el.addEventListener('pointerleave', () => ((over = false), count()));
+    el.addEventListener('focusin', count);
+    el.addEventListener('focusout', () => setTimeout(count));
     document.addEventListener('visibilitychange', count);
     count();
   }
@@ -1558,19 +1573,15 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     for (const id of ['#t-dur', '#np-dur']) put($(id), u.fmtTime(dur));
     if (at !== line) $('#bar-line').style.width = (line = at) / 10 + '%';
   }
-  let raf = 0;
   const fluxoOn = () => !!(V.fluxo && V.fluxo.on);
   // Com o Fluxo na frente, a barra fica parada (o Fluxo desenha o próprio progresso) e volta ao fechar.
-  function loop() {
-    raf = 0;
+  const pace = u.pacer(() => {
     if (fluxoOn()) return;
     paintTime();
     if (!bar.dragging) W.tick();
-    if (P.isPlaying()) raf = requestAnimationFrame(loop);
-  }
-  function startLoop() {
-    if (!raf) raf = requestAnimationFrame(loop);
-  }
+    if (P.isPlaying()) pace.later(W.due(100));
+  });
+  const startLoop = pace.run;
   for (const el of [bar.seek, $('#np-seek')]) {
     el.addEventListener('input', () => {
       if (!bar.dragging) bar.track = P.current;
@@ -2041,9 +2052,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     afterImport(job);
     return job;
   }
+  // Pastas de dentro que o sistema não deixou abrir (library.js, walk): as músicas delas ficam como estavam.
+  const unread = (n) => u.plural(n, 'pasta não abriu', 'pastas não abriram');
   function afterImport(job) {
     hideTask();
-    if (!job || !job.total) return toast(job && job.kept ? `Nenhuma música na pasta agora. ${job.kept === 1 ? 'A que ela tinha continua' : `As ${u.num(job.kept)} que ela tinha continuam`} na biblioteca.` : 'Nenhum arquivo de áudio encontrado nessa pasta.', { ms: 5000 });
+    const shut = job && job.unread ? unread(job.unread) : '';
+    if (!job || !job.total) return toast((job && job.kept ? `Nenhuma música na pasta agora. ${job.kept === 1 ? 'A que ela tinha continua' : `As ${u.num(job.kept)} que ela tinha continuam`} na biblioteca.` : 'Nenhum arquivo de áudio encontrado nessa pasta.') + (shut && ` ${shut}.`), { ms: 5000 });
     const parts = [];
     if (job.added) parts.push(u.plural(job.added, 'música adicionada', 'músicas adicionadas'));
     const had = job.updated + job.twins; // o mesmo arquivo, ou outro da mesma música
@@ -2052,6 +2066,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (job.removed) parts.push(u.plural(job.removed, 'sumiu da pasta', 'sumiram da pasta'));
     if (job.kept) parts.push(u.plural(job.kept, 'ausente continua', 'ausentes continuam') + ' na biblioteca');
     if (job.failed) parts.push(u.plural(job.failed, 'com erro', 'com erro'));
+    if (shut) parts.push(shut);
     if (job.cancel) parts.unshift('Importação interrompida');
     toast(parts.join(' · ') || 'Pronto', { ms: 5000 });
     if (job.quota) toast('Falta espaço neste aparelho: as músicas que não couberam tocam só até você fechar a Trilha.', { ms: 9000 });
@@ -2131,6 +2146,13 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const msg = src && src.type === 'songs' ? 'Todas as suas músicas já tocaram.' : shuffle ? `Todas as músicas ${name ? 'de ' + name : 'da lista'} já tocaram.` : `${name || 'A lista'} terminou.`;
     toast(msg, { key: 'parou', keep: true, ms: 8000, action: 'Tocar de novo', run: () => P.play() });
   });
+  // O aparelho encheu (store.js). O aviso volta de meia em meia hora, e não a cada gravação que falha.
+  let fullAt = -Infinity;
+  V.on('store-full', () => {
+    if (performance.now() - fullAt < 30 * 60e3) return;
+    fullAt = performance.now();
+    toast('Este aparelho está sem espaço. Curtidas, playlists e contagens feitas agora se perdem ao fechar a Trilha. Libere espaço para ela voltar a guardar.', { key: 'cheio', keep: true, ms: 15000 });
+  });
   // O timer: quem volta e encontra a música parada vê que foi ele.
   V.on('play-nap', ({ min }) => {
     toast(min ? `A música parou: ${min === 60 ? 'passou 1 hora' : `passaram ${min} minutos`}.` : 'A música acabou e a Trilha parou, como combinado.', { key: 'parou', keep: true, ms: 8000, action: 'Continuar', run: () => P.play() });
@@ -2158,7 +2180,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   V.on('volume', paintVolume);
   V.on('queue', paintQueue);
   V.on('time', () => {
-    if (raf || fluxoOn()) return;
+    if (fluxoOn()) return;
+    if (pace.on) return pace.run(); // sem esperar a vez: a música pode ter pulado para outro ponto
     paintTime();
     if (!bar.dragging) W.tick();
   });
@@ -2231,7 +2254,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, napMenu, rowMenu, ctxMenu, aheadMenu, playlistSub, addTo, newPlaylist, nextName,
     renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, clearQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, leaveTo, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, npGo, paintNp, paintVerso, fromHTML,
-    addFolder, addFiles, askGone, importFlow, showTask, hideTask, likedIds, artistTracks,
+    addFolder, addFiles, askGone, unread, importFlow, showTask, hideTask, likedIds, artistTracks,
   });
   V.ui = UI;
 })();

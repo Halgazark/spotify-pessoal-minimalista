@@ -189,7 +189,7 @@
       r.ws = ws;
       ws.onopen = () => {
         r.open = true;
-        r.tries = 0;
+        r.since = Date.now(); // a espera só volta ao começo depois de a conexão durar (onclose)
         for (const id of subs.keys()) req(r, id);
         for (const q of r.queue.splice(0)) if (!q.eph || Date.now() - q.at < 60000) ws.send(q.s);
         status();
@@ -229,6 +229,8 @@
       };
       ws.onclose = () => {
         const was = r.open;
+        if (r.since && Date.now() - r.since > 30000) r.tries = 0;
+        r.since = 0;
         r.open = false;
         r.ws = null;
         if (was) status();

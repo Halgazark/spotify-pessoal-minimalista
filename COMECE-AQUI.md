@@ -18,6 +18,8 @@ A versão **2.0** refez o **Modo CD** com menos coisas na tela: uma fileira em c
 - **⋯:** o resto, como **Personalizar CD**, a tela inteira e a volta para a **Interface Clássica**.
 - **Tocando:** o disco, a letra e os botões. Toque no verso para ver a letra inteira. **A seguir** é o botão da lista.
 
+A **2.0.1** corrige o que uma revisão do app inteiro encontrou: gasta menos bateria com a música tocando, avisa quando o aparelho enche e acerta vários detalhes ([a lista](docs/HISTORICO.md#versão-201)).
+
 As fotos dos discos de verdade são opcionais, em **Ajustes → Rótulos de CD**. O [README](README.md#clássica-ou-modo-cd) explica tudo, e o [histórico](docs/HISTORICO.md#versão-20) mostra para onde foi cada botão da versão anterior.
 
 O instalador do Android é entregue à parte: `trilha-2.0-android.apk`, também com o número 2.0. Ele entra por cima do app 2.0 ou 2.1 de dezembro, sem perder nada. Quem usa a edição independente (2.2 ou 2.3) ou o app que abre o Chrome fica com os dois, um ao lado do outro: veja [App para Android](README.md#app-para-android-apk). A independente 2.3 tem um defeito que pode parar a música logo depois de começar: passe para este. Não desinstale a Trilha antiga antes de a nova ter tudo.

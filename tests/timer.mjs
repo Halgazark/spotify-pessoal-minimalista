@@ -205,6 +205,32 @@ async function celular(width, height) {
   await g.close();
 }
 
-await computador();
+// O <audio> às vezes empaca no fim sem avisar que acabou (ended): quem passa de música é a vigia do player.js.
+async function empacada() {
+  const g = await t.open('empacada', PC, (ctx) => ctx.addInitScript(() => {
+    const every = window.setInterval;
+    window.setInterval = (f, ms, ...a) => every(f, ms === 5000 ? 400 : ms, ...a); // a vigia, mais depressa
+  }));
+  const { js, step, until } = g;
+  await step('“No fim desta música” também vale quando o fim da música não é avisado pelo navegador', async () => {
+    await g.album('Janela Aberta', 0);
+    await g.playing();
+    const list = await js(() => V.player.ctx.ids.map((id) => V.lib.tracks.get(id).title));
+    await js(() => {
+      window.__perdidos = 0;
+      V.player.audio.addEventListener('ended', (e) => (window.__perdidos++, e.stopImmediatePropagation()), { capture: true });
+      V.player.sleepIn('end');
+      V.player.seek(V.player.duration() - 1);
+    });
+    await until((x) => V.lib.tracks.get(V.player.current).title === x, list[1], 'passar para a segunda', 12000);
+    await g.toast('A música acabou e a Trilha parou');
+    await g.p.waitForTimeout(700);
+    const s = await state(g);
+    eq([s.on, s.title, s.nap, await js(() => window.__perdidos > 0)], [false, list[1], false, true], 'a segunda, pronta e pausada');
+  });
+  await g.close();
+}
+
+await Promise.all([computador(), empacada()]);
 await Promise.all([celular(360, 780), celular(320, 568)]);
 await t.done();

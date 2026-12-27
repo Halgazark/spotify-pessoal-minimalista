@@ -5,7 +5,7 @@
  * Rede primeiro, cópia guardada como reserva:
  *   - com internet, cada arquivo do app vem do servidor e a cópia guardada é renovada, então uma
  *     versão nova aparece na hora, sem nada para limpar aqui;
- *   - sem internet, ou com o servidor mudo por mais de 4 s, entra a cópia guardada;
+ *   - sem internet, com o servidor mudo por mais de 4 s ou respondendo com erro, entra a cópia guardada;
  *   - uma página nunca mistura versões: veja pages, abaixo;
  *   - ao instalar, guarda logo todos os arquivos de SHELL, para o app abrir sem internet mesmo
  *     antes de passar por todas as telas.
@@ -84,7 +84,8 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      // Só as cópias da Trilha: no GitHub Pages, todos os sites de uma pessoa dividem o mesmo endereço, e estas vêm juntas.
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && /^(vitrola|trilha)/.test(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -111,7 +112,9 @@ function isApp(url) {
 }
 // Sempre conferindo com o servidor: o cache do próprio navegador guarda os arquivos do GitHub Pages por 10
 // minutos, e logo depois de uma versão nova ele entregaria os da anterior.
-const ask = (req) => (req.cache === 'no-store' ? fetch(req) : fetch(req, { cache: 'no-cache' }));
+// Um pedido novo, com o mesmo endereço, e não o da página: com o service worker dormindo, o Chrome adianta a abertura da
+// página pelo cache dele e, a quem passa adiante o pedido original, entrega essa resposta sem consultar o servidor.
+const ask = (req) => fetch(req.url, { cache: req.cache === 'no-store' ? 'no-store' : 'no-cache', redirect: req.redirect, credentials: req.credentials });
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
@@ -123,8 +126,10 @@ self.addEventListener('fetch', (e) => {
   const from = app ? pages.get(e.clientId) : '';
   if (from === 'copia') return e.respondWith(saved(req).then((hit) => (hit ? asks(hit) : ask(req))));
   const net = ask(req);
+  // Os arquivos do app só entram na cópia todos juntos, na instalação ou em renew. Um de cada vez misturaria versões: o
+  // navegador pode encerrar o service worker, e com ele a marca de cada página (pages).
   // A cópia sai antes de a página ler a resposta (os .then rodam na ordem em que foram presos).
-  if (from !== 'nova')
+  if (!app)
     e.waitUntil(
       net
         .then((res) => {
@@ -159,7 +164,10 @@ async function saved(req) {
   return nav && hit && hit.redirected ? new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers: hit.headers }) : hit;
 }
 
-// Abre o app: o index.html do servidor ou, sem internet ou com ele mudo por mais de WAIT, a cópia guardada.
+// Uma resposta que serve: a que deu certo, ou um redirecionamento ao abrir uma página (quem o segue é o navegador).
+const good = (r) => r.ok || r.type === 'opaqueredirect';
+
+// Abre o app: o index.html do servidor ou, sem internet, com ele mudo por mais de WAIT ou com erro, a cópia guardada.
 async function open(e, net) {
   const id = e.resultingClientId;
   const old = saved(e.request);
@@ -167,8 +175,9 @@ async function open(e, net) {
   // O texto do index.html, se a resposta é mesmo ele (um redirecionamento, por exemplo, segue como veio).
   const body = (res) => (res.status === 200 && res.type === 'basic' ? res.clone().text() : null);
   const fresh = net.then(async (res) => {
+    if (!good(res)) throw new Error('resposta ' + res.status); // a página de erro do servidor não toma o lugar do app
     const [a, b] = await Promise.all([was, body(res)]);
-    return { res, nova: b !== null && a !== undefined && a !== b };
+    return { res, nova: b !== null && a !== b }; // sem cópia nenhuma (alguém a apagou), também: renew a refaz
   });
   e.waitUntil(fresh.then((x) => x.nova && renew()).catch(() => {}));
   let timer;
@@ -178,9 +187,10 @@ async function open(e, net) {
   if (got) return mark(id, got.nova ? 'nova' : ''), got.res;
   const copy = await old;
   if (copy) return mark(id, 'copia'), copy;
-  return fresh.then((x) => x.res).catch(() => Response.error());
+  return net.catch(() => Response.error()); // sem cópia: a resposta do servidor, mesmo de erro
 }
-// Troca a cópia guardada pela versão nova: tudo ou nada (addAll só grava depois que todos chegaram).
+// Troca a cópia guardada pela versão nova: tudo ou nada (addAll só grava depois que todos chegaram). O SHELL daqui ainda é
+// o da versão anterior: um arquivo que só a nova tem entra na cópia pelo pedido da página, como qualquer outro.
 let renewing = null;
 const renew = () =>
   (renewing =
@@ -193,8 +203,10 @@ const renew = () =>
 async function answer(req, net, wait) {
   let timer;
   const slow = new Promise((ok) => (timer = setTimeout(ok, wait))).then(() => saved(req)).then((hit) => hit || net);
+  // Erro do servidor: a cópia guardada, se houver; senão, a própria resposta.
+  const fine = net.then((r) => (good(r) ? r : saved(req).then((hit) => hit || r)));
   try {
-    return await Promise.race([net, slow]);
+    return await Promise.race([fine, slow]);
   } catch {
     return (await saved(req)) || Response.error();
   } finally {

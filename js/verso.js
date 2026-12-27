@@ -34,6 +34,11 @@
   // id: a música desta letra. lines: os versos com tempo, ou null. text: a letra sem tempos. i: o verso cantado.
   const W = { id: null, lines: null, text: '', i: -1, lineAt };
   W.at = (t) => lineAt(W.lines, t + LEAD);
+  // Milissegundos até o próximo verso acender, no máximo most: até lá, quem está na frente não precisa olhar o relógio.
+  W.due = (most) => {
+    const next = W.lines && W.id === V.player.current && W.lines[W.i + 1];
+    return next ? Math.min(most, Math.max(0, (next.t - LEAD - V.player.time()) * 1000)) : most;
+  };
   V.verso = W;
   if (typeof document === 'undefined') return; // no Node, só as contas (tests/fluxo.test.mjs)
 

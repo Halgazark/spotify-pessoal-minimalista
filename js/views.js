@@ -231,8 +231,11 @@
 
   /* ---------- álbuns ---------- */
   views.albuns = () => {
-    const list = liveAlbums().sort(albumSorts[sortOf('albuns')]);
-    if (!list.length) return { title: 'Álbuns', html: `<div class="view">${pageH('Álbuns', '')}${emptyBlock('album', 'Nenhum álbum ainda', 'Adicione suas músicas e os álbuns aparecem aqui, com capa e tudo.')}</div>` };
+    const list = liveAlbums().filter((a) => !a.loose).sort(albumSorts[sortOf('albuns')]); // "Faixas avulsas" não são um álbum
+    if (!list.length) {
+      const text = L.tracks.size ? 'As suas músicas não dizem de que álbum são. Todas estão em Músicas.' : 'Adicione suas músicas e os álbuns aparecem aqui, com capa e tudo.';
+      return { title: 'Álbuns', html: `<div class="view">${pageH('Álbuns', '')}${emptyBlock('album', 'Nenhum álbum ainda', text)}</div>` };
+    }
     const g = lazyGrid(list, UI.albumCard);
     UI.exportFn = () => ({ sel: '#view', rows: list.map((a) => ({ Álbum: a.title, Artista: a.artist, Ano: a.year || '', Músicas: a.tracks.length, Duração: u.fmtLong(a.duration) })) });
     return {

@@ -30,7 +30,7 @@
   const btn = (act, ic, name, disabled = false) => `<button type="button" class="ib" data-book="${act}" title="${esc(name)}" aria-label="${esc(name)}"${disabled ? ' disabled' : ''}>${icon(ic)}</button>`;
   const artOf = (a, full = false) => a.tracks
     ? UI.cover(a.cover, { full, hue: u.hueOf(a.title), fb: a.cover0 })
-    : UI.mosaic(L.playlistCovers(a), u.hueOf(a.name));
+    : UI.mosaic(L.playlistCovers(a), u.hueOf(a.name), full);
   const focus = act => fx.querySelector(`[data-book="${act}"]:not(:disabled)`)?.focus({ preventScroll: true });
 
   /* ---------- a estante ---------- */
@@ -65,7 +65,7 @@
     list.sort((a, b) => compare(a, b, sizes) || u.cmp(label(a), label(b)) || u.cmp(a.artist, b.artist));
     return k === 'album' ? list : [...['liked', 'mix'].map(UI.mixtape).filter(a => a.ids.length), ...list];
   }
-  function collect(id) {
+  function collect(id, quiet) {
     items = shelfOf(kind);
     if (kind === 'album' && only) {
       const subset = items.filter(hasArtist);
@@ -75,7 +75,7 @@
     const pos = items.findIndex(a => a.id === id);
     if (pos < 0) page = -1;
     index = pos >= 0 ? pos : Math.min(index, Math.max(0, items.length - 1));
-    draw();
+    draw(0, quiet);
   }
   function select(type, id = last[type]) {
     kind = type;
@@ -181,8 +181,8 @@
     return true;
   };
 
-  function draw(dir = 0) {
-    ++request;
+  // quiet: a coleção mudou por fora (uma capa que chegou, músicas novas), e ninguém pediu para ver outra coisa.
+  function draw(dir = 0, quiet = false) {
     watchBack();
     const a = items[index];
     fx.classList.toggle('inside', !book.hidden && page >= 0);
@@ -194,6 +194,7 @@
       chip.title = 'Voltar a todos os CDs';
     }
     if (!a) {
+      request++;
       current = null;
       page = -1;
       const none = !L.tracks.size;
@@ -211,36 +212,61 @@
     current = { a, title, sub, ids, ctx: ctxOf(a) };
     if (page > ids.length) page = 0;
     if (page === -1) shelf(dir);
-    else booklet(dir);
+    else booklet(dir, quiet);
     mark();
     V.verso.awake();
   }
 
-  // Só os cinco CDs mais próximos ficam montados. Os vizinhos passam ao centro sem piscar.
+  // A capa de uma caixa: a grande, perto do centro, e a pequena nas pontas. A que entra no lugar de outra já vem aberta,
+  // sem piscar.
+  function dress(b, a, near) {
+    const big = artOf(a, true);
+    const art = near || b.art === big ? big : artOf(a);
+    if (b.art === art) return;
+    const box = b.lastElementChild;
+    const was = b.art;
+    b.art = art;
+    if (!was) return void (box.innerHTML = art);
+    const next = document.createElement('div');
+    next.innerHTML = art;
+    const images = [...next.querySelectorAll('img')];
+    for (const img of images) img.loading = 'eager'; // fora da página, a preguiçosa nunca abriria
+    Promise.all(images.map(img => img.decode())).then(
+      () => b.art === art && box.replaceChildren(...next.childNodes),
+      () => b.art === art && (box.innerHTML = art) // na página, a que não abre dá lugar à outra (app.js)
+    );
+  }
+  // Só os cinco CDs mais próximos ficam montados. Os vizinhos passam ao centro sem piscar, e quando a coleção muda por fora
+  // cada um continua onde está, até na mão de quem o puxa.
   let settle = 0; // passando depressa por vários, só o último abre a imagem do rótulo
   function shelf(dir) {
+    request++;
     const { title, sub, ids, a: now } = current;
-    if (!dir || !$('#cd-stack')) {
+    if (!$('#cd-stack')) {
       body.innerHTML = `<div class="cd-space"><div id="cd-stack"></div></div>
         <div id="cd-caption"><div class="cd-name" aria-live="polite"><h2><span></span></h2><p></p></div>
         <div class="cd-actions"><button type="button" class="btn primary" data-book="load"></button><button type="button" class="btn" data-book="open">Encarte</button></div></div>`;
     }
     const stack = $('#cd-stack');
-    const old = new Map([...stack.children].map(b => [+b.dataset.at, b]));
+    const old = new Map([...stack.children].map(b => [b.dataset.cd, b]));
     for (let d = -2; d <= 2; d++) {
       const k = index + d;
       const a = items[k];
       if (!a) continue;
-      let b = old.get(k);
-      if (b) old.delete(k);
+      const cd = kind + ':' + a.id;
+      let b = old.get(cd);
+      if (b) old.delete(cd);
       else {
         b = document.createElement('button');
         b.type = 'button';
         b.className = 'cd-case';
-        b.dataset.at = k;
-        b.innerHTML = `<span class="cd-face" aria-hidden="true"></span><span class="cd-plastic">${artOf(a, Math.abs(d) < 2)}</span>`;
+        b.dataset.cd = cd;
+        b.innerHTML = '<span class="cd-face" aria-hidden="true"></span><span class="cd-plastic"></span>';
         stack.append(b);
       }
+      dress(b, a, Math.abs(d) < 2);
+      if (!dir) delete b.firstElementChild.dataset.done; // o rótulo pode ser outro agora
+      b.dataset.at = k;
       b.dataset.book = d ? 'choose' : 'open';
       b.dataset.offset = d;
       b.tabIndex = d ? -1 : 0;
@@ -254,9 +280,10 @@
     if (dir) settle = setTimeout(print, 110);
     else print();
     const name = $('#cd-caption h2');
-    name.firstChild.textContent = name.title = title;
+    const under = $('#cd-caption p');
+    if (name.title !== title) name.firstChild.textContent = name.title = title; // o mesmo nome não é lido de novo em voz alta
+    if (under.textContent !== sub) under.textContent = sub;
     fit();
-    $('#cd-caption p').textContent = sub;
     const main = $('#cd-caption .primary');
     main.dataset.book = ids.length ? 'load' : 'add';
     if (ids.length) return;
@@ -286,15 +313,22 @@
   }
 
   /* ---------- o encarte ---------- */
-  function booklet(dir) {
+  let printed = {}; // o que a página aberta mostra
+  function booklet(dir, quiet) {
     const { a, ids, title, sub, ctx } = current;
     const kept = reading;
     reading = null;
+    const about = id => { const t = L.tracks.get(id); return t && [id, t.title, L.artistName(t), t.duration]; };
+    const track = L.tracks.get(ids[page - 1]);
+    const look = JSON.stringify([ctx, page, title, sub, artOf(a, true), track ? [about(track.id), ids.length] : ids.map(about)]);
+    // Nada do que está à vista mudou. Um arquivo relido é outro objeto: a letra dele pode ser outra.
+    if (quiet && look === printed.look && track === printed.track && $('.cd-spread')) return;
+    printed = { look, track };
+    request++;
     const [tracks, lyrics] = pages.children;
     tracks.setAttribute('aria-pressed', String(page === 0));
     lyrics.setAttribute('aria-pressed', String(page > 0));
     lyrics.disabled = !ids.length;
-    const track = L.tracks.get(ids[page - 1]);
     const name = track ? track.title : title;
     const by = track ? L.artistName(track) : sub;
     body.innerHTML = `<div class="cd-spread">
@@ -443,7 +477,12 @@
     if (were) offReturn = UI.onBack(back);
     F.refocus('#fx-play');
   }
-  $('.cd-now').addEventListener('click', openDeck);
+  // Vale a linha inteira, e não só o botão: enquanto ela desliza para o lugar, o nome da música passa por cima dele.
+  document.getElementById('fx-stage').addEventListener('click', (e) => {
+    if (!fx.matches('.folio, .open')) return;
+    e.stopPropagation();
+    openDeck();
+  }, true);
 
   // Tirar o CD da caixa leva ao aparelho. Se já está tocando, conserva a posição.
   function insert() {
@@ -766,17 +805,23 @@
     const action = book.contains(a) && a.dataset.book;
     const pos = a.dataset.pos;
     reading = top ? { id: current?.ids[page - 1], top } : null;
-    collect(last[kind]);
+    collect(last[kind], true);
     reading = null;
+    if (a.isConnected) return;
     if (action === 'row') book.querySelector(`[data-pos="${pos}"]`)?.focus({ preventScroll: true });
     else if (action) focus(action);
   }, 180);
   for (const name of ['library', 'playlists', 'art']) V.on(name, refresh);
   V.on('like', () => current?.a.id === 'liked' && refresh());
   V.on('cd-print', key => {
+    for (const face of body.querySelectorAll('.cd-face')) delete face.dataset.done; // o de um vizinho é refeito quando ele chegar ao centro
     if (!key || (current && key === V.rotulo.keyOf(V.rotulo.edition(current.a, !current.a.tracks)))) refresh();
   });
-  V.on('lyrics', id => { if (page > 0 && id === current?.ids[page - 1]) refresh(); });
+  V.on('lyrics', id => {
+    if (page < 1 || id !== current?.ids[page - 1]) return;
+    printed = {};
+    refresh();
+  });
   for (const name of ['track', 'state']) V.on(name, mark);
   F.encarte = { show, reset, back, pick, clearReturn, find, menu, get open() { return !book.hidden && !!current; }, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, !current.a.tracks) : null };
 })();

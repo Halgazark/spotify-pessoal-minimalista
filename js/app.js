@@ -142,7 +142,7 @@
       if (!sh) return;
       const css = getComputedStyle(sh);
       const page = sh.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + parseFloat(css.columnGap); // as capas que cabem, inteiras
-      sh.scrollBy({ left: +el.dataset.dir * page, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      sh.scrollBy({ left: +el.dataset.dir * page, behavior: u.glide() });
     },
     'artist-all': () => {
       UI.route.all = !UI.route.all;
@@ -156,7 +156,7 @@
       UI.showTask('Lendo a pasta', `“${r.name}”`, 0);
       const job = await L.scanRoot(r, UI.askGone).catch(() => null);
       UI.hideTask();
-      UI.toast(job ? `“${r.name}” lida de novo: ${u.plural(job.added, 'nova', 'novas')}${job.removed ? `, ${u.plural(job.removed, 'removida', 'removidas')}` : ''}${job.kept ? `, ${u.plural(job.kept, 'ausente continua', 'ausentes continuam')} na biblioteca` : ''}` : 'Não consegui ler a pasta.');
+      UI.toast(job ? `“${r.name}” lida de novo: ${u.plural(job.added, 'nova', 'novas')}${job.removed ? `, ${u.plural(job.removed, 'removida', 'removidas')}` : ''}${job.kept ? `, ${u.plural(job.kept, 'ausente continua', 'ausentes continuam')} na biblioteca` : ''}${job.unread ? `, ${UI.unread(job.unread)}` : ''}` : 'Não consegui ler a pasta.');
     },
     unlink: async (el) => {
       const r = L.roots.get(el.dataset.id);
@@ -349,6 +349,17 @@
     // <a data-go> sem href (artistas na barra e no tocando agora, playlists da barra lateral): o
     // navegador não transforma o Enter em clique nesses links, então o clique vem daqui.
     if (k === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && t.matches && t.matches('a[data-go]:not([href])')) return e.preventDefault(), t.click();
+    // Abas (Tocando agora, equalizador, montar playlist): com o foco do teclado numa delas, as setas vão para a vizinha. Quem
+    // clicou na aba com o mouse continua a mexer na música com elas.
+    const tab = viaKeys && t.closest && t.closest('[role="tab"]');
+    if (tab && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && /^(Arrow(Left|Right)|Home|End)$/.test(k)) {
+      const all = [...tab.parentElement.querySelectorAll('[role="tab"]')];
+      const at = all.indexOf(tab) + (k === 'ArrowRight') - (k === 'ArrowLeft');
+      const to = k === 'Home' ? all[0] : k === 'End' ? all[all.length - 1] : all[(at + all.length) % all.length];
+      e.preventDefault();
+      to.click();
+      return to.focus();
+    }
     if (u.isTyping(t) || document.querySelector('.scrim')) return;
     if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight')) return V.fluxo.on ? undefined : (e.preventDefault(), UI.step(k === 'ArrowLeft' ? -1 : 1));
     if (e.ctrlKey || e.metaKey || e.altKey) return;

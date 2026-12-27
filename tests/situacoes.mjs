@@ -4,7 +4,7 @@
 //
 //   node tests/situacoes.mjs
 //   node tests/situacoes.mjs deitado telas    só alguns grupos (computador, pasta, volume, disco, dedo,
-//                                             abertura, deitado, contraste, abrir, telas)
+//                                             abertura, deitado, entalhe, pintado, contraste, abrir, telas, avisos)
 //   CAPTURAS=pasta node tests/situacoes.mjs   guarda uma foto de cada etapa que falhar
 //
 // Cada etapa nasceu de um defeito que existia na 1.7 (as do disco, na 1.7.1). O envio entre aparelhos em situações ruins fica em
@@ -999,6 +999,99 @@ async function abertura() {
     const r = await g.js(() => ({ guarda: V.store.persistent, playlist: [...V.lib.playlists.values()].some((p) => p.name === 'Guardada'), fila: V.player.queue.length }));
     eq(r, { guarda: true, playlist: true, fila: 3 }, 'na volta');
   });
+
+  await g.step('um estado do player estragado não impede a Trilha de abrir, e a música volta a tocar', async () => {
+    const ids = await g.js(() => [...V.lib.tracks.keys()]);
+    const order = ids.map((_, i) => i);
+    for (const [why, change, fila] of [
+      ['a fila não é uma lista', { queue: { length: 3 } }, 0],
+      ['a fila com lixo no meio', { queue: [null, 5, ids[1], { id: ids[2] }] }, 1],
+      ['a lista parada entre duas músicas', { queue: [], ctx: { ids, order, pos: 1.5, src: null } }, 0],
+      ['a ordem com repetidas', { queue: [], ctx: { ids, order: order.map(() => 0), pos: 2, src: null } }, 0],
+    ]) {
+      await leave(g, change);
+      await reload(g);
+      eq(await g.js(() => V.player.queue.length), fila, why);
+      await g.js(() => (V.player.play(), 0));
+      await g.playing(null);
+      const next = await g.js(() => V.player.upcoming(Infinity).next);
+      ok(new Set(next).size === next.length, `${why}: "A seguir" com repetidas`);
+      await g.js(() => V.player.pause());
+    }
+  });
+  await g.close();
+}
+
+/* =================== os avisos: o tempo deles, e o aparelho cheio =================== */
+async function avisos() {
+  const g = await t.open('avisos', PC);
+  const { js, step, until, p } = g;
+  const shown = (key) => js((key) => !!document.querySelector(`#toasts [data-key="${key}"]`), key);
+  const put = (o) => js((o) => (V.ui.toast('A playlist saiu.', { key: 'teste', action: 'Desfazer', run: () => (window.__desfez = true), ...o }), 0), o);
+
+  await step('um aviso com botão espera enquanto o mouse está em cima dele, e sai depois', async () => {
+    await put({ ms: 700 });
+    await p.hover('#toasts [data-key="teste"]');
+    await p.waitForTimeout(1800);
+    ok(await shown('teste'), 'o aviso saiu debaixo do mouse');
+    await p.click('#toasts [data-key="teste"] button');
+    ok(await js(() => window.__desfez), 'o botão devia funcionar');
+    await put({ ms: 700 });
+    await p.hover('#toasts [data-key="teste"]');
+    await p.waitForTimeout(300);
+    await p.mouse.move(200, 300);
+    await until(() => !document.querySelector('#toasts .toast'), null, 'o aviso sair', 4000);
+  });
+
+  await step('pelo teclado também: com o foco no botão, o aviso não some', async () => {
+    await put({ ms: 700 });
+    await p.focus('#toasts [data-key="teste"] button');
+    await p.waitForTimeout(1500);
+    ok(await shown('teste'), 'o aviso saiu com o foco nele');
+    await js(() => document.activeElement.blur());
+    await until(() => !document.querySelector('#toasts .toast'), null, 'o aviso sair', 4000);
+  });
+
+  await step('no tempo de sempre: sem ninguém em cima, com botão fica 8 segundos', async () => {
+    const t0 = Date.now();
+    await put({});
+    await p.mouse.move(200, 300);
+    await p.waitForTimeout(6500);
+    ok(await shown('teste'), 'saiu cedo demais');
+    await until(() => !document.querySelector('#toasts .toast'), null, 'o aviso sair', 4000);
+    ok(Date.now() - t0 < 10500, 'ficou tempo demais');
+  });
+
+  await step('o aparelho encheu: uma curtida que não coube avisa, uma vez só, e a Trilha continua funcionando', async () => {
+    await js(() => {
+      // O erro que o Chromium dá com a cota cheia: a transação é cancelada no fim.
+      const put = IDBObjectStore.prototype.put;
+      window.__cheio = true;
+      IDBObjectStore.prototype.put = function (...a) {
+        const r = put.apply(this, a);
+        if (window.__cheio && this.name !== 'media')
+          r.addEventListener('success', () => {
+            Object.defineProperty(this.transaction, 'error', { value: new DOMException('Encountered full disk while committing transaction.', 'QuotaExceededError') });
+            this.transaction.abort();
+          });
+        return r;
+      };
+      const [a, b] = [...V.lib.tracks.keys()];
+      V.lib.toggleLike(a, true);
+      V.lib.toggleLike(b, true);
+      V.lib.createPlaylist('Que não coube', [a]);
+    });
+    await g.toast('Este aparelho está sem espaço');
+    eq(await js(() => document.querySelectorAll('#toasts [data-key="cheio"]').length), 1, 'avisos');
+    eq(await js(() => [...V.lib.playlists.values()].some((x) => x.name === 'Que não coube')), true, 'a playlist na tela');
+    await js(() => {
+      window.__cheio = false;
+      document.querySelector('#toasts [data-key="cheio"]').remove();
+      V.lib.toggleLike([...V.lib.tracks.keys()][2], true);
+    });
+    await p.waitForTimeout(400);
+    ok(!(await shown('cheio')), 'com espaço de novo, nada a avisar');
+  });
   await g.close();
 }
 
@@ -1343,6 +1436,165 @@ async function deitado() {
   await g.close();
 }
 
+/* =================== o entalhe, a barra do alto e a de gestos =================== */
+// As áreas seguras de verdade, pelo protocolo do Chrome. O que se toca ou se lê fica fora delas em toda forma de tela; o
+// que rola e as caixas dos lados da estante podem passar, cortados pela borda.
+async function entalhe() {
+  const wide = (width, height) => ({ ...phone(width, height), userAgent: undefined });
+  const shapes = [
+    ['celular deitado, com o entalhe', phone(800, 360), { top: 0, left: 48, right: 48, bottom: 24 }],
+    ['celular em pé', phone(360, 780), { top: 40, left: 0, right: 0, bottom: 24 }],
+    ['tablet deitado', wide(1280, 800), { top: 24, left: 0, right: 0, bottom: 24 }],
+    ['tablet em pé', wide(800, 1280), { top: 24, left: 0, right: 0, bottom: 24 }],
+  ];
+  const one = async ([name, opts, ins]) => {
+    const g = await t.open(name, opts);
+    const cdp = await g.p.context().newCDPSession(g.p);
+    const max = Object.fromEntries(Object.entries(ins).map(([side, v]) => [side + 'Max', v]));
+    const has = await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { ...ins, ...max } }).then(() => true, () => false);
+    if (!has) console.log(`  – ${name}: este Chromium não simula as áreas seguras`);
+    else {
+      await g.step('nada que se toca ou se lê fica embaixo do entalhe nem das barras do sistema', async () => {
+        await g.js(() => V.ui.playCtx('songs'));
+        await g.playing();
+        const under = () => g.js((ins) => {
+          const out = [];
+          // Só a parte à vista: a linha de uma lista que rola é cortada pela borda da lista.
+          const seen = (e) => {
+            let { left, top, right, bottom } = e.getBoundingClientRect();
+            for (let up = e.parentElement; up; up = up.parentElement) {
+              if (getComputedStyle(up).overflowY === 'visible') continue;
+              const r = up.getBoundingClientRect();
+              [left, top, right, bottom] = [Math.max(left, r.left), Math.max(top, r.top), Math.min(right, r.right), Math.min(bottom, r.bottom)];
+            }
+            return { left, top, right, bottom, width: right - left, height: bottom - top };
+          };
+          for (const e of document.querySelectorAll('button:not(.cd-case), a[href], input, [role=slider], h1, h2, p, .toast')) {
+            const r = seen(e);
+            const [x, y] = [r.left + r.width / 2, r.top + r.height / 2];
+            if (r.width < 2 || r.height < 2 || x < 0 || y < 0 || x > innerWidth || y > innerHeight || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+            const hit = document.elementFromPoint(x, y);
+            if (!hit || !(e.contains(hit) || e.parentElement === hit)) continue; // embaixo de outra coisa
+            const off = { esquerda: ins.left - r.left, direita: r.right - innerWidth + ins.right, alto: ins.top - r.top, baixo: r.bottom - innerHeight + ins.bottom };
+            for (const [side, px] of Object.entries(off)) if (px > 1) out.push(`“${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)}” passa ${Math.round(px)} px (${side})`);
+          }
+          return out;
+        }, ins);
+        const screens = {
+          'Início, com um aviso': () => (V.ui.go('inicio'), V.ui.toast('Um aviso', { action: 'Desfazer', run() {} })),
+          'Músicas': () => V.ui.go('musicas'),
+          'a fila': () => V.ui.toggleQueue(true),
+          'Tocando agora': () => (V.ui.toggleQueue(false), V.ui.openNp()),
+          'o disco do Modo CD': () => (V.ui.closeNp(), V.fluxo.show(true, { instant: true }), V.fluxo.visual('tocando')),
+          'a Coleção': () => V.fluxo.visual('encarte'),
+        };
+        const bad = [];
+        for (const [screen, go] of Object.entries(screens)) {
+          await g.js(go);
+          await g.p.waitForTimeout(650);
+          const found = await under();
+          if (found.length) bad.push(`${screen}: ${found.slice(0, 4).join('; ')}`);
+        }
+        ok(!bad.length, bad.join(' | '));
+      });
+    }
+    await g.close();
+  };
+  await Promise.all(shapes.slice(0, 2).map(one));
+  await Promise.all(shapes.slice(2).map(one));
+}
+
+/* =================== o que a tela diz mostrar está mesmo pintado =================== */
+// Uma sombra ou uma cor pintada por cima escapa de toda medida: quem responde ao toque continua sendo o botão. Na 2.0.1 a
+// sombra do player chegou a esconder os ícones da barra de baixo, e nenhum outro teste viu. Aqui quem responde é a foto da
+// tela: no lugar de cada ícone e de cada texto à vista tem de haver mais do que a cor do fundo.
+async function pintado() {
+  const calm = (o) => ({ ...o, reducedMotion: 'reduce' });
+  const shapes = [
+    ['pintado, no celular em pé', calm(phone(360, 740))],
+    ['pintado, no celular deitado', calm(phone(800, 360))],
+    ['pintado, no computador', calm({ viewport: { width: 1250, height: 860 } })],
+    ['pintado, no computador, tema claro', calm({ viewport: { width: 1000, height: 700 }, colorScheme: 'light' })],
+  ];
+  const screens = {
+    'Início, com um aviso': () => (V.ui.go('inicio'), V.ui.toast('Um aviso', { action: 'Desfazer', run() {} })),
+    'Biblioteca': () => V.ui.go('biblioteca'),
+    'Músicas': () => V.ui.go('musicas'),
+    'um álbum': () => V.ui.go({ v: 'album', id: [...V.lib.albums.keys()][0] }),
+    'Ajustes': () => V.ui.go('ajustes'),
+    'a fila': () => V.ui.toggleQueue(true),
+    'Tocando agora': () => (V.ui.toggleQueue(false), V.ui.openNp('cover')),
+    'o disco do Modo CD': () => (V.ui.closeNp(), V.fluxo.show(true, { instant: true }), V.fluxo.visual('tocando')),
+    'a Coleção': () => V.fluxo.visual('encarte'),
+  };
+  const one = async ([name, opts]) => {
+    const g = await t.open(name, opts);
+    await g.step('cada ícone e cada texto à vista aparece mesmo na foto da tela', async () => {
+      await g.js(() => V.ui.playCtx('songs'));
+      await g.playing();
+      await g.js(() => V.player.pause());
+      const bad = [];
+      let seen = 0;
+      for (const [screen, go] of Object.entries(screens)) {
+        await g.js(go);
+        await g.p.waitForTimeout(700);
+        const png = (await g.p.screenshot({ scale: 'css' })).toString('base64');
+        const r = await g.js(async (png) => {
+          const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+          const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d', { willReadFrequently: true });
+          c.drawImage(bmp, 0, 0);
+          const out = [];
+          let n = 0;
+          // Só a parte à vista: a linha de uma lista que rola é cortada pela borda da lista.
+          const check = (e, box, what) => {
+            let { left, top, right, bottom } = box;
+            for (let up = e.parentElement; up; up = up.parentElement) {
+              const s = getComputedStyle(up);
+              if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+              const b = up.getBoundingClientRect();
+              [left, top, right, bottom] = [Math.max(left, b.left), Math.max(top, b.top), Math.min(right, b.right), Math.min(bottom, b.bottom)];
+            }
+            [left, top, right, bottom] = [Math.max(0, left), Math.max(0, top), Math.min(bmp.width, right), Math.min(bmp.height, bottom)].map(Math.round);
+            // Inteiro, ou quase: de um texto cortado pela borda pode sobrar só o espaço entre as linhas.
+            if (right - left < 6 || bottom - top < 8 || (right - left) * (bottom - top) < 0.8 * box.width * box.height) return;
+            const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+            if (!hit || !(e.contains(hit) || hit.contains(e))) return; // embaixo de outra coisa, como uma janela
+            n++;
+            const d = c.getImageData(left, top, right - left, bottom - top).data;
+            let [lo, hi] = [255, 0];
+            for (let k = 0; k < d.length; k += 4) {
+              const y = 0.3 * d[k] + 0.6 * d[k + 1] + 0.1 * d[k + 2];
+              [lo, hi] = [Math.min(lo, y), Math.max(hi, y)];
+            }
+            if (hi - lo < 24) out.push(`${what} (${left}, ${top})`);
+          };
+          for (const e of document.querySelectorAll('svg.ic')) {
+            if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+            const b = e.closest('button, a, [role=button]');
+            check(e, e.getBoundingClientRect(), 'o ícone de “' + (b ? b.getAttribute('aria-label') || b.textContent : e.parentElement.className).trim().slice(0, 24) + '”');
+          }
+          const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let x; (x = walk.nextNode()); ) {
+            const e = x.parentElement;
+            if (!x.data.trim() || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+            const range = document.createRange();
+            range.selectNodeContents(x);
+            check(e, range.getBoundingClientRect(), '“' + x.data.trim().slice(0, 24) + '”');
+          }
+          return { out, n };
+        }, png);
+        seen += r.n;
+        if (r.out.length) bad.push(`${screen}: ${r.out.slice(0, 5).join(', ')}`);
+      }
+      ok(seen > 150, `só ${seen} ícones e textos conferidos`);
+      ok(!bad.length, bad.join(' | '));
+    });
+    await g.close();
+  };
+  await Promise.all(shapes.slice(0, 2).map(one));
+  await Promise.all(shapes.slice(2).map(one));
+}
+
 /* =================== alto contraste do Windows: o que só existe como fundo some =================== */
 async function contraste() {
   const g = await t.open('alto contraste', { viewport: { width: 1200, height: 800 }, forcedColors: 'active' });
@@ -1556,6 +1808,7 @@ const only = process.argv.slice(2);
 const run = (groups) => Promise.all(Object.entries(groups).filter(([name]) => !only.length || only.includes(name)).map(([, fn]) => fn()));
 await run({ computador, pasta, volume, disco });
 await run({ dedo, abertura, deitado, contraste });
+await run({ avisos, entalhe, pintado });
 await run({ abrir });
 await run({ telas: () => Promise.all([telas('telas do computador', PC, [[1440, 900], [860, 600]]), telas('telas do celular', phone(360, 700), [[360, 700], [320, 568], [280, 600], [760, 340]])]) });
 await t.done();

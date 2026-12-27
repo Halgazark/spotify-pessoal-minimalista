@@ -618,11 +618,12 @@
       if (parent === 'ilst') mp4Item(b, s, e, type, meta);
       else if (MP4_CONTAINERS.has(type)) mp4Boxes(b, s, e, meta, type);
       else if (type === 'meta') mp4Boxes(b, ascii(b, s + 4, 4) === 'hdlr' ? s : s + 4, e, meta, type);
-      else if ((type === 'mvhd' || type === 'mdhd') && !meta.duration) {
+      else if (type === 'mvhd' || type === 'mdhd') {
         const v = b[s];
         const ts = v === 1 ? u32be(b, s + 20) : u32be(b, s + 12);
         const du = v === 1 ? u64be(b, s + 24) : u32be(b, s + 16);
-        if (ts && du) meta.duration = du / ts;
+        if (ts && du && !meta.duration) meta.duration = du / ts;
+        if (type === 'mdhd') meta.scale = ts;
       } else if (type === 'stsd' && !meta.codec) {
         const E = s + 8;
         const fmt = ascii(b, E + 4, 4);
@@ -631,6 +632,10 @@
         meta.channels = u16be(b, E + 24);
         meta.bitsPerSample = meta.lossless ? u16be(b, E + 26) : 0;
         meta.sampleRate = u16be(b, E + 32);
+        // A taxa tem 16 bits aqui: 88,2 kHz ou mais não cabe, e vem zero ou o resto. O relógio da faixa (mdhd) traz a de verdade.
+        if (meta.scale > 65535 && [0, meta.scale & 65535].includes(meta.sampleRate)) meta.sampleRate = meta.scale;
+        // O ALAC diz o que tem no bloco dele: há programas que põem 16 bits na faixa seja qual for a música.
+        if (fmt === 'alac' && ascii(b, E + 40, 4) === 'alac' && b[E + 53]) meta.bitsPerSample = b[E + 53];
       }
       p += size;
     }
@@ -651,6 +656,7 @@
       }
       p += size;
     }
+    delete meta.scale;
     if (!meta.codec) meta.codec = 'AAC';
     if (meta.duration) meta.bitrate = Math.round((r.size * 8) / meta.duration);
   }
@@ -713,14 +719,29 @@
     };
     try {
       const r = reader(file);
-      const head = await r.read(0, 262144);
       let off = 0;
-      if (ascii(head, 0, 3) === 'ID3') {
-        const size = 10 + syncsafe(head, 6) + (head[5] & 0x10 ? 10 : 0);
-        parseID3v2(size <= head.length ? head.subarray(0, size) : await r.read(0, size), meta);
-        off = size;
+      let b = await r.read(0, 262144);
+      // O ID3 vem antes do áudio. Há arquivos com dois (um programa pôs o dele sem tirar o de antes) e com zeros a mais depois
+      // dele: sem passar por tudo isso, o áudio não aparece, e a música fica com 0:00.
+      const ids = [];
+      while (ids.length < 4 && ascii(b, 0, 3) === 'ID3') {
+        const size = 10 + syncsafe(b, 6) + (b[5] & 0x10 ? 10 : 0);
+        ids.push(size <= b.length ? b.subarray(0, size) : await r.read(off, size));
+        off += size;
+        b = await r.read(off, 65536);
+        for (let k = 0; k < 64 && b.length && !b[0] && ascii(b, 4, 4) !== 'ftyp'; k++) {
+          const z = b.findIndex((x) => x);
+          off += z < 0 ? b.length : z;
+          b = await r.read(off, 65536);
+        }
       }
-      const b = off ? await r.read(off, 65536) : head;
+      // Com mais de um, vale o primeiro, o último a ser escrito; dos outros vem só o que falta nele.
+      for (const x of ids.reverse()) {
+        const { picture } = meta;
+        meta.picture = null;
+        parseID3v2(x, meta);
+        meta.picture = meta.picture || picture;
+      }
       if (ascii(b, 0, 4) === 'fLaC') await parseFLAC(r, off, meta);
       else if (ascii(b, 0, 4) === 'OggS') await parseOgg(r, meta);
       else if (ascii(b, 4, 4) === 'ftyp') await parseMP4(r, meta);

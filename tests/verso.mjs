@@ -586,6 +586,54 @@ async function computador() {
     ok(open < 60 && bar < 60, `mudanças na página em 1,5 s: ${open} com “Tocando agora” aberto, ${bar} com ele fechado`);
   });
 
+  await step('tocando, a tela descansa entre uma mudança e outra; mesmo assim, o verso acende na hora dele e acompanha um salto na hora', async () => {
+    // Em 4,4 s (um verso ou dois): quantos quadros a página pediu, e por quanto tempo seguido mostrou um verso que não era o de
+    // agora. Depois, pausada e tocando: quantos quadros ela leva para mostrar o verso de um salto.
+    const watch = (sel) =>
+      js(async (sel) => {
+        const real = window.requestAnimationFrame;
+        const W = V.verso;
+        const right = () => document.querySelector(sel).textContent === (W.lines[W.at(V.player.time())]?.s || '♪');
+        const frame = () => new Promise((r) => real.call(window, r));
+        const out = { asked: 0, late: 0, turns: 0, jumps: [] };
+        window.requestAnimationFrame = (f) => (out.asked++, real.call(window, f));
+        let [i, since] = [W.i, 0];
+        for (const end = performance.now() + 4400; performance.now() < end; ) {
+          const now = await frame();
+          if (W.i !== i) (out.turns++, (i = W.i));
+          since = right() ? 0 : since || now;
+          if (since) out.late = Math.max(out.late, Math.round(now - since));
+        }
+        window.requestAnimationFrame = real;
+        for (const play of [true, false]) {
+          if (!play) V.player.pause();
+          for (const to of [33, 9.5, 41]) {
+            V.player.seek(to);
+            let n = 0;
+            do await frame();
+            while (++n < 30 && !right());
+            out.jumps.push(n);
+            await new Promise((r) => setTimeout(r, 130)); // o próximo salto cai no meio do descanso
+          }
+        }
+        return out;
+      }, sel);
+    for (const [name, view, sel] of [['“Tocando agora”', 'agora', '#np-verso .v-now'], ['a barra', 'barra', '#bar-verso .v-now'], ['o disco girando', 'fluxo', '#fx-lyr .v-now'], ['a Coleção do Modo CD', '', '#fx-verso .v-now']]) {
+      if (view) await mode(g, view);
+      else await js(() => V.fluxo.visual('encarte'));
+      await put(g, 'mista', 20.5, true);
+      await until(() => V.player.isPlaying(), null, 'tocar');
+      await p.waitForTimeout(1200); // o disco chegou à velocidade dele, e a tela assentou
+      const s = await watch(sel);
+      const at = `${name}: ${JSON.stringify(s)}`;
+      ok(s.turns, 'nenhum verso mudou. ' + at);
+      ok(s.asked < 110 || view === 'fluxo', 'a tela trabalha a cada quadro sem precisar. ' + at); // o disco gira a cada quadro
+      ok(s.late < 120, 'o verso acendeu atrasado. ' + at);
+      ok(Math.max(...s.jumps) <= 3, 'o verso não acompanhou o salto na hora. ' + at);
+    }
+    await mode(g, 'barra');
+  });
+
   await step('uma letra que chega depois (pasta relida, outro aparelho) aparece na hora; e some quando sai', async () => {
     await put(g, 'sem', 9, true);
     ok(!(await p.locator('#bar-verso').isVisible()), 'ainda sem letra');
@@ -1074,6 +1122,22 @@ async function trechos() {
     await p.click('.tr-save');
     ok((await d).suggestedFilename().endsWith('.png'), 'salvar a imagem');
     await close();
+  });
+  await step('num navegador que não grava vídeo, só o cartão é oferecido, e a música sem letra explica por quê', async () => {
+    const old = await t.open('trechos sem gravação', { ...t.devices[PHONE], reducedMotion: 'reduce' }, (ctx) => ctx.addInitScript(() => { delete window.MediaRecorder; }));
+    await songs(old);
+    await put(old, 'mista', 8.5);
+    await mode(old, 'agora');
+    await old.p.locator('#np-share').tap();
+    await old.p.waitForSelector('.tr-save:visible, .tr-share:visible'); // o cartão
+    ok(!(await old.p.locator('.tr-modes').isVisible()) && !(await old.p.locator('.tr-make').isVisible()), 'o vídeo não devia ser oferecido: ' + (await old.p.innerText('.trecho')));
+    await old.p.click('.tr-close');
+    await old.p.waitForSelector('.trecho', { state: 'detached' });
+    await put(old, 'sem', 8.5);
+    await old.p.locator('#np-share').tap();
+    await old.p.waitForSelector('.trecho');
+    ok(/não grava vídeos/.test(await old.p.textContent('.tr-msg')) && !(await old.p.locator('.tr-make').isVisible()) && !(await old.p.locator('.tr-none').isVisible()), 'sem letra: ' + (await old.p.innerText('.trecho')));
+    await old.close();
   });
   await step('sem letra, inclui versos digitados só no trecho, sem interpretar HTML', async () => {
     await open('sem');

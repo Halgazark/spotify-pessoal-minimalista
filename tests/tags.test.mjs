@@ -86,6 +86,52 @@ let extraFailed = 0;
     if (!ok) extraFailed++;
     console.log(`${ok ? 'ok    ' : 'FALHOU'} ${name}${ok ? '' : `: veio ${JSON.stringify(m.artists)} ${m.title} ${m.error || ''}`}`);
   }
+  // MP3 com dois ID3, ou com zeros a mais depois dele: a duração e o formato vêm do áudio, e as informações, do primeiro.
+  {
+    const quadro = new Uint8Array(417);
+    quadro.set([0xff, 0xfb, 0x90, 0x00]); // MPEG 1, camada 3, 128 kbps, 44,1 kHz
+    const audio = cat(...Array(100).fill(quadro)); // 2,6 s
+    const id3 = (...fs) => { const t = cat(...fs); return cat(lat('ID3'), new Uint8Array([4, 0, 0]), ss(t.length), t); };
+    const foto = (n) => frame('APIC', cat(new Uint8Array([3]), lat('image/png'), new Uint8Array([0, 3, 0]), new Uint8Array(n).fill(7)));
+    const novo = id3(frame('TIT2', utf8('Nova')), foto(40));
+    const velho = id3(frame('TIT2', utf8('Velha')), frame('TALB', utf8('Só no velho')), foto(90));
+    for (const [name, bytes, want] of [
+      ['MP3 com dois ID3', cat(novo, velho, audio), ['Nova', 'Só no velho', 40]],
+      ['MP3 com zeros depois do ID3', cat(novo, new Uint8Array(3000), audio), ['Nova', '', 40]],
+      ['MP3 com 300 KB de zeros depois do ID3', cat(novo, new Uint8Array(300000), audio), ['Nova', '', 40]],
+      ['MP3 com zeros entre dois ID3', cat(novo, new Uint8Array(70000), velho, new Uint8Array(9), audio), ['Nova', 'Só no velho', 40]],
+    ]) {
+      const m = await globalThis.V.tags.parse(new Blob([bytes]));
+      const got = [m.title, m.album, m.picture && m.picture.data.length];
+      const ok = JSON.stringify(got) === JSON.stringify(want) && m.codec === 'MP3' && m.sampleRate === 44100 && Math.abs(m.duration - 2.6) < 0.05 && !m.error;
+      checks++;
+      if (!ok) extraFailed++;
+      console.log(`${ok ? 'ok    ' : 'FALHOU'} ${name}${ok ? '' : `: veio ${JSON.stringify([...got, m.codec, m.sampleRate, m.duration])} ${m.error || ''}`}`);
+    }
+  }
+  // M4A de 88,2 kHz ou mais: a taxa não cabe na faixa, e vem do relógio dela. O ALAC de 24 bits diz isso no bloco dele.
+  {
+    const be16 = (n) => new Uint8Array([(n >> 8) & 255, n & 255]);
+    const faixa = (fmt, campo, taxa, bits) => {
+      const cfg = fmt === 'alac' ? box('alac', be32(0), be32(4096), new Uint8Array([0, bits, 40, 10, 14, 2]), be16(255), be32(0), be32(0), be32(taxa)) : new Uint8Array(0);
+      const entrada = box(fmt, new Uint8Array(6), be16(1), be32(0), be32(0), be16(2), be16(16), be32(0), be16(campo), be16(0), cfg);
+      return cat(box('ftyp', lat('M4A '), be32(0)), box('moov', box('mvhd', be32(0), be32(0), be32(0), be32(1000), be32(3000)),
+        box('trak', box('mdia', box('mdhd', be32(0), be32(0), be32(0), be32(taxa), be32(taxa * 3)), box('minf', box('stbl', box('stsd', be32(0), be32(1), entrada)))))));
+    };
+    for (const [name, bytes, want] of [
+      ['ALAC 24/96, sem a taxa na faixa', faixa('alac', 0, 96000, 24), ['ALAC', 96000, 24]],
+      ['ALAC 24/88,2, com o resto da taxa na faixa', faixa('alac', 88200 & 65535, 88200, 24), ['ALAC', 88200, 24]],
+      ['AAC 96 kHz', faixa('mp4a', 0, 96000), ['AAC', 96000, 0]],
+      ['ALAC 16/44,1', faixa('alac', 44100, 44100, 16), ['ALAC', 44100, 16]],
+    ]) {
+      const m = await globalThis.V.tags.parse(new Blob([bytes]));
+      const got = [m.codec, m.sampleRate, m.bitsPerSample];
+      const ok = JSON.stringify(got) === JSON.stringify(want) && Math.abs(m.duration - 3) < 0.01 && !('scale' in m) && !m.error;
+      checks++;
+      if (!ok) extraFailed++;
+      console.log(`${ok ? 'ok    ' : 'FALHOU'} ${name}${ok ? '' : `: veio ${JSON.stringify([...got, m.duration])} ${m.error || ''}`}`);
+    }
+  }
   // Acentos: UTF-8 gravado como se fosse latin1 (ID3v2 com codificação 0, ou ID3v1) sai certo, e o latin1 de
   // verdade também, até onde ele se parece com UTF-8 ("Ã" no fim).
   const id3v2 = (title, artist) => { const t = cat(frame('TIT2', cat(new Uint8Array([0]), title)), frame('TPE1', cat(new Uint8Array([0]), artist))); return cat(lat('ID3'), new Uint8Array([4, 0, 0]), ss(t.length), t); };

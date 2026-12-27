@@ -125,6 +125,79 @@ await step('um peteleco passa vários CDs de uma vez, e tocar numa caixa vizinha
   ok(await js(id => V.player.current === id, playing), 'trocou a música');
   await choose('album', album);
 });
+await step('passando os CDs, a capa do meio é sempre a grande, e a caixa que já estava montada é a mesma', async () => {
+  await choose('album', 'Café Lunar');
+  ok(await js(() => [...V.lib.albums.values()].every(a => V.lib.coverURL(a.cover, true) !== V.lib.coverURL(a.cover))), 'as capas de exemplo têm dois tamanhos');
+  for (const n of [1, 2, 3]) {
+    await js(() => { window.__case = document.querySelector('[data-offset="1"]'); });
+    await p.keyboard.press('ArrowRight');
+    await until(() => document.querySelector('[data-offset="0"]') === window.__case, null, n + 'º passo: a vizinha devia passar para o meio, e não ser feita de novo');
+    await until(() => {
+      const b = document.querySelector('[data-offset="0"]');
+      const img = b.querySelector('.cd-plastic img');
+      return img && img.src === V.lib.coverURL(V.lib.albums.get(b.dataset.cd.slice(6)).cover, true) && img.complete && img.naturalWidth;
+    }, null, n + 'º passo: a capa do meio devia ser a grande');
+  }
+  // O rótulo de um CD que já passou pelo meio muda (a foto do disco chegou): ao voltar a ele, aparece o novo.
+  const printed = msg => until(() => {
+    const face = document.querySelector('[data-offset="0"] .cd-face');
+    return face.dataset.done && face._print === null && face.querySelector('canvas');
+  }, null, msg);
+  const fresh = () => js(() => !document.querySelector('[data-offset="0"] .cd-face canvas').dataset.old);
+  await p.keyboard.press('ArrowLeft');
+  await printed('o rótulo do CD do meio');
+  const key = await js(() => {
+    const b = document.querySelector('[data-offset="0"]');
+    b.querySelector('canvas').dataset.old = 1;
+    return 'cd-print:' + b.dataset.cd;
+  });
+  await p.keyboard.press('ArrowRight');
+  await printed('o rótulo do vizinho');
+  await p.keyboard.press('ArrowLeft');
+  await p.waitForTimeout(400);
+  ok(!(await fresh()), 'sem mudança, o rótulo não precisa ser desenhado de novo');
+  await p.keyboard.press('ArrowRight');
+  await js(key => V.emit('cd-print', key), key);
+  await p.waitForTimeout(300);
+  await p.keyboard.press('ArrowLeft');
+  await printed('o rótulo novo');
+  ok(await fresh(), 'o rótulo que mudou devia ser desenhado de novo');
+  await choose('album', album);
+});
+await step('uma capa que chega enquanto se puxa um CD não o tira da mão; a que é dele entra na mesma caixa', async () => {
+  const x = () => js(() => Math.round(document.querySelector('[data-offset="0"]').getBoundingClientRect().x));
+  // Com o dedo na caixa: a coleção muda por fora (a busca guardou uma capa), e o CD continua na mão.
+  await js(() => { window.__case = document.querySelector('[data-offset="0"]'); });
+  await g.swipe(290, 245, 150, 245, { steps: 12, hold: 60, during: async () => {
+    const before = await x();
+    await js(() => V.emit('art'));
+    await p.waitForTimeout(400);
+    ok(await js(() => document.querySelector('[data-offset="0"]') === window.__case), 'a caixa foi feita de novo no meio do arrasto');
+    ok(Math.abs(await x() - before) < 3, `a caixa voltou sozinha para o meio: ${before} → ${await x()}`);
+  } });
+  await p.waitForTimeout(500);
+  await choose('album', album);
+  await js(async () => {
+    const c = new OffscreenCanvas(600, 600);
+    const pen = c.getContext('2d');
+    pen.fillStyle = '#2468a0';
+    pen.fillRect(0, 0, 600, 600);
+    const cover = await V.lib.coverFromBytes(new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer()), 'image/png');
+    const b = window.__case = document.querySelector('[data-offset="0"]');
+    await V.lib.setArt('a', b.dataset.cd.slice(6), { cover, by: 'manual', src: 'arquivo', at: Date.now() });
+    window.__cover = cover;
+  });
+  const has = msg => until(() => {
+    const b = document.querySelector('[data-offset="0"]');
+    const img = b.querySelector('.cd-plastic img');
+    return b === window.__case && img?.src === V.lib.coverURL(V.lib.albums.get(b.dataset.cd.slice(6)).cover, true) && img.naturalWidth;
+  }, null, msg);
+  await until(() => V.lib.albums.get(document.querySelector('[data-offset="0"]').dataset.cd.slice(6)).cover === window.__cover, null, 'a capa do álbum mudar');
+  await has('a capa nova devia entrar na mesma caixa');
+  await js(() => V.lib.setArt('a', document.querySelector('[data-offset="0"]').dataset.cd.slice(6), null));
+  await until(() => V.lib.albums.get(document.querySelector('[data-offset="0"]').dataset.cd.slice(6)).cover !== window.__cover, null, 'a capa do arquivo voltar');
+  await has('a capa do arquivo devia voltar para a mesma caixa');
+});
 await step('abre, lê e folheia sem trocar a música. Voltar devolve a estante de uma vez', async () => {
   await tap('open');
   ok(await p.locator('.cd-row').count() === 3, 'faixas');
@@ -196,6 +269,10 @@ await step('a letra impressa acompanha a música e não puxa quem lê outro trec
     await p.mouse.up();
     await p.waitForTimeout(150);
     ok((await js(() => getSelection().toString())).length > 8 && (await view()).page === other.page, 'selecionar a letra virou a página');
+    // Uma capa que chega para outro álbum não mexe na página: ela não pisca, e o texto escolhido continua escolhido.
+    await js(() => { window.__words = document.querySelector('.cd-words'); V.emit('art'); });
+    await p.waitForTimeout(400);
+    ok(await js(() => document.querySelector('.cd-words') === window.__words && getSelection().toString().length > 8), 'a página foi feita de novo, e a seleção se perdeu');
   } finally {
     await js(() => { getSelection().removeAllRanges(); V.ui.playCtx('album:' + V.lib.albumOf.get(V.player.current), { index: 0 }); });
     await g.playing('Manhã de Domingo');
@@ -724,6 +801,30 @@ await step('Ajustes insiste quando o serviço está cheio, acha a edição em CD
   } finally {
     await p.unroute(route, mock);
   }
+});
+await step('a busca desligada e ligada no meio não conta a mesma foto duas vezes', async () => {
+  // Uma foto guardada até a 1.9.23 (sem v) é conferida de novo. A conferência demora, e a pessoa mexe no botão.
+  await js(async () => {
+    const k = 'cd-web:' + [...V.lib.albums.values()].find(a => a.title === 'Janela Aberta').id;
+    const { v, ...old } = await V.store.kv(k);
+    await V.store.put('kv', { k, v: old });
+    const real = V.lib.decodeImage;
+    const slow = new Promise(done => { window.__go = () => { V.lib.decodeImage = real; done(); }; });
+    V.lib.decodeImage = async (...x) => { await slow; return real(...x); };
+  });
+  const toggle = p.locator('#cd-set [data-act=toggle-cd-art]');
+  try {
+    for (let i = 0; i < 3; i++) {
+      await toggle.tap();
+      await p.waitForTimeout(500); // o bastante para chegar à conferência, que está parada
+    }
+    ok(await js(() => V.rotulo.web.running && V.rotulo.web.total === 2 && !V.rotulo.web.found), 'a conferência devia estar no meio');
+  } finally {
+    await js(() => window.__go());
+  }
+  await until(() => V.rotulo.web.on && !V.rotulo.web.running, null, 'a busca acabar');
+  ok((await p.locator('#cd-status').textContent()).startsWith('1 rótulo encontrado em 2 álbuns.'), await p.locator('#cd-status').textContent());
+  await toggle.tap();
 });
 await step('desligar durante a busca cancela a resposta e mantém os rótulos locais', async () => {
   const id = await js(() => {

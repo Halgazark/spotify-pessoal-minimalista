@@ -159,6 +159,16 @@ async function computador() {
     await p.keyboard.press('Escape');
     await js(() => { const v = document.querySelector('#fx-vol'); v.value = 40; v.dispatchEvent(new Event('input', { bubbles: true })); });
     ok(await js(() => Math.abs(V.player.volume - 0.4) < 0.01 && document.querySelector('#vol').value === '40'), 'o volume devia valer nos dois controles');
+    // Pelo teclado também com o foco na onda, onde as setas sozinhas andam na música.
+    await p.focus('#fx-wave');
+    const at = await js(() => (V.player.pause(), V.player.seek(3), V.player.time()));
+    await p.keyboard.press('Shift+ArrowUp');
+    ok(await js((at) => V.player.volume > 0.41 && Math.abs(V.player.time() - at) < 0.5, at), 'Shift+↑ na onda devia aumentar o volume, e não andar na música: ' + (await js(() => JSON.stringify([V.player.volume, V.player.time()]))));
+    await p.keyboard.press('Shift+ArrowDown');
+    ok(await js(() => Math.abs(V.player.volume - 0.4) < 0.01), 'Shift+↓ devia diminuir');
+    await p.keyboard.press('ArrowRight');
+    ok(await js((at) => V.player.time() > at + 4, at), 'a seta sozinha anda na música');
+    await js(() => V.player.play());
     await p.keyboard.press('/'); // Procurar, com o foco no campo
     await p.waitForSelector('.cd-find');
     ok(await js(() => document.activeElement.matches('.cd-find input')), 'a tecla / devia pôr o foco no campo');
@@ -638,6 +648,21 @@ async function celular() {
     ok((await state(g)).visual === 'tocando', 'o nome da música devia abrir Tocando');
     await g.back();
     ok((await state(g)).on && (await p.locator('#fx-book').isVisible()), 'Voltar devolve ao lugar de onde a pessoa veio');
+    // Logo depois de um Voltar, com o mini player ainda deslizando para o lugar dele, o nome já responde.
+    const quick = await js(async () => {
+      document.querySelector('#fx-verso').click();
+      await new Promise((r) => setTimeout(r, 600));
+      V.ui.goBack();
+      const moves = ['#fx-deck', '.fx-type'].flatMap((x) => document.querySelector(x).getAnimations());
+      for (const a of moves) (a.pause(), (a.currentTime = 400)); // de 440 ms: quase no lugar
+      const r = document.querySelector('#fx-title').getBoundingClientRect();
+      const el = document.elementFromPoint(r.left + Math.min(30, r.width / 2), r.top + r.height / 2);
+      el.click();
+      return { moves: moves.length, on: el.className || el.id, visual: V.fluxo.state().visual };
+    });
+    ok(quick.moves === 2 && quick.visual === 'tocando', 'o nome da música, no meio do movimento: ' + JSON.stringify(quick));
+    await calm(g);
+    await g.back();
     await p.locator('#fx-visual').tap();
   });
 

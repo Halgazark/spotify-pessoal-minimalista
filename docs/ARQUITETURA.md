@@ -87,7 +87,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 
 | Fonte | Função | Observação |
 | --- | --- | --- |
-| Botão "Adicionar pasta" com File System Access | `L.pickRoot()` e `L.scanRoot(root)` | Só Chrome/Edge na página principal (`L.canLink()`). Lê a pasta recursivamente com `walk()` |
+| Botão "Adicionar pasta" com File System Access | `L.pickRoot()` e `L.scanRoot(root)` | Só Chrome/Edge na página principal (`L.canLink()`). Lê a pasta recursivamente com `walk()`. Uma pasta de dentro que o sistema não abre fica de fora, e a leitura segue |
 | Botão "Adicionar pasta" sem File System Access | `<input webkitdirectory>` → `L.fromFileList` | `path` vem de `webkitRelativePath` |
 | Botão "Escolher arquivos" | `<input multiple>` → `L.fromFileList` | `path` é só o nome do arquivo |
 | Arrastar e soltar | `L.fromDrop(dataTransfer)` | Percorre pastas com `webkitGetAsEntry` |
@@ -118,6 +118,8 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
       - qualquer nome com "cover", "front", "capa" ou "folder";
       - a única imagem da pasta.
 
+      Numa pasta de disco (`DISC_DIR`: "CD1", "Disco 2"…) sem imagem nenhuma, vale a da pasta do álbum (2.0.1).
+
       `coverFromBytes` gera uma miniatura de 360 px, uma versão de 960 px (se a original for maior que 480 px) e a cor dominante. Faixas com a mesma imagem dividem o registro, cuja chave é o hash dos bytes.
 
       **Limpeza das capas** (`gcCovers(cand)`): ao remover músicas ou trocar uma imagem, apaga, das capas indicadas (`cand`), as que ninguém usa mais. Só as indicadas: uma capa sem música pode estar esperando a dela, porque as que vêm de outro aparelho chegam antes das músicas. Até a 1.6.2, a limpeza varria todas, e quem recebia músicas ficava sem as capas dos arquivos (16.6). Uma indicada também fica quando:
@@ -145,7 +147,9 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 ### 2.4 Pasta vinculada
 
 1. `pickRoot()` abre o seletor nativo. Se for a mesma pasta de antes (`isSameEntry`), reaproveita o registro. Senão, grava um novo em `roots`.
+   - **Duas pastas com o mesmo nome** (2.0.1), como a "Música" do computador e a do HD: a segunda ganha um número ("Música (2)"). O endereço das músicas começa pelo nome da pasta (`root.name`), e o id vem do endereço: iguais, as duas dividiriam as mesmas músicas.
 2. `scanRoot(root, ask)` lê a pasta e chama `importEntries(..., { mode: 'link' })`. Depois, remove da biblioteca as músicas daquela pasta que não existem mais (`job.removed`).
+   - **Uma pasta de dentro que não abriu** (`job.unread`, 2.0.1), por falta de permissão ou por ser do sistema: as músicas dela ficam como estavam, e o resumo diz quantas foram.
    - **Se sumiu tudo, ou 20 músicas ou mais que são mais da metade** (1.7.1), quase sempre é outra coisa: a nuvem ainda não baixou nada, o disco era outro. A Trilha pergunta antes (`UI.askGone`, "Tirar as músicas que sumiram?"). Sem ninguém para responder, na leitura sozinha ao abrir, as músicas ficam (`job.kept`). Tirar tudo levaria junto as curtidas, as contagens e as cópias no celular.
    - **Um arquivo que só mudou de nome ou de pasta** (1.9.13) entrou com o endereço novo na mesma leitura: a música dele não sumiu, então não conta, e tudo que era dela passa para ele (seção 4.4).
 3. **Permissão:** o navegador esquece a permissão de leitura entre sessões. Na hora de tocar, `L.getFile(t, ask)` consulta `queryPermission`, e só pede (`requestPermission`) dentro de um clique.
@@ -158,14 +162,14 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 
 - **Leitura parcial:** lê só os trechos necessários com `Blob.slice`: os primeiros 256 KB, depois o que cada formato pedir (o átomo `moov` no fim de um M4A, o último pacote Ogg para a duração...). FLAC de centenas de MB são lidos em milissegundos.
 - **Detecção pelo conteúdo, não pela extensão:**
-  1. ID3v2 na frente → processa e pula;
+  1. ID3v2 na frente → processa e pula. Pode haver mais de um (um programa pôs o dele sem tirar o de antes) e zeros a mais depois dele: passa por até quatro. Vale o primeiro, o último a ser escrito, e dos outros vem só o que falta nele (2.0.1);
   2. depois `fLaC`, `OggS`, `ftyp` (MP4) ou `RIFF....WAVE`;
   3. o resto é tratado como MPEG (MP3).
 - **Duração:**
   - MP3: cabeçalho Xing/Info/VBRI ou estimativa por taxa constante;
   - FLAC: STREAMINFO;
   - Ogg: granule position do último pacote (Opus descontando o pre-skip);
-  - MP4: `mvhd`;
+  - MP4: `mvhd`. A taxa de amostras do M4A tem 16 bits na faixa: a partir de 88,2 kHz ela não cabe, e a de verdade vem do relógio da faixa (`mdhd`). No ALAC, os bits vêm do bloco dele (2.0.1);
   - WAV: tamanho do `data` dividido pela taxa de bytes.
 - **Texto:** textos ID3 declarados como Latin-1 (e os do ID3v1, que não declaram nada) que na verdade são UTF-8 válido são lidos como UTF-8, um caso comum em arquivos antigos (`utf8OrLatin1`). Até a 1.7, isso falhava, e os acentos saíam trocados ("CoraÃ§Ã£o"); quem já tem músicas assim precisa removê-las e adicioná-las de novo. Também lê UTF-16 com e sem BOM e a dessincronização do ID3v2.4.
 - **Robustez:** qualquer exceção vira `meta.error`, e o arquivo entra com o que deu para ler. O caminho completa o resto.
@@ -334,7 +338,7 @@ O id de uma música sai do endereço do arquivo. O mesmo álbum adicionado por o
 
 O espelho existe porque a gravação no IndexedDB pode não terminar quando a página fecha. `P.restore()` usa a cópia com o `at` mais recente e não toca nada sozinho: a pessoa aperta o play e continua de onde parou. O contexto leva `past` junto, para o aleatório não repetir depois de recarregar; num estado gravado antes da 1.9.11, vale o que estava antes de `pos` na ordem.
 
-Quando músicas são removidas, o ouvinte de `library` tira do contexto e da fila o que sumiu. Se a música atual foi removida, o player esvazia o `<audio>` (`removeAttribute('src')` e `load()`) para a barra não ficar com o tempo antigo.
+Quando músicas são removidas, o ouvinte de `library` tira do contexto e da fila o que sumiu. Se a música atual foi removida, o player esvazia o `<audio>` (`removeAttribute('src')` e `load()`) para a barra não ficar com o tempo antigo, e a que viria a seguir entra na tela, pausada (2.0.1): primeiro as da fila, depois a lista.
 
 ### 5.5 Audições e o diário de escuta (`js/retro.js`)
 
@@ -366,9 +370,12 @@ valor  { id, at, s, ti, ar, al }
 
 ### 5.6 Com o app fora da vista (1.9.12)
 
-**Interrupções de áudio (1.9.18)**. `wants` fica falso durante uma interrupção temporária e `P.interrupted` fica verdadeiro. Isso impede que a recuperação de falha na saída dispute o som com outro app. `isPlaying()` é falso e `isOn()` continua verdadeiro para o botão permitir cancelar a volta. `P.focus('devolver')` retoma só a faixa ainda interrompida. Pausa explícita, fim do timer, mudança de faixa, perda definitiva e remoção da música desfazem a intenção. A aba que perde a vez também pausa. A atenuação temporária multiplica o volume atual com ReplayGain e timer, sem gravar outra preferência.
-
-Uma pausa do elemento pode chegar até 600 ms antes do aviso do sistema. Ela só pode virar uma interrupção com esse aviso e sem ação manual nesse intervalo. A página não usa o foco da janela como sinal. Na ausência da ponte 2.3, observa `navigator.audioSession` nos navegadores que informam `interrupted` e `active`. O equalizador suspende as tentativas de reativação enquanto o contexto está interrompido.
+**Quando outro som precisa da saída** (uma ligação, um vídeo, a voz do mapa). A Trilha não disputa nem adivinha: abrir a janela ou acender a tela não diz nada sobre quem está usando o som. Quem pausa e volta depende do aparelho.
+- **No Android, é o navegador** (ou o WebView do app, 17.7). Ele pausa o `<audio>` quando a ligação chega e o toca de novo quando ela acaba. O player vê uma pausa que ninguém pediu e anota em `away`: `'volta'`. Uma pausa de propósito nesse meio-tempo (o timer, o fone que saiu do lugar) troca para `'fica'`, e o `play` que o navegador mandar no fim é desfeito.
+- **No iPhone, o navegador só avisa** (`navigator.audioSession`, estados `interrupted` e `active`), e quem para e volta é a Trilha: `interrupt()` liga `P.interrupted`, `wants` fica falso (a recuperação de falhas não disputa o som) e `isOn()` continua verdadeiro, para o botão permitir cancelar a volta. A pausa do elemento pode chegar até 600 ms antes do aviso. Pausar, o fim do timer, outra música e a remoção da que toca desfazem a intenção.
+- **Nos outros,** a pausa fica, e a pessoa toca de novo quando quiser.
+- O equalizador suspende as tentativas de religar a saída enquanto o contexto está interrompido. A cópia da Trilha que perde a vez também pausa.
+- **Não volte a mandar `espera` ao app** (`js/nativo.js`), nem a pedir o som por ele: é o que fazia o APK 2.3 calar a música (2.0.1).
 
 Com a janela minimizada ou a tela apagada, ninguém vê um aviso nem escolhe outra música. A regra é uma só: **a música nunca para em silêncio.** `wants` diz se era para haver som (a pessoa ou a lista mandou tocar, e ninguém pausou). Se era e não há, o player resolve sozinho ou para e deixa o motivo na tela.
 
@@ -449,7 +456,7 @@ Com a janela minimizada ou a tela apagada, ninguém vê um aviso nem escolhe out
 - **Visualização simples (1.9.14)**. O botão `.np-art` alterna entre `npGo('simple')` e `npGo('cover')`. O estado `simple` usa a aba Capa, a mesma pilha de Voltar e os mesmos elementos de reprodução e de letra. `paintNp()` atualiza `aria-pressed` e alterna a classe `.simple` em `#np`. A troca de música conserva a escolha. `closeNp()` volta para `cover`. Tocar no verso abre Letra, de onde Voltar leva à capa completa. Sem tempos, `text()` devolve falso nessa visualização e o CSS esconde o aviso de letra ausente.
 - **Volume** (1.9, só no computador): `#np-mute` e `#np-vol`, no canto de baixo à direita. A tela cheia cobre a barra do player, onde fica o outro. `UI.paintVolume` pinta os três (barra, tela cheia e Modo CD).
 - **Celular deitado** (altura até 480 px, 1.7.1): a capa de um lado, o nome, a barra e os botões do outro; embaixo dos dois, de ponta a ponta, o verso. As abas ficam no alto, e nada rola (1.9.3).
-- Um único `requestAnimationFrame` atualiza o tempo e a letra (`V.verso.tick`) enquanto toca, e só escreve na página o que mudou (1.9.3: antes, eram os mesmos textos, 60 vezes por segundo). Pausado, nada roda.
+- **O laço que anda com a música** (`u.pacer`, 2.0.1) atualiza o tempo e a letra (`V.verso.tick`), e só escreve na página o que mudou. Depois de desenhar, descansa `W.due(100)`: 100 ms, ou menos, se um verso acende antes. O relógio, a barrinha e o verso mudam poucas vezes por segundo, e acordar a cada quadro dobrava o gasto do processador. O evento `time` o acorda na hora, porque a música pode ter pulado de ponto. Pausado, nada roda. O Modo CD usa outro igual, e só o disco girando, a onda mudando e um arrasto pedem todos os quadros.
 - **Arrastar a barra de tempo** (1.8.1): o ponto escolhido é da música em que o arrasto começou (`bar.track`). Se ela acabar com a barra ainda na mão, soltar não mexe na que entrou. Um toque que o sistema toma no meio (gesto de voltar, ligação) termina o arrasto sem mudar nada, e a barra volta a andar. A onda do Modo CD faz igual.
 
 ### 6.3.1 O verso no player
@@ -497,8 +504,8 @@ O mesmo código serve à fila da Clássica (ao lado e em "Tocando agora") e à l
 
 - **`L.recentSources(n)`:** percorre o histórico e devolve as últimas origens distintas que ainda existem (álbum, artista, playlist, curtidas, mix...). `UI.sourceCard` desenha cada uma, com o tipo embaixo do nome ("Playlist · 23 músicas", "Álbum · Ana Lume").
 - **Prateleiras** (`UI.shelf(título, cartões, "Mostrar tudo", classe)`): no computador, cabe sempre um número inteiro de capas, e as setas andam uma página exata, apagam nas pontas e somem quando cabe tudo; no celular, rolam com o dedo, de uma borda à outra da tela. Medidas em `docs/DESIGN.md`.
-- **`L.dailyMix()`:** até 40 músicas sorteadas com a semente do dia (`u.daySeed`), no máximo 3 por artista. Muda uma vez por dia, mas é estável durante o dia.
-- **`L.rediscover()`:** álbuns não ouvidos nos últimos 30 dias, em ordem sorteada do dia.
+- **`L.dailyMix()`:** até 40 músicas sorteadas, no máximo 3 por artista. Muda uma vez por dia e é o mesmo o dia todo: cada música tira um número a partir do id dela e do dia (`drawn`, com `u.daySeed`), e a ordem é a dos números (2.0.1). Embaralhar a lista não servia: a ordem dela muda ao recarregar, e uma música nova mudaria o sorteio inteiro.
+- **`L.rediscover()`:** álbuns não ouvidos nos últimos 30 dias, sorteados do mesmo jeito.
 
 ### 7.1 Retrospectiva
 
@@ -610,15 +617,15 @@ Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macO
 ### 13.2 Service worker (`sw.js`): rede primeiro, uma versão por página
 
 - **Registro:** `navigator.serviceWorker.register('sw.js')` no `load` da página, para não disputar a rede com a abertura. O escopo é a pasta do app, por isso tudo funciona numa subpasta (`usuario.github.io/trilha/`).
-- **Instalação:** guarda no cache `vitrola` (o nome antigo, mantido) todos os arquivos de `SHELL`, pedidos com `cache: 'reload'` (sem passar pelo cache HTTP), e chama `skipWaiting`. A ativação apaga caches de outro nome e chama `clients.claim`, então a página já fica controlada na primeira visita.
+- **Instalação:** guarda no cache `vitrola` (o nome antigo, mantido) todos os arquivos de `SHELL`, pedidos com `cache: 'reload'` (sem passar pelo cache HTTP), e chama `skipWaiting`. A ativação apaga os caches antigos da Trilha (nomes que começam com `vitrola` ou `trilha`, e só eles: no GitHub Pages, todos os sites de uma pessoa dividem o mesmo endereço e os mesmos caches) e chama `clients.claim`, então a página já fica controlada na primeira visita.
 - **Cada pedido** `GET` do mesmo endereço (sem `Range`):
-  1. vai para a rede com `cache: 'no-cache'` (`ask`): o navegador confere com o servidor em vez de usar o que guardou por conta própria. Uma resposta 200 renova a cópia guardada;
-  2. se a rede falhar, ou não responder em `WAIT` (4 s), entra a cópia guardada;
+  1. vai para a rede com `cache: 'no-cache'` (`ask`): o navegador confere com o servidor em vez de usar o que guardou por conta própria. É sempre um pedido novo, com o mesmo endereço (`fetch(req.url, …)`), e nunca o da página (2.0.1): com o service worker dormindo, o Chrome adianta a abertura da página pelo cache dele e, a quem usa o pedido original, entrega essa resposta sem consultar o servidor. Quem abria o app logo depois de uma versão nova recebia o `index.html` anterior com os scripts novos. Uma resposta 200 renova a cópia guardada, menos a de um arquivo do app: esses só entram todos juntos, na instalação ou em `renew` (2.0.1). O navegador pode encerrar o service worker no meio e esquecer de onde vinha cada página, e um de cada vez misturaria versões;
+  2. se a rede falhar, responder com erro ou não responder em `WAIT` (4 s), entra a cópia guardada;
   3. navegação sem cópia própria recebe o `index.html` guardado (sem internet, `./#retrospectiva` também abre).
 - **Uma versão por página** (1.7.1). O GitHub Pages manda `Cache-Control: max-age=600`: por 10 minutos, o navegador pode usar cada arquivo sem perguntar. Até a 1.7, logo depois de uma versão nova, a página abria com o `index.html` novo e os scripts antigos, ou o contrário, e podia quebrar até a próxima abertura. Agora, a cada navegação (`open`):
   1. o `sw.js` compara o texto do `index.html` que veio da rede com o guardado. Igual: segue o caminho normal;
   2. diferente: saiu uma versão nova. Ele baixa todos os arquivos de `SHELL`, tudo ou nada (`renew`), e marca a página como `'nova'` no mapa `pages` (id da página → de onde vêm os arquivos dela). Os arquivos dessa página vêm do servidor, e ela espera por eles até 5 vezes `WAIT`, porque a cópia ainda é a da versão anterior;
-  3. sem resposta em 4 s, a página abre com a cópia guardada e fica marcada como `'copia'`: todos os arquivos dela vêm da cópia, mesmo que a rede volte no meio.
+  3. sem resposta em 4 s, a página abre com a cópia guardada e fica marcada como `'copia'`: todos os arquivos dela vêm da cópia, mesmo que a rede volte no meio. Uma página de erro do servidor vale como falta de resposta: ela não abre no lugar do app nem entra na cópia (2.0.1). Se alguém apagou a cópia, a abertura seguinte a refaz.
   - As respostas entregues saem com `cache-control: no-cache` e sem `etag` nem `last-modified` (`asks`): assim a aba pergunta de novo ao recarregar, em vez de usar o que ficou na memória dela.
   - **Por isso o `<meta name="versao">` do `index.html` muda a cada versão:** sem diferença no texto, não há versão nova. O `tests/atualizacao.mjs` confere.
   - O que sobra: se a conexão cair para alguns arquivos no meio da versão nova, aquela página ainda pode sair misturada; a próxima abertura já está certa.
@@ -658,6 +665,7 @@ O Chrome só manda o `beforeinstallprompt` depois de algum uso da página; o men
 - `V.pwa.start()` é chamado no fim do boot, com a biblioteca já aberta, e registra o consumidor do `launchQueue`. O que o sistema mandou antes disso espera na fila do navegador.
 - **Arquivos** ("Abrir com → Trilha", ou arrastar para o ícone): `openFiles` passa os `File` por `UI.importFlow`, igual a "Escolher arquivos" (modo cópia, ou a pergunta se não couber), e toca as músicas na ordem em que vieram, com o contexto `songs`. Se a música já estava na biblioteca, só toca.
 - **Atalho do ícone** com a janela já aberta: chega um `targetURL` com `#tela`; se for uma tela de `UI.TOP`, `UI.go` muda para ela. Com o app fechado, a janela já abre no endereço do atalho.
+- **Link do QR** (`#parear=`) com a janela já aberta (2.0.1): também chega em `targetURL`, e vai para o endereço, de onde `aparelhos.js` o tira. Ao abrir o app pelo link, o mesmo código vem duas vezes, na página e na fila: `V.devices.hasCode()` e `V.devices.joining()` evitam perguntar de novo.
 - **Tocar sem clique:** o Chrome deixa um app instalado tocar sozinho. Se o navegador recusar (`NotAllowedError`), a música fica carregada e pausada, sem erro.
 
 ### 13.6 Uma biblioteca por endereço
@@ -745,7 +753,7 @@ A interface alternativa abre em tela cheia sobre a Clássica. São dois lugares,
 - **O que é um CD.** `shelfOf('album')` são os álbuns que não são faixas avulsas. `shelfOf('playlist')` são as playlists, com as Curtidas e o Mix do dia na frente (`UI.mixtape`), quando têm alguma música. A ordem é uma cópia: `UI.setSort` salva `sorts.cdAlbums` e `sorts.cdPlaylists`, e mudar os CDs de lugar nunca reordena as faixas. `Artista e ano` usa o crédito do álbum, depois o ano crescente, com os desconhecidos no fim de cada artista. A contagem usa `L.playlistTracks`, para excluir arquivos que ainda não chegaram.
 - **O lugar na estante.** `kind`, `only`, `index` e `page` (−1 na estante, 0 nas faixas, de 1 em diante nas letras). `last` guarda pelo id o CD de cada tipo, para a volta. A primeira entrada procura o CD que está tocando; depois disso, mudar de música não troca o CD nem o encarte em leitura.
 - **O filtro** (`only`) aceita cada nome de `a.artists` ou o crédito `a.artist`. É temporário: sai quando perde o último resultado, ao sair do Modo CD, ao escolher um CD de outro artista ou tocando na etiqueta `#cd-only` (`everything()`), que só aparece quando a estante não mostra todos os CDs.
-- **Só cinco caixas montadas** (`shelf`). Ao andar, os vizinhos passam ao centro sem ser refeitos, e o rótulo do disco só é pedido no CD em que a pessoa parou (110 ms). `spin(n)` passa `n` CDs, um a um, a cada 75 ms. A roda do mouse junta os passos pequenos de um touchpad até 90 px. O peteleco usa a velocidade do fim do gesto: acima de 0,35 px/ms, de um a seis CDs.
+- **Só cinco caixas montadas** (`shelf`). Ao andar, os vizinhos passam ao centro sem ser refeitos, e o rótulo do disco só é pedido no CD em que a pessoa parou (110 ms). Cada caixa é achada pelo CD dela (`data-cd`): quando a coleção muda por fora (uma capa que chega, músicas novas), ela continua no lugar, até na mão de quem a puxa, e só a capa troca (`dress`), já aberta, para não piscar (2.0.1). `spin(n)` passa `n` CDs, um a um, a cada 75 ms. A roda do mouse junta os passos pequenos de um touchpad até 90 px. O peteleco usa a velocidade do fim do gesto: acima de 0,35 px/ms, de um a seis CDs.
 - **O nome inteiro** (`fit`). `F.wide(el, texto)` mede a largura do nome e a entrega ao CSS em `--w`, em vezes o corpo da letra. O CSS escolhe o maior corpo com que ele cabe na altura fixa, em uma, duas, três ou quatro linhas. Se uma palavra comprida ainda o fizer passar, `--fit` o diminui mais um pouco.
 - **Ouvir** (`insert()`): toca o CD ou, se já é ele, continua de onde estava; vai para Tocando; e deixa Voltar levar de volta à estante. Tocar no disco que sai da caixa, ou puxá-lo para a direita, faz o mesmo. O gesto de tirar o CD requer mais de 7,5% da largura da coleção, limitado a 36 px. Um gesto cancelado volta à caixa. A animação desloca só `.fx-cd`, preservando os botões e o visor.
 - **Escolher de fora** (`F.encarte.pick(ctx, inside = true)`): leva a um CD (`'album:<id>'`, `'playlist:<id>'`, `'liked'` ou `'mix'`), com o encarte já aberto ou não. É por aqui que passam os links, o menu e uma playlist que acabou de nascer.
@@ -757,7 +765,7 @@ A interface alternativa abre em tela cheia sobre a Clássica. São dois lugares,
 - No celular, o foco começa no botão de fechar, para o teclado não subir sozinho, e a janela acompanha o `visualViewport` (`--vh`).
 
 ### 15.5 O encarte
-- `turn(página)` vai a uma página e `booklet` a desenha. A consulta a `L.lyricsOf` confere a geração (`request`) antes de preencher o papel. Folhear não muda `P.ctx`: só a ação de ouvir pede a `UI.playCtx` a ordem real de reprodução. O índice é montado de 60 em 60 faixas e já abre na que toca. Quando a biblioteca muda e a página é refeita (`refresh`), `reading` devolve o ponto em que a pessoa estava. A busca da letra na internet continua opcional.
+- `turn(página)` vai a uma página e `booklet` a desenha. A consulta a `L.lyricsOf` confere a geração (`request`) antes de preencher o papel. Folhear não muda `P.ctx`: só a ação de ouvir pede a `UI.playCtx` a ordem real de reprodução. O índice é montado de 60 em 60 faixas e já abre na que toca. Quando a biblioteca muda, a página só é refeita (`refresh`) se algo do que ela mostra mudou (`printed`, 2.0.1), e `reading` devolve o ponto em que a pessoa estava. A busca da letra na internet continua opcional.
 - **A letra impressa** (1.9.24). Quem sabe o verso cantado é `V.verso`; o encarte só pede para ser avisado, com `V.verso.watch({ paint, sync, lit })`. `sheet()` diz se a página aberta é a da música que toca e se a letra tem os tempos. Se for, `ink()` marca o verso com `.now` e rola o papel para ele ficar a um terço da altura. A página não anda enquanto a pessoa rola (4 s, `hold`), seleciona o texto ou lê um trecho longe do verso cantado. Tocar num verso (`data-book="verse"`) leva a música até ele. Com o mouse, arrastar sobre a letra seleciona o texto e não vira a página. Com a letra à vista, a tela não apaga.
 
 ### 15.6 O disco e a impressão
@@ -866,15 +874,15 @@ computador (invite)                                       celular (join)
 ### 16.4 Diário de saída e recados
 
 - **Operações** (`note`): `l { id, key, at, s, ti, ar, al, src }`, `lk { id, key, v, t }`, `pl { p: { id, name, created, updated, items: [[id, key]] } }`, `pd { id, t }`, `art { kind, key, v, t }`, `rm { ids: [[id, key]], t }`, `z { t }` e, na 1.8, `eq { i: [[chave, item]] }` (19.8). `key` é a `tkey` da música, para o outro achar o arquivo igual com outro id.
-- `addLog` numera (`seq`), grava em `sync:o:<seq com 12 dígitos>` e agenda um recado para cada par. Acima de 5 mil operações, as mais antigas saem.
+- `addLog` numera (`seq`), grava em `sync:o:<seq com 12 dígitos>` e agenda um recado para cada par. Acima de 5 mil operações, as mais antigas saem, e o par que ainda não as tinha fica com `pair.hole`: até onde faltou.
 - **Playlist montada música por música** (1.7): cada `pl` leva a playlist inteira. As versões anteriores dela que ainda não saíram num recado viram `{ k: 'x' }` (nada a fazer, no mesmo lugar da numeração), para não encher o recado de cópias. A 1.6.2 ignora um tipo que não conhece.
 - **Imagens:** só as escolhidas à mão viram operações. As achadas pela busca vão no estado completo, na conexão direta.
 - **Recado** (`publishBox`): `{ v: 1, from, name, at, ack, from0, upto, seq, ops: [[seq, op]], lib, need, eq }`.
-  - `from0..upto`: a faixa de operações que o recado cobre; as puladas (`skip` = o próprio par, que as originou) contam como vistas.
+  - `from0..upto`: a faixa de operações que o recado cobre (`makeBox`), de `max(ack, hole) + 1` em diante. As que já saíram do registro ele confirmou, vieram dele mesmo (`skip`) ou caíram no buraco, e só nesse último caso `from0` passa do que ele tem. Antes da 2.0.1, a primeira que restava no registro fazia o papel, e com três aparelhos um deles pedia a comparação completa sem precisar.
   - `ack`: até onde este aparelho já aplicou as do par (`pair.got`).
   - `lib`: `libHash` das músicas que este aparelho oferece ao par (quantas e um hash dos ids). Diferente do `syncedLib` guardado lá, o outro aparelho sabe que há músicas novas.
   - `eq: 1` (1.8): este lado entende as curvas do equalizador. O `hi` leva o mesmo aviso.
-  - Até 36 KB comprimido: senão, metade das operações, até caber.
+  - Até 36 KB comprimido: senão, metade das operações, até caber. Uma mudança que sozinha já passa disso (uma playlist com milhares de músicas) vira buraco e espera a conexão direta, sem segurar as que vieram depois (2.0.1).
   - `created_at`: `max(agora, último + 1)`. Os relays guardam o evento de `created_at` maior; com dois recados no mesmo segundo, o segundo se perderia.
 - **Ritmo** (`schedule(par, espera)`): nunca menos de 15 s depois do último recado. Nenhum relay aceitou: tenta de novo em 30 s. `pagehide` e página escondida: publica na hora, se há algo a mandar (`dirty`).
 - **Receber** (`onBox`, uma de cada vez por par, em `rt.chain`): abre com a chave do par; ignora recado de outro aparelho ou mais velho que o último (`boxAt`); `ack` maior → `prune`; `from0 > got + 1` → `need` (faltou algo: na próxima conexão direta, compara tudo); aplica as operações acima de `got`; `finish`; confirma (agenda um recado em 10 s).
@@ -893,7 +901,7 @@ computador (invite)                                       celular (join)
 - Ordem pelo `at` (relógio de quem mandou): um `hi` com `want` ou uma oferta mais novos que o último `hold` (`holdAt`) tiram a pausa (`heldAt = 0`); uma oferta mais velha é ignorada; um `hold` mais velho que o último pedido de lá (`wantAt`) chegou atrasado por outro relay e é ignorado.
 - `offer { to, sid, sdp }` e `answer { to, sid, sdp }`: SDP com todos os candidatos de rede, depois de até 3 s juntando (`gathered`); sem envio aos poucos (trickle).
 - **Avisos perdidos:** o relay só repassa um aviso ao vivo a quem está conectado naquela hora; nada fica guardado. Quem abre a conexão manda a oferta de novo a cada 4 s enquanto a resposta não chega (`signalingState === 'have-local-offer'`; a sessão desiste em 30 s). Quem responde guarda a resposta (`s.reply`) e a repete quando a mesma oferta (`sid`) chega de novo. Uma oferta com `sid` de uma conexão que já terminou aqui (`rt.ended`, as 20 últimas) ou com `at` mais velho que o da última aceita (`rt.offerAt`) é cópia atrasada: não abre nada, senão abriria uma conexão que ninguém espera e terminaria em falha.
-- **Reconexão:** cada relay reconecta sozinho, com espera crescente (2 s, 4 s, 8 s… até 1 minuto). A volta à tela (`visibilitychange`), a restauração da página (`pageshow` após `pagehide` ou `resume`) e a volta da internet (`online`) chamam `pool.wake()`: os relays fora do ar reconectam na hora, e a contagem das tentativas recomeça.
+- **Reconexão:** cada relay reconecta sozinho, com espera crescente (2 s, 4 s, 8 s… até 1 minuto). Ela só volta ao começo depois de uma conexão que durou 30 s (`since`, 2.0.1): um relay que aceita e derruba em seguida não é procurado a cada 2 segundos. A volta à tela (`visibilitychange`), a restauração da página (`pageshow` após `pagehide` ou `resume`) e a volta da internet (`online`) chamam `pool.wake()`: os relays fora do ar reconectam na hora, e a contagem das tentativas recomeça.
 - `bye`: ao fechar a página; com `unpair: 1`, o outro desfaz o par também e conta à pessoa (`S.ui.left`: "O … se desconectou").
 - **Desfazer o par** (`unpair`, 1.8.1): primeiro ele sai do ar aqui (`detach`: `rt.off`, a sessão acaba, e nada do que ainda vier dele entra) e some da tela e do banco. A despedida vai por último, e ninguém espera por ela: sem internet, ela leva 5 s para desistir. Até a 1.8, vinha antes de tudo: a tela ficava 5 s parada, e as músicas continuavam chegando enquanto isso. "Limpar tudo" usa o mesmo caminho para todos os pares (`S.reset`) e só segue quando o que já estava sendo gravado terminou; antes, as que chegavam durante a limpeza voltavam para a biblioteca limpa.
 - Todo aviso leva `from`, `at` e um número aleatório `n`: fora de 5 minutos do relógio daqui, ou repetido, é ignorado.
@@ -1422,7 +1430,7 @@ Banda Lume | Voz e Violão | plano
 curva calma = 0 0 0 0 0 -1 -2 -3 -4 -4
 ```
 
-- **Curva:** `curva nome = ` e 10 valores separados por espaço, de −15 a +15, na ordem 31, 62, 125, 250 e 500 Hz, 1, 2, 4, 8 e 16 kHz. Aceita meio (`+1.5` ou `+1,5`) e o traço de editor de texto no lugar do menos. Um nome tem letras sem acento, números, hífen e `_`; maiúsculas não contam. As telas criam nomes de até 41 letras (`slug`), e a leitura aceita maiores.
+- **Curva:** `curva nome = ` e 10 valores separados por espaço, de −15 a +15, na ordem 31, 62, 125, 250 e 500 Hz, 1, 2, 4, 8 e 16 kHz. Aceita meio (`+1.5` ou `+1,5`) e o traço de editor de texto no lugar do menos. Um nome tem letras sem acento, números, hífen e `_`; maiúsculas não contam. As telas criam nomes de até 41 letras (`slug`), e a leitura aceita maiores. Um nome pode ser só números ("90", "2000"): na regra, um número sozinho é um nome, e os 10 valores de uma curva própria são reconhecidos por serem vários, ou por terem sinal, vírgula ou ponto (`isVals`, 2.0.1).
 - **Regra:** `Artista | Música | curva`. `*` no lugar da música vale para todas do artista. No lugar da curva, os 10 valores (uma "curva própria", sem nome) ou `plano`, que é a música sem equalização.
 - **Bloco:** `# ===== Título =====` vale até o próximo. Qualquer outra linha com `#` é comentário.
 - **`# ===== Escolhas feitas no painel (valem antes das de baixo) =====`** é a seção em que as escolhas das telas entram, antes dos outros blocos. O título é o do programa de onde o formato veio, para um arquivo colado de lá para cá, ou ao contrário, continuar com as escolhas no lugar. Na tela, aparece como "Escolhas feitas aqui".
@@ -1674,7 +1682,7 @@ A legenda tem só o verso atual (`.v-now`). É um botão que abre a letra inteir
 - A margem automática é de até 0,5 s. Fica em zero se o último verso selecionado ou o seguinte durar menos de um segundo. Se a primeira marca após a seleção for uma pausa, a margem automática cabe na pausa. A pessoa pode mudar a margem em passos de 0,25 s entre zero e 3 s, dentro da faixa e dos 30 s. A lista de legendas continua restrita à seleção.
 - Acima de 30 segundos a pessoa precisa reduzir a seleção. Se um verso sozinho exceder esse limite, o vídeo usa os primeiros 30 segundos e a janela avisa. Sem letra sincronizada, o texto fica fixo e o intervalo pode ser ajustado entre 1 e 30 segundos.
 - `V.player.currentFile()` dá a mesma referência usada pelo player. Se a música ainda não abriu, `L.getFile` lê o arquivo da biblioteca quando a pessoa pede o vídeo. `decodeAudioData` precisa abrir a faixa toda em memória. Por isso o limite é de 64 MiB e 8 minutos em celular ou aparelho de pouca memória, 128 MiB e 15 minutos nos demais. `AudioBufferSourceNode.start` recorta o áudio na origem. Uma fonte constante de valor zero mantém a entrada ativa por 120 ms após a última amostra, no mesmo relógio do áudio. Isso permite ao gravador completar o último pacote antes de parar. O arquivo pode incluir uma pequena fração de segundo de silêncio no fim. Não há microfone, câmera ou captura de tela.
-- `MediaRecorder` escolhe um formato compatível entre MP4 e WebM. O vídeo com os versos já desenhados pode ser visto antes de enviar. Abrir a prévia pausa a música. Ao parar, ela volta se ainda for a mesma. Mudar os versos ou o intervalo descarta apenas a prévia atual. Cancelar, ocultar a página ou fechar o diálogo interrompe a gravação.
+- `MediaRecorder` escolhe um formato compatível entre MP4 e WebM. O vídeo com os versos já desenhados pode ser visto antes de enviar. Abrir a prévia pausa a música. Ao parar, ela volta se ainda for a mesma. Mudar os versos ou o intervalo descarta apenas a prévia atual. Cancelar, ocultar a página ou fechar o diálogo interrompe a gravação. Num navegador que não grava vídeo (`movieType` vazio), o diálogo oferece só o cartão, sem os botões de formato (2.0.1).
 - `ready` monta o `File` em memória. `actions` solicita o download do vídeo por `V.plat.saveFile` e chama `navigator.share` no mesmo toque em **Compartilhar** quando `canShare` aceita o arquivo. Nenhuma espera pelo banco ou pelo download pode consumir a ativação do toque antes de abrir o seletor. Cancelar o seletor não desfaz o pedido de download. O navegador pode pedir confirmação ou bloquear a gravação sem informar o resultado.
 - O primeiro download solicitado vale para a prévia aberta. Um reenvio usa o mesmo arquivo. **Baixar vídeo** permite repetir o download manualmente. Compartilhar o texto ou o cartão não baixa nada. Os APKs 2.0 e 2.1 recebem uma página HTML local com o arquivo em base64 e um botão de download. O compartilhamento de texto continua disponível no 2.1.
 

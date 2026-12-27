@@ -226,9 +226,10 @@ await celCtx.addInitScript(() => {
   };
   window.__camLive = () => streams.filter((st) => st.getTracks().some((t) => t.readyState === 'live')).length;
 });
-async function openPage(ctx, who, url = URL_APP) {
+async function openPage(ctx, who, url = URL_APP, before) {
   const p = await ctx.newPage();
   watch(p, who);
+  if (before) await before(p);
   await p.goto(url);
   await p.waitForSelector('html.ready', { timeout: 20000 });
   return p;
@@ -413,14 +414,29 @@ await step('o link aberto no próprio computador (outra aba) explica que é para
   ok(await js(pc, () => V.copia.active && !V.copia.dormant), 'o computador perdeu a vez para a aba');
 });
 
-await step('celular: código estragado no link dá um aviso claro', async () => {
-  cel = await openPage(celCtx, 'celular', URL_APP + '#parear=abc');
+await step('celular: código estragado no link dá um aviso claro; a Trilha pergunta uma vez por link, também já aberta', async () => {
+  // Instalada, a Trilha recebe o endereço em que abriu duas vezes: na página e na fila de abertura do navegador.
+  cel = await openPage(celCtx, 'celular', URL_APP + '#parear=abc', (p) =>
+    p.addInitScript(() => {
+      const { href } = location;
+      if (/#parear=/.test(href)) Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer: (f) => f({ targetURL: href, files: [] }) } });
+    })
+  );
   await forceOrder(cel, 'celular');
-  await cel.waitForSelector('.dlg h2:has-text("Conectar aparelhos?")', { timeout: 10000 });
-  await cel.click('.dlg .btn.primary');
-  await cel.waitForSelector('.dlg h2:has-text("Não deu para conectar")', { timeout: 10000 });
-  ok(/Este código não funciona/.test(await cel.textContent('.dlg')), 'aviso');
-  await cel.click('.dlg .btn.primary');
+  const refused = async () => {
+    await cel.waitForSelector('.dlg h2:has-text("Conectar aparelhos?")', { timeout: 10000 });
+    await cel.click('.dlg .btn.primary');
+    await cel.waitForSelector('.dlg h2:has-text("Não deu para conectar")', { timeout: 10000 });
+    ok(/Este código não funciona/.test(await cel.textContent('.dlg')), 'aviso');
+    await cel.click('.dlg .btn.primary');
+    await cel.waitForSelector('.dlg', { state: 'detached' });
+    await sleep(500);
+    ok(!(await cel.locator('.dlg').count()), 'a Trilha perguntou duas vezes pelo mesmo link');
+  };
+  await refused();
+  // Com a janela já aberta, o endereço só chega pela fila.
+  await js(cel, (url) => V.pwa.launch({ targetURL: url }), URL_APP + '#parear=abc');
+  await refused();
 });
 
 await step('celular: abre o link do QR; o código sai do endereço e a Trilha pergunta antes de conectar', async () => {

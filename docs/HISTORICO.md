@@ -1452,3 +1452,82 @@ Os testes do Modo CD foram adaptados ao desenho novo, um a um, e ganharam etapas
 O instalador foi usado num Android 17 simulado, por cima do 2.1: os dados continuaram lá; a música tocou, passou de uma para outra, seguiu com a tela apagada e voltou sozinha depois de ligações recusadas e atendidas, também com o app fora da tela. Os testes do app passaram (29, em quatro versões do Android).
 
 Não foi testado num celular de verdade nem no computador da pessoa.
+
+## Versão 2.0.1
+
+**Pedido**
+
+A pessoa mandou uma revisão do app feita em paralelo por outra IA, sobre a 1.9.24: um relatório com 45 problemas e um patch que corrigia 13. Pediu para aplicar o que fizesse sentido, com cuidado, e depois decidiu a ordem: “lance o trilha 2.0 com o "modo cd novo" antes de fazer as revisões e correções de bugs”. Por isso elas saíram aqui.
+
+Cada ponto foi conferido no código e reproduzido antes de virar mudança. O patch serviu de ponto de partida; várias correções foram feitas de outro jeito, e algumas trouxeram problemas novos que os testes pegaram no caminho.
+
+**O que a pessoa sente**
+
+- **O som ficou mais estável no celular.** A página não manda mais ao app do Android o recado que fazia a edição independente (2.3) pedir o som, e ela para de se calar segundos depois de começar. Mesmo assim, quem a usa deve passar para o 2.0 original.
+- **Metade do trabalho do processador com a música tocando**, em todas as telas menos a do disco girando. O relógio, a barrinha e o verso mudam poucas vezes por segundo, e as telas acordavam 60. Agora acordam por volta de 11, e o verso acende na hora dele porque o descanso termina quando ele chega (`u.pacer`, `W.due`).
+- **Um aparelho sem espaço avisa.** Curtidas, playlists e contagens deixavam de ser guardadas em silêncio.
+- **"Desfazer" espera.** Um aviso com botão fica 8 segundos (eram 6), e o tempo para enquanto o mouse está em cima dele, o foco do teclado está no botão ou a janela está escondida.
+- **Tirar da biblioteca a música que toca** não acaba mais com a lista: a que viria a seguir fica na tela, pausada.
+- **Mix do dia e Redescubra** são os mesmos o dia todo, mesmo depois de recarregar ou de entrar uma música nova.
+- **Duas pastas vinculadas com o mesmo nome** (a "Música" do computador e a do HD) não se misturam mais: a segunda ganha um número. Uma pasta de dentro que o sistema não deixa abrir não interrompe mais a leitura das outras, e o que há nela não conta como sumido.
+- **"Álbum/CD1" e "Álbum/CD2"** usam a capa que está na pasta do álbum.
+- **MP3 com dois ID3, ou com zeros depois dele,** mostram a duração e os dados certos. M4A e ALAC de 88,2 e 96 kHz mostram a taxa certa.
+- **O modo claro ficou mais legível:** o interruptor desligado aparece, o coral escureceu um pouco, e as cores tiradas das capas têm contraste também sobre os cartões.
+- **Num tablet ou num celular deitado,** nada fica embaixo do entalhe, da barra do alto ou da barra de gestos, e a sombra da capa em "Tocando agora" não termina mais numa linha reta.
+- **No teclado,** as setas trocam de aba quando o foco está numa delas, e o leitor de tela lê o texto das perguntas, e não só o título.
+- **Modo CD:** uma capa que chega enquanto se puxa um CD não o tira mais da mão; Shift+↑ e Shift+↓ mudam o volume também com o foco na onda; e, no mini player, o nome da música responde ao toque mesmo logo depois de um Voltar (ele passava por cima do botão enquanto deslizava).
+
+**O que não se vê**
+
+- **Abrir o app logo depois de uma versão nova** podia juntar a página anterior com os scripts novos. Com o app fechado, o Chrome adianta a abertura pelo cache dele, que vale 10 minutos no GitHub Pages, e o `sw.js` recebia essa resposta velha. Apareceu ao conferir a troca da 2.0 pela 2.0.1 num app instalado, e existia desde que o Chrome passou a adiantar esse pedido.
+- **A cópia para abrir sem internet** nunca mistura versões e não é trocada por uma página de erro do servidor. Ao se atualizar, ela só apaga as cópias da própria Trilha: no GitHub Pages, todos os sites de uma pessoa dividem o mesmo endereço.
+- **Aparelhos conectados:** uma playlist enorme, que não cabe no recado, não segura mais as curtidas e as escutas que vieram depois; com três aparelhos, a comparação completa só acontece quando falta algo de verdade (`pair.hole`); e um relay que aceita e derruba a conexão em seguida não é mais procurado a cada 2 segundos.
+- **O link do QR** com a janela já aberta agora pergunta se é para conectar. Antes, a janela só vinha para a frente.
+- **Um estado estragado do player** não impede mais a Trilha de abrir, e um arquivo que não é um backup recebe um aviso claro.
+- **O timer "no fim da música"** também vale quando é a vigia que percebe o fim (`finished`).
+- **Uma curva chamada só com números** ("90", "2000") é um nome, e não um valor.
+- **Num navegador que não grava vídeo,** Compartilhar trecho oferece só o cartão.
+- **`css/cd.webp`** passou de 214 para 104 KB, sem diferença à vista.
+
+**O que ficou como estava, e por quê**
+
+| Ponto da revisão | Motivo |
+| --- | --- |
+| Endereço próprio, em vez do GitHub Pages | Mudaria o endereço do app instalado, e com ele a biblioteca. É uma decisão da pessoa |
+| Um CSP na página; carregar parte dos 38 scripts só quando usados | A Trilha não tem build de propósito e abre até do disco (`file://`). Com a cópia guardada, os arquivos não pesam na abertura |
+| O código do QR, sem prazo nem conferência | Só existe com a janela dele aberta, serve uma vez e sai do endereço na hora |
+| Arrastar uma pasta copia as músicas | É o que permite tocá-las sem pedir permissão de novo. Para não copiar, existe **Vincular pasta** |
+| O áudio inteiro na memória ao gravar um trecho | É preciso para cortar no ponto exato, e só acontece ao gerar o vídeo |
+| Aviso de versão nova; a lista do `sw.js` antigo em `renew` | A rede vem primeiro: a próxima abertura já traz a versão nova, com o `sw.js` dela, que guarda a lista dela |
+| Com o aparelho cheio, a cópia para abrir sem internet não se renova | A anterior continua inteira e abre. O que resolve é liberar espaço, e agora a Trilha avisa |
+| Contas que pesam com 50 mil músicas (a escuta que chega do outro aparelho, a ordem a cada tecla, o estado do player); ler todas as capas ao abrir; guardar a posição a cada 5 s | Com 20 mil, medido em `tests/perf.mjs`, não atrapalham |
+| O vídeo de um trecho passa como texto pela ponte do APK | Só ao guardar um vídeo. A cor inválida, que podia fechar o app, já saiu corrigida no APK 2.0 |
+| Áudio que sobra de uma importação interrompida | Importar de novo o aproveita |
+
+**Decisões que não devem mudar sem motivo**
+
+- **Quem pausa e volta depois de uma ligação, no Android, é o navegador** (ou o WebView). A página só anota (`away`): se nesse meio-tempo alguém pausou, ela não deixa a música voltar. Nunca mande `espera` ao app nem peça o som por ele.
+- **Quem anda com a música usa `u.pacer`.** Um laço que se chama a cada quadro sem necessidade gasta a bateria. O evento `time` acorda a tela na hora, porque a música pode ter pulado de ponto: sem isso, o verso atrasava depois de um salto.
+- **Um aviso novo não apaga o anterior sem motivo,** e o de aparelho cheio volta só de meia em meia hora.
+
+**Verificação**
+
+Cada correção tem uma etapa que falha na 2.0 e passa aqui (`situacoes` `avisos`, `ordem` `remocao`, `timer`, `situacoes` `entalhe`, `encarte`, `fluxo`, `navegar`, `verso`, `aparelhos`, `atualizacao`, `interrupcao`, `nativo`, e os testes sem navegador). As áreas seguras foram simuladas pelo protocolo do Chrome em quatro formas de tela: celular em pé e deitado, tablet em pé e deitado. A troca da 2.0 pela 2.0.1 foi feita num app já instalado, com o `sw.js` de cada uma: a biblioteca e a curtida continuaram lá, e depois ele abriu sem internet.
+
+As 26 telas foram fotografadas na 2.0 e na 2.0.1, em seis tamanhos de janela, no escuro, e em dois deles também no claro, e comparadas ponto a ponto: só mudou o que devia. **Foi uma dessas fotos que pegou um defeito desta própria versão, antes de sair:** a cor do player, que passou a continuar atrás da barra de gestos, cobria os ícones da barra de baixo no celular. Os 36 testes tinham passado, porque quem respondia ao toque ainda era o botão. O grupo `pintado` de `situacoes` nasceu disso.
+
+O gasto do processador foi medido com a mesma música, por 8 segundos em cada tela, num Chromium sem placa de vídeo. Vale a comparação, e não o número:
+
+| Tela, com a música tocando | 2.0 | 2.0.1 |
+| --- | --- | --- |
+| Celular, qualquer tela com o player | 4,0% | 1,8% |
+| Celular, Tocando agora | 4,3% | 2,2% |
+| Celular, Coleção do Modo CD | 5,4% | 2,3% |
+| Computador, qualquer tela com o player | 4,2% | 3,1% |
+| Computador, Tocando agora | 4,7% | 2,9% |
+| Computador, Coleção do Modo CD | 5,6% | 2,4% |
+| Disco girando (os dois) | 13% a 14% | 12% a 15% |
+
+Com 20 mil músicas, as contas de `tests/perf.mjs` levam o mesmo tempo que na 2.0. A bateria completa passou: 36 de 36 testes (`node tests/todos.mjs tudo`), sem erros no console.
+
+Não foi testado num celular de verdade nem no computador da pessoa.

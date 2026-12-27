@@ -28,6 +28,9 @@
   const NAME = /^[a-z0-9][a-z0-9_-]*$/;
   const NEW_NAME = /^[a-z0-9][a-z0-9_-]{0,40}$/;
   const VALUES = /^[-+0-9.,\s]+$/;
+  // Só números numa regra são os valores dela, a não ser que formem o nome de uma curva ("90", "2000"). Um número com
+  // sinal, vírgula ou ponto não é nome, e continua valendo como um valor que ficou sozinho.
+  const isVals = (x) => VALUES.test(x) && !NAME.test(String(x).trim());
   const BLOCK = /^# ===== \S.*$/;
   const TITLE = /^#\s*=+\s*(.*?)\s*=*\s*$/;
   const DROP = /^excluir\s+(.*)$/iu;
@@ -150,7 +153,7 @@
       if (!artists.length || !p[1] || !p[2]) return bad('parte vazia');
       const all = p[1] === '*';
       const r = { line, artists, names: artists.map(key), title: all ? '' : squash(p[1]), song: all ? null : songKey(p[1]), full: all ? null : key(p[1]), curve: '', block };
-      if (VALUES.test(p[2])) {
+      if (isVals(p[2])) {
         let g;
         try {
           g = readGains(p[2]);
@@ -485,7 +488,7 @@
       if (head) out.push('', head), (head = null);
       if (curveAt.has(i)) return void out.push(l);
       const p = l.split('|').map((x) => x.trim());
-      out.push(row(p[0], p[1], (!VALUES.test(p[2]) && ownVals.get(p[2].toLowerCase())) || p[2]));
+      out.push(row(p[0], p[1], (!isVals(p[2]) && ownVals.get(p[2].toLowerCase())) || p[2]));
     });
     return toText(out);
   }
@@ -646,7 +649,7 @@
     });
     const before = []; // regras que entram antes de outra
     for (const r of rules) {
-      const desc = `${r.label} → ${VALUES.test(r.to) ? 'valores próprios' : r.to.toLowerCase()}`;
+      const desc = `${r.label} → ${isVals(r.to) ? 'valores próprios' : r.to.toLowerCase()}`;
       const i = known.get(r.k.id);
       if (i !== undefined) {
         if (squash(lines[i].split('|')[2]).toLowerCase() === squash(r.to).toLowerCase()) {
@@ -815,7 +818,7 @@ ${list.join('\n')}
   function itemValue(line) {
     const l = line.trim();
     const raw = isCurve(l) ? l.slice(l.indexOf('=') + 1) : l.split('|')[2] || '';
-    if (!VALUES.test(raw)) return squash(raw).toLowerCase();
+    if (!isVals(raw)) return squash(raw).toLowerCase();
     try {
       return fmtGains(readGains(raw));
     } catch {
@@ -875,7 +878,7 @@ ${list.join('\n')}
     let head = null;
     for (const [k, s] of [...rows.filter((x) => x[0][0] === 'c'), ...rows.filter((x) => x[0][0] === 'r')]) {
       const to = itemValue(s.line);
-      if (k[0] === 'r' && to !== FLAT && !VALUES.test(to) && !will.has('c\u0001' + to)) continue;
+      if (k[0] === 'r' && to !== FLAT && !isVals(to) && !will.has('c\u0001' + to)) continue;
       const title = s.block === PANEL ? MARK_LINE : `# ===== ${field(s.block).replace(/^=+|=+$/g, '').trim() || 'Vindo do outro aparelho'} =====`;
       if (title !== head) want.push((head = title));
       want.push(s.line);

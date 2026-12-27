@@ -64,7 +64,7 @@ for (let j = 0; j < n; j++) {
   }
 }
 const out = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'rawvideo', '-pixel_format', 'rgb24',
-  '-video_size', n + 'x' + n, '-i', 'pipe:0', '-frames:v', '1', '-c:v', 'libwebp', '-quality', '94',
+  '-video_size', n + 'x' + n, '-i', 'pipe:0', '-frames:v', '1', '-c:v', 'libwebp', '-quality', '86',
   '-compression_level', '6', 'css/cd.webp'], { stdio: ['pipe', 'inherit', 'inherit'] });
 out.stdin.end(rgb);
 out.on('exit', status => { process.exitCode = status ?? 1; });

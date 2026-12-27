@@ -178,6 +178,7 @@
       more: !!p.more,
       ack: +p.ack || 0,
       got: +p.got || 0,
+      hole: Number.isFinite(p.hole) ? p.hole : null, // até aqui, mudanças se perderam antes de ele confirmar (makeBox)
       boxAt: +p.boxAt || 0,
       created: +p.created || Date.now(),
       lastCreated: +p.lastCreated || 0, // created_at do último recado (sempre cresce, mesmo depois de recarregar)
@@ -267,6 +268,8 @@
     if (log.length > LOG_MAX) {
       // Um par sumido há muito tempo: as mais antigas saem; ele percebe o buraco e compara tudo depois.
       const drop = log.splice(0, log.length - LOG_MAX);
+      for (const x of drop) for (const p of S.pairs) if (x.seq > p.ack && x.skip !== p.id) p.hole = x.seq;
+      savePairs();
       store.delMany('kv', drop.map((x) => kvLog(x.seq))).catch(() => {});
     }
     for (const p of S.pairs) if (p.id !== skip) schedule(p);
@@ -1016,30 +1019,39 @@
     const wait = Math.max(delay, rt.lastPub + 15000 - Date.now());
     rt.pubTimer = setTimeout(() => publishBox(rt).catch((e) => console.warn('Trilha: publicar', e)), wait);
   }
+  // O recado com o que o par ainda não confirmou. O que já saiu do registro ele confirmou, veio dele mesmo (skip) ou caiu no
+  // buraco (pair.hole). Só nesse caso falta algo, e ele percebe porque from0 passa do que recebeu: aí compara tudo.
+  async function makeBox(pair, aes) {
+    const lib = libHash(pair);
+    let from0, upto, ops;
+    const gather = () => {
+      from0 = Math.max(pair.ack, pair.hole || 0) + 1;
+      upto = seq;
+      ops = log.filter((e) => e.seq >= from0 && e.skip !== pair.id).map((e) => [e.seq, e.op]);
+    };
+    gather();
+    for (;;) {
+      const body = { v: 1, from: S.me.id, name: S.me.name, at: Date.now(), ack: pair.got, from0, upto, seq, ops, lib, need: !!pair.need, eq: 1 };
+      const content = await seal(aes, body, 'box');
+      if (content.length * 0.75 <= BOX_MAX || !ops.length) return { content, lib };
+      if (ops.length > 1) {
+        // Grande demais: vão as mais antigas que couberem, e o resto no próximo.
+        ops = ops.slice(0, Math.ceil(ops.length / 2));
+        upto = ops[ops.length - 1][0];
+      } else {
+        // Uma mudança só já passa do tamanho (uma playlist com milhares de músicas): ela espera a conexão direta, e não
+        // segura as curtidas e escutas que vieram depois.
+        pair.hole = ops[0][0];
+        savePairs();
+        gather();
+      }
+    }
+  }
   async function publishBox(rt) {
     const pair = rt.pair;
     clearTimeout(rt.pubTimer);
     if (!live.has(pair.id)) return;
-    let from0 = 0;
-    let upto = pair.ack;
-    let ops = [];
-    for (const e of log) {
-      if (e.seq <= pair.ack) continue;
-      if (!from0) from0 = e.seq;
-      upto = e.seq;
-      if (e.skip !== pair.id) ops.push([e.seq, e.op]);
-    }
-    if (!from0) from0 = seq + 1;
-    const lib = libHash(pair);
-    let content = null;
-    // Recado grande demais: manda as operações mais antigas que couberem (o resto vai no próximo).
-    for (;;) {
-      const body = { v: 1, from: S.me.id, name: S.me.name, at: Date.now(), ack: pair.got, from0, upto, seq, ops, lib, need: !!pair.need, eq: 1 };
-      content = await seal(rt.aes, body, 'box');
-      if (content.length * 0.75 <= BOX_MAX || ops.length <= 1) break;
-      ops = ops.slice(0, Math.ceil(ops.length / 2));
-      upto = ops[ops.length - 1][0];
-    }
+    const { content, lib } = await makeBox(pair, rt.aes);
     // O relay guarda o recado de created_at maior (no empate, o de id menor): sempre um segundo a mais.
     const created = Math.max(Math.floor(Date.now() / 1000), (pair.lastCreated || 0) + 1);
     pair.lastCreated = created;
@@ -2352,6 +2364,8 @@
           .filter((e) => e && e.seq > 0 && e.op)
           .sort((a, b) => a.seq - b.seq);
         if (log.length) seq = Math.max(seq, log[log.length - 1].seq);
+        // Um par de antes da 2.0.1 não dizia se faltava algo: na dúvida, falta.
+        for (const p of S.pairs) if (p.hole == null) p.hole = log.length && log[0].seq > p.ack + 1 ? log[0].seq - 1 : 0;
         excl = new Set(await store.kv('sync:excl', []));
         pd = (await store.kv('sync:pd', {})) || {};
         zera = +(await store.kv('sync:zera', 0)) || 0;
@@ -2553,7 +2567,7 @@
   };
   // Só para os testes (tests/sync.test.mjs).
   S._t = {
-    seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, cleanPair, candKind, noteCands, netSummary, around, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted, settle, cleanFiles,
+    seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, makeBox, onBox, cleanPair, candKind, noteCands, netSummary, around, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted, settle, cleanFiles,
     get log() {
       return log;
     },

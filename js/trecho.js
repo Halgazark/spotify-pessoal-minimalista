@@ -140,6 +140,7 @@
     return frame;
   }
 
+  const NO_FILM = 'Este navegador não grava vídeos. Tente o Chrome ou o Safari atualizado.';
   const movieType = () => {
     if (!window.MediaRecorder || !window.AudioContext || !HTMLCanvasElement.prototype.captureStream) return '';
     const types = ['video/mp4;codecs=avc1.42E028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm'];
@@ -150,7 +151,7 @@
   // O relógio do áudio escolhe o verso de cada quadro. O corte termina no próprio nó de áudio.
   async function record(t, loaded, canvas, start, end, draw, signal) {
     const type = movieType();
-    if (!type) throw Error('Este navegador não grava vídeos. Tente o Chrome ou o Safari atualizado.');
+    if (!type) throw Error(NO_FILM);
     if (!loaded && t.src === 'demo') throw Error('Toque a música de exemplo antes de recortar o áudio.');
     const low = UI.mobile.matches || navigator.deviceMemory < 4;
     // No celular, abra o contexto no próprio toque. Tanto a pasta quanto o áudio podem exigir esse gesto.
@@ -424,7 +425,8 @@
     const title = t.title || t.name || 'Sem título';
     const artist = L.artistName(t);
     const has = !!lines.length;
-    const canClip = isFinite(duration) && (timed ? duration > 0 : duration >= 1);
+    const film = !!movieType();
+    const canClip = film && isFinite(duration) && (timed ? duration > 0 : duration >= 1);
     let video = !has;
     let first = timed ? Math.max(0, V.verso.lineAt(lines, current?.t ?? position)) : 0;
     let last = first;
@@ -509,7 +511,7 @@
     function paint() {
       clear();
       if (controller || !frame) return;
-      if (video && !canClip) return announce('Abra uma música com duração conhecida para recortar o áudio.');
+      if (video && !canClip) return announce(film ? 'Abra uma música com duração conhecida para recortar o áudio.' : NO_FILM);
       if (video && timed && !cutFromLyrics()) return;
       if (!draw()) {
         frame('♪', '', null);
@@ -555,7 +557,7 @@
       find('.tr-cut').hidden = !video || !timed || !canClip;
       find('.tr-times').hidden = !video || !!timed || !canClip;
       find('.tr-fixed').hidden = !video || !!timed || !has;
-      find('.tr-none').hidden = !video || has;
+      find('.tr-none').hidden = !video || has || !film;
       if (video && canClip && !timed) {
         start = clamp(Math.floor(position), 0, duration - 1);
         end = Math.min(duration, start + 15);
@@ -617,7 +619,7 @@
       cls: 'trecho',
       focus: has ? '.tr-card' : '.tr-close',
       body: `<button class="ib tr-close" aria-label="Fechar" data-choice="fechar">${icon('x')}</button>
-        <div class="seg tr-modes" role="group" aria-label="Formato" ${has ? '' : 'hidden'}>
+        <div class="seg tr-modes" role="group" aria-label="Formato" ${has && film ? '' : 'hidden'}>
           <button class="tr-card">Cartão</button><button class="tr-clip">Vídeo com áudio</button>
         </div>
         <div class="tr-main">

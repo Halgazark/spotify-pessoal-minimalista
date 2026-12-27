@@ -127,7 +127,13 @@
     }
     // Atalho do ícone com a janela já aberta: a janela só ganha o foco, então a tela muda aqui.
     if (params.targetURL) {
-      const v = new URL(params.targetURL).hash.slice(1);
+      const { hash } = new URL(params.targetURL);
+      if (/^#parear=/.test(hash)) {
+        // O link do QR: quem cuida dele é aparelhos.js. Ao abrir a Trilha por ele, o endereço já trouxe o mesmo código.
+        if (!V.devices.hasCode() && !V.devices.joining()) location.hash = hash;
+        return;
+      }
+      const v = hash.slice(1);
       if (UI.TOP.includes(v) && (!UI.route || UI.route.v !== v)) UI.go(v);
     }
   }

@@ -303,14 +303,14 @@
     progress();
     return queue;
   }
-  async function save(a, got) {
+  async function save(a, got, signal) {
     if (!L.albums.has(a.id)) return;
     try {
       await store.put('kv', { k: kvKey(a.id), v: { ...got, at: Date.now(), v: 2 } });
     } catch {
       throw fail('disco');
     }
-    if (got.image) web.found++;
+    if (got.image && !signal.aborted) web.found++; // parada e ligada de novo no meio, a contagem nova já traz esta (todo)
   }
   async function one({ a, was }, queue, signal) {
     const data = V.rotulo.edition(a, false);
@@ -319,7 +319,7 @@
     const old = was?.image && await L.decodeImage(was.image);
     const disc = old && V.rotulo.discIn(old);
     old?.close?.();
-    if (disc) return save(a, { image: was.image, release: was.release, disc });
+    if (disc) return save(a, { image: was.image, release: was.release, disc }, signal);
     const d = about(a);
     if (!groups.has(a.id)) {
       // Os próximos da fila vão na mesma busca.
@@ -339,7 +339,7 @@
     const group = groups.get(a.id);
     const got = group ? await find(d, group, signal) : { image: null };
     if (signal.aborted) throw fail('parou');
-    await save(a, got);
+    await save(a, got, signal);
     if (got.image || old) V.rotulo.updated(print);
   }
   // O CD à vista na coleção passa na frente, e depois o que toca.

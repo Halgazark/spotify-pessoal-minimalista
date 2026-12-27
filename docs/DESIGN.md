@@ -38,16 +38,17 @@ Todas as cores vêm de tokens com `light-dark()`. A raiz aceita `data-theme="lig
 | `--ink` | `#141416` | `#f4f4f5` | Texto principal; fundo do botão de tocar |
 | `--mute` | `#62626b` | `#a3a3ad` | Texto secundário, ícones em repouso |
 | `--line` | `#e6e6ea` | `#26262b` | Divisórias e bordas de botão |
-| `--track` | `#d9d9de` | `#3a3a40` | Trilho das faixas de progresso e das chaves |
+| `--track` | `#d9d9de` | `#3a3a40` | Trilho das faixas de progresso |
+| `--off` | `#85858e` | `#6a6a73` | A chave desligada (2.0.1): pelo menos 3:1 com qualquer fundo. Com o `--track`, ela quase sumia no claro (1,2:1) |
 | `--hover` / `--press` | preto 5% / 9% | branco 6% / 10% | Fundo ao passar o mouse e ao apertar |
-| `--coral` | `#cc373d` | `#f2555a` | Destaque padrão; ações destrutivas; o pico dos gráficos |
+| `--coral` | `#c8343a` | `#f2555a` | Destaque padrão; ações destrutivas; o pico dos gráficos |
 | `--viz-soft` | `#e69b9e` | `#7f3033` | Colunas comuns dos gráficos (só na Retrospectiva) |
 | `--accent` | `--coral` ou a cor da capa | | Item ativo, botão principal, foco, barra de progresso |
 | `--on-accent` | `#ffffff` | `#1a0a0b` | Texto e ícone sobre o destaque |
 
 **Contraste medido** (razão WCAG):
 - `--mute` sobre o fundo: 6,0:1 no claro e 7,8:1 no escuro.
-- Coral padrão com `--on-accent`: 5,0:1 no claro e 5,7:1 no escuro.
+- Coral padrão com `--on-accent`: 5,2:1 no claro e 5,7:1 no escuro. Como texto, no fundo em que menos aparece: 4,6:1 no claro (`--panel`) e 4,9:1 no escuro (`--raise`).
 
 ### Destaque com a cor da capa
 
@@ -55,8 +56,8 @@ Todas as cores vêm de tokens com `light-dark()`. A raiz aceita `data-theme="lig
 2. Quando uma música começa a tocar, `UI.applyAccent` chama `u.accentFrom(cor, escuro)`:
    - capa quase cinza (saturação abaixo de 14%): continua o coral;
    - senão, a saturação é limitada a 50–85% e a luminosidade parte de 46% (claro) ou 62% (escuro);
-   - então o tom escurece (claro) ou clareia (escuro) até o contraste com `--on-accent` chegar a **5:1**.
-3. Testado em todos os matizes: pior caso 5,0:1 com `--on-accent`, 4,6:1 do destaque sobre `--side` e `--panel`, com o matiz mudando no máximo 1°.
+   - então o tom escurece (claro) ou clareia (escuro) até o contraste com `--on-accent` chegar a **5:1** e o dele com os cartões (`--panel` no claro, `--raise` no escuro), a **4,5:1** (2.0.1).
+3. Testado em todos os matizes: pior caso 5,1:1 com `--on-accent` e 4,5:1 sobre os cartões, com o matiz mudando no máximo 1°.
 4. O resultado vai para `--dyn-l` e `--dyn-d`, e a classe `dyn` no `<html>` troca o `--accent`.
 5. Ajustes tem a chave "Cor da capa no destaque" para desligar.
 
@@ -118,7 +119,7 @@ Números de tempo usam `font-variant-numeric: tabular-nums` para não tremer.
 - **Nomes enormes:** todo texto que a pessoa não controla (título, artista, álbum, busca) quebra em qualquer ponto (`overflow-wrap: anywhere`) ou termina em reticências. Um nome sem espaços não pode empurrar a tela para o lado. `node tests/situacoes.mjs telas` confere todas as telas, menus e janelas em seis tamanhos, com uma biblioteca de nomes estranhos (`tests/estranha.mjs`).
 - **Texto comprido e curto:** um botão que precisa de um rótulo menor no celular leva os dois, em `.t-wide` e `.t-slim`. Não use classes de nome genérico (`wide`, `slim`) fora disso: até a 1.7, a regra que escondia `.wide` no celular escondia também os diálogos largos (`.dlg.wide`), e três janelas abriam invisíveis.
 
-No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(safe-area-inset-bottom)`.
+No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(safe-area-inset-bottom)`. Num tablet, num celular deitado e na janela larga, `.app` guarda os quatro lados (2.0.1), e tudo que fica fixo embaixo (avisos, seleção, progresso, a fila) soma o mesmo espaço. A cor do player continua atrás da barra de gestos com uma sombra sem desfoque (`.bar`), **só onde não há nada embaixo dele**: no celular ficam as abas, e a sombra cobriria os ícones.
 
 ## Componentes
 
@@ -149,7 +150,7 @@ No celular, o topo respeita `env(safe-area-inset-top)` e as abas respeitam `env(
 | Abas (`.seg`) | Tela cheia, Equalizador | Segmentos em pílula: Capa, Letra, A seguir, Detalhes (no alto, no meio; no celular, embaixo, com a largura toda); Agora, Curvas, Arquivo. A mesma peça, com `aria-pressed`, serve para uma escolha entre dois lados: "Com a curva" e "Sem a curva" (1.9.13) |
 | Menu (`.menu`) | Botão "mais", botão direito | Itens de 44 px com ícone, atalho à direita, separadores, títulos de grupo e submenu (com "Voltar"). "Ir para o artista" de uma música com vários artistas abre um submenu com cada um |
 | Diálogo (`.dlg`) | Confirmações, nomes e as janelas do equalizador | Até 460 px (`.wide`, 640 px), título 22 px, botões alinhados à direita, destrutivo em coral. O foco entra no primeiro campo ou no botão principal à vista, um clique no texto não o tira de lá, e ao fechar ele volta para quem abriu |
-| Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada ("Desfazer", "Abrir"), até 2 ao mesmo tempo, sobe acima da barra do player. Um aviso novo do mesmo assunto toma o lugar do anterior: tocar várias vezes seguidas no mesmo botão não pode cobrir a tela. No celular, com um diálogo aberto, vai para o topo: embaixo, cobriria os botões do diálogo. Se a ação leva a outra tela, as janelas abertas fecham antes (1.9.13) |
+| Toast (`.toast`) | Avisos | Fundo `--ink`, texto `--bg`, ação sublinhada ("Desfazer", "Abrir"), até 2 ao mesmo tempo, sobe acima da barra do player. Fica 3,2 s, ou 8 s quando tem um botão (6 s até a 2.0). O tempo para enquanto o mouse está em cima, o foco do teclado está no botão ou a janela está escondida: ninguém perde um "Desfazer" no meio do caminho (2.0.1). Um aviso novo do mesmo assunto toma o lugar do anterior: tocar várias vezes seguidas no mesmo botão não pode cobrir a tela. No celular, com um diálogo aberto, vai para o topo: embaixo, cobriria os botões do diálogo. Se a ação leva a outra tela, as janelas abertas fecham antes (1.9.13) |
 | Progresso (`#task`) | Importação, envio entre aparelhos | Canto inferior direito, com título, "12 de 340" e barra fina no destaque. No envio entre aparelhos, "Recebendo do Computador Windows" ou "Enviando para o Celular Android", o tamanho que já passou e o botão "Parar". A importação tem a vez. Em Ajustes, o envio não aparece aqui: o cartão do aparelho já mostra o mesmo |
 | Arrastar arquivos (`#drop`) | Janela inteira | Véu translúcido com desfoque e a mensagem para soltar |
 | Faixas (`.range`) | Progresso e, só no computador, volume (1.7.1: no celular quem manda é o botão do aparelho, e a Trilha toca no máximo dela) | Trilho de 4 px que se preenche até a posição. A bolinha só aparece ao passar o mouse ou com foco (sempre visível na tela cheia, no progresso e no volume). Alvo de 44 px de altura |
@@ -461,9 +462,11 @@ A onda do logo, em versão de ícone. Todos os arquivos saem de um desenho só, 
 
 - **Alvos:** todo controle tem pelo menos 44 × 44 px (um nome que é link no meio de um texto, pelo menos 32 px de altura). Quando o desenho é menor (chips, chave, botão `+` da barra lateral, abas da tela cheia, ação do toast), um pseudo-elemento invisível aumenta a área clicável. As faixas de progresso e volume têm 44 px de altura com margem negativa, sem mudar o layout. Os botões ficam por cima delas (`.btns` com `z-index: 1`).
 - **Mouse e teclado** (1.9.3): depois de um clique, espaço é sempre tocar e pausar, e as letras são sempre atalhos, mesmo com o foco num botão ou numa faixa. Para quem chegou ao controle pelo teclado, espaço o aperta, como em qualquer página. Uma tecla segurada não repete a ação.
+- **Abas** (`role="tab"`, 2.0.1): com o foco do teclado numa delas, ←, →, Home e End trocam de aba. Depois de um clique com o mouse, as setas continuam a andar na música.
 - **Foco:** contorno de 2 px no destaque (`:focus-visible`). Ao trocar de tela, o foco vai para o `<h1>` (para o leitor de tela anunciar a tela nova), sem contorno nele: o título não é um controle, e o contorno aparecia como uma caixa em volta do nome da tela. Nas listas, só a linha selecionada entra no Tab, e as setas fazem o resto.
 - **Leitores de tela:**
   - rótulos em todos os botões de ícone;
+  - o texto de um diálogo lido junto com o título (`aria-describedby`, 2.0.1), e não só o botão com o foco;
   - `aria-pressed` nos modos;
   - `aria-checked` nas chaves;
   - `aria-valuetext` nas faixas ("1:02 de 3:45");

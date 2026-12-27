@@ -177,6 +177,10 @@ eq([curve(x, 'Solo', '*'), curve(x, 'Solo', 'Outra')], ['a', 'plano'], 'a músic
   eq([of(y), y.some((l) => l.startsWith('Solo'))], [['plano', 'plano', '-', 'plano', 'plano'], false], 'sem equalização: quem não tinha regra nenhuma continua sem');
   y = C.chooseMany(F, [s('Solo', 'Uma')], 'linha-10-manha-de-sol', 'Álbum = Dois =');
   eq([curve(y, 'Solo', 'Uma'), y.some((l) => l === '# ===== Álbum - Dois - =====')], ['-7 -2 +1 0 0 0 0 0 0 0', true], 'uma curva própria leva os valores; o nome do álbum não estraga o título do bloco');
+  // Uma curva cujo nome são só números: na regra, "90" é a curva, e não um valor que ficou sozinho.
+  const n90 = L('curva 90 = +6 0 0 0 0 0 0 0 0 0\nTrio Garoa | * | 90\nAna Lume | * | 1,5 2 0 0 0 0 0 0 0 0');
+  eq([C.parse(n90).errors, curve(n90, 'Trio Garoa', 'Chuva'), curve(n90, 'Ana Lume', 'Mar')], [[], '90', '+1.5 +2 0 0 0 0 0 0 0 0'], 'curva "90": a regra acha a curva');
+  ok(C.parse(L('Bruno Sol | * | +3')).errors.length === 1, 'um valor sozinho, com sinal, continua sendo um erro');
   // Mesmo título e mesmo artista, com convidados diferentes: a regra é uma só, e tem que valer para as duas.
   const twins = [s('Um', 'Lua'), s('Um', 'Lua', 'Dois')];
   y = C.chooseMany(L('curva a = 1 0 0 0 0 0 0 0 0 0\nDois | Lua | plano'), twins, 'a', 'Curtidas');

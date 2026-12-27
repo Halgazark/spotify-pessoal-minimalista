@@ -5,7 +5,7 @@
 // toca uma vez só, e no fim ele para.
 //
 //   node tests/ordem.mjs
-//   node tests/ordem.mjs contas classica    só alguns grupos (contas, classica, rio, celular, tocando, aleatorio)
+//   node tests/ordem.mjs contas classica    só alguns grupos (contas, classica, rio, celular, tocando, aleatorio, remocao)
 //   CAPTURAS=pasta node tests/ordem.mjs     guarda uma foto de cada etapa que falhar
 
 import { start, ok, PC, PHONE } from './navegador.mjs';
@@ -807,7 +807,78 @@ async function aleatorio() {
   await g.close();
 }
 
-const groups = { contas, classica, rio, celular, tocando, aleatorio };
+/* =================== a música que toca sai da biblioteca =================== */
+async function remocao() {
+  const g = await t.open('remocao', PC);
+  const { js, step, until } = g;
+  // Um álbum de verdade tocando (copiado, com faixas que podem ser removidas), a partir da faixa i, com q delas na fila.
+  const play = async (i, { q = [], repeat = 'off' } = {}) => {
+    await js(async ({ i, q, repeat }) => {
+      const P = V.player;
+      P.pause();
+      P.clearQueue();
+      if (P.shuffle) P.setShuffle(false);
+      while (P.repeat !== repeat) P.cycleRepeat();
+      await V.lib.removeTracks([...V.lib.tracks.values()].filter((x) => x.src === 'blob').map((x) => x.id));
+      const wav = (n) => {
+        const v = new DataView(new ArrayBuffer(44 + n));
+        const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+        w(0, 'RIFF'), v.setUint32(4, 36 + n, true), w(8, 'WAVE'), w(12, 'fmt ');
+        v.setUint32(16, 16, true), v.setUint16(20, 1, true), v.setUint16(22, 1, true), v.setUint32(24, 8000, true);
+        v.setUint32(28, 8000, true), v.setUint16(32, 1, true), v.setUint16(34, 8, true), w(36, 'data'), v.setUint32(40, n, true);
+        return new Uint8Array(v.buffer).fill(128, 44);
+      };
+      await V.lib.importEntries(['Um', 'Dois', 'Três', 'Quatro'].map((x, k) => ({ path: `Trio Garoa/Orvalho/${k + 1} - ${x}.wav`, file: new File([wav(60000 + k * 900)], `${k + 1} - ${x}.wav`, { lastModified: 1 }) })), { mode: 'copy' });
+      const ids = V.lib.sorted([...V.lib.tracks.values()].filter((x) => x.src === 'blob').map((x) => x.id), 'title').sort((a, b) => V.lib.tracks.get(a).track - V.lib.tracks.get(b).track);
+      window.__ids = ids;
+      void P.playContext(ids, i, null);
+      if (q.length) P.addToQueue(q.map((k) => ids[k]));
+    }, { i, q, repeat });
+    await g.playing(['Um', 'Dois', 'Três', 'Quatro'][i]);
+  };
+  const drop = (...ks) => js((ks) => V.lib.removeTracks(ks.map((k) => window.__ids[k])), ks);
+  const now = () => js(() => ({ na: (V.lib.tracks.get(V.player.current) || {}).title || null, tocando: V.player.isOn(), barra: document.querySelector('#bar-title').textContent.trim() }));
+  const shows = async (title, why) => {
+    await until((x) => V.player.isLoaded() && (V.lib.tracks.get(V.player.current) || {}).title === x && V.player.audio.readyState > 1, title, why);
+    eq(await now(), { na: title, tocando: false, barra: title }, why);
+    await js(() => V.player.play());
+    await g.playing(title); // e o play toca essa mesma
+  };
+  await step('tirada da biblioteca, a que viria a seguir fica na tela, pausada: no meio e no começo do álbum', async () => {
+    await play(1);
+    await drop(1);
+    await shows('Três', 'depois de tirar a segunda');
+    await play(0);
+    await drop(0);
+    await shows('Dois', 'depois de tirar a primeira');
+    await play(1);
+    await drop(0, 1);
+    await shows('Três', 'depois de tirar as duas primeiras');
+  });
+  await step('com uma música na fila, é ela que fica; e "repetir uma" não deixa a tela vazia', async () => {
+    await play(0, { q: [3] });
+    await drop(0);
+    await shows('Quatro', 'a da fila');
+    eq(plain(await ahead(g)), ['Dois', 'Três', 'Quatro'], 'e o que vem depois dela');
+    await play(2, { repeat: 'one' });
+    await drop(2);
+    await shows('Quatro', 'repetindo uma');
+  });
+  await step('a última do álbum: a lista acabou, e fica pronta para recomeçar, pausada', async () => {
+    await play(3);
+    await drop(3);
+    await shows('Um', 'depois de tirar a última');
+  });
+  await step('sem nenhuma da lista, o player fica vazio, sem erro', async () => {
+    await play(2);
+    await drop(0, 1, 2, 3);
+    await until(() => !V.player.current, null, 'o player esvaziar');
+    eq((await now()).tocando, false, 'nada tocando');
+  });
+  await g.close();
+}
+
+const groups = { contas, classica, rio, celular, tocando, aleatorio, remocao };
 const asked = process.argv.slice(2).filter((a) => groups[a]);
 const run = asked.length ? asked : Object.keys(groups);
 await Promise.all(run.map((k) => groups[k]()));
