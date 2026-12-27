@@ -1536,3 +1536,43 @@ Com 20 mil músicas, as contas de `tests/perf.mjs` levam o mesmo tempo que na 2.
 - **Um aparelho na 2.0.1 e o outro ainda na 2.0**, que é o que acontece enquanto a versão nova não chega a todos: músicas, capas, letras, curtidas, playlists, curvas e contagens passam nos dois sentidos. `aparelhos` ganhou `CELULAR=` e `COMPUTADOR=` para isso. A única etapa que falha é a de uma correção da própria 2.0.1 (o link do QR com a janela já aberta), quando o celular é o que está na 2.0. A sincronização é igual da 1.9.24 à 2.0.
 
 Não foi testado num celular de verdade nem no computador da pessoa.
+
+## Versão 2.0.2
+
+**Pedido**
+
+“Sinto falta da possibilidade de ordenar minha coleção”, com uma captura da Coleção no celular.
+
+**O que havia**
+
+A ordem não tinha saído. Da 1.9.20 à 1.9.24, ela ficava num botão com nome, em cima do CD. A 2.0 juntou em 🔍 **Procurar** tudo o que servia para achar um CD, e a ordem foi junto, num ícone sem texto. Quem olhava para a estante não tinha como saber que ela existia.
+
+**O que mudou**
+
+- **A ordem tem um botão no alto da Coleção,** ao lado da lupa, com o mesmo ícone e o mesmo menu de Procurar: título, artista e ano, ano mais novo, ouvidos por último, mais tocados e adicionados recentemente. Nas playlists: nome, alteradas, criadas e mais faixas. Um ✓ marca a de agora, e a escolha continua guardada no aparelho.
+- **A estante vai para o primeiro CD da ordem nova.** Até a 1.9.24, o CD do meio ficava parado e só as pontas dos vizinhos mudavam: numa estante que mostra um CD por vez, parecia que nada tinha acontecido. A música e o filtro de um artista continuam como estavam. Em Procurar, onde a lista inteira mostra a ordem nova, a estante continua no CD em que estava.
+- **Com a estante de um artista de nome comprido,** a etiqueta no meio do alto não passa mais por cima das abas nem do timer. Num celular deitado, isso já acontecia na 2.0.1; com mais um botão no alto e o timer contando, aconteceria também num tablet e numa janela pequena.
+
+**Por que ali**
+
+| Outro lugar | Por que não |
+| --- | --- |
+| No ⋯ | É o do CD à vista, e já tem 10 itens no celular. A ordem é da estante, e continuaria escondida |
+| Escrita em cima do CD ("Título de A a Z"), como na 1.9.24 | Diz a ordem sem um toque, mas é mais uma linha de texto na tela que a pessoa pediu mais limpa, e tira altura da caixa |
+| No nome "Coleção", como um menu | Um segundo toque numa aba não costuma abrir nada: ninguém descobriria |
+
+**Decisões que não devem mudar sem motivo**
+
+- **A ordem fica à vista na Coleção.** A regra da 2.0 continua valendo (antes de mais um botão, procure o lugar dele no 🔍 ou no ⋯). Esta é a exceção, porque a pessoa sentiu falta dela.
+- **Só na estante.** Num encarte, em Tocando e em "A seguir", à direita do alto continuam as duas coisas de sempre.
+- **Com o timer contando num celular de menos de 360 px de largura,** as abas, o timer e três botões não cabem numa fileira: ali, a ordem fica só em Procurar.
+
+**Verificação**
+
+`encarte` ganhou uma etapa para o botão do alto: as ordens, os CDs montados em cada uma, a escolha guardada, a música e o filtro que não mudam, as playlists com Curtidas e Mix do dia de fora, e onde ele some. `fluxo` `telas` ganhou a estante de um artista de nome comprido, em todas as formas de tela, e o celular deitado com o timer. As duas falham sem a mudança. A bateria completa passou: 36 de 36 testes (`node tests/todos.mjs tudo`), sem erros no console.
+
+As 26 telas foram fotografadas na 2.0.1 e nesta versão, no computador e no celular, no escuro, e as do Modo CD também no claro, em mais três janelas, e comparadas ponto a ponto: só mudou o alto da Coleção. O resto que difere também difere entre duas rodadas da mesma versão: as sugestões sorteadas ao montar uma playlist e, na estante, a hora em que a capa dos vizinhos aparece. Numa coleção inventada de 40 CDs, trocar a ordem a partir do 21º leva ao primeiro sem piscar.
+
+Com o computador ocupado, a etapa "abre, lê e folheia" de `encarte` falha de vez em quando, também na 2.0.1 sem mudanças (3 de 15 vezes): o primeiro toque depois do gesto de virar a página chega, e o clique dele não. Não é desta versão, e a causa não foi encontrada.
+
+Não foi testado num celular de verdade nem no computador da pessoa.

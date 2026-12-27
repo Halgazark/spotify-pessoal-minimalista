@@ -12,6 +12,7 @@
   const book = $('#fx-book');
   const body = $('#cd-body');
   const chip = $('#cd-only');
+  const sorter = $('#cd-sort');
   const pages = $('#cd-pages');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let kind = 'album'; // a estante: os álbuns ou as playlists
@@ -34,7 +35,7 @@
   const focus = act => fx.querySelector(`[data-book="${act}"]:not(:disabled)`)?.focus({ preventScroll: true });
 
   /* ---------- a estante ---------- */
-  // Mudar os CDs de lugar nunca reordena as faixas. O CD em destaque continua nele.
+  // Mudar os CDs de lugar nunca reordena as faixas.
   const orders = {
     album: [
       ['title', 'Título de A a Z', (a, b) => u.cmp(a.title, b.title)],
@@ -53,6 +54,14 @@
   };
   const SORT = { album: 'cdAlbums', playlist: 'cdPlaylists' };
   const order = k => orders[k].find(o => o[0] === UI.settings.sorts[SORT[k]]) || orders[k][0];
+  // O botão da ordem, igual no alto da estante e em Procurar: o nome dele diz a de agora, e o menu troca.
+  const sortName = (b, k) => b.setAttribute('aria-label', b.title = 'Ordenar (' + order(k)[1] + ')');
+  const sortMenu = (b, k, then) => UI.menu(b, [{ head: 'Ordenar por' }, ...orders[k].map(([key, name]) => ({
+    label: name, icon: '', on: key === order(k)[0], run() {
+      UI.setSort(SORT[k], key);
+      then();
+    }
+  }))], 'Ordenar');
   const artists = a => a.artists?.length ? a.artists : [a.artist];
   const hasArtist = a => artists(a).some(name => u.norm(name) === only);
   const albums = () => [...L.albums.values()].filter(a => !a.loose);
@@ -65,6 +74,7 @@
     list.sort((a, b) => compare(a, b, sizes) || u.cmp(label(a), label(b)) || u.cmp(a.artist, b.artist));
     return k === 'album' ? list : [...['liked', 'mix'].map(UI.mixtape).filter(a => a.ids.length), ...list];
   }
+  // id null: o primeiro da ordem. Curtidas e Mix do dia, que não entram nela, ficam antes dele.
   function collect(id, quiet) {
     items = shelfOf(kind);
     if (kind === 'album' && only) {
@@ -72,9 +82,11 @@
       if (subset.length) items = subset;
       else only = '';
     }
-    const pos = items.findIndex(a => a.id === id);
+    const pos = items.findIndex(a => id === null ? !a.ctx : a.id === id);
     if (pos < 0) page = -1;
     index = pos >= 0 ? pos : Math.min(index, Math.max(0, items.length - 1));
+    sorter.hidden = items.filter(a => !a.ctx).length < 2; // com um CD só, não há o que ordenar
+    sortName(sorter, kind);
     draw(0, quiet);
   }
   function select(type, id = last[type]) {
@@ -609,10 +621,7 @@
           box.classList.toggle('typing', !!q);
           for (const b of box.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
           sort.hidden = tab === 'artist';
-          if (!sort.hidden) {
-            sort.title = 'Ordenar (' + order(tab)[1] + ')';
-            sort.setAttribute('aria-label', sort.title);
-          }
+          if (!sort.hidden) sortName(sort, tab);
           got.length = 0;
           groups = (q ? search(q) : [all()]).map(g => ({ ...g, n: 0 }));
           list.innerHTML = groups.map((g, i) => {
@@ -634,13 +643,11 @@
           const b = e.target.closest('button');
           if (!b || b.dataset.choice !== undefined) return;
           if (b.dataset.tab) return (tab = b.dataset.tab), paint();
-          if (b === sort) return UI.menu(sort, [{ head: 'Ordenar por' }, ...orders[tab].map(([key, name]) => ({
-            label: name, icon: '', on: key === order(tab)[0], run() {
-              UI.setSort(SORT[tab], key);
-              if (kind === tab && !book.hidden) collect(last[kind]);
-              paint();
-            }
-          }))], 'Ordenar');
+          // A lista recomeça na ordem nova, e a estante, atrás dela, continua no mesmo CD.
+          if (b === sort) return sortMenu(sort, tab, () => {
+            if (kind === tab && !book.hidden) collect(last[kind]);
+            paint();
+          });
           if (b.dataset.group) {
             const g = groups[+b.dataset.group];
             const at = got.length;
@@ -695,6 +702,7 @@
     if (current?.ids.length && e.target.closest('[data-offset="0"] .cd-face')) return insert();
     switch (b.dataset.book) {
       case 'find': return find();
+      case 'sort': return sortMenu(b, kind, () => select(kind, null)); // a estante recomeça do primeiro CD da ordem nova
       case 'all': return everything();
       case 'choose': return spin(+b.dataset.at - index);
       case 'open': case 'tracks': return turn(0);

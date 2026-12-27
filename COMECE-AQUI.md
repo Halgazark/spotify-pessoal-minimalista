@@ -13,12 +13,12 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 A versão **2.0** refez o **Modo CD** com menos coisas na tela: uma fileira em cima, o CD no meio e o player embaixo. Para abrir, use o botão de CD do player ou **Ajustes → Interface → Modo CD**.
 
-- **Coleção:** deslize as caixas. **Ouvir** põe o CD para tocar, e **Encarte** abre as faixas e as letras.
-- **🔍 Procurar:** CDs, artistas, playlists e músicas. É também onde se muda a ordem da estante e se escolhem só os CDs de um artista.
+- **Coleção:** deslize as caixas. **Ouvir** põe o CD para tocar, e **Encarte** abre as faixas e as letras. O botão da seta com linhas, no alto, muda a ordem dos CDs.
+- **🔍 Procurar:** CDs, artistas, playlists e músicas. É também onde se escolhem só os CDs de um artista.
 - **⋯:** o resto, como **Personalizar CD**, a tela inteira e a volta para a **Interface Clássica**.
 - **Tocando:** o disco, a letra e os botões. Toque no verso para ver a letra inteira. **A seguir** é o botão da lista.
 
-A **2.0.1** corrige o que uma revisão do app inteiro encontrou: gasta menos bateria com a música tocando, avisa quando o aparelho enche e acerta vários detalhes ([a lista](docs/HISTORICO.md#versão-201)).
+A **2.0.1** corrige o que uma revisão do app inteiro encontrou: gasta menos bateria com a música tocando, avisa quando o aparelho enche e acerta vários detalhes ([a lista](docs/HISTORICO.md#versão-201)). A **2.0.2** põe de volta à vista, no alto da Coleção, a escolha da ordem dos CDs ([o que mudou](docs/HISTORICO.md#versão-202)).
 
 As fotos dos discos de verdade são opcionais, em **Ajustes → Rótulos de CD**. O [README](README.md#clássica-ou-modo-cd) explica tudo, e o [histórico](docs/HISTORICO.md#versão-20) mostra para onde foi cada botão da versão anterior.
 

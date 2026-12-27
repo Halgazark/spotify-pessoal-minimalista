@@ -792,6 +792,7 @@ const legend = () => {
   [...document.querySelectorAll('#layer .menu button')].find((b) => /a letra$/.test(b.textContent.trim())).click();
 };
 const LONG = 'Uma playlist com um nome bem comprido para caber em qualquer tela';
+const BAND = 'Orquestra Popular da Enseada do Vento Norte';
 
 // Com "reduzir movimento" ligado: nada se anima e cada estado já nasce no lugar.
 async function telas(label, touch, sizes) {
@@ -801,6 +802,12 @@ async function telas(label, touch, sizes) {
 
   await step('com “reduzir movimento”, nada se anima ao abrir, ver "A seguir", a letra ou a Coleção, ou trocar de música', async () => {
     await js((name) => (window.__long = V.lib.createPlaylist(name, [...V.lib.tracks.keys()].slice(0, 9)).id), LONG);
+    // Dois álbuns do mesmo artista, para a estante dele ter a etiqueta e o botão da ordem no alto.
+    await js((band) => {
+      for (const x of V.lib.tracks.values()) if (['Café Lunar', 'Maré Mansa'].includes(x.album)) Object.assign(x, { artists: [band], albumArtist: band });
+      V.lib.changed();
+      window.__band = [...V.lib.artists].find(([, a]) => a.name === band)[0];
+    }, BAND);
     await g.album('Janela Aberta');
     await g.playing('Manhã de Domingo');
     const moving = () => js(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().duration > 50 && a.effect.target?.closest?.('#fx') && !a.effect.target.closest('.eq')).map((a) => a.effect.target.id || a.effect.target.className).join());
@@ -851,7 +858,7 @@ async function telas(label, touch, sizes) {
     const r = document.querySelector(sel).getBoundingClientRect();
     return sel[1] + [r.left, r.top, r.width, r.height].map(Math.round).join();
   });
-  await step(`${sizes.length} formas de tela, em 9 estados cada: nada sobreposto, cortado ou fora, e o disco no mesmo lugar em todos os que o mostram`, async () => {
+  await step(`${sizes.length} formas de tela, em 10 estados cada: nada sobreposto, cortado ou fora, e o disco no mesmo lugar em todos os que o mostram`, async () => {
     await g.album('Janela Aberta');
     await until(() => V.fluxo.state().lyrics, null, 'a letra aparecer', 15000);
     await js(() => (V.player.pause(), V.player.seek(13)));
@@ -870,6 +877,7 @@ async function telas(label, touch, sizes) {
         ['encarte, faixas', () => document.querySelector('.cd-actions [data-book=open]').click()],
         ['encarte, letra', () => document.querySelector('#cd-pages [data-book=lyrics]').click()],
         ['um nome comprido', () => V.fluxo.encarte.pick('playlist:' + __long, false)],
+        ['um artista de nome comprido', () => V.fluxo.goTo({ v: 'artista', id: __band })],
         ['de volta a Tocando', () => (document.querySelector('#cd-only').click(), V.fluxo.visual('tocando'))],
       ]) {
         await js(fn);
@@ -879,9 +887,9 @@ async function telas(label, touch, sizes) {
         const now = await at();
         const key = `${width}×${height}${now[0]}`;
         if (now && !places.has(key)) places.set(key, now);
-        // Um nome comprido desce a caixa só se a etiqueta "Playlists" entrar embaixo do alto, sem mudar o tamanho dela. Num
-        // celular muito pequeno, em que não sobra altura, a caixa cede a da etiqueta.
-        else if (now && name === 'um nome comprido') {
+        // Um nome comprido desce a caixa só se a etiqueta entrar embaixo do alto, sem mudar o tamanho dela. Num celular muito
+        // pequeno, em que não sobra altura, a caixa cede a da etiqueta.
+        else if (now && name.endsWith('comprido')) {
           const [w, h] = [now, places.get(key)].map((x) => x.split(',').slice(2).map(Number));
           if (Math.max(h[0] - w[0], h[1] - w[1]) > (touch && height < 640 ? 50 : 0) || w[0] > h[0]) bad.push(`${width}×${height} ${name}: de ${places.get(key)} para ${now}`);
         } else if (now && now !== places.get(key)) bad.push(`${width}×${height} ${name}: de ${places.get(key)} para ${now}`);
@@ -938,19 +946,20 @@ async function telas(label, touch, sizes) {
     const bad = [];
     for (const nap of [45, 'end']) {
       await js((nap) => V.player.sleepIn(nap), nap);
-      for (const width of touch ? [320, 340, 360, 412, 600] : [640, 800, 1000, 1247]) {
-        await p.setViewportSize({ width, height: 760 });
+      for (const [width, height = 760] of touch ? [[320], [340], [360], [412], [600], [640, 360], [800, 360]] : [[640], [800], [1000], [1247]]) {
+        await p.setViewportSize({ width, height });
         for (const [name, fn] of [
           ['Tocando', () => V.fluxo.visual('tocando')],
           ['letra inteira', () => V.fluxo.setWhole(true)],
           ['A seguir', () => (V.fluxo.setWhole(false), V.fluxo.rio.rise(true))],
           ['Coleção', () => (V.fluxo.rio.rise(false), V.fluxo.encarte.pick('playlist:' + __long, false))],
+          ['um artista de nome comprido', () => V.fluxo.goTo({ v: 'artista', id: __band })],
           ['encarte', () => document.querySelector('.cd-actions [data-book=open]').click()],
         ]) {
           await js(fn);
           await p.waitForTimeout(60);
           const m = (await js(measure)).filter((x) => /alto|fx-nap/.test(x));
-          if (m.length || !(await p.locator('#fx-nap').isVisible())) bad.push(`${width} ${nap} ${name}: ${m.join(', ') || 'sem o timer'}`);
+          if (m.length || !(await p.locator('#fx-nap').isVisible())) bad.push(`${width}×${height} ${nap} ${name}: ${m.join(', ') || 'sem o timer'}`);
         }
       }
     }
