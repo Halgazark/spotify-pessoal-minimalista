@@ -11,9 +11,9 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-Na versão **1.9.22**, abra **Ajustes → Interface → Modo CD → Coleção**. Escolha **Ordenar → Artista e ano** para juntar os discos de cada artista ou use **Artistas** para ver só os de uma pessoa ou grupo. **Lista** vai direto à caixa escolhida sem trocar a música.
+Na versão **1.9.23**, abra **Ajustes → Interface → Modo CD → Coleção**. Escolha **Ordenar → Artista e ano** para juntar os discos de cada artista ou use **Artistas** para ver só os de uma pessoa ou grupo. **Lista** vai direto à caixa escolhida sem trocar a música.
 
-Toque na capa para abrir **Faixas** e **Letras**. Toque em **Capas** para voltar. Toque na borda do disco ou puxe-a para a direita. A impressão parte da foto do rótulo gravada na música ou da capa do álbum. Para ajustá-la só neste aparelho, use o lápis na caixa. Em **Tocando**, o disco gira depressa, com reflexos fixos. Pause para ler o rótulo ou use a opção de reduzir movimento do aparelho para mantê-lo parado. O APK independente 2.3 carrega a página atualizada.
+Toque na capa para abrir **Faixas** e **Letras**. Toque em **Capas** para voltar. Toque na borda do disco ou puxe-a para a direita. A impressão parte da foto do rótulo gravada na música ou da capa do álbum. Para ajustá-la só neste aparelho, use o lápis na caixa. Em **Tocando**, o CD fica sozinho, com reflexos fixos durante o giro. Para mudar de música, deslize o CD ou use os botões **Anterior** e **Próxima**. Para consultar a fila, abra **A seguir**. Pause para ler o rótulo ou use a opção de reduzir movimento do aparelho para mantê-lo parado. O APK independente 2.3 carrega a página atualizada.
 
 Em **Ajustes → Rótulos de CD**, abaixo de **Fotos e capas**, ligue **Buscar rótulos de CD na internet** para procurar fotos de edições físicas. A busca começa desligada. Escolhas manuais e fotos gravadas nos arquivos têm prioridade. Sem foto disponível, a Trilha ajusta a arte da capa automaticamente.
 

@@ -102,8 +102,6 @@
   const W = V.verso;
   const fx = $('#fx');
   const deck = $('#fx-deck');
-  const preview = $('#fx-preview');
-  const sides = [[$('#fx-before'), -1, 'Anterior'], [$('#fx-after'), 1, 'A seguir']];
   const wave = $('#fx-wave');
   const cv = $('#fx-cv');
   const g = cv.getContext('2d');
@@ -167,7 +165,7 @@
     }
     cd.label(t);
     deck.classList.toggle('loaded', !!t);
-    neighbors();
+    number();
     const title = t ? t.title : L.tracks.size ? 'Nada tocando' : 'Sua biblioteca está vazia';
     const h = $('#fx-title');
     if (h.dataset.text !== title) {
@@ -212,45 +210,22 @@
     badge.hidden = pos < 0;
     if (!badge.hidden) badge.textContent = 'Faixa ' + String(pos + 1).padStart(2, '0') + ' / ' + String(tracks.length).padStart(2, '0');
   }
-  // As capas ao lado seguem a ordem real, inclusive a fila manual e o aleatório.
-  function neighbors() {
-    number();
-    for (const [b, dir, label] of sides) {
-      const t = P.current && L.tracks.get(P.peek(dir));
-      b.hidden = !t || t.id === P.current;
-      if (b.hidden) continue;
-      const name = label + ' · ' + t.title + ' · ' + L.artistsOf(t).join(', ');
-      b.title = name;
-      b.setAttribute('aria-label', name);
-      const art = UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover });
-      const html = `<span class="fx-sleeve">${art}<i></i></span><span class="fx-caption">${label}<b>${esc(t.title)}</b></span>`;
-      if (b.innerHTML !== html) b.innerHTML = html;
-    }
-  }
-  for (const [b, dir] of sides) b.addEventListener('click', () => {
-    if (!P.peek(dir) || b.hidden || F.open) return;
-    if (dir > 0) P.next();
-    else P.prev(true);
-    if (b.hidden) $('#fx-play').focus({ preventScroll: true });
-  });
-  for (const ev of ['queue', 'mode']) V.on(ev, () => F.on && neighbors());
+  for (const ev of ['queue', 'mode']) V.on(ev, () => F.on && number());
 
-  /* ---------- arrastar o CD, sem deslocar o visor nem as capas vizinhas ---------- */
+  /* ---------- arrastar só o CD, sem deslocar o visor ---------- */
   let slide = null;
   function slideTo(dx) {
     const s = slide;
     const dir = dx < 0 ? 1 : -1;
     if (dir !== s.dir) {
       s.dir = dir;
-      const t = L.tracks.get(P.peek(dir));
-      preview.hidden = !t;
-      if (t) preview.textContent = (dir > 0 ? 'A seguir' : 'Anterior') + ' · ' + t.title;
+      s.canMove = !!P.peek(dir);
     }
-    s.dx = preview.hidden ? dx * .25 : dx;
+    // No limite da fila, o disco oferece resistência.
+    s.dx = s.canMove ? dx : dx * .25;
     if (!reduce.matches) disc.style.transform = 'translateX(' + (s.w * .16 * Math.tanh(s.dx / s.w * 2)) + 'px)';
   }
   deck.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.fx-neighbor')) return;
     if ((slide && slide.on) || F.open || fx.classList.contains('folio') || e.button !== 0 || !e.isPrimary) return;
     slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, on: false, dx: 0, dir: 0, hist: [], calm: wasIdle };
   });
@@ -276,20 +251,14 @@
     if (!s || e.pointerId !== s.pid) return;
     if (!s.on) {
       slide = null;
-      if (ok && !s.calm) {
-        // O foco pelo teclado protege a prévia do descanso automático, mas o toque no disco é uma escolha explícita.
-        if (document.activeElement?.matches('.fx-neighbor')) $('#fx-play').focus({ preventScroll: true });
-        rest(true);
-      }
+      if (ok && !s.calm) rest(true);
       return;
     }
-    const hasNext = !preview.hidden;
-    preview.hidden = true;
     const [t0, d0] = s.hist[0];
     const [t1, d1] = s.hist[s.hist.length - 1];
     const speed = t1 > t0 && e.timeStamp - t1 < 90 ? (d1 - d0) / (t1 - t0) : 0; // px por ms, no fim do gesto
     const enough = Math.abs(s.dx) > s.w * 0.28 || (Math.abs(speed) > 0.45 && Math.abs(s.dx) > 20 && Math.sign(speed) === Math.sign(s.dx));
-    if (ok && enough && hasNext) {
+    if (ok && enough && s.canMove && P.peek(s.dir)) {
       if (s.dir > 0) P.next();
       else P.prev(true);
     }
@@ -717,7 +686,7 @@
   let at = null;
   const busy = () => {
     const a = document.activeElement;
-    return dragging || !!slide || (a && a.matches('.fx-neighbor:focus-visible')) || F.open || document.hidden || !!document.querySelector('.menu, .scrim') || (!!a && (a.id === 'fx-q' || (river.contains(a) && a.matches(':focus-visible'))));
+    return dragging || !!slide || F.open || document.hidden || !!document.querySelector('.menu, .scrim') || (!!a && (a.id === 'fx-q' || (river.contains(a) && a.matches(':focus-visible'))));
   };
   function arm() {
     clearTimeout(restT);
@@ -847,7 +816,6 @@
       clearTimeout(restT);
       fx.classList.remove('idle');
       slide = null;
-      preview.hidden = true;
       disc.style.transform = '';
       cd.freeze();
       fx.hidden = true;

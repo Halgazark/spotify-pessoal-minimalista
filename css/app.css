@@ -1398,7 +1398,7 @@ button.r-ar:hover { background: var(--hover); }
 .fx-in-acts .play { width: 48px; height: 48px; margin-right: 8px; background: var(--accent); color: var(--on-accent); }
 .fx-in-acts .play .ic { width: 22px; height: 22px; }
 
-/* Fluxo • o CD e as capas vizinhas. */
+/* Modo CD • disco atual. */
 .fx {
   --case: #111115;
   --steel-edge: #595a61;
@@ -1408,18 +1408,11 @@ button.r-ar:hover { background: var(--hover); }
   --shade: rgb(0 0 0 / 50%);
 }
 .fx:not(.open) .fx-art {
-  --gap: clamp(7px, 2.4vw, 54px);
-  --usable: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-  --disc: min(var(--art), var(--usable) - 2 * max(56px, 46px + var(--gap)));
-  --sleeve: min(var(--disc) * .55, 240px);
-  --space: calc((var(--usable) - var(--disc)) / 2 - var(--gap));
-  width: var(--disc);
-  height: var(--disc);
   isolation: isolate;
 }
 /* A luz continua fixa. Em velocidade, as presilhas e a tinta formam anéis suaves. */
-.fx-art :where(.fx-cd, .fx-neighbor, #fx-preview) { display: none; }
-.fx:not(.open, .folio) .loaded :where(.fx-cd, .fx-neighbor, #fx-preview) { display: block; }
+.fx-art .fx-cd { display: none; }
+.fx:not(.open, .folio) .loaded .fx-cd { display: block; }
 .fx:not(.open, .folio) .loaded #fx-art { display: none; }
 .cd-face, .cd-optic, .lay-pv.fl::before {
   border-radius: 50%; background: var(--steel) url(cd.webp) center / cover;
@@ -1456,44 +1449,8 @@ button.r-ar:hover { background: var(--hover); }
 .fx-art.playing .cd-optic::after { opacity: 1; }
 .cd-ink canvas, .cd-face canvas { pointer-events: none; position: relative; display: block; width: 100%; height: 100%; }
 .lay-pv.fl::before { content: ""; width: 32px; height: 32px; background-color: var(--panel); }
-.fx-neighbor {
-  position: absolute; top: 50%; transform: translateY(-50%); width: min(var(--space), var(--sleeve));
-  height: var(--sleeve); min-height: 44px; border-radius: 12px; transition: opacity .35s;
-}
-#fx-before { right: calc(100% + var(--gap)); }
-#fx-after { left: calc(100% + var(--gap)); }
-.fx-sleeve {
-  position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; overflow: hidden; isolation: isolate;
-  box-shadow: 0 12px 30px -14px var(--shade); background: var(--case);
-}
-.fx-art .fx-sleeve .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: .6; transition: opacity .24s, transform .4s; }
-.fx-sleeve i { width: 34px; height: 34px; position: relative; display: grid; place-items: center; background: var(--shade); border: 1px solid var(--glint); border-radius: 50%; }
-.fx-sleeve i::after { content: ""; width: 8px; height: 8px; border-top: 2px solid var(--steel-glow); border-right: 2px solid var(--steel-glow); transform: translateX(-2px) rotate(45deg); }
-#fx-before i { transform: rotate(180deg); }
-.fx-caption { position: absolute; top: calc(100% + 12px); left: 0; right: 0; font-size: 10px; text-transform: uppercase; letter-spacing: .16em; font-weight: 700; color: var(--fx-soft); }
-.fx-caption b { display: block; margin-top: 3px; color: var(--ink); text-transform: none; font-size: 16px; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fx-neighbor:is(:hover,:focus-visible) .cover { opacity: 1; transform: scale(1.05); }
-.fx.idle .fx-neighbor { opacity: 0; pointer-events: none; visibility: hidden; }
-#fx-preview {
-  position: absolute; z-index: 4; bottom: 6%; left: 50%; transform: translateX(-50%); width: max-content;
-  max-width: min(88vw, 440px); padding: 8px 14px; border-radius: 20px; background: var(--case); color: var(--steel-glow);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 700; pointer-events: none;
-}
-@media (max-width: 959px), (max-height: 700px) { .fx-caption { display: none; } }
-@media (max-width: 759px) {
-  .fx:not(.open) .fx-art { --sleeve: min(var(--disc) * .58, 196px); --corner: clamp(0px, var(--space) - var(--sleeve), 13px); }
-  #fx-before { border-top-left-radius: var(--corner); border-bottom-left-radius: var(--corner); }
-  #fx-after { border-top-right-radius: var(--corner); border-bottom-right-radius: var(--corner); }
-}
-@media (max-height: 560px) and (orientation: landscape) {
-  .fx:not(.open) .loaded .fx-neighbor { display: none; }
-  #fx-preview { max-width: calc(100% + 12px); }
-}
 @media (forced-colors: active) {
-  .fx-sleeve, .fx-cd { outline: 1px solid CanvasText; }
-  .fx-sleeve i { background: ButtonFace; }
-  .fx-sleeve i::after { border-color: ButtonText; }
-  .fx-cd { forced-color-adjust: none; }
+  .fx-cd { outline: 1px solid CanvasText; forced-color-adjust: none; }
 }
 
 /* Dois destinos diretos, inclusive com teclado. O leitor anuncia a opção atual. */

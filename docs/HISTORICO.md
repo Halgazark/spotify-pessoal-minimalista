@@ -1303,3 +1303,19 @@ A chave em **Rótulos de CD** começa desligada. Quando ligada, a Trilha procura
 Testes no Chromium com telas de celular, tablet e computador cobrem a arte na caixa e na bandeja, o furo livre, pausa e giro, teclado, cancelamento, restauração, preferência da busca, filtragem de resultados, uso sem nova consulta e interrupção de uma resposta em andamento. Um MP3 de teste com duas imagens verifica a separação da capa e do rótulo. A busca automática usa respostas simuladas nos testes. Em conferência separada, foram consultados os serviços públicos e reproduzidas no editor as respostas e a foto da edição japonesa de Abbey Road de 1983. Nenhum áudio externo foi usado.
 
 Na suíte de ponta a ponta, 107 de 108 etapas passaram. A política do Chromium deste ambiente bloqueou a navegação direta para `file://`. A parte em iframe foi conferida separadamente. Não houve ensaio em Android físico. O APK 2.3 continua abrindo a versão publicada no site.
+
+## Versão 1.9.23
+
+**Pedido**
+
+As capas e os títulos da faixa anterior e da próxima poluíam a tela Tocando do Modo CD. A pessoa pediu para retirar essas prévias.
+
+**Mudança**
+
+A área do disco mostra só o CD e o visor da faixa atual. Saíram os cartões laterais, suas áreas de toque e o aviso com o nome da outra faixa durante o arrasto. O tamanho do CD volta a depender das margens e da altura disponível. As caixas da Coleção e a fila A seguir continuam disponíveis.
+
+O gesto consulta a fila para oferecer resistência quando não há destino. Ao soltar, confere novamente se há uma faixa na direção escolhida. A numeração do visor continua acompanhando a ordem do álbum ou da playlist. Os controles Anterior e Próxima, os atalhos e a preparação da onda da próxima música continuam funcionando.
+
+**Verificação**
+
+Com a segunda faixa de um álbum de três músicas, conferimos no Chromium o CD centralizado e a ausência de capas, títulos e botões laterais em 1798 × 1010, 800 × 1280 e 390 × 805. Os testes cobrem o arrasto com e sem destino, o título durante o gesto, a fila manual, os controles com toque e teclado e a volta do descanso. As telas de celular e tablet foram simuladas. O APK 2.3 recebe a atualização pelo site.

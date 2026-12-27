@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.22">
+<meta name="versao" content="1.9.23">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -219,8 +219,6 @@
   </section>
   <div class="fx-stage" id="fx-stage">
     <div class="fx-art" id="fx-deck">
-      <button type="button" class="fx-neighbor" id="fx-before" hidden></button>
-      <button type="button" class="fx-neighbor" id="fx-after" hidden></button>
       <div class="fx-cd" aria-hidden="true">
         <div class="cd-optic"></div>
         <canvas class="cd-trace" width="384" height="384"></canvas>
@@ -235,7 +233,6 @@
         <span id="fx-track-number" hidden></span>
         <span class="cd-clock" aria-hidden="true">00:00</span>
       </div>
-      <span id="fx-preview" hidden></span>
     </div>
     <div class="fx-type">
       <h2 class="fx-title" id="fx-title">Nada tocando</h2>
