@@ -109,6 +109,24 @@ let extraFailed = 0;
       console.log(`${ok ? 'ok    ' : 'FALHOU'} ${name}${ok ? '' : `: veio ${JSON.stringify([...got, m.codec, m.sampleRate, m.duration])} ${m.error || ''}`}`);
     }
   }
+  // Com dois ID3, vale o primeiro também no que só se grava quando falta: o artista do álbum no TXXX e a foto do CD (2.0.4).
+  {
+    const quadro = new Uint8Array(417);
+    quadro.set([0xff, 0xfb, 0x90, 0x00]);
+    const audio = cat(...Array(100).fill(quadro));
+    const id3 = (...fs) => { const t = cat(...fs); return cat(lat('ID3'), new Uint8Array([4, 0, 0]), ss(t.length), t); };
+    const txxx = (k, v) => frame('TXXX', cat(new Uint8Array([3]), utf(k), new Uint8Array([0]), utf(v)));
+    const cd = (n) => frame('APIC', cat(new Uint8Array([3]), lat('image/png'), new Uint8Array([0, 6, 0]), new Uint8Array(n).fill(5)));
+    const novo = id3(frame('TIT2', utf8('Nova')), txxx('ALBUMARTIST', 'Banda Nova'), cd(30));
+    const velho = id3(frame('TIT2', utf8('Velha')), txxx('ALBUMARTIST', 'Banda Velha'), cd(70), frame('TCMP', utf8('1')));
+    const m = await globalThis.V.tags.parse(new Blob([cat(novo, velho, audio)]));
+    const got = [m.title, m.albumArtist, m.discPicture && m.discPicture.data.length, m.compilation];
+    const want = ['Nova', 'Banda Nova', 30, true]; // a coletânea só existe no velho: falta no novo, e vem dele
+    const ok = JSON.stringify(got) === JSON.stringify(want) && !m.error;
+    checks++;
+    if (!ok) extraFailed++;
+    console.log(`${ok ? 'ok    ' : 'FALHOU'} MP3 com dois ID3: artista do álbum e foto do CD do primeiro${ok ? '' : `: veio ${JSON.stringify(got)} ${m.error || ''}`}`);
+  }
   // M4A de 88,2 kHz ou mais: a taxa não cabe na faixa, e vem do relógio dela. O ALAC de 24 bits diz isso no bloco dele.
   {
     const be16 = (n) => new Uint8Array([(n >> 8) & 255, n & 255]);
@@ -130,6 +148,34 @@ let extraFailed = 0;
       checks++;
       if (!ok) extraFailed++;
       console.log(`${ok ? 'ok    ' : 'FALHOU'} ${name}${ok ? '' : `: veio ${JSON.stringify([...got, m.duration])} ${m.error || ''}`}`);
+    }
+  }
+  // M4A, Ogg e WAV com um ID3 na frente (há programas que o põem em qualquer arquivo): o áudio começa depois dele (2.0.4).
+  {
+    const id3 = cat(lat('ID3'), new Uint8Array([4, 0, 0]), ss(frame('TIT2', utf8('Com ID3')).length), frame('TIT2', utf8('Com ID3')));
+    const be16 = (n) => new Uint8Array([(n >> 8) & 255, n & 255]);
+    const le16 = (n) => new Uint8Array([n & 255, (n >> 8) & 255]);
+    const entrada = box('mp4a', new Uint8Array(6), be16(1), be32(0), be32(0), be16(2), be16(16), be32(0), be16(44100), be16(0));
+    const m4a = cat(box('ftyp', lat('M4A '), be32(0)), box('moov', box('mvhd', be32(0), be32(0), be32(0), be32(1000), be32(3000)),
+      box('trak', box('mdia', box('mdhd', be32(0), be32(0), be32(0), be32(44100), be32(44100 * 3)), box('minf', box('stbl', box('stsd', be32(0), be32(1), entrada)))))));
+    // Ogg: uma página por pacote, e a última diz quantas amostras houve (3 s a 48 kHz).
+    const pagina = (granule, seq, pacote) => cat(lat('OggS'), new Uint8Array([0, seq ? 0 : 2]), le32(granule), le32(0), le32(77), le32(seq), le32(0), new Uint8Array([1, pacote.length]), pacote);
+    const opus = cat(pagina(0, 0, cat(lat('OpusHead'), new Uint8Array([1, 2]), le16(0), le32(48000), le16(0), new Uint8Array([0]))),
+      pagina(0, 1, cat(lat('OpusTags'), le32(0), le32(0))), pagina(48000 * 3, 2, new Uint8Array(20)));
+    const dados = new Uint8Array(44100 * 4 * 3);
+    const wav = cat(lat('RIFF'), le32(36 + dados.length), lat('WAVE'), lat('fmt '), le32(16), le16(1), le16(2), le32(44100), le32(44100 * 4), le16(4), le16(16), lat('data'), le32(dados.length), dados);
+    for (const [name, bytes, want] of [
+      ['M4A com ID3 na frente', cat(id3, m4a), ['AAC', 44100]],
+      ['Opus com ID3 na frente', cat(id3, opus), ['Opus', 48000]],
+      ['WAV com ID3 na frente', cat(id3, wav), ['WAV', 44100]],
+      ['M4A com ID3 e zeros na frente', cat(id3, new Uint8Array(500), m4a), ['AAC', 44100]],
+    ]) {
+      const m = await globalThis.V.tags.parse(new Blob([bytes]));
+      const got = [m.codec, m.sampleRate];
+      const ok = JSON.stringify(got) === JSON.stringify(want) && m.title === 'Com ID3' && Math.abs(m.duration - 3) < 0.01 && !m.error;
+      checks++;
+      if (!ok) extraFailed++;
+      console.log(`${ok ? 'ok    ' : 'FALHOU'} ${name}${ok ? '' : `: veio ${JSON.stringify([...got, m.title, m.duration])} ${m.error || ''}`}`);
     }
   }
   // Acentos: UTF-8 gravado como se fosse latin1 (ID3v2 com codificação 0, ou ID3v1) sai certo, e o latin1 de

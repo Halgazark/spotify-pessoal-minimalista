@@ -26,6 +26,7 @@
   /* ---------- desenhar ---------- */
   function rowHTML(n) {
     const t = L.tracks.get(ids[n]);
+    if (!t) return ''; // saiu da biblioteca há pouco, e a lista ainda não foi refeita (renderSoon)
     const by = L.artistName(t);
     const tab = `tabindex="${n === rowTab ? 0 : -1}"`;
     const [act, ic, label] = n < own ? ['drop', 'x', `Tirar ${t.title} da fila`] : ['menu', 'more', `Mais opções de ${t.title}`];

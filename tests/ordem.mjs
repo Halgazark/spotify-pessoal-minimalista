@@ -866,8 +866,14 @@ async function remocao() {
   });
   await step('a última do álbum: a lista acabou, e fica pronta para recomeçar, pausada', async () => {
     await play(3);
+    await js(() => {
+      window.__fim = 0;
+      if (!window.__fimOuve) (window.__fimOuve = true), V.on('play-end', () => window.__fim++);
+    });
     await drop(3);
     await shows('Um', 'depois de tirar a última');
+    // A pessoa tirou uma música: "Orvalho terminou", com "Tocar de novo", não é o que aconteceu (2.0.4).
+    eq(await js(() => window.__fim), 0, 'sem o aviso de que o álbum terminou');
   });
   await step('sem nenhuma da lista, o player fica vazio, sem erro', async () => {
     await play(2);

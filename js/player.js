@@ -579,7 +579,8 @@
     listened = 0;
   }
 
-  async function next(manual = true) {
+  // quiet: a lista acabou porque a última música saiu da biblioteca, e não porque tocou até o fim. Não há o que anunciar.
+  async function next(manual = true, quiet = false) {
     if (manual) fresh();
     const o = { ask: manual };
     if (!manual && P.repeat === 'one' && P.current && loadedId === P.current) {
@@ -619,7 +620,7 @@
     if (again) return done;
     // Vista de longe, uma lista que acabou é igual a uma que parou sozinha: a tela diz.
     told();
-    if (c.ids.length > 1) V.emit('play-end', { src: c.src, shuffle: P.shuffle });
+    if (c.ids.length > 1 && !quiet) V.emit('play-end', { src: c.src, shuffle: P.shuffle });
     return done;
   }
   // Uma música da fila conta como tocada nesta volta: se ela também está na lista, o aleatório não a traz de novo.
@@ -1146,7 +1147,7 @@
       if (p >= 0 && !queued) go(p, false);
       else {
         if (p >= 0) P.queue.push(P.ctx.ids[P.ctx.order[p]]); // as da fila vêm antes, e a primeira da lista não é pulada
-        next(false);
+        next(false, true);
         halt();
       }
       if (!P.current) V.emit('track', null);

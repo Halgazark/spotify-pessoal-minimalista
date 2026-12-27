@@ -1617,3 +1617,42 @@ Não foi testado num celular de verdade nem no computador da pessoa.
 - **Não foi testado num tablet de verdade,** nem num Chrome que tenha entrado sozinho no modo computador.
 
 Esta versão foi feita por cima da 2.0.2, de outra conversa, que continua inteira.
+
+## Versão 2.0.4
+
+**Pedido**
+
+“Revise o Trilha buscando erros, caso encontre pode corrigir e publicar.” A revisão anterior, sobre a 1.9.24, já tinha sido tratada na 2.0.1. Esta olhou o que mudou da 2.0 à 2.0.3, em três partes: o Modo CD; o player e a Clássica; e a biblioteca, os aparelhos conectados e o app instalado. Não apareceu nenhum caminho que perca ou estrague dados. Apareceram oito defeitos pequenos.
+
+**O que a pessoa sente**
+
+- **M4A, Opus, Ogg e WAV com um ID3 na frente** mostram a duração, o formato e a taxa. Ficavam com 0:00 e sem formato, como o MP3 até a 2.0.1: a leitura pulava o ID3 para achar o tipo do arquivo, mas lia o áudio desde o byte 0. Há programas que põem um ID3 em qualquer arquivo. O M4A com zeros depois do ID3 também: o tamanho da primeira caixa dele começa com zeros, e a leitura pulava esses zeros junto.
+- **MP3 com dois ID3:** o artista do álbum (quando vem num campo TXXX) e a foto do CD vêm do primeiro, o mais novo, como o resto. Vinham do antigo, porque esses dois só se gravam quando faltam, e o antigo era lido primeiro. Agora cada ID3 é lido à parte, e dos outros vem só o que falta no primeiro.
+- **Tirar da biblioteca a última música de um álbum que está tocando** não mostra mais “Orvalho terminou”, com “Tocar de novo”: o álbum não terminou, a pessoa tirou uma música. A lista continua como a 2.0.1 a deixou, pronta e pausada no começo.
+- **No celular, logo ao abrir** (antes da primeira tela, ou quando a biblioteca não abre), tocar na barra do player não trava mais a Trilha. O Voltar do Android perguntava pela tela atual antes de ela existir, e o erro deixava “Tocando agora” sem o Voltar e um menu vazio.
+- **Modo CD, Voltar depois de “A seguir”:** num encarte, o mini player leva a Tocando. Se ali se abria “A seguir” e se tocava no mini player de novo, o Voltar saía do Modo CD em vez de voltar ao encarte. O mesmo da Coleção, com “A seguir” aberta por cima dela.
+- **Modo CD, Voltar depois de trocar de estante:** um encarte aberto pelo nome do álbum, em Tocando, deixava uma marca. Depois de ir à estante de um artista por Procurar, o Voltar de qualquer encarte levava a Tocando, e não à estante.
+- **Modo CD, um álbum que se junta a outro** (as mesmas músicas em duas pastas, ou chegando do outro aparelho) não tira mais a pessoa do encarte dele: a Trilha segue o álbum pelo id novo, como o player já fazia.
+- **Modo CD, uma coleção só de playlists** (músicas sem álbum): a etiqueta “Playlists ×” levava a uma estante vazia, sem caminho de volta a não ser Procurar. Sem nenhum álbum, ela não aparece.
+
+**O que não se vê**
+
+- **“A seguir” no Modo CD** não quebra se uma música sai da biblioteca nos 80 ms em que a lista ainda não foi refeita.
+- **Os comentários do `sw.js`** contam o que ele faz desde a 2.0.1: a cópia guardada só muda inteira, e um arquivo novo entra nela quando o `sw.js` novo se instala.
+
+**O que ficou de fora, e por quê**
+
+| Ponto | Motivo |
+| --- | --- |
+| Um aviso com “Desfazer” sai quando chega o terceiro, mesmo com o mouse ou o foco em cima | Três avisos seguidos são raros, e decidir qual sai mexe na regra de 2.0.3 de que nada fica na frente de um controle. Melhor conferir com a tela à vista |
+| Um aviso parado pelo mouse fica até o mouse se mexer, se a capa sair de baixo dele | Só com o mouse parado em cima, e o aviso some no primeiro movimento |
+| Mudar a ordem em Procurar com um encarte aberto refaz o encarte, e a letra volta ao começo | Pede uma mudança no Modo CD que só se confere no navegador |
+| Um computador Linux de tela de toque seria tratado como Android (`u.ANDROID`) | Não há como diferenciar só pela página. É raro, e o pior que acontece é um texto dizer “tablet” |
+| Uma pasta vinculada de novo depois de mudar de letra no Windows vira “Música (2)” | As curtidas e contagens passam para as cópias (repetidas). Falta conferir com playlists e o histórico, num Windows de verdade |
+
+**Verificação**
+
+- **Os testes sem navegador:** 12 de 13 passaram (`node tests/todos.mjs`). O `tags.test` não rodou com os arquivos de áudio, porque falta o `mutagen` aqui, mas a parte dele montada byte a byte rodou: `node tests/tags.test.mjs <pasta com um expected.json vazio>`. Ela ganhou cinco casos (M4A, Opus e WAV com ID3 na frente, M4A com zeros depois do ID3, e dois ID3 com o artista do álbum e a foto do CD), e os cinco falham na 2.0.3.
+- **O player** foi carregado no Node com um `<audio>` e uma biblioteca de mentira, e passou por 60 sequências de 300 operações ao acaso (tocar, próxima, anterior, fila, aleatório, repetir, tirar músicas, o fim de uma música, o timer) e por 400 remoções da música que toca, sem nenhum estado errado. Tirar a última de uma lista emitia `play-end`; agora não emite. A etapa “a última do álbum” de `ordem` `remocao` passou a conferir isso.
+- **Os testes de tela não rodaram:** não havia como instalar o Chromium. As mudanças do Modo CD e do Voltar foram conferidas lendo o código, passo a passo; nenhuma muda uma medida ou uma cor. Vale rodar `node tests/todos.mjs encarte fluxo ordem situacoes navegar` antes da próxima versão.
+- **Não foi testado num celular de verdade,** nem no computador da pessoa.

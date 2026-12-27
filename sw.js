@@ -3,8 +3,8 @@
  * localhost): nunca como arquivo local (file://) nem dentro do artefato do Claude (iframe).
  *
  * Rede primeiro, cópia guardada como reserva:
- *   - com internet, cada arquivo do app vem do servidor e a cópia guardada é renovada, então uma
- *     versão nova aparece na hora, sem nada para limpar aqui;
+ *   - com internet, cada arquivo do app vem do servidor, então uma versão nova aparece na hora; a
+ *     cópia guardada só muda inteira, quando o index.html muda (renew);
  *   - sem internet, com o servidor mudo por mais de 4 s ou respondendo com erro, entra a cópia guardada;
  *   - uma página nunca mistura versões: veja pages, abaixo;
  *   - ao instalar, guarda logo todos os arquivos de SHELL, para o app abrir sem internet mesmo
@@ -190,7 +190,7 @@ async function open(e, net) {
   return net.catch(() => Response.error()); // sem cópia: a resposta do servidor, mesmo de erro
 }
 // Troca a cópia guardada pela versão nova: tudo ou nada (addAll só grava depois que todos chegaram). O SHELL daqui ainda é
-// o da versão anterior: um arquivo que só a nova tem entra na cópia pelo pedido da página, como qualquer outro.
+// o da versão anterior: um arquivo que só a nova tem entra na cópia quando o sw.js novo se instala (install).
 let renewing = null;
 const renew = () =>
   (renewing =

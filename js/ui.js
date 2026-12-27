@@ -781,7 +781,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     render({ scroll: 0, focus: !opts.silent });
   }
   // Aberta direto (pelo endereço, ou ao reabrir o app), uma tela do celular não tem anterior: Voltar leva à aba dela.
-  const upper = () => (UI.mobile.matches && !ROOT.includes(UI.route.v) ? TAB[UI.route.v] || 'inicio' : '');
+  // Antes da primeira tela (UI.route ainda null, ou a biblioteca que não abriu), não há aba: o Voltar fecha o que estiver aberto.
+  const upper = () => (UI.mobile.matches && UI.route && !ROOT.includes(UI.route.v) ? TAB[UI.route.v] || 'inicio' : '');
   function step(d) {
     const i = UI.hi + d;
     if (i < 0 && upper()) return go(upper(), { replace: true });

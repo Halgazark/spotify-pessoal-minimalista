@@ -486,11 +486,11 @@
     return out;
   }
 
-  async function parseOgg(r, meta) {
+  async function parseOgg(r, meta, off = 0) {
     const packets = [];
     let cur = [];
     let serial = null;
-    let p = 0;
+    let p = off;
     let want = 2;
     for (let i = 0; i < 4000 && packets.length < want && p + 27 <= r.size; i++) {
       const h = await r.read(p, 27 + 255);
@@ -641,8 +641,8 @@
     }
   }
 
-  async function parseMP4(r, meta) {
-    for (let p = 0, i = 0; p + 8 <= r.size && i < 1000; i++) {
+  async function parseMP4(r, meta, off = 0) {
+    for (let p = off, i = 0; p + 8 <= r.size && i < 1000; i++) {
       const h = await r.read(p, 16);
       let size = u32be(h, 0);
       let hdr = 8;
@@ -664,12 +664,12 @@
   /* ---------- WAV ---------- */
   const RIFF_INFO = { INAM: 'title', IART: 'artist', IPRD: 'album', ICRD: 'year', IGNR: 'genre', ITRK: 'track', IPRT: 'track' };
 
-  async function parseWAV(r, meta) {
+  async function parseWAV(r, meta, off = 0) {
     meta.codec = 'WAV';
     meta.lossless = true;
     let byteRate = 0;
     let dataSize = 0;
-    for (let p = 12, i = 0; p + 8 <= r.size && i < 1000; i++) {
+    for (let p = off + 12, i = 0; p + 8 <= r.size && i < 1000; i++) {
       const h = await r.read(p, 8);
       const id = ascii(h, 0, 4);
       const size = u32le(h, 4);
@@ -711,12 +711,15 @@
   }
 
   /* ---------- entrada ---------- */
+  const blank = () => ({
+    title: '', artists: [], albumArtist: '', album: '', year: 0, track: 0, trackTotal: 0, disc: 0, discTotal: 0,
+    genre: '', compilation: false, duration: 0, lyrics: '', picture: null, discPicture: null, codec: '', sampleRate: 0,
+    bitsPerSample: 0, channels: 0, bitrate: 0, lossless: false, rgTrack: null, rgAlbum: null,
+  });
+  const empty = (v) => v == null || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length);
+
   async function parse(file) {
-    const meta = {
-      title: '', artists: [], albumArtist: '', album: '', year: 0, track: 0, trackTotal: 0, disc: 0, discTotal: 0,
-      genre: '', compilation: false, duration: 0, lyrics: '', picture: null, discPicture: null, codec: '', sampleRate: 0,
-      bitsPerSample: 0, channels: 0, bitrate: 0, lossless: false, rgTrack: null, rgAlbum: null,
-    };
+    const meta = blank();
     try {
       const r = reader(file);
       let off = 0;
@@ -731,21 +734,25 @@
         b = await r.read(off, 65536);
         for (let k = 0; k < 64 && b.length && !b[0] && ascii(b, 4, 4) !== 'ftyp'; k++) {
           const z = b.findIndex((x) => x);
-          off += z < 0 ? b.length : z;
+          // O tamanho da primeira caixa de um M4A começa com zeros: o áudio começa neles, e não no primeiro byte que não é zero.
+          let at = z;
+          for (let d = 1; d <= 3 && z - d >= 0; d++) if (ascii(b, z - d + 4, 4) === 'ftyp') at = z - d;
+          off += z < 0 ? b.length : at;
           b = await r.read(off, 65536);
         }
       }
-      // Com mais de um, vale o primeiro, o último a ser escrito; dos outros vem só o que falta nele.
-      for (const x of ids.reverse()) {
-        const { picture } = meta;
-        meta.picture = null;
-        parseID3v2(x, meta);
-        meta.picture = meta.picture || picture;
+      // Com mais de um, vale o primeiro, o último a ser escrito; dos outros vem só o que falta nele. Cada um é lido à parte:
+      // lido por cima do outro, o que só se grava quando falta (o artista do álbum no TXXX, a foto do CD) vinha do antigo.
+      for (const x of ids) {
+        const m = blank();
+        parseID3v2(x, m);
+        for (const k of Object.keys(m)) if (empty(meta[k]) && !empty(m[k])) meta[k] = m[k];
       }
+      // O áudio começa depois do ID3 (off): M4A, Ogg e WAV também podem vir com um na frente.
       if (ascii(b, 0, 4) === 'fLaC') await parseFLAC(r, off, meta);
-      else if (ascii(b, 0, 4) === 'OggS') await parseOgg(r, meta);
-      else if (ascii(b, 4, 4) === 'ftyp') await parseMP4(r, meta);
-      else if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WAVE') await parseWAV(r, meta);
+      else if (ascii(b, 0, 4) === 'OggS') await parseOgg(r, meta, off);
+      else if (ascii(b, 4, 4) === 'ftyp') await parseMP4(r, meta, off);
+      else if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WAVE') await parseWAV(r, meta, off);
       else await parseMPEG(r, b.subarray(0, 65536), off, meta);
     } catch (e) {
       meta.error = String((e && e.message) || e);

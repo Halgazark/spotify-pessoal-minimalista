@@ -82,8 +82,10 @@
       if (subset.length) items = subset;
       else only = '';
     }
+    // Um álbum que se juntou a outro (as mesmas músicas em duas pastas) mudou de id: o encarte continua nele.
+    if (kind === 'album' && id) id = L.album(id)?.id ?? id;
     const pos = items.findIndex(a => id === null ? !a.ctx : a.id === id);
-    if (pos < 0) page = -1;
+    if (pos < 0) (page = -1), (from = false);
     index = pos >= 0 ? pos : Math.min(index, Math.max(0, items.length - 1));
     sorter.hidden = items.filter(a => !a.ctx).length < 2; // com um CD só, não há o que ordenar
     sortName(sorter, kind);
@@ -93,6 +95,7 @@
     kind = type;
     index = 0;
     page = -1;
+    from = false; // outra estante: o encarte que se abrir nela volta para ela (pick, que vem de Tocando, põe de novo)
     collect(id);
   }
   // Todos os CDs, sem o artista nem as playlists.
@@ -199,7 +202,8 @@
     const a = items[index];
     fx.classList.toggle('inside', !book.hidden && page >= 0);
     const who = kind === 'playlist' ? 'Playlists' : only && a && artists(a).find(name => u.norm(name) === only);
-    chip.hidden = !who || page >= 0 || !a;
+    // Sem nenhum álbum, as playlists são a coleção inteira: o × levaria a uma estante vazia, sem caminho de volta.
+    chip.hidden = !who || page >= 0 || !a || (kind === 'playlist' && !albums().length);
     if (!chip.hidden) {
       chip.innerHTML = '<span>' + esc(who) + '</span>' + icon('x');
       chip.setAttribute('aria-label', who + ': voltar a todos os CDs');
@@ -489,9 +493,11 @@
   // O mini player leva a Tocando, e Voltar devolve o lugar de onde se veio, sem escolher outra faixa.
   function openDeck() {
     const change = () => F.visual('tocando');
-    const were = !book.hidden;
+    // Com "A seguir" aberta por cima, a estante ou o encarte estão escondidos, mas é para eles que o Voltar leva. Também quando
+    // já se tinha vindo de um deles: F.visual tira essa volta, e ela é posta de novo aqui.
+    const were = !book.hidden || !!offReturn || UI.settings.visual === 'encarte';
     F.flip(change);
-    if (were) offReturn = UI.onBack(back);
+    if (were) clearReturn(), (offReturn = UI.onBack(back)); // uma volta só, mesmo se F.visual não tirou a anterior
     F.refocus('#fx-play');
   }
   // Vale a linha inteira, e não só o botão: enquanto ela desliza para o lugar, o nome da música passa por cima dele.
