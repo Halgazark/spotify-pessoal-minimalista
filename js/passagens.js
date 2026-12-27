@@ -105,7 +105,7 @@
     move(d, [{ transform: 'none', opacity: 1 }, { transform: onto(to, from), opacity: 1, offset: .88 }, { transform: onto(to, from), opacity: 0 }], 460, { curve: EVEN });
     move($('#fx-art'), [{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], 440);
     const rise = [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }];
-    for (const el of parts('.fx-type', '.fx-main', '.fx-loud', '#fx-verso', '#fx-wave')) move(el, rise, 300, { delay: 60 });
+    for (const el of parts('.fx-type', '.fx-main', '.fx-loud', '#fx-verso', '#fx-seek')) move(el, rise, 300, { delay: 60 });
     move(fx, rise, 300, { delay: 60, pseudoElement: '::after' });
     [...$('#fx-cards').children].slice(0, 12).forEach((el, i) => move(el, [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], 320, { delay: 60 + 30 * i }));
     fade($('#cd-body'), 240, { delay: 60 });
@@ -122,7 +122,7 @@
   // O que está em volta do disco, em Tocando.
   function settle(ms, delay) {
     for (const pseudoElement of RINGS) move(deck, [{ opacity: 0 }, { opacity: 1 }], ms, { delay, pseudoElement });
-    for (const el of parts('.cd-display', '.fx-type', '#fx-wave', '.fx-times', '.fx-ctl')) fade(el, ms, { delay });
+    for (const el of parts('.cd-display', '.fx-type', '#fx-seek', '.fx-times', '.fx-ctl')) fade(el, ms, { delay });
   }
 
   /* ---------- a vibração do celular ---------- */

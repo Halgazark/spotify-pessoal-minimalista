@@ -1205,22 +1205,22 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   --fx-soft: color-mix(in srgb, var(--ink) 68%, transparent);
   --fx-wash: color-mix(in srgb, var(--ink) 8%, transparent);
 }
-/* --art, o tamanho do disco, só depende da janela: é o que sobra da altura (--room), tirando a onda (--wave), o texto (--text)
+/* --art, o tamanho do disco, só depende da janela: é o que sobra da altura (--room), tirando a barra (--seek), o texto (--text)
    e o que as outras partes ocupam (--rest). O texto guarda sempre o mesmo lugar, com ou sem letra: uma linha de título (ou
    duas menores), a do artista e duas linhas do verso. Assim, nem a música nem o verso mudam o disco de tamanho ou de lugar,
-   e não sobra um vão entre o verso e a onda. */
+   e não sobra um vão entre o verso e a barra. */
 .fx {
   --edge: (env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
   --fx-gut: clamp(16px, 4vw, 56px);
   --top: 64px; /* a fileira do alto */
-  --wave: clamp(52px, 7.5dvh, 96px);
+  --seek: 44px; /* área de toque da barra, inclusive com o celular deitado */
   --ts: clamp(22px, min(2.4vw, 4.4dvh), 34px); /* com letra: o corpo do título, */
   --ss: clamp(15px, 1.35vw, 18px); /* o do artista */
   --vs: clamp(22px, min(2.7vw, 3.6dvh), 38px); /* e o do verso */
   --lines: 2.5; /* o lugar da letra: duas linhas do verso (de 1,24); no celular, três */
   --text: calc(max(39px, 1.18 * var(--ts)) + 1.5 * var(--ss) + var(--lines) * var(--vs) + 20px);
-  --rest: 172px;
-  --room: calc(100dvh - var(--rest) - var(--wave) - var(--text) - var(--edge));
+  --rest: 180px;
+  --room: calc(100dvh - var(--rest) - var(--seek) - var(--text) - var(--edge));
   /* O disco sobe até o alto, entre o que há nos dois lados da fileira (--sides). É a --up. Numa janela estreita e alta, ele
      fica maior embaixo dela: é a --down, e --drop é o quanto desce. */
   --sides: 440px;
@@ -1228,7 +1228,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   --down: min(var(--room) - var(--top) + 12px, 100vw - 2 * var(--fx-gut) - 16px);
   --drop: clamp(0px, (var(--down) - var(--up)) * 99, var(--top) - 12px);
   --art: clamp(120px, max(var(--up), var(--down)), 960px); /* 960: a resolução em que a capa é guardada */
-  position: fixed; inset: 0; z-index: 44; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top" "stage" "wave" "times" "ctl"; background: var(--bg); color: var(--ink); isolation: isolate; overflow: hidden; overflow: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); transition: --c1 1.2s ease, --c2 1.2s ease, --c3 1.2s ease; animation: fx-in .45s cubic-bezier(.2, .8, .2, 1);
+  position: fixed; inset: 0; z-index: 44; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top" "stage" "seek" "times" "ctl"; background: var(--bg); color: var(--ink); isolation: isolate; overflow: hidden; overflow: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); transition: --c1 1.2s ease, --c2 1.2s ease, --c3 1.2s ease; animation: fx-in .45s cubic-bezier(.2, .8, .2, 1);
 }
 .fx.instant { animation: none; }
 @keyframes fx-in { from { opacity: 0; } }
@@ -1262,7 +1262,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx:not(.inside, .open, .lyr-all) #fx-back, .fx:is(.inside, .open, .lyr-all) #fx-places, .fx:not(.inside) #cd-pages, .fx:not(.open) :is(.fx-ahead, .fx-from) { display: none; }
 .fx:is(:not(.folio), .inside, .open) #cd-sort { display: none; } /* a ordem é da estante */
 
-/* O palco: o disco, sempre no mesmo lugar e do mesmo tamanho; embaixo dele, o texto, encostado na onda. Se a largura da
+/* O palco: o disco, sempre no mesmo lugar e do mesmo tamanho; embaixo dele, o texto, encostado na barra. Se a largura da
    janela segurar o disco, o que sobrar da altura fica em volta dele, e não embaixo do verso. */
 .fx-stage { grid-area: top-start / 1 / stage-end / 2; display: flex; flex-direction: column; align-items: center; gap: 18px; min-height: 0; padding: calc(20px + var(--drop)) var(--fx-gut) 8px; }
 .fx-art { position: relative; flex: none; width: var(--art); height: var(--art); margin-block: auto; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
@@ -1303,26 +1303,51 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 #fx-all { flex: 1 1 0; width: 100%; min-height: 0; margin-top: 4px; --ln-h: 16cqh; }
 #fx-all :is(.ln, .plain) { text-align: center; text-wrap: balance; }
 
-/* A onda, os tempos e os controles */
-.fx-wave { grid-area: wave; position: relative; height: var(--wave); margin: 0 var(--fx-gut); color: var(--accent); cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; border-radius: 10px; }
-.fx-wave canvas { display: block; width: 100%; height: 100%; }
-.fx-wave:focus-visible { outline-offset: 6px; }
+/* A barra, os tempos e os controles */
+.fx-seek { grid-area: seek; position: relative; height: var(--seek); margin: 0 var(--fx-gut); color: var(--accent); cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; border-radius: 4px; }
+/* A régua fica parada. A máscara recorta o preenchimento contínuo, mesmo no meio de um segmento. */
+.fx-seek:focus-visible { outline-offset: 0; }
+.fx-segments, .fx:not(.open, .folio) .fx-seek::before {
+  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); pointer-events: none;
+}
+.fx:not(.open, .folio) .fx-seek::before {
+  content: ""; height: 9px; border-radius: 3px; background: var(--screen);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--steel-edge) 65%, transparent), inset 0 1px 2px var(--shade);
+}
+.fx-segments {
+  height: 5px; color: var(--screen-ink); background: color-mix(in srgb, currentColor 19%, var(--screen));
+  mask: linear-gradient(90deg, transparent 1px, currentColor 1px calc(100% - 1px), transparent calc(100% - 1px)) 0 0 / 11px 100% round no-repeat;
+}
+.fx-segments::before {
+  content: ""; position: absolute; inset: 0; background: currentColor;
+  transform: scaleX(var(--at, 0)); transform-origin: left;
+}
+/* O ponteiro mostra a prévia. Com o teclado, a marca acompanha a posição atual. */
+.fx:not(.open, .folio, .idle) .fx-seek:focus-visible::after,
+.fx:not(.open, .folio) .fx-seek:has(.fx-tip:not([hidden]))::after {
+  content: ""; position: absolute; left: calc(100% * var(--at, 0)); top: 50%; transform: translate(-50%, -50%);
+  width: 4px; height: 16px; border-radius: 2px; background: var(--screen-ink); box-shadow: 0 0 0 2px var(--screen); pointer-events: none;
+}
+.fx:not(.open, .folio) .fx-seek:has(.fx-tip:not([hidden]))::after { left: calc(100% * var(--point)); }
 .fx-tip { position: absolute; z-index: 1; bottom: calc(100% + 4px); left: 0; transform: translateX(-50%); max-width: min(100%, 420px); padding: 3px 9px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; pointer-events: none; }
 /* O verso cantado naquele ponto (vem de data-line: o texto da dica é só o tempo). */
 .fx-tip[data-line]:not([data-line=""])::after { content: attr(data-line); display: block; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
-.fx-times { grid-area: times; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; padding: 0 var(--fx-gut); }
-.fx-times .t { flex: none; min-width: 44px; font-size: 13px; font-weight: 600; color: var(--fx-soft); font-variant-numeric: tabular-nums; }
+.fx-times { grid-area: times; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 44px; padding: 0 var(--fx-gut); }
+.fx-times .t { flex: none; align-self: flex-start; transform: translateY(-8px); pointer-events: none; min-width: 44px; font-size: 13px; font-weight: 600; color: var(--fx-soft); font-variant-numeric: tabular-nums; }
+/* Em Tocando o relógio fica no aparelho. A letra inteira ocupa o lugar dele. */
+.fx:not(.lyr-all) #fx-cur { visibility: hidden; }
 .fx-times .t:last-child { text-align: right; }
 .fx-pill { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--fx-soft); background: var(--fx-wash); transition: background-color .15s, color .15s; }
 .fx-pill::after { content: ""; position: absolute; inset: -5px 0; }
 .fx-pill:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 14%, transparent); }
 .fx-pill .ic { flex: none; width: 17px; height: 17px; }
-#fx-eq { flex: 0 1 auto; height: 26px; max-width: 220px; padding: 0 10px; background: none; font-size: 13px; }
-#fx-eq::after { inset: -9px 0; }
+/* Um alvo de 44 px só dele. Aumentá-lo por fora roubaria toques da barra e do play. */
+#fx-eq { flex: 0 1 auto; height: 44px; min-width: 44px; max-width: 220px; padding: 0 10px; background: none; font-size: 13px; }
+#fx-eq::after { content: none; }
 #fx-eq.on .ic { color: var(--accent); }
 #fx-share, #fx-share:hover { background: var(--accent); color: var(--on-accent); }
 #fx-share:hover { filter: brightness(1.06); }
-.fx-ctl { grid-area: ctl; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 calc(var(--fx-gut) - 10px) 20px; }
+.fx-ctl { grid-area: ctl; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 calc(var(--fx-gut) - 10px) 16px; }
 .fx-save, .fx-main, .fx-loud { display: flex; align-items: center; gap: clamp(2px, .4vw, 6px); }
 .fx-main { gap: clamp(2px, 1.2vw, 16px); }
 .fx-loud { justify-content: flex-end; padding-right: 10px; }
@@ -1333,7 +1358,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx-ctl .play { flex: none; width: 68px; height: 68px; margin: 0 clamp(4px, 1vw, 12px); background: var(--accent); color: var(--on-accent); }
 .fx-ctl .play .ic { width: 28px; height: 28px; }
 /* Nada tocando: só a bandeja vazia e, logo embaixo, o convite para escolher um CD. */
-.fx.quiet :is(.fx-wave, .fx-times, .fx-ctl, .fx-save, .fx-loud) { display: none; }
+.fx.quiet :is(.fx-seek, .fx-times, .fx-ctl, .fx-save, .fx-loud) { display: none; }
 .fx.quiet .fx-stage { justify-content: center; gap: 34px; padding-bottom: 28px; }
 .fx.quiet .fx-art { margin-block: 0; }
 .fx.quiet .fx-type { flex: none; }
@@ -1370,7 +1395,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx:is(.folio, .open) .fx-type { flex: 1; width: auto; max-height: none; gap: 1px; align-items: stretch; text-align: left; }
 .fx:is(.folio, .open) .fx-title { font-size: 16px; line-height: 1.3; letter-spacing: -.01em; padding: 0; font-weight: 700; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
 .fx:is(.folio, .open) .fx-title .w { animation: none; }
-.fx:is(.folio, .open) :is(.fx-sub, .fx-none, .fx-times, .fx-save, #fx-shuffle, #fx-repeat, #fx-queue, .fx-wave canvas) { display: none; }
+.fx:is(.folio, .open) :is(.fx-sub, .fx-none, .fx-times, .fx-save, #fx-shuffle, #fx-repeat, #fx-queue, .fx-segments) { display: none; }
 .cd-now { display: none; }
 .fx:is(.folio, .open) .cd-now { display: block; position: absolute; inset: 0 0 4px; z-index: 2; border-radius: 16px; }
 .cd-now:focus-visible { outline-offset: -3px; }
@@ -1384,11 +1409,11 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx:not(.folio, .open) #fx-verso { display: none; }
 /* Sem verso, a capa e os botões ficam no meio do cartão. */
 .fx:is(.folio, .open):has(> #fx-verso[hidden]) :is(.fx-stage, .fx-main, .fx-loud) { grid-row: 3 / 5; }
-.fx:is(.folio, .open) .fx-wave { grid-area: 4 / 2 / 5 / 5; align-self: end; height: 3px; margin: 0 16px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
-.fx:is(.folio, .open) .fx-wave::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; transform: scaleX(var(--at, 0)); transform-origin: 0 50%; }
-.fx:is(.folio, .open) .fx-wave::after { content: ""; position: absolute; inset: -5px 0 -9px; }
+.fx:is(.folio, .open) .fx-seek { grid-area: 4 / 2 / 5 / 5; align-self: end; height: 3px; margin: 0 16px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.fx:is(.folio, .open) .fx-seek::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; transform: scaleX(var(--at, 0)); transform-origin: 0 50%; }
+.fx:is(.folio, .open) .fx-seek::after { content: ""; position: absolute; inset: -5px 0 -9px; }
 /* Com o dedo, a linha só mostra: o alvo dela tiraria a metade de baixo do verso, e um toque nele pularia a música. */
-@media (hover: none) { .fx:is(.folio, .open) .fx-wave { pointer-events: none; } }
+@media (hover: none) { .fx:is(.folio, .open) .fx-seek { pointer-events: none; } }
 .fx.quiet:is(.folio, .open) { grid-template-rows: auto minmax(0, 1fr) 0 0 0; } /* a caixa do CD já conta com ele: não muda de tamanho quando a primeira música começa */
 .fx.quiet:is(.folio, .open)::after, .fx.quiet:is(.folio, .open) :is(.fx-stage, .fx-main) { display: none; }
 
@@ -1426,6 +1451,8 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   --shade: rgb(0 0 0 / 50%);
   --deck-edge: #41434a;
   --deck-dark: #090a0d;
+}
+.fx, .lay-pv.fl {
   --screen: #0b1516;
   --screen-ink: #9cf5e3;
 }
@@ -1715,7 +1742,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .cd-leaf .btn { background: transparent; border-color: var(--pencil); margin-block: 8px; }
 
 /* ---------- só a música: sem ninguém mexer, somem a fileira do alto e os botões ----------
-   O disco, o título, a letra e a onda ficam onde estavam. No toque ficam também os três do meio. */
+   O disco, o título, a letra e a barra ficam onde estavam. No toque ficam também os três do meio. */
 .fx-top, .fx-save, .fx-loud, .fx-none, #fx-eq, .fx-main > * { transition: opacity .3s ease; }
 .fx.idle :is(.fx-top, .fx-save, .fx-loud, .fx-none, #fx-eq), .fx.idle .fx-main > * { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
 @media (hover: hover) { .fx.idle, .fx.idle * { cursor: none; } }
@@ -1754,8 +1781,8 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 }
 @media (max-width: 759px) {
   .fx {
-    --top: 54px; --wave: clamp(44px, 6.9dvh, 54px); --ts: clamp(19px, 5.4vw, 24px); --ss: 15px; --vs: clamp(20px, 6vw, 25px); --lines: 3.1;
-    --rest: calc(var(--top) + 184px);
+    --top: 54px; --ts: clamp(19px, 5.4vw, 24px); --ss: 15px; --vs: clamp(20px, 6vw, 25px); --lines: 3.1;
+    --rest: calc(var(--top) + 194px);
     --art: clamp(88px, min(100vw - 2 * var(--fx-gut) - 12px, var(--room)), 960px);
   }
   .fx-top { padding: 0 6px 0 4px; gap: 0; }
@@ -1769,10 +1796,9 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx-title[data-len="l"] { font-size: clamp(18px, 2.6 * var(--one), clamp(22px, 5.6vw, 28px)); }
   .fx-sub { font-size: 16px; }
   #fx-lyr { margin-bottom: 2px; }
-  .fx-times { height: 28px; }
   .fx-times .t { min-width: 36px; }
   /* Duas linhas: tocar; e embaixo, curtir, compartilhar e "A seguir". O volume fica com as teclas do aparelho. */
-  .fx-ctl { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px 0; justify-items: center; padding: 0 12px 10px; }
+  .fx-ctl { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px 0; justify-items: center; padding: 0 12px 6px; }
   .fx-save, .fx-loud { display: contents; }
   .fx-main { grid-area: 1 / 1 / 2 / -1; gap: clamp(4px, 2.6vw, 14px); }
   .fx-ctl .play { width: 64px; height: 64px; margin: 0 clamp(2px, 1vw, 6px); }
@@ -1796,7 +1822,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
     grid-template-columns: var(--mg) minmax(0, 1fr) auto var(--mg);
     grid-template-areas: "top top top top" "main main main main" ". stage keys ." ". verso verso ." ". . . .";
   }
-  .fx:is(.folio, .open)::after, .fx:is(.folio, .open) .fx-wave { grid-column-end: 4; }
+  .fx:is(.folio, .open)::after, .fx:is(.folio, .open) .fx-seek { grid-column-end: 4; }
   .fx:is(.folio, .open) .fx-stage { padding-left: 8px; gap: 10px; }
   .fx:is(.folio, .open) .fx-art { width: 44px; height: 44px; }
   .fx:is(.folio, .open) .fx-title { font-size: 15px; }
@@ -1804,7 +1830,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx:is(.folio, .open) :is(#fx-prev, .fx-loud) { display: none; }
   .fx:is(.folio, .open) .fx-ctl .play { background: none; color: var(--ink); }
   .fx:is(.folio, .open) .fx-ctl .play .ic { width: 26px; height: 26px; }
-  .fx:is(.folio, .open) .fx-wave { height: 2px; margin: 0 12px; }
+  .fx:is(.folio, .open) .fx-seek { height: 2px; margin: 0 12px; }
   #fx-verso { --pad: 12px; font-size: 16px; }
   .fx-cards { padding-inline: 4px; }
   /* A Coleção */
@@ -1845,11 +1871,11 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
    ponta, a letra. */
 @media (max-height: 560px) and (orientation: landscape) {
   .fx {
-    --fx-gut: clamp(16px, 3vw, 32px); --top: 46px; --wave: clamp(32px, 11dvh, 54px); --lyr: clamp(34px, 18dvh, 90px);
-    --art: max(96px, min(34vw, 100dvh - 52px - var(--wave) - var(--lyr) - var(--edge)));
+    --fx-gut: clamp(16px, 3vw, 32px); --top: 46px; --lyr: clamp(34px, 18dvh, 90px);
+    --art: max(96px, min(34vw, 100dvh - 72px - var(--seek) - var(--lyr) - var(--edge)));
   }
   .fx-ctl { padding-bottom: 8px; }
-  .fx:not(.open, .folio, .lyr-all) { grid-template: "art top" auto "art title" minmax(0, 1fr) "art sub" auto "art ctl" auto "lyr lyr" var(--lyr) "wave wave" auto "times times" auto / auto minmax(0, 1fr); }
+  .fx:not(.open, .folio, .lyr-all) { grid-template: "art top" auto "art title" minmax(0, 1fr) "art sub" auto "art ctl" auto "lyr lyr" var(--lyr) "seek seek" auto "times times" auto / auto minmax(0, 1fr); }
   .fx:not(.open, .folio, .lyr-all) :is(.fx-stage, .fx-type) { display: contents; }
   .fx:not(.open, .folio, .lyr-all) .fx-art { grid-area: art; margin: 14px 10px 10px calc(var(--fx-gut) + 4px); }
   /* Do mesmo tamanho com ou sem letra: os botões logo abaixo não saem do lugar de uma música para outra. */
@@ -1866,7 +1892,6 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   #fx-share span, #fx-add, #fx-mute { display: none; }
   #fx-queue { order: 2; }
   .fx.idle :is(#fx-like, #fx-share, #fx-queue) { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
-  .fx-times { height: 24px; padding-bottom: 4px; }
   .fx.lyr-all .fx-ctl { display: flex; justify-content: center; gap: 14px; }
   .fx.lyr-all :is(#fx-like, #fx-share, #fx-queue, #fx-shuffle, #fx-repeat) { display: none; }
   .fx.lyr-all #fx-all { --ln: 24px; }
@@ -1898,7 +1923,10 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx-cd, .cd-face { forced-color-adjust: none; }
   .fx .cd-display { text-shadow: none; }
   .fx:not(.open, .folio) :is(#fx-prev, #fx-next, #fx-play)::before { border: 1px solid ButtonText; }
-  .fx:is(.folio, .open) .fx-wave::before { forced-color-adjust: none; background: Highlight; }
+  .fx:is(.folio, .open) .fx-seek::before { forced-color-adjust: none; background: Highlight; }
+  .fx:not(.open, .folio) .fx-seek::before { forced-color-adjust: none; background: Canvas; outline: 1px solid CanvasText; }
+  .fx .fx-segments { forced-color-adjust: none; color: Highlight; background: Canvas; }
+  .fx:not(.open, .folio) .fx-seek::after { forced-color-adjust: none; --screen-ink: CanvasText; --screen: Canvas; }
   .cd-words .now:not(:empty) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
@@ -2050,8 +2078,11 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .lay-pv.cl i:nth-child(3) { left: 30px; top: 36px; width: 50px; height: 5px; border-radius: 3px; background: var(--panel); }
 .lay-pv.cl i:nth-child(4) { left: 0; right: 0; bottom: 0; height: 13px; background: var(--side); border-top: 1px solid var(--line); }
 .lay-pv.fl { display: grid; place-items: end center; padding-bottom: 8px; background: radial-gradient(70% 90% at 15% 0%, color-mix(in srgb, var(--accent) 55%, transparent), transparent), radial-gradient(70% 90% at 100% 100%, color-mix(in srgb, var(--accent) 30%, transparent), transparent), var(--bg); }
-.lay-pv.fl svg { width: 76px; height: 18px; fill: color-mix(in srgb, var(--ink) 30%, transparent); }
-.lay-pv.fl svg .on { fill: var(--accent); }
+.lay-pv.fl::after {
+  content: ""; width: 76px; height: 3px; border-radius: 1px; box-shadow: 0 0 0 2px var(--screen);
+  background: repeating-linear-gradient(90deg, transparent 0 4px, var(--screen) 4px 6px),
+    linear-gradient(90deg, var(--screen-ink) 34px, color-mix(in srgb, var(--screen-ink) 19%, var(--screen)) 34px);
+}
 .lay-hint { margin: 12px 0 8px; }
 /* Escolha de foto ou capa (artwork.js): busca, grade de resultados e a nota da fonte. A grade rola
    sozinha, para os botões do diálogo continuarem à vista. */

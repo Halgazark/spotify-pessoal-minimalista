@@ -1,76 +1,27 @@
 /* Trilha · fluxo.js
  * Modo CD: a interface alternativa para ouvir, em tela cheia, por cima da Clássica (que continua igual). São dois lugares:
  *   - Coleção (encarte.js), com um CD em destaque, os encartes e a janela Procurar. Embaixo, o mini player;
- *   - Tocando, com o disco (cd.js), que se arrasta para trocar de faixa, o título, a letra, a onda e os controles.
+ *   - Tocando, com o disco (cd.js), que se arrasta para trocar de faixa, o título, a letra, a barra e os controles.
  * No alto há sempre uma fileira só: onde se está, à esquerda (ou a seta de voltar, dentro de alguma coisa), e procurar e
  * o ⋯ à direita. O ⋯ é o do que está na tela (F.menu): o CD em destaque, a música que toca ou a lista "A seguir" (rio.js).
  *   - o fundo usa as cores da capa, sem deslocamento ou pulsação durante a música;
- *   - a onda da música é a barra de progresso: clique ou arraste nela para ir a qualquer ponto;
+ *   - a barra segmentada mostra o progresso: clique ou arraste nela para ir a qualquer ponto;
  *   - o título entra palavra por palavra, e a letra acompanha a música (verso.js), sempre embaixo do disco e do
  *     título. O tamanho do disco só depende da janela, nunca da letra;
  *   - sem ninguém mexer, os controles saem de cena e fica só a música.
  * A escolha fica em Ajustes, "Interface" (UI.settings.layout: 'classica' ou 'fluxo'), e vale ao abrir o app.
  * Esc, ou ir para uma tela da Clássica, só esconde o Modo CD até a próxima vez.
  *
- * A onda de verdade vem do próprio arquivo, decodificado em baixa resolução (8 kHz): a da música que está
- * tocando e, com ela pronta, a da próxima, e só com o Modo CD à vista. Fica guardada no aparelho (kv,
- * "onda:<id>"), e da segunda vez em diante aparece na hora. Até ficar pronta, ou se o formato não abrir
- * neste navegador, aparece uma ondulação regular, que não finge ser a música.
- * As contas (peaks, pack, calmWave, sample, fieldColors) não usam o DOM e têm teste no Node
+ * As contas de tempo, cor e título não dependem do DOM e têm teste no Node
  * (tests/fluxo.test.mjs); a tela só é montada no navegador, com o #fx do index.html.
  */
 (() => {
   const V = window.V;
   const { u } = V;
-  const N = 480; // pontos da onda guardada; a tela junta em barras de ~6 px
 
   /* ---------- contas (sem DOM) ---------- */
-  // Envelope de volume: a raiz da média dos quadrados (RMS) de cada trecho, de 0 a 1 (o trecho mais alto
-  // vale 1). chs: os canais (Float32Array do mesmo tamanho). Trecho longo: lê no máximo ~400 amostras.
-  function peaks(chs, n = N) {
-    const out = new Float32Array(n);
-    const len = chs.length ? chs[0].length : 0;
-    if (!len) return out;
-    let max = 0;
-    for (let i = 0; i < n; i++) {
-      const a = Math.min(len - 1, Math.floor((i * len) / n));
-      const b = Math.min(len, Math.max(a + 1, Math.floor(((i + 1) * len) / n)));
-      const step = Math.max(1, Math.floor((b - a) / 400));
-      let sum = 0;
-      let cnt = 0;
-      for (const ch of chs) {
-        for (let k = a; k < b; k += step) {
-          sum += ch[k] * ch[k];
-          cnt++;
-        }
-      }
-      const v = cnt ? Math.sqrt(sum / cnt) : 0;
-      out[i] = v;
-      if (v > max) max = v;
-    }
-    if (max > 0) for (let i = 0; i < n; i++) out[i] /= max;
-    return out;
-  }
-  // A onda guardada no aparelho: um byte por ponto.
-  const pack = (d) => Uint8Array.from(d, (v) => Math.round(u.clamp(v, 0, 1) * 255));
-  const unpack = (b) => Float32Array.from(b, (v) => v / 255);
-  // Ondulação regular para quando a onda de verdade ainda não chegou: repetida de propósito, para não
-  // parecer o desenho de uma música.
-  function calmWave(n = N) {
-    const out = new Float32Array(n);
-    for (let i = 0; i < n; i++) out[i] = 0.34 + 0.07 * Math.sin(i * 0.21) + 0.04 * Math.sin(i * 0.057 + 1);
-    return out;
-  }
-  // O maior valor da onda entre as frações a e b da música (de 0 a 1).
-  function sample(d, a, b) {
-    const n = d.length;
-    if (!n) return 0;
-    let i = Math.max(0, Math.min(n - 1, Math.floor(a * n)));
-    const j = Math.max(i + 1, Math.min(n, Math.ceil(b * n)));
-    let m = 0;
-    for (; i < j; i++) if (d[i] > m) m = d[i];
-    return m;
-  }
+  // A posição é contínua, mesmo entre dois segmentos. Enquanto o áudio abre pode ainda não haver duração.
+  const progress = (time, duration) => duration > 0 && Number.isFinite(duration) && Number.isFinite(time) ? u.clamp(time / duration, 0, 1) : 0;
   // As três cores do campo de fundo: a da capa ([r, g, b]) e duas vizinhas no círculo das cores.
   // Capa cinza dá um campo cinza; sem cor de capa, o tom sai do nome (o mesmo do desenho de capa vazia).
   function fieldColors(rgb, name) {
@@ -86,13 +37,7 @@
   }
   // Tamanho do título pelo número de letras: curto (s), médio (m) ou longo (l).
   const titleSize = (s) => (s.length <= 16 ? 's' : s.length <= 34 ? 'm' : 'l');
-  // Mistura de duas ondas do mesmo tamanho (k de 0 a 1), escrita em out.
-  function blend(a, b, k, out) {
-    for (let i = 0; i < out.length; i++) out[i] = a[i] + (b[i] - a[i]) * k;
-    return out;
-  }
-
-  const F = { on: false, N, peaks, pack, unpack, calmWave, sample, fieldColors, titleSize, blend };
+  const F = { on: false, progress, fieldColors, titleSize };
   V.fluxo = F;
   if (typeof document === 'undefined' || !document.getElementById('fx')) return;
 
@@ -105,9 +50,9 @@
   const X = V.passagens;
   const fx = $('#fx');
   const deck = $('#fx-deck');
-  const wave = $('#fx-wave');
-  const cv = $('#fx-cv');
-  const g = cv.getContext('2d');
+  const seek = $('#fx-seek');
+  // Só para medir os títulos, sem desenhar na tela.
+  const g = document.createElement('canvas').getContext('2d');
   const tip = $('#fx-tip');
   const ctl = $('.fx-ctl', fx);
   const cards = $('#fx-cards');
@@ -121,6 +66,7 @@
   const clock = $('.cd-clock');
   const visor = $('#fx-visor');
   const current = () => (P.current && L.tracks.get(P.current)) || null;
+  const seen = () => F.on && !document.hidden;
   const folio = () => fx.classList.contains('folio'); // a Coleção está à vista
   const mini = () => F.open || folio(); // a música que toca está no mini player
 
@@ -209,12 +155,12 @@
     fx.style.setProperty('--c3', c3);
     for (const s of ['#fx-like', '#fx-add']) $(s).disabled = !t;
     fx.classList.toggle('quiet', !t);
-    wave.setAttribute('aria-disabled', String(!t));
+    seek.setAttribute('aria-disabled', String(!t));
     lastSrc = c?.src;
     lastPos = c?.pos;
     if (changed) {
-      setWave(calmWave(), null, true);
-      if (t) loadPeaks(t);
+      dragging = false;
+      tip.hidden = true;
       prime();
     }
     kick();
@@ -378,244 +324,35 @@
   document.addEventListener('pointerup', (e) => slideEnd(e, true));
   document.addEventListener('pointercancel', (e) => slideEnd(e, false));
 
-  /* ---------- a onda ---------- */
-  let data = calmWave(); // a onda desenhada agora
-  let waveId = null; // de que música é a onda de verdade desenhada (null: ondulação regular)
-  let morph = null; // { from, to, at, buf }: passagem de uma onda para outra
-  let dirtyBars = true; // refazer o desenho das barras (tamanho ou onda mudou)
-  let barPath = null;
-  let lastPx = -1;
-  let lastAt = -1; // o mesmo, no traço do mini player
+  /* ---------- posição na música ---------- */
+  let lastAt = -1;
   let lastSec = -1;
   let lastDur = -1;
   let dragging = false;
-  let dragBy = null; // o dedo (ou o mouse) que arrasta: outro que encoste na onda não conta
+  let dragBy = null; // o dedo (ou o mouse) que arrasta: outro que encoste na barra não conta
   let dragFrac = 0;
   let dragOf = null; // a música em que o arrasto começou
   let dragAt = null; // no toque: onde o dedo encostou, enquanto não se sabe se é mesmo um arrasto de lado
-  let hoverFrac = null;
-  let hoverDrawn = null;
-  const colors = { acc: '#f2555a', ink: '#888' };
 
-  function setWave(d, id, instant) {
-    waveId = id;
-    if (instant || reduce.matches || !F.on) {
-      data = d;
-      morph = null;
-      dirtyBars = true;
-    } else morph = { from: Float32Array.from(data), to: d, at: performance.now(), buf: new Float32Array(d.length) };
-    kick();
-  }
-
-  // Decodificação: um OfflineAudioContext só, na menor taxa que o navegador aceitar.
-  let ac;
-  function audioCtx() {
-    if (ac !== undefined) return ac;
-    ac = null;
-    const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    if (C) {
-      for (const rate of [8000, 22050, 44100]) {
-        try {
-          ac = new C(1, 1, rate);
-          break;
-        } catch {}
-      }
-    }
-    return ac;
-  }
-  const decode = (buf) =>
-    new Promise((res, rej) => {
-      const p = audioCtx().decodeAudioData(buf, res, rej);
-      if (p && p.then) p.then(res, rej);
-    });
-  // Limites para não pesar: ao decodificar, o navegador abre a música inteira na memória por um instante.
-  const low = () => (navigator.deviceMemory || 4) < 4 || UI.mobile.matches;
-  const decodable = (t) => L.available(t) && L.playable(t) && !(t.duration > (low() ? 360 : 720));
-  const KEY = 'onda:'; // no banco: { z e m: tamanho e data do arquivo de onde ela saiu, d: a onda }
-  const cache = new Map(); // id → onda (as últimas 30)
-  const jobs = new Map(); // id → a busca em andamento
-  let want = null; // a música que toca
-  let after = null; // a próxima, que já vai ficando pronta
-  let gate = Promise.resolve(); // uma decodificação por vez
-  const seen = () => F.on && !document.hidden; // com a tela apagada, ninguém vê a onda: não gasta a bateria com ela
-  const need = (id) => seen() && (id === want || id === after);
-  function keep(id, item) {
-    cache.delete(id);
-    cache.set(id, item);
-    if (cache.size > 30) cache.delete(cache.keys().next().value);
-    return item;
-  }
-  function waveOf(t) {
-    let job = jobs.get(t.id);
-    if (!job) jobs.set(t.id, (job = readWave(t).finally(() => jobs.delete(t.id))));
-    return job;
-  }
-  // A guardada no aparelho (se o arquivo ainda é o mesmo) ou, na primeira vez, a do próprio arquivo. null: não deu, ou a
-  // pessoa já passou para outra.
-  async function readWave(t) {
-    const { id, size, mtime } = t;
-    const at = performance.now();
-    const old = await V.store.kv(KEY + id, null);
-    const saved = old && old.z === size && old.m === mtime && old.d && old.d.length === N;
-    if (saved) return keep(id, unpack(old.d)); // o cache antigo também tem d
-    if (!decodable(t) || !audioCtx()) return null;
-    const before = gate;
-    let done;
-    gate = new Promise((res) => (done = res));
-    await before;
-    try {
-      if (!need(id)) return null; // pulada enquanto esperava a vez
-      await u.sleep(Math.max(0, at + 350 - performance.now())); // deixa a música começar a tocar antes
-      if (!need(id)) return null;
-      const blob = await L.getFile(t, false);
-      if (!need(id) || blob.size > (low() ? 24 : 64) * 1048576) return null;
-      const ab = await decode(await blob.arrayBuffer());
-      const chs = [];
-      for (let c = 0; c < ab.numberOfChannels; c++) chs.push(ab.getChannelData(c));
-      const d = peaks(chs, N);
-      if (!L.tracks.has(id)) return null;
-      V.store.setKv(KEY + id, { z: size, m: mtime, d: pack(d) });
-      return keep(id, d);
-    } catch {
-      return null; // formato que o navegador não abre, arquivo sem permissão: fica a ondulação regular
-    } finally {
-      done();
-    }
-  }
-  async function loadPeaks(t) {
-    const id = t.id;
-    want = id;
-    after = null;
-    const saved = cache.get(id);
-    if (saved) {
-      keep(id, saved);
-      setWave(saved, id, !F.on);
-    }
-    if (!seen()) return;
-    if (!saved) {
-      const item = await waveOf(t);
-      if (want !== id) return;
-      if (item && F.on) setWave(item, id);
-    }
-    readyNext();
-  }
-  // Com a onda desta pronta, a da próxima: pulando de uma em uma, cada onda já está lá.
-  function readyNext() {
-    const next = L.tracks.get(P.peek(1));
-    if (!next || !want || next.id === want || next.id === after || cache.has(next.id) || !seen()) return;
-    after = next.id;
-    void waveOf(next);
-  }
-  // A próxima mudou no meio da música (a pessoa arrumou "A seguir", ligou o aleatório): a que não vem mais, se ainda
-  // estava na vez, nem começa.
-  V.on('queue', u.debounce(readyNext, 1500));
   document.addEventListener('visibilitychange', () => {
-    const t = current();
-    if (seen() && t && waveId !== t.id) void loadPeaks(t);
     if (seen()) kick();
     else cd.freeze();
   });
+  // Compatibilidade: uma faixa removida leva consigo o desenho guardado até a 2.1.
   V.on('removed', (list) => {
-    for (const t of list) cache.delete(t.id);
-    V.store.delMany('kv', list.map((t) => KEY + t.id)).catch(() => {});
+    V.store.delMany('kv', list.map((t) => 'onda:' + t.id)).catch(() => {});
   });
 
-  function size() {
-    const r = cv.getBoundingClientRect();
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    const w = Math.max(1, Math.round(r.width * dpr));
-    const h = Math.max(1, Math.round(r.height * dpr));
-    if (cv.width !== w || cv.height !== h) {
-      cv.width = w;
-      cv.height = h;
-      dirtyBars = true;
-      kick();
-    }
-  }
-  function bars() {
-    const W = cv.width;
-    const H = cv.height;
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    const bw = Math.max(2, Math.round(3 * dpr));
-    const gap = Math.max(2, Math.round(3 * dpr));
-    const step = bw + gap;
-    const n = Math.max(8, Math.floor((W + gap) / step));
-    const x0 = Math.floor((W - (n * step - gap)) / 2);
-    const path = new Path2D();
-    const round = typeof path.roundRect === 'function';
-    for (let i = 0; i < n; i++) {
-      const v = sample(data, i / n, (i + 1) / n);
-      const h = Math.max(bw, Math.round((0.08 + 0.92 * Math.pow(v, 0.9)) * H));
-      const x = x0 + i * step;
-      const y = Math.round((H - h) / 2);
-      if (round) path.roundRect(x, y, bw, h, bw / 2);
-      else path.rect(x, y, bw, h);
-    }
-    barPath = path;
-    dirtyBars = false;
-  }
-  function draw(frac) {
-    const W = cv.width;
-    const H = cv.height;
-    if (dirtyBars || !barPath) bars();
-    g.clearRect(0, 0, W, H);
-    g.globalAlpha = P.current ? 0.24 : 0.12;
-    g.fillStyle = colors.ink;
-    g.fill(barPath);
-    const px = Math.round(frac * W);
-    if (px > 0) {
-      g.save();
-      g.beginPath();
-      g.rect(0, 0, px, H);
-      g.clip();
-      g.globalAlpha = 1;
-      g.fillStyle = colors.acc;
-      g.fill(barPath);
-      g.restore();
-    }
-    if (hoverFrac != null && !dragging) {
-      g.globalAlpha = 0.6;
-      g.fillStyle = colors.ink;
-      g.fillRect(Math.round(hoverFrac * W), 0, Math.max(1, Math.round(Math.min(2, devicePixelRatio || 1))), H);
-    }
-    g.globalAlpha = 1;
-  }
-  function readColors() {
-    colors.acc = getComputedStyle(wave).color;
-    colors.ink = getComputedStyle(fx).color;
-    dirtyBars = true;
-    kick();
-  }
-
-  /* ---------- quadro a quadro (só com o Modo CD aberto e tocando, arrastando ou mudando a onda) ---------- */
+  /* ---------- relógio, barra, CD e letra ---------- */
   const pace = u.pacer((now) => {
     if (!F.on) return;
     let busy = false;
-    if (morph) {
-      const k = Math.min(1, (now - morph.at) / 520);
-      if (k >= 1) {
-        data = morph.to;
-        morph = null;
-      } else {
-        data = blend(morph.from, morph.to, 1 - Math.pow(1 - k, 3), morph.buf);
-        busy = true;
-      }
-      dirtyBars = true;
-    }
     const dur = P.duration();
     const elapsedTime = P.time();
     const cur = dragging ? dragFrac * dur : elapsedTime;
-    const frac = dur ? u.clamp(cur / dur, 0, 1) : 0;
-    const px = Math.round(frac * cv.width);
-    if (mini()) {
-      // No mini player, a onda é só um traço (app.css, --at).
-      const at = Math.round(frac * 1000);
-      if (at !== lastAt) wave.style.setProperty('--at', String((lastAt = at) / 1000));
-    } else if (dirtyBars || px !== lastPx || hoverFrac !== hoverDrawn) {
-      draw(frac);
-      lastPx = px;
-      hoverDrawn = hoverFrac;
-    }
+    // Uma só medida para a barra do aparelho e o traço do mini player. Só o desenho é arredondado.
+    const at = Math.round(progress(cur, dur) * 4096);
+    if (at !== lastAt) seek.style.setProperty('--at', String((lastAt = at) / 4096));
     const sec = Math.floor(cur);
     if (sec !== lastSec || dur !== lastDur) {
       lastSec = sec;
@@ -624,9 +361,9 @@
       clock.textContent = left() && dur ? '-' + u.fmtTime(Math.floor(dur) - sec).padStart(5, '0') : elapsed.padStart(5, '0');
       $('#fx-cur').textContent = elapsed;
       $('#fx-dur').textContent = u.fmtTime(dur);
-      wave.setAttribute('aria-valuemax', String(Math.round(dur)));
-      wave.setAttribute('aria-valuenow', String(Math.min(Math.round(cur), Math.round(dur))));
-      wave.setAttribute('aria-valuetext', `${u.fmtTime(cur)} de ${u.fmtTime(dur)}`);
+      seek.setAttribute('aria-valuemax', String(Math.round(dur)));
+      seek.setAttribute('aria-valuenow', String(Math.min(Math.round(cur), Math.round(dur))));
+      seek.setAttribute('aria-valuetext', `${u.fmtTime(cur)} de ${u.fmtTime(dur)}`);
     }
     const playing = P.isPlaying();
     deck.classList.toggle('playing', playing);
@@ -634,36 +371,37 @@
       if (cd.frame(now, playing && !seating, elapsedTime)) busy = true;
     } else cd.freeze();
     W.tick(cur); // no meio de um arrasto, a letra mostra o verso daquele ponto
-    // Só o disco girando, a onda mudando e o arrasto pedem todos os quadros.
+    // Só o disco girando e o arrasto pedem todos os quadros.
     if (document.hidden) return;
     if (busy || dragging) pace.run();
     else if (playing) pace.later(W.due(100));
   });
   const kick = () => F.on && pace.run();
 
-  /* ---------- arrastar, apontar e teclado na onda ---------- */
+  /* ---------- arrastar, apontar e teclado na barra ---------- */
   const fracAt = (e) => {
-    const r = wave.getBoundingClientRect();
-    return r.width ? u.clamp((e.clientX - r.left) / r.width, 0, 1) : 0;
+    const r = seek.getBoundingClientRect();
+    return progress(e.clientX - r.left, r.width);
   };
   // A dica: o tempo daquele ponto e, com letra sincronizada, o verso cantado ali.
   function showTip(frac) {
     const dur = P.duration();
     if (!P.current || !dur) return (tip.hidden = true);
+    seek.style.setProperty('--point', String(frac));
     tip.hidden = false;
     tip.textContent = u.fmtTime(frac * dur);
     // O verso daquele ponto. No meio de um arrasto, a letra que está na tela já o mostra.
     const i = W.id === P.current && !(dragging && lyrOn) ? W.at(frac * dur) : -1;
     tip.dataset.line = i >= 0 ? W.lines[i].s : '';
     const half = tip.offsetWidth / 2;
-    tip.style.left = u.clamp(frac * wave.clientWidth, half, Math.max(half, wave.clientWidth - half)) + 'px';
+    tip.style.left = u.clamp(frac * seek.clientWidth, half, Math.max(half, seek.clientWidth - half)) + 'px';
   }
-  wave.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || (dragging && !e.isPrimary) || !P.current || !P.duration()) return;
+  seek.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || dragging || !P.current || !P.duration()) return;
     e.preventDefault();
-    wave.focus({ preventScroll: true });
+    seek.focus({ preventScroll: true });
     try {
-      wave.setPointerCapture(e.pointerId);
+      seek.setPointerCapture(e.pointerId);
     } catch {}
     dragging = true;
     dragBy = e.pointerId;
@@ -673,7 +411,7 @@
     showTip(dragFrac);
     kick();
   });
-  wave.addEventListener('pointermove', (e) => {
+  seek.addEventListener('pointermove', (e) => {
     if (dragging && e.pointerId !== dragBy) return;
     if (dragging && dragAt) {
       const dx = Math.abs(e.clientX - dragAt.x);
@@ -683,28 +421,23 @@
     }
     const f = fracAt(e);
     if (dragging) dragFrac = f;
-    else if (e.pointerType === 'mouse' && P.current) hoverFrac = f;
     if (dragging || e.pointerType === 'mouse') showTip(f);
-    kick();
   });
   const endDrag = (commit) => {
     if (!dragging) return;
     dragging = false;
     // A música acabou no meio do arrasto: o ponto escolhido era da anterior, e não da que entrou.
     if (commit && dragOf === P.current) P.seek(dragFrac * P.duration());
-    if (hoverFrac == null) tip.hidden = true;
-    lastPx = -1;
+    tip.hidden = true;
     kick();
   };
-  wave.addEventListener('pointerup', (e) => e.pointerId === dragBy && endDrag(true));
-  wave.addEventListener('pointercancel', (e) => e.pointerId === dragBy && endDrag(false));
-  wave.addEventListener('lostpointercapture', (e) => e.pointerId === dragBy && endDrag(true));
-  wave.addEventListener('pointerleave', () => {
-    hoverFrac = null;
+  seek.addEventListener('pointerup', (e) => e.pointerId === dragBy && endDrag(true));
+  seek.addEventListener('pointercancel', (e) => e.pointerId === dragBy && endDrag(false));
+  seek.addEventListener('lostpointercapture', (e) => e.pointerId === dragBy && endDrag(true));
+  seek.addEventListener('pointerleave', () => {
     if (!dragging) tip.hidden = true;
-    kick();
   });
-  wave.addEventListener('keydown', (e) => {
+  seek.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !P.current) return; // com Shift: o volume e as faixas (app.js)
     const dur = P.duration();
     const d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30 }[e.key];
@@ -714,17 +447,13 @@
     else if (e.key === 'End' && dur) to = dur - 0.5;
     if (to == null) return;
     e.preventDefault();
+    tip.hidden = true;
     P.seek(u.clamp(to, 0, dur || 0));
     kick();
   });
   reduce.addEventListener('change', () => {
     kick();
   });
-  new ResizeObserver(size).observe(wave);
-  // Tema claro/escuro e cor de destaque mudam no elemento raiz (UI.applyAccent): relê as cores da onda.
-  new MutationObserver(() => F.on && readColors()).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => F.on && readColors());
-
   /* ---------- letra (verso.js) ---------- */
   // Só o verso atual, embaixo do título ou no mini player. Tocar nele abre a letra inteira no lugar do disco.
   const tight = matchMedia('(max-width: 759px), (max-height: 560px) and (orientation: landscape)');
@@ -793,7 +522,7 @@
     const old = on && X.at(X.disc(), deck.getBoundingClientRect());
     const size = from && parseFloat(getComputedStyle(from).fontSize);
     // O texto que a tela de antes mostrava: ao fechar, a linha dele deixa de existir.
-    flip(paintLyr, [wave, ctl]);
+    flip(paintLyr, [seek, ctl]);
     const to = on ? line() : verse();
     const b = text(to);
     if (on) {
@@ -831,9 +560,9 @@
   $('#fx-verso').addEventListener('click', toLyr);
 
   /* ---------- só a música: sem ninguém mexer, os controles saem de cena ---------- */
-  // Tocando, depois de um tempo parado, ficam o disco, o título, a letra e a onda (no toque, também tocar,
+  // Tocando, depois de um tempo parado, ficam o disco, o título, a letra e a barra (no toque, também tocar,
   // anterior e próxima). Mexer o mouse, tocar na tela ou usar uma tecla traz tudo de volta. No toque, usar o
-  // que continua à vista (os três botões, a onda, arrastar a capa) não traz: dá para ficar assim ouvindo.
+  // que continua à vista (os três botões, a barra, arrastar a capa) não traz: dá para ficar assim ouvindo.
   const REST = UI.FINE ? 5000 : 10000;
   let restT = 0;
   let wasIdle = false; // como estava antes do toque de agora (o próprio toque já traz os controles)
@@ -847,6 +576,7 @@
     clearTimeout(restT);
     if (!F.on || !P.current || (asked !== true && !P.isPlaying())) return; // sem música, não há o que deixar na tela
     if (busy()) return arm();
+    tip.hidden = true;
     fx.classList.add('idle');
     kick();
   }
@@ -864,7 +594,7 @@
   // Os controles só voltam depois do clique do mesmo toque: antes, ele cairia no que acabou de aparecer
   // debaixo do dedo (um botão invisível até ali agiria). E se o clique atrasar, não vale.
   for (const n of ['pointerup', 'pointercancel'])
-    document.addEventListener(n, (e) => resting(e) && !(slide && slide.on) && !e.target.closest('.fx-main, .fx-wave') && setTimeout(() => F.on && stir(), 60), { capture: true, passive: true });
+    document.addEventListener(n, (e) => resting(e) && !(slide && slide.on) && !e.target.closest('.fx-main, .fx-seek') && setTimeout(() => F.on && stir(), 60), { capture: true, passive: true });
   fx.addEventListener(
     'click',
     (e) => {
@@ -889,7 +619,7 @@
   // A lista que abre, a letra inteira, o mini player que vira o aparelho: cada parte desliza de onde estava para onde
   // ficou. Mede antes, muda, mede depois e anima só a diferença, com transform (nada se rearranja a cada quadro).
   // Entre o mini player e Tocando, quem anda é o disco (passagens.js).
-  function flip(change, parts = [deck, $('.fx-type', fx), wave, ctl, cards]) {
+  function flip(change, parts = [deck, $('.fx-type', fx), seek, ctl, cards]) {
     const small = mini();
     const was = parts.map((el) => el.getBoundingClientRect());
     const scene = parts[0] === deck && !!painted && F.on && X.begin();
@@ -908,8 +638,8 @@
       const b = el.getBoundingClientRect();
       if (!b.width || !b.height) return;
       const opt = { id: 'flip', duration: 440, easing: 'cubic-bezier(.2,.8,.2,1)' };
-      // Entre o mini player e Tocando, a onda e os controles são outros: aparecem no lugar novo.
-      const other = (el === ctl || el === wave) && small !== mini();
+      // Entre o mini player e Tocando, a barra e os controles são outros: aparecem no lugar novo.
+      const other = (el === ctl || el === seek) && small !== mini();
       if (!a.width || !a.height || other) return void el.animate([{ opacity: 0 }, { opacity: 1 }], opt);
       const k = el === deck ? a.width / b.width : 1;
       const dx = a.left - b.left;
@@ -973,12 +703,8 @@
       $('#app').inert = true;
       document.documentElement.classList.add('fx-on');
       fit();
-      size();
-      readColors();
       paint();
       paintLyr();
-      const t = current();
-      if (t && waveId !== t.id) loadPeaks(t);
       if (!o.instant) (UI.settings.visual === 'encarte' ? books : $('#fx-play')).focus({ preventScroll: true });
       // Voltar (Android) sai do Modo CD que a pessoa abriu; quando ele já abre com o app, voltar sai do app.
       if (!o.instant) offShow = UI.onBack(() => F.show(false));
@@ -1001,7 +727,6 @@
       document.documentElement.classList.remove('fx-on');
       pace.stop();
       dragging = false;
-      hoverFrac = null;
       tip.hidden = true;
       UI.paintTime();
       if (P.isPlaying()) UI.startLoop();
@@ -1049,7 +774,7 @@
   Object.assign(F, { flip, stir, setWhole, paintLyr });
   Object.defineProperty(F, 'whole', { get: () => whole });
   // Para os testes: o que está na tela agora.
-  F.state = () => ({ on: F.on, visual: UI.settings.visual, wave: waveId && waveId === painted ? 'arquivo' : 'regular', lyrics: fx.classList.contains('with-lyr'), whole: fx.classList.contains('lyr-all'), idle: fx.classList.contains('idle'), awake: W.lit, ...F.rio.state() });
+  F.state = () => ({ on: F.on, visual: UI.settings.visual, lyrics: fx.classList.contains('with-lyr'), whole: fx.classList.contains('lyr-all'), idle: fx.classList.contains('idle'), awake: W.lit, ...F.rio.state() });
   // Os dois botões de "Interface" em Ajustes.
   function paintChoice() {
     for (const b of document.querySelectorAll('[data-act="layout"]')) b.setAttribute('aria-pressed', String(b.dataset.val === (UI.settings.layout || 'classica')));

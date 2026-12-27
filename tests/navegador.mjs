@@ -27,7 +27,7 @@ export function ok(cond, msg) {
 }
 export const PC = { viewport: { width: 1360, height: 820 } };
 export const PHONE = 'Galaxy S24'; // um Android do Playwright: toque, e o botão Voltar pelo CloseWatcher
-// O prazo para uma música de exemplo tocar (ou ter a onda). Elas são compostas na hora: uns 4 segundos com o computador
+// O prazo para uma música de exemplo tocar. Elas são compostas na hora: uns 4 segundos com o computador
 // livre, e até 40 com vários testes juntos. Um arquivo de verdade abre em uns 15 ms, então demora aqui não é do app.
 export const COMPOSE = 60000;
 

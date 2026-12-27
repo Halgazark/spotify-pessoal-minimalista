@@ -1698,3 +1698,27 @@ Esta versão foi feita por cima da 2.0.2, de outra conversa, que continua inteir
 - **O peso:** arrastar a estante e o disco girando pedem o mesmo tempo por quadro que na 2.0.4, ou menos (metade dos quadros em até 17 ms; ao arrastar, 95% em até 83 ms, contra 150 ms), nesta máquina sem placa de vídeo.
 - **Não rodaram:** `tags.test`, `aparelhos`, `envio` e `imagens`, que pedem arquivos de áudio feitos com o `mutagen`. Nada do que eles conferem mudou.
 - **Não foi testado num celular de verdade.** Lá, falta sentir se a estante acompanha o dedo sem engasgar, o quanto o toque leve se percebe e o gasto de bateria.
+
+## Versão 2.1.1
+
+**Pedido**
+
+Ao ver a forma de onda, a pessoa perguntou se ela ainda fazia sentido no Modo CD e aprovou a troca por uma barra que combinasse com o visor do aparelho.
+
+**O que mudou**
+
+- Em **Tocando**, uma linha de segmentos na cor do visor mostra quanto da faixa já tocou. A linha acesa tem 5 px de altura e responde ao toque em 44 px. A curva do equalizador tem seus próprios 44 px logo abaixo, para que os toques no centro da barra sempre mudem a posição da música.
+- Os segmentos são só o desenho. Dá para tocar ou arrastar até qualquer ponto da faixa. A marca aparece durante a interação. Com o mouse, a dica mostra o tempo e o verso daquele ponto, se houver letra sincronizada. Ao arrastar, a letra na tela acompanha o gesto.
+- O visor continua alternando entre o tempo decorrido e o restante. A duração da faixa fica à direita da barra. Ao abrir a letra inteira, o disco e o visor saem de cena e o tempo decorrido aparece à esquerda.
+- O mini player da Coleção, do Encarte e de A seguir mantém o traço fino. A prévia do Modo CD em Ajustes ganhou os mesmos segmentos de Tocando. A interface Clássica mantém seus controles.
+
+**Decisões**
+
+- O disco e a letra já ocupam o centro da tela. A barra usa a cor do relógio e deixa o espaço livre para os dois. Um só cálculo de posição atende a barra e o mini player.
+- A Trilha parou de decodificar a faixa atual e a próxima para desenhar a onda. A versão nova ignora os desenhos antigos e os remove quando a pessoa exclui as respectivas músicas ou limpa a biblioteca. Nenhuma migração de dados.
+
+**Verificação**
+
+- Passaram as 13 suítes de Node e, no Chromium, `fluxo`, `verso`, `encarte`, `ordem`, `timer`, `passagens`, `situacoes`, `e2e`, `atualizacao`, `equalizador`, `navegar` e `inicio`. As cinco etapas de `fluxo:barra` incluem precisão em pausa, relógio, letra inteira, teclado, valores acessíveis, alto contraste, ausência de decodificação extra e tratamento dos desenhos antigos.
+- Com e sem equalizador, foram conferidos os alvos de toque em nove tamanhos de tela, de 320 × 568 a 1363 × 936, inclusive em paisagem. O teste de toque agora confere cada um dos 44 pixels de altura no centro dos dois controles.
+- Os testes usaram bibliotecas isoladas, com telas e toques emulados. Ainda falta conferir em um celular físico e com leitor de tela.

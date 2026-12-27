@@ -830,12 +830,10 @@
   UI.keysHTML = keysHTML;
   const sw = (act, on, label) => `<button class="sw" role="switch" data-act="${act}" aria-checked="${!!on}" aria-label="${esc(label)}"></button>`;
   // As duas interfaces (fluxo.js), cada uma com um desenho pequeno de como ela é.
-  const BARS = [0.35, 0.6, 0.9, 0.55, 0.75, 1, 0.7, 0.45, 0.8, 0.95, 0.6, 0.4, 0.65, 0.3];
   const layoutsHTML = () => {
     const on = UI.settings.layout === 'fluxo' ? 'fluxo' : 'classica';
-    const wave = `<svg viewBox="0 0 84 20" aria-hidden="true">${BARS.map((v, i) => `<rect x="${i * 6 + 1}" y="${(10 - v * 9).toFixed(1)}" width="3" height="${(v * 18).toFixed(1)}" rx="1.5"${i < 6 ? ' class="on"' : ''}/>`).join('')}</svg>`;
     const opt = (val, name, text, pv) => `<button class="choice lay" data-act="layout" data-val="${val}" aria-pressed="${on === val}">${pv}<span class="lay-t"><b>${name}</b><span>${text}</span></span></button>`;
-    return `<div class="lays" role="group" aria-label="Interface">${opt('classica', 'Clássica', 'Barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.', '<span class="lay-pv cl" aria-hidden="true"><i></i><i></i><i></i><i></i></span>')}${opt('fluxo', 'Modo CD', 'Escolha um álbum ou uma playlist na Coleção, abra o encarte e acompanhe o CD em Tocando.', `<span class="lay-pv fl" aria-hidden="true">${wave}</span>`)}</div>`;
+    return `<div class="lays" role="group" aria-label="Interface">${opt('classica', 'Clássica', 'Barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.', '<span class="lay-pv cl" aria-hidden="true"><i></i><i></i><i></i><i></i></span>')}${opt('fluxo', 'Modo CD', 'Escolha um álbum ou uma playlist na Coleção, abra o encarte e acompanhe o CD em Tocando.', '<span class="lay-pv fl" aria-hidden="true"></span>')}</div>`;
   };
   const CREDITS = [
     ['Navidrome', 'https://github.com/navidrome/navidrome'],

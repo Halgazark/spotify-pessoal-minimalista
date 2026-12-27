@@ -1800,7 +1800,7 @@ await step('Modo CD: escolhido em Ajustes, abre na frente e continua aberto ao r
   ok(await js(() => V.fluxo.on && !document.querySelector('#fx').hidden && location.hash === '#ajustes'), 'depois de recarregar, o Modo CD devia continuar aberto');
 });
 
-await step('Modo CD: Procurar acha um CD, Ouvir o toca, com a onda tirada do arquivo e a letra sincronizada', async () => {
+await step('Modo CD: Procurar acha um CD, Ouvir o toca, com a barra segmentada e a letra sincronizada', async () => {
   await blur();
   await page.keyboard.press('/');
   await page.waitForSelector('.cd-find');
@@ -1812,7 +1812,7 @@ await step('Modo CD: Procurar acha um CD, Ouvir o toca, com a onda tirada do arq
   ok(await js(() => document.activeElement.dataset.book === 'load' && !V.player.current), 'escolher o CD só o traz para o centro, com o foco em Ouvir');
   await page.keyboard.press('Enter');
   await playingTitle('Manhã de Domingo');
-  await until(() => V.fluxo.state().visual === 'tocando' && V.fluxo.state().wave === 'arquivo', null, 15000);
+  await until(() => V.fluxo.state().visual === 'tocando' && document.querySelector('#fx-seek').getAttribute('aria-valuemax') > 0, null, 15000);
   const s = await js(() => ({ title: document.querySelector('#fx-title').dataset.text, words: document.querySelectorAll('#fx-title .w').length, sub: document.querySelector('#fx-sub').textContent, c1: document.querySelector('#fx').style.getPropertyValue('--c1') }));
   ok(s.title === 'Manhã de Domingo' && s.words === 3, 'título: ' + JSON.stringify(s));
   ok(s.sub.includes('Ana Lume') && s.sub.includes('Janela Aberta'), 'artista e álbum: ' + s.sub);
@@ -1839,34 +1839,32 @@ await step('Modo CD: Procurar acha um CD, Ouvir o toca, com a onda tirada do arq
   await shot('fx-03-tocando');
 });
 
-await step('Modo CD: a onda é a barra de progresso (teclado, clique e dica com o tempo)', async () => {
+await step('Modo CD: a barra segmentada (teclado, clique e dica com o tempo)', async () => {
   await js(() => V.player.isPlaying() && V.player.toggle());
   await until(() => !V.player.isPlaying());
   await js(() => V.player.seek(10));
-  await page.focus('#fx-wave');
+  await page.focus('#fx-seek');
   await page.keyboard.press('ArrowRight');
   let t = await js(() => V.player.time());
-  ok(Math.abs(t - 15) < 0.6, `→ na onda devia ir para 15 s; foi para ${t.toFixed(2)}`);
+  ok(Math.abs(t - 15) < 0.6, `→ na barra devia ir para 15 s; foi para ${t.toFixed(2)}`);
   await page.keyboard.press('Home');
   t = await js(() => V.player.time());
   ok(t < 0.6, `Home devia voltar ao começo; ficou em ${t.toFixed(2)}`);
-  const box = await page.locator('#fx-wave').boundingBox();
+  const box = await page.locator('#fx-seek').boundingBox();
   const want = await js(() => V.u.fmtTime(0.25 * V.player.duration()));
   await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2);
   await until(() => !document.querySelector('#fx-tip').hidden);
   ok((await page.textContent('#fx-tip')) === want, `a dica devia mostrar ${want}`);
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
   const r = await js(() => ({ t: V.player.time(), d: V.player.duration() }));
-  ok(Math.abs(r.t - r.d / 2) < 0.8, `o clique no meio da onda devia ir para ${(r.d / 2).toFixed(1)} s; foi para ${r.t.toFixed(2)}`);
-  await until(() => Math.abs(+document.querySelector('#fx-wave').getAttribute('aria-valuenow') - V.player.time()) <= 1);
-  const painted = await js(() => {
-    const c = document.querySelector('#fx-cv');
-    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-    let n = 0;
-    for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
-    return n;
-  });
-  ok(painted > 500, 'a onda não foi desenhada');
+  ok(Math.abs(r.t - r.d / 2) < 0.8, `o clique no meio da barra devia ir para ${(r.d / 2).toFixed(1)} s; foi para ${r.t.toFixed(2)}`);
+  await until(() => Math.abs(+document.querySelector('#fx-seek').getAttribute('aria-valuenow') - V.player.time()) <= 1);
+  ok(await js(() => {
+    const el = document.querySelector('#fx-seek .fx-segments');
+    const fill = getComputedStyle(el, '::before');
+    return el.offsetHeight === 5 && getComputedStyle(el).maskImage !== 'none' &&
+      Math.abs(new DOMMatrix(fill.transform).a - 0.5) < 0.01;
+  }), 'a barra deveria estar preenchida até o meio');
   await page.mouse.move(box.x + box.width / 2, box.y - 120);
   await until(() => document.querySelector('#fx-tip').hidden);
   await js(() => V.player.toggle());
@@ -2046,7 +2044,7 @@ await step('Modo CD no celular: o botão de CD do Tocando agora o abre, e o Proc
   await page.locator('#np [data-act="fluxo"]').tap();
   await page.waitForSelector('#fx:not([hidden])');
   ok(await js(() => document.querySelector('#np').hidden && document.querySelector('#app').inert), 'o Tocando agora devia fechar por baixo do Modo CD');
-  await until(() => V.fluxo.state().lyrics && V.fluxo.state().wave === 'arquivo', null, 15000);
+  await until(() => V.fluxo.state().lyrics && document.querySelector('#fx-seek').getAttribute('aria-valuemax') > 0, null, 15000);
   await page.waitForTimeout(900);
   await shot('fx-06-celular');
   await page.locator('#fx-search').tap();

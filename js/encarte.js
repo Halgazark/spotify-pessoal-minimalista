@@ -768,7 +768,7 @@
     X.move(spinning.firstChild, [{ opacity: 1 }, { opacity: 0 }], 260);
     X.move(middle('.cd-plastic'), SLIDE, 420, { back: true, curve: X.EVEN, delay: 80 });
     for (const el of body.querySelectorAll('#cd-caption, .cd-case:not([data-offset="0"])')) X.fade(el, 180, { delay: 260 });
-    for (const el of fx.querySelectorAll('.fx-stage, .fx-main, .fx-loud, #fx-verso, #fx-wave')) X.fade(el, 220, { delay: 160 });
+    for (const el of fx.querySelectorAll('.fx-stage, .fx-main, .fx-loud, #fx-verso, #fx-seek')) X.fade(el, 220, { delay: 160 });
     X.fade(fx, 220, { delay: 160, pseudoElement: '::after' });
     X.end();
   }

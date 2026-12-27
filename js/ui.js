@@ -992,7 +992,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!menuEl || menuEl.contains(e.target)) return;
     closeMenu();
     if (e.pointerType !== 'touch') return;
-    e.stopPropagation(); // a onda e a capa do Fluxo agem já no começo do toque
+    e.stopPropagation(); // a barra e o disco do Modo CD agem já no começo do toque
     const eat = (c) => {
       removeEventListener('click', eat, true);
       removeEventListener('pointerdown', eat, true); // o toque virou rolagem: o próximo já não é dele

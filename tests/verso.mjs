@@ -177,11 +177,11 @@ async function tamanhos() {
 }
 
 /* =================== o espaço em volta da letra =================== */
-// Junto da capa: quanto sobra acima do verso, até o nome do artista, e abaixo, até a barra (ou a onda); em quantas linhas ele
+// Junto da capa: quanto sobra acima do verso, até o nome do artista, e abaixo, até a barra; em quantas linhas ele
 // está; e se cabe no tamanho cheio, sem diminuir a letra nem virar a linha que corre.
 const around = (g) =>
   g.js(() => {
-    const [sub, bar, box] = (V.fluxo.on ? ['#fx-sub', '#fx-wave', '#fx-lyr'] : ['#np-artist', '#np-seek', '#np-verso']).map((s) => document.querySelector(s));
+    const [sub, bar, box] = (V.fluxo.on ? ['#fx-sub', '#fx-seek', '#fx-lyr'] : ['#np-artist', '#np-seek', '#np-verso']).map((s) => document.querySelector(s));
     const v = box.querySelector('.v-now');
     const [s, b, r] = [sub, bar, v].map((e) => e.getBoundingClientRect());
     const size = (e) => parseFloat(getComputedStyle(e).fontSize);
@@ -192,11 +192,11 @@ const around = (g) =>
       full: size(v) === size(box) && !box.classList.contains('one'),
     };
   });
-// Na letra inteira: quanto sobra do nome do artista (no Modo CD, na fileira do alto) até o primeiro verso e do último até a barra (ou a onda); a que altura da
+// Na letra inteira: quanto sobra do nome do artista (no Modo CD, na fileira do alto) até o primeiro verso e do último até a barra; a que altura da
 // caixa está o cantado, de 0 a 1; e quanto do degradê há em cada ponta.
 const whole = (g) =>
   g.js(() => {
-    const [sub, bar, box] = (V.fluxo.on ? ['#fx-by', '#fx-wave', '#fx-all'] : ['#np-artist', '#np-seek', '#np-panel']).map((s) => document.querySelector(s));
+    const [sub, bar, box] = (V.fluxo.on ? ['#fx-by', '#fx-seek', '#fx-all'] : ['#np-artist', '#np-seek', '#np-panel']).map((s) => document.querySelector(s));
     const all = [...box.querySelectorAll('.ln')];
     const [s, b, c, one, end, on] = [sub, bar, box, all[0], all.at(-1), box.querySelector('.ln.on')].map((e) => e.getBoundingClientRect());
     return {
@@ -767,7 +767,7 @@ async function fluxo() {
     const g = await t.open('Modo CD no computador', { viewport: { width: 1246, height: 1015 } });
     const { p, js, step, until } = g;
     await songs(g);
-    const parts = async () => (await Promise.all(['#fx-deck', '#fx-title', '#fx-wave'].map((s) => rect(g, s)))).join(' / ');
+    const parts = async () => (await Promise.all(['#fx-deck', '#fx-title', '#fx-seek'].map((s) => rect(g, s)))).join(' / ');
 
     await step('a letra anda embaixo da capa e do título, tudo no meio da tela', async () => {
       await put(g, 'mista', 16.5, true);
@@ -795,7 +795,7 @@ async function fluxo() {
       }
     });
 
-    await step('sem ninguém mexer, os controles somem, e a capa, o título e a onda não saem do lugar', async () => {
+    await step('sem ninguém mexer, os controles somem, e a capa, o título e a barra não saem do lugar', async () => {
       const was = await parts();
       await until(() => V.fluxo.state().idle, null, 'os controles saírem', 9000);
       await p.waitForTimeout(500);
@@ -806,9 +806,9 @@ async function fluxo() {
       ok((await parts()) === was, 'na volta também não devia se mexer');
     });
 
-    await step('pausada, a letra acompanha o arrasto da onda; com o mouse em cima, a dica traz o verso daquele ponto', async () => {
+    await step('pausada, a letra acompanha o arrasto da barra; com o mouse em cima, a dica traz o verso daquele ponto', async () => {
       await put(g, 'mista', 5);
-      const b = await p.locator('#fx-wave').boundingBox();
+      const b = await p.locator('#fx-seek').boundingBox();
       const y = b.y + b.height / 2;
       const tip = () => js(() => { const x = document.querySelector('#fx-tip'); return x.hidden ? null : [x.textContent, x.dataset.line]; });
       await p.mouse.move(b.x + b.width * 0.12, y);
