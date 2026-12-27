@@ -1319,3 +1319,52 @@ O gesto consulta a fila para oferecer resistência quando não há destino. Ao s
 **Verificação**
 
 Com a segunda faixa de um álbum de três músicas, conferimos no Chromium o CD centralizado e a ausência de capas, títulos e botões laterais em 1798 × 1010, 800 × 1280 e 390 × 805. Os testes cobrem o arrasto com e sem destino, o título durante o gesto, a fila manual, os controles com toque e teclado e a volta do descanso. As telas de celular e tablet foram simuladas. O APK 2.3 recebe a atualização pelo site.
+
+## Versão 1.9.24
+
+**Pedido**
+
+“veja as últimas atualizações feitas no aplicativo e veja como melhorar o modo cd e a pesquisa de rótulos de cd”, com uma captura de Ajustes → Rótulos de CD: a busca ligada e o aviso “Serviço ocupado. A Trilha tenta de novo mais tarde.”
+
+**Por que a busca parava**
+
+O MusicBrainz recusa a maior parte dos pedidos, de todo mundo, porque o servidor anda cheio. Não era a internet da pessoa nem um bloqueio. Medido em 27 de dezembro de 2026, passavam uns 15 de cada 100 pedidos como os da 1.9.23. Ela tentava cada busca duas vezes. Com qualquer falha, parava tudo, esperava 10 minutos e recomeçava do primeiro álbum, com a contagem no zero. Uma coleção de verdade nunca chegava ao fim. Uma foto que não vinha do Cover Art Archive também parava todos os outros álbuns.
+
+**A busca nova** (`js/rotulo-web.js`)
+
+- Insiste no mesmo pedido, um por vez e cada vez com mais calma. As recusas são avulsas: a próxima tentativa pode passar.
+- Pergunta por até 8 álbuns de uma vez. Depois, pede todas as edições de um álbum numa lista só, que já diz quantas fotos cada uma tem: não perde pedidos com as que só têm a capa.
+- Continua de onde parou. Um álbum que falha vai para o fim da fila sem segurar os outros. Se o Cover Art Archive não responde, os mesmos arquivos vêm direto do Internet Archive.
+- Entende melhor os nomes: "(Deluxe Edition)", "[2011 Remaster]" e "Disc 2" saem da comparação, "Ao Vivo" e "Taylor's Version" ficam. Na dúvida entre dois álbuns parecidos, prefere nenhuma foto à foto errada.
+- Em Ajustes, a linha embaixo da chave mostra quantos álbuns já foram vistos e quantos rótulos apareceram. Se a busca precisa parar, diz por quê, quantos faltam e que continua sozinha.
+- O que a 1.9.23 tinha guardado é conferido: a foto boa fica, a do miolo do disco sai, e o que ela dizia não existir é procurado de novo.
+
+**A foto do disco no lugar** (`js/disco.js`)
+
+As fotos trazem um pouco de fundo em volta e quase nunca estão centradas. O CD da Trilha mostrava esse fundo como uma meia-lua clara, com o disco da foto menor do que ele e o furo fora do eixo. Agora a Trilha acha o CD dentro da foto, e a borda cai na borda. Uma foto em que não dá para ver o disco inteiro não é usada. A impressão acompanha o tamanho do disco na tela, até 1080 pontos, para dar para ler o rótulo na pausa.
+
+**O Modo CD**
+
+- **A letra impressa no encarte acompanha a música**: o verso cantado fica marcado e a página anda com ele. Quem rola para ler outro trecho não é puxado de volta. Tocar num verso leva a música até ele. Antes, o encarte era o único lugar em que a letra ficava parada.
+- **Selecionar a letra com o mouse** não vira mais a página.
+- **Uma playlist comprida** abre na faixa que toca, e a página continua no mesmo ponto quando a biblioteca muda durante a leitura.
+- **As caixas vizinhas** eram transparentes, e uma aparecia através da outra. Agora escurecem sem deixar ver a de trás.
+- **O nome do álbum ao lado das abas**, no computador, aparecia cortado em duas letras (“Ja”) em janelas médias. Agora usa o espaço que existe, termina em reticências e some quando não cabe um nome que se leia.
+- **Usar a capa**, em Personalizar CD: quem não gosta da foto achada volta à arte feita com a capa, só naquele disco. **Restaurar** traz a foto de novo.
+- Em Ajustes → Interface, o texto falava num “botão de onda” que não existe mais. É o botão do CD.
+- **Para quem usa voz, teclado ou leitor de tela:** o botão Artistas da coleção se chama “Artistas”, o que se lê nele. Em Personalizar CD, Restaurar devolve o foco ao botão que entra no lugar.
+
+**Decisões que não devem mudar sem motivo**
+
+- Insistir é o que faz a busca funcionar. Não troque por "tentar mais tarde" nem recomece a fila. Mantenha um pedido por vez, com pelo menos 1,1 s entre eles: mais do que isso é abuso de um serviço gratuito.
+- As duas fontes de impressão continuam as mesmas (o arquivo e o Cover Art Archive), e a busca continua só em Ajustes.
+- A foto que chega sozinha só entra se o CD inteiro estiver à vista. Uma escolha da pessoa fica como ela deixou.
+- O papel não anda com a letra enquanto a pessoa rola, seleciona ou lê longe do verso cantado.
+
+**Verificação**
+
+Com o serviço de verdade e a versão nova num Chromium, 16 álbuns conhecidos foram procurados: 14 ganharam o disco certo em 126 segundos. Dos outros dois, um não tem foto do disco em edição nenhuma, e o outro é uma coletânea que o MusicBrainz não credita a vários artistas. As 14 impressões foram olhadas uma a uma, da borda ao furo. Nenhuma foto entrou no projeto.
+
+Os testes novos usam serviços de mentira e nomes inventados: `tests/rotulos.test.mjs` (o serviço que recusa seis de cada sete pedidos, o que não atende nunca, a foto que não chega, desligar no meio de uma espera, sem internet, sem espaço) e `tests/disco.test.mjs` (discos desenhados no próprio teste). `tests/encarte.mjs` ganhou a letra que acompanha, a playlist comprida e a troca entre a foto e a capa. `tests/fluxo.mjs` confere o nome ao lado das abas em oito larguras: ele pode entrar no canto vazio do quadrado do CD, que é redondo, mas não chegar ao disco. Com a 1.9.23, as etapas novas falham.
+
+Não foi testado num celular de verdade nem no computador da pessoa. O tempo para uma coleção inteira depende de quanto o MusicBrainz estiver cheio na hora.

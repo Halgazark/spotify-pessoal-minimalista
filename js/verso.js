@@ -244,6 +244,10 @@
     return v;
   };
 
+  // Quem desenha a letra do próprio jeito (o encarte do Modo CD) só pede para ser avisado: paint() quando a letra chega ou
+  // muda, sync(anterior) a cada verso novo e lit() para a tela não apagar.
+  W.watch = (v) => void views.push(v);
+
   /* ---------- a tela não apaga com a letra aberta ---------- */
   let lock = null;
   let asking = false;

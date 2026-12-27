@@ -74,7 +74,7 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
 
 /* ---------- impressão fixa do CD ---------- */
 {
-  const { position, compose, titleLines } = V.rotulo;
+  const { position, fit, compose, titleLines } = V.rotulo;
   const area = { x: 56, y: 56, w: 888, h: 666 };
   const r = position(640, 640, area, { x: .5, y: .5, zoom: 1 });
   eq([r.x, r.y, r.w, r.h], [56, -55, 888, 888], 'mantém proporções');
@@ -90,6 +90,13 @@ eq(typeof F.show, 'undefined', 'sem document, a parte da tela não é montada');
   ok(b.y + b.h / 2 < 309 && b.y + b.h / 2 > 56, 'desvia o detalhe central do furo sem perder na borda');
   eq(compose(points, 400, 400), opt, 'enquadramento estável');
   eq(compose([], 400, 400).zoom, 1, 'uma cor sólida não precisa de zoom');
+  // A foto de um disco, fora do centro: a borda dele cai na borda do CD e o furo, no eixo.
+  const disc = { x: .4, y: .55, r: .35 };
+  const place = (b) => [b.x + disc.x * b.w, b.y + disc.y * b.h, disc.r * b.w].map(Math.round);
+  eq(place(fit(1000, 800, { disc, x: .5, y: .5, zoom: 1 })), [500, 500, 500], 'o disco da foto cobre o CD inteiro');
+  eq(place(fit(300, 420, { disc, x: .5, y: .5, zoom: 1 })), [500, 500, 500], 'em qualquer formato de foto');
+  eq(place(fit(1000, 800, { disc, x: .5, y: .5, zoom: 1.2 })), [500, 500, 600], 'o zoom cresce a partir do furo');
+  eq(place(fit(1000, 800, { disc, x: 0, y: 1, zoom: 1 })), [700, 300, 500], 'e a pessoa ainda pode arrastar');
   eq(titleLines('Um título longo com duas partes').join(' '), 'Um título longo com duas partes', 'quebra sem perder palavras');
   eq(titleLines('Luz<azul>'), ['Luz<azul>'], 'texto literal');
 }

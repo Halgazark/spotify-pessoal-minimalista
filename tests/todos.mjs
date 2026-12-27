@@ -20,7 +20,7 @@ const TESTS = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.resolve(process.env.FIXTURES || path.join(os.tmpdir(), 'trilha-fixtures'));
 const LOGS = path.join(os.tmpdir(), 'trilha-testes');
 const AUDIO = new Set(['tags.test', 'e2e', 'aparelhos', 'envio', 'imagens']); // recebem a pasta dos arquivos de áudio
-const NODE = ['permissao.test', 'sync.test', 'library.test', 'repetidas.test', 'artwork.test', 'letras.test', 'retro.test', 'tags.test', 'curvas.test', 'fluxo.test', 'qr.test'];
+const NODE = ['permissao.test', 'sync.test', 'library.test', 'repetidas.test', 'artwork.test', 'letras.test', 'retro.test', 'tags.test', 'curvas.test', 'fluxo.test', 'disco.test', 'rotulos.test', 'qr.test'];
 // Os mais demorados primeiro, para nenhum ficar sozinho no fim.
 const TELA = ['aparelhos', 'e2e', 'situacoes', 'fluxo', 'estresse:300,41', 'envio', 'ordem', 'segundo-plano', 'duas-copias', 'playlists', 'imagens', 'equalizador', 'letras', 'navegar', 'verso', 'repetidas', 'timer', 'encarte', 'interrupcao', 'inicio', 'nativo', 'conexao', 'atualizacao'];
 

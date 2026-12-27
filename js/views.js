@@ -870,7 +870,7 @@
       ${V.devices ? V.devices.section() : ''}
       <section id="ui-set"><h2>Interface</h2>
         ${layoutsHTML()}
-        <p class="hint lay-hint">${UI.mobile.matches ? 'Dá para trocar a qualquer hora pelo botão de onda, em “Tocando agora”.' : 'Dá para trocar a qualquer hora pela tecla V ou pelo botão de onda no player.'}</p>
+        <p class="hint lay-hint">${UI.mobile.matches ? 'Dá para trocar a qualquer hora pelo botão do CD, em “Tocando agora”.' : 'Dá para trocar a qualquer hora pela tecla V ou pelo botão do CD no player.'}</p>
         ${row('Cor da capa no destaque', 'Botões e barra de progresso ganham a cor do álbum que está tocando.', sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque'))}
       </section>
       <section><h2>Reprodução</h2>
@@ -889,7 +889,7 @@
       ${V.art.available ? `<section id="cd-set"><h2>Rótulos de CD</h2>
         ${row('Buscar rótulos de CD na internet', 'Procura fotos dos discos no Cover Art Archive e guarda neste aparelho. Só os nomes do álbum e do artista vão para o MusicBrainz. As suas escolhas e os rótulos dos arquivos têm prioridade.', sw('toggle-cd-art', V.rotulo.web.on, 'Buscar rótulos de CD na internet'))}
         <p class="muted lyr-state"><span id="cd-status" aria-live="polite">${esc(V.rotulo.web.statusText())}</span>
-        <button class="link" id="cd-again" data-act="cd-again"${!V.rotulo.web.on || V.rotulo.web.running ? ' hidden' : ''}>Procurar de novo</button></p>
+        <button class="link" id="cd-again" data-act="cd-again"${!V.rotulo.web.on || V.rotulo.web.running ? ' hidden' : ''}>${V.rotulo.web.againText()}</button></p>
       </section>` : ''}
       <section id="desk-set" hidden><h2>Aplicativo</h2><div id="desk-body"></div><div id="pwa-body"></div></section>
       <section><h2>Backup</h2>

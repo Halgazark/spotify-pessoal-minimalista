@@ -1236,10 +1236,15 @@ button.r-ar:hover { background: var(--hover); }
 .fx:not(.idle) .fx-top > * { pointer-events: auto; }
 .fx-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.02em; white-space: nowrap; }
 .fx-brand .logo { --s: 26px; }
-.fx-from { justify-self: start; max-width: calc(50vw - var(--art) / 2 - var(--fx-gut) - 334px + var(--drop) * 99); color: var(--fx-soft); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* De onde a música vem, entre as abas e o disco, que é redondo e no alto deixa mais espaço. --head é o que há à esquerda.
+   Sem lugar para um nome que se leia, some, e o botão sai também do teclado. */
+.fx-from { --head: 334px; justify-self: start; width: max(0px, min(100%, 50vw - var(--art) * .36 - var(--fx-gut) - var(--head) + var(--drop) * 99)); container-type: inline-size; color: var(--fx-soft); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx:not(.idle) .fx-top > .fx-from { pointer-events: none; }
+.fx:not(.idle) .fx-src { pointer-events: auto; }
 .fx-from b { color: var(--ink); }
+@container (max-width: 103px) { .fx-from > * { display: none; } }
 /* Sem lugar para "Tocando de Playlist · Domingo", só o nome. */
-@media (max-width: 1399px) { .fx-from .t-wide { display: none; } .fx-from b { display: inline-block; } .fx-from b::first-letter { text-transform: uppercase; } }
+@media (max-width: 1399px) { .fx-from { --head: 207px; } .fx-from .t-wide { display: none; } .fx-from b { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } .fx-from b::first-letter { text-transform: uppercase; } }
 .fx-src { max-width: 100%; min-height: 44px; padding: 0 14px; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; }
 .fx-src:hover { background: var(--fx-wash); }
 .fx-src:focus-visible { outline-offset: -2px; }
@@ -1461,7 +1466,7 @@ button.r-ar:hover { background: var(--hover); }
 }
 .fx-tabs button:hover { color: var(--ink); }
 .fx-tabs button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
-@media (max-width: 1249px) {
+@media (max-width: 1399px) {
   .fx-brand > span { display: none; }
 }
 @media (max-width: 520px) {
@@ -2253,7 +2258,12 @@ button.r-ar:hover { background: var(--hover); }
 .cd-case {
   grid-area: 1/1; width: calc(var(--size) * 1.105); height: var(--size); position: relative;
   isolation: isolate; border-radius: 1.8%; text-align: left; transform-origin: center;
-  transition: transform .56s cubic-bezier(.2,.78,.22,1), opacity .4s;
+  transition: transform .56s cubic-bezier(.2,.78,.22,1);
+}
+/* As vizinhas escurecem (no tema claro, clareiam) sem ficar transparentes: uma caixa não deixa ver a que está atrás dela. */
+.cd-case::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: color-mix(in srgb, var(--disc-tint, var(--accent)) 12%, var(--bg)); opacity: 0; transition: opacity .4s;
 }
 .cd-plastic {
   position: absolute; inset: 0; border: 1px solid var(--edge-light); border-radius: inherit;
@@ -2275,15 +2285,17 @@ button.r-ar:hover { background: var(--hover); }
 .cd-case .cd-face { position: absolute; height: 96%; aspect-ratio: 1; right: -22%; top: 2%; z-index: -1; transition: transform .56s cubic-bezier(.2,.78,.22,1); }
 .cd-case:not([data-offset="0"]) .cd-face { transform: translateX(-30%); }
 .cd-case[data-offset="0"] { z-index: 3; transform: translateX(-11%); }
-.cd-case[data-offset="-1"], .cd-case[data-offset="1"] { z-index: 2; opacity: .61; }
+.cd-case[data-offset="-1"], .cd-case[data-offset="1"] { z-index: 2; }
+.cd-case:is([data-offset="-1"], [data-offset="1"])::after { opacity: .4; }
+.cd-case:is([data-offset="-2"], [data-offset="2"])::after { opacity: .7; }
 .cd-case[data-offset="-1"] { transform: perspective(880px) translateX(-93%) rotateY(43deg) scale(.78); }
 .cd-case[data-offset="1"] { transform: perspective(880px) translateX(93%) rotateY(-43deg) scale(.78); }
-.cd-case[data-offset="-2"] { transform: perspective(880px) translateX(-134%) rotateY(55deg) scale(.59); opacity: .28; }
-.cd-case[data-offset="2"] { transform: perspective(880px) translateX(134%) rotateY(-55deg) scale(.59); opacity: .28; }
+.cd-case[data-offset="-2"] { transform: perspective(880px) translateX(-134%) rotateY(55deg) scale(.59); }
+.cd-case[data-offset="2"] { transform: perspective(880px) translateX(134%) rotateY(-55deg) scale(.59); }
 .cd-case:focus-visible { outline-offset: 6px; }
 @media (hover:hover) {
   .cd-case[data-offset="0"] .cd-face:hover { transform: translateX(6%); }
-  .cd-case:not([data-offset="0"]):hover { opacity: .95; }
+  .cd-case:not([data-offset="0"]):hover::after { opacity: .05; }
 }
 #cd-caption { text-align: center; padding: 0 12px 8px; }
 .cd-name, .cd-actions { display: flex; align-items: center; justify-content: center; }
@@ -2329,7 +2341,7 @@ button.r-ar:hover { background: var(--hover); }
 .cd-caption-opt input { width: 20px; height: 20px; accent-color: var(--accent); }
 .cd-ed-tools { justify-content: space-between; flex-wrap: wrap; margin-top: 8px; }
 .cd-ed-tools button { min-height: 44px; }
-.cd-editor [data-cd="reset"] { min-height: 44px; font-weight: 650; color: var(--mute); font-size: 14px; }
+.cd-editor :is([data-cd="cover"], [data-cd="reset"]) { min-height: 44px; font-weight: 650; color: var(--mute); font-size: 14px; }
 .cd-editor .acts { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 @media (max-width: 365px), (max-height: 690px) {
   .dlg.cd-editor { padding: 14px; }
@@ -2379,9 +2391,14 @@ button.r-ar:hover { background: var(--hover); }
 .cd-heading p, .cd-row p { font-size: 14px; color: var(--pencil); }
 .cd-stamp { display: none; width: 54px; flex: none; }
 .cd-stamp :is(.cover, .mosaic) { border-radius: 2px; }
-#cd-print { touch-action: pan-y pinch-zoom; flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; scrollbar-width: thin; }
+#cd-print { position: relative; margin-inline: -6px; padding-inline: 6px; touch-action: pan-y pinch-zoom; flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; scrollbar-width: thin; }
 .cd-leaf :focus-visible { outline: 2px solid var(--print); outline-offset: -3px; }
-#cd-print .cd-words { font: 500 clamp(19px, 2vw, 25px)/1.46 Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; padding-block: 16px; user-select: text; -webkit-user-select: text; }
+#cd-print .cd-words { font: 500 clamp(19px, 2vw, 25px)/1.46 Georgia, serif; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; padding-block: 16px; user-select: text; -webkit-user-select: text; }
+/* O verso cantado, como quem passou uma caneta marca-texto da cor do disco. */
+.cd-words span { --pen: transparent; background: var(--pen); box-shadow: -5px 0 var(--pen), 5px 0 var(--pen); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.cd-words.live span { cursor: pointer; }
+.cd-words .now:not(:empty) { --pen: color-mix(in srgb, var(--disc-tint) 34%, transparent); }
+@media (hover: hover) { .cd-words.live span:not(.now, :empty):hover { --pen: var(--rule); } }
 .cd-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; text-align: left; border-bottom: 1px solid var(--rule); }
 .cd-row b { display: block; font-size: 17px; letter-spacing: -.015em; }
 .cd-row > div { flex: 1; }
@@ -2450,6 +2467,7 @@ button.r-ar:hover { background: var(--hover); }
 @media (forced-colors: active) {
   .cd-case, .cd-leaf, .cd-switch [aria-pressed=true], .cd-row[aria-current] { outline: 2px solid ButtonText; }
   .cd-face { forced-color-adjust: none; }
+  .cd-words .now:not(:empty) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

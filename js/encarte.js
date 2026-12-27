@@ -66,7 +66,9 @@
     filter.classList.toggle('active', !!active);
     filter.innerHTML = active ? '<span>' + esc(active) + '</span>' + icon('x') : icon('artist') + '<span>Artistas</span>';
     filter.title = active ? 'Mostrar todos os artistas' : 'Filtrar por artista';
-    filter.setAttribute('aria-label', active ? 'Remover filtro de ' + active : filter.title);
+    // Sem filtro, o nome do botão é o texto à vista, "Artistas": quem comanda por voz diz o que lê.
+    if (active) filter.setAttribute('aria-label', 'Remover filtro de ' + active);
+    else filter.removeAttribute('aria-label');
     filter.setAttribute('aria-haspopup', active ? 'false' : 'dialog');
   }
   function arrange() {
@@ -190,6 +192,7 @@
     if (!on) {
       if (off) off = void off();
       request++;
+      V.verso.awake();
       return;
     }
     const src = P.ctx?.src;
@@ -264,6 +267,7 @@
     if (page === -1) shelf(dir);
     else booklet(dir);
     mark();
+    V.verso.awake();
   }
 
   // Só as cinco caixas mais próximas ficam montadas. As vizinhas passam ao centro sem piscar.
@@ -306,6 +310,8 @@
 
   function booklet(dir) {
     const { a, ids, title, sub, ctx } = current;
+    const kept = reading;
+    reading = null;
     const tracks = $('[data-book="tracks"]', book);
     const lyrics = $('[data-book="lyrics"]', book);
     tracks.setAttribute('aria-pressed', String(page === 0));
@@ -327,7 +333,7 @@
           <span>Página ${num(page + 1)} / ${num(ids.length + 1)}</span>${btn('later', 'right', 'Próxima página', page >= ids.length)}</footer>
       </section></div>`;
     const box = $('#cd-print');
-    if (track) printLyrics(track, box, request);
+    if (track) printLyrics(track, box, request, kept?.id === track.id ? kept.top : 0);
     else if (!ids.length) box.innerHTML = '<button class="btn" data-book="add">Adicionar músicas</button>';
     else {
       let n = 0;
@@ -345,6 +351,13 @@
         box.insertAdjacentHTML('beforeend', html);
       };
       more();
+      // Numa lista comprida, o encarte já abre na faixa que toca. Refeita, a página continua onde a pessoa estava.
+      const at = dir ? ids.indexOf(P.current) : -1;
+      const top = kept && !kept.id ? kept.top : 0;
+      while (n < ids.length && (n <= at || box.scrollHeight - box.clientHeight < top)) more();
+      const row = box.querySelector(`[data-pos="${at}"]`);
+      if (top) box.scrollTop = top;
+      else if (row && row.offsetTop + row.offsetHeight > box.clientHeight) box.scrollTop = row.offsetTop - box.clientHeight * .3;
       box.onscroll = () => {
         if (n < ids.length && box.scrollTop + box.clientHeight >= box.scrollHeight - 180) {
           more();
@@ -358,16 +371,60 @@
     ], { duration: 360, easing: 'cubic-bezier(.2,.75,.2,1)' });
   }
 
-  async function printLyrics(track, box, my) {
+  let reading = null; // a página e o ponto em que a pessoa lia, quando o encarte é refeito
+  async function printLyrics(track, box, my, top) {
     const data = await L.lyricsOf(track);
     if (my !== request || !box.isConnected) return;
-    const words = data?.synced ? data.synced.map(line => line.s).join('\n') : data?.text;
+    const words = data?.synced ? data.synced.map(line => line.s).join('\n').trim() : data?.text;
     const p = document.createElement('p');
     p.className = 'cd-words';
-    p.textContent = words || 'Esta faixa ainda não tem letra.';
+    if (words && data.synced) p.innerHTML = data.synced.map((line, i) => `<span data-book="verse" data-at="${i}">${esc(line.s)}</span>`).join('\n');
+    else p.textContent = words || 'Esta faixa ainda não tem letra.';
     box.replaceChildren(p);
     if (!words && V.letras.stateOf(track)) box.insertAdjacentHTML('beforeend', '<button class="btn" data-book="get">Procurar letra</button>');
+    const own = () => { hold = performance.now() + 4000; };
+    for (const name of ['wheel', 'touchmove']) box.addEventListener(name, own, { passive: true });
+    box.addEventListener('keydown', e => { if (/^(?:Arrow(?:Up|Down)|Page(?:Up|Down)|Home|End)$/.test(e.key)) own(); });
+    hold = 0;
+    if (top) box.scrollTop = top;
+    ink(top ? 'stay' : 'jump');
+    V.verso.awake();
   }
+
+  // A letra impressa acompanha a música, como nas outras telas. O verso cantado fica marcado e o papel anda com ele.
+  // Quem rola para ler outro trecho, ou seleciona o texto, continua ali. Tocar num verso leva a música até ele.
+  let hold = 0;
+  function sheet() {
+    const p = !book.hidden && page > 0 && $('.cd-words', body);
+    const { id, lines } = V.verso;
+    return p && lines && id === P.current && id === current?.ids[page - 1] && lines.length === p.children.length ? p : null;
+  }
+  function ink(how) {
+    const paper = !book.hidden && page > 0 && $('.cd-words', body);
+    if (!paper) return;
+    const p = sheet();
+    const was = $('.now', paper);
+    const verse = p?.children[V.verso.i];
+    paper.classList.toggle('live', !!p);
+    if (was !== verse) {
+      was?.classList.remove('now');
+      verse?.classList.add('now');
+    }
+    const jump = how === 'jump';
+    if (!p || how === 'stay' || (was === verse && !jump) || performance.now() < hold || !getSelection().isCollapsed) return;
+    const box = paper.parentNode, h = box.clientHeight;
+    if (!jump && was && (was.offsetTop > box.scrollTop + h || was.offsetTop + was.offsetHeight < box.scrollTop)) return;
+    const to = verse ? verse.offsetTop - Math.max(12, Math.min(h * .34, h - verse.offsetHeight - 40)) : 0;
+    box.scrollTo({ top: Math.max(0, to), behavior: jump || still.matches ? 'auto' : 'smooth' });
+  }
+  function singFrom(i) {
+    if (!sheet() || !getSelection().isCollapsed) return;
+    hold = 0;
+    const { t } = V.verso.lines[i];
+    P.seek(t);
+    V.verso.tick(t);
+  }
+  V.verso.watch({ paint: () => ink(), sync: () => ink(), lit: () => !!sheet() });
   function mark() {
     if (book.hidden || !current) return;
     if (page < 0) {
@@ -470,6 +527,7 @@
         return;
       case 'row': return play(+b.dataset.pos);
       case 'song': return play(page - 1);
+      case 'verse': return singFrom(+b.dataset.at);
       case 'get': return V.letras.ask(current.ids[page - 1]);
       case 'add': return V.montar.open(current.a.id);
     }
@@ -484,6 +542,8 @@
   let drag = null;
   body.addEventListener('pointerdown', e => {
     if (!e.isPrimary || e.button !== 0) return;
+    // Com o mouse, arrastar sobre a letra seleciona o texto. As setas e as teclas viram a página.
+    if (e.pointerType === 'mouse' && e.target.closest('.cd-words')) return;
     const edge = current?.ids.length && e.target.closest('[data-offset="0"] .cd-face');
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, edge };
   });
@@ -524,12 +584,12 @@
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) body.addEventListener(name, release);
   const refresh = u.debounce(() => {
     if (book.hidden) return;
-    const scroll = $('#cd-print')?.scrollTop;
+    const top = $('#cd-print')?.scrollTop;
     const action = book.contains(document.activeElement) && document.activeElement.dataset.book;
     const pos = document.activeElement.dataset.pos;
-    const id = current?.ids[page - 1];
+    reading = top ? { id: current?.ids[page - 1], top } : null;
     collect(last[kind]);
-    if (scroll && $('#cd-print') && !id) $('#cd-print').scrollTop = scroll;
+    reading = null;
     if (action === 'row') book.querySelector(`[data-pos="${pos}"]`)?.focus({ preventScroll: true });
     else if (action) focus(action);
   }, 180);

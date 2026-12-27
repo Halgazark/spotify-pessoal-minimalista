@@ -145,9 +145,13 @@
         const size = trace.width;
         const half = size / 2;
         const ctx = trace.getContext('2d', { willReadFrequently: true });
-        ctx.clearRect(0, 0, size, size);
-        ctx.drawImage(img, 0, 0, size, size);
-        const rings = exposure(ctx.getImageData(0, 0, size, size).data, size);
+        // As duas exposições partem de uma cópia do tamanho delas: a impressão inteira pesaria no celular.
+        const small = document.createElement('canvas');
+        small.width = small.height = size;
+        const copy = small.getContext('2d', { willReadFrequently: true });
+        copy.imageSmoothingQuality = 'high';
+        copy.drawImage(img, 0, 0, size, size);
+        const rings = exposure(copy.getImageData(0, 0, size, size).data, size);
         const light = ctx.createRadialGradient(half, half, 0, half, half, half);
         rings.forEach(([r, g, b, a], i) => light.addColorStop((i + .5) / half, 'rgba(' + [r, g, b, a].join(',') + ')'));
         ctx.clearRect(0, 0, size, size);
@@ -163,7 +167,7 @@
         for (let i = -25; i <= 25; i++) {
           const a = i * 58 * Math.PI / (25 * 180);
           mid.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), center, center);
-          mid.drawImage(img, -center, -center, arc.width, arc.height);
+          mid.drawImage(small, -center, -center, arc.width, arc.height);
         }
         mid.restore();
         const moving = mid.getImageData(0, 0, size, size);

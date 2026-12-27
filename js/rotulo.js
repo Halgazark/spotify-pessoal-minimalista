@@ -8,6 +8,8 @@
   const cache = new Map();
   const keyOf = data => 'cd-print:' + data.type + ':' + data.id;
   const defaults = () => ({ zoom: 1, x: .5, y: .30, text: true, image: null });
+  // Tamanho da impressão: o do disco na tela, em pontos de verdade, para dar para ler o rótulo na pausa.
+  const side = () => u.clamp(Math.round(Math.min(innerWidth, innerHeight) * devicePixelRatio), 768, 1080);
 
   // Nas importações novas há um indicador por faixa. Para bibliotecas antigas ou recebidas,
   // confira só a primeira faixa disponível, sem varrer o álbum a cada passagem pela estante.
@@ -68,17 +70,37 @@
     return !!image;
   }
 
-  // Só imagens locais chegam ao canvas, inclusive a cópia escolhida na busca.
+  // O disco dentro da foto (disco.js). null: não dá para ver um, e a foto cobre o CD inteiro. A conta leva algumas
+  // dezenas de milissegundos: com key, a resposta fica guardada.
+  const discs = new Map();
+  function discIn(image, key) {
+    if (key && discs.has(key)) return discs.get(key);
+    const k = Math.min(1, 240 / Math.max(image.width, image.height));
+    const c = canvas(1);
+    c.width = Math.max(1, Math.round(image.width * k));
+    c.height = Math.max(1, Math.round(image.height * k));
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(image, 0, 0, c.width, c.height);
+    const found = V.disco.find(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    if (key) discs.set(key, found);
+    return found;
+  }
+
+  // Só imagens locais chegam ao canvas, inclusive a cópia escolhida na busca. settings.cover: a pessoa preferiu a capa
+  // do álbum à foto do disco.
   async function pictures(data, settings) {
     const chosen = settings?.image && await L.decodeImage(settings.image);
-    const embedded = !chosen && await original(data.discTrack);
+    const embedded = !chosen && !settings?.cover && await original(data.discTrack);
     const web = V.rotulo.web;
     const online = !chosen && !embedded && !settings && web.on && data.type === 'album' && await web.cached(data.id);
     const scan = chosen || embedded || (online?.image && await L.decodeImage(online.image));
     if (scan) {
-      const opt = settings ? { ...settings } : { ...defaults(), text: false, y: .5, image: online?.image || null };
+      // Uma escolha já salva fica como a pessoa deixou. A foto que chegou sozinha entra com o disco no lugar.
+      const opt = settings ? { ...settings } : { ...defaults(), text: false, y: .5, image: online?.image || null,
+        disc: online?.disc || discIn(scan, embedded ? 'arquivo:' + data.discTrack : 'web:' + data.id) };
       return { images: [scan], opt, info: analyze(scan),
-        scan: embedded ? 'Rótulo do arquivo da música.' : online ? 'Rótulo do Cover Art Archive.' : '' };
+        scan: embedded ? 'Foto do disco gravada na música.' : online ? 'Foto do disco do Cover Art Archive.' : '' };
     }
     const images = (await Promise.all(data.covers.map(id => {
       const rec = L.covers.get(id);
@@ -86,8 +108,9 @@
     }))).filter(Boolean);
     const first = images[0];
     const info = first ? analyze(first) : { bright: true, color: [0, 0, 0] };
-    const opt = settings && !settings.image ? { ...settings } :
+    const opt = settings?.zoom && !settings.image ? { ...settings } :
       images.length === 1 ? compose(info.points, first.width, first.height) : defaults();
+    if (settings?.cover) opt.cover = true;
     return { images, opt, info };
   }
   const release = images => images.forEach(img => img.close?.());
@@ -102,6 +125,13 @@
     const k = Math.max(area.w / w, area.h / h) * opt.zoom;
     const dx = w * k - area.w, dy = h * k - area.h;
     return { x: area.x - dx * opt.x, y: area.y - dy * opt.y, w: w * k, h: h * k, dx, dy };
+  }
+  // A foto de um disco: a borda dele cai na borda do CD, e o furo, no eixo. Os deslocamentos partem do meio.
+  function fit(w, h, opt) {
+    const { x, y, r } = opt.disc;
+    const k = 500 / (r * w) * opt.zoom;
+    const span = 400 * opt.zoom;
+    return { x: 500 - x * w * k - span * (opt.x - .5), y: 500 - y * h * k - span * (opt.y - .5), w: w * k, h: h * k, dx: span, dy: span };
   }
   // Mapa de detalhe em baixa resolução. Contornos, contraste com o papel e diferenças
   // de cor contam mais que fundos lisos. A análise não adivinha o tema da fotografia.
@@ -253,16 +283,19 @@
     g.clearRect(0, 0, 1000, 1000);
     g.imageSmoothingQuality = 'high';
     const text = opt.text || !images.length;
+    // Na foto de um disco, a impressão vai da borda até onde ela começa de verdade, em volta do furo.
+    const disc = !text && images.length === 1 && opt.disc;
+    const hole = disc ? 500 * (disc.hub || .22) : 184;
     g.save();
     g.beginPath();
-    g.arc(500, 500, text ? 444 : 469, 0, 2 * Math.PI);
-    g.moveTo(684, 500);
-    g.arc(500, 500, 184, 0, 2 * Math.PI);
+    g.arc(500, 500, disc ? 487 : text ? 444 : 469, 0, 2 * Math.PI);
+    g.moveTo(500 + hole, 500);
+    g.arc(500, 500, hole, 0, 2 * Math.PI);
     g.clip('evenodd');
-    const area = field(Math.max(1, images.length), text);
+    const area = disc ? { x: 0, y: 0, w: 1000, h: 1000 } : field(Math.max(1, images.length), text);
     let bounds;
     for (const image of images) {
-      const r = position(image.width, image.height, area, opt);
+      const r = disc ? fit(image.width, image.height, opt) : position(image.width, image.height, area, opt);
       g.save();
       g.beginPath();
       g.rect(area.x, area.y, area.w, area.h);
@@ -287,7 +320,7 @@
       const settings = await store.kv(keyOf(data), null);
       const { images, opt, info } = await pictures(data, settings);
       try {
-        const c = canvas(768);
+        const c = canvas(side());
         c.textContent = data.title + ' — ' + data.artist;
         await document.fonts.ready;
         print(c, data, images, opt, info);
@@ -308,17 +341,20 @@
     if (el._print !== job || !el.isConnected) return;
     el._print = null;
     const c = canvas(384);
-    c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(source, 0, 0, c.width, c.height);
     el.replaceChildren(c);
   }
-  V.on('library', () => cache.clear());
+  V.on('library', () => (cache.clear(), discs.clear()));
 
   async function edit(data) {
     if (!data) return;
     const k = keyOf(data);
     const settings = await store.kv(k, null);
     let { images, opt, info, scan } = await pictures(data, settings);
-    let bounds, busy = false, closed = false, reset = false;
+    let own = !!settings; // o CD está como a pessoa deixou, e não como nasceu
+    let bounds, busy = false, closed = false;
     const result = await UI.dialog({
       title: 'Personalizar CD', cls: 'cd-editor', focus: '.cd-proof',
       body: `<p class="cd-ed-title">${u.esc(data.title)}</p>
@@ -329,27 +365,36 @@
         <label class="cd-caption-opt"><input type="checkbox"> Imprimir título e artista</label>
         <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
         <div class="cd-ed-tools"><button class="btn" type="button" data-cd="image">${u.icon('image')}Escolher imagem</button>
-        <button type="button" data-cd="reset">Restaurar</button></div>`,
+        <button type="button" data-cd="cover" hidden>Usar a capa</button>
+        <button type="button" data-cd="reset" hidden>Restaurar</button></div>`,
       actions: [{ label: 'Cancelar', value: false }, { label: 'Salvar', primary: true, value: true }],
       onOpen(box) {
         const el = sel => box.querySelector(sel);
         const c = el('.cd-proof'), zoom = el('[type=range]'), text = el('[type=checkbox]');
         const file = el('[type=file]'), tip = el('.cd-tip');
         const redraw = () => { bounds = print(c, data, images, opt, info); };
+        // Um lugar só para os dois: a foto como chegou dá para trocar pela capa, e o que a pessoa mudou, para restaurar.
+        function tools() {
+          el('[data-cd=cover]').hidden = own || !scan || !data.covers.length;
+          el('[data-cd=reset]').hidden = !own;
+        }
+        const touched = () => { own = true; tools(); redraw(); };
         function show() {
+          zoom.min = opt.disc ? .8 : 1; // a foto de um disco também pode ficar um pouco menor
           zoom.value = opt.zoom;
           text.checked = opt.text || !images.length;
           zoom.disabled = text.disabled = !images.length;
           el('.cd-scale').hidden = el('.cd-caption-opt').hidden = !images.length;
-          tip.textContent = scan || (images.length ? 'Arraste a imagem para ajustar o enquadramento.' : 'Escolha uma imagem para este CD.');
+          tools();
+          tip.textContent = scan || (!images.length ? 'Escolha uma imagem para este CD.' : opt.image && opt.disc
+            ? 'O disco da foto já está no lugar. Arraste para ajustar.' : 'Arraste a imagem para ajustar o enquadramento.');
           redraw();
         }
         const move = (dx, dy) => {
           if (!bounds || busy) return;
           if (bounds.dx > .01) opt.x = u.clamp(opt.x - dx / bounds.dx, 0, 1);
           if (bounds.dy > .01) opt.y = u.clamp(opt.y - dy / bounds.dy, 0, 1);
-          reset = false;
-          redraw();
+          touched();
         };
         let drag;
         c.onpointerdown = e => {
@@ -371,12 +416,14 @@
           e.stopPropagation();
           move(dir[0] * 24, dir[1] * 24);
         };
-        zoom.oninput = () => { opt.zoom = +zoom.value; reset = false; redraw(); };
-        text.onchange = () => { opt.text = text.checked; reset = false; redraw(); };
-        async function choose(blob) {
+        zoom.oninput = () => { opt.zoom = +zoom.value; touched(); };
+        text.onchange = () => { opt.text = text.checked; touched(); };
+        // blob: a imagem escolhida. cover: a capa do álbum no lugar da foto do disco. Sem nenhum dos dois, volta ao começo.
+        async function choose(blob, cover) {
           if (busy) return;
           busy = true;
-          const controls = [zoom, text, el('[data-cd=image]'), el('[data-cd=reset]'), el('.primary')];
+          const from = document.activeElement;
+          const controls = [zoom, text, ...box.querySelectorAll('[data-cd]'), el('.primary')];
           controls.forEach(b => { b.disabled = true; });
           let source;
           try {
@@ -388,8 +435,10 @@
               if (!next.image) throw Error();
               next.text = false;
               next.y = .5;
+              const disc = discIn(source);
+              if (disc?.sure) next.disc = disc; // é a foto de um disco: já entra encaixada
             }
-            const loaded = await pictures(data, blob ? next : null);
+            const loaded = await pictures(data, blob ? next : cover ? { cover } : null);
             if (closed) return release(loaded.images);
             if (blob && !loaded.opt.image) {
               release(loaded.images);
@@ -397,7 +446,7 @@
             }
             release(images);
             ({ images, opt, info, scan } = loaded);
-            reset = !blob;
+            own = !!(blob || cover);
             show();
           } catch {
             tip.textContent = 'Não foi possível abrir a imagem. Tente outra.';
@@ -406,6 +455,7 @@
             busy = false;
             controls.forEach(b => { b.disabled = false; });
             zoom.disabled = text.disabled = !images.length;
+            if (from.dataset.cd) (from.hidden ? el('.cd-ed-tools button + button:not([hidden])') || el('[data-cd=image]') : from).focus();
           }
         }
         el('[data-cd=image]').onclick = () => file.click();
@@ -414,27 +464,30 @@
           if (blob) void choose(blob);
           file.value = '';
         };
-        el('[data-cd=reset]').onclick = () => void choose(null);
+        // O segundo toque de um toque duplo cairia no botão que acabou de entrar no lugar, desfazendo a troca.
+        el('[data-cd=cover]').onclick = e => { if (e.detail < 2) void choose(null, true); };
+        el('[data-cd=reset]').onclick = e => { if (e.detail < 2) void choose(null); };
         show();
       }
     });
     closed = true;
     release(images);
-    if (!result || busy) return;
+    if (!result || busy || (!own && !settings)) return;
     try {
-      if (reset) await store.del('kv', k);
-      else await store.put('kv', { k, v: opt });
+      if (own) await store.put('kv', { k, v: opt });
+      else await store.del('kv', k);
       updated(k);
-      UI.toast(reset ? 'Arte original restaurada.' : 'Arte do CD salva neste aparelho.');
+      UI.toast(own ? 'Arte do CD salva neste aparelho.' : 'Arte original restaurada.');
     } catch {
       UI.toast('Não foi possível salvar a arte do CD. Confira o espaço disponível.');
     }
   }
   function updated(key) {
     if (key) {
+      discs.delete('web:' + key.split(':')[2]);
       for (const id of cache.keys()) if (keyOf(JSON.parse(id)) === key) cache.delete(id);
     } else cache.clear();
     V.emit('cd-print', key);
   }
-  V.rotulo = { updated, hasOriginal, edition, playing, render, sleeve, edit, keyOf, position, titleLines, compose };
+  V.rotulo = { updated, hasOriginal, edition, playing, render, sleeve, edit, keyOf, position, fit, discIn, titleLines, compose };
 })();

@@ -45,6 +45,7 @@ async function browser(args) {
   const p = spawn(exe, ['--headless=new', '--no-sandbox', '--remote-debugging-pipe', '--user-data-dir=' + dir, '--no-first-run', '--no-default-browser-check',
     '--disable-background-networking', '--disable-component-update', '--disable-sync', '--proxy-server=direct://', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
     '--window-size=1100,900', ...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
+  const gone = new Promise((done) => p.once('exit', done));
   const [out, back] = [p.stdio[3], p.stdio[4]];
   out.on('error', () => {});
   const wait = new Map();
@@ -101,10 +102,19 @@ async function browser(args) {
     // O Chromium pode aceitar comandos antes de anunciar a primeira aba. Nesse caso page() cria uma.
     main: await page(first?.targetId),
     close: async () => {
-      await Promise.race([send('Browser.close').catch(() => {}), sleep(1000)]);
+      send('Browser.close').catch(() => {});
+      // Morto na hora, o navegador deixa processos que ainda gravam no perfil enquanto ele é apagado. Ele sai sozinho.
+      await Promise.race([gone, sleep(5000)]);
       p.kill('SIGKILL');
-      await sleep(100);
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      // Cada volta lê a pasta de novo: maxRetries só repete o rmdir, sem ver o arquivo que chegou depois da lista.
+      for (let k = 0; k < 10; k++) {
+        try {
+          fs.rmSync(dir, { recursive: true, force: true });
+          return;
+        } catch {
+          await sleep(200);
+        }
+      }
     },
   };
 }

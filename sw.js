@@ -46,6 +46,7 @@ const SHELL = [
   "js/ui.js",
   "js/views.js",
   "js/montar.js",
+  "js/disco.js",
   "js/rotulo.js",
   "js/rotulo-web.js",
   "js/cd.js",

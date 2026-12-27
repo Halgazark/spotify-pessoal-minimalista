@@ -215,7 +215,7 @@
       V.rotulo.web.setOn(!V.rotulo.web.on);
       el.setAttribute('aria-checked', String(V.rotulo.web.on));
     },
-    'cd-again': () => V.rotulo.web.run(true),
+    'cd-again': () => V.rotulo.web.again(),
     // Letras pela internet (letras.js): ligar no painel "Letra" ou em Ajustes, e procurar a da música que toca.
     'lyr-on': () => {
       V.letras.setOn(true);

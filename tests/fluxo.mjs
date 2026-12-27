@@ -765,13 +765,17 @@ const measure = () => {
   const bad = [];
   const cross = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5;
   const out = (r) => r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1;
+  // O CD é redondo: o nome do álbum, ao lado das abas, pode entrar no canto vazio do quadrado dele, mas não chegar ao disco.
+  const cd = fx.querySelector('.fx-cd').getBoundingClientRect();
+  const [cx, cy] = [cd.left + cd.width / 2, cd.top + cd.height / 2];
+  const beside = (r) => cd.width > 0 && Math.hypot(Math.max(r.left - cx, cx - r.right, 0), Math.max(r.top - cy, cy - r.bottom, 0)) > cd.width / 2 + 4;
   // Sem a margem de dentro, que no celular aumenta só a área do dedo.
   const box = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return { left: r.left, right: r.right, width: r.width, height: r.height, top: r.top + parseFloat(s.paddingTop), bottom: r.bottom - parseFloat(s.paddingBottom) }; };
   const seen = (els) => els.map(([n, e]) => [n, e && (e.id === 'fx-sub' ? box(e) : e.getBoundingClientRect()), e]).filter(([, r, e]) => r && r.width && r.height && getComputedStyle(e).visibility !== 'hidden');
   const check = (list) =>
     list.forEach(([n, r], i) => {
       if (out(r)) bad.push(`${n} fora da tela`);
-      for (const [m, q] of list.slice(i + 1)) if (cross(r, q)) bad.push(`${n} × ${m}`);
+      for (const [m, q] of list.slice(i + 1)) if (cross(r, q) && !(n === '.fx-from' && m === '#fx-deck' && beside(r))) bad.push(`${n} × ${m}`);
     });
   const parts = seen(['.fx-brand', '.fx-from', '.fx-acts', '#fx-deck', '#fx-title', '#fx-sub', '#fx-lyr', '#fx-all', '#fx-wave', '.fx-times', '.fx-ctl', '#fx-verso', '.fx-head', '#fx-find', '#fx-cards'].map((s) => [s, fx.querySelector(s)]));
   check(parts);
@@ -1033,6 +1037,34 @@ async function disco() {
     await until(() => !document.querySelector('.cd-rotor').style.transform, null, 'desligar motor na coleção');
   });
   await g.close();
+  const c = await palco('disco no computador', { viewport: { width: 1247, height: 872 } });
+  await c.step('o álbum de onde a música vem aparece ao lado das abas com espaço para ler, ou não aparece', async () => {
+    await c.album('Janela Aberta', 0);
+    await c.playing();
+    await c.js(() => V.fluxo.show(true, { instant: true }));
+    const bad = [];
+    for (const [width, height] of [[1000, 700], [1100, 800], [1247, 872], [1250, 903], [1366, 660], [1440, 900], [1600, 900], [1920, 1080]]) {
+      await c.p.setViewportSize({ width, height });
+      await c.p.waitForTimeout(80);
+      const problem = await c.js(() => {
+        const b = document.querySelector('.fx-src');
+        const name = b.querySelector('b');
+        name.textContent = 'Um nome de álbum comprido demais para caber ao lado das abas';
+        const r = b.getBoundingClientRect();
+        b.focus();
+        if (!r.width) return document.activeElement === b && 'um botão que não se vê recebe o foco';
+        if (r.width < 100) return `só ${Math.round(r.width)} px para o nome`;
+        if (getComputedStyle(name).display !== 'inline' && name.getBoundingClientRect().right > r.right) return 'o nome termina cortado, sem reticências';
+        const d = document.querySelector('.fx-cd').getBoundingClientRect();
+        const up = Math.max(0, d.top + d.height / 2 - r.bottom);
+        const edge = d.left + d.width / 2 - Math.sqrt(Math.max(0, (d.width / 2) ** 2 - up ** 2));
+        return r.right > edge && `por cima do disco: ${Math.round(r.right)} > ${Math.round(edge)}`;
+      });
+      if (problem) bad.push(`${width}×${height}: ${problem}`);
+    }
+    ok(!bad.length, bad.join(' | '));
+  });
+  await c.close();
 }
 
 if (!part || part === 'uso') {
