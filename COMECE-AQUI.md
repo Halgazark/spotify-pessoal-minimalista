@@ -20,7 +20,7 @@ A versão **2.0** refez o **Modo CD** com menos coisas na tela: uma fileira em c
 
 As fotos dos discos de verdade são opcionais, em **Ajustes → Rótulos de CD**. O [README](README.md#clássica-ou-modo-cd) explica tudo, e o [histórico](docs/HISTORICO.md#versão-20) mostra para onde foi cada botão da versão anterior.
 
-O instalador Android é entregue à parte. Para instalar o **Trilha 2.3** no tablet ou celular e receber músicas em segundo plano, veja [App para Android](README.md#app-para-android-apk). A edição independente tem biblioteca própria. Não desinstale a versão anterior para abrir a nova.
+O instalador do Android é entregue à parte: `trilha-2.0-android.apk`, também com o número 2.0. Ele entra por cima do app 2.0 ou 2.1 de dezembro, sem perder nada. Quem usa a edição independente (2.2 ou 2.3) ou o app que abre o Chrome fica com os dois, um ao lado do outro: veja [App para Android](README.md#app-para-android-apk). A independente 2.3 tem um defeito que pode parar a música logo depois de começar: passe para este. Não desinstale a Trilha antiga antes de a nova ter tudo.
 
 ### 1. Mande o projeto para a IA
 

@@ -20,7 +20,8 @@ import java.util.Set;
 @Implements(WebViewCompat.class)
 public final class PaginaFalsa {
     static Set<String> origens;
-    static String antesDaPagina; // o que o app põe para rodar antes dos scripts dela
+    static final List<String> antesDaPagina = new ArrayList<>(); // o que o app põe para rodar antes dos scripts dela
+    static boolean antiga; // um WebView que conversa, mas não deixa escrever na página
     static final List<String> recebidas = new ArrayList<>();
     private static WebView web;
     private static WebViewCompat.WebMessageListener app;
@@ -40,12 +41,12 @@ public final class PaginaFalsa {
         origens = de;
         app = l;
         recebidas.clear();
-        antesDaPagina = null;
+        antesDaPagina.clear();
     }
 
     @Implementation
     protected static ScriptHandler addDocumentStartJavaScript(WebView w, String script, Set<String> de) {
-        antesDaPagina = script;
+        antesDaPagina.add(script);
         return null;
     }
 
@@ -58,7 +59,7 @@ public final class PaginaFalsa {
     public static final class EmDia {
         @Implementation
         protected static boolean isFeatureSupported(String f) {
-            return true;
+            return !antiga || !WebViewFeature.DOCUMENT_START_SCRIPT.equals(f);
         }
     }
 }

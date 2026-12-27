@@ -4,7 +4,7 @@ São dois apps, e os dois abrem o mesmo site
 ([halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/)) em
 tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam junto. A diferença é quem toca a música.
 
-| | Trilha 1.0.1 (pasta `app/`) | Trilha 2.3 (pasta `player/`) |
+| | Trilha 1.0.1 (pasta `app/`) | Trilha 2.0 (pasta `player/`) |
 | --- | --- | --- |
 | Quem abre o site e toca | O Chrome, num *Trusted Web Activity* (TWA) | O próprio app, num WebView |
 | Símbolo na barra de cima e na notificação | O do Chrome | **O da Trilha** |
@@ -13,41 +13,78 @@ tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam jun
 | Ícone | Onda branca no coral | Onda coral no escuro |
 | Android | 7 ou mais novo, com o Chrome | 8 ou mais novo, com o Android System WebView em dia |
 
-Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.3 conecta
+Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.0 conecta
 o app novo ao computador e recebe as músicas de novo.
 
 Como instalar, e como mandar para outra pessoa: README, seção "App para Android (APK)". Os dois pacotes originais usam a mesma chave. A edição independente abaixo usa outra chave.
 
-## Trilha 2.3 para celular e tablet
+## O nome e os números do app (`player/`)
 
-A edição independente 2.3 atualiza a 2.2 sem desinstalar. Para o foco de áudio, abra o site **1.9.18** ou posterior no app. O recebimento em segundo plano funciona desde a combinação do site 1.9.8 com o APK 2.2.
-Abra o app com internet, conecte ao computador, escolha as músicas e espere o envio começar antes de trocar de aplicativo.
-O sistema pode negar a criação do serviço depois que o app já saiu da tela. A notificação é opcional no Android 13 ou mais novo.
+São três, e cada um responde a uma pergunta diferente:
 
-O instalador independente usa `io.github.halgazark.trilha.player.independente`, tem o nome **Trilha 2.3** e seus
-próprios atalhos. O pacote original não muda. O Android mantém os dados separados. Use **Ler código** dentro
-da Trilha nova. Para fazer uma atualização sobre o instalador independente, é preciso repetir esse pacote,
-a mesma chave independente e aumentar o código da versão. O ZIP não inclui chaves nem senhas.
+| | Hoje | Para que serve | Quando muda |
+| --- | --- | --- | --- |
+| `versionName` | 2.0 | O que a pessoa lê. É o número da Trilha com que o app saiu | Num APK novo, passa a ser o da Trilha do dia |
+| `versionCode` | 5 | O que o Android compara. Um número menor não entra por cima | Soma 1 a cada APK, sem exceção |
+| `PONTE` | 2.2 | O que o app sabe fazer pela página, que o lê em `window.trilhaPonte` | Quando a ponte ganha uma mensagem. **A próxima é 2.5**: 2.3 e 2.4 querem dizer "este app pede o som ao Android" (abaixo) para os sites de 1.9.18 a 2.0 |
 
-Na pasta `android/`, para testar e gerar o APK independente sem assinatura, use
+O APK 2.0 de 27 de dezembro de 2026 veio **depois** de um 2.1, um 2.2 e um 2.3. O nome voltou para acompanhar o da
+Trilha, a pedido da pessoa; o `versionCode` continuou subindo, e é por isso que ele entra por cima do 2.1. Até o 2.3, o
+nome do app servia também de número da ponte: separá-los deixou o nome livre.
+
+O arquivo que se entrega é o `trilha-2.0-android.apk`. O nome tem o "android" no fim porque já existia um
+`trilha-2.0.apk`, o primeiro, de 23 de dezembro.
+
+## A edição independente (2.2 e 2.3)
+
+Foi feita por outra IA, sem acesso à chave original, para instalar **ao lado** do app original: pacote
+`io.github.halgazark.trilha.player.independente`, atalhos próprios, dados próprios e o número no nome do app. O que ela
+trouxe (receber em segundo plano e voltar depois de uma interrupção) está no 2.0 original.
+
+**O 2.3 dela tem um defeito:** o app e o WebView pedem o som ao Android ao mesmo tempo, um tira do outro, e a música pode
+parar logo depois de começar. Foi visto no emulador (WebView 145) com o mesmo código, na primeira compilação do 2.0: ela
+parou em menos de um segundo. Quem a usa deve passar para o 2.0 original, conectando os dois ao computador (README, "Para
+trocar de um app que fica ao lado").
+
+O código dela é este mesmo, com uma opção:
 
 ```bash
 ./gradlew -Pindependente=true :player:testDebugUnitTest :app:testDebugUnitTest :player:assembleRelease :app:assembleRelease
 ```
 
-O módulo `player` ignora a assinatura original com essa opção. Assine o arquivo
-`player/build/outputs/apk/release/player-release-unsigned.apk` fora do projeto com `apksigner` e a chave da edição.
-Confira com `apksigner verify --verbose --print-certs trilha-2.3.apk`. A impressão SHA-256 do certificado público da edição independente entregue é
-`c86a395604e0f7ec5732b9839e4d0747b0b10896a67ac8dbaf3e905ea6002536`.
+Com essa opção, o módulo `player` ignora a assinatura original. Assine o arquivo
+`player/build/outputs/apk/release/player-release-unsigned.apk` fora do projeto, com `apksigner` e a chave **daquela**
+edição: com outra, ele não entra por cima da que está instalada. A impressão SHA-256 do certificado público dela é
+`c86a395604e0f7ec5732b9839e4d0747b0b10896a67ac8dbaf3e905ea6002536`. O ZIP não inclui chaves nem senhas.
+
+## Como conferir num aparelho de verdade
+
+O sistema pode negar a criação do serviço de recebimento depois que o app já saiu da tela: espere o envio começar antes
+de trocar de aplicativo. A notificação é opcional no Android 13 ou mais novo.
 
 ### Como verificar interrupções de áudio
 
-1. Com a música no meio, ouça outro som breve. Confira se o volume normal volta. Faça o teste com uma curva do equalizador e sem ela.
-2. Durante uma ligação que peça o foco temporariamente, confira a pausa. Ao desligar, ouça se a faixa continua no ponto certo, inclusive com a tela bloqueada.
-3. Repita pausando pela notificação, retirando o fone e deixando o timer expirar, uma vez para cada caso. A música deve ficar parada.
-4. Se outro player tomar o foco definitivamente, pressione **Tocar** para voltar. Cada app escolhe qual foco pedir.
+Quem cuida disso é o WebView, e não o app: ele pede o som ao Android, abaixa o volume num aviso curto, pausa numa ligação
+e toca de novo quando ela acaba. O app só precisa continuar em primeiro plano enquanto isso (veja "Cuidados", abaixo).
 
-O teste local `PlayerTest` simula o Android. `tests/interrupcao.mjs` cobre a página no Chromium com a ponte simulada. Para confirmar a interação entre WebView, saída Bluetooth e outros apps é preciso um aparelho físico.
+1. Deixe a música tocar por um minuto, sem mexer em nada. Ela não pode parar sozinha.
+2. Com a música no meio, ouça outro som breve. Confira se o volume normal volta. Faça o teste com uma curva do equalizador e sem ela.
+3. Receba uma ligação e confira a pausa. Ao desligar, a faixa continua do ponto em que estava, também com a tela bloqueada.
+4. Repita pausando pela notificação, tirando o fone e deixando o timer acabar, uma vez para cada caso. A música deve ficar parada.
+5. Se outro player tomar o som de vez, use **Tocar** para voltar. Cada app escolhe como pede o som.
+
+No emulador, a ligação é de mentira, mas o Android a trata como uma de verdade, e o registro diz quem pediu o som e quem o
+perdeu. Só pode aparecer o `AudioFocusDelegate`, que é o do WebView:
+
+```bash
+adb emu gsm call 5551234
+adb emu gsm cancel 5551234
+adb shell "dumpsys audio | grep -iE 'requestAudioFocus|handleLoss|focus owner'"
+```
+
+O teste local `PlayerTest` simula o Android, e `tests/interrupcao.mjs` cobre a página no Chromium, imitando o que o WebView
+faz. Nenhum dos dois tem um WebView de verdade: foi assim que o defeito do 2.3 passou. **Antes de entregar um APK que mexa
+no som, faça os passos 1 e 3 num emulador ou num celular.**
 
 ### Como verificar o recebimento no aparelho
 
@@ -75,8 +112,9 @@ tocando (não tem `navigator.mediaSession`). Quem conta é a página, por uma po
 - `Midia.java` guarda o que está tocando numa `MediaSession` do Android: a tela bloqueada, o fone, o relógio e o carro
   leem dali, e os botões apertados voltam para a página.
 - `TocandoService.java` é o serviço em primeiro plano que deixa a música seguir com o app fora da tela, com a
-  notificação de mídia (`ic_trilha`, o símbolo). Pausada por 10 minutos, a notificação já pode ser dispensada. Tirar o
-  app da lista de recentes para a música.
+  notificação de mídia (`ic_trilha`, o símbolo). Pausada por 10 minutos, a notificação já pode ser dispensada. Durante uma
+  ligação (o modo de áudio do Android diz que há uma), o app espera até 3 horas, porque só em primeiro plano a música pode
+  voltar sozinha. Tirar o app da lista de recentes para a música.
 - `Leitor.java` lê o QR code do computador ([ZXing](https://github.com/zxing/zxing) 3.5.3). A página manda os quadros
   da câmera em tons de cinza.
 - `Cofre.java` protege a biblioteca quando o celular fica quase cheio. Com menos de 2 GB livres, o WebView apaga os
@@ -94,6 +132,9 @@ a tela cheia, a permissão da câmera, pedida só na hora de ler o código, e, d
 
 **Cuidados para quem mexer:**
 
+- **O app nunca pede o som ao Android** (`requestAudioFocus`). O WebView já pede, e cuida sozinho das ligações e dos avisos.
+  Dois pedidos do mesmo app disputam: cada um tira o som do outro, e a música para logo depois de começar. O 2.3 fazia
+  isso. Se um dia for preciso saber de uma interrupção, pergunte à página, que vê o `<audio>` pausar e voltar.
 - **`com.google.android.gms.version` no manifesto.** Sem esse `meta-data`, o WebView **fecha o app** quando uma página
   pergunta pelos leitores de código (`BarcodeDetector.getSupportedFormats`). Aconteceu no emulador.
 - **`targetSdk` 36, de propósito.** Um app feito para a 37 precisa pedir "Dispositivos por perto" para falar com o
@@ -107,8 +148,16 @@ a tela cheia, a permissão da câmera, pedida só na hora de ler o código, e, d
   (Trilha 1.7.1). Com um site mais antigo, a música tocaria sem notificação e pararia fora da tela.
 - **A janela não é recriada** ao girar a tela, trocar o tema ou o tamanho da letra (`configChanges`): recriar pararia
   a música.
-- **A página sabe com qual versão está falando** pelo nome do navegador (`TrilhaAndroid/2.3`). Uma mensagem nova só pode
-  sair quando o app a entende: o celular pode ficar anos com o app antigo e o site novo (`js/nativo.js`).
+- **A página sabe com qual ponte está falando** pelo número que o app escreve nela antes de tudo
+  (`window.trilhaPonte`, de `BuildConfig.PONTE`). Uma mensagem nova só pode sair quando o app a entende: o celular pode
+  ficar anos com o app antigo e o site novo (`js/nativo.js`). Os apps até o 2.3 punham o número no nome do navegador
+  (`TrilhaAndroid/2.3`), e a página ainda o lê ali. Não volte a esse caminho: o nome do navegador vai junto em todo pedido
+  à internet, também aos serviços de letras e fotos.
+- **Não pare um serviço que está a caminho.** Quem pede `startForegroundService` promete chegar ao primeiro plano, e um
+  `stopService` antes disso derruba o app. Podia acontecer ao começar e parar de receber em milésimos de segundo. Os dois serviços
+  marcam o pedido (`aCaminho`, `pedido`) e saem sozinhos em `onStartCommand`.
+- **Uma mensagem que o app não entende é ignorada.** Uma cor ou um base64 estragado não pode fechar o app
+  (`Ponte.onPostMessage`).
 - **Nada de guardar o endereço do site no código.** Ele vem de `BuildConfig.ENDERECO` (`player/build.gradle.kts`).
 - **O registro do WebView só com o WebView fechado.** O `Cofre` mexe nele antes de criar o primeiro, e nunca depois. Se
   o arquivo não for o esperado, ele não toca em nada: um registro estragado faria o WebView apagar **todos** os dados do
@@ -118,12 +167,14 @@ a tela cheia, a permissão da câmera, pedida só na hora de ler o código, e, d
 
 ### Testar
 
-Os 22 testes (`player/src/test/`) rodam num Android simulado ([Robolectric](https://robolectric.org)), nas APIs 26, 29,
-34 e 36 (88 ao todo), com uma página de mentira (`PaginaFalsa.java`) que manda as mesmas mensagens de `js/nativo.js`: a
+Os 29 testes (`player/src/test/`) rodam num Android simulado ([Robolectric](https://robolectric.org)), nas APIs 26, 29,
+34 e 36 (116 ao todo), com uma página de mentira (`PaginaFalsa.java`) que manda as mesmas mensagens de `js/nativo.js`: a
 notificação é a da Trilha, com o símbolo dela; os botões chegam à página; tirado dos recentes, tudo para; um botão que
 sobrou de um app encerrado não mostra uma notificação vazia; links de fora não entram; a página fica entre as barras do
 Android e acima do teclado; o código QR é lido com chuvisco de câmera; Compartilhar abre a lista de apps com o texto; e
-o serviço de recebimento termina ao parar, no limite do Android ou sem progresso. A biblioteca ganha a marca do `Cofre` na primeira abertura e nas outras, sem que um registro estranho seja tocado.
+o serviço de recebimento termina ao parar, no limite do Android ou sem progresso; numa ligação longa o app continua em
+primeiro plano, mas não para sempre; o app nunca pede o som; tirar o fone para a música, também a que está parada por uma
+ligação; e uma mensagem estragada não o fecha. A biblioteca ganha a marca do `Cofre` na primeira abertura e nas outras, sem que um registro estranho seja tocado.
 
 ```bash
 cd android
@@ -191,8 +242,20 @@ adb shell "sqlite3 /data/local/tmp/q 'SELECT storage_key, name, persistent FROM 
   abre a Trilha; toca e mostra a notificação; encerrado à força, volta com a mesma música no mesmo ponto, e a
   biblioteca, que ficou sem a marca na primeira abertura (o emulador é lento demais para os 12 s), a recebe na segunda.
 
+**No APK 2.0 (27 de dezembro de 2026)**, o instalador assinado, no mesmo Android 17 com o WebView 145:
+
+- Instalado por cima do 2.1: a playlist, a curtida, as músicas e o resto do que estava guardado continuaram lá.
+- A página recebe o número da ponte, e o nome do app não vai mais no nome do navegador.
+- A música toca por 20 segundos sem ninguém mexer, passa para a próxima, e continua inteira depois de dez pausas seguidas.
+  A primeira compilação do 2.0, que tinha herdado o pedido de som do 2.3, parou em 0,65 segundo: foi descartada.
+- Uma ligação recusada, uma atendida e uma com o app fora da tela: a música pausa quando o telefone toca e volta sozinha no
+  mesmo ponto quando a ligação acaba. O app continua em primeiro plano durante ela.
+- Com a tela apagada, a música segue.
+- Começar e parar de receber trinta vezes seguidas, com e sem música, e mensagens estragadas da página: o app não fecha,
+  e nenhum serviço fica para trás.
+
 **Não conferido:** um celular de verdade; o seletor de arquivos, o de pastas e o "Salvar como" do backup (o emulador
-usado não tem o app Arquivos); a câmera de verdade; e fones Bluetooth.
+usado não tem o app Arquivos); a câmera de verdade; fones Bluetooth; e outro player tomando o som de vez.
 
 ## O app que abre o Chrome (`app/`)
 
@@ -287,7 +350,7 @@ ANDROID_HOME=/caminho/do/sdk ./gradlew :player:assembleRelease    # só o que to
 ```
 
 Os APKs saem em `app/build/outputs/apk/release/app-release.apk` (uns 250 KB) e em
-`player/build/outputs/apk/release/player-release.apk` (uns 95 KB): o R8 tira das bibliotecas o que os apps
+`player/build/outputs/apk/release/player-release.apk` (uns 100 KB): o R8 tira das bibliotecas o que os apps
 não usam. Sem a chave (abaixo), saem `…-release-unsigned.apk`, que o Android não instala.
 
 ### Assinar
@@ -319,9 +382,9 @@ $ANDROID_HOME/build-tools/37.0.0/aapt2 dump badging app/build/outputs/apk/releas
 
 ### Versão
 
-`versionName` e `versionCode` ficam no `build.gradle.kts` de cada app. É a versão da casca, não a da Trilha, que
-aparece em Ajustes → Sobre. A cada APK novo, some 1 em `versionCode`: o Android recusa instalar por cima um número
-menor.
+`versionName` e `versionCode` ficam no `build.gradle.kts` de cada app (no `player/`, também a `PONTE`: veja "O nome e os
+números do app"). O nome é o do instalador: depois dele, o site continua se atualizando, e a versão que está no ar aparece
+em Ajustes → Sobre. A cada APK novo, some 1 em `versionCode`: o Android recusa instalar por cima um número menor.
 
 | App | Versão | O que mudou |
 | --- | --- | --- |
@@ -330,7 +393,8 @@ menor.
 | `player/` | 2.0 (`versionCode` 1) | O app que toca a música ele mesmo. Outro pacote: instala ao lado, não por cima |
 | `player/` | 2.1 (`versionCode` 2) | "Compartilhar", na aba Arquivo do equalizador (Trilha 1.8). Mesma chave: instala por cima do 2.0, sem perder nada |
 | `player/` | 2.2 (`versionCode` 3) | Recebimento em segundo plano com o site 1.9.8. A edição independente tem outro pacote |
-| `player/` | 2.3 (`versionCode` 4) | Foco de áudio, pausa temporária e devolução com o site 1.9.18 |
+| `player/` | 2.3 (`versionCode` 4) | Pedia o som ao Android com o site 1.9.18, para voltar depois de uma ligação. Também só na edição independente. **Com defeito:** disputa o som com o WebView, e a música pode parar logo depois de começar |
+| `player/` | **2.0** (`versionCode` 5) | O número passa a ser o da Trilha. Traz ao app original o recebimento em segundo plano. Quem pede o som é só o WebView: a música volta sozinha depois de uma ligação, também de uma longa. O nome do app sai dos pedidos à internet; começar e parar de receber depressa e uma mensagem estragada não fecham o app; "Tentar de novo" com mais contraste. Mesma chave: instala por cima do 2.0 e do 2.1 originais, sem perder nada. Precisa do site 2.0 |
 
 ## Testar a abertura
 

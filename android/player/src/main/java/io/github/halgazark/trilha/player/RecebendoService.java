@@ -21,28 +21,29 @@ public final class RecebendoService extends Service {
     private static final int ID = 2;
     private static final long PRAZO = 120000;
     private static RecebendoService vivo; // acessado só na thread da tela
+    private static boolean pedido; // o recebimento ainda está em andamento
     private final Handler relogio = new Handler(Looper.getMainLooper());
     private final Runnable semDados = this::fim;
     private PowerManager.WakeLock cpu;
 
     static void atualiza(Context c, boolean ativo) {
-        Intent pedido = new Intent(c, RecebendoService.class);
-        if (!ativo) {
-            if (vivo != null) vivo.fim();
-            else c.stopService(pedido);
-        } else if (vivo != null) {
-            vivo.renova();
-        } else {
+        pedido = ativo;
+        if (vivo != null) {
+            if (ativo) vivo.renova();
+            else vivo.fim();
+        } else if (ativo) {
             try {
-                c.startForegroundService(pedido);
+                c.startForegroundService(new Intent(c, RecebendoService.class));
             } catch (IllegalStateException | SecurityException e) {
                 // O Android 12+ pode negar o início se a pessoa já trocou de app.
                 Log.w("Trilha", "Recebendo sem o serviço em primeiro plano", e);
             }
         }
+        // Parou com o serviço ainda a caminho: ele sai sozinho em onStartCommand. Pará-lo antes disso derruba o app, porque o
+        // Android exige que um serviço pedido com startForegroundService chegue ao primeiro plano.
     }
 
-    @Override public int onStartCommand(Intent pedido, int flags, int inicio) {
+    @Override public int onStartCommand(Intent i, int flags, int inicio) {
         NotificationChannel canal = new NotificationChannel(CANAL, getString(R.string.recebendo), NotificationManager.IMPORTANCE_LOW);
         canal.setShowBadge(false);
         getSystemService(NotificationManager.class).createNotificationChannel(canal);
@@ -60,7 +61,8 @@ public final class RecebendoService extends Service {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, aviso.build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
             else startForeground(ID, aviso.build());
             vivo = this;
-            renova();
+            if (pedido) renova();
+            else fim();
         } catch (IllegalStateException | SecurityException e) {
             Log.w("Trilha", "O sistema recusou o serviço de recebimento", e);
             fim();

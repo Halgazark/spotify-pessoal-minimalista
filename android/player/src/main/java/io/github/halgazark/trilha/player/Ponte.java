@@ -47,15 +47,22 @@ final class Ponte implements WebViewCompat.WebMessageListener, Midia.Acoes {
         this.tela = tela;
     }
 
+    /** O WebView deste celular deixa escrever na página antes de ela começar. */
+    static boolean escreve() {
+        return WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
+    }
+
     /** false se o WebView deste celular é antigo demais para a conversa. */
     boolean ligar(WebView w, String endereco) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return false;
         Uri u = Uri.parse(endereco);
         String origem = u.getScheme() + "://" + u.getAuthority();
         WebViewCompat.addWebMessageListener(w, "trilhaApp", Collections.singleton(origem), this);
-        // O WebView responde que os dados podem ser apagados, porque não sabe da marca do Cofre. A tela Ajustes pergunta.
-        if (Cofre.protegido && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
-            WebViewCompat.addDocumentStartJavaScript(w, PROTEGIDO, Collections.singleton(origem));
+        if (escreve()) {
+            WebViewCompat.addDocumentStartJavaScript(w, "window.trilhaPonte='" + BuildConfig.PONTE + "'", Collections.singleton(origem));
+            // O WebView responde que os dados podem ser apagados, porque não sabe da marca do Cofre. A tela Ajustes pergunta.
+            if (Cofre.protegido) WebViewCompat.addDocumentStartJavaScript(w, PROTEGIDO, Collections.singleton(origem));
+        }
         return true;
     }
 
@@ -72,7 +79,7 @@ final class Ponte implements WebViewCompat.WebMessageListener, Midia.Acoes {
         pagina = volta;
         try {
             recebe(new JSONObject(msg.getData()));
-        } catch (JSONException e) {
+        } catch (JSONException | IllegalArgumentException e) { // uma cor ou um base64 que não existe não pode fechar o app
             Log.w("Trilha", "mensagem da página", e);
         }
     }
@@ -83,8 +90,7 @@ final class Ponte implements WebViewCompat.WebMessageListener, Midia.Acoes {
                 midia.faixa(m.optString("titulo"), m.optString("artista"), m.optString("album"), imagem(m.optString("capa")));
                 break;
             case "estado":
-                midia.estado(m.getBoolean("tocando"), m.optDouble("pos", 0), m.optDouble("dur", 0), m.optDouble("vel", 1),
-                        m.has("espera"), m.optBoolean("espera"));
+                midia.estado(m.getBoolean("tocando"), m.optDouble("pos", 0), m.optDouble("dur", 0), m.optDouble("vel", 1));
                 break;
             case "nada":
                 midia.fim();

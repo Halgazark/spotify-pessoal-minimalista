@@ -17,6 +17,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
 
 /**
@@ -28,13 +29,17 @@ public final class TocandoService extends Service {
     private static final int ID = 1;
     private static final String ACAO = "acao";
     private static final long SOLTA = 10 * 60 * 1000; // pausada por 10 min, a notificação já pode ser dispensada
+    private static final long LIGACAO = 3 * 60 * 60 * 1000; // o máximo que uma ligação segura o app em primeiro plano
+    private static final long OLHA = 30 * 1000; // de quanto em quanto tempo ele vê se a ligação acabou
     private static final long DORME = 30 * 1000; // depois de pausar, o processador fica acordado mais um pouco
 
     private static TocandoService viva;
+    private static boolean aCaminho; // pedido ao Android, e ainda sem ter chegado ao primeiro plano
     private final Handler relogio = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock acordado;
     private boolean ouvindoFone;
     private boolean naFrente; // em primeiro plano para o Android
+    private long parou; // quando a música parou
 
     // Fone desligado ou Bluetooth que caiu: pausa, para a música não sair pelo alto-falante.
     private final BroadcastReceiver fone = new BroadcastReceiver() {
@@ -49,10 +54,16 @@ public final class TocandoService extends Service {
         else if (m.tocando) {
             try {
                 c.startForegroundService(new Intent(c, TocandoService.class));
+                aCaminho = true;
             } catch (IllegalStateException e) {
                 Log.w("Trilha", "sem primeiro plano agora", e); // o Android não deixou começar com o app fora da tela
             }
         }
+    }
+
+    // Um serviço ainda a caminho sai sozinho em onStartCommand: pará-lo antes de chegar ao primeiro plano derruba o app.
+    static void encerra(Context c) {
+        if (!aCaminho) c.stopService(new Intent(c, TocandoService.class));
     }
 
     @Override public void onCreate() {
@@ -67,12 +78,15 @@ public final class TocandoService extends Service {
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         String acao = i == null ? null : i.getStringExtra(ACAO);
+        aCaminho = false;
         if (acao == null) naFrente = true; // startForegroundService: o Android exige ir para a frente em seguida
         else if (!Midia.de(this).tem) {
             stopSelf(); // um botão da notificação que sobrou de quando o app foi encerrado: não há o que tocar
             return START_NOT_STICKY;
         } else Midia.de(this).pede(acao, 0);
         mostra();
+        Midia m = Midia.de(this);
+        if (!m.tem && !m.tocando) stopSelf(); // a música saiu enquanto o serviço estava a caminho
         return START_NOT_STICKY;
     }
 
@@ -90,7 +104,8 @@ public final class TocandoService extends Service {
                 ouvindoFone = true;
             }
         } else {
-            if (!m.espera) surdo(); // tirar o fone durante uma ligação também cancela a volta
+            // O fone continua vigiado: tirado durante uma ligação, a música não pode voltar pelo alto-falante.
+            parou = SystemClock.elapsedRealtime();
             relogio.postDelayed(dorme, DORME);
             relogio.postDelayed(solta, SOLTA);
         }
@@ -111,10 +126,18 @@ public final class TocandoService extends Service {
     private final Runnable dorme = () -> {
         if (acordado.isHeld()) acordado.release();
     };
-    private final Runnable solta = () -> {
+    private final Runnable solta = this::solta;
+    // Numa ligação a música volta sozinha no fim, mas só de um app em primeiro plano: enquanto ela dura, o app fica.
+    private void solta() {
+        boolean ligacao = getSystemService(AudioManager.class).getMode() != AudioManager.MODE_NORMAL;
+        if (ligacao && SystemClock.elapsedRealtime() - parou < LIGACAO) {
+            relogio.postDelayed(solta, OLHA);
+            return;
+        }
+        surdo();
         stopForeground(STOP_FOREGROUND_DETACH);
         naFrente = false;
-    };
+    }
 
     private void surdo() {
         if (ouvindoFone) unregisterReceiver(fone);
@@ -139,7 +162,7 @@ public final class TocandoService extends Service {
                 .setOngoing(m.tocando)
                 .setColor(getColor(R.color.coral))
                 .addAction(botao(R.drawable.ic_anterior, R.string.anterior, "previoustrack", 1))
-                .addAction(m.tocando || m.espera ? botao(R.drawable.ic_pausar, R.string.pausar, "pause", 2) : botao(R.drawable.ic_tocar, R.string.tocar, "play", 3))
+                .addAction(m.tocando ? botao(R.drawable.ic_pausar, R.string.pausar, "pause", 2) : botao(R.drawable.ic_tocar, R.string.tocar, "play", 3))
                 .addAction(botao(R.drawable.ic_proxima, R.string.proxima, "nexttrack", 4))
                 .setStyle(new Notification.MediaStyle().setMediaSession(m.sessao.getSessionToken()).setShowActionsInCompactView(0, 1, 2))
                 .build();

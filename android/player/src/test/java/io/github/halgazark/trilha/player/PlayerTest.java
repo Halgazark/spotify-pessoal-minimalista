@@ -85,6 +85,7 @@ public class PlayerTest {
         if (tela != null) tela.pause().stop().destroy();
         Midia.esquece();
         Cofre.esquece();
+        PaginaFalsa.antiga = false;
     }
 
     /** Abre a janela e devolve o endereço que ela carregou. */
@@ -224,48 +225,76 @@ public class PlayerTest {
         assertTrue(shadowOf(servico.get()).isForegroundStopped());
     }
 
-    private AudioManager.OnAudioFocusChangeListener comFoco() {
-        PaginaFalsa.manda("{'t':'estado','tocando':true,'espera':false,'pos':3}");
+    // Uma ligação de meia hora: fora do primeiro plano, o Android não deixaria a música voltar.
+    @Test public void numaLigacaoLongaOAppContinuaEmPrimeiroPlano() {
+        toca();
         AudioManager audio = app.getSystemService(AudioManager.class);
-        return shadowOf(audio).getLastAudioFocusRequest().listener;
+        audio.setMode(AudioManager.MODE_IN_CALL);
+        PaginaFalsa.manda("{'t':'estado','tocando':false,'pos':3}");
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(30));
+        assertFalse(shadowOf(servico.get()).isForegroundStopped());
+        audio.setMode(AudioManager.MODE_NORMAL); // acabou, e a música não voltou (a pessoa tinha pausado)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1));
+        assertTrue(shadowOf(servico.get()).isForegroundStopped());
     }
 
-    @Test public void focoTemporarioDistingueAvisoLigacaoETrocaDePlayer() throws Exception {
+    @Test public void umaLigacaoEsquecidaNaoSeguraOAppParaSempre() {
         toca();
-        AudioManager.OnAudioFocusChangeListener f = comFoco();
-        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK);
-        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
-        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
-        PaginaFalsa.manda("{'t':'estado','tocando':false,'espera':true,'pos':3}");
-        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
-        assertEquals(f, comFoco());
-        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS);
-        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
-        String[] acoes = {"reduzir", "devolver", "interromper", "devolver", "perder"};
-        assertEquals(acoes.length, PaginaFalsa.recebidas.size());
-        for (int i = 0; i < acoes.length; i++)
-            assertEquals(acoes[i], new JSONObject(PaginaFalsa.recebidas.get(i)).getString("acao"));
+        app.getSystemService(AudioManager.class).setMode(AudioManager.MODE_IN_COMMUNICATION);
+        PaginaFalsa.manda("{'t':'estado','tocando':false,'pos':3}");
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(170));
+        assertFalse(shadowOf(servico.get()).isForegroundStopped());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(15));
+        assertTrue(shadowOf(servico.get()).isForegroundStopped());
     }
 
-    @Test public void tirarOFoneDuranteALigacaoCancelaAVolta() throws Exception {
+    // O Android derruba o app que para um serviço antes de ele chegar ao primeiro plano (startForegroundService).
+    @Test public void pararComOServicoAindaACaminhoNaoOPara() {
+        abre(new Intent(Intent.ACTION_MAIN));
+        faixa(false);
+        PaginaFalsa.manda("{'t':'estado','tocando':true,'pos':0,'dur':200,'vel':1}");
+        Intent tocando = shadowOf(app).getNextStartedService();
+        PaginaFalsa.manda("{'t':'nada'}");
+        assertNull("parou o que ainda não tinha começado", shadowOf(app).getNextStoppedService());
+        servico = Robolectric.buildService(TocandoService.class, tocando).create().startCommand(0, 1);
+        assertNotNull("chegou ao primeiro plano", shadowOf(servico.get()).getLastForegroundNotification());
+        assertTrue("e saiu", shadowOf(servico.get()).isStoppedBySelf());
+        PaginaFalsa.manda("{'t':'recebendo','ativo':true}");
+        Intent recebendo = shadowOf(app).getNextStartedService();
+        PaginaFalsa.manda("{'t':'recebendo','ativo':false}");
+        assertNull(shadowOf(app).getNextStoppedService());
+        ServiceController<RecebendoService> c = Robolectric.buildService(RecebendoService.class, recebendo).create().startCommand(0, 1);
+        try {
+            assertTrue("chegou ao primeiro plano e saiu dele", shadowOf(c.get()).isForegroundStopped());
+            assertTrue(shadowOf(c.get()).isStoppedBySelf());
+        } finally {
+            c.destroy();
+        }
+    }
+
+    // O WebView já pede o som ao Android pela música que toca nele. Um segundo pedido, do app, tira o som do primeiro, e a
+    // música para logo depois de começar. "espera" vem das Trilhas 1.9.18 a 2.0, que esperavam esse pedido.
+    @Test public void oAppNuncaPedeOSomQuemPedeEOWebView() {
         toca();
-        AudioManager.OnAudioFocusChangeListener f = comFoco();
-        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT);
+        PaginaFalsa.manda("{'t':'estado','tocando':true,'espera':false,'pos':3}");
         PaginaFalsa.manda("{'t':'estado','tocando':false,'espera':true,'pos':3}");
+        PaginaFalsa.manda("{'t':'estado','tocando':true,'espera':false,'pos':3}");
+        assertNull(shadowOf(app.getSystemService(AudioManager.class)).getLastAudioFocusRequest());
+        assertTrue("mandou algo à página", PaginaFalsa.recebidas.isEmpty());
+        assertFalse("a página ligaria o lado dela do pedido", Arrays.asList("2.3", "2.4").contains(BuildConfig.PONTE));
+    }
+
+    // A música parou para uma ligação e voltaria sozinha: sem o fone, ela não pode voltar pelo alto-falante.
+    @Test public void tirarOFoneComAMusicaParadaTambemAvisaAPagina() throws Exception {
+        toca();
+        PaginaFalsa.manda("{'t':'estado','tocando':false,'pos':3}");
         app.sendBroadcast(new Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
         shadowOf(Looper.getMainLooper()).idle();
-        assertEquals("pause", new JSONObject(PaginaFalsa.recebidas.get(1)).getString("acao"));
-        PaginaFalsa.manda("{'t':'estado','tocando':false,'espera':false,'pos':3}");
-        f.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN);
-        assertEquals(2, PaginaFalsa.recebidas.size());
-    }
-
-    @Test public void focoNegadoPausaSemInsistir() throws Exception {
-        toca();
-        AudioManager audio = app.getSystemService(AudioManager.class);
-        shadowOf(audio).setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED);
-        comFoco();
-        assertEquals("perder", new JSONObject(PaginaFalsa.recebidas.get(0)).getString("acao"));
+        assertEquals("pause", new JSONObject(PaginaFalsa.recebidas.get(0)).getString("acao"));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(11)); // pausada de vez: ninguém mais vigia o fone
+        app.sendBroadcast(new Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(1, PaginaFalsa.recebidas.size());
     }
 
     @Test public void osBotoesChegamAPagina() throws Exception {
@@ -310,6 +339,30 @@ public class PlayerTest {
         assertEquals("o link do código, pela câmera do celular", LINK, abre(new Intent(Intent.ACTION_VIEW, Uri.parse(LINK))));
         assertEquals("um endereço de fora não entra no app", SITE, abre(new Intent(Intent.ACTION_VIEW, Uri.parse("https://exemplo.com/"))));
         assertEquals("nem um parecido", SITE, abre(new Intent(Intent.ACTION_VIEW, Uri.parse("https://halgazark.github.io.exemplo.com/spotify-pessoal-minimalista/"))));
+        assertEquals("nem outra pasta que só começa igual", SITE, abre(new Intent(Intent.ACTION_VIEW, Uri.parse("https://halgazark.github.io/spotify-pessoal-minimalista-velho/"))));
+        String semBarra = SITE.substring(0, SITE.length() - 1);
+        assertEquals("a pasta sem a barra é a Trilha", semBarra, abre(new Intent(Intent.ACTION_VIEW, Uri.parse(semBarra))));
+    }
+
+    // O nome do navegador vai junto em todo pedido à internet: ele não pode dizer que app é este.
+    @Test public void aPaginaSabeOQueOAppFazSemOsPedidosDizeremQualAppE() {
+        String ponte = "window.trilhaPonte='" + BuildConfig.PONTE + "'";
+        abre(new Intent(Intent.ACTION_MAIN));
+        assertTrue(PaginaFalsa.antesDaPagina.contains(ponte));
+        assertFalse(pagina().getSettings().getUserAgentString().contains("Trilha"));
+        PaginaFalsa.antiga = true; // sem outro jeito de contar
+        abre(new Intent(Intent.ACTION_MAIN));
+        assertTrue(PaginaFalsa.antesDaPagina.isEmpty());
+        assertTrue(pagina().getSettings().getUserAgentString().endsWith(" TrilhaAndroid/" + BuildConfig.PONTE));
+    }
+
+    @Test public void umaMensagemEstragadaNaoFechaOApp() {
+        abre(new Intent(Intent.ACTION_MAIN));
+        PaginaFalsa.manda("{'t':'cor','fundo':'azul-céu','escuro':true}");
+        PaginaFalsa.manda("{'t':'qr','n':1,'w':2,'h':2,'luz':'a'}"); // um base64 pela metade
+        PaginaFalsa.manda("{'t':'cor'}");
+        PaginaFalsa.manda("{'t':'cor','fundo':'#ffffff','escuro':false}"); // e a seguinte vale
+        assertEquals(Color.WHITE, ((ColorDrawable) tela.get().getWindow().getDecorView().getBackground()).getColor());
     }
 
     @Test public void asBarrasDoAndroidSeguemACorDaPagina() {
@@ -461,14 +514,14 @@ public class PlayerTest {
         assertEquals(SITE, abre(new Intent(Intent.ACTION_MAIN)));
         assertTrue(Cofre.protegido);
         assertEquals("só a marca muda", "1|https://halgazark.github.io/|halgazark.github.io|_default|7|13442489046567597|13442489046567598|0|0|1|1;", linha());
-        assertEquals("a tela Ajustes tem de saber", Ponte.PROTEGIDO, PaginaFalsa.antesDaPagina);
+        assertTrue("a tela Ajustes tem de saber", PaginaFalsa.antesDaPagina.contains(Ponte.PROTEGIDO));
         assertTrue("já marcada, continua", Cofre.marca(registro()));
     }
 
     @Test public void umRegistroQueOAppNaoEntendeFicaComoEstava() throws Exception {
         assertEquals("sem registro, o app abre do mesmo jeito", SITE, abre(new Intent(Intent.ACTION_MAIN)));
         assertFalse(Cofre.protegido);
-        assertNull("sem a marca, a página não pode dizer que está protegida", PaginaFalsa.antesDaPagina);
+        assertFalse("sem a marca, a página não pode dizer que está protegida", PaginaFalsa.antesDaPagina.contains(Ponte.PROTEGIDO));
         assertFalse("o app não cria um registro", registro().exists());
         for (String s : new String[] {"", "isto não é um banco de dados, e o Android apagaria um arquivo assim"}) {
             byte[] antes = s.getBytes(StandardCharsets.UTF_8);
@@ -504,7 +557,7 @@ public class PlayerTest {
         fio.onServiceDisconnected(null); // o processo dele acabou
         assertTrue(Cofre.protegido);
         assertEquals(LINK, shadowOf(pagina()).getLastLoadedUrl());
-        assertEquals(Ponte.PROTEGIDO, PaginaFalsa.antesDaPagina);
+        assertTrue(PaginaFalsa.antesDaPagina.contains(Ponte.PROTEGIDO));
         assertTrue("o fio com o Preparo ficou ligado", shadowOf(app).getBoundServiceConnections().isEmpty());
         assertEquals("da segunda vez em diante, na hora", SITE, abre(new Intent(Intent.ACTION_MAIN)));
     }

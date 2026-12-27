@@ -7,6 +7,7 @@ plugins {
 // Cópia com outra assinatura e armazenamento próprio. Os atalhos do Android exigem o pacote literal.
 val independente = providers.gradleProperty("independente").orNull == "true"
 val pacote = "io.github.halgazark.trilha.player" + if (independente) ".independente" else ""
+val versao = "2.0" // o número da Trilha com que este APK saiu, para o app e o site terem o mesmo nome
 val chave = rootProject.file("keystore.properties")
 val assinatura = Properties()
 if (!independente && chave.exists()) chave.inputStream().use { assinatura.load(it) }
@@ -22,8 +23,12 @@ android {
         // 36 de propósito: um app feito para a 37 precisa pedir a permissão "Dispositivos por perto"
         // para falar com o computador na rede de casa.
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.3" // vai no User-Agent; a página só pede o que esta versão sabe fazer (js/nativo.js)
+        versionCode = 5 // sempre maior que o do APK anterior: é ele, e não o nome, que o Android compara
+        versionName = versao
+        // O que este app sabe fazer. A página lê (Ponte.java) e só pede o que o número cobre (js/nativo.js). Não segue o nome
+        // da versão. A próxima mensagem nova é a 2.5: a 2.3 era o pedido de foco do som, que saiu (Midia.java), e a Trilha
+        // 1.9.18 a 2.0 ainda liga o lado dela a partir desse número.
+        buildConfigField("String", "PONTE", "\"2.2\"")
         buildConfigField("String", "ENDERECO", "\"https://halgazark.github.io/spotify-pessoal-minimalista/\"")
         // Quanto esperar pelo Preparo na primeira abertura (Cofre.java), em ms. Um emulador sem aceleração precisa de mais.
         buildConfigField("long", "ESPERA", providers.gradleProperty("espera").orNull ?: "12000")
@@ -39,7 +44,7 @@ android {
                 filter { linha -> linha.replace("targetPackage=\"io.github.halgazark.trilha.player\"", "targetPackage=\"$pacote\"") }
             }
             filesMatching("values/strings.xml") {
-                filter { linha -> linha.replace(">Trilha</string>", ">Trilha 2.3</string>") }
+                filter { linha -> linha.replace(">Trilha</string>", ">Trilha $versao</string>") }
             }
         }
         sourceSets.getByName("main").res.setSrcDirs(listOf(recursos))

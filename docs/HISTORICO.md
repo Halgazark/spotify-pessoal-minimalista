@@ -1425,8 +1425,30 @@ Uma fileira em cima, o objeto no meio, um bloco só embaixo. Vale para todas as 
 - Um botão dentro de um diálogo, fora da fileira de ações, podia ser tomado por uma escolha e fechá-lo.
 - Em "A seguir", tirar a última música deixava o teclado sem foco.
 
+**O app do Android também é 2.0**
+
+A pessoa pediu que o APK tivesse o mesmo número do app, com um `versionCode` maior que o atual, para continuar instalando por cima sem perder nada. O instalador original estava em 2.1, por cima de um 2.0; o código já ia em 2.3, entregue só na edição independente, com outra chave.
+
+- **O nome** (`versionName`) passou a ser o da Trilha com que o app saiu: 2.0, `trilha-2.0-android.apk`. O próximo APK leva o número da Trilha do dia em que sair, e não uma conta à parte.
+- **O que o Android compara** é o `versionCode`, que subiu de 2 (o 2.1 instalado) para 5, acima também do 4 da edição independente. Com o mesmo pacote e a mesma chave, ele entra por cima do 2.0 e do 2.1 originais.
+- **O que o app sabe fazer** ganhou um número próprio, o da ponte (2.2). Antes, a página deduzia isso do nome do app, e voltar o nome para 2.0 desligaria o Compartilhar e o recebimento em segundo plano. O app agora escreve o número na página (`window.trilhaPonte`), e `js/nativo.js` continua lendo o dos apps antigos.
+
+Como um instalador novo era preciso de qualquer jeito, ele leva junto o que só um instalador pode corrigir, para a pessoa instalar uma vez só:
+
+- O nome do app saiu do "nome do navegador", que ia junto em todo pedido à internet, também aos serviços de letras e de fotos.
+- Depois de uma ligação, a música volta sozinha, também com o app fora da tela. Numa ligação com mais de 10 minutos, o app saía do primeiro plano, e o Android não a deixaria voltar: agora ele espera até 3 horas.
+- Começar e parar de receber músicas em milésimos de segundo podia derrubar o app, e uma mensagem estragada da página também.
+- O app só aceita links da pasta exata da Trilha, e não de uma que comece com o mesmo nome.
+- "Tentar de novo", na tela de quando não há internet, ficou legível nos dois temas.
+
+A edição independente continua sendo outro app: tem outra chave, que não está neste projeto, e o 2.0 entra ao lado dela.
+
+**O defeito que o emulador mostrou antes da entrega.** A primeira compilação do APK 2.0 tocava por meio segundo e parava. A parte que devolvia a música depois de uma ligação, herdada do 2.3, pedia o som ao Android, e o WebView já pede: um tirava do outro. Nunca tinha sido experimentada com um WebView de verdade, e os testes simulados passavam. O conserto foi tirar o pedido do app: o WebView sozinho pausa quando o telefone toca e volta quando a ligação acaba. O 2.3 independente continua com esse defeito; quem o usa deve passar para o 2.0.
+
 **Verificação**
 
 Os testes do Modo CD foram adaptados ao desenho novo, um a um, e ganharam etapas: a caixa e o disco no mesmo lugar em 18 formas de tela, com e sem letra; a janela Procurar em todas elas; o nome do CD sem corte; o peteleco; a volta a Tocando; e a área de toque de cada controle. As telas foram olhadas em fotos, no tema claro e no escuro, em dez tamanhos de janela, com nomes comuns e enormes.
+
+O instalador foi usado num Android 17 simulado, por cima do 2.1: os dados continuaram lá; a música tocou, passou de uma para outra, seguiu com a tela apagada e voltou sozinha depois de ligações recusadas e atendidas, também com o app fora da tela. Os testes do app passaram (29, em quatro versões do Android).
 
 Não foi testado num celular de verdade nem no computador da pessoa.

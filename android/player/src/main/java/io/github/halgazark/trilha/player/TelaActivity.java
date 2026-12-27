@@ -88,8 +88,9 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
 
     private static boolean nosso(Uri u) {
         Uri e = Uri.parse(BuildConfig.ENDERECO);
+        String pasta = String.valueOf(e.getPath()).replaceAll("/$", "");
         return e.getScheme().equals(u.getScheme()) && String.valueOf(e.getAuthority()).equals(u.getAuthority())
-                && String.valueOf(u.getPath()).startsWith(String.valueOf(e.getPath()).replaceAll("/$", ""));
+                && (u.getPath() + "/").startsWith(pasta + "/"); // a pasta inteira: outra que só começa igual não é a Trilha
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -103,7 +104,8 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false); // a próxima música começa sozinha, com o app fora da tela
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " TrilhaAndroid/" + BuildConfig.VERSION_NAME);
+        // Só num WebView antigo: o nome do navegador vai junto em todo pedido à internet, e não deve dizer que app é este.
+        if (!Ponte.escreve()) s.setUserAgentString(s.getUserAgentString() + " TrilhaAndroid/" + BuildConfig.PONTE);
         web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         boolean conversa = ponte.ligar(web, BuildConfig.ENDERECO);
         web.setWebViewClient(new Paginas());
@@ -157,7 +159,8 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
 
     private void recado(WebView w, String titulo, String texto) {
         String html = "<!DOCTYPE html><html lang=pt-BR><meta name=viewport content='width=device-width'><style>body{font:16px/1.5 sans-serif;margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;box-sizing:border-box;background:"
-                + (noite() ? "#0b0b0c;color:#f2f2f3" : "#fff;color:#161618") + "}button{font:600 16px sans-serif;border:0;border-radius:99px;padding:12px 24px;background:#f2555a;color:#fff}</style>"
+                + (noite() ? "#0b0b0c;color:#f4f4f5" : "#fff;color:#141416") + "}button{font:600 16px sans-serif;border:0;border-radius:99px;min-height:48px;padding:12px 24px;"
+                + (noite() ? "background:#f2555a;color:#1a0a0b" : "background:#cc373d;color:#fff") + "}</style>" // as cores do css/app.css
                 + "<h2>" + titulo + "</h2><p>" + texto + "</p><button onclick=\"location.href='" + BuildConfig.ENDERECO + "'\">Tentar de novo</button>";
         w.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
     }
