@@ -58,7 +58,7 @@ await js(() => { V.player.seek(5); V.fluxo.show(true); });
 const playing = await js(() => V.player.current);
 await step('a Coleção só tem o que importa: uma fileira em cima, o CD com dois botões e o mini player', async () => {
   await until(() => document.querySelector('#fx-verso')?.textContent.includes('Abre a janela'), null, 'o verso no mini player');
-  const want = ['Coleção', 'Tocando', 'Procurar', 'Mais opções', 'Abrir o encarte de ' + album, 'Tocando', 'Encarte', 'Abrir Tocando', 'Abre a janela, deixa o sol entrar', 'Posição na música', 'Pausar', 'Próxima'];
+  const want = ['Coleção', 'Tocando', 'Ordenar (Título de A a Z)', 'Procurar', 'Mais opções', 'Abrir o encarte de ' + album, 'Tocando', 'Encarte', 'Abrir Tocando', 'Abre a janela, deixa o sol entrar', 'Posição na música', 'Pausar', 'Próxima'];
   ok((await seen()).join() === want.join(), 'à vista: ' + (await seen()).join(' | '));
   const tops = await js(() => [...document.querySelectorAll('.fx-top button')].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
   ok(new Set(tops).size === 1, 'a fileira do alto se dividiu: ' + tops);
@@ -538,7 +538,7 @@ await step('um artista na estante, acesso às letras, troca de música e volta a
   ok(await chip.textContent() === 'Ana Lume' && await title() === album, 'o artista da música que toca');
   await chip.tap();
 });
-await step('ordem por ano e outros critérios não mudam o CD selecionado', async () => {
+await step('em Procurar, a ordem por ano e outros critérios não mudam o CD selecionado', async () => {
   const selected = await title();
   await sortBy('Ano mais novo');
   ok(await finder.locator('h3').first().textContent() === '2025' && await list.first().textContent() === album, 'ano decrescente');
@@ -548,6 +548,73 @@ await step('ordem por ano e outros critérios não mudam o CD selecionado', asyn
     await close();
     ok(await title() === selected, name);
   }
+});
+await step('na estante, a ordem troca num toque e começa do primeiro CD dela, sem mexer na música nem no filtro', async () => {
+  const sorter = p.locator('#cd-sort');
+  const pick = async name => {
+    await sorter.tap();
+    await p.locator('#layer .menu button').filter({ hasText: name }).tap();
+    await p.waitForTimeout(100);
+  };
+  // Os CDs montados, da esquerda para a direita, com o do meio entre colchetes.
+  const row = () => js(() => [...document.querySelectorAll('.cd-case')].sort((a, b) => a.dataset.offset - b.dataset.offset)
+    .map(b => b.getAttribute('aria-label').replace(/^Ver /, '').replace(/^Abrir o encarte de (.*)$/, '[$1]')).join('/'));
+  await g.album(album, 0);
+  await g.playing('Manhã de Domingo');
+  const at = await js(() => [V.player.current, V.player.time()]);
+  await sorter.tap();
+  const items = await p.locator('#layer .menu button').evaluateAll(l => l.map(b => (b.getAttribute('aria-checked') === 'true' ? '✓ ' : '') + b.textContent.trim()));
+  ok(items.join('/') === 'Título de A a Z/✓ Artista e ano/Ano mais novo/Ouvidos por último/Mais tocados/Adicionados recentemente', 'as mesmas de Procurar: ' + items.join('/'));
+  await p.keyboard.press('Escape');
+  for (const [key, name, want] of [
+    ['title', 'Título de A a Z', '[Café Lunar]/Janela Aberta/Maré Mansa'],
+    ['year', 'Ano mais novo', '[Janela Aberta]/Maré Mansa/Noite na Cidade'],
+    ['artist', 'Artista e ano', '[Noite na Cidade]/Janela Aberta/Órbita Baixa']
+  ]) {
+    await pick(name);
+    ok(await row() === want && want.startsWith('[' + await title() + ']'), `${name}: ${await row()}`);
+    ok(await sorter.getAttribute('aria-label') === `Ordenar (${name})` && await js(() => document.activeElement.id === 'cd-sort'), 'o botão diz a ordem de agora e fica com o foco: ' + await sorter.getAttribute('aria-label'));
+    ok(await js(async () => (await V.store.kv('sorts', {})).cdAlbums) === key, name + ' não ficou guardada');
+  }
+  ok(await js(([id, t]) => V.player.current === id && V.player.isPlaying() && V.player.time() > t, at), 'a música mudou');
+  await choose('artist', 'Ana Lume');
+  await pick('Ano mais novo');
+  ok(await row() === '[Janela Aberta]/Noite na Cidade' && await chip.textContent() === 'Ana Lume', 'só os CDs do artista, na ordem nova: ' + await row());
+  await pick('Artista e ano');
+  await choose('artist', 'Quarteto Lunar');
+  ok(await title() === 'Café Lunar' && await sorter.isHidden(), 'com um CD só, não há o que ordenar');
+  await chip.tap();
+  // Curtidas e Mix do dia não entram na ordem: ela começa na primeira playlist da pessoa.
+  const extra = await js(() => V.lib.createPlaylist('A primeira', [...V.lib.tracks.keys()].slice(0, 2)).id);
+  await choose('playlist', 'A primeira');
+  await pick('Mais faixas');
+  ok(await row() === `Mix do dia/[${name}]/A primeira`, 'playlists pelo tamanho: ' + await row());
+  await pick('Nome de A a Z');
+  ok(await row() === `Mix do dia/[A primeira]/${name}`, 'playlists pelo nome: ' + await row());
+  await js(id => V.lib.deletePlaylist(id), extra);
+  await until(() => document.querySelector('#cd-sort').hidden, null, 'com uma playlist só, o botão sair');
+  await chip.tap();
+  // Só na estante; e num celular estreito com o timer contando, só em Procurar.
+  const on = [];
+  for (const [where, go, leave] of [
+    ['encarte', () => tap('open'), shut],
+    ['A seguir', () => p.keyboard.press('q'), () => g.back()],
+    ['Tocando', () => p.locator('#fx-visual').tap(), () => p.locator('#fx-books').tap()]
+  ]) {
+    if (!await sorter.isVisible()) on.push('some na estante, antes de ' + where);
+    await go();
+    await p.waitForTimeout(150);
+    if (await sorter.isVisible()) on.push('aparece em ' + where);
+    await leave();
+  }
+  await js(() => V.player.sleepIn(45));
+  for (const [width, want] of [[360, true], [340, false]]) {
+    await p.setViewportSize({ width, height: 805 });
+    if (await sorter.isVisible() !== want) on.push(`com o timer, a ${width} px: ${!want}`);
+  }
+  await js(() => V.player.sleepIn(0));
+  await p.setViewportSize({ width: 390, height: 805 });
+  ok(!on.length, on.join(' | '));
 });
 await step('playlists têm sua própria ordem, busca por nome e não mudam a sequência das faixas', async () => {
   const extra = await js(() => {

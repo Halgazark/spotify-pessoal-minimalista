@@ -1230,7 +1230,8 @@ button.r-ar:hover { background: var(--hover); }
 .fx .btn:hover { border-color: var(--ink); }
 .fx .btn.primary { background: var(--accent); border-color: transparent; }
 
-/* A fileira do alto: onde se está (ou a seta de voltar, dentro de alguma coisa) e, à direita, procurar e o ⋯. */
+/* A fileira do alto: onde se está (ou a seta de voltar, dentro de alguma coisa) e, à direita, procurar e o ⋯. Na estante, a
+   ordem dos CDs vem antes deles. */
 .fx-top { grid-area: top; position: relative; z-index: 3; display: flex; align-items: center; gap: 4px; height: var(--top); padding: 0 calc(var(--fx-gut) - 12px); pointer-events: none; }
 .fx:not(.idle) .fx-top > * { pointer-events: auto; }
 .fx-top .ib { flex: none; width: 44px; height: 44px; }
@@ -1245,6 +1246,7 @@ button.r-ar:hover { background: var(--hover); }
 .fx-from a { padding-block: 12px; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent); text-underline-offset: 3px; }
 .fx-from a:hover { color: var(--ink); }
 .fx:not(.inside, .open, .lyr-all) #fx-back, .fx:is(.inside, .open, .lyr-all) #fx-places, .fx:not(.inside) #cd-pages, .fx:not(.open) :is(.fx-ahead, .fx-from) { display: none; }
+.fx:is(:not(.folio), .inside, .open) #cd-sort { display: none; } /* a ordem é da estante */
 
 /* O palco: o disco, sempre no mesmo lugar e do mesmo tamanho; embaixo dele, o texto, encostado na onda. Se a largura da
    janela segurar o disco, o que sobrar da altura fica em volta dele, e não embaixo do verso. */
@@ -1507,15 +1509,18 @@ button.r-ar:hover { background: var(--hover); }
   --size: clamp(120px, min(38vw, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 60px), 560px);
   grid-area: main; position: relative; min-height: 0; display: flex; flex-direction: column;
 }
-/* O que está sendo mostrado, quando não é a coleção inteira. Tocar nela volta para todos os CDs. */
+/* O que está sendo mostrado, quando não é a coleção inteira. Tocar nela volta para todos os CDs. No meio do alto, um nome
+   comprido é cortado antes de chegar às abas e aos botões (--beside é o espaço deles, com o timer ou sem). */
 #cd-only {
+  --beside: calc(var(--fx-gut) + 190px);
   position: absolute; z-index: 4; top: calc(-1 * var(--top) / 2 - 20px); left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 8px; max-width: min(100% - 32px, 320px); height: 40px; padding: 0 12px 0 16px;
+  display: flex; align-items: center; gap: 8px; max-width: min(100% - 2 * var(--beside), 320px); height: 40px; padding: 0 12px 0 16px;
   border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 700;
 }
 #cd-only::after { content: ""; position: absolute; inset: -2px 0; }
 #cd-only span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #cd-only .ic { flex: none; width: 17px; height: 17px; }
+@media (min-width: 760px) { .fx:has(#fx-nap:not([hidden])) #cd-only { --beside: calc(var(--fx-gut) + 276px); } }
 #cd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
 .cd-empty { display: grid; gap: 10px; justify-items: center; padding: 24px; text-align: center; }
 .cd-empty > .ic { width: 52px; height: 52px; color: var(--fx-soft); }
@@ -1736,7 +1741,7 @@ button.r-ar:hover { background: var(--hover); }
   /* A Coleção */
   #fx-book { --cap: 178px; --size: clamp(110px, min(67vw, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 34px), 420px); }
   #fx-book:has(#cd-only:not([hidden])) { --chip: 44px; }
-  #cd-only { position: relative; top: 0; left: 0; transform: none; align-self: center; flex: none; margin: 2px 0; }
+  #cd-only { --beside: 16px; position: relative; top: 0; left: 0; transform: none; align-self: center; flex: none; margin: 2px 0; }
   .cd-case[data-offset="-1"] { transform: perspective(700px) translateX(-86%) rotateY(56deg) scale(.78); }
   .cd-case[data-offset="1"] { transform: perspective(700px) translateX(86%) rotateY(-56deg) scale(.78); }
   #cd-caption { padding: 10px 16px 0; }
@@ -1750,6 +1755,14 @@ button.r-ar:hover { background: var(--hover); }
   .cd-leaf { padding-inline: 16px; }
   .cd-heading { padding-block: 12px; }
 }
+/* Na estante, o alto tem a ordem a mais. Com o timer contando num celular estreito, as abas cedem um pouco para a fileira caber
+   inteira; se nem assim der, a ordem fica só em Procurar. */
+@media (max-width: 399px) {
+  .fx-top:has(#fx-nap:not([hidden])) .fx-tabs button { padding: 0 7px; font-size: 17px; }
+  .fx-acts:has(#fx-nap:not([hidden])) { gap: 0; }
+}
+@media (max-width: 359px) { .fx-acts:has(#fx-nap:not([hidden])) #cd-sort { display: none; } }
+@media (max-width: 299px) { #cd-sort { display: none; } }
 @media (max-width: 349px) {
   .fx-tabs button { padding: 0 7px; font-size: 17px; }
   .fx-acts { gap: 0; }
@@ -1791,7 +1804,7 @@ button.r-ar:hover { background: var(--hover); }
   .fx:is(.folio, .open) { --line: 54px; --sing: 0px; --low: 8px; }
   .fx:is(.folio, .open) #fx-verso { display: none; }
   #fx-book { --size: min(30vw, 100dvh - var(--edge) - var(--top) - var(--bar) - 26px); }
-  #cd-only { position: absolute; top: calc(-1 * var(--top) + 3px); left: 50%; transform: translateX(-50%); margin: 0; }
+  #cd-only { --beside: calc(var(--fx-gut) + 190px); position: absolute; top: calc(-1 * var(--top) + 3px); left: 50%; transform: translateX(-50%); margin: 0; }
   #cd-body:has(#cd-stack) { flex-direction: row; align-items: center; gap: 0; }
   .cd-space { flex: 1.25; height: 100%; mask-image: linear-gradient(90deg, var(--case) 88%, transparent); }
   #cd-caption { flex: 1; min-width: 0; padding: 0 var(--fx-gut) 0 12px; text-align: left; }
