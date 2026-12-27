@@ -5,11 +5,15 @@
 // Uso:
 //   node tests/aparelhos.mjs <pasta_fixtures> [pasta_capturas]
 //   ORDEM=computador node tests/aparelhos.mjs <pasta_fixtures>   (ou ORDEM=celular)
+//   CELULAR=<pasta de outra versão> node tests/aparelhos.mjs <pasta_fixtures>   (ou COMPUTADOR=)
 //
 //   pasta_fixtures  saída de `python3 tests/make_fixtures.py <pasta>` (as músicas do computador).
 //   pasta_capturas  onde salvar capturas de tela das etapas (e de cada etapa que falhar).
 //   ORDEM           qual dos dois abre a conexão direta (o de id menor). Sem ela, os ids são
 //                   sorteados, como no app; o resumo do fim diz qual abriu.
+//   CELULAR, COMPUTADOR  a pasta da Trilha que aquele aparelho usa (a de uma versão anterior, por exemplo). Sem
+//                   elas, os dois usam esta. Os aparelhos de uma pessoa nunca se atualizam na mesma hora: quem mexe
+//                   no que eles se dizem roda os dois sentidos. Só pode falhar o que a versão antiga não fazia.
 //
 // Confere: o QR code e o link de pareamento (e os erros: código estragado, link aberto no próprio
 // computador); a pergunta de quais músicas trazer; a transferência com "Parar" e "Sincronizar
@@ -156,7 +160,10 @@ if (
 
 /* ---------- site e relay ---------- */
 // O site e o relay Nostr mínimo ficam em tests/servidor.mjs (o teste de rede usa os mesmos).
-const { server, relay, port: PORT, BIG } = await startServer({ root: ROOT, verify });
+// Cada aparelho com a sua versão (CELULAR, COMPUTADOR), ou os dois com esta.
+const APP = { computador: path.resolve(process.env.COMPUTADOR || ROOT), celular: path.resolve(process.env.CELULAR || ROOT) };
+const VER = Object.fromEntries(Object.entries(APP).map(([who, dir]) => [who, (fs.readFileSync(path.join(dir, 'js/util.js'), 'utf8').match(/V\.versao = '([^']+)'/) || [])[1]]));
+const { server, relay, port: PORT, BIG } = await startServer({ root: APP.computador, phone: APP.celular, verify });
 const URL_APP = `http://127.0.0.1:${PORT}/index.html`;
 const CFG = { relays: [`ws://127.0.0.1:${PORT}/relay`], ice: [] };
 
@@ -244,9 +251,19 @@ const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCa
 function ok(cond, msg) {
   if (!cond) throw new Error(msg);
 }
+// Com uma versão em cada aparelho, os dois continuam na sua do começo ao fim (o navegador e o service worker não as misturam).
+async function own() {
+  if (VER.computador === VER.celular) return;
+  for (const [p, who] of [[pc, 'computador'], [cel, 'celular']]) {
+    if (!p || p.isClosed()) continue;
+    const v = await p.evaluate(() => V.versao);
+    ok(v === VER[who], `o ${who} está na ${v}, e devia estar na ${VER[who]}`);
+  }
+}
 async function step(name, fn) {
   try {
     await fn();
+    await own();
     passed++;
     console.log('  ✓ ' + name);
   } catch (e) {
@@ -845,7 +862,7 @@ await step('sem erros no console dos aparelhos', async () => {
   ok(!errors.length, errors.slice(0, 5).join('\n'));
 });
 
-console.log(`\n${failed.length ? '✗' : '✓'} ${passed}/${passed + failed.length} etapas · relay: ${relay.events.length} eventos (${relay.events.filter((e) => e.kind === 30078).length} recados), ${relay.auths} AUTH · quem abriu a conexão direta: ${opener || '?'}${ORDEM ? ' (ORDEM)' : ' (sorteado)'}`);
+console.log(`\n${failed.length ? '✗' : '✓'} ${passed}/${passed + failed.length} etapas${VER.computador === VER.celular ? '' : ` · computador na ${VER.computador}, celular na ${VER.celular}`} · relay: ${relay.events.length} eventos (${relay.events.filter((e) => e.kind === 30078).length} recados), ${relay.auths} AUTH · quem abriu a conexão direta: ${opener || '?'}${ORDEM ? ' (ORDEM)' : ' (sorteado)'}`);
 await browser.close();
 server.close();
 process.exit(failed.length ? 1 : 0);

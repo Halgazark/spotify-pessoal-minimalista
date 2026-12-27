@@ -2,8 +2,9 @@
 // servidor só, numa porta, que entrega os arquivos do app e é o relay (NIP-01, NIP-42) sobre um
 // WebSocket escrito aqui (RFC 6455, só o necessário).
 //
-// startServer({ root, host, port, verify, board }) → { server, relay, port, BIG, board }
+// startServer({ root, phone, host, port, verify, board }) → { server, relay, port, BIG, board }
 //   root    pasta do app; host/port onde ouvir (padrão 127.0.0.1, porta livre);
+//   phone   pasta do app para o celular (o agente diz Android), quando ele usa outra versão;
 //   verify  (pub, id, sig) → bool, para conferir as assinaturas BIP-340 (sem ela, aceita todas);
 //   board   true: um quadro de recados em /ctl?k=… (GET lê, POST grava), para processos se coordenarem.
 // relay: conexões, eventos recebidos e guardados, contadores (badId, badSig, auths) e os controles
@@ -14,7 +15,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export async function startServer({ root, host = '127.0.0.1', port = 0, verify = null, board: useBoard = false } = {}) {
+export async function startServer({ root, phone = '', host = '127.0.0.1', port = 0, verify = null, board: useBoard = false } = {}) {
   const board = useBoard ? new Map() : null;
   const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
   const server = http.createServer((req, res) => {
@@ -34,8 +35,9 @@ export async function startServer({ root, host = '127.0.0.1', port = 0, verify =
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
       return res.end('<!DOCTYPE html><title>moldura</title><iframe src="/index.html#ajustes" style="width:1100px;height:760px;border:0"></iframe>');
     }
-    const file = path.join(root, rel === '/' ? 'index.html' : rel);
-    if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    const base = phone && /Android/.test(req.headers['user-agent'] || '') ? phone : root;
+    const file = path.join(base, rel === '/' ? 'index.html' : rel);
+    if (!file.startsWith(base) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404);
       return res.end('404');
     }

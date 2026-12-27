@@ -1530,4 +1530,9 @@ O gasto do processador foi medido com a mesma música, por 8 segundos em cada te
 
 Com 20 mil músicas, as contas de `tests/perf.mjs` levam o mesmo tempo que na 2.0. A bateria completa passou: 36 de 36 testes (`node tests/todos.mjs tudo`), sem erros no console.
 
+**Os aparelhos conectados**, conferidos também fora da bateria, com o código já publicado:
+
+- `tests/rede.mjs`, que não rodava desde a 1.9.9 e simula redes de verdade (roteador sem multicast, dois roteadores, cabo USB, rede de convidados, Android 17 sem a permissão): os 11 cenários passaram nas duas ordens, nos mesmos tempos de antes.
+- **Um aparelho na 2.0.1 e o outro ainda na 2.0**, que é o que acontece enquanto a versão nova não chega a todos: músicas, capas, letras, curtidas, playlists, curvas e contagens passam nos dois sentidos. `aparelhos` ganhou `CELULAR=` e `COMPUTADOR=` para isso. A única etapa que falha é a de uma correção da própria 2.0.1 (o link do QR com a janela já aberta), quando o celular é o que está na 2.0. A sincronização é igual da 1.9.24 à 2.0.
+
 Não foi testado num celular de verdade nem no computador da pessoa.
