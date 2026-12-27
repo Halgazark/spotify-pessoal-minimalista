@@ -64,7 +64,7 @@
   function startOf(t) {
     const ctx = P.ctx;
     const album = L.albums.get(L.albumOf.get(t.id));
-    const ids = !P.fromQueue && ctx?.src?.type === 'playlist' ? ctx.ids : album && !album.loose ? album.tracks : [];
+    const ids = !P.fromQueue && ['playlist', 'liked', 'mix'].includes(ctx?.src?.type) ? ctx.ids : album && !album.loose ? album.tracks : [];
     let at = 0;
     for (const id of ids) {
       if (id === t.id) return at;

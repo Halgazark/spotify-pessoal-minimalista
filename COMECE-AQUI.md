@@ -11,11 +11,14 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-Na versão **1.9.24**, abra **Ajustes → Interface → Modo CD → Coleção**. Escolha **Ordenar → Artista e ano** para juntar os discos de cada artista ou use **Artistas** para ver só os de uma pessoa ou grupo. **Lista** vai direto à caixa escolhida sem trocar a música.
+A versão **2.0** refez o **Modo CD** com menos coisas na tela: uma fileira em cima, o CD no meio e o player embaixo. Para abrir, use o botão de CD do player ou **Ajustes → Interface → Modo CD**.
 
-Toque na capa para abrir **Faixas** e **Letras**. A letra impressa acompanha a música que toca, e tocar num verso leva até ele. Toque em **Capas** para voltar. Toque na borda do disco ou puxe-a para a direita. A impressão parte da foto do rótulo gravada na música ou da capa do álbum. Para ajustá-la só neste aparelho, use o lápis na caixa. Em **Tocando**, o CD fica sozinho, com reflexos fixos durante o giro. Para mudar de música, deslize o CD ou use os botões **Anterior** e **Próxima**. Para consultar a fila, abra **A seguir**. Pause para ler o rótulo ou use a opção de reduzir movimento do aparelho para mantê-lo parado. O APK independente 2.3 carrega a página atualizada.
+- **Coleção:** deslize as caixas. **Ouvir** põe o CD para tocar, e **Encarte** abre as faixas e as letras.
+- **🔍 Procurar:** CDs, artistas, playlists e músicas. É também onde se muda a ordem da estante e se escolhem só os CDs de um artista.
+- **⋯:** o resto, como **Personalizar CD**, a tela inteira e a volta para a **Interface Clássica**.
+- **Tocando:** o disco, a letra e os botões. Toque no verso para ver a letra inteira. **A seguir** é o botão da lista.
 
-Em **Ajustes → Rótulos de CD**, abaixo de **Fotos e capas**, ligue **Buscar rótulos de CD na internet** para procurar fotos de edições físicas. A busca começa desligada. O serviço que ela usa anda cheio, e a Trilha insiste até conseguir: uma coleção grande leva alguns minutos, e a linha embaixo da chave mostra quantos álbuns já foram vistos. Escolhas manuais e fotos gravadas nos arquivos têm prioridade. Sem foto disponível, a Trilha ajusta a arte da capa automaticamente. Para trocar a foto de um disco pela capa, use o lápis na caixa e **Usar a capa**.
+As fotos dos discos de verdade são opcionais, em **Ajustes → Rótulos de CD**. O [README](README.md#clássica-ou-modo-cd) explica tudo, e o [histórico](docs/HISTORICO.md#versão-20) mostra para onde foi cada botão da versão anterior.
 
 O instalador Android é entregue à parte. Para instalar o **Trilha 2.3** no tablet ou celular e receber músicas em segundo plano, veja [App para Android](README.md#app-para-android-apk). A edição independente tem biblioteca própria. Não desinstale a versão anterior para abrir a nova.
 
@@ -84,7 +87,7 @@ Não há build. Abra o `index.html` no navegador, ou sirva a pasta:
 python3 -m http.server 8000
 ```
 
-Sem uma tela, use as fotos: um computador e um celular, com as músicas de exemplo, nas 22 telas principais. `claro` troca o tema, `1000x650` ou `780x360t` (toque) escolhe a janela, e `so:agora,fluxo`, as telas.
+Sem uma tela, use as fotos: um computador e um celular, com as músicas de exemplo, nas 26 telas principais. `claro` troca o tema, `1000x650` ou `780x360t` (toque) escolhe a janela, e `so:agora,fluxo`, as telas.
 
 ```bash
 node tests/fotos.mjs /tmp/fotos

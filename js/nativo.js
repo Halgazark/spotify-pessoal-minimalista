@@ -13,10 +13,10 @@
  *                  cor {fundo, escuro}                    a cor das barras do Android
  *                  qr {n, w, h, luz}                      um quadro da câmera, em tons de cinza (base64)
  *                  salvar {nome, tipo, texto}             um arquivo para a pessoa guardar
- *                  compartilhar {titulo, texto}           a lista de apps do Android (app 2.1 em diante)
- *                  recebendo {ativo}                     transferência em andamento (app 2.2 em diante)
+ *                  compartilhar {titulo, texto}           a lista de apps do Android (ponte 2.1 em diante)
+ *                  recebendo {ativo}                      transferência em andamento (ponte 2.2 em diante)
  *                  sair                                   Voltar, sem nada para fechar
- *   para a página  acao {acao, tempo}                     play, pause, nexttrack, previoustrack, seekto e foco (2.3)
+ *   para a página  acao {acao, tempo}                     play, pause, nexttrack, previoustrack, seekto e foco (ponte 2.3)
  *                  voltar                                 o Voltar do Android
  *                  qr {n, texto}                          o que estava escrito no código, ou ''
  *                  salvo {sim}
@@ -165,9 +165,11 @@
   };
 
   /* ---------- compartilhar ---------- */
-  // O WebView não tem navigator.share. O app sabe mandar um texto para outro a partir da 2.1; num mais antigo o
+  // O que o app instalado sabe fazer: o número da ponte, que ele escreve na página (trilhaPonte). Não é a versão do app.
+  // Até o APK 2.3, os dois eram o mesmo e vinham no nome do navegador, que vai junto em todo pedido à internet.
+  const [, big, small] = /^(\d+)\.(\d+)/.exec(window.trilhaPonte) || /TrilhaAndroid\/(\d+)\.(\d+)/.exec(navigator.userAgent) || [];
+  // O WebView não tem navigator.share. O app sabe mandar um texto para outro a partir da ponte 2.1; num mais antigo o
   // botão Compartilhar não aparece, e Copiar e Salvar fazem o serviço.
-  const [, big, small] = /TrilhaAndroid\/(\d+)\.(\d+)/.exec(navigator.userAgent) || [];
   N.focus = big > 2 || (big === '2' && small >= 3);
   if (big > 2 || (big === '2' && small >= 2)) N.receiving = (ativo) => send({ t: 'recebendo', ativo });
   if (!navigator.share && (big > 2 || (big === '2' && small >= 1)))

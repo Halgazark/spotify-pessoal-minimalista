@@ -352,7 +352,7 @@
   const sourceHTML = (t) => (t && t.lyrWeb && t.lyrWeb.ref ? '<div class="lyr-src">Letra do LRCLIB <button class="link" data-act="lyr-pick">Trocar</button></div>' : '');
 
   /* ---------- a pessoa procura e escolhe ---------- */
-  // No Fluxo, o botão "Letra" de uma música sem letra: explica, liga a busca ou abre a procura.
+  // No Modo CD, o que fica no lugar da letra que falta (e no encarte, "Procurar letra"): explica, liga a busca ou abre a procura.
   async function ask(id) {
     const t = L.tracks.get(id);
     const st = stateOf(t);

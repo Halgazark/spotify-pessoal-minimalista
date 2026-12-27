@@ -236,6 +236,16 @@ await novo.step('o serviço de recebimento só está disponível a partir do 2.2
   for (const tela of [g, novo]) ok(await tela.js(() => !V.nativo.receiving), 'o app antigo recebeu uma função nova');
 });
 await novo.close();
+// O número da ponte escrito na página, sem marca nenhuma no nome do navegador (o APK da Trilha 2.0).
+const escrita = await t.open('app 2.0 novo', t.devices[PHONE], async (ctx) => {
+  await ctx.addInitScript(() => (window.trilhaPonte = '2.4'));
+  await app(ctx);
+});
+await escrita.step('o que o app sabe fazer vem escrito na página, e não no nome do navegador', async () => {
+  const r = await escrita.js(() => ({ recebe: typeof V.nativo.receiving, foco: V.nativo.focus, envia: typeof navigator.share, ua: navigator.userAgent }));
+  ok(r.recebe === 'function' && r.foco === true && r.envia === 'function' && !/trilha/i.test(r.ua), JSON.stringify(r));
+});
+await escrita.close();
 
 /* ---------- o QR do computador, lido pelo app ---------- */
 const pc = await t.open('computador', PC, local);

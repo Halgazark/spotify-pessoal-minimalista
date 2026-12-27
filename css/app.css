@@ -390,11 +390,11 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .disc-h { position: absolute; top: 0; left: 0; right: 0; height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 20px; color: var(--mute); font-weight: 700; font-size: 14px; user-select: none; }
 .disc-h .ic { width: 20px; height: 20px; }
 .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; }
-.eq i { width: 3px; background: var(--accent); border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
+.eq i { width: 3px; height: 100%; background: var(--accent); border-radius: 1px; transform-origin: 50% 100%; animation: eq 0.9s ease-in-out infinite; }
 .eq i:nth-child(2) { animation-delay: -0.3s; }
 .eq i:nth-child(3) { animation-delay: -0.6s; }
 .eq.paused i { animation: none; height: 4px; }
-@keyframes eq { 0%, 100% { height: 4px; } 50% { height: 14px; } }
+@keyframes eq { 0%, 100% { transform: scaleY(.28); } 50% { transform: none; } }
 
 /* busca */
 .s-top { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 24px; }
@@ -1112,7 +1112,7 @@ button.r-ar:hover { background: var(--hover); }
   .ez-b .ez-r::-webkit-slider-thumb { margin: 0 0 0 -8px; }
   .ez-b .ez-r::-moz-range-track { width: 4px; height: 100%; background: linear-gradient(to top, var(--track) var(--a), var(--fill) var(--a) var(--b), var(--track) var(--b)); }
 }
-/* No player: a etiqueta ao lado da qualidade, em "Tocando agora", e a do Fluxo. */
+/* No player: a etiqueta ao lado da qualidade, em "Tocando agora", e a do Modo CD. */
 .np-tags { display: flex; justify-content: center; gap: 6px; min-width: 0; margin: 0 8px; }
 .np-tags .badge { overflow: hidden; text-overflow: ellipsis; }
 .np-times .t { flex: none; }
@@ -1122,18 +1122,12 @@ button.r-ar:hover { background: var(--hover); }
 #np-eq .ic, #np-nap .ic, #fx-eq .ic, .fx-pill.nap .ic { width: 15px; height: 15px; flex: none; }
 #np-eq span, #fx-eq span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #np-eq.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-#fx-eq { flex: 0 1 auto; min-width: 0; max-width: 200px; }
-#fx-eq.on .ic { color: var(--accent); }
 /* O timer para parar de tocar: só aparece enquanto conta. */
 #np-nap { flex: none; }
 .nap .ic { color: var(--accent); }
 @media (max-width: 999px) { .bar-side .x-eq, .bar-side .nap { display: none; } }
-@media (min-width: 760px) { #fx-nap-top { display: none; } }
 @media (max-width: 759px) {
   .np-tags:has(#np-nap:not([hidden])) #np-q { display: none; } /* a qualidade dá o lugar dela: também está em Detalhes */
-  /* No Fluxo, a linha da onda já está cheia: ele fica no alto, no lugar do nome da Trilha. */
-  #fx-nap { display: none; }
-  .fx-top:has(#fx-nap-top:not([hidden])) .fx-brand > span:not(.logo) { display: none; }
 }
 @media (max-width: 759px) {
   .ez > .seg { width: 100%; }
@@ -1181,42 +1175,44 @@ button.r-ar:hover { background: var(--hover); }
 }
 @media (max-height: 480px) and (pointer: coarse) { .ez-dot { display: none; } }
 
-/* ---------- Modo CD (fluxo.js e rio.js), em tela cheia por cima da Clássica ----------
+/* ---------- Modo CD (fluxo.js, encarte.js e rio.js), em tela cheia por cima da Clássica ----------
    Três manchas fixas recebem as cores da capa (--c1..3). A tinta com transparência mantém o contraste
    em todas as cores do fundo.
-   Estados, em classes de .fx: with-lyr (há letra embaixo do título), lyr-all (a letra inteira), open (o rio
-   subiu), idle (só a música: os controles saem de cena), searching (aba Buscar), instant (sem entrada). */
+   Uma fileira no alto, o que importa no meio e um bloco só embaixo. Estados, em classes de .fx: folio (a Coleção) e
+   inside (um encarte aberto nela), open ("A seguir"), with-lyr (há letra embaixo do título), lyr-all (a letra inteira),
+   quiet (nada tocando), idle (só a música: os controles saem de cena) e instant (sem entrada). */
 @property --c1 { syntax: '<color>'; inherits: true; initial-value: #f2555a; }
 @property --c2 { syntax: '<color>'; inherits: true; initial-value: #f2a055; }
 @property --c3 { syntax: '<color>'; inherits: true; initial-value: #d9558a; }
-/* --art, o tamanho da capa, só depende da janela: é o que sobra da altura (--room), tirando a onda (--wave), o texto (--text)
+.fx, .cd-find {
+  --fx-soft: color-mix(in srgb, var(--ink) 68%, transparent);
+  --fx-wash: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+/* --art, o tamanho do disco, só depende da janela: é o que sobra da altura (--room), tirando a onda (--wave), o texto (--text)
    e o que as outras partes ocupam (--rest). O texto guarda sempre o mesmo lugar, com ou sem letra: uma linha de título (ou
-   duas menores), a do artista e duas linhas do verso. Assim, nem a música nem o verso mudam a capa de tamanho ou de lugar,
+   duas menores), a do artista e duas linhas do verso. Assim, nem a música nem o verso mudam o disco de tamanho ou de lugar,
    e não sobra um vão entre o verso e a onda. */
 .fx {
-  --edge: env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px);
+  --edge: (env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
   --fx-gut: clamp(16px, 4vw, 56px);
+  --top: 64px; /* a fileira do alto */
   --wave: clamp(52px, 7.5dvh, 96px);
   --ts: clamp(22px, min(2.4vw, 4.4dvh), 34px); /* com letra: o corpo do título, */
   --ss: clamp(15px, 1.35vw, 18px); /* o do artista */
   --vs: clamp(22px, min(2.7vw, 3.6dvh), 38px); /* e o do verso */
   --lines: 2.5; /* o lugar da letra: duas linhas do verso (de 1,24); no celular, três */
   --text: calc(max(39px, 1.18 * var(--ts)) + 1.5 * var(--ss) + var(--lines) * var(--vs) + 20px);
-  --grip: 0px; /* no toque, o traço que puxa o rio */
-  --rest: calc(312px + var(--grip));
+  --rest: 172px;
   --room: calc(100dvh - var(--rest) - var(--wave) - var(--text) - var(--edge));
-  /* A capa sobe até o alto, entre o que há nos dois lados (--sides: a marca e "Tocando de"; os botões). É a --up. Numa
-     janela estreita e alta, ela fica maior embaixo deles: é a --down, e --drop é o quanto desce. */
-  --sides: 648px;
+  /* O disco sobe até o alto, entre o que há nos dois lados da fileira (--sides). É a --up. Numa janela estreita e alta, ele
+     fica maior embaixo dela: é a --down, e --drop é o quanto desce. */
+  --sides: 440px;
   --up: min(var(--room), 100vw - 2 * var(--fx-gut) - var(--sides));
-  --down: min(var(--room) - 38px, 100vw - 2 * var(--fx-gut));
-  --drop: clamp(0px, (var(--down) - var(--up)) * 99, 38px);
+  --down: min(var(--room) - var(--top) + 12px, 100vw - 2 * var(--fx-gut) - 16px);
+  --drop: clamp(0px, (var(--down) - var(--up)) * 99, var(--top) - 12px);
   --art: clamp(120px, max(var(--up), var(--down)), 960px); /* 960: a resolução em que a capa é guardada */
-  --fx-soft: color-mix(in srgb, var(--ink) 68%, transparent);
-  --fx-wash: color-mix(in srgb, var(--ink) 8%, transparent);
-  position: fixed; inset: 0; z-index: 44; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; grid-template-areas: "top" "stage" "wave" "times" "ctl" "river"; background: var(--bg); color: var(--ink); isolation: isolate; overflow: hidden; overflow: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); transition: --c1 1.2s ease, --c2 1.2s ease, --c3 1.2s ease; animation: fx-in .45s cubic-bezier(.2, .8, .2, 1);
+  position: fixed; inset: 0; z-index: 44; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top" "stage" "wave" "times" "ctl"; background: var(--bg); color: var(--ink); isolation: isolate; overflow: hidden; overflow: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); transition: --c1 1.2s ease, --c2 1.2s ease, --c3 1.2s ease; animation: fx-in .45s cubic-bezier(.2, .8, .2, 1);
 }
-@media (hover: none) { .fx { --grip: 12px; } }
 .fx.instant { animation: none; }
 @keyframes fx-in { from { opacity: 0; } }
 .fx-field { position: absolute; inset: -12%; z-index: -1; pointer-events: none; }
@@ -1231,40 +1227,37 @@ button.r-ar:hover { background: var(--hover); }
 .fx .btn:hover { border-color: var(--ink); }
 .fx .btn.primary { background: var(--accent); border-color: transparent; }
 
-/* A barra de cima: o que há nela fica nos dois lados, e a capa, no meio, sobe até o alto da tela por trás dela. */
-.fx-top { grid-area: top; position: relative; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px var(--fx-gut) 0; pointer-events: none; }
+/* A fileira do alto: onde se está (ou a seta de voltar, dentro de alguma coisa) e, à direita, procurar e o ⋯. */
+.fx-top { grid-area: top; position: relative; z-index: 3; display: flex; align-items: center; gap: 4px; height: var(--top); padding: 0 calc(var(--fx-gut) - 12px); pointer-events: none; }
 .fx:not(.idle) .fx-top > * { pointer-events: auto; }
-.fx-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.02em; white-space: nowrap; }
-.fx-brand .logo { --s: 26px; }
-/* De onde a música vem, entre as abas e o disco, que é redondo e no alto deixa mais espaço. --head é o que há à esquerda.
-   Sem lugar para um nome que se leia, some, e o botão sai também do teclado. */
-.fx-from { --head: 334px; justify-self: start; width: max(0px, min(100%, 50vw - var(--art) * .36 - var(--fx-gut) - var(--head) + var(--drop) * 99)); container-type: inline-size; color: var(--fx-soft); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fx:not(.idle) .fx-top > .fx-from { pointer-events: none; }
-.fx:not(.idle) .fx-src { pointer-events: auto; }
-.fx-from b { color: var(--ink); }
-@container (max-width: 103px) { .fx-from > * { display: none; } }
-/* Sem lugar para "Tocando de Playlist · Domingo", só o nome. */
-@media (max-width: 1399px) { .fx-from { --head: 207px; } .fx-from .t-wide { display: none; } .fx-from b { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } .fx-from b::first-letter { text-transform: uppercase; } }
-.fx-src { max-width: 100%; min-height: 44px; padding: 0 14px; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; }
-.fx-src:hover { background: var(--fx-wash); }
-.fx-src:focus-visible { outline-offset: -2px; }
-.fx-acts { justify-self: end; display: flex; align-items: center; gap: 6px; } /* do tamanho dos botões: mais larga, cobriria o alto da capa */
+.fx-top .ib { flex: none; width: 44px; height: 44px; }
+.fx-acts { flex: none; display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.fx-tabs { flex: none; display: flex; }
+.fx-tabs button { min-height: 44px; padding: 0 12px; color: color-mix(in srgb, var(--ink) 60%, transparent); font-size: 19px; font-weight: 800; letter-spacing: -.02em; transition: color .15s; }
+.fx-tabs button:hover, .fx-tabs button[aria-pressed="true"] { color: var(--ink); }
+.fx-tabs button:disabled { opacity: .4; }
+.fx-tabs button:focus-visible { outline-offset: -4px; }
+.fx-ahead { flex: none; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.fx-from { margin-left: 4px; color: var(--fx-soft); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-from a { padding-block: 12px; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent); text-underline-offset: 3px; }
+.fx-from a:hover { color: var(--ink); }
+.fx:not(.inside, .open, .lyr-all) #fx-back, .fx:is(.inside, .open, .lyr-all) #fx-places, .fx:not(.inside) #cd-pages, .fx:not(.open) :is(.fx-ahead, .fx-from) { display: none; }
 
-/* O palco: a capa, sempre no mesmo lugar e do mesmo tamanho; embaixo dela, o texto, encostado na onda. Se a largura da
-   janela segurar a capa, o que sobrar da altura fica em volta dela, e não embaixo do verso. */
-.fx-stage { grid-area: top-start / 1 / stage-end / 2; display: flex; flex-direction: column; align-items: center; gap: 14px; min-height: 0; padding: calc(20px + var(--drop)) var(--fx-gut) 10px; }
+/* O palco: o disco, sempre no mesmo lugar e do mesmo tamanho; embaixo dele, o texto, encostado na onda. Se a largura da
+   janela segurar o disco, o que sobrar da altura fica em volta dele, e não embaixo do verso. */
+.fx-stage { grid-area: top-start / 1 / stage-end / 2; display: flex; flex-direction: column; align-items: center; gap: 18px; min-height: 0; padding: calc(20px + var(--drop)) var(--fx-gut) 8px; }
 .fx-art { position: relative; flex: none; width: var(--art); height: var(--art); margin-block: auto; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-.fx-art .cover { width: 100%; height: 100%; border-radius: 20px; box-shadow: 0 40px 90px -30px color-mix(in srgb, var(--c1) 60%, rgb(0 0 0 / 50%)), 0 2px 8px rgb(0 0 0 / 12%); }
-#fx-art { position: relative; z-index: 1; }
-@media (hover: hover) { .fx:not(.open) .fx-art { cursor: grab; } .fx:not(.open) .fx-art:active { cursor: grabbing; } }
-.fx-type { flex: 1 1 0; max-height: var(--text); width: min(100%, 960px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-width: 0; min-height: 0; overflow: hidden; text-align: center; }
+.fx-art .cover { width: 100%; height: 100%; }
+@media (hover: hover) { .fx:not(.open, .folio, .quiet) .fx-art { cursor: grab; } .fx:not(.open, .folio, .quiet) .fx-art:active { cursor: grabbing; } }
+.fx-type { flex: 1 1 0; max-height: var(--text); width: min(100%, 960px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 0; overflow: hidden; text-align: center; }
 .fx-title { flex: none; font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; padding-bottom: .06em; overflow-wrap: anywhere; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 /* --one: o corpo com que o título cabe numa linha (--w, de fluxo.js, é a largura dele em em). --tall: a altura dele, sem
    letra. Curto, numa linha; médio, em até duas; comprido, em até três. */
 .fx-title { --one: calc(min(100vw - 2 * var(--fx-gut), 960px) / var(--w, 10)); --tall: calc(var(--text) - 46px); }
+.fx-type:has(.fx-none:not([hidden])) .fx-title { --tall: calc(var(--text) - 82px); }
 .fx-title[data-len="s"] { font-size: min(6.4vw, var(--tall) / 1.1, var(--one), 108px); }
-.fx-title[data-len="m"] { font-size: clamp(26px, min(4.8vw, var(--tall) / 2.12), 76px); }
-.fx-title[data-len="l"] { font-size: clamp(22px, min(3.4vw, var(--tall) / 3.14), 54px); }
+.fx-title[data-len="m"] { font-size: clamp(24px, min(4.8vw, var(--tall) / 2.12), 76px); }
+.fx-title[data-len="l"] { font-size: clamp(20px, min(3.4vw, var(--tall) / 3.14), 54px); }
 /* Com letra, o destaque é o verso: o título fica menor, no alto. O comprido diminui para caber numa linha; com 17 px, passa
    a ter duas, na mesma altura. */
 .fx.with-lyr .fx-type { gap: 4px; }
@@ -1273,152 +1266,148 @@ button.r-ar:hover { background: var(--hover); }
 .fx-title .w { display: inline-block; animation: fx-word .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 60ms + 60ms); }
 @keyframes fx-word { from { opacity: 0; transform: translateY(.42em); filter: blur(8px); } }
 .fx-sub { flex: none; max-width: 100%; color: var(--fx-soft); font-size: clamp(16px, 1.6vw, 21px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-sub:empty { display: none; }
 .fx-sub a:hover { color: var(--ink); text-decoration: underline; }
+.fx-by { flex: none; color: var(--fx-soft); font-size: 14px; line-height: 1.3; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx:not(.folio, .open, .lyr-all) .fx-by { display: none; }
+#fx-lyr { flex: 1 1 0; min-height: 0; margin-top: 10px; justify-content: safe center; text-align: center; text-wrap: balance; font-size: var(--vs); }
+/* No lugar da letra que falta (ou da música), o que dá para fazer. */
+.fx-none { flex: none; min-height: 44px; margin-block: -6px; padding: 0 12px; }
+.fx-none:not(.btn) { color: var(--fx-soft); font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent); text-underline-offset: 4px; }
+.fx-none:not(.btn):hover { color: var(--ink); }
+.fx .fx-none.btn { margin-block: 6px 0; padding: 0 22px; }
 #fx-all { flex: 1 1 0; width: 100%; min-height: 0; margin-top: 4px; --ln-h: 16cqh; }
 #fx-all :is(.ln, .plain) { text-align: center; text-wrap: balance; }
-#fx-lyr { flex: 1 1 0; min-height: 0; margin-top: 10px; justify-content: safe center; text-align: center; text-wrap: balance; font-size: var(--vs); }
-#fx-verso { grid-area: verso; width: calc(100% - 2 * var(--fx-gut) + 32px); margin: 8px calc(var(--fx-gut) - 16px) 0; font-size: 18px; }
-/* A letra inteira ocupa a tela, sem a capa e sem o rio. */
-.fx.lyr-all { grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top" "stage" "wave" "times" "ctl"; }
-.fx.lyr-all .fx-river, .fx.lyr-all .fx-art { display: none; }
-.fx.lyr-all .fx-stage { grid-area: stage; padding-top: 0; }
-.fx.lyr-all .fx-ctl { padding-bottom: 22px; }
-.fx.lyr-all .fx-type { gap: 2px; max-height: none; }
-.fx.lyr-all .fx-title { font-size: clamp(24px, min(2.4vw, 4.4vh), 34px); line-height: 1.12; -webkit-line-clamp: 1; }
-.fx.lyr-all .fx-sub { font-size: clamp(15px, 1.35vw, 18px); }
-.fx.lyr-all #fx-all { --ln: clamp(26px, min(3.2vw, 5dvh), 44px); }
 
 /* A onda, os tempos e os controles */
 .fx-wave { grid-area: wave; position: relative; height: var(--wave); margin: 0 var(--fx-gut); color: var(--accent); cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; border-radius: 10px; }
-.fx-wave[aria-disabled="true"] { cursor: default; }
 .fx-wave canvas { display: block; width: 100%; height: 100%; }
 .fx-wave:focus-visible { outline-offset: 6px; }
 .fx-tip { position: absolute; z-index: 1; bottom: calc(100% + 4px); left: 0; transform: translateX(-50%); max-width: min(100%, 420px); padding: 3px 9px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; pointer-events: none; }
 /* O verso cantado naquele ponto (vem de data-line: o texto da dica é só o tempo). */
 .fx-tip[data-line]:not([data-line=""])::after { content: attr(data-line); display: block; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
-.fx-times { grid-area: times; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 46px; padding: 5px var(--fx-gut) 0; }
-.fx-times .t { width: 48px; padding-top: 5px; text-align: left; font-size: 13px; font-weight: 600; color: var(--fx-soft); font-variant-numeric: tabular-nums; }
+.fx-times { grid-area: times; display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; padding: 0 var(--fx-gut); }
+.fx-times .t { flex: none; min-width: 44px; font-size: 13px; font-weight: 600; color: var(--fx-soft); font-variant-numeric: tabular-nums; }
 .fx-times .t:last-child { text-align: right; }
-.fx-pills { display: flex; justify-content: center; gap: 6px; min-width: 0; }
-.fx-pill { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--fx-soft); background: var(--fx-wash); transition: background-color .15s, color .15s; }
-.fx-pill::after { content: ""; position: absolute; inset: -7px -3px; }
-.fx-pill:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 12%, transparent); }
-.fx-pill[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--ink) 16%, transparent); }
-.fx-pill .ic { width: 16px; height: 16px; }
-#fx-lyr-all { width: 38px; padding: 0; }
+.fx-pill { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--fx-soft); background: var(--fx-wash); transition: background-color .15s, color .15s; }
+.fx-pill::after { content: ""; position: absolute; inset: -5px 0; }
+.fx-pill:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.fx-pill .ic { flex: none; width: 17px; height: 17px; }
+#fx-eq { flex: 0 1 auto; height: 26px; max-width: 220px; padding: 0 10px; background: none; font-size: 13px; }
+#fx-eq::after { inset: -9px 0; }
+#fx-eq.on .ic { color: var(--accent); }
 #fx-share, #fx-share:hover { background: var(--accent); color: var(--on-accent); }
 #fx-share:hover { filter: brightness(1.06); }
-.fx-ctl { grid-area: ctl; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 calc(var(--fx-gut) - 10px) 6px; }
+.fx-ctl { grid-area: ctl; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 calc(var(--fx-gut) - 10px) 20px; }
 .fx-save, .fx-main, .fx-loud { display: flex; align-items: center; gap: clamp(2px, .4vw, 6px); }
 .fx-main { gap: clamp(2px, 1.2vw, 16px); }
 .fx-loud { justify-content: flex-end; padding-right: 10px; }
 .fx-loud .vol { width: clamp(80px, 9vw, 130px); }
+#fx-share { margin-left: 8px; }
+.fx-ctl .ib { flex: none; width: 44px; height: 44px; }
 .fx-ctl .ib .ic { width: 24px; height: 24px; }
-.fx-ctl .play { width: 68px; height: 68px; margin: 0 clamp(4px, 1vw, 12px); background: var(--accent); color: var(--on-accent); box-shadow: 0 14px 34px -12px color-mix(in srgb, var(--accent) 80%, transparent); }
+.fx-ctl .play { flex: none; width: 68px; height: 68px; margin: 0 clamp(4px, 1vw, 12px); background: var(--accent); color: var(--on-accent); }
 .fx-ctl .play .ic { width: 28px; height: 28px; }
+/* Nada tocando: só a bandeja vazia e, logo embaixo, o convite para escolher um CD. */
+.fx.quiet :is(.fx-wave, .fx-times, .fx-ctl, .fx-save, .fx-loud) { display: none; }
+.fx.quiet .fx-stage { justify-content: center; gap: 34px; padding-bottom: 28px; }
+.fx.quiet .fx-art { margin-block: 0; }
+.fx.quiet .fx-type { flex: none; }
+.fx.quiet .fx-title { font-size: clamp(26px, 4vw, 44px); }
 
-/* O rio (rio.js) */
-.fx-river { grid-area: river; display: flex; flex-direction: column; gap: 10px; padding: 4px 0 16px; min-width: 0; min-height: 0; touch-action: pan-x; }
-.fx-river.none .fx-head { display: none; }
-.fx-head { display: flex; align-items: center; gap: 8px; padding-right: calc(var(--fx-gut) - 4px); }
-.fx-chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scroll-padding-inline: 40px; scrollbar-width: none; padding: 2px 28px 2px var(--fx-gut); -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fx-gut), #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fx-gut), #000 calc(100% - 28px), transparent); }
-.fx-chips::-webkit-scrollbar { display: none; }
-.fx-chips button { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 700; background: var(--fx-wash); transition: background-color .15s, color .15s; }
-.fx-chips button .ic { width: 16px; height: 16px; }
-.fx-chips button:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
-.fx-chips button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
-.fx-chips button:focus-visible { outline-offset: -3px; }
-.fx-chips button[aria-selected="true"]:focus-visible { outline-color: var(--bg); }
-.fx-rise { flex: none; width: 40px; height: 40px; background: var(--fx-wash); }
-.fx-rise .ic { transform: rotate(180deg); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
-.fx.open .fx-rise .ic { transform: none; }
-.fx-tools { display: flex; flex-wrap: wrap; gap: 8px; }
-.fx-tools:empty { display: none; }
-.fx-panel { display: flex; align-items: center; min-width: 0; }
-.fx-find { flex: none; width: clamp(220px, 26vw, 340px); padding-left: var(--fx-gut); }
-.fx-find:not([hidden]) + .fx-cards { padding-left: 12px; scroll-padding-left: 12px; }
-.fx-q { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 72%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); color: var(--fx-soft); cursor: text; }
-.fx-q:focus-within { border-color: var(--ink); }
-.fx-q input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 16px; color: var(--ink); }
-.fx-q input::placeholder { color: color-mix(in srgb, var(--ink) 55%, transparent); }
-.fx-q input::-webkit-search-cancel-button { filter: grayscale(1); }
-.fx-cards { flex: 1; min-width: 0; display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--fx-gut); padding: 2px var(--fx-gut) 8px; min-height: 78px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent; }
-.fx-cell { position: relative; flex: none; width: 262px; scroll-snap-align: start; }
-.fx-card { display: flex; align-items: center; gap: 12px; width: 100%; height: 68px; padding: 8px 14px 8px 8px; border-radius: 14px; text-align: left; background: color-mix(in srgb, var(--bg) 60%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); transition: background-color .15s, border-color .15s, transform .1s; }
-.fx-cell.has .fx-card { padding-right: 46px; }
-.fx-card:hover { background: color-mix(in srgb, var(--bg) 85%, transparent); border-color: color-mix(in srgb, var(--ink) 20%, transparent); }
-.fx-card:active { transform: scale(.98); }
-.fx-card > .cover, .fx-card > .mosaic, .fx-tile, .fx-num { width: 50px; height: 50px; flex: none; border-radius: 9px; }
-.fx-card.round > .cover { border-radius: 50%; }
+/* A letra inteira ocupa o lugar do disco. O nome da música sobe para a fileira do alto. */
+.fx.lyr-all .fx-art { display: none; }
+.fx.lyr-all .fx-stage { padding: 0 var(--fx-gut) 8px; }
+.fx.lyr-all .fx-type { gap: 0; max-height: none; justify-content: flex-start; }
+.fx.lyr-all :is(.fx-title, .fx-by) { width: 100%; padding: 0 112px; }
+.fx.lyr-all .fx-title { flex: none; height: calc(var(--top) / 2 + 4px); padding-top: calc(var(--top) / 2 - 20px); font-size: 18px; line-height: 24px; letter-spacing: -.015em; -webkit-line-clamp: 1; }
+.fx.lyr-all .fx-by { height: calc(var(--top) / 2 - 4px); }
+.fx.lyr-all:has(#fx-nap:not([hidden])) :is(.fx-title, .fx-by) { padding-inline: 230px; } /* o timer também está ali */
+.fx.lyr-all .fx-sub { display: none; }
+.fx.lyr-all #fx-all { --ln: clamp(26px, min(3.2vw, 5dvh), 44px); }
+
+/* ---------- o mini player: a música que toca, embaixo da Coleção e de "A seguir" ----------
+   Um cartão só, da mesma altura com ou sem letra: a capa e o nome (que levam a Tocando), os botões, o verso numa linha dele
+   e, na borda de baixo, o quanto a música já andou (--at, de fluxo.js). */
+.fx:is(.folio, .open) {
+  --line: 66px; /* a linha da capa e dos botões */
+  --sing: 36px; /* a do verso */
+  --low: 18px; /* o que sobra embaixo do cartão */
+  --mg: max(12px, (100% - 940px) / 2);
+  --bar: calc(var(--line) + var(--sing) + var(--low));
+  grid-template-columns: var(--mg) minmax(0, 1fr) auto minmax(0, 1fr) var(--mg);
+  grid-template-rows: auto minmax(0, 1fr) var(--line) var(--sing) var(--low);
+  grid-template-areas: "top top top top top" "main main main main main" ". stage keys loud ." ". verso verso verso ." ". . . . .";
+}
+.fx:is(.folio, .open)::after { content: ""; grid-area: 3 / 2 / 5 / 5; z-index: -1; border-radius: 16px; background: color-mix(in srgb, var(--c1) 24%, color-mix(in srgb, var(--ink) 5%, var(--bg))); box-shadow: 0 10px 30px -14px rgb(0 0 0 / 45%); }
+.fx:is(.folio, .open) .fx-stage { grid-area: stage; position: relative; flex-direction: row; gap: 12px; padding: 0 0 0 11px; }
+.fx:is(.folio, .open) .fx-art { position: static; width: 46px; height: 46px; margin: 0; touch-action: auto; }
+.fx-art .cover { border-radius: 6px; }
+.fx:is(.folio, .open) .fx-type { flex: 1; width: auto; max-height: none; gap: 1px; align-items: stretch; text-align: left; }
+.fx:is(.folio, .open) .fx-title { font-size: 16px; line-height: 1.3; letter-spacing: -.01em; padding: 0; font-weight: 700; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
+.fx:is(.folio, .open) .fx-title .w { animation: none; }
+.fx:is(.folio, .open) :is(.fx-sub, .fx-none, .fx-times, .fx-save, #fx-shuffle, #fx-repeat, #fx-queue, .fx-wave canvas) { display: none; }
+.cd-now { display: none; }
+.fx:is(.folio, .open) .cd-now { display: block; position: absolute; inset: 0 0 4px; z-index: 2; border-radius: 16px; }
+.cd-now:focus-visible { outline-offset: -3px; }
+.fx:is(.folio, .open) .fx-ctl { display: contents; }
+.fx:is(.folio, .open) .fx-main { grid-area: keys; gap: 6px; padding-inline: 12px; }
+.fx:is(.folio, .open) .fx-loud { grid-area: loud; padding-right: 16px; }
+.fx:is(.folio, .open) .fx-main .ib { color: var(--ink); }
+.fx:is(.folio, .open) .fx-ctl .play { width: 46px; height: 46px; margin: 0; background: var(--ink); color: var(--bg); }
+.fx:is(.folio, .open) .fx-ctl .play .ic { width: 22px; height: 22px; }
+#fx-verso { grid-area: verso; align-self: start; position: relative; margin-block: -4px -18px; padding-block: 4px 18px; /* 44 px para o dedo */ --pad: 14px; font-size: 17px; }
+.fx:not(.folio, .open) #fx-verso { display: none; }
+/* Sem verso, a capa e os botões ficam no meio do cartão. */
+.fx:is(.folio, .open):has(> #fx-verso[hidden]) :is(.fx-stage, .fx-main, .fx-loud) { grid-row: 3 / 5; }
+.fx:is(.folio, .open) .fx-wave { grid-area: 4 / 2 / 5 / 5; align-self: end; height: 3px; margin: 0 16px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.fx:is(.folio, .open) .fx-wave::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; transform: scaleX(var(--at, 0)); transform-origin: 0 50%; }
+.fx:is(.folio, .open) .fx-wave::after { content: ""; position: absolute; inset: -5px 0 -9px; }
+/* Com o dedo, a linha só mostra: o alvo dela tiraria a metade de baixo do verso, e um toque nele pularia a música. */
+@media (hover: none) { .fx:is(.folio, .open) .fx-wave { pointer-events: none; } }
+.fx.quiet:is(.folio, .open) { grid-template-rows: auto minmax(0, 1fr) 0 0 0; } /* a caixa do CD já conta com ele: não muda de tamanho quando a primeira música começa */
+.fx.quiet:is(.folio, .open)::after, .fx.quiet:is(.folio, .open) :is(.fx-stage, .fx-main) { display: none; }
+
+/* ---------- "A seguir" (rio.js) e as linhas de Procurar (encarte.js) ---------- */
+.fx-cards { grid-area: main; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 max(8px, (100% - 760px) / 2) 20px; scroll-padding: 6px 0 24px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 25%, transparent) transparent; touch-action: pan-y; }
+.fx-cell { position: relative; }
+.fx-card { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px; border-radius: 12px; text-align: left; transition: background-color .15s; }
+.fx-cell:has(.fx-side) .fx-card { padding-right: 52px; }
+.fx-card:active { background: var(--fx-wash); }
+@media (hover: hover) { .fx-card:hover { background: var(--fx-wash); } }
+.fx-card:focus-visible { outline-offset: -2px; }
+.fx-card > :is(.cover, .mosaic), .fx-tile { width: 48px; height: 48px; flex: none; border-radius: 6px; }
+.fx-card > .cover.round { border-radius: 50%; }
 .fx-card.off { opacity: .55; }
-.fx .fx-side { position: absolute; top: 50%; right: 2px; width: 44px; height: 44px; margin-top: -22px; }
+.fx-cell .fx-side { position: absolute; top: 50%; right: 4px; width: 44px; height: 44px; margin-top: -22px; }
 .fx-side .ic { width: 20px; height: 20px; }
-.fx .fx-side[data-side="play"] { color: var(--accent); }
-.fx-ct { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.fx-ct { display: flex; flex-direction: column; flex: 1; gap: 1px; min-width: 0; }
 .fx-ct b, .fx-ct span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fx-ct b { font-size: 15px; font-weight: 700; line-height: 1.3; }
-.fx-ct span { font-size: 13px; color: color-mix(in srgb, var(--ink) 64%, transparent); }
-.fx-card.on .fx-ct b, .fx-card.on .fx-num { color: var(--accent); }
+.fx-ct b { font-size: 16px; font-weight: 650; line-height: 1.35; }
+.fx-ct span { font-size: 14px; line-height: 1.35; color: var(--fx-soft); }
 .fx-tag { font-style: normal; font-weight: 700; color: var(--accent); }
+.fx-tile { display: grid; place-items: center; background: var(--fx-wash); }
+.fx-tile .ic { width: 22px; height: 22px; }
 .fx .grip { position: absolute; top: 50%; right: 4px; width: 40px; margin-top: -22px; color: color-mix(in srgb, var(--ink) 55%, transparent); }
-.fx-cards.moving { scroll-snap-type: none; }
-.fx-cell.lift .fx-card { transform: none; background: color-mix(in srgb, var(--ink) 16%, var(--bg)); border-color: color-mix(in srgb, var(--ink) 26%, transparent); box-shadow: 0 14px 30px -10px rgb(0 0 0 / 55%); }
-.fx-tile { display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
-.fx-tile.mix { background: linear-gradient(135deg, var(--c1), var(--c3)); color: #fff; }
-.fx-tile.new { background: none; border: 1.5px dashed color-mix(in srgb, var(--ink) 34%, transparent); color: var(--fx-soft); }
-.fx-tile .ic { width: 24px; height: 24px; }
-.fx-num { display: grid; place-items: center; font-size: 15px; font-weight: 700; color: var(--fx-soft); font-variant-numeric: tabular-nums; }
-.fx-empty { align-self: center; color: var(--fx-soft); font-size: 15px; }
-.fx-start { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.fx-river.none .fx-cards { min-height: 0; padding-bottom: 2px; }
+.fx-cell.lift .fx-card { background: color-mix(in srgb, var(--ink) 16%, var(--bg)); box-shadow: 0 14px 30px -10px rgb(0 0 0 / 55%); }
+.fx-empty { padding: 24px 12px; color: var(--fx-soft); font-size: 16px; text-align: center; }
 
-/* O rio aberto: o palco vira uma faixa em cima, e os cartões, uma lista */
-.fx.open { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto auto auto minmax(0, 1fr); grid-template-areas: "top top" "stage ctl" "wave wave" "verso verso" "river river"; }
-.fx.open .fx-times { display: none; }
-.fx.open .fx-stage { grid-area: stage; flex-direction: row; gap: 16px; padding: 12px 0 8px var(--fx-gut); cursor: pointer; }
-.fx.open .fx-art { width: 72px; height: 72px; touch-action: auto; }
-.fx.open .fx-art .cover { border-radius: 10px; box-shadow: 0 10px 24px -12px rgb(0 0 0 / 50%); }
-.fx.open .fx-type { align-items: stretch; gap: 2px; text-align: left; }
-.fx.open .fx-title { font-size: clamp(20px, 2.1vw, 30px); line-height: 1.15; letter-spacing: -0.02em; -webkit-line-clamp: 1; }
-.fx.open .fx-sub { font-size: 15px; }
-.fx.open .fx-ctl { display: flex; gap: clamp(4px, 1.4vw, 20px); padding-left: 16px; padding-bottom: 0; }
-.fx.open .fx-ctl .play { width: 56px; height: 56px; }
-.fx.open .fx-ctl .play .ic { width: 24px; height: 24px; }
-.fx.open .fx-wave { height: 44px; }
-.fx.open .fx-river { padding: 14px 0 0; touch-action: auto; }
-.fx.open .fx-panel { flex: 1; min-height: 0; flex-direction: column; align-items: stretch; gap: 10px; }
-.fx.open .fx-find { width: auto; max-width: 460px; }
-.fx.open .fx-cards, .fx.open .fx-find:not([hidden]) + .fx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); align-content: start; overflow: hidden auto; overscroll-behavior: contain; scroll-snap-type: none; scroll-padding: 6px 0 24px; padding: 2px var(--fx-gut) 28px; }
-.fx.open .fx-cell { width: auto; }
-.fx.open .fx-empty, .fx.open .fx-start { grid-column: 1 / -1; padding: 24px 0; }
-/* O álbum, o artista ou a playlist aberta: no lugar das abas */
-.fx-into { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding-left: calc(var(--fx-gut) - 12px); }
-.fx-into .ib { flex: none; }
-.fx-in-art { flex: none; width: 56px; height: 56px; }
-.fx-in-art > * { width: 100%; height: 100%; border-radius: 10px; }
-.fx-in-art.round > * { border-radius: 50%; }
-.fx-into .fx-ct b { font-size: 20px; font-weight: 800; letter-spacing: -0.015em; }
-.fx-into .fx-ct span { font-size: 14px; }
-.fx-in-acts { flex: none; display: flex; align-items: center; gap: 4px; }
-.fx-in-acts .play { width: 48px; height: 48px; margin-right: 8px; background: var(--accent); color: var(--on-accent); }
-.fx-in-acts .play .ic { width: 22px; height: 22px; }
-
-/* Modo CD • disco atual. */
-.fx {
+/* ---------- o disco (cd.js) ---------- */
+.fx, .cd-find {
   --case: #111115;
   --steel-edge: #595a61;
   --steel: #b9b9c2;
   --steel-glow: #faf9f6;
   --glint: rgb(255 255 255 / 20%);
   --shade: rgb(0 0 0 / 50%);
+  --deck-edge: #41434a;
+  --deck-dark: #090a0d;
+  --screen: #0b1516;
+  --screen-ink: #9cf5e3;
 }
-.fx:not(.open) .fx-art {
-  isolation: isolate;
-}
+.fx:not(.open, .folio) .fx-art { isolation: isolate; }
+.fx:not(.open, .folio) #fx-art, .fx:is(.open, .folio) .fx-cd, .fx-art:not(.loaded) .fx-cd { display: none; }
 /* A luz continua fixa. Em velocidade, as presilhas e a tinta formam anéis suaves. */
-.fx-art .fx-cd { display: none; }
-.fx:not(.open, .folio) .loaded .fx-cd { display: block; }
-.fx:not(.open, .folio) .loaded #fx-art { display: none; }
 .cd-face, .cd-optic, .lay-pv.fl::before {
   border-radius: 50%; background: var(--steel) url(cd.webp) center / cover;
 }
@@ -1443,198 +1432,386 @@ button.r-ar:hover { background: var(--hover); }
   .fx-art.playing .fx-cd.exposed .cd-rotor { will-change: transform; }
 }
 /* Diâmetro de 15 mm em 120. O eixo troca de acabamento sem deslocar a imagem. */
-.cd-optic::after {
-  content: ""; position: absolute; inset: 43.75%; border-radius: 50%;
+.cd-optic::after, .quiet .fx-art::after {
   background: radial-gradient(circle closest-side,
     var(--case) 24%, var(--deck-edge) 57%, var(--steel-edge) 60%,
     var(--deck-dark) 65% 71%, var(--deck-edge) 75%, var(--steel-edge) 81%,
-    var(--deck-edge) 89%, var(--deck-dark) 95%, var(--steel) 99%);
-  opacity: 0; transition: opacity .18s ease-out;
+    var(--deck-edge) 89%, var(--deck-dark) 95%, var(--steel) 99%, transparent);
 }
+.cd-optic::after { content: ""; position: absolute; inset: 43.75%; border-radius: 50%; opacity: 0; transition: opacity .18s ease-out; }
 .fx-art.playing .cd-optic::after { opacity: 1; }
 .cd-ink canvas, .cd-face canvas { pointer-events: none; position: relative; display: block; width: 100%; height: 100%; }
 .lay-pv.fl::before { content: ""; width: 32px; height: 32px; background-color: var(--panel); }
-@media (forced-colors: active) {
-  .fx-cd { outline: 1px solid CanvasText; forced-color-adjust: none; }
+/* O aro rebaixado da bandeja (vazia, sem música: só o eixo no meio dela). */
+.fx:not(.open, .folio) .fx-art::before {
+  content: ""; position: absolute; z-index: -2; inset: max(-7px, -3%); border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 40deg, var(--steel-edge), var(--case) 24%, var(--steel) 40%, var(--deck-edge) 64%, var(--case) 80%, var(--steel-edge));
+  box-shadow: 0 1px 1px var(--steel-edge), 0 4px 8px var(--shade), inset 0 0 0 1px var(--case);
 }
+.fx:not(.open, .folio) .fx-art::after {
+  content: ""; position: absolute; z-index: -1; inset: max(-4px, -1.7%); border-radius: 50%; background-color: var(--deck-dark); pointer-events: none;
+}
+.fx.quiet:not(.open, .folio) .fx-art::after { background-position: center; background-size: 14% 14%; background-repeat: no-repeat; }
+/* O visor de segmentos */
+.cd-display { display: none; }
+.fx:not(.open, .folio) .loaded .cd-display {
+  position: absolute; z-index: 3; bottom: -7px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; padding: 6px 12px;
+  color: var(--screen-ink); background: linear-gradient(168deg, var(--glint), transparent 48%), var(--screen);
+  border: 2px solid var(--case); box-shadow: 0 0 0 1px var(--steel-edge), 0 3px 6px var(--shade), inset 0 2px 4px var(--shade);
+  border-radius: 6px; white-space: nowrap; pointer-events: none;
+  font: 600 clamp(11px, 1.4dvh, 14px)/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase;
+  text-shadow: 0 0 7px color-mix(in srgb, var(--screen-ink) 35%, transparent);
+}
+.cd-clock { font-size: 1.24em; display: flex; gap: 7px; align-items: center; }
+.cd-clock::before { content: ""; width: 7px; height: 9px; border-inline: 2px solid; }
+.playing .cd-clock::before { border: 5px solid transparent; border-left: 8px solid; width: 0; height: 0; margin-right: -4px; }
+/* As teclas do aparelho, com curso curto. No mini player são só símbolos. */
+.fx:not(.open, .folio) :is(#fx-prev, #fx-next, #fx-play) { position: relative; isolation: isolate; background: none; }
+.fx:not(.open, .folio) :is(#fx-prev, #fx-next, #fx-play)::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%;
+}
+.fx:not(.open, .folio) :is(#fx-prev, #fx-next) { width: 54px; color: var(--steel-glow); }
+.fx:not(.open, .folio) :is(#fx-prev, #fx-next)::before {
+  inset: 3px 0; border-radius: 10px; border: 1px solid var(--deck-dark);
+  background: linear-gradient(var(--deck-edge), var(--case));
+  box-shadow: inset 0 1px 0 var(--glint), inset 0 -2px 0 var(--deck-dark), 0 2px 2px var(--shade);
+}
+.fx:not(.open, .folio) #fx-play::before {
+  inset: 1px; background: linear-gradient(var(--glint), transparent 58%, rgb(0 0 0 / 16%)), var(--accent);
+  box-shadow: inset 0 2px 1px var(--glint), inset 0 -3px 0 var(--shade), 0 2px 4px var(--shade);
+}
+.fx:not(.open, .folio) :is(#fx-prev, #fx-next, #fx-play):active { transform: translateY(2px); }
+.fx:not(.open, .folio) :is(#fx-prev, #fx-next, #fx-play):active::before { box-shadow: inset 0 2px 5px var(--shade); }
 
-/* Dois destinos diretos, inclusive com teclado. O leitor anuncia a opção atual. */
-.fx-tabs { display: flex; background: var(--fx-wash); border-radius: 24px; }
-.fx-tabs button {
-  min-height: 44px; padding: 0 16px; border-radius: inherit; color: var(--fx-soft);
-  font-size: 15px; font-weight: 700; letter-spacing: -.01em;
+/* ---------- a Coleção (encarte.js) ----------
+   --size, o tamanho da caixa, só depende da janela: nem o nome do CD, nem a música, nem a letra o mudam. --cap é o lugar do
+   nome e dos botões; --chip, o da etiqueta do filtro, quando ela está ligada. */
+.fx.folio {
+  --paper: #eeeae0;
+  --print: #222326;
+  --pencil: #5e5c58;
+  --rule: #22232628;
+  --crease: #27211730;
+  --edge-light: #ffffffad;
+  --shadow-box: #0005;
+  background: radial-gradient(ellipse 90% 64% at 50% 34%, color-mix(in srgb, var(--disc-tint, var(--accent)) 34%, transparent), transparent), var(--bg);
 }
-.fx-tabs button:hover { color: var(--ink); }
-.fx-tabs button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
-@media (max-width: 1399px) {
-  .fx-brand > span { display: none; }
+.fx.folio .fx-field { opacity: .22; }
+#fx-book {
+  --cap: 212px;
+  --chip: 0px;
+  --size: clamp(120px, min(38vw, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 60px), 560px);
+  grid-area: main; position: relative; min-height: 0; display: flex; flex-direction: column;
 }
-@media (max-width: 520px) {
-  .fx-tabs button { padding: 0 13px; font-size: 14px; }
-  .fx-classic { width: 44px; height: 44px; padding: 0; }
-  .fx-classic span { display: none; }
-  .fx-top:has(#fx-nap-top:not([hidden])) .fx-acts { gap: 2px; }
+/* O que está sendo mostrado, quando não é a coleção inteira. Tocar nela volta para todos os CDs. */
+#cd-only {
+  position: absolute; z-index: 4; top: calc(-1 * var(--top) / 2 - 20px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; max-width: min(100% - 32px, 320px); height: 40px; padding: 0 12px 0 16px;
+  border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 700;
 }
-@media (max-width: 409px) {
-  .fx-top:has(#fx-nap-top:not([hidden])), .fx-top:has(#fx-screen:not([hidden])) { gap: 2px; }
-  .fx-top:has(#fx-nap-top:not([hidden])) #fx-nap-top span { display: none; }
-  .fx-top:has(#fx-nap-top:not([hidden])) #fx-nap-top { width: 44px; padding: 0; }
-  .fx-tabs button { padding: 0 10px; }
+#cd-only::after { content: ""; position: absolute; inset: -2px 0; }
+#cd-only span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cd-only .ic { flex: none; width: 17px; height: 17px; }
+#cd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+.cd-empty { display: grid; gap: 10px; justify-items: center; padding: 24px; text-align: center; }
+.cd-empty > .ic { width: 52px; height: 52px; color: var(--fx-soft); }
+.cd-empty h2 { font-size: 24px; letter-spacing: -.02em; }
+.cd-empty p { max-width: 34ch; color: var(--fx-soft); text-wrap: balance; }
+.cd-empty .btn { margin-top: 10px; }
+.cd-space { flex: none; position: relative; height: calc(var(--size) + 20px); overflow-x: clip; }
+#cd-stack {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  transform: translateX(var(--pull, 0px)); transition: transform .44s cubic-bezier(.18,.79,.17,1);
 }
-@media (max-width: 355px) {
-  .fx-tabs button { font-size: 13px; padding: 0 8px; }
-  .fx-acts { gap: 1px; }
+.cd-case {
+  grid-area: 1/1; width: calc(var(--size) * 1.105); height: var(--size); position: relative;
+  isolation: isolate; border-radius: 1.8%; text-align: left; transform-origin: center;
+  transition: transform .5s cubic-bezier(.2,.78,.22,1);
 }
-@media (forced-colors: active) {
-  .fx-tabs button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+/* As vizinhas escurecem (no tema claro, clareiam) sem ficar transparentes: uma caixa não deixa ver a que está atrás dela. */
+.cd-case::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: color-mix(in srgb, var(--disc-tint, var(--accent)) 12%, var(--bg)); opacity: 0; transition: opacity .4s;
 }
+.cd-plastic {
+  -webkit-box-reflect: below 3px linear-gradient(transparent 82%, rgb(0 0 0 / 28%));
+  position: absolute; inset: 0; border: 1px solid var(--edge-light); border-radius: inherit;
+  background: linear-gradient(122deg, var(--steel), var(--steel-edge) 33%, var(--steel-glow) 72%, var(--steel-edge));
+  box-shadow: 0 3px 2px var(--shade), 0 22px 32px -14px var(--shade), inset 0 0 0 2px var(--edge-light);
+}
+.cd-plastic::before {
+  content: ""; position: absolute; inset: .85% auto .85% .65%; width: 8.6%; border-radius: 4% 0 0 4%;
+  background: repeating-linear-gradient(90deg, var(--glint) 0 .8px, transparent 1.2px 3px), linear-gradient(90deg, var(--case), var(--steel-edge) 12%, var(--case) 20% 92%, var(--steel-edge) 96%, var(--case));
+  box-shadow: inset 0 1px 1px var(--steel), inset 0 -2px 1px var(--shade);
+}
+.cd-plastic::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(118deg, var(--glint), transparent 23% 44%, var(--glint) 44.2%, transparent 55% 87%, var(--glint)),
+    linear-gradient(90deg, transparent 9.1%, var(--shade) 9.3%, var(--edge-light) 9.65%, transparent 10.2% 98.3%, var(--shade) 98.6%, var(--edge-light) 99.2%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glint), inset 0 0 4px var(--shade);
+}
+.cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }
+.cd-case .cd-face { position: absolute; height: 96%; aspect-ratio: 1; right: -20%; top: 2%; z-index: -1; transition: transform .5s cubic-bezier(.2,.78,.22,1); }
+.cd-case:not([data-offset="0"]) .cd-face { transform: translateX(-30%); }
+.cd-case[data-offset="0"] { z-index: 3; transform: translateX(-9%); }
+.cd-case:is([data-offset="-1"], [data-offset="1"]) { z-index: 2; }
+.cd-case:is([data-offset="-1"], [data-offset="1"])::after { opacity: .45; }
+.cd-case:is([data-offset="-2"], [data-offset="2"])::after { opacity: .74; }
+.cd-case[data-offset="-1"] { transform: perspective(880px) translateX(-93%) rotateY(43deg) scale(.78); }
+.cd-case[data-offset="1"] { transform: perspective(880px) translateX(93%) rotateY(-43deg) scale(.78); }
+.cd-case[data-offset="-2"] { transform: perspective(880px) translateX(-134%) rotateY(55deg) scale(.59); }
+.cd-case[data-offset="2"] { transform: perspective(880px) translateX(134%) rotateY(-55deg) scale(.59); }
+.cd-case:focus-visible { outline-offset: 6px; }
+@media (hover:hover) {
+  .cd-case[data-offset="0"] .cd-face:hover { transform: translateX(6%); }
+  .cd-case:not([data-offset="0"]):hover::after { opacity: .05; }
+}
+#cd-body.dragging :is(#cd-stack, .cd-spread, .cd-face) { transition: none; }
+/* O nome ocupa sempre a mesma altura (--tall): os botões não saem do lugar de um CD para outro. Ele não é cortado: --one é o
+   corpo com que cabe numa linha (--w, a largura dele em em, vem de fluxo.js). Se der menos que --calm, vale o maior
+   com que cabe em duas, três ou quatro. */
+#cd-caption { flex: none; position: relative; z-index: 1; padding: 14px var(--fx-gut) 0; text-align: center; container-type: inline-size; }
+.cd-name h2 {
+  --tall: 84px; --big: 42px; --calm: 30px;
+  --one: calc(min(100cqw, 760px) / var(--w, 10));
+  height: var(--tall); display: flex; flex-direction: column; justify-content: safe flex-end; max-width: 760px; margin: 0 auto;
+  font-weight: 800; letter-spacing: -.035em; line-height: 1.1; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance;
+  font-size: calc(var(--fit, 1) * max(min(var(--one), var(--big)), min(max(
+    min(1.72 * var(--one), var(--tall) / 2.24), min(2.5 * var(--one), var(--tall) / 3.36), min(3.3 * var(--one), var(--tall) / 4.48)
+  ), 99 * (var(--calm) - var(--one)))));
+}
+/* Janela baixa no computador: o nome e a folga diminuem para a caixa ficar maior. */
+@media (min-width: 760px) and (max-height: 740px) {
+  #fx-book { --cap: 172px; --size: clamp(120px, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - 40px, 560px); }
+  .cd-name h2 { --tall: 58px; --big: 34px; --calm: 24px; }
+  .cd-name p { margin-top: 4px; }
+  .cd-actions { margin-top: 14px; }
+}
+.cd-name p { margin-top: 6px; color: var(--fx-soft); font-size: 17px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cd-actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+.cd-actions .btn { min-height: 48px; padding-inline: 24px; font-size: 16px; }
+.fx .cd-actions .btn:not(.primary) { background: color-mix(in srgb, var(--ink) 10%, transparent); border-color: transparent; }
+@media (hover: hover) { .fx .cd-actions .btn:not(.primary):hover { background: color-mix(in srgb, var(--ink) 16%, transparent); } }
+.cd-actions .btn.primary { min-width: 138px; }
+.fx .cd-actions [data-book="load"] { color: var(--bg); background: var(--ink); }
+.cd-actions .eq i { background: currentColor; }
 
-/* Só a música: sem ninguém mexer, somem a barra de cima, o rio e os botões; a capa, o título, a letra e a onda ficam
-   onde estavam. No toque ficam também os três do meio. */
-.fx-top, .fx-river, .fx-pills, .fx-save, .fx-loud, .fx-main > * { transition: opacity .3s ease; }
-.fx.idle .fx-top, .fx.idle .fx-river, .fx.idle .fx-pills, .fx.idle .fx-save, .fx.idle .fx-loud, .fx.idle .fx-main > * { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
+/* O encarte. A lombada é o eixo de cada folha. No celular a página da esquerda vira o selo no alto dela. */
+.cd-spread {
+  display: flex; width: min(94%, 1080px); margin: auto; height: min(100%, 620px); min-height: 0;
+  padding-block: 4px 20px; align-self: center;
+  transform: translateX(var(--pull, 0px)); transition: transform .4s ease;
+}
+.cd-left, .cd-leaf {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative;
+  background: var(--paper); color: var(--print); box-shadow: 0 2px var(--steel), 0 4px var(--paper), 0 12px 36px var(--shadow-box);
+  border-radius: 2px;
+}
+.cd-left { padding: 2% 3%; align-items: center; justify-content: center; background: linear-gradient(to left, var(--crease), transparent 6%), var(--paper); }
+.cd-art { flex: 1; width: 100%; min-height: 0; container-type: size; display: grid; place-items: center; }
+.cd-art > :is(.cover, .mosaic) { width: min(100cqw,100cqh); height: min(100cqw,100cqh); border-radius: 1px; }
+.cd-leaf {
+  padding: 0 clamp(18px, 3vw, 42px); transform-origin: left center;
+  background: linear-gradient(to right, var(--crease), transparent 6% 98%, var(--crease)), var(--paper);
+  --ink: var(--print); --fx-soft: var(--pencil); --fx-wash: var(--rule); --accent: var(--print); --on-accent: var(--paper); --bg: var(--paper);
+}
+.cd-heading, .cd-leaf footer { display: flex; align-items: center; gap: 12px; flex: none; }
+.cd-heading { padding-block: clamp(14px, 2.5dvh, 28px); border-bottom: 1px solid var(--print); }
+.cd-heading > div:not(.cd-stamp) { flex: 1; }
+.cd-heading h2 { font-size: clamp(20px, 2.2vw, 30px); line-height: 1.12; letter-spacing: -.03em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cd-heading h2.long { font-size: clamp(17px, 1.8vw, 23px); -webkit-line-clamp: 3; }
+.cd-heading p { margin-top: 3px; }
+.cd-heading p, .cd-row p { font-size: 14px; color: var(--pencil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cd-stamp { display: none; width: 54px; flex: none; }
+.cd-stamp :is(.cover, .mosaic) { border-radius: 2px; }
+.cd-heading :is(.play, [data-book="song"]) { width: 48px; height: 48px; flex: none; border-radius: 50%; }
+.cd-heading :is(.play, [data-book="song"]), .cd-heading :is(.play, [data-book="song"]):hover { background: var(--print); color: var(--paper); }
+.cd-heading :is(.play, [data-book="song"]) .ic { width: 21px; height: 21px; }
+#cd-print { position: relative; margin-inline: -6px; padding-inline: 6px; touch-action: pan-y pinch-zoom; flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--pencil) transparent; }
+.cd-leaf :focus-visible { outline: 2px solid var(--print); outline-offset: -3px; }
+#cd-print .cd-words { font: 500 clamp(19px, 2vw, 25px)/1.46 Georgia, serif; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; padding-block: 16px; user-select: text; -webkit-user-select: text; }
+/* O verso cantado, como quem passou uma caneta marca-texto da cor do disco. */
+.cd-words span { --pen: transparent; background: var(--pen); box-shadow: -5px 0 var(--pen), 5px 0 var(--pen); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.cd-words.live span { cursor: pointer; }
+.cd-words .now:not(:empty) { --pen: color-mix(in srgb, var(--disc-tint) 34%, transparent); }
+@media (hover: hover) { .cd-words.live span:not(.now, :empty):hover { --pen: var(--rule); } }
+.cd-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; text-align: left; border-bottom: 1px solid var(--rule); }
+.cd-row:last-of-type { border-bottom: 0; }
+.cd-row b { display: block; font-size: 17px; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cd-row > div { flex: 1; }
+.cd-row :is(span, time) { font: 13px ui-monospace, monospace; color: var(--pencil); }
+.cd-row > span { flex: none; min-width: 2.2ch; text-align: right; }
+.cd-row[aria-current] { background: var(--rule); }
+@media (hover: hover) { .cd-row:hover { background: var(--rule); } }
+.cd-row[aria-current] > span { font-weight: 800; color: var(--print); }
+.cd-leaf footer { justify-content: space-between; height: 52px; border-top: 1px solid var(--rule); }
+.cd-leaf footer .ib { width: 44px; height: 44px; }
+.cd-leaf footer span { color: var(--pencil); font-size: 14px; font-variant-numeric: tabular-nums; }
+.cd-leaf :disabled { opacity: .32; }
+.cd-leaf .btn { background: transparent; border-color: var(--pencil); margin-block: 8px; }
+
+/* ---------- só a música: sem ninguém mexer, somem a fileira do alto e os botões ----------
+   O disco, o título, a letra e a onda ficam onde estavam. No toque ficam também os três do meio. */
+.fx-top, .fx-save, .fx-loud, .fx-none, #fx-eq, .fx-main > * { transition: opacity .3s ease; }
+.fx.idle :is(.fx-top, .fx-save, .fx-loud, .fx-none, #fx-eq), .fx.idle .fx-main > * { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
 @media (hover: hover) { .fx.idle, .fx.idle * { cursor: none; } }
 @media (hover: none) { .fx.idle .fx-main > :is(#fx-prev, #fx-play, #fx-next) { opacity: 1; pointer-events: auto; } }
 
-/* Avisos e o progresso da importação sobem para o topo, longe dos cartões. Na tela larga, os avisos ficam bem
-   no alto, por cima da ponta da capa, para não cobrir o título nem a letra. Com o rio aberto, voltam para
-   baixo: em cima, cobririam a música e as abas. */
+/* Avisos e o progresso da importação ficam no alto. Na tela larga, bem no alto, por cima da ponta do disco, para não cobrir o
+   título nem a letra. Em "A seguir", logo acima do mini player: em cima, cobririam a lista. */
 .fx-on .toasts, .fx-on .task { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 72px); }
 @media (min-width: 1000px) { .fx-on .toasts { top: calc(env(safe-area-inset-top, 0px) + 12px); } }
-.fx.open ~ .toasts, .fx.open ~ .task { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
-/* No toque, o traço que mostra que o rio pode ser puxado para cima (e de volta para baixo). */
-@media (hover: none) { .fx-river:not(.none)::before { content: ""; flex: none; align-self: center; width: 40px; height: 4px; margin: 0 0 -2px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 22%, transparent); } }
-@media (max-width: 339px) { #fx-eq .ic { display: none; } }
-@media (max-width: 999px) { .fx { --sides: 446px; } .fx-from, .fx-loud .vol { display: none; } .fx-loud { padding-right: 0; } .fx.open .fx-loud, .fx.open .fx-save { display: none; } }
-/* Janela que não é alta: do rio ficam só as abas (rio.js, low), e o espaço vai para a capa e a letra. */
-@media (min-width: 760px) and (max-height: 919px) {
-  .fx { --rest: calc(220px + var(--grip)); }
-  .fx:not(.open) .fx-river:not(.none) .fx-panel { display: none; }
-  .fx:not(.open) .fx-river { padding-bottom: 12px; }
+.fx.open ~ .toasts, .fx.open ~ .task { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 132px); }
+
+/* ---------- os tamanhos de janela ---------- */
+@media (max-width: 999px) {
+  .fx { --sides: 400px; }
+  .fx-loud .vol { display: none; }
+  .fx-loud { padding-right: 0; }
+  #fx-queue, #fx-share { width: 44px; height: 44px; padding: 0; }
+  #fx-queue { background: none; }
+  #fx-queue .ic, #fx-share .ic { width: 22px; height: 22px; }
+  :is(#fx-queue, #fx-share) span { display: none; }
+  #fx-book { --size: clamp(120px, min(52vw, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 60px), 560px); }
 }
 @media (max-width: 759px) {
-  .fx { --wave: clamp(44px, 6.9dvh, 54px); --ts: clamp(19px, 5.4vw, 24px); --ss: 15px; --vs: clamp(20px, 6vw, 25px); --lines: 3.1; --rest: calc(346px + var(--grip)); --art: max(88px, min(100vw - 2 * var(--fx-gut), var(--room))); }
-  .fx-top { grid-template-columns: minmax(0, 1fr) auto; padding-top: 10px; }
-  .fx-brand { font-size: 17px; }
-  .fx-stage { grid-area: stage; gap: 16px; padding-top: 8px; padding-bottom: 6px; }
+  .fx {
+    --top: 54px; --wave: clamp(44px, 6.9dvh, 54px); --ts: clamp(19px, 5.4vw, 24px); --ss: 15px; --vs: clamp(20px, 6vw, 25px); --lines: 3.1;
+    --rest: calc(var(--top) + 184px);
+    --art: clamp(88px, min(100vw - 2 * var(--fx-gut) - 12px, var(--room)), 960px);
+  }
+  .fx-top { padding: 0 6px 0 4px; gap: 0; }
+  #fx-nap { min-width: 44px; padding: 0 9px; gap: 5px; }
+  #fx-nap span span { display: none; }
+  .fx-stage { grid-area: stage; gap: 18px; padding: 10px var(--fx-gut) 4px; }
   .fx-type { gap: 6px; }
   .fx.with-lyr .fx-type { gap: 2px; }
-  .fx.searching .fx-pills { visibility: hidden; }
-  /* Com a etiqueta da curva na linha, "Letra" fica só com o símbolo: assim o nome da curva cabe. */
-  .fx-times { gap: 8px; }
-  .fx-times .t { width: auto; min-width: 36px; }
-  #fx-share, #fx-lyr-btn:has(~ #fx-eq:not([hidden])) { width: 38px; padding: 0; }
-  #fx-share span, #fx-lyr-btn:has(~ #fx-eq:not([hidden])) span { display: none; }
-  .fx-panel { flex-direction: column; align-items: stretch; gap: 10px; }
-  .fx-find { width: auto; padding: 0 var(--fx-gut); }
-  .fx-cards, .fx-find:not([hidden]) + .fx-cards { padding-left: var(--fx-gut); scroll-padding-left: var(--fx-gut); }
   .fx-title[data-len="s"] { font-size: clamp(30px, 9vw, 42px); }
-  .fx-title[data-len="m"] { font-size: clamp(26px, 7vw, 34px); }
+  .fx-title[data-len="m"] { font-size: clamp(25px, 7vw, 34px); }
   .fx-title[data-len="l"] { font-size: clamp(18px, 2.6 * var(--one), clamp(22px, 5.6vw, 28px)); }
   .fx-sub { font-size: 16px; }
   #fx-lyr { margin-bottom: 2px; }
-  #fx-verso { font-size: 16px; }
-  /* Com o rio baixo, a aba Buscar tem a altura das outras: mostra o campo (tocar nele abre a lista) ou, se já houver o que
-     mostrar, os cartões. */
-  .fx:not(.open) .fx-find { padding-block: 13px 21px; }
-  .fx:not(.open) :is(.fx-find:has(+ .fx-cards .fx-cell), .fx-find:not([hidden]) + .fx-cards:not(:has(.fx-cell))) { display: none; }
-  /* Sete botões numa linha só; o volume fica com as teclas do aparelho. */
-  .fx-ctl { display: flex; justify-content: center; gap: clamp(0px, 1vw, 8px); padding: 0 8px 6px; }
-  .fx-save, .fx-main { display: contents; }
-  .fx-loud { display: none; }
-  .fx-ctl .ib { flex: 0 1 44px; min-width: 0; height: 44px; }
-  .fx-ctl .play { flex: none; width: 62px; height: 62px; }
-  #fx-add { order: 1; }
-  .fx.idle #fx-like, .fx.idle #fx-add { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
-  .fx-cell { width: 246px; }
+  .fx-times { height: 28px; }
+  .fx-times .t { min-width: 36px; }
+  /* Duas linhas: tocar; e embaixo, curtir, compartilhar e "A seguir". O volume fica com as teclas do aparelho. */
+  .fx-ctl { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px 0; justify-items: center; padding: 0 12px 10px; }
+  .fx-save, .fx-loud { display: contents; }
+  .fx-main { grid-area: 1 / 1 / 2 / -1; gap: clamp(4px, 2.6vw, 14px); }
+  .fx-ctl .play { width: 64px; height: 64px; margin: 0 clamp(2px, 1vw, 6px); }
+  #fx-add, #fx-mute { display: none; }
+  #fx-share { width: auto; height: 38px; margin: 0; padding: 0 18px; }
+  #fx-share .ic { width: 18px; height: 18px; }
+  #fx-share span { display: inline; }
+  #fx-queue { grid-column: 3; }
+  .fx.idle :is(#fx-like, #fx-share, #fx-queue) { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
+  /* A letra inteira */
+  .fx.lyr-all .fx-stage { grid-area: top-start / 1 / stage-end / 2; }
   .fx.lyr-all .fx-type { align-items: stretch; text-align: left; }
-  .fx.lyr-all .fx-sub { font-size: 15px; }
+  .fx.lyr-all :is(.fx-title, .fx-by) { padding-inline: 34px 82px; }
+  .fx.lyr-all:has(#fx-nap:not([hidden])) :is(.fx-title, .fx-by) { padding-inline: 34px 142px; }
+  .fx.lyr-all .fx-title { font-size: 17px; }
   .fx.lyr-all #fx-all { --ln: clamp(22px, 6.6vw, 28px); }
   #fx-all :is(.ln, .plain) { text-align: left; text-wrap: wrap; }
-  /* O rio aberto: capa pequena, tocar e próxima em cima; uma lista de linhas embaixo. */
-  .fx.open { grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-areas: "stage ctl" "wave wave" "verso verso" "river river"; }
-  .fx.open .fx-top { display: none; }
-  .fx.open .fx-stage { gap: 12px; padding: 12px 0 6px 16px; }
-  .fx.open .fx-art { width: 52px; height: 52px; }
-  .fx.open .fx-type { gap: 0; }
-  .fx.open .fx-title { font-size: 18px; }
-  .fx.open .fx-sub { font-size: 14px; }
-  .fx.open .fx-ctl { gap: 0; padding: 6px 10px 0 6px; }
-  .fx.open .fx-ctl .play { width: 48px; height: 48px; margin: 0 2px; }
-  .fx.open #fx-like, .fx.open #fx-add, .fx.open #fx-shuffle, .fx.open #fx-prev, .fx.open #fx-repeat { display: none; }
-  .fx.open .fx-wave { height: 32px; }
-  .fx.open .fx-river { padding-top: 10px; gap: 8px; }
-  .fx.open .fx-find { max-width: none; }
-  .fx.open .fx-head { flex-wrap: wrap; padding-right: 12px; }
-  .fx.open .fx-tools { order: 1; width: 100%; padding: 2px 0 2px var(--fx-gut); }
-  .fx.open .fx-cards, .fx.open .fx-find:not([hidden]) + .fx-cards { gap: 0; padding: 0 8px 24px; }
-  .fx.open .fx-card { height: 64px; padding-left: 8px; border-color: transparent; background: none; }
-  .fx.open .fx-card:active { background: var(--fx-wash); transform: none; }
-  /* Duas linhas: em cima o nome, com espaço para caber; embaixo os botões, como na tela do álbum. */
-  .fx-into { flex-wrap: wrap; gap: 8px 10px; padding-left: 4px; }
-  .fx-in-art { width: 52px; height: 52px; }
-  .fx-into .fx-ct b { font-size: 17px; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  .fx-in-acts { flex: 1 0 100%; padding-left: 12px; }
+  /* O mini player */
+  .fx:is(.folio, .open) {
+    --line: 60px; --sing: 32px; --low: 10px; --mg: 8px;
+    grid-template-columns: var(--mg) minmax(0, 1fr) auto var(--mg);
+    grid-template-areas: "top top top top" "main main main main" ". stage keys ." ". verso verso ." ". . . .";
+  }
+  .fx:is(.folio, .open)::after, .fx:is(.folio, .open) .fx-wave { grid-column-end: 4; }
+  .fx:is(.folio, .open) .fx-stage { padding-left: 8px; gap: 10px; }
+  .fx:is(.folio, .open) .fx-art { width: 44px; height: 44px; }
+  .fx:is(.folio, .open) .fx-title { font-size: 15px; }
+  .fx:is(.folio, .open) .fx-main { gap: 0; padding-inline: 4px 6px; }
+  .fx:is(.folio, .open) :is(#fx-prev, .fx-loud) { display: none; }
+  .fx:is(.folio, .open) .fx-ctl .play { background: none; color: var(--ink); }
+  .fx:is(.folio, .open) .fx-ctl .play .ic { width: 26px; height: 26px; }
+  .fx:is(.folio, .open) .fx-wave { height: 2px; margin: 0 12px; }
+  #fx-verso { --pad: 12px; font-size: 16px; }
+  .fx-cards { padding-inline: 4px; }
+  /* A Coleção */
+  #fx-book { --cap: 178px; --size: clamp(110px, min(67vw, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 34px), 420px); }
+  #fx-book:has(#cd-only:not([hidden])) { --chip: 44px; }
+  #cd-only { position: relative; top: 0; left: 0; transform: none; align-self: center; flex: none; margin: 2px 0; }
+  .cd-case[data-offset="-1"] { transform: perspective(700px) translateX(-86%) rotateY(56deg) scale(.78); }
+  .cd-case[data-offset="1"] { transform: perspective(700px) translateX(86%) rotateY(-56deg) scale(.78); }
+  #cd-caption { padding: 10px 16px 0; }
+  .cd-name h2 { --tall: 66px; --big: 31px; --calm: 25px; }
+  .cd-name p { margin-top: 4px; font-size: 16px; }
+  .cd-actions { margin-top: 16px; }
+  /* O encarte: uma folha só, com a capa no alto dela */
+  .cd-spread { width: calc(100% - 24px); max-width: 540px; height: 100%; padding-block: 2px 14px; }
+  .cd-left { display: none; }
+  .cd-stamp { display: block; }
+  .cd-leaf { padding-inline: 16px; }
+  .cd-heading { padding-block: 12px; }
 }
-/* Celular em pé, a não ser os mais altos: do rio ficam só as abas (rio.js, low), e o espaço vai para a capa e a letra. */
-@media (max-width: 759px) and (max-height: 829px) {
-  .fx { --rest: calc(254px + var(--grip)); }
-  .fx:not(.open) .fx-river:not(.none) .fx-panel { display: none; }
-  .fx:not(.open) .fx-river { padding-bottom: 12px; }
+@media (max-width: 349px) {
+  .fx-tabs button { padding: 0 7px; font-size: 17px; }
+  .fx-acts { gap: 0; }
+  .fx-main { gap: clamp(0px, 11vw - 30px, 9px); }
+  #fx-share { padding: 0 12px; }
+  .cd-actions .btn { padding-inline: 16px; }
 }
-/* Tela baixa e deitada (o celular na horizontal): a capa, com o título e os botões ao lado; embaixo dos dois, de ponta a
-   ponta, a letra. Do rio ficam as abas, e tocar numa delas abre a lista. */
+/* Tela baixa e deitada (o celular na horizontal): o disco, com o título e os botões ao lado; embaixo dos dois, de ponta a
+   ponta, a letra. */
 @media (max-height: 560px) and (orientation: landscape) {
-  .fx { --fx-gut: clamp(16px, 3vw, 32px); --wave: clamp(32px, 11dvh, 54px); --lyr: clamp(34px, 18dvh, 90px); --art: max(104px, min(34vw, 100dvh - 100px - var(--wave) - var(--lyr) - var(--edge))); }
-  .fx-top { grid-template-columns: auto minmax(0, 1fr); padding-top: 6px; }
-  .fx-from, .fx-brand > span { display: none; }
-  .fx-top { gap: 3px; }
-  .fx-acts { gap: 2px; }
-  .fx-classic span { display: none; }
-  .fx-acts .ib, .fx-classic { height: 36px; }
-  .fx-river:not(.none) .fx-panel { display: none; }
-  .fx-river { padding: 0 0 8px; }
-  .fx-river::before { display: none; }
-  .fx-times { min-height: 38px; padding-top: 2px; }
-  .fx-chips { gap: 4px; }
-  .fx-chips button { padding: 0 11px; }
-  /* Os oito botões numa linha só, com o mesmo espaço entre eles. */
-  .fx:not(.open) .fx-ctl { display: flex; justify-content: space-between; gap: 0; padding: 0 calc(var(--fx-gut) - 10px) 4px; }
-  .fx:not(.open) :is(.fx-save, .fx-main, .fx-loud) { display: contents; }
-  .fx:not(.open) .fx-ctl .ib { flex: 0 1 44px; min-width: 0; height: 44px; }
-  #fx-add { order: 0; }
-  .fx.idle #fx-like, .fx.idle #fx-add, .fx.idle #fx-mute { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
-  .fx-ctl .play { width: 54px; height: 54px; }
-  .fx:not(.open) { grid-template: "art top" auto "art title" auto "art sub" auto "art ctl" auto "lyr lyr" minmax(0, 1fr) "wave wave" auto "times times" auto "river river" auto / auto minmax(0, 1fr); }
-  .fx:not(.open) :is(.fx-stage, .fx-type) { display: contents; }
-  .fx:not(.open) .fx-art { grid-area: art; margin: 10px 0 4px var(--fx-gut); }
+  .fx {
+    --fx-gut: clamp(16px, 3vw, 32px); --top: 46px; --wave: clamp(32px, 11dvh, 54px); --lyr: clamp(34px, 18dvh, 90px);
+    --art: max(96px, min(34vw, 100dvh - 52px - var(--wave) - var(--lyr) - var(--edge)));
+  }
+  .fx-ctl { padding-bottom: 8px; }
+  .fx:not(.open, .folio, .lyr-all) { grid-template: "art top" auto "art title" minmax(0, 1fr) "art sub" auto "art ctl" auto "lyr lyr" var(--lyr) "wave wave" auto "times times" auto / auto minmax(0, 1fr); }
+  .fx:not(.open, .folio, .lyr-all) :is(.fx-stage, .fx-type) { display: contents; }
+  .fx:not(.open, .folio, .lyr-all) .fx-art { grid-area: art; margin: 14px 10px 10px calc(var(--fx-gut) + 4px); }
   /* Do mesmo tamanho com ou sem letra: os botões logo abaixo não saem do lugar de uma música para outra. */
-  .fx:not(.open) .fx-title { grid-area: title; align-self: end; margin: 0 var(--fx-gut); font-size: clamp(18px, 6vh, 26px); line-height: 1.12; text-align: left; -webkit-line-clamp: 1; }
-  .fx:not(.open) .fx-sub { grid-area: sub; margin-inline: var(--fx-gut); font-size: 15px; text-align: left; }
-  #fx-lyr, #fx-all { grid-area: lyr; width: auto; margin: 4px var(--fx-gut); text-align: left; }
-  #fx-lyr { font-size: clamp(18px, 5.6vh, 26px); }
-  .fx:not(.open) .fx-wave { height: var(--wave); }
-  .fx.lyr-all { grid-template: "title ctl" auto "sub ctl" auto "lyr lyr" minmax(0, 1fr) "wave wave" auto "times times" auto / minmax(0, 1fr) auto; padding-top: 8px; }
-  .fx.lyr-all :is(.fx-top, .fx-river, .fx-save, .fx-loud) { display: none; }
-  .fx.lyr-all .fx-title { font-size: 20px; -webkit-line-clamp: 1; }
-  .fx.lyr-all .fx-sub { font-size: 14px; }
-  .fx.lyr-all .fx-ctl { padding-bottom: 0; }
+  .fx:not(.open, .folio, .lyr-all) .fx-title { grid-area: title; align-self: end; margin: 0 var(--fx-gut); font-size: clamp(18px, 6vh, 26px); line-height: 1.12; text-align: left; -webkit-line-clamp: 1; }
+  .fx:not(.open, .folio, .lyr-all) .fx-sub { grid-area: sub; margin-inline: var(--fx-gut); font-size: 15px; text-align: left; }
+  .fx:not(.open, .folio, .lyr-all) .fx-none { grid-area: lyr; justify-self: start; margin: 0 calc(var(--fx-gut) - 12px); }
+  #fx-lyr { grid-area: lyr; width: auto; margin: 4px var(--fx-gut); text-align: left; font-size: clamp(18px, 5.6vh, 26px); }
+  /* Os botões numa linha só, com o mesmo espaço entre eles. */
+  .fx:not(.open, .folio, .lyr-all) .fx-ctl { display: flex; justify-content: space-between; gap: 0; padding: 4px calc(var(--fx-gut) - 10px) 4px; }
+  .fx:not(.open, .folio) :is(.fx-save, .fx-main, .fx-loud) { display: contents; }
+  .fx:not(.open, .folio) .fx-ctl .ib { flex: 0 1 44px; min-width: 0; }
+  .fx:not(.open, .folio) .fx-ctl .play { width: 52px; height: 52px; margin: 0; }
+  #fx-share { order: 1; width: 44px; height: 44px; margin: 0; padding: 0; }
+  #fx-share span, #fx-add, #fx-mute { display: none; }
+  #fx-queue { order: 2; }
+  .fx.idle :is(#fx-like, #fx-share, #fx-queue) { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
+  .fx-times { height: 24px; padding-bottom: 4px; }
+  .fx.lyr-all .fx-ctl { display: flex; justify-content: center; gap: 14px; }
+  .fx.lyr-all :is(#fx-like, #fx-share, #fx-queue, #fx-shuffle, #fx-repeat) { display: none; }
   .fx.lyr-all #fx-all { --ln: 24px; }
   #fx-all :is(.ln, .plain) { text-align: left; text-wrap: wrap; }
-  .fx.open { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "stage ctl" "verso verso" "river river"; }
-  #fx-verso { margin-top: 4px; font-size: 15px; }
-  .fx.open .fx-top, .fx.open .fx-wave { display: none; }
-  .fx.open .fx-stage { gap: 12px; padding: 8px 0 0 var(--fx-gut); }
-  .fx.open .fx-art { width: 48px; height: 48px; }
-  .fx.open .fx-type { gap: 0; }
-  .fx.open .fx-title { font-size: 18px; }
-  .fx.open .fx-sub { font-size: 14px; }
-  .fx.open .fx-ctl { padding-top: 8px; }
-  .fx.open .fx-ctl .play { width: 46px; height: 46px; }
-  .fx.open .fx-river { padding-top: 6px; gap: 6px; }
-  .fx-into { flex-wrap: nowrap; }
-  .fx-in-acts { flex: none; padding-left: 0; }
-  .fx.open .fx-panel { display: flex; }
+  /* A Coleção: a caixa de um lado; o nome e os botões do outro. O mini player fica numa linha só. */
+  .fx:is(.folio, .open) { --line: 54px; --sing: 0px; --low: 8px; }
+  .fx:is(.folio, .open) #fx-verso { display: none; }
+  #fx-book { --size: min(30vw, 100dvh - var(--edge) - var(--top) - var(--bar) - 26px); }
+  #cd-only { position: absolute; top: calc(-1 * var(--top) + 3px); left: 50%; transform: translateX(-50%); margin: 0; }
+  #cd-body:has(#cd-stack) { flex-direction: row; align-items: center; gap: 0; }
+  .cd-space { flex: 1.25; height: 100%; mask-image: linear-gradient(90deg, var(--case) 88%, transparent); }
+  #cd-caption { flex: 1; min-width: 0; padding: 0 var(--fx-gut) 0 12px; text-align: left; }
+  .cd-name h2 { --tall: 64px; --big: 28px; --calm: 20px; margin: 0; }
+  .cd-actions { justify-content: flex-start; margin-top: 12px; }
+  .cd-actions .btn { min-height: 44px; }
+  .cd-spread { max-width: none; padding-block: 0 8px; }
+  .cd-stamp { display: none; }
+  .cd-heading { padding-block: 4px; }
+  .cd-heading :is(h2, h2.long) { font-size: 17px; -webkit-line-clamp: 1; }
+  .cd-heading p { display: none; }
+  .cd-heading :is(.play, [data-book="song"]) { width: 44px; height: 44px; }
+  .cd-leaf footer { height: 44px; }
+}
+@media (forced-colors: active) {
+  .fx-tabs button[aria-pressed="true"], .cd-row[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .cd-case, .cd-leaf, .fx:is(.folio, .open)::after { outline: 1px solid ButtonText; }
+  .fx-cd { outline: 1px solid CanvasText; }
+  .fx-cd, .cd-face { forced-color-adjust: none; }
+  .fx .cd-display { text-shadow: none; }
+  .fx:not(.open, .folio) :is(#fx-prev, #fx-next, #fx-play)::before { border: 1px solid ButtonText; }
+  .fx:is(.folio, .open) .fx-wave::before { forced-color-adjust: none; background: Highlight; }
+  .cd-words .now:not(:empty) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
 /* ---------- camadas: menus, diálogos, avisos ---------- */
@@ -2048,29 +2225,22 @@ button.r-ar:hover { background: var(--hover); }
   .np.simple .np-btns { gap: clamp(6px, 4vw, 32px); }
 }
 
-/* A alça do rio é do dedo, e só com a lista aberta: o mouse arrasta o cartão inteiro, e na fileira o dedo a corre para o lado. */
+/* A alça de "A seguir" é do dedo: o mouse arrasta a linha inteira. */
 @media (hover: hover) { .fx .grip { display: none; } }
 @media (hover: none) {
   .q-acts { right: -4px; opacity: 1; }
   .q-acts .grip { width: 44px; margin-left: -4px; }
   .qi[data-n] .tt, .qi[data-n]:is(:hover, :focus-within, .lift) .tt { padding-right: 76px; }
-  .fx:not(.open) .grip { display: none; }
-  .fx.open .fx-cell[data-n] .fx-side { right: 42px; }
-  .fx.open .fx-cell[data-n] .fx-card { padding-right: 88px; }
-  .fx.open .fx-cards:has(> [data-n]) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+  .fx-cell[data-n] .fx-side { right: 42px; }
+  .fx-cell[data-n] .fx-card { padding-right: 88px; }
   .tr .ta a:hover, .tr .al a:hover { color: inherit; text-decoration: none; } /* com o dedo, a linha inteira é a música (ui.js) */
   .tr .like[aria-pressed="false"] { opacity: 0; }
   .card .fab { display: none; }
   /* Com o dedo, nada do que se toca tem menos de 44 px de altura. O que é mais baixo no desenho cresce para fora dele, por
      cima do que está em volta, sem mudar nada de lugar. */
   .ln { min-height: 44px; }
-  #fx-verso { margin-block: 0; padding-block: calc(22px - .7em); }
-  .fx.open #fx-verso:not([hidden]) ~ .fx-river { padding-top: 0; }
-  .fx.open .fx-wave::after, .fx-chips button::after, #fx-rise::after, .q-sec button::after { content: ""; position: absolute; inset: -5px -2px; }
-  .fx.open .fx-wave::after { inset: -8px 0 -4px; }
-  .fx-chips { margin-block: -3px; padding-block: 5px; }
   .q-sec button { position: relative; }
-  .q-sec button::after { inset: -6px 0; }
+  .q-sec button::after { content: ""; position: absolute; inset: -6px 0; }
   :is(.np-head p, .fx-sub) { margin-block: -9px; padding-block: 9px; }
   :is(.np-head p, .fx-sub) a { padding-block: 12px; }
 }
@@ -2079,252 +2249,37 @@ button.r-ar:hover { background: var(--hover); }
   .sing .bar { padding-bottom: 21px; }
   #bar-verso { bottom: 0; padding-block: 9px 14px; }
 }
-/* Aro rebaixado da bandeja, visor de segmentos e teclas com curso curto. */
-.fx {
-  --deck-edge: #41434a;
-  --deck-dark: #090a0d;
-  --screen: #0b1516;
-  --screen-ink: #9cf5e3;
+/* ---------- as janelas do Modo CD: Procurar (encarte.js) e Personalizar CD (rotulo.js) ---------- */
+.dlg.cd-find { display: flex; flex-direction: column; width: min(100%, 600px); height: min(720px, 100%); max-height: 100%; padding: 14px 0 0; overflow: hidden; }
+.cd-find > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.cd-find > .acts { display: none; }
+.cd-fh { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; }
+.cd-fq { flex: 1; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-radius: 12px; background: var(--fx-wash); color: var(--fx-soft); cursor: text; }
+.cd-fq:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cd-fq .ic { flex: none; width: 20px; height: 20px; }
+.cd-fq input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font-size: 17px; color: var(--ink); }
+.cd-fq input::placeholder { color: var(--fx-soft); }
+.cd-fq input::-webkit-search-cancel-button { filter: grayscale(1); }
+.cd-find .ib { flex: none; width: 44px; height: 44px; }
+.cd-ft { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0; }
+.cd-ft .fx-tabs button { font-size: 16px; font-weight: 700; }
+.cd-find.typing .cd-ft { display: none; }
+.cd-results { flex: 1; min-height: 0; margin-top: 6px; padding: 0 8px 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.cd-results > p { padding: 28px 12px; color: var(--mute); text-align: center; }
+.cd-results h3 { padding: 16px 8px 6px; font-size: 14px; font-weight: 700; color: var(--mute); }
+.cd-results .fx-card[aria-current] { background: var(--fx-wash); }
+.cd-more { width: 100%; min-height: 44px; padding: 0 8px; border-radius: 10px; text-align: left; font-size: 15px; font-weight: 700; color: var(--mute); }
+.cd-more:hover { color: var(--ink); }
+@media (max-width: 759px) {
+  .scrim:has(.cd-find) { padding: 0; place-items: start stretch; background: var(--raise); }
+  .dlg.cd-find { width: 100%; height: var(--vh, 100%); max-height: none; padding: calc(10px + env(safe-area-inset-top, 0px)) 0 0; border: 0; border-radius: 0; animation-name: np-in; }
+  .cd-fh { padding: 0 4px 0 12px; }
+  .cd-ft { padding: 6px 4px 0 0; }
+  .cd-results { margin-top: 2px; padding: 0 4px calc(16px + env(safe-area-inset-bottom, 0px)); }
 }
-.fx:not(.open, .folio) .loaded::before {
-  content: ""; position: absolute; inset: max(-7px, -3%); border-radius: 50%; pointer-events: none;
-  background: conic-gradient(from 40deg, var(--steel-edge), var(--case) 24%, var(--steel) 40%, var(--deck-edge) 64%, var(--case) 80%, var(--steel-edge));
-  box-shadow: 0 1px 1px var(--steel-edge), 0 4px 8px var(--shade), inset 0 0 0 1px var(--case);
-}
-.fx:not(.open, .folio) .loaded::after {
-  content: ""; position: absolute; inset: max(-4px, -1.7%); border-radius: 50%; z-index: -1;
-  background: var(--deck-dark); pointer-events: none;
-}
-.fx:not(.open, .folio) .loaded::before { z-index: -2; }
-.cd-display { display: none; }
-.fx:not(.open, .folio) .loaded .cd-display {
-  position: absolute; z-index: 3; bottom: -7px; left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 10px; padding: 6px 12px;
-  color: var(--screen-ink); background: linear-gradient(168deg, var(--glint), transparent 48%), var(--screen);
-  border: 2px solid var(--case); box-shadow: 0 0 0 1px var(--steel-edge), 0 3px 6px var(--shade), inset 0 2px 4px var(--shade);
-  border-radius: 6px; white-space: nowrap; pointer-events: none;
-  font: 600 clamp(11px, 1.4dvh, 14px)/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase;
-  text-shadow: 0 0 7px color-mix(in srgb, var(--screen-ink) 35%, transparent);
-}
-.cd-clock { font-size: 1.24em; display: flex; gap: 7px; align-items: center; }
-.cd-clock::before { content: ""; width: 7px; height: 9px; border-inline: 2px solid; }
-.playing .cd-clock::before { border: 5px solid transparent; border-left: 8px solid; width: 0; height: 0; margin-right: -4px; }
-@media (max-height: 640px) {
-  .fx:not(.open, .folio) .loaded .cd-display { bottom: -6px; padding: 4px 8px; gap: 5px; font-size: 10px; }
-}
-.fx:not(.open) :is(#fx-prev, #fx-next, #fx-play) {
-  position: relative; isolation: isolate; background: none; box-shadow: none;
-}
-.fx:not(.open) :is(#fx-prev, #fx-next, #fx-play)::before {
-  content: ""; position: absolute; inset: 3px 0; z-index: -1;
-  border-radius: 9px; border: 1px solid var(--deck-dark);
-  background: linear-gradient(var(--deck-edge), var(--case)); color: var(--steel-glow);
-  box-shadow: inset 0 1px 0 var(--glint), inset 0 -2px 0 var(--deck-dark), 0 2px 2px var(--shade);
-}
-.fx:not(.open) :is(#fx-prev, #fx-next) { color: var(--steel-glow); }
-.fx:not(.open) #fx-play::before {
-  inset: 1px; border-radius: 50%;
-  background: linear-gradient(var(--glint), transparent 58%, rgb(0 0 0 / 16%)), var(--accent);
-  box-shadow: inset 0 2px 1px var(--glint), inset 0 -3px 0 var(--shade), 0 2px 4px var(--shade);
-}
-.fx:not(.open) :is(#fx-prev, #fx-next, #fx-play):active { transform: translateY(2px); }
-.fx:not(.open) :is(#fx-prev, #fx-next, #fx-play):active::before { box-shadow: inset 0 2px 5px var(--shade); }
-@media (forced-colors: active) {
-  .fx .cd-display { text-shadow: none; }
-  .fx:not(.open) :is(#fx-prev, #fx-next, #fx-play)::before { border-color: ButtonText; }
-}
-
-/* Coleção de CDs. O rodapé continua usando o player, o verso e a onda da faixa que toca. */
-.fx.folio {
-  --paper: #eeeae0;
-  --print: #222326;
-  --pencil: #5e5c58;
-  --rule: #22232628;
-  --crease: #27211730;
-  --edge-light: #ffffffad;
-  --shadow-box: #0005;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
-  grid-template-areas: "top top" "book book" "stage ctl" "verso verso" "wave wave" "times times";
-  background: radial-gradient(ellipse 80% 62% at 50% 31%, color-mix(in srgb, var(--disc-tint, var(--accent)) 31%, transparent), transparent), var(--bg);
-}
-.fx.folio .fx-field { opacity: .28; }
-.fx.folio :is(.fx-from, .fx-river, #fx-lyr) { display: none; }
-.fx.folio .fx-top { display: flex; justify-content: space-between; }
-.fx.folio .fx-stage {
-  grid-area: stage; display: flex; align-items: center; flex-direction: row; gap: 12px; padding: 8px 0 8px var(--fx-gut);
-}
-.fx.folio .fx-type { display: flex; gap: 2px; align-items: stretch; text-align: left; }
-.fx.folio #fx-deck { display: block; width: 52px; height: 52px; margin: 0; pointer-events: none; }
-.fx.folio #fx-deck.loaded #fx-art { inset: 0; width: 100%; height: 100%; }
-.fx.folio #fx-deck .cover { border-radius: 5px; box-shadow: var(--shadow); }
-.fx.folio #fx-title { align-self: stretch; font-size: clamp(17px, 1.9vw, 24px); line-height: 1.18; -webkit-line-clamp: 1; margin: 0; }
-.fx.folio #fx-sub { margin-inline: 0; font-size: 14px; }
-.fx.folio .fx-ctl { display: flex; justify-content: flex-end; padding: 0 calc(var(--fx-gut) - 8px) 0 4px; }
-.fx.folio #fx-play { height: 52px; width: 52px; }
-.fx.folio #fx-play .ic { width: 23px; height: 23px; }
-.fx.folio #fx-verso { margin-block: 0; padding-block: 8px; min-height: 44px; }
-.fx.folio .fx-wave { height: 44px; }
-.fx.folio .fx-times { min-height: 54px; padding-top: 8px; }
-.fx.folio .fx-pills { visibility: visible; }
-.fx.folio:has(#fx-deck:not(.loaded)) :is(.fx-stage, .fx-ctl, .fx-times, .fx-wave) { display: none; }
-#fx-book {
-  grid-area: book; min-height: 0; display: flex; flex-direction: column; padding: 4px 0 clamp(10px, 2dvh, 24px);
-  border-bottom: 1px solid var(--fx-wash); margin-bottom: 8px;
-}
-.cd-nav { display: flex; align-items: center; justify-content: space-between; margin-inline: calc(var(--fx-gut) - 8px); }
-.cd-nav .ib { width: 44px; height: 44px; }
-.cd-back { display: none; }
-#fx-book:not(.inside) .cd-pages, #fx-book.inside :is(.cd-switch:not(.cd-pages), [data-book="search"]) { display: none; }
-#fx-book.inside .cd-back { display: flex; align-items: center; gap: 2px; min-height: 44px; font-weight: 700; }
-.cd-back .ic { width: 18px; }
-.cd-now { display: none; }
-.fx.folio .loaded .cd-now { display: block; pointer-events: auto; position: absolute; inset: -2px; z-index: 2; border-radius: 6px; }
-.cd-switch { display: flex; gap: 4px; }
-.cd-switch button { min-height: 44px; padding: 0 12px; font-size: 16px; font-weight: 700; color: var(--fx-soft); position: relative; }
-.cd-switch [aria-pressed=true] { color: var(--ink); }
-.cd-switch [aria-pressed=true]::after { content: ""; position: absolute; inset: auto 30% 1px; height: 3px; background: currentColor; border-radius: 4px; }
-/* As ferramentas ficam fora da área de arrastar as caixas. */
-.cd-tools {
-  width: min(100%, 640px); padding: 0 max(8px, 2vw); margin: 0 auto; flex: none;
-  display: flex; justify-content: center; align-items: center; gap: clamp(4px, 2.5vw, 20px);
-}
-.cd-tools button {
-  position: relative; display: flex; gap: 6px; align-items: center; justify-content: center;
-  min-width: 0; min-height: 44px; padding-inline: 12px; border-radius: 22px; color: var(--ink);
-  font-size: 14px; font-weight: 650; white-space: nowrap;
-}
-.cd-tools button::before { content: ""; position: absolute; inset: 5px 0; border-radius: inherit; background: var(--fx-wash); }
-.cd-tools button.active { color: var(--bg); background: var(--ink); }
-.cd-tools button.active::before { display: none; }
-.cd-tools button:not([data-book="artist"]) { flex: none; }
-.cd-tools button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.cd-tools .ic { width: 17px; height: 17px; flex: none; }
-.cd-tools [data-book="sort"] .ic:last-child { width: 14px; }
-@media (hover:hover) {
-  .cd-tools button:hover::before { background: color-mix(in srgb, var(--ink) 16%, transparent); }
-}
-@media (max-width: 389px) {
-  .cd-tools { gap: 4px; }
-  .cd-tools button { padding-inline: 9px; font-size: 13px; gap: 4px; }
-  .cd-tools [data-book="sort"] .ic:last-child { display: none; }
-  #fx-book.inside .cd-switch button { padding-inline: 8px; font-size: 15px; }
-}
-@media (max-width: 319px) {
-  .cd-tools [data-book="artist"]:not(.active) .ic { display: none; }
-  .cd-tools button { padding-inline: 6px; }
-}
-@media (max-height: 560px) and (orientation: landscape) and (min-width: 650px) {
-  #fx-book:not(.inside):has(.cd-tools:not([hidden])) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0,1fr); }
-  #fx-book .cd-tools { padding: 0 6px; gap: 4px; }
-  #fx-book .cd-tools button { padding-inline: 8px; }
-  #fx-book #cd-body { grid-column: 1 / -1; }
-}
-.dlg.cd-index {
-  position: relative; display: flex; flex-direction: column; padding: 20px 14px 8px;
-  height: min(620px, 100%); max-height: 100%; width: min(100%, 520px); overflow: hidden;
-}
-.cd-index h2 { margin: 0 44px 0 6px; font-size: 21px; }
-.cd-index .cd-dismiss { position: absolute; right: 8px; top: 9px; width: 44px; height: 44px; }
-.cd-index .field { flex: none; margin-block: 14px 8px; }
-.cd-index > .acts { display: none; }
-.cd-results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.cd-results > p { padding: 16px 6px; }
-.cd-results h3 { font-size: 14px; padding: 14px 6px 7px; color: var(--mute); border-bottom: 1px solid var(--line); }
-.cd-result { display: flex; align-items: center; width: 100%; min-height: 64px; text-align: left; padding: 8px 6px; gap: 12px; border-radius: 8px; }
-.cd-result[aria-current], .cd-result:hover { background: var(--hover); }
-.cd-result:focus-visible { outline-offset: -2px; }
-.cd-result > :is(.cover,.mosaic) { width: 46px; height: 46px; flex: none; border-radius: 4px; }
-.cd-result > span:not(.cover) { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
-.cd-result > span > span { color: var(--mute); font-size: 14px; }
-.cd-result b, .cd-result > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cd-result > .ic { width: 18px; height: 18px; color: var(--mute); flex: none; }
-.cd-result[aria-current] .ic { color: var(--accent); }
 @media (max-height: 440px) {
-  .scrim:has(.cd-index) { padding: 4px; }
-  .dlg.cd-index { padding-block: 8px 2px; }
-  .cd-index .cd-dismiss { top: 0; }
-  .cd-index .field { margin-block: 8px 2px; height: 44px; }
-}
-#cd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
-.cd-empty { margin: auto; display: grid; gap: 16px; justify-items: center; text-align: center; }
-.cd-empty > .ic { width: 52px; height: 52px; color: var(--fx-soft); }
-.cd-space { position: relative; overflow-x: clip; flex: 1; min-height: 0; container-type: size; }
-#cd-stack {
-  --size: min(63vw, 84cqh, 530px);
-  position: absolute; inset: 0; display: grid; place-items: center;
-  transform: translateX(var(--pull, 0px)); transition: transform .44s cubic-bezier(.18,.79,.17,1);
-}
-.cd-case {
-  grid-area: 1/1; width: calc(var(--size) * 1.105); height: var(--size); position: relative;
-  isolation: isolate; border-radius: 1.8%; text-align: left; transform-origin: center;
-  transition: transform .56s cubic-bezier(.2,.78,.22,1);
-}
-/* As vizinhas escurecem (no tema claro, clareiam) sem ficar transparentes: uma caixa não deixa ver a que está atrás dela. */
-.cd-case::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: color-mix(in srgb, var(--disc-tint, var(--accent)) 12%, var(--bg)); opacity: 0; transition: opacity .4s;
-}
-.cd-plastic {
-  position: absolute; inset: 0; border: 1px solid var(--edge-light); border-radius: inherit;
-  background: linear-gradient(122deg, var(--steel), var(--steel-edge) 33%, var(--steel-glow) 72%, var(--steel-edge));
-  box-shadow: 0 3px 2px var(--shade), 0 22px 32px -14px var(--shade), inset 0 0 0 2px var(--edge-light);
-}
-.cd-plastic::before {
-  content: ""; position: absolute; inset: .85% auto .85% .65%; width: 8.6%; border-radius: 4% 0 0 4%;
-  background: repeating-linear-gradient(90deg, var(--glint) 0 .8px, transparent 1.2px 3px), linear-gradient(90deg, var(--case), var(--steel-edge) 12%, var(--case) 20% 92%, var(--steel-edge) 96%, var(--case));
-  box-shadow: inset 0 1px 1px var(--steel), inset 0 -2px 1px var(--shade);
-}
-.cd-plastic::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit;
-  background: linear-gradient(118deg, var(--glint), transparent 23% 44%, var(--glint) 44.2%, transparent 55% 87%, var(--glint)),
-    linear-gradient(90deg, transparent 9.1%, var(--shade) 9.3%, var(--edge-light) 9.65%, transparent 10.2% 98.3%, var(--shade) 98.6%, var(--edge-light) 99.2%, transparent);
-  box-shadow: inset 0 0 0 1px var(--glint), inset 0 0 4px var(--shade);
-}
-.cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }
-.cd-case .cd-face { position: absolute; height: 96%; aspect-ratio: 1; right: -22%; top: 2%; z-index: -1; transition: transform .56s cubic-bezier(.2,.78,.22,1); }
-.cd-case:not([data-offset="0"]) .cd-face { transform: translateX(-30%); }
-.cd-case[data-offset="0"] { z-index: 3; transform: translateX(-11%); }
-.cd-case[data-offset="-1"], .cd-case[data-offset="1"] { z-index: 2; }
-.cd-case:is([data-offset="-1"], [data-offset="1"])::after { opacity: .4; }
-.cd-case:is([data-offset="-2"], [data-offset="2"])::after { opacity: .7; }
-.cd-case[data-offset="-1"] { transform: perspective(880px) translateX(-93%) rotateY(43deg) scale(.78); }
-.cd-case[data-offset="1"] { transform: perspective(880px) translateX(93%) rotateY(-43deg) scale(.78); }
-.cd-case[data-offset="-2"] { transform: perspective(880px) translateX(-134%) rotateY(55deg) scale(.59); }
-.cd-case[data-offset="2"] { transform: perspective(880px) translateX(134%) rotateY(-55deg) scale(.59); }
-.cd-case:focus-visible { outline-offset: 6px; }
-@media (hover:hover) {
-  .cd-case[data-offset="0"] .cd-face:hover { transform: translateX(6%); }
-  .cd-case:not([data-offset="0"]):hover::after { opacity: .05; }
-}
-#cd-caption { text-align: center; padding: 0 12px 8px; }
-.cd-name, .cd-actions { display: flex; align-items: center; justify-content: center; }
-.cd-name { gap: clamp(4px, 1.8vw, 30px); }
-.cd-name > div { width: min(64vw, 480px); }
-.cd-name .ib { width: 44px; height: 44px; flex: none; }
-.cd-name :disabled, .cd-leaf :disabled { opacity: .32; }
-#fx-book small, .cd-leaf footer span {
-  font: 600 12px/1.4 ui-monospace, monospace; letter-spacing: .11em; text-transform: uppercase;
-}
-.cd-name small, .cd-name p { color: var(--fx-soft); }
-.cd-name h2 { font-size: clamp(23px, min(6.9vw, 4.3dvh), 44px); letter-spacing: -.045em; margin: 4px 0; line-height: 1.12; }
-.cd-name :is(h2,p), .cd-leaf :is(h2,p,b), .cd-print b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cd-name p { font-size: clamp(14px, 1.6vw, 17px); font-weight: 500; }
-.cd-actions { margin-top: clamp(10px, 1.9dvh, 20px); gap: 10px; }
-.cd-actions .btn { min-height: 46px; padding-inline: 20px; }
-.cd-actions .play, .cd-heading .play { width: 46px; height: 46px; flex: none; }
-.fx .cd-actions [data-book="load"] { color: var(--bg); background: var(--ink); }
-.cd-heading .play { background: var(--print); color: var(--paper); }
-@media (max-width: 370px) {
-  .fx .cd-actions .btn { padding-inline: 12px; font-size: 14px; }
-}
-.cd-actions [data-book="custom"] { width: 46px; height: 46px; flex: none; border: 1px solid var(--fx-wash); }
-@media (max-width: 409px), (max-height: 560px) and (orientation: landscape) {
-  .cd-actions { gap: 6px; }
-  .fx .cd-actions .btn { font-size: 14px; padding-inline: 10px; gap: 6px; }
-}
-@media (max-width: 339px), (max-width: 660px) and (orientation: landscape) {
-  .fx .cd-actions .btn .ic { display: none; }
+  .scrim:has(.cd-find) { padding: 0; }
+  .dlg.cd-find { height: var(--vh, 100%); padding-top: 6px; }
 }
 .dlg.cd-editor { padding: 20px; width: min(100%, 418px); max-height: 100%; }
 .cd-editor h2 { margin-bottom: 4px; }
@@ -2360,115 +2315,6 @@ button.r-ar:hover { background: var(--hover); }
   .cd-editor .acts { padding-top: 6px; }
   .cd-ed-tools { gap: 5px; }
 }
-.cd-actions .play .ic, .cd-heading .play .ic { width: 21px; height: 21px; }
-
-/* A lombada é o eixo de cada folha. No celular a página da esquerda vira o selo no alto do encarte. */
-.cd-spread {
-  display: flex; width: min(94%, 1050px); margin: auto; height: min(100%, 540px); min-height: 0;
-  padding-block: clamp(10px, 2dvh, 22px); align-self: center;
-  transform: translateX(var(--pull, 0px)); transition: transform .4s ease;
-}
-#cd-body.dragging :is(#cd-stack, .cd-spread, .cd-face) { transition: none; }
-.cd-left, .cd-leaf {
-  flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative;
-  background: var(--paper); color: var(--print); box-shadow: 0 2px var(--steel), 0 4px var(--paper), 0 12px 36px var(--shadow-box);
-  border-radius: 2px;
-}
-.cd-left { padding: 2% 3%; align-items: center; justify-content: center; background: linear-gradient(to left, var(--crease), transparent 6%), var(--paper); }
-.cd-art { flex: 1; width: 100%; min-height: 0; container-type: size; display: grid; place-items: center; }
-.cd-art > :is(.cover, .mosaic) { width: min(100cqw,100cqh); height: min(100cqw,100cqh); border-radius: 1px; }
-.cd-print { display: flex; gap: 14px; justify-content: space-between; width: 100%; padding-top: 16px; align-items: center; }
-.cd-print i { width: 72px; height: 22px; background: repeating-linear-gradient(90deg, var(--print) 0 1px, transparent 1px 3px, var(--print) 3px 6px, transparent 6px 8px, var(--print) 8px 10px, transparent 10px 14px); }
-.cd-leaf {
-  padding: 0 clamp(18px, 3vw, 42px); transform-origin: left center;
-  background: linear-gradient(to right, var(--crease), transparent 6% 98%, var(--crease)), var(--paper);
-  --ink: var(--print); --fx-soft: var(--pencil); --fx-wash: var(--rule); --accent: var(--print); --on-accent: var(--paper);
-}
-.cd-heading, .cd-leaf footer { display: flex; align-items: center; gap: 12px; flex: none; }
-.cd-heading { padding-block: clamp(12px, 2.5dvh, 32px); border-bottom: 1px solid var(--print); }
-.cd-heading > div:not(.cd-stamp) { flex: 1; }
-.cd-heading h2 { font-size: clamp(21px, 2.2vw, 32px); line-height: 1.12; letter-spacing: -.04em; margin: 4px 0; }
-.cd-heading p, .cd-row p { font-size: 14px; color: var(--pencil); }
-.cd-stamp { display: none; width: 54px; flex: none; }
-.cd-stamp :is(.cover, .mosaic) { border-radius: 2px; }
-#cd-print { position: relative; margin-inline: -6px; padding-inline: 6px; touch-action: pan-y pinch-zoom; flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; scrollbar-width: thin; }
-.cd-leaf :focus-visible { outline: 2px solid var(--print); outline-offset: -3px; }
-#cd-print .cd-words { font: 500 clamp(19px, 2vw, 25px)/1.46 Georgia, serif; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; padding-block: 16px; user-select: text; -webkit-user-select: text; }
-/* O verso cantado, como quem passou uma caneta marca-texto da cor do disco. */
-.cd-words span { --pen: transparent; background: var(--pen); box-shadow: -5px 0 var(--pen), 5px 0 var(--pen); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.cd-words.live span { cursor: pointer; }
-.cd-words .now:not(:empty) { --pen: color-mix(in srgb, var(--disc-tint) 34%, transparent); }
-@media (hover: hover) { .cd-words.live span:not(.now, :empty):hover { --pen: var(--rule); } }
-.cd-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; text-align: left; border-bottom: 1px solid var(--rule); }
-.cd-row b { display: block; font-size: 17px; letter-spacing: -.015em; }
-.cd-row > div { flex: 1; }
-.cd-row :is(span, time) { font: 13px ui-monospace, monospace; color: var(--pencil); }
-.cd-row[aria-current], .cd-row:hover { background: var(--rule); }
-.cd-row[aria-current] > span { font-weight: 800; color: var(--print); }
-.cd-leaf footer { justify-content: space-between; height: 58px; border-top: 1px solid var(--print); }
-.cd-leaf footer button { min-height: 44px; display: flex; gap: 6px; align-items: center; font-weight: 700; }
-.cd-leaf footer span { margin-inline: auto; color: var(--pencil); }
-.cd-leaf .btn { background: transparent; border-color: var(--pencil); margin-block: 8px; }
-@media (max-width: 999px) {
-  .fx.folio :is(.fx-loud, .fx-save) { display: none; }
-  .fx.folio :is(#fx-shuffle, #fx-repeat, #fx-add, #fx-like) { display: none; }
-  .fx.folio .fx-ctl { gap: 0; }
-}
-@media (max-width: 759px) {
-  .fx.folio #fx-deck { width: 42px; height: 42px; }
-  .fx.folio .fx-stage { gap: 9px; }
-  .fx.folio #fx-play { width: 46px; height: 46px; margin: 0; }
-  .fx.folio :is(#fx-prev, #fx-next) { min-width: 44px; }
-  .fx.folio .fx-wave { height: 34px; }
-  .fx.folio .fx-wave::after { content: ""; position: absolute; inset: -5px 0; }
-  .fx.folio .fx-times { min-height: 48px; }
-  .cd-left { display: none; }
-  .cd-stamp { display: block; }
-  .cd-heading p { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .cd-leaf { max-width: 520px; margin: auto; height: 100%; }
-  .cd-spread { height: 100%; }
-  .cd-case[data-offset="-1"] { transform: perspective(700px) translateX(-89%) rotateY(58deg) scale(.76); }
-  .cd-case[data-offset="1"] { transform: perspective(700px) translateX(89%) rotateY(-58deg) scale(.76); }
-}
-@media (max-width: 385px) {
-  .fx:has(#fx-nap-top:not([hidden])) .fx-classic span { display: none; }
-  .cd-leaf footer { gap: 4px; }
-}
-@media (max-height: 670px) {
-  .fx.folio .fx-wave { height: 30px; }
-  .fx.folio #fx-deck { width: 40px; height: 40px; }
-  .fx.folio .fx-stage { padding-block: 4px; }
-  #fx-book { margin-bottom: 2px; padding-block: 0 6px; }
-  .cd-actions { margin-top: 6px; }
-  .cd-name h2 { font-size: 21px; margin: 0; }
-  .cd-name small { font-size: 10px; }
-  .cd-heading { padding-block: 8px; }
-  .cd-heading h2 { font-size: 18px; }
-  .cd-leaf footer { height: 46px; }
-}
-@media (max-height: 560px) and (orientation: landscape) {
-  .fx.folio { grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "top top" "book book" "stage ctl" "wave wave"; }
-  .fx.folio .fx-top { padding-top: 0; }
-  .fx.folio :is(.fx-times,#fx-verso) { display: none; }
-  .fx.folio #fx-book { padding-bottom: 2px; }
-  .fx.folio #cd-body { flex-direction: row; align-items: center; }
-  .cd-space { height: 100%; overflow: clip; }
-  #cd-stack { --size: min(32vw, 86cqh); }
-  #cd-caption { width: 48%; padding: 0 6px; }
-  .cd-nav { margin: 0 auto; gap: 16px; }
-  .cd-name { gap: 0; }
-  .cd-stamp { display: none; }
-  .cd-spread { margin-inline: auto; padding-block: 4px; }
-  .cd-heading small, .cd-heading p { display: none; }
-  .cd-heading { padding: 0; }
-  .cd-heading h2 { font-size: 16px; }
-  .fx.folio .fx-stage { align-self: stretch; }
-}
-@media (forced-colors: active) {
-  .cd-case, .cd-leaf, .cd-switch [aria-pressed=true], .cd-row[aria-current] { outline: 2px solid ButtonText; }
-  .cd-face { forced-color-adjust: none; }
-  .cd-words .now:not(:empty) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .booting { opacity: 1; }
@@ -2479,14 +2325,14 @@ button.r-ar:hover { background: var(--hover); }
   .tr-modes button[aria-pressed="true"], .tr-lines [aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; }
   .tr-lines [aria-pressed="false"] .ic { visibility: hidden; }
   .range, .sw, .eq i, .meter i, .task-bar i, .bar-line, .bar-line i, .r-bar i, .viz-col i, .ib.mode::before, .mt-add[aria-pressed="true"]::before,
-  .chip[aria-pressed="true"], .chip.on, .seg button[aria-selected="true"], .seg button[aria-pressed="true"], .fx-chips button[aria-selected="true"], .ez-dot,
+  .chip[aria-pressed="true"], .chip.on, .seg button[aria-selected="true"], .seg button[aria-pressed="true"], .ez-dot,
   .nav a.on, .tabs a.on, .tr.on .tn, .qi.on .tn, .ln.on, .tr.drop-before, .tr.drop-after {
     forced-color-adjust: none;
     --ink: CanvasText; --bg: Canvas; --track: CanvasText; --accent: Highlight; --coral: Highlight; --viz-soft: CanvasText;
   }
   .range { --fill: Highlight; }
   .sw::after { background: Canvas; }
-  .chip[aria-pressed="true"], .chip.on, .mt-chips .chip[aria-pressed="true"], .dev .chip[aria-pressed="true"], .seg button[aria-selected="true"], .seg button[aria-pressed="true"], .fx-chips button[aria-selected="true"] { background: Highlight; color: HighlightText; }
+  .chip[aria-pressed="true"], .chip.on, .mt-chips .chip[aria-pressed="true"], .dev .chip[aria-pressed="true"], .seg button[aria-selected="true"], .seg button[aria-pressed="true"] { background: Highlight; color: HighlightText; }
   .nav a.on, .tabs a.on, .tr.on .tn, .qi.on .tn, .ln.on { background: none; color: Highlight; }
   .tr.drop-before, .tr.drop-after { color: CanvasText; }
   .tr.sel, .ez-tile[aria-pressed="true"], .choice[aria-pressed="true"], .pick.on, .lyr-hit.on, .qi.lift, .mt-r.lift, .fx-cell.lift .fx-card { outline: 2px solid Highlight; outline-offset: -2px; }

@@ -430,7 +430,7 @@ async function celular() {
     ok(await g.js(() => !document.querySelector('.dlg') && !document.querySelector('#np').hidden), 'o Voltar devia fechar só a janela');
   });
 
-  await g.step('Fluxo: “Letra” explica, liga a busca e a letra aparece ali', async () => {
+  await g.step('Modo CD: “Procurar letra” explica, liga a busca e a letra aparece ali', async () => {
     await idle(g);
     await g.js(async () => {
       V.letras.setOn(false);
@@ -442,22 +442,23 @@ async function celular() {
       V.ui.closeNp();
       V.fluxo.show(true);
     });
-    await g.p.tap('#fx-visual'); // o botão da letra no aparelho de CD
-    await g.until(() => !document.querySelector('#fx-lyr-btn').hidden && document.querySelector('#fx-lyr').hidden, null, 'o botão “Letra”, sem letra ainda');
-    await g.p.tap('#fx-lyr-btn');
+    await g.p.tap('#fx-visual'); // em Tocando, o convite fica no lugar do verso
+    await g.until(() => !document.querySelector('#fx-none').hidden && document.querySelector('#fx-lyr').hidden, null, 'o convite, sem letra ainda');
+    await g.p.tap('#fx-none');
     await g.until(() => /LRCLIB/.test(document.querySelector('.dlg')?.textContent), null, 'a explicação');
     eq(await fits(g), [], 'a explicação');
     await g.p.tap('.dlg .btn.primary');
     await g.until(() => V.fluxo.state().lyrics, null, 'a letra aparecer');
     await g.js(() => V.player.seek(21));
     await g.until((x) => document.querySelector('#fx-lyr .v-now').textContent === x, verse('Manhã', 4), 'o verso do momento');
-    await g.shot('celular 3 fluxo');
+    await g.shot('celular 3 modo cd');
   });
 
-  await g.step('Fluxo, sem letra no LRCLIB: “Letra” abre a procura com outro nome', async () => {
+  await g.step('Modo CD, sem letra no LRCLIB: o convite abre a procura com outro nome', async () => {
     await play(g, 'Sem Registro');
     await g.until(() => [...V.lib.tracks.values()].some((x) => x.title === 'Sem Registro' && x.lyrWeb), null, 'a procura terminar');
-    await g.p.tap('#fx-lyr-btn');
+    await g.until(() => !document.querySelector('#fx-none').hidden, null, 'o convite');
+    await g.p.tap('#fx-none');
     await g.until(() => document.querySelector('#lyr-q'), null, 'a janela');
     await g.p.fill('#lyr-q', 'outro nome');
     await g.p.tap('.dlg .pick-q .btn');

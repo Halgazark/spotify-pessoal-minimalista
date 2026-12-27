@@ -1,7 +1,7 @@
 /* Trilha · ordem.js
- * "A seguir" que se arruma, igual nas duas interfaces: a fila da Clássica (ao lado e em "Tocando agora") e o rio do
- * Fluxo. A lista é uma só, a de V.player.upcoming(): a fila, que a pessoa montou, e depois dela o resto de onde a
- * música veio. Cada linha ou cartão tem data-n, o lugar dele nessa lista (0 é a próxima a tocar).
+ * "A seguir" que se arruma, igual nas duas interfaces: a fila da Clássica (ao lado e em "Tocando agora") e a do Modo CD
+ * (rio.js). A lista é uma só, a de V.player.upcoming(): a fila, que a pessoa montou, e depois dela o resto de onde a
+ * música veio. Cada linha tem data-n, o lugar dela nessa lista (0 é a próxima a tocar).
  *   - arrastar muda o lugar: com o mouse, de qualquer ponto da linha; com o dedo, pela alça ≡, porque o resto da
  *     linha rola a lista;
  *   - Alt + ↑ ↓ também muda, e Delete tira;
@@ -125,7 +125,7 @@
       const was = box.scrollLeft + box.scrollTop;
       if (box.scrollHeight > box.clientHeight + 1) box.scrollTop += push(at.y, from.y, b.top, b.bottom);
       if (box.scrollWidth > box.clientWidth + 1) box.scrollLeft += push(at.x, from.x, b.left, b.right);
-      if (box.childElementCount !== up.kids) measure(); // o rio montou mais cartões
+      if (box.childElementCount !== up.kids) measure(); // o Modo CD montou mais linhas
       const me = up.cells[up.j];
       // Presa ao espaço da lista: numa coluna só anda para cima e para baixo; numa fileira, para os lados.
       const x = u.clamp(me.x + at.x - from.x + box.scrollLeft - up.scroll.x, up.min.x, up.max.x);

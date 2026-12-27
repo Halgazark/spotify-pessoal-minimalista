@@ -448,7 +448,7 @@ excluir Trio Garoa | Outra Música`;
       if (open) $('#ez-file details').open = true;
     }
   }
-  // O player: o botão da barra, a etiqueta de "Tocando agora" e a do Fluxo.
+  // O player: o botão da barra, a etiqueta de "Tocando agora" e a do Modo CD, que só aparece quando há o que dizer.
   function paintBar() {
     const n = E.now;
     const t = n && n.track;
@@ -459,7 +459,7 @@ excluir Trio Garoa | Outra Música`;
     b.setAttribute('aria-label', say ? `Equalização: ${say}` : 'Equalizador');
     b.title = (say ? `Equalização: ${say}` : 'Equalizador') + (E.empty() ? '' : ` (E ${E.on ? 'desliga' : 'liga'})`);
     for (const el of [$('#np-eq'), $('#fx-eq')]) {
-      el.hidden = !t || E.empty();
+      el.hidden = !t || E.empty() || (el.id === 'fx-eq' && !acting && !E.trying && !E.bare);
       if (el.hidden) continue;
       put(el, `${icon('eq')}<span>${esc(!E.on ? 'Desligado' : E.bare ? 'Sem a curva' : E.trying ? 'Experimentando' : acting ? n.label : 'Sem curva')}</span>`);
       el.classList.toggle('on', acting);

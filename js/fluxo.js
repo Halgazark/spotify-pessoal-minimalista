@@ -1,12 +1,14 @@
 /* Trilha · fluxo.js
- * Modo CD: a interface alternativa para ouvir, em tela cheia, por cima da Clássica (que continua igual).
+ * Modo CD: a interface alternativa para ouvir, em tela cheia, por cima da Clássica (que continua igual). São dois lugares:
+ *   - Coleção (encarte.js), com um CD em destaque, os encartes e a janela Procurar. Embaixo, o mini player;
+ *   - Tocando, com o disco (cd.js), que se arrasta para trocar de faixa, o título, a letra, a onda e os controles.
+ * No alto há sempre uma fileira só: onde se está, à esquerda (ou a seta de voltar, dentro de alguma coisa), e procurar e
+ * o ⋯ à direita. O ⋯ é o do que está na tela (F.menu): o CD em destaque, a música que toca ou a lista "A seguir" (rio.js).
  *   - o fundo usa as cores da capa, sem deslocamento ou pulsação durante a música;
- *   - Coleção abre as caixas e os encartes. Tocando mostra o disco (cd.js) e permite arrastar para trocar de faixa.
  *   - a onda da música é a barra de progresso: clique ou arraste nela para ir a qualquer ponto;
- *   - o título entra palavra por palavra, e a letra acompanha a música (verso.js), sempre embaixo da capa e do
- *     título. O tamanho da capa só depende da janela, nunca da letra;
- *   - sem ninguém mexer, os controles saem de cena e fica só a música;
- *   - embaixo, o "rio" do que ouvir (rio.js), que sobe e vira uma lista.
+ *   - o título entra palavra por palavra, e a letra acompanha a música (verso.js), sempre embaixo do disco e do
+ *     título. O tamanho do disco só depende da janela, nunca da letra;
+ *   - sem ninguém mexer, os controles saem de cena e fica só a música.
  * A escolha fica em Ajustes, "Interface" (UI.settings.layout: 'classica' ou 'fluxo'), e vale ao abrir o app.
  * Esc, ou ir para uma tela da Clássica, só esconde o Modo CD até a próxima vez.
  *
@@ -106,7 +108,10 @@
   const cv = $('#fx-cv');
   const g = cv.getContext('2d');
   const tip = $('#fx-tip');
-  const river = $('#fx-river');
+  const ctl = $('.fx-ctl', fx);
+  const cards = $('#fx-cards');
+  const back = $('#fx-back');
+  const none = $('#fx-none');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const visual = $('#fx-visual');
   const books = $('#fx-books');
@@ -114,6 +119,8 @@
   const cd = V.cd(disc);
   const clock = $('.cd-clock');
   const current = () => (P.current && L.tracks.get(P.current)) || null;
+  const folio = () => fx.classList.contains('folio'); // a Coleção está à vista
+  const mini = () => F.open || folio(); // a música que toca está no mini player
 
   function showVisual() {
     const shelf = UI.settings.visual === 'encarte';
@@ -133,19 +140,15 @@
     stir();
   };
   visual.addEventListener('click', () => F.visual('tocando'));
-  books.addEventListener('click', () => {
-    if (fx.classList.contains('folio') && $('#fx-book').classList.contains('inside')) return F.encarte.toShelf();
-    F.visual('encarte');
-  });
+  books.addEventListener('click', () => F.visual('encarte'));
 
-  // A largura do título numa linha, em em (com 2% de folga): o CSS (--one) tira dela o corpo com que ele cabe. Medida de
-  // novo quando uma fonte termina de carregar.
-  function wide() {
-    const h = $('#fx-title');
-    const s = h.dataset.text || '';
+  // A largura de um nome numa linha, em em (com 2% de folga): o CSS (--one) tira dela o corpo com que ele cabe. A do
+  // título é medida de novo quando uma fonte termina de carregar.
+  F.wide = (el, s) => {
     g.font = `800 100px ${getComputedStyle(fx).fontFamily}`;
-    h.style.setProperty('--w', Math.max(1, (g.measureText(s).width / 100 - 0.035 * s.length) * 1.02).toFixed(2));
-  }
+    el.style.setProperty('--w', Math.max(1, (g.measureText(s).width / 100 - 0.035 * s.length) * 1.02).toFixed(2));
+  };
+  const wide = () => F.wide($('#fx-title'), $('#fx-title').dataset.text || '');
   document.fonts.addEventListener('loadingdone', wide);
 
   let opener = null; // quem tinha o foco antes de abrir
@@ -180,16 +183,20 @@
       const albumId = L.albumOf.get(t.id);
       const al = t.album && albumId ? ` <span aria-hidden="true">·</span> <a data-go="album" data-id="${esc(albumId)}" tabindex="0" role="link">${esc(t.album)}</a>` : '';
       sub.innerHTML = UI.artistLinks(t, 0) + al;
-    } else sub.textContent = L.tracks.size ? 'Escolha algo para ouvir aqui embaixo.' : 'Adicione as suas músicas para começar.';
-    // "Tocando de": clicar abre as músicas dali no rio.
-    const src = !P.fromQueue && c && c.src;
-    const ctx = src && (['liked', 'mix'].includes(src.type) ? src.type : ['album', 'artist', 'playlist', 'genre', 'decade'].includes(src.type) && `${src.type}:${src.id}`);
-    $('#fx-from').innerHTML = ctx && t ? `<button type="button" class="fx-src" data-ctx="${esc(ctx)}">${UI.fromHTML()}</button>` : UI.fromHTML();
+    } else sub.textContent = '';
+    $('#fx-by').textContent = t ? L.artistName(t) : '';
+    // "A seguir" diz de onde a lista vem, e leva até lá.
+    const src = t && c && c.src;
+    const page = src && { album: 'album', playlist: 'playlist', artist: 'artista', liked: 'curtidas', mix: 'mix' }[src.type];
+    const link = page && UI.resolve(src.type + ':' + src.id); // a playlist pode já não existir
+    const name = src && src.name ? esc(src.name) : '';
+    $('#fx-from').innerHTML = !name ? '' : 'de ' + (link ? `<a data-go="${page}" data-id="${esc(src.id)}" tabindex="0" role="link">${name}</a>` : `<b>${name}</b>`);
     const [c1, c2, c3] = fieldColors(t ? L.coverColor(L.coverOf(t)) : [242, 85, 90], t ? t.album : '');
     fx.style.setProperty('--c1', c1);
     fx.style.setProperty('--c2', c2);
     fx.style.setProperty('--c3', c3);
-    for (const s of ['#fx-like', '#fx-add', '#fx-menu']) $(s).disabled = !t;
+    for (const s of ['#fx-like', '#fx-add']) $(s).disabled = !t;
+    fx.classList.toggle('quiet', !t);
     wave.setAttribute('aria-disabled', String(!t));
     if (changed) {
       setWave(calmWave(), null, true);
@@ -203,7 +210,7 @@
     const badge = $('#fx-track-number');
     const c = P.ctx;
     const i = c?.order[c.pos];
-    const ordered = !P.fromQueue && ['album', 'playlist'].includes(c?.src?.type) && c.ids[i] === P.current;
+    const ordered = !P.fromQueue && ['album', 'playlist', 'liked', 'mix'].includes(c?.src?.type) && c.ids[i] === P.current;
     const album = L.albums.get(L.albumOf.get(P.current));
     const tracks = ordered ? c.ids : album && !album.loose ? album.tracks : [];
     const pos = ordered ? i : tracks.indexOf(P.current);
@@ -226,7 +233,7 @@
     if (!reduce.matches) disc.style.transform = 'translateX(' + (s.w * .16 * Math.tanh(s.dx / s.w * 2)) + 'px)';
   }
   deck.addEventListener('pointerdown', (e) => {
-    if ((slide && slide.on) || F.open || fx.classList.contains('folio') || e.button !== 0 || !e.isPrimary) return;
+    if ((slide && slide.on) || mini() || e.button !== 0 || !e.isPrimary) return;
     slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, on: false, dx: 0, dir: 0, hist: [], calm: wasIdle };
   });
   deck.addEventListener('pointermove', (e) => {
@@ -273,12 +280,12 @@
 
   /* ---------- a onda ---------- */
   let data = calmWave(); // a onda desenhada agora
-
   let waveId = null; // de que música é a onda de verdade desenhada (null: ondulação regular)
   let morph = null; // { from, to, at, buf }: passagem de uma onda para outra
   let dirtyBars = true; // refazer o desenho das barras (tamanho ou onda mudou)
   let barPath = null;
   let lastPx = -1;
+  let lastAt = -1; // o mesmo, no traço do mini player
   let lastSec = -1;
   let lastDur = -1;
   let dragging = false;
@@ -502,7 +509,11 @@
     const cur = dragging ? dragFrac * dur : elapsedTime;
     const frac = dur ? u.clamp(cur / dur, 0, 1) : 0;
     const px = Math.round(frac * cv.width);
-    if (dirtyBars || px !== lastPx || hoverFrac !== hoverDrawn) {
+    if (mini()) {
+      // No mini player, a onda é só um traço (app.css, --at).
+      const at = Math.round(frac * 1000);
+      if (at !== lastAt) wave.style.setProperty('--at', String((lastAt = at) / 1000));
+    } else if (dirtyBars || px !== lastPx || hoverFrac !== hoverDrawn) {
       draw(frac);
       lastPx = px;
       hoverDrawn = hoverFrac;
@@ -616,25 +627,19 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => F.on && readColors());
 
   /* ---------- letra (verso.js) ---------- */
-  // Com a capa ou o rio aberto, só o verso atual. Tocar nele abre a letra inteira no lugar da capa.
+  // Só o verso atual, embaixo do título ou no mini player. Tocar nele abre a letra inteira no lugar do disco.
   const tight = matchMedia('(max-width: 759px), (max-height: 560px) and (orientation: landscape)');
   let lyrOn = true;
   let whole = false;
   let offWhole = null;
   const all = $('#fx-all');
   W.rolo(all, { on: () => F.on && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
-  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !F.open && lyrOn && !whole && !fx.classList.contains('folio') });
-  W.legenda($('#fx-verso'), { on: () => F.on && (F.open || fx.classList.contains('folio')) && lyrOn });
+  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !whole && lyrOn && !mini() });
+  W.legenda($('#fx-verso'), { on: () => F.on && !whole && lyrOn && mini() });
   function paintLyr() {
     const has = W.has();
     const open = F.on && has && whole;
     const show = has && lyrOn && !open;
-    const b = $('#fx-lyr-btn');
-    b.hidden = !has && !V.letras.stateOf(current()); // sem letra, o botão leva à busca na internet (letras.js)
-    b.setAttribute('aria-pressed', String(open || show));
-    const w = $('#fx-lyr-all');
-    w.hidden = !has;
-    w.setAttribute('aria-pressed', String(open));
     all.hidden = F.open || !open;
     // Voltar (Android) fecha a letra só enquanto ela está à vista (a próxima música pode não ter letra).
     if (open && !offWhole) offWhole = UI.onBack(() => setWhole(false));
@@ -642,8 +647,21 @@
     fx.classList.toggle('with-lyr', show);
     fx.classList.toggle('lyr-all', open);
     F.encarte?.show(F.on && UI.settings.visual === 'encarte' && !F.open && !open);
+    // Sem letra, no lugar dela fica o que dá para fazer: procurar por ela, escolher um CD ou trazer as primeiras músicas.
+    const t = current();
+    const say = t ? !has && V.letras.stateOf(t) && V.letras.whyNot(t) : L.tracks.size ? 'Escolher um CD' : 'Adicionar músicas';
+    none.hidden = !say;
+    if (none.textContent !== (say || '')) none.textContent = say || '';
+    none.classList.toggle('btn', !t);
+    none.classList.toggle('primary', !t);
+    if (t || L.tracks.size) delete none.dataset.act;
+    else none.dataset.act = 'add-menu';
     W.paint();
   }
+  none.addEventListener('click', () => {
+    if (P.current) V.letras.ask(P.current);
+    else if (!none.dataset.act) F.visual('encarte');
+  });
   // Abre ou fecha a letra inteira.
   function setWhole(on) {
     on = !!on;
@@ -655,47 +673,32 @@
     kick();
   }
   tight.addEventListener('change', () => F.on && paintLyr());
-  $('#fx-lyr-btn').addEventListener('click', () => {
-    if (!W.has()) return void V.letras.ask(painted);
-    lyrOn = whole ? false : !lyrOn;
-    if (whole) return setWhole(false);
-    flip(paintLyr);
-    kick();
-  });
-  $('#fx-lyr-all').addEventListener('click', () => {
-    if (whole) lyrOn = true; // volta para a letra embaixo do título
-    setWhole(!whole);
-  });
-  // Os versos também são botões: abrem a letra inteira; com o rio aberto, descem o rio. Pelo teclado, o foco vai para o
-  // botão que continua à vista.
+  // O verso também é um botão: abre a letra inteira. Pelo teclado, o foco vai para a seta que a fecha.
   const toLyr = (e) => {
     F.rio.rise(false);
     setWhole(true);
-    if (!e.detail) $('#fx-lyr-all').focus();
+    if (!e.detail) refocus('#fx-back');
   };
   $('#fx-lyr').addEventListener('click', toLyr);
   $('#fx-verso').addEventListener('click', toLyr);
 
   /* ---------- só a música: sem ninguém mexer, os controles saem de cena ---------- */
-  // Tocando, depois de um tempo parado, ficam a capa, o título, a letra e a onda (no toque, também tocar,
+  // Tocando, depois de um tempo parado, ficam o disco, o título, a letra e a onda (no toque, também tocar,
   // anterior e próxima). Mexer o mouse, tocar na tela ou usar uma tecla traz tudo de volta. No toque, usar o
   // que continua à vista (os três botões, a onda, arrastar a capa) não traz: dá para ficar assim ouvindo.
   const REST = UI.FINE ? 5000 : 10000;
   let restT = 0;
   let wasIdle = false; // como estava antes do toque de agora (o próprio toque já traz os controles)
   let at = null;
-  const busy = () => {
-    const a = document.activeElement;
-    return dragging || !!slide || F.open || document.hidden || !!document.querySelector('.menu, .scrim') || (!!a && (a.id === 'fx-q' || (river.contains(a) && a.matches(':focus-visible'))));
-  };
+  const busy = () => dragging || !!slide || mini() || document.hidden || !!document.querySelector('.menu, .scrim');
   function arm() {
     clearTimeout(restT);
-    if (F.on && P.isPlaying() && !fx.classList.contains('folio')) restT = setTimeout(rest, REST);
+    if (F.on && P.isPlaying() && !folio()) restT = setTimeout(rest, REST);
   }
   function rest(asked) {
     clearTimeout(restT);
     if (!F.on || !P.current || (asked !== true && !P.isPlaying())) return; // sem música, não há o que deixar na tela
-    if (busy() || fx.classList.contains('folio')) return arm();
+    if (busy()) return arm();
     fx.classList.add('idle');
     kick();
   }
@@ -711,13 +714,13 @@
   const resting = (e) => F.on && e.pointerType !== 'mouse' && fx.classList.contains('idle');
   document.addEventListener('pointerdown', (e) => (resting(e) ? (wasIdle = true) : F.on && stir()), { capture: true, passive: true });
   // Os controles só voltam depois do clique do mesmo toque: antes, ele cairia no que acabou de aparecer
-  // debaixo do dedo (um cartão invisível até ali começaria a tocar). E se o clique atrasar, não vale.
+  // debaixo do dedo (um botão invisível até ali agiria). E se o clique atrasar, não vale.
   for (const n of ['pointerup', 'pointercancel'])
     document.addEventListener(n, (e) => resting(e) && !(slide && slide.on) && !e.target.closest('.fx-main, .fx-wave') && setTimeout(() => F.on && stir(), 60), { capture: true, passive: true });
   fx.addEventListener(
     'click',
     (e) => {
-      if (!wasIdle || !e.detail || e.pointerType === 'mouse' || !e.target.closest('.fx-top, .fx-river, .fx-pills, .fx-save, .fx-loud, #fx-shuffle, #fx-repeat')) return;
+      if (!wasIdle || !e.detail || e.pointerType === 'mouse' || !e.target.closest('.fx-top, .fx-save, .fx-loud, #fx-none, #fx-eq, #fx-shuffle, #fx-repeat')) return;
       e.preventDefault();
       e.stopPropagation();
     },
@@ -735,11 +738,11 @@
   );
 
   /* ---------- mudanças grandes de disposição ---------- */
-  // O rio que sobe, a letra inteira: cada parte desliza de onde estava para onde ficou. Mede antes, muda,
-  // mede depois e anima só a diferença, com transform (nada se rearranja a cada quadro).
+  // A lista que abre, a letra inteira, o mini player que vira o aparelho: cada parte desliza de onde estava para onde
+  // ficou. Mede antes, muda, mede depois e anima só a diferença, com transform (nada se rearranja a cada quadro).
   function flip(change) {
-    const parts = [deck, fx.querySelector('.fx-type'), wave, fx.querySelector('.fx-ctl'), river];
-    const fromBook = fx.classList.contains('folio');
+    const parts = [deck, $('.fx-type', fx), wave, ctl, cards];
+    const small = mini();
     const was = parts.map((el) => el.getBoundingClientRect());
     change();
     if (!F.on || reduce.matches || !fx.animate) return;
@@ -750,9 +753,9 @@
       const b = el.getBoundingClientRect();
       if (!b.width || !b.height) return;
       const opt = { id: 'flip', duration: 440, easing: 'cubic-bezier(.2,.8,.2,1)' };
-      // No rodapé da coleção os controles estão à direita e mudam de largura ao abrir a lista.
-      const controls = el.classList.contains('fx-ctl') && fromBook !== fx.classList.contains('folio');
-      if (!a.width || !a.height || controls) return void el.animate([{ opacity: 0 }, { opacity: 1 }], opt);
+      // Entre o mini player e Tocando, a onda e os controles são outros: aparecem no lugar novo.
+      const other = (el === ctl || el === wave) && small !== mini();
+      if (!a.width || !a.height || other) return void el.animate([{ opacity: 0 }, { opacity: 1 }], opt);
       const k = el === deck ? a.width / b.width : 1;
       const dx = a.left - b.left;
       const dy = a.top - b.top;
@@ -762,21 +765,41 @@
   }
 
   /* ---------- tela inteira de verdade (só no computador) ---------- */
-  const scr = $('#fx-screen');
-  scr.hidden = !(UI.FINE && document.fullscreenEnabled);
+  const canFull = UI.FINE && document.fullscreenEnabled;
   let mine = false; // foi o Modo CD que pôs em tela inteira: ao sair dele, volta ao normal
   F.screen = () => {
-    if (scr.hidden) return;
+    if (!canFull) return;
     if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {});
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => (mine = true), () => {});
   };
-  scr.addEventListener('click', F.screen);
   document.addEventListener('fullscreenchange', () => {
-    const on = !!document.fullscreenElement;
-    if (!on) mine = false;
-    scr.setAttribute('aria-pressed', String(on));
-    scr.setAttribute('aria-label', on ? 'Sair da tela inteira' : 'Tela inteira');
+    if (!document.fullscreenElement) mine = false;
   });
+
+  /* ---------- o ⋯ do alto ---------- */
+  // O do que está na tela. No fim, o que vale para o Modo CD inteiro.
+  F.menu = (el) => {
+    const t = folio() ? null : current();
+    const mode = [
+      ...(canFull ? [{ label: document.fullscreenElement ? 'Sair da tela inteira' : 'Tela inteira', icon: 'expand', key: 'F', run: F.screen }] : []),
+      { label: 'Interface Clássica', icon: 'layout', key: UI.FINE ? 'V' : '', run: () => F.setLayout('classica', { tell: true }) },
+    ];
+    if (F.encarte.open) return F.encarte.menu(el, mode);
+    if (F.open || !t) {
+      const own = F.rio.items();
+      return UI.menu(el, [...own, ...(own.length ? ['-'] : []), ...mode], own.length ? 'A seguir' : 'Modo CD');
+    }
+    UI.trackMenu(el, t.id, null, 0, {
+      first: $('#fx-add').offsetParent ? [] : [{ label: 'Adicionar à playlist', icon: 'plus', sub: UI.playlistSub([t.id]) }],
+      last: [...(W.has() ? [{ label: lyrOn ? 'Esconder a letra' : 'Mostrar a letra', icon: 'mic', run: toggleLyr }] : []), '-', ...mode],
+    });
+  };
+  function toggleLyr() {
+    lyrOn = !lyrOn;
+    if (whole) return setWhole(false);
+    flip(paintLyr);
+    kick();
+  }
 
   /* ---------- abrir, fechar e escolher a interface ---------- */
   const visible = (el) => el && el.offsetParent !== null && el;
@@ -798,7 +821,6 @@
       size();
       readColors();
       paint();
-      F.rio.start();
       paintLyr();
       const t = current();
       if (t && waveId !== t.id) loadPeaks(t);
@@ -840,7 +862,7 @@
     paintChoice();
     V.emit('fluxo', on);
   };
-  // Escolha explícita (Ajustes, botão "Clássica", botão de CD, tecla V): guarda para a próxima vez.
+  // Escolha explícita (Ajustes, o ⋯ do Modo CD, o botão de CD, a tecla V): guarda para a próxima vez.
   F.setLayout = (v, o = {}) => {
     v = v === 'fluxo' ? 'fluxo' : 'classica';
     if (UI.settings.layout !== v) {
@@ -852,8 +874,17 @@
     if (was && !F.on && o.tell) UI.toast(UI.mobile.matches ? 'Interface Clássica. O Modo CD volta pelo botão de CD do Tocando agora ou em Ajustes.' : 'Interface Clássica. O Modo CD volta pelo botão de CD no player ou pela tecla V.', { ms: 5000 });
     paintChoice();
   };
-  // Esc: fecha só o que está aberto dentro do Modo CD (a letra inteira, um álbum, o rio). false: não havia nada.
-  F.back = () => (offWhole ? (setWhole(false), true) : F.rio.back() || F.encarte?.back());
+  // Quem estava num controle que saiu da tela continua no que ficou no lugar dele: o primeiro destes que estiver à vista.
+  const refocus = (F.refocus = (...sels) => sels.map((s) => $(s)).find(visible)?.focus({ preventScroll: true }));
+  // A seta do alto e o Esc: fecham só o que está aberto dentro do Modo CD (a letra inteira, "A seguir", um encarte).
+  // false: não havia nada.
+  F.back = () => {
+    if (!offWhole) return F.rio.back() || !!F.encarte?.back();
+    setWhole(false);
+    refocus(mini() ? '#fx-verso' : '#fx-lyr');
+    return true;
+  };
+  back.addEventListener('click', F.back);
   // Esta cópia parou (copias.js): nada de tela acesa nem relógio correndo.
   F.sleep = () => {
     clearTimeout(restT);
@@ -889,10 +920,10 @@
     else quietT = setTimeout(() => F.on && !P.isPlaying() && !P.loading && stir(), 900);
   });
   V.on('time', kick);
-  V.on('library', () => F.on && paint());
+  V.on('library', () => F.on && (paint(), paintLyr()));
   V.on('art', () => F.on && paint());
   V.on('playlists', () => { if (F.on && P.ctx?.src?.type === 'playlist') paint(); });
   V.on('letra', () => F.on && (paintLyr(), kick()));
-  V.on('lyrics', (id) => F.on && id === painted && paintLyr()); // a busca na internet começou ou acabou: o botão "Letra"
+  V.on('lyrics', (id) => F.on && id === painted && paintLyr()); // a busca na internet começou ou acabou
   V.on('view', paintChoice);
 })();

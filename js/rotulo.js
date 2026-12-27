@@ -37,8 +37,8 @@
   function playing(t) {
     if (!t) return null;
     const p = V.player;
-    const src = p.ctx?.src;
-    const pl = !p.fromQueue && src?.type === 'playlist' && L.playlists.get(src.id);
+    const src = !p.fromQueue && p.ctx?.src;
+    const pl = src && (src.type === 'playlist' ? L.playlists.get(src.id) : ['liked', 'mix'].includes(src.type) && UI.mixtape(src.type));
     if (pl) return edition(pl, true);
     const album = L.albums.get(L.albumOf.get(t.id));
     if (album && !album.loose) return edition(album, false);

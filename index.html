@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="1.9.24">
+<meta name="versao" content="2.0">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -177,44 +177,30 @@
   </div>
 </section>
 
-<!-- Modo CD (js/fluxo.js; o rio de baixo, js/rio.js): a interface alternativa, em tela cheia por cima da Clássica. -->
+<!-- Modo CD: a interface alternativa, em tela cheia por cima da Clássica. Coleção (js/encarte.js), Tocando (js/fluxo.js)
+     e "A seguir" (js/rio.js) têm o mesmo esqueleto: uma fileira em cima, o conteúdo e, fora de Tocando, o mini player. -->
 <section class="fx" id="fx" aria-label="Modo CD" hidden>
   <div class="fx-field" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="fx-top">
-    <div class="fx-brand">
-      <span class="logo" aria-hidden="true"></span><span>Modo CD</span>
-      <div class="fx-tabs" role="group" aria-label="Modo CD">
-        <button id="fx-books" type="button" aria-controls="fx-book">Coleção</button>
-        <button id="fx-visual" type="button" aria-controls="fx-stage">Tocando</button>
-      </div>
+    <button class="ib" id="fx-back" type="button" aria-label="Voltar" title="Voltar (Esc)"><i data-ic="left"></i></button>
+    <div class="fx-tabs" id="fx-places" role="group" aria-label="Modo CD">
+      <button id="fx-books" type="button" aria-controls="fx-book">Coleção</button>
+      <button id="fx-visual" type="button" aria-controls="fx-stage">Tocando</button>
     </div>
+    <div class="fx-tabs" id="cd-pages" role="group" aria-label="Encarte">
+      <button type="button" data-book="tracks">Faixas</button>
+      <button type="button" data-book="lyrics">Letras</button>
+    </div>
+    <h2 class="fx-ahead" id="fx-ahead">A seguir</h2>
     <p class="fx-from" id="fx-from"></p>
     <div class="fx-acts">
-      <button class="fx-pill nap" id="fx-nap-top" data-act="nap" aria-haspopup="menu" hidden><i data-ic="moon"></i><span></span></button>
-      <button class="ib" id="fx-menu" data-act="np-menu" aria-label="Mais opções da música" aria-haspopup="menu"><i data-ic="more"></i></button>
-      <button class="ib" id="fx-screen" aria-label="Tela inteira" aria-pressed="false" title="Tela inteira (F)" hidden><i data-ic="expand"></i></button>
-      <button class="btn sm fx-classic" aria-label="Voltar à Clássica" data-act="layout-classic" title="Voltar para a interface Clássica (V)"><i data-ic="layout"></i><span>Clássica</span></button>
+      <button class="fx-pill nap" id="fx-nap" data-act="nap" aria-haspopup="menu" hidden><i data-ic="moon"></i><span></span></button>
+      <button class="ib" id="fx-search" type="button" data-book="find" aria-label="Procurar" aria-haspopup="dialog" title="Procurar (/)"><i data-ic="search"></i></button>
+      <button class="ib" id="fx-menu" type="button" data-act="fx-menu" aria-label="Mais opções" aria-haspopup="menu" title="Mais opções"><i data-ic="more"></i></button>
     </div>
   </header>
-  <section id="fx-book" aria-label="Encartes dos CDs" hidden>
-    <div class="cd-nav">
-      <button class="ib" type="button" data-book="search" aria-label="Buscar na biblioteca" title="Buscar"><i data-ic="search"></i></button>
-      <button type="button" class="cd-back" data-book="shelf" aria-label="Voltar às capas"><i data-ic="left"></i>Capas</button>
-      <div class="cd-switch cd-pages" role="group" aria-label="Encarte">
-        <button type="button" data-book="tracks">Faixas</button>
-        <button type="button" data-book="lyrics">Letras</button>
-      </div>
-      <div class="cd-switch" role="group" aria-label="Coleção">
-        <button type="button" data-book="album">Álbuns</button>
-        <button type="button" data-book="playlist">Playlists</button>
-      </div>
-      <button class="ib" type="button" data-book="queue" aria-label="A seguir" title="A seguir"><i data-ic="queue"></i></button>
-    </div>
-    <div class="cd-tools" hidden>
-      <button type="button" data-book="sort" aria-haspopup="menu"><i data-ic="sort"></i><span>Ordenar</span><i data-ic="down"></i></button>
-      <button type="button" data-book="artist" aria-haspopup="dialog"><i data-ic="artist"></i><span>Artistas</span></button>
-      <button type="button" data-book="index" aria-haspopup="dialog"><i data-ic="list"></i>Lista</button>
-    </div>
+  <section id="fx-book" aria-label="Coleção de CDs" hidden>
+    <button type="button" id="cd-only" data-book="all" hidden></button>
     <div id="cd-body"></div>
   </section>
   <div class="fx-stage" id="fx-stage">
@@ -237,30 +223,27 @@
     <div class="fx-type">
       <h2 class="fx-title" id="fx-title">Nada tocando</h2>
       <p class="fx-sub" id="fx-sub"></p>
+      <p class="fx-by" id="fx-by"></p>
       <button class="verso" id="fx-lyr" title="Ver a letra inteira" hidden></button>
+      <button class="fx-none" id="fx-none" type="button" hidden></button>
       <div class="rolo" id="fx-all" role="group" aria-label="Letra" hidden></div>
     </div>
   </div>
+  <button class="verso one" id="fx-verso" title="Ver a letra" hidden></button>
   <div class="fx-wave" id="fx-wave" role="slider" tabindex="0" aria-label="Posição na música" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="0:00 de 0:00">
     <canvas id="fx-cv" aria-hidden="true"></canvas>
     <span class="fx-tip" id="fx-tip" hidden></span>
   </div>
-  <button class="verso one" id="fx-verso" title="Ver a letra" hidden></button>
   <div class="fx-times">
     <span class="t" id="fx-cur">0:00</span>
-    <div class="fx-pills">
-      <button class="fx-pill" id="fx-lyr-btn" aria-pressed="true" aria-label="Letra" hidden><i data-ic="mic"></i><span>Letra</span></button>
-      <button class="fx-pill" id="fx-lyr-all" aria-pressed="false" aria-label="Letra inteira" title="Letra inteira" hidden><i data-ic="lines"></i></button>
-      <button class="fx-pill" id="fx-eq" data-act="eq" data-key="now" hidden></button>
-      <button class="fx-pill nap" id="fx-nap" data-act="nap" aria-haspopup="menu" hidden><i data-ic="moon"></i><span></span></button>
-      <button class="fx-pill" id="fx-share" data-act="share-clip" aria-label="Compartilhar trecho" title="Compartilhar trecho: um cartão ou um vídeo com os versos" hidden><i data-ic="share"></i><span>Compartilhar trecho</span></button>
-    </div>
+    <button class="fx-pill" id="fx-eq" data-act="eq" data-key="now" hidden></button>
     <span class="t" id="fx-dur">0:00</span>
   </div>
   <div class="fx-ctl">
     <div class="fx-save">
       <button class="ib like" id="fx-like" data-act="like-current" aria-label="Curtir" aria-pressed="false" title="Curtir (L)"><i data-ic="heart"></i></button>
       <button class="ib" id="fx-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu" title="Adicionar à playlist (A)"><i data-ic="plus"></i></button>
+      <button class="fx-pill" id="fx-share" data-act="share-clip" aria-label="Compartilhar trecho" title="Compartilhar trecho: um cartão ou um vídeo com os versos" hidden><i data-ic="share"></i><span>Compartilhar trecho</span></button>
     </div>
     <div class="fx-main">
       <button class="ib mode" id="fx-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false" title="Aleatório (S)"><i data-ic="shuffle"></i></button>
@@ -270,31 +253,12 @@
       <button class="ib mode" id="fx-repeat" data-act="repeat-cycle" aria-label="Repetir: desligado" title="Repetir (R)"><i data-ic="repeat"></i></button>
     </div>
     <div class="fx-loud">
+      <button class="fx-pill" id="fx-queue" type="button" aria-label="A seguir" title="A seguir (Q)"><i data-ic="queue"></i><span>A seguir</span></button>
       <button class="ib" id="fx-mute" data-act="mute" aria-label="Silenciar" title="Silenciar (M)"><i data-ic="vol"></i></button>
       <input class="range vol" type="range" id="fx-vol" min="0" max="100" step="1" value="100" aria-label="Volume">
     </div>
   </div>
-  <div class="fx-river" id="fx-river">
-    <div class="fx-head">
-      <div class="fx-chips" id="fx-chips" role="tablist" aria-label="O que ouvir">
-        <button role="tab" id="fx-chip-next" data-chip="next" aria-controls="fx-panel" aria-selected="false" tabindex="-1">A seguir</button>
-        <button role="tab" id="fx-chip-mix" data-chip="mix" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Mix do dia</button>
-        <button role="tab" id="fx-chip-recent" data-chip="recent" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Recentes</button>
-        <button role="tab" id="fx-chip-albums" data-chip="albums" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Álbuns</button>
-        <button role="tab" id="fx-chip-artists" data-chip="artists" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Artistas</button>
-        <button role="tab" id="fx-chip-playlists" data-chip="playlists" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Playlists</button>
-        <button role="tab" id="fx-chip-liked" data-chip="liked" aria-controls="fx-panel" aria-selected="false" tabindex="-1">Curtidas</button>
-        <button role="tab" id="fx-chip-search" data-chip="search" aria-controls="fx-panel" aria-selected="false" tabindex="-1"><i data-ic="search"></i>Buscar</button>
-      </div>
-      <div class="fx-into" id="fx-into" hidden></div>
-      <div class="fx-tools" id="fx-tools"></div>
-      <button class="ib fx-rise" id="fx-rise" aria-label="Abrir a lista" aria-expanded="false" aria-controls="fx-panel" title="Abrir a lista"><i data-ic="down"></i></button>
-    </div>
-    <div class="fx-panel" id="fx-panel" role="tabpanel">
-      <div class="fx-find" id="fx-find" hidden><label class="fx-q"><i data-ic="search"></i><input id="fx-q" type="search" placeholder="Música, artista ou álbum" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca"></label></div>
-      <div class="fx-cards" id="fx-cards"></div>
-    </div>
-  </div>
+  <div class="fx-cards" id="fx-cards" role="region" aria-labelledby="fx-ahead" hidden></div>
 </section>
 
 <div class="task" id="task" hidden>

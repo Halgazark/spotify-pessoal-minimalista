@@ -1,6 +1,6 @@
 // O que está tocando e o que vem a seguir (1.9.11), num Chromium de verdade. "A seguir" se arruma (js/ordem.js): as
 // contas do player com operações ao acaso contra um modelo, e a lista de verdade com o mouse, o teclado e o dedo, na
-// fila da Clássica (ao lado e em "Tocando agora") e no rio do Fluxo. O botão de tocar vira o de pausar no que está
+// fila da Clássica (ao lado e em "Tocando agora") e no Modo CD. O botão de tocar vira o de pausar no que está
 // tocando, a playlist que toca acompanha o que se põe e tira dela, e a busca encontra playlists. E o aleatório: cada música
 // toca uma vez só, e no fim ele para.
 //
@@ -273,61 +273,39 @@ async function classica() {
   await g.close();
 }
 
-/* =================== o rio do Fluxo, no computador =================== */
+/* =================== "A seguir" no Modo CD, no computador =================== */
 async function rio() {
-  const g = await t.open('rio', { viewport: { width: 1360, height: 1000 } });
+  const g = await t.open('modo cd', { viewport: { width: 1360, height: 820 } });
   const { js, step, p, until } = g;
   const C = (n) => `#fx-cards [data-n="${n}"]`;
   let list;
-  await step('na fileira, o cartão puxado para o lado muda de lugar', async () => {
+  await step('a linha puxada muda de lugar, sem tocar nada; um clique nela toca', async () => {
     list = await set(g, 1);
-    await js(() => { V.ui.settings.visual = 'tocando'; V.fluxo.show(true); });
-    await js(() => V.fluxo.chip('next'));
+    await js(() => { V.ui.settings.visual = 'tocando'; V.fluxo.show(true); V.fluxo.ahead(); });
     await p.waitForTimeout(500);
-    ok(await p.locator(C(3)).isVisible(), 'a fileira devia estar à vista nesta janela');
-    await pull(g, C(3), C(1));
-    eq(await ahead(g), (list = moved(list, 3, 1)), 'na fileira');
-  });
-  await step('com o rio aberto, os cartões se arrumam na grade: de uma linha para a outra', async () => {
-    await js(() => V.fluxo.rio.rise(true));
-    await p.waitForTimeout(600);
-    const cols = await js(() => { const c = [...document.querySelectorAll('.fx-cell')]; return c.filter((x) => x.offsetTop === c[0].offsetTop).length; });
-    ok(cols >= 3, 'a grade devia ter várias colunas: ' + cols);
+    ok(await p.locator(C(3)).isVisible(), 'a lista devia estar à vista');
     const now = await js(() => V.player.current);
-    await pull(g, C(cols + 1), C(2));
-    eq(await ahead(g), (list = moved(list, cols + 1, 2)), 'subir de linha');
-    await pull(g, C(1), C(cols));
-    eq(await ahead(g), (list = moved(list, 1, cols)), 'descer de linha');
+    await pull(g, C(3), C(1));
+    eq(await ahead(g), (list = moved(list, 3, 1)), 'subir duas');
+    await pull(g, C(1), C(4));
+    eq(await ahead(g), (list = moved(list, 1, 4)), 'descer três');
     ok((await js(() => V.player.current)) === now, 'arrastar não devia tocar nada');
     await p.click(`${C(2)} .cover`);
-    await until((x) => V.lib.tracks.get(V.player.current).title === x, list[2], 'o clique tocar o cartão');
+    await until((x) => V.lib.tracks.get(V.player.current).title === x, list[2], 'o clique tocar a linha');
     await js(() => V.player.pause());
   });
-  await step('teclado no rio: Alt + ↑ ↓ e Delete, com o foco na mesma música', async () => {
+  await step('teclado: ↑ ↓, Home e End andam pela lista; Alt + ↑ ↓ e Delete arrumam, com o foco na mesma música', async () => {
     list = await set(g, 1);
     await p.waitForTimeout(150);
-    await p.focus('#fx-chip-next');
-    for (const k of ['ArrowDown', 'Home', 'ArrowRight', 'ArrowRight']) await p.keyboard.press(k);
-    const at = () => js(() => [document.activeElement.querySelector('b').textContent, +document.activeElement.dataset.i]);
+    await js(() => V.fluxo.ahead(true));
+    for (const k of ['End', 'Home', 'ArrowDown', 'ArrowDown']) await p.keyboard.press(k);
+    const at = () => js(() => [document.activeElement.querySelector('b').textContent, +document.activeElement.closest('.fx-cell').dataset.n]);
     const x = list[2];
-    eq(await at(), [x, 2], 'o terceiro cartão');
+    eq(await at(), [x, 2], 'a terceira linha');
     await p.keyboard.press('Alt+ArrowDown');
     eq([await ahead(g), await at()], [moved(list, 2, 3), [x, 3]], 'Alt + ↓');
     await p.keyboard.press('Delete');
     eq([(await ahead(g)).includes(x), (await at())[1]], [false, 3], 'Delete');
-  });
-  await step('noutra aba do rio, nada se arrasta', async () => {
-    await js(() => V.fluxo.chip('mix'));
-    await p.waitForTimeout(200);
-    list = await ahead(g);
-    ok(!(await p.locator('#fx-cards [data-n]').count()), 'os cartões do mix não são de "A seguir"');
-    const [x, y] = await mid(g, '#fx-cards .fx-cell:nth-child(1) .cover');
-    await p.mouse.move(x, y);
-    await p.mouse.down();
-    await p.mouse.move(x + 320, y + 5, { steps: 5 });
-    ok(!(await js(() => document.querySelector('.moving, .lift'))), 'nada devia levantar');
-    await p.mouse.up();
-    eq(await ahead(g), list, 'a lista');
   });
   await g.close();
 }
@@ -347,7 +325,7 @@ async function celular() {
   const top = (sel) => js((s) => document.querySelector(s).scrollTop, sel);
   for (const [where, box, show] of [
     ['em “Tocando agora”', '#np-panel', () => js(() => V.ui.openNp('queue'))],
-    ['no rio do Fluxo', '#fx-cards', () => js(() => (V.ui.closeNp(), V.fluxo.show(true), V.fluxo.chip('next'), V.fluxo.rio.rise(true)))],
+    ['no Modo CD', '#fx-cards', () => js(() => (V.ui.closeNp(), V.fluxo.show(true), V.fluxo.ahead()))],
   ]) {
     const R = (n) => `${box} [data-n="${n}"]`;
     await step(`${where}, a alça ≡ muda a ordem com o dedo, e puxar o resto da linha rola a lista`, async () => {
@@ -409,11 +387,11 @@ async function celular() {
       eq(await ahead(g), list, 'tirar pelo ⋯');
     });
   }
-  await step('no rio, puxar a alça da primeira música para baixo não fecha a lista', async () => {
+  await step('no Modo CD, puxar a alça da primeira música para baixo não fecha a lista', async () => {
     list = await set(g);
     await js(() => (document.querySelector('#fx-cards').scrollTop = 0));
     await drag('#fx-cards [data-n="0"]', '#fx-cards [data-n="3"]');
-    ok(await js(() => V.fluxo.state().open), 'o rio fechou');
+    ok(await js(() => V.fluxo.state().open), 'a lista fechou');
     eq(await ahead(g), moved(list, 0, 3), 'descer três');
   });
   await g.close();
@@ -464,21 +442,25 @@ async function tocando() {
     await g.playing();
     eq([await face(fab(mine)), await face(fab(other))], [['play', 'Tocar Janela Aberta'], ['pause', 'Pausar Maré Mansa']], 'depois de trocar');
   });
-  await step('no rio do Fluxo, o ▶ do álbum aberto e o do cartão também', async () => {
-    const id = await album('Maré Mansa');
-    await js(() => (V.fluxo.show(true), V.fluxo.chip('albums'), V.fluxo.rio.rise(true)));
-    await p.waitForTimeout(600);
-    const side = `#fx-cards .fx-side[data-ctx="album:${id}"]`;
-    eq(await face(side), ['pause', 'Pausar o álbum Maré Mansa, Trio Maresia'], 'o cartão do que toca');
-    await p.click(side);
-    await shows(side, 'play');
-    ok(!(await now()).on, 'o cartão devia pausar');
-    await js((id) => V.fluxo.openInto('album:' + id), id);
-    await p.waitForSelector('#fx-into .play');
+  await step('no encarte do Modo CD, o ▶ do CD que toca também; o de outro CD troca de música', async () => {
+    const [mine, other] = [await album('Maré Mansa'), await album('Janela Aberta')];
+    const open = async (id) => {
+      await js((id) => (V.fluxo.show(true), V.fluxo.encarte.pick('album:' + id)), id);
+      await p.waitForSelector(`.cd-leaf .play[data-ctx="album:${id}"]`);
+    };
+    await open(mine);
+    eq((await face('.cd-leaf .play'))[0], 'pause', 'o CD que toca');
+    await p.click('.cd-leaf .play');
+    await shows('.cd-leaf .play', 'play');
     const was = await now();
-    await p.click('#fx-into .play');
+    ok(!was.on, 'o botão do encarte devia pausar');
+    await p.click('.cd-leaf .play');
     await g.playing();
-    eq([(await face('#fx-into .play'))[0], (await now()).id], ['pause', was.id], 'o botão do álbum aberto');
+    eq([(await face('.cd-leaf .play'))[0], (await now()).id], ['pause', was.id], 'e continuar a mesma música');
+    await open(other);
+    eq((await face('.cd-leaf .play'))[0], 'play', 'o de outro CD');
+    await p.click('.cd-leaf .play');
+    await until((id) => V.player.isPlaying() && V.player.ctx.src.id === id, other, 'tocar o outro CD');
     await js(() => V.fluxo.show(false));
   });
   await step('a playlist que toca acompanha o que se põe e se tira dela; o que saiu de "A seguir" à mão não volta', async () => {
@@ -512,16 +494,16 @@ async function tocando() {
     ok((await ahead(g)).includes((await names([ids[9]]))[0]), 'com o aleatório, também entra');
     await js(() => V.player.setShuffle(false));
   });
-  await step('a busca encontra playlists pelo nome, na Clássica e no Fluxo', async () => {
+  await step('a busca encontra playlists pelo nome, na Clássica e no Modo CD', async () => {
     await js(() => V.ui.setQuery('mirante'));
     await p.waitForSelector('#results .best');
     eq(await js(() => [document.querySelector('#results .best .nm').textContent, document.querySelector('#results .best .fab').dataset.ctx === 'playlist:' + window.__pl.id]), ['Noite no Mirante', true], 'o melhor resultado');
     await p.click('#results .best .nm');
     await until(() => V.ui.route.v === 'playlist' && V.ui.route.id === window.__pl.id, null, 'abrir a playlist');
-    await js(() => (V.fluxo.show(true), V.fluxo.chip('search', true)));
-    await p.fill('#fx-q', 'mirante');
-    await until(() => [...document.querySelectorAll('#fx-cards .fx-card b')].some((b) => b.textContent === 'Noite no Mirante'), null, 'aparecer no rio');
-    await js(() => V.fluxo.show(false));
+    await js(() => (V.fluxo.show(true), V.fluxo.encarte.find()));
+    await p.fill('.cd-find input', 'mirante');
+    await until(() => [...document.querySelectorAll('.cd-find .fx-card b')].some((b) => b.textContent === 'Noite no Mirante'), null, 'aparecer em Procurar');
+    await js(() => (V.ui.closeDialogs(), V.fluxo.show(false)));
   });
   await g.close();
 }
@@ -801,24 +783,25 @@ async function aleatorio() {
     eq([await cur(), await rest()], [heard[3], order], 'com o estado da versão anterior');
     eq([await back(), await back(), await back()], [heard[2], heard[1], heard[0]], 'voltar pelas que tinham tocado');
   });
-  await step('no Fluxo e na Clássica, o botão mostra o mesmo estado, e "A seguir" muda na hora', async () => {
+  await step('no Modo CD e na Clássica, o botão mostra o mesmo estado, e "A seguir" muda na hora', async () => {
     await begin();
     await walk(2);
     const shown = () => js(() => [...document.querySelectorAll('[data-act="shuffle-toggle"]')].map((b) => b.getAttribute('aria-pressed')));
-    await js(() => (V.ui.settings.visual = 'tocando', V.fluxo.show(true), V.fluxo.chip('next')));
+    await js(() => (V.ui.settings.visual = 'tocando', V.fluxo.show(true)));
     await p.waitForTimeout(500);
     await p.click('#fx-shuffle');
     ok((await shown()).every((v) => v === 'true'), 'todos os botões deviam acender');
-    // Os cinco primeiros cartões do rio são o que vem a seguir de verdade.
+    await js(() => V.fluxo.ahead());
+    // As cinco primeiras linhas são o que vem a seguir de verdade.
     const cards = (why) =>
       until(() => {
         const next = V.player.upcoming(5).next.map((id) => V.lib.tracks.get(id).title);
         return [...document.querySelectorAll('#fx-cards .fx-cell[data-n] b')].slice(0, 5).map((b) => b.textContent).join() === next.join();
       }, null, why);
-    await cards('os cartões mudarem com ele ligado');
-    await p.click('#fx-shuffle');
+    await cards('a lista mudar com ele ligado');
+    await p.keyboard.press('s'); // com a lista aberta, o botão dele está em Tocando; a tecla vale em todo lugar
     ok((await shown()).every((v) => v === 'false'), 'todos os botões deviam apagar');
-    await cards('os cartões voltarem à ordem da lista');
+    await cards('a lista voltar à ordem do CD');
     await js(() => V.fluxo.show(false));
   });
   await g.close();

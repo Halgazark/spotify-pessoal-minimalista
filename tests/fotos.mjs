@@ -3,7 +3,7 @@
 //   node tests/fotos.mjs /tmp/fotos                      um computador (1360×820) e um celular, no tema escuro
 //   node tests/fotos.mjs /tmp/fotos claro                no tema claro
 //   node tests/fotos.mjs /tmp/fotos 1000x650 780x360t    outras janelas; com um t no fim, tela de toque
-//   node tests/fotos.mjs /tmp/fotos so:agora,fluxo       só as telas cujo nome começa assim
+//   node tests/fotos.mjs /tmp/fotos so:agora,cd          só as telas cujo nome começa assim
 //
 // Não é um teste: as fotos são para olhar. Mesmo assim, acusa uma tela que não abriu e qualquer erro no console.
 
@@ -41,11 +41,15 @@ const SCREENS = [
   ['agora a seguir', LYRICS, () => V.ui.openNp('queue')],
   ['agora detalhes', LYRICS, () => V.ui.openNp('info')],
   ['agora menu', LYRICS, () => (V.ui.openNp('cover'), document.querySelector('#np [data-act="np-menu"]').click())],
-  ['fluxo', LYRICS, () => V.fluxo.show(true, { instant: true })],
-  ['fluxo letra inteira', LYRICS, () => (V.fluxo.show(true, { instant: true }), V.fluxo.setWhole(true))],
-  ['fluxo rio aberto', LYRICS, () => (V.fluxo.show(true, { instant: true }), V.fluxo.rio.rise(true))],
+  ['cd coleção', LYRICS, () => (V.fluxo.show(true, { instant: true }), V.fluxo.visual('encarte'))],
+  ['cd encarte', LYRICS, () => (V.fluxo.show(true, { instant: true }), V.fluxo.encarte.pick('album:' + V.lib.albumOf.get(V.player.current)))],
+  ['cd encarte, letra', LYRICS, () => (V.fluxo.show(true, { instant: true }), V.fluxo.encarte.pick('album:' + V.lib.albumOf.get(V.player.current)), document.querySelector('#cd-pages [data-book="lyrics"]').click())],
+  ['cd procurar', LYRICS, () => (V.fluxo.show(true, { instant: true }), V.fluxo.encarte.find())],
+  ['cd tocando', LYRICS, () => (V.fluxo.show(true, { instant: true }), V.fluxo.visual('tocando'))],
+  ['cd letra inteira', LYRICS, () => (V.fluxo.show(true, { instant: true }), V.fluxo.visual('tocando'), V.fluxo.setWhole(true))],
+  ['cd a seguir', LYRICS, () => (V.fluxo.show(true, { instant: true }), V.fluxo.visual('tocando'), V.fluxo.ahead())],
   ['agora capa, sem letra', NONE, () => V.ui.openNp('cover')],
-  ['fluxo, sem letra', NONE, () => V.fluxo.show(true, { instant: true })],
+  ['cd tocando, sem letra', NONE, () => (V.fluxo.show(true, { instant: true }), V.fluxo.visual('tocando'))],
 ].filter(([name]) => !only.length || only.some((x) => name.startsWith(x)));
 
 const t = await start();

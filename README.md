@@ -35,7 +35,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 | Tocando agora | Tela cheia com a capa grande e, embaixo dela e do nome da música, só o verso atual (toque para abrir a letra inteira); em abas, a letra inteira, a fila e os detalhes do arquivo; no computador, também o volume. No celular, puxe para baixo para fechar |
 | Compartilhar trecho | Um botão em destaque em "Tocando agora" e no Modo CD: escolha até cinco versos para criar um cartão ou um vídeo com a capa, o áudio e a letra. Tudo no aparelho |
 | Letras | Se a música tem letra que acompanha, o verso aparece em toda tela, sempre embaixo da capa e do nome da música. Valem as que vêm no arquivo ou num `.lrc` ao lado e, se você ligar, as do LRCLIB para as que faltam, guardadas no aparelho. "Trocar letra…", no menu da música que está tocando, mostra outras opções, abre um `.lrc` do aparelho ou tira a letra |
-| Modo CD | Escolha uma caixa de CD, abra o encarte com as faixas e letras ou ouça no aparelho de CD. A onda da música controla a posição. |
+| Modo CD | Folheie as caixas dos seus CDs, abra o encarte com as faixas e as letras ou veja o disco girar. A onda da música é a barra de progresso |
 | Equalizador | 10 faixas, de 31 Hz a 16 kHz, de −15 a +15 dB. Curvas com nome e regras por música ou por artista, que trocam a curva sozinhas; a mesma curva num álbum ou numa playlist inteira; comparar com e sem a curva, no mesmo volume; intensidade; editor em que se ouve enquanto ajusta; um pedido pronto para uma IA sugerir as curvas; colar, copiar, compartilhar e salvar em texto; cópia antes de cada mudança. Sem curva, a música toca como está no arquivo |
 | Fotos e capas | Busca opcional no Deezer: foto para cada artista e capa para os álbuns sem capa nos arquivos, guardadas no aparelho. "Trocar foto…" e "Trocar capa…", no menu, mostram outras opções da busca ou aceitam uma imagem do aparelho. A busca só preenche o que falta: nunca troca uma imagem que você escolheu nem a capa que veio no arquivo |
 | Aparelhos | O celular (ou outro computador) conectado por QR code: as músicas passam direto pelo Wi-Fi e ficam guardadas nele; curtidas, playlists, contagens de plays, tocadas recentemente, Retrospectiva, curvas do equalizador e imagens escolhidas iguais nos dois, também quando um deles está fechado. Pergunta quais músicas trazer (todas, ou só as curtidas e as das playlists), mostra o andamento e dá para parar e continuar |
@@ -273,26 +273,23 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
 - **Clássica:** a barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.
   - Em **Tocando agora → Capa**, toque na imagem para ver só a capa, o título, o artista, o verso atual, a barra de progresso e os botões **Anterior**, **Tocar/Pausar** e **Próxima**. A barra continua funcionando e você pode tocar no verso para abrir a letra inteira.
   - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
-- **Modo CD**. Use o botão de CD ou vá a **Ajustes → Interface → Modo CD**. No alto, **Coleção** e **Tocando** levam direto ao destino escolhido. A Trilha lembra onde você parou.
-  - Em **Coleção**, escolha **Álbuns** ou **Playlists**. Deslize as capas ou use as setas. A lupa busca na biblioteca inteira. O botão à direita abre **A seguir**.
-  - **Ordenar → Artista e ano** junta os CDs de cada artista, do mais antigo ao mais novo. Você também pode ordenar por título, ano mais novo, adições recentes ou mais tocados. Nas playlists, escolha nome, alteração, criação ou número de faixas. A Trilha guarda as duas escolhas no aparelho e mantém as faixas na ordem original.
-  - **Artistas** mostra quantos álbuns cada artista tem. Toque em um nome para ver só os CDs dele. O **×** ao lado do nome mostra todos de novo. O filtro dura até você limpá-lo, abrir um álbum de outro artista pela lupa ou sair do Modo CD.
-  - **Lista** mostra as capas na ordem escolhida e respeita o filtro. Busque por álbum, artista ou ano, mesmo sem acentos. Nas playlists, busque pelo nome. Toque num resultado para ir à caixa sem mudar a música.
-  - Toque na capa ou em **Abrir encarte**. Em **Faixas**, escolha uma música para ouvir. Uma lista comprida já abre na faixa que está tocando. Em **Letras**, deslize para folhear. A letra impressa acompanha a música que toca: o verso cantado fica marcado e a página anda com ele. Role para ler outro trecho e ela espera por você. Toque num verso para ir até ele. **Capas** volta direto às caixas. **Voltar** ou **Esc** passa pelas faixas antes de chegar à caixa.
-  - Toque na borda exposta do CD ou puxe-a para a direita para colocar o disco no aparelho. O botão **Ouvir CD** faz o mesmo. **Ver CD** mostra o que já toca, sem reiniciar a faixa.
-  - Toque na miniatura junto aos controles ou em **Tocando** para ver o disco atual. **Coleção** volta à caixa ou à página do encarte onde você estava, mesmo depois de mudar de faixa. Se já estiver no encarte, tocar em **Coleção** volta às capas.
-  - O CD usa a foto do rótulo gravada no arquivo, quando disponível. Se não houver foto, a Trilha ajusta a arte da capa ao disco, deixando o centro livre. Para playlists, combina até quatro capas. Sem imagens, imprime os dados da coleção.
-  - Para procurar fotos de CDs físicos, ative **Ajustes → Rótulos de CD → Buscar rótulos de CD na internet**, abaixo de **Fotos e capas**. A busca é automática e começa pelo disco que está à vista ou tocando. A foto entra encaixada, com a borda e o furo no lugar. O serviço de busca, gratuito, anda cheio e recusa muitos pedidos: a Trilha insiste até conseguir, mostra quantos álbuns já viu e, se precisar parar, continua sozinha de onde estava. Uma coleção grande leva alguns minutos, e você pode ouvir música enquanto isso. **Procurar de novo** repete a busca dos que faltam. Se não houver uma foto compatível, a arte feita com a capa continua no lugar. Um álbum pode ter várias edições com impressões diferentes.
-  - Para mudar só um disco, use o **lápis** na caixa ou **⋯ → Personalizar CD** no aparelho. Arraste a imagem ou use as setas do teclado, ajuste o zoom e marque se quer o título e o artista. **Escolher imagem** aceita uma foto do seu CD, já encaixa o disco no lugar e começa com o texto desligado. **Usar a capa** troca a foto do disco pela arte feita com a capa do álbum. **Salvar** mantém a escolha neste aparelho. **Restaurar → Salvar** devolve o ajuste automático. A capa do álbum permanece intacta.
-  - Em **Tocando**, o CD acelera e a tinta se mistura durante o giro. Os reflexos ficam no lugar. Ao pausar, o disco freia até o título ficar de pé. A faixa, o artista, o visor e o progresso continuam visíveis. Para deixar o rótulo parado também durante a música, ative a opção de reduzir movimento do aparelho.
-  - Só a faixa atual aparece junto ao CD. Os botões **Anterior** e **Próxima** continuam abaixo da barra de progresso. Abra **A seguir** para consultar a fila.
+- **Modo CD**, refeito na 2.0. Use o botão de CD ou vá a **Ajustes → Interface → Modo CD**. No alto, **Coleção** e **Tocando** trocam de tela, e a Trilha lembra onde você parou. À direita ficam sempre as mesmas duas coisas: 🔍 **Procurar** e **⋯**, com o que dá para fazer com o que está na tela.
+  - **Coleção:** deslize as caixas (um peteleco passa várias), use a roda do mouse ou as teclas ← →. **Ouvir** põe o CD para tocar. **Encarte**, ou um toque na caixa, abre as páginas dele. Passar os CDs não interrompe a música.
+  - **Procurar** acha CDs, artistas, playlists e músicas, mesmo sem acentos. Com o campo vazio, mostra a coleção inteira em **Álbuns**, **Artistas** e **Playlists**. O botão ao lado delas muda a ordem da estante: **Artista e ano** junta os CDs de cada artista, do mais antigo ao mais novo. A escolha fica guardada, e as faixas de cada CD continuam na ordem delas.
+  - Escolher um CD em Procurar leva até ele, sem trocar a música. Escolher um artista deixa só os CDs dele na estante. Uma playlist abre a estante das playlists, que começa com **Curtidas** e **Mix do dia**. A etiqueta embaixo do alto diz o que a estante mostra, e o **×** dela traz todos os CDs de volta.
+  - **Encarte:** em **Faixas**, escolha uma música para ouvir. Uma lista comprida já abre na faixa que está tocando. Em **Letras**, deslize para folhear. A letra impressa acompanha a música que toca: o verso cantado fica marcado e a página anda com ele. Role para ler outro trecho e ela espera por você. Toque num verso para ir até ele. A seta do alto, **Voltar** ou **Esc** devolvem à estante, ou a **Tocando**, se foi de lá que você abriu.
+  - **Tocando:** o CD acelera e a tinta se mistura durante o giro. Os reflexos ficam no lugar. Ao pausar, o disco freia até o título ficar de pé. Para deixar o rótulo parado também durante a música, ative a opção de reduzir movimento do aparelho.
+  - Deslize o CD para a esquerda para avançar ou para a direita para voltar. A faixa muda quando você solta o disco. Para desistir, volte ao centro antes de soltar. **Anterior** e **Próxima** fazem o mesmo.
+  - Embaixo do disco ficam o título, o artista (toque para ver os CDs dele), o álbum (toque para abrir o encarte) e o verso de agora. Toque no verso para abrir a letra inteira. Ali, clicar num verso leva a música até ele, e a tela não apaga enquanto você lê. **Esconder a letra** fica no **⋯**.
   - A barra de progresso é a onda da própria música: clique ou arraste em qualquer ponto, ou use as setas com ela selecionada.
-  - Deslize o CD para a esquerda para avançar ou para a direita para voltar. A faixa muda quando você solta o disco. Para desistir, volte ao centro antes de soltar.
-  - Só o verso atual aparece embaixo do disco, do título e do artista. O botão "Letra" o esconde. Toque no verso ou no botão das linhas para abrir a letra inteira. Ali, clicar num verso leva a música até ele. Enquanto você lê, a tela não apaga.
-  - Embaixo, as abas A seguir, Mix do dia, Recentes, Álbuns, Artistas, Playlists, Curtidas e Buscar tocam sem sair do Modo CD. O **⌃** no canto (no celular, puxar para cima) abre a lista toda; ali, tocar num álbum, artista ou playlist mostra as músicas dele. O botão direito (ou a tecla de menu) num cartão abre o menu dele.
-  - Em **Tocando**, toque no centro para ocultar os detalhes ou para trazê-los de volta. No celular ficam os controles principais. O descanso também começa após alguns segundos de reprodução. Enquanto você folheia a coleção, os controles continuam à vista.
+  - **A seguir** é o botão da lista, à direita dos de tocar, ou a tecla **Q**. No celular, puxar os botões para cima também abre. O **⋯** de lá guarda a fila como playlist ou a limpa.
+  - Fora de Tocando, um player pequeno fica embaixo, com o verso que está sendo cantado. Toque na capa ou no nome da música para voltar ao disco.
+  - Em **Tocando**, toque no centro para ocultar os detalhes ou para trazê-los de volta. O descanso também começa sozinho após alguns segundos de reprodução. Enquanto você folheia a coleção, os controles continuam à vista.
+  - **A impressão do CD** usa a foto do rótulo gravada no arquivo, quando disponível. Se não houver foto, a Trilha ajusta a arte da capa ao disco, deixando o centro livre. Para playlists, combina até quatro capas. Sem imagens, imprime os dados da coleção.
+  - Para procurar fotos de CDs físicos, ative **Ajustes → Rótulos de CD → Buscar rótulos de CD na internet**, abaixo de **Fotos e capas**. A busca é automática e começa pelo disco que está à vista ou tocando. A foto entra encaixada, com a borda e o furo no lugar. O serviço de busca, gratuito, anda cheio e recusa muitos pedidos: a Trilha insiste até conseguir, mostra quantos álbuns já viu e, se precisar parar, continua sozinha de onde estava. Uma coleção grande leva alguns minutos, e você pode ouvir música enquanto isso. **Procurar de novo** repete a busca dos que faltam. Se não houver uma foto compatível, a arte feita com a capa continua no lugar. Um álbum pode ter várias edições com impressões diferentes.
+  - Para mudar só um disco, use **⋯ → Personalizar CD**. Arraste a imagem ou use as setas do teclado, ajuste o zoom e marque se quer o título e o artista. **Escolher imagem** aceita uma foto do seu CD, já encaixa o disco no lugar e começa com o texto desligado. **Usar a capa** troca a foto do disco pela arte feita com a capa do álbum. **Salvar** mantém a escolha neste aparelho. **Restaurar → Salvar** devolve o ajuste automático. A capa do álbum permanece intacta.
 
-Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de CD no player (no celular, no Tocando agora) ou o botão **Clássica** no canto do Modo CD. A escolha vale também para as próximas vezes que você abrir o app. **Esc** (no Android, o Voltar) fecha uma coisa por vez: a letra inteira, o álbum aberto, a lista e, por último, o Modo CD, sem mudar a escolha. "Mostrar tudo" e Ajustes levam à Clássica.
+Para trocar, use **Ajustes → Interface**, a tecla **V**, o botão de CD no player (no celular, no Tocando agora) ou, no Modo CD, **⋯ → Interface Clássica**. A escolha vale também para as próximas vezes que você abrir o app. **Esc** (no Android, o Voltar) fecha uma coisa por vez: a letra inteira, o encarte, a lista e, por último, o Modo CD, sem mudar a escolha.
 
 A onda é lida do próprio arquivo, para a música que toca e a próxima, com o Modo CD aberto. Até ela ficar pronta aparece uma ondulação regular, que não finge ser a música. A ondulação também fica quando o arquivo é grande demais para ler rápido: músicas de mais de 12 minutos (6 no celular).
 
@@ -361,8 +358,8 @@ A Trilha não manda nada a ninguém: quem leva o texto é você. As curvas que u
 
 A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na mesma pasta. Desde a 1.9, ela também pode buscar as que faltam no [LRCLIB](https://lrclib.net), um acervo aberto e gratuito de letras com os tempos de cada verso.
 
-- Em **Tocando agora** e no **Modo CD**, só o verso atual aparece embaixo do nome. No computador, a aba **Capa** aproveita a altura disponível para ampliar a capa e aproximar a barra do verso. Os botões ficam na parte de baixo. O tamanho da capa e a posição dos botões se mantêm ao trocar de música. Se a letra não tem tempos, aparece a primeira linha, exceto na visualização simples da Clássica, que só mostra versos sincronizados. Toque no texto para abrir a letra inteira. Você também pode usar a aba **Letra** ou o botão das linhas no Modo CD. Nas demais telas, desligue o verso do player em **Ajustes → Letras → Letra no player**.
-- **Ligar a busca:** numa música sem letra, abra **Tocando agora** e escolha **Buscar letras na internet**, ou ligue em **Ajustes → Letras**. No Modo CD, é o botão **Letra**. Começa desligado.
+- Em **Tocando agora** e no **Modo CD**, só o verso atual aparece embaixo do nome. No computador, a aba **Capa** aproveita a altura disponível para ampliar a capa e aproximar a barra do verso. Os botões ficam na parte de baixo. O tamanho da capa e a posição dos botões se mantêm ao trocar de música. Se a letra não tem tempos, aparece a primeira linha, exceto na visualização simples da Clássica, que só mostra versos sincronizados. Toque no texto para abrir a letra inteira. Na Clássica, a aba **Letra** faz o mesmo. Nas demais telas, desligue o verso do player em **Ajustes → Letras → Letra no player**.
+- **Ligar a busca:** numa música sem letra, abra **Tocando agora** e escolha **Buscar letras na internet**, ou ligue em **Ajustes → Letras**. No Modo CD, o convite fica no lugar do verso. Começa desligado.
 - **O que acontece:** a Trilha procura primeiro a letra da música que está tocando e depois passa pela coleção inteira, uma música por vez, sem atrapalhar o que você ouve. **Ajustes → Letras** mostra quantas já têm letra.
 - **O que sai do aparelho:** só o nome da música, o do artista e a duração. Nenhum arquivo, nenhuma conta.
 - **Sem internet:** a letra achada fica guardada no aparelho e aparece sempre.
@@ -374,7 +371,7 @@ A Trilha mostra a letra que vem no arquivo ou num `.lrc` com o mesmo nome, na me
 
 ### Compartilhar um trecho (1.9.7)
 
-Toque em **Compartilhar trecho**, o botão colorido: no alto à direita em **Tocando agora** e ao lado de **Letra** no **Modo CD**. No celular, ele mostra só o símbolo de compartilhar. Escolha **Cartão** ou **Vídeo com áudio**.
+Toque em **Compartilhar trecho**, o botão colorido: no alto à direita em **Tocando agora** (no celular, só o símbolo) e junto dos botões em **Tocando**, no **Modo CD**. Escolha **Cartão** ou **Vídeo com áudio**.
 
 O verso atual já vem marcado quando a letra é sincronizada. Toque nos versos vizinhos para juntar até cinco versos seguidos. Toque numa ponta para encurtar a seleção ou num verso distante para recomeçar. A seleção continua a mesma quando você troca de aba.
 
@@ -531,7 +528,7 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | Tecla | Ação |
 | --- | --- |
 | Espaço | Tocar ou pausar |
-| ← → | Voltar ou avançar 5 segundos |
+| ← → | Voltar ou avançar 5 segundos (na Coleção do Modo CD, passar os CDs) |
 | Shift + ← → | Música anterior ou próxima |
 | Shift + ↑ ↓ | Volume (no computador) |
 | M | Silenciar |
@@ -555,7 +552,7 @@ As músicas lidas por versões anteriores à 1.3.1 se arrumam sozinhas ao abrir,
 | Esc | Fechar o que está por cima: menus, painéis, a letra, a tela cheia e o Modo CD |
 | ? | Ver todos os atalhos |
 
-No Modo CD e na tela cheia, Q vai para a aba "A seguir". No Modo CD, ← → andam entre as abas e entre os cartões, ↓ e ↑ passam das abas para os cartões e de volta (↓ num álbum abre as músicas dele), e na onda ← → voltam ou avançam 5 segundos (Page Up e Page Down, 30).
+No Modo CD e na tela cheia, Q leva a "A seguir". No Modo CD, / abre **Procurar**: ali, ↑ ↓ escolhem um resultado, e Enter abre o primeiro. Com a onda selecionada, ← → voltam ou avançam 5 segundos (Page Up e Page Down, 30).
 
 ## Formatos
 
@@ -632,10 +629,10 @@ js/disco.js         acha o CD numa foto (V.disco): o centro, a borda e onde a im
 js/rotulo.js        arte do CD, enquadramento automático e editor local
 js/rotulo-web.js    busca opcional de fotos da mídia no MusicBrainz e no Cover Art Archive
 js/cd.js            material, alta rotação e frenagem do CD
-js/encarte.js       navegação na coleção e páginas do encarte
+js/encarte.js       a Coleção do Modo CD: a estante, as páginas do encarte e a janela Procurar
 css/cd.webp         a superfície prateada do CD, gerada com tools/cd.mjs
-js/fluxo.js         a interface Modo CD (V.fluxo): campo de cor, disco, onda da música, letra, descanso
-js/rio.js           o rio do Modo CD: o que ouvir em seguida, em abas, e os álbuns abertos dentro dele
+js/fluxo.js         a interface Modo CD (V.fluxo): Tocando, com o disco, a onda da música e a letra; o ⋯ e o descanso
+js/rio.js           "A seguir" no Modo CD
 js/platform.js      integração opcional com a plataforma de artefatos do Claude (V.plat)
 js/pwa.js           app instalável (V.pwa): registra o sw.js, botão "Instalar", "Abrir com" e atalhos do ícone
 js/aparelhos.js     telas dos aparelhos conectados (V.devices): Ajustes → Seus aparelhos, QR code, avisos

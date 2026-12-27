@@ -97,20 +97,23 @@ export async function start({ args = [], expected = null } = {}) {
     // Dedo de verdade (protocolo do Chrome): os eventos de toque e de ponteiro saem como num celular. touchCancel: o
     // sistema tomou o gesto (o Voltar pela borda da tela, uma ligação).
     let cdp = null;
-    const touch = async (type, x, y) => {
+    const touch = async (type, x, y, at) => {
       if (!cdp) cdp = await ctx.newCDPSession(p);
-      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: /End|Cancel/.test(type) ? [] : [{ x, y, id: 1 }] });
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: /End|Cancel/.test(type) ? [] : [{ x, y, id: 1 }], ...(at && { timestamp: at / 1000 }) });
     };
-    // hold: quanto fica parado antes de soltar (sem isso, o gesto termina com velocidade).
-    async function swipe(x0, y0, x1, y1, { steps = 10, hold = 0, during } = {}) {
-      await touch('touchStart', x0, y0);
+    // hold: quanto fica parado antes de soltar (sem isso, o gesto termina com velocidade). pace: a hora que cada passo
+    // diz ter, em ms desde o anterior, para um peteleco ter a mesma velocidade numa máquina lenta.
+    async function swipe(x0, y0, x1, y1, { steps = 10, hold = 0, pace = 0, during } = {}) {
+      const from = Date.now();
+      const at = (i) => pace && from + i * pace;
+      await touch('touchStart', x0, y0, at(0));
       for (let i = 1; i <= steps; i++) {
-        await touch('touchMove', x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps);
+        await touch('touchMove', x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, at(i));
         await p.waitForTimeout(14);
       }
       if (hold) await p.waitForTimeout(hold);
       if (during) await during();
-      await touch('touchEnd');
+      await touch('touchEnd', 0, 0, at(steps + 1));
     }
     // O botão Voltar do Android. No Chromium daqui, quem aciona o CloseWatcher é o Esc: a página não vê a
     // tecla, para conferir só o caminho do Voltar.

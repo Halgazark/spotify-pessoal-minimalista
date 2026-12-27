@@ -190,11 +190,11 @@ const around = (g) =>
       full: size(v) === size(box) && !box.classList.contains('one'),
     };
   });
-// Na letra inteira: quanto sobra do nome do artista até o primeiro verso e do último até a barra (ou a onda); a que altura da
+// Na letra inteira: quanto sobra do nome do artista (no Modo CD, na fileira do alto) até o primeiro verso e do último até a barra (ou a onda); a que altura da
 // caixa está o cantado, de 0 a 1; e quanto do degradê há em cada ponta.
 const whole = (g) =>
   g.js(() => {
-    const [sub, bar, box] = (V.fluxo.on ? ['#fx-sub', '#fx-wave', '#fx-all'] : ['#np-artist', '#np-seek', '#np-panel']).map((s) => document.querySelector(s));
+    const [sub, bar, box] = (V.fluxo.on ? ['#fx-by', '#fx-wave', '#fx-all'] : ['#np-artist', '#np-seek', '#np-panel']).map((s) => document.querySelector(s));
     const all = [...box.querySelectorAll('.ln')];
     const [s, b, c, one, end, on] = [sub, bar, box, all[0], all.at(-1), box.querySelector('.ln.on')].map((e) => e.getBoundingClientRect());
     return {
@@ -513,7 +513,7 @@ async function computador() {
     await js(() => V.ui.closeNp());
     await put(g, 'mista', 5, true);
     await p.click('#bar [data-act="next"]');
-    await until(() => V.player.current === 'longa' && V.player.isPlaying(), null, 'a próxima tocar');
+    await until(() => V.player.current === 'longa' && V.player.isPlaying() && !V.player.loading, null, 'a próxima tocar');
     await toggles('depois de clicar em “Próxima”');
     await toggles('de novo');
     await p.click('#bar-like');
@@ -707,10 +707,10 @@ async function celular() {
   await g.close();
 }
 
-/* =================== Fluxo =================== */
+/* =================== Modo CD =================== */
 async function fluxo() {
   const pc = async () => {
-    const g = await t.open('Fluxo no computador', { viewport: { width: 1246, height: 1015 } });
+    const g = await t.open('Modo CD no computador', { viewport: { width: 1246, height: 1015 } });
     const { p, js, step, until } = g;
     await songs(g);
     const parts = async () => (await Promise.all(['#fx-deck', '#fx-title', '#fx-wave'].map((s) => rect(g, s)))).join(' / ');
@@ -726,10 +726,10 @@ async function fluxo() {
       ok(x.every((v) => Math.abs(v - 623) <= 1), 'o meio da capa, do título, do artista e do verso: ' + x);
     });
 
-    await step('“Letra inteira” põe a letra no lugar da capa; Esc e o mesmo botão voltam, com a capa onde estava', async () => {
+    await step('um clique no verso põe a letra inteira no lugar do disco; Esc e a seta voltam, com o disco onde estava', async () => {
       const was = await parts();
-      for (const [i, shut] of [() => p.keyboard.press('Escape'), () => p.click('#fx-lyr-all')].entries()) {
-        await p.click(i ? '#fx-lyr-all' : '#fx-lyr');
+      for (const shut of [() => p.keyboard.press('Escape'), () => p.click('#fx-back')]) {
+        await p.click('#fx-lyr');
         ok(await p.locator('#fx-all .ln').count() === 12, 'os doze versos deviam estar ali');
         await p.waitForTimeout(700);
         const w = await wrong(g);
@@ -769,7 +769,7 @@ async function fluxo() {
       ok(tipNow && !tipNow[1], 'no arrasto, a letra já mostra o verso: a dica devia ter só o tempo: ' + JSON.stringify(tipNow));
     });
 
-    await step('com o rio aberto, o verso continua à vista', async () => {
+    await step('com “A seguir” aberta, o verso continua à vista', async () => {
       await js(() => V.fluxo.rio.rise(true));
       await p.waitForTimeout(700);
       const w = await wrong(g);
@@ -794,7 +794,7 @@ async function fluxo() {
   };
 
   const phone = async () => {
-    const g = await t.open('Fluxo no celular', { ...t.devices[PHONE], viewport: { width: 360, height: 740 } });
+    const g = await t.open('Modo CD no celular', { ...t.devices[PHONE], viewport: { width: 360, height: 740 } });
     const { p, js, step, until } = g;
     await songs(g);
 
@@ -815,7 +815,7 @@ async function fluxo() {
       ok(s.on && !s.whole && s.lyrics, 'Voltar devia fechar só a letra: ' + JSON.stringify(s));
     });
 
-    await step('com o rio aberto, uma linha com o verso', async () => {
+    await step('com “A seguir” aberta, uma linha com o verso', async () => {
       await js(() => V.fluxo.rio.rise(true));
       await p.waitForTimeout(700);
       const w = await wrong(g);
@@ -823,16 +823,16 @@ async function fluxo() {
       await js(() => V.fluxo.rio.rise(false));
     });
 
-    await step('com o dedo, os versos, as abas do rio e o nome do artista têm 44 px de altura', async () => {
+    await step('com o dedo, os versos, as abas do alto e o nome do artista têm 44 px de altura', async () => {
       await put(g, 'mista', 16.5);
       await p.waitForTimeout(500);
-      let bad = await small(g, '#fx-lyr', '#fx-lyr-all', '#fx-sub a', '#fx-chips [role="tab"]', '#fx-rise');
+      let bad = await small(g, '#fx-lyr', '#fx-sub a', '#fx-places button', '.fx-acts button:not([hidden])', '#fx-queue');
       await js(() => V.fluxo.setWhole(true));
       await p.waitForTimeout(700);
-      bad = bad.concat(await small(g, '#fx-all .ln'));
+      bad = bad.concat(await small(g, '#fx-all .ln', '#fx-back'));
       await js(() => (V.fluxo.setWhole(false), V.fluxo.rio.rise(true)));
       await p.waitForTimeout(700);
-      bad = bad.concat(await small(g, '#fx-verso', '#fx-chips [role="tab"]', '#fx-rise'));
+      bad = bad.concat(await small(g, '#fx-verso', '#fx-back', '.fx-card', '.fx-side'));
       await js(() => V.fluxo.rio.rise(false));
       await p.waitForTimeout(500);
       ok(!bad.length, bad.join(' | '));
@@ -904,7 +904,7 @@ async function trechos() {
           }, sel);
           const at = `${where}, ${view}, “${id}”: ${JSON.stringify(s)}`;
           ok(s.finger && s.accent && s.name === 'Compartilhar trecho', 'o botão devia estar à vista, inteiro e em destaque: ' + at);
-          ok(s.text === (where === 'computador' ? 'Compartilhar trecho' : ''), 'no computador ele diz o que faz; no celular fica o símbolo: ' + at);
+          ok(s.text === (where === 'celular' && view === 'agora' ? '' : 'Compartilhar trecho'), 'ele diz o que faz; só no Tocando agora do celular fica o símbolo: ' + at);
           await who.p.click(more);
           const items = await who.p.locator('#layer .menu button').allInnerTexts();
           await who.p.keyboard.press('Escape');

@@ -1368,3 +1368,65 @@ Com o serviço de verdade e a versão nova num Chromium, 16 álbuns conhecidos f
 Os testes novos usam serviços de mentira e nomes inventados: `tests/rotulos.test.mjs` (o serviço que recusa seis de cada sete pedidos, o que não atende nunca, a foto que não chega, desligar no meio de uma espera, sem internet, sem espaço) e `tests/disco.test.mjs` (discos desenhados no próprio teste). `tests/encarte.mjs` ganhou a letra que acompanha, a playlist comprida e a troca entre a foto e a capa. `tests/fluxo.mjs` confere o nome ao lado das abas em oito larguras: ele pode entrar no canto vazio do quadrado do CD, que é redondo, mas não chegar ao disco. Com a 1.9.23, as etapas novas falham.
 
 Não foi testado num celular de verdade nem no computador da pessoa. O tempo para uma coleção inteira depende de quanto o MusicBrainz estiver cheio na hora.
+
+## Versão 2.0
+
+**Pedido**
+
+“O modo CD ta com muita informação, revise a interface, melhore a usabilidade, deixe mais minimalista e mais bonito”, com uma captura da Coleção no celular. O número 2.0 também foi pedido pela pessoa, com o Modo CD novo e antes das correções de uma revisão feita em paralelo, que ficam para a versão seguinte.
+
+**O que atrapalhava**
+
+Na 1.9.24, a Coleção do celular tinha três fileiras de botões em cima da caixa, uma embaixo e um player de duas linhas. A caixa do CD, que é o assunto da tela, ocupava menos de um terço dela. Funções parecidas ficavam em lugares diferentes: havia cinco botões só para achar um CD (Álbuns, Playlists, Ordenar, Artistas e Lista), além da busca, e as abas de baixo de Tocando repetiam quase todos.
+
+Controles à vista, contados com a mesma música e o mesmo CD:
+
+| Tela | Celular, 1.9.24 | Celular, 2.0 | Computador, 1.9.24 | Computador, 2.0 |
+| --- | --- | --- | --- | --- |
+| Coleção | 30 | 14 | 38 | 18 |
+| Encarte | 25 | 14 | 32 | 17 |
+| Tocando | 23 | 16 | 31 | 19 |
+
+**O desenho novo**
+
+Uma fileira em cima, o objeto no meio, um bloco só embaixo. Vale para todas as telas do Modo CD, e os detalhes estão em `docs/DESIGN.md`.
+
+- **Coleção:** a caixa maior, sempre do mesmo tamanho; o nome do CD inteiro, sem reticências; "artista · ano"; e dois botões, **Ouvir** e **Encarte**. O player virou um cartão de altura fixa.
+- **Passar os CDs** ficou mais rápido: um peteleco passa vários, e a roda do mouse também anda.
+- **Encarte:** o papel ganhou o lugar das fileiras de botões. A seta volta à estante, ou a Tocando, se foi de lá que ele abriu.
+- **Tocando:** o disco cresceu. Embaixo dele, só o título, "artista · álbum" e o verso. Os botões ficaram em duas fileiras no celular e numa só no computador.
+
+**Para onde foi cada coisa.** Nenhuma função saiu; cada uma passou a morar num lugar só.
+
+| Antes | Agora |
+| --- | --- |
+| Buscar, Lista, Artistas, Ordenar, Álbuns e Playlists | 🔍 **Procurar** |
+| Setas e contador da Coleção | deslizar, a roda do mouse ou ← → |
+| Lápis (Personalizar CD) | ⋯ do CD |
+| Voltar à Clássica e tela inteira | no fim do ⋯, em qualquer tela |
+| Botão Letra (esconder) | ⋯ da música |
+| Botão das linhas (letra inteira) | tocar no verso |
+| Abas embaixo do disco (o rio) | A seguir: botão ≡, tecla Q ou puxar os botões para cima. Curtidas e Mix do dia: os dois primeiros CDs das playlists. O resto: Coleção e Procurar |
+| Mostrar as músicas de um álbum dentro da lista | o encarte dele |
+| Limpar a fila e salvar como playlist | ⋯ de "A seguir" |
+
+**Decisões que não devem mudar sem motivo**
+
+- Antes de pôr mais um botão à vista, procure o lugar dele no 🔍 ou no ⋯. Foi o acúmulo, uma versão por vez, que encheu a tela.
+- O ⋯ é o do que está na tela, e não repete um botão à vista.
+- A caixa e o disco têm um tamanho só por janela. Nome comprido, letra, etiqueta e música não os mudam. Só num celular muito baixo a etiqueta "Playlists" tira um pouco da caixa.
+- **Ouvir** leva a Tocando, e Voltar devolve a estante.
+- Uma escolha feita em Tocando volta para Tocando: o encarte aberto pelo nome do álbum, a playlist criada ali.
+- Continuam as preferências de antes: CD de verdade, sem vinil; nenhuma marca da Trilha no disco; a letra sempre embaixo; só o verso atual junto do disco; a busca de rótulos só em Ajustes.
+
+**Defeitos encontrados no caminho**
+
+- No celular, a área de toque da linha de progresso invadia a do verso no player: tocar no verso podia pular a música para outro ponto. Com o dedo, a linha agora só mostra.
+- Um botão dentro de um diálogo, fora da fileira de ações, podia ser tomado por uma escolha e fechá-lo.
+- Em "A seguir", tirar a última música deixava o teclado sem foco.
+
+**Verificação**
+
+Os testes do Modo CD foram adaptados ao desenho novo, um a um, e ganharam etapas: a caixa e o disco no mesmo lugar em 18 formas de tela, com e sem letra; a janela Procurar em todas elas; o nome do CD sem corte; o peteleco; a volta a Tocando; e a área de toque de cada controle. As telas foram olhadas em fotos, no tema claro e no escuro, em dez tamanhos de janela, com nomes comuns e enormes.
+
+Não foi testado num celular de verdade nem no computador da pessoa.

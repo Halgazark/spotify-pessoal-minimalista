@@ -36,7 +36,7 @@
     }
   }
   function focusSearch() {
-    if (V.fluxo.on) return V.fluxo.chip('search', true);
+    if (V.fluxo.on) return V.fluxo.encarte.find();
     if (UI.mobile.matches) {
       UI.focusSearch = true;
       if (UI.route.v === 'busca') $('#q2') && $('#q2').focus();
@@ -102,19 +102,15 @@
       if (!e.detail && el.dataset.tab === 'lyrics' && !el.closest('.seg')) ($('#np-panel .ln[tabindex="0"]') || $('#tab-lyrics')).focus({ preventScroll: true });
     },
     'np-menu': (el) => P.current && UI.trackMenu(el, P.current),
-    // Interface: Fluxo (fluxo.js) ou Clássica. A escolha fica guardada para a próxima vez.
+    'fx-menu': (el) => V.fluxo.menu(el),
+    // Interface: Modo CD (fluxo.js) ou Clássica. A escolha fica guardada para a próxima vez.
     fluxo: () => V.fluxo.setLayout('fluxo'),
-    'layout-classic': () => V.fluxo.setLayout('classica', { tell: true }),
     layout: (el) => V.fluxo.setLayout(el.dataset.val),
     'details-current': () => P.current && UI.details(L.tracks.get(P.current)),
     'q-play': (el) => P.playAhead(+el.dataset.i),
     'q-remove': (el) => V.ordem.remove(+el.dataset.i),
     'q-menu': (el) => UI.aheadMenu(el, +el.dataset.i),
-    'q-clear': () => {
-      const was = P.queue.slice();
-      P.clearQueue();
-      UI.toast('Fila limpa', { key: 'fila', action: 'Desfazer', run: () => P.playNext(was) });
-    },
+    'q-clear': () => UI.clearQueue(),
     'q-save': () => UI.saveQueue(),
     'add-current': (el) => UI.addCurrent(el),
     nap: (el) => UI.napMenu(el),
@@ -401,7 +397,7 @@
           case 'l': if (P.current) UI.like(P.current); break;
           case 'a': {
             // O menu abre junto do + da música que toca: o da tela que está na frente.
-            const b = [V.fluxo.on ? '#fx-add' : $('#np').hidden ? '#bar-add' : '#np-add', '#bar-title', '#bar'].map((s) => $(s)).find((x) => x && x.offsetParent);
+            const b = (V.fluxo.on ? ['#fx-add', '#fx-menu'] : [$('#np').hidden ? '#bar-add' : '#np-add', '#bar-title', '#bar']).map((s) => $(s)).find((x) => x && x.offsetParent);
             e.preventDefault();
             UI.addCurrent(b || { x: innerWidth / 2, y: innerHeight / 2 });
             break;
@@ -409,8 +405,8 @@
           case 'n': e.preventDefault(); UI.newPlaylist(); break;
           case 'e': V.eqTela.toggle(); break;
           case 'q':
-            // Com o Fluxo ou a tela cheia na frente, a fila aparece dentro deles (o painel da Clássica fica por baixo).
-            if (V.fluxo.on) V.fluxo.chip('next', true);
+            // Com o Modo CD ou a tela cheia na frente, a fila aparece dentro deles (o painel da Clássica fica por baixo).
+            if (V.fluxo.on) V.fluxo.ahead(true);
             else if (!$('#np').hidden) UI.openNp('queue'), $('#tab-queue').focus();
             else UI.toggleQueue();
             break;

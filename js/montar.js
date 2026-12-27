@@ -1,7 +1,7 @@
 /* Trilha · montar.js
  * A tela de montar uma playlist: o nome, de onde tirar músicas (sugestões, busca, álbuns, artistas...) e o
  * que já entrou, que se reordena arrastando. É um diálogo, e não uma tela, para abrir também por cima do
- * Fluxo. Cada mudança é guardada na hora (library.js): fechar no meio não perde nada, e "Desfazer" volta
+ * Modo CD. Cada mudança é guardada na hora (library.js): fechar no meio não perde nada, e "Desfazer" volta
  * uma a uma. As linhas de sugestão servem também à tela da playlist (sugHTML).
  * As ações ficam em data-mt (as do resto do app, em data-act).
  */
@@ -503,7 +503,7 @@
     <p class="sr" id="mt-say" role="status"></p>`;
 
   // pid: a playlist a mudar (sem ele, uma nova). tab: 'add' (pôr músicas) ou 'list' (ordem e o que tirar).
-  // to: 'page' (o normal: uma playlist nova abre na tela dela ao terminar) ou 'stay' (dentro do Fluxo).
+  // to: 'page' (o normal: uma playlist nova abre na tela dela ao terminar) ou 'stay' (dentro do Modo CD).
   function open(pid = null, tab = 'add') {
     if (S) return;
     const p = pid && L.playlists.get(pid);
@@ -556,7 +556,7 @@
     if (!p || (s.pid && !s.made)) return;
     if (V.fluxo && V.fluxo.on) {
       UI.toast(`Playlist “${p.name}” criada`, { key: 'playlist' });
-      V.fluxo.openInto('playlist:' + p.id);
+      V.fluxo.goTo({ v: 'playlist', id: p.id });
     } else UI.go({ v: 'playlist', id: p.id });
   }
   // A playlist aberta foi excluída por outro aparelho enquanto era montada.

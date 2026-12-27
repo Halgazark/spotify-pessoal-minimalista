@@ -792,18 +792,18 @@ async function celular() {
     await g.closed('.dlg');
   });
 
-  await step('no Fluxo, a etiqueta abre a mesma janela por cima', async () => {
+  await step('no Modo CD, a etiqueta abre a mesma janela por cima', async () => {
     await until(() => !document.querySelector('#toasts .toast'), null, 'os avisos saírem', 12000);
-    await js(() => V.fluxo.show(true, { instant: true }));
+    await js(() => (V.fluxo.show(true, { instant: true }), V.fluxo.visual('tocando')));
     await p.waitForTimeout(500);
-    ok((await p.textContent('#fx-eq')).trim() === 'brilho', 'a etiqueta do Fluxo: ' + (await p.textContent('#fx-eq')));
+    ok((await p.textContent('#fx-eq')).trim() === 'brilho', 'a etiqueta de Tocando: ' + (await p.textContent('#fx-eq')));
     await p.locator('#fx-eq').tap();
     await p.waitForSelector('.ez-win');
     await p.waitForTimeout(300);
-    ok(await seen('.ez-win [data-key="close"]'), 'a janela devia ficar por cima do Fluxo');
+    ok(await seen('.ez-win [data-key="close"]'), 'a janela devia ficar por cima do Modo CD');
     await back();
     await g.closed('.ez-win');
-    ok(await js(() => V.fluxo.on ?? !document.querySelector('#fluxo').hidden), 'o Fluxo devia continuar aberto');
+    ok(await js(() => V.fluxo.on && !document.querySelector('#fx').hidden), 'o Modo CD devia continuar aberto');
   });
 }
 

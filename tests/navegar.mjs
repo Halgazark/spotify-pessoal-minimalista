@@ -191,7 +191,7 @@ async function computador() {
     ok(!bad.length, bad.join(' | '));
   });
 
-  await step('os gêneros são cartões neutros, com a conta, e cada um tem a mesma cor em Buscar, na página dele, no Início e no Fluxo', async () => {
+  await step('os gêneros são cartões neutros, com a conta, e cada um tem a mesma cor em Buscar, na página dele e no Início', async () => {
     const all = await tiles(g);
     ok(all.length === 7, 'esperava 5 gêneros e 2 décadas: ' + all.length);
     const bad = all.filter((x) => x.text !== x.name || x.count !== String(x.n) || x.label !== spoken(x) || x.cut || x.h < 44);
@@ -213,13 +213,6 @@ async function computador() {
       at.pagina = await hue('.hero');
       await js(() => V.ui.go('inicio'));
       at.inicio = await hue('.shelf .card .mix-art');
-      await p.keyboard.press('v');
-      if (await p.locator('#fx-book').isVisible()) await p.click('#fx-visual');
-      await p.click('#fx-chip-recent');
-      await p.waitForSelector('#fx-cards .cover');
-      at.fluxo = await hue('#fx-cards .cover');
-      await p.keyboard.press('v');
-      await until(() => !V.fluxo.on, null, 'voltar à Clássica');
       ok(/^\d+$/.test(at.busca) && new Set(Object.values(at)).size === 1, `${kind}: ${JSON.stringify(at)}`);
     }
   });

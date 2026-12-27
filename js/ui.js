@@ -247,6 +247,11 @@
     }
     return null;
   }
+  // Curtidas ('liked') e Mix do dia ('mix') com a forma de uma playlist: na Coleção do Modo CD, cada um é um CD.
+  function mixtape(type) {
+    const { ids, src } = resolve(type);
+    return { id: type, ctx: type, name: src.name, ids };
+  }
   function playCtx(ctx, opts = {}) {
     const r = resolve(ctx);
     if (!r || !r.ids.length) return toast('Nada para tocar aqui.');
@@ -752,8 +757,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (typeof route === 'string') route = { v: route };
     if (!V.views[route.v]) route = { v: 'inicio' };
     closeMenu();
-    // Com o Fluxo na frente, um álbum, artista ou playlist abre dentro dele (rio.js). Outra tela é da
-    // Clássica: esconde o Fluxo até a próxima vez. Trocas feitas pelo próprio app (replace: a tela sumiu;
+    // Com o Modo CD na frente, um álbum, um artista ou uma playlist abre na Coleção dele (encarte.js). Outra tela
+    // é da Clássica: esconde o Modo CD até a próxima vez. Trocas feitas pelo próprio app (replace: a tela sumiu;
     // silent: ao abrir) não o tiram da frente.
     if (V.fluxo && V.fluxo.on && !opts.replace && !opts.silent) {
       if (V.fluxo.goTo(route)) return;
@@ -1162,6 +1167,11 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (!ids.length) return toast('Nada na fila para salvar.');
     void newPlaylist(ids);
   }
+  function clearQueue() {
+    const was = P.queue.slice();
+    P.clearQueue();
+    toast('Fila limpa', { key: 'fila', action: 'Desfazer', run: () => P.playNext(was) });
+  }
   // O "+" da música que toca: em qual playlist ela entra (ou de qual sai).
   function addCurrent(anchor) {
     if (!P.current) return toast('Nada tocando.');
@@ -1169,7 +1179,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
 
   /* O timer para parar de tocar (P.nap, player.js): fica no ⋯ da música que toca e, enquanto conta, também à vista: na barra,
-     em "Tocando agora" e no Fluxo. */
+     em "Tocando agora" e no alto do Modo CD. */
   const NAPS = [[15, 'Em 15 minutos'], [30, 'Em 30 minutos'], [45, 'Em 45 minutos'], [60, 'Em 1 hora'], ['end', 'No fim desta música']];
   const napMin = () => (P.nap && P.nap.at ? Math.max(1, Math.ceil((P.nap.at - Date.now()) / 60000)) : 0);
   function setNap(min) {
@@ -1180,7 +1190,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   function napMenu(el) {
     menu(el, napItems(), 'Parar de tocar');
     // Sem o timer, o botão dele some: o foco passa para um vizinho.
-    menuRefocus = () => (el.hidden ? el.closest('section, footer').querySelector('[data-act="np-menu"], #b-queue') : el).focus({ preventScroll: true });
+    menuRefocus = () => (el.hidden ? el.closest('section, footer').querySelector('[data-act="np-menu"], [data-act="fx-menu"], #b-queue') : el).focus({ preventScroll: true });
   }
   function paintNap() {
     const min = napMin();
@@ -1190,7 +1200,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       el.hidden = !P.nap;
       el.title = say(u.plural(min, 'minuto', 'minutos'));
       el.setAttribute('aria-label', text ? say(`${min} min`) : el.title); // com o tempo à vista, o nome repete o que se lê
-      if (text) text.textContent = min ? `${min} min` : 'Fim da música';
+      if (text) text.innerHTML = min ? min + '<span> min</span>' : '<span>Fim da música</span>'; // no celular, só a lua e o número
     }
   }
   V.on('nap', paintNap);
@@ -1204,7 +1214,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (list.length < 2) return list.map((x) => ({ label: but && names.length > 1 ? `Ir para ${x.n}` : 'Ir para o artista', icon: 'artist', run: to(x) }));
     return [{ label: 'Ir para o artista', icon: 'artist', sub: () => list.map((x) => ({ label: x.n, icon: 'artist', run: to(x) })) }];
   }
-  function trackMenu(anchor, id, list, k) {
+  // more: { first, last }, o que a tela de onde o menu abriu põe no começo dele e antes de "Remover da biblioteca".
+  function trackMenu(anchor, id, list, k, { first = [], last = [] } = {}) {
     const t = L.tracks.get(id);
     if (!t) return;
     // Numa música de "A seguir", k é o lugar dela quando o menu abriu; a lista pode ter andado desde então.
@@ -1213,11 +1224,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const albumId = L.albumOf.get(id);
     const pl = list && list.o.playlist;
     const now = !list && id === P.current; // o ⋯ da música que está tocando: ali, tocar, curtir e + já estão à vista
-    const cd = now && anchor?.id === 'fx-menu' && (V.fluxo.encarte.selected() || V.rotulo.playing(t));
+    const cd = now && fluxoOn() && V.rotulo.playing(t);
     const at = (list && !ahead && !fluxoOn() && UI.route) || {}; // a página em que a lista está: "Ir para" ela não leva a lugar nenhum
     menu(
       anchor,
       [
+        ...first,
         ...(now
           ? []
           : [
@@ -1245,6 +1257,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('t:' + id) },
         ...(now ? [{ label: !P.nap ? 'Parar de tocar…' : P.nap.end ? 'Vai parar no fim da música' : `Vai parar em ${napMin()} min`, icon: 'moon', sub: napItems }] : []),
         ...(now && !$('#np').hidden ? [] : [{ label: 'Detalhes do arquivo', icon: 'info', run: () => void details(t) }]), // em "Tocando agora", é uma das abas
+        ...last,
         '-',
         { label: 'Remover da biblioteca', icon: 'trash', danger: true, run: () => void removeTracksAsk([id]) },
       ],
@@ -1263,7 +1276,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (sel.ids.size > 1 && !sel.mode) selSet([id]);
     trackMenu(anchor, id, list, k);
   }
-  function ctxMenu(anchor, ctx) {
+  // edit(itens): a Coleção do Modo CD tira e põe itens (encarte.js).
+  function ctxMenu(anchor, ctx, edit = (items) => items) {
     const [type, ...rest] = ctx.split(':');
     const id = rest.join(':');
     const r = resolve(ctx);
@@ -1297,7 +1311,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         { label: 'Excluir playlist', icon: 'trash', danger: true, run: () => void deletePlaylist(id) }
       );
     }
-    menu(anchor, items, r.src.name);
+    menu(anchor, edit(items), r.src.name);
   }
   async function renamePlaylist(id) {
     const p = L.playlists.get(id);
@@ -1405,7 +1419,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       scrim.addEventListener('mousedown', (e) => e.target === scrim && e.preventDefault());
       scrim.addEventListener('click', (e) => press && e.target === scrim && !held() && done(null));
       box.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-i]');
+        const b = e.target.closest('.acts > [data-i]');
         if (b) {
           const a = actions[+b.dataset.i];
           done(a.value !== undefined ? (typeof a.value === 'function' ? a.value(box) : a.value) : a.label);
@@ -2213,9 +2227,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   setInterval(newDay, 60e3);
 
   Object.assign(UI, {
-    cover, mosaic, card, ctxOn, playBtn, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, playCtx, SRC_NAMES,
+    cover, mosaic, card, ctxOn, playBtn, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, mixtape, playCtx, SRC_NAMES,
     mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, napMenu, rowMenu, ctxMenu, aheadMenu, playlistSub, addTo, newPlaylist, nextName,
-    renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, leaveTo, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
+    renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, clearQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, leaveTo, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, npGo, paintNp, paintVerso, fromHTML,
     addFolder, addFiles, askGone, importFlow, showTask, hideTask, likedIds, artistTracks,
   });

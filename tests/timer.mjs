@@ -11,7 +11,7 @@ const t = await start();
 const eq = (a, b, what) => ok(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, e não ${JSON.stringify(b)}`);
 // O que o timer mostra em cada lugar: null quando está escondido.
 // Na barra o botão é só o desenho, e o nome diz tudo; nos outros, o nome repete o que está escrito ("30 min").
-const chips = (g) => g.js(() => Object.fromEntries(['b-nap', 'np-nap', 'fx-nap', 'fx-nap-top'].map((id) => { const el = document.getElementById(id); return [id, el.hidden ? null : el.getAttribute('aria-label')]; })));
+const chips = (g) => g.js(() => Object.fromEntries(['b-nap', 'np-nap', 'fx-nap'].map((id) => { const el = document.getElementById(id); return [id, el.hidden ? null : el.getAttribute('aria-label')]; })));
 const state = (g) => g.js(() => ({ on: V.player.isPlaying(), nap: !!V.player.nap, vol: Math.round(V.player.audio.volume * 1000) / 1000, chosen: V.player.volume, title: (V.lib.tracks.get(V.player.current) || {}).title }));
 const quiet = (g) => g.until(() => !document.querySelector('#toasts .toast'), null, 'os avisos saírem', 15000);
 
@@ -21,15 +21,15 @@ async function computador() {
   await g.album('Janela Aberta', 0);
   await g.playing();
 
-  await step('o ⋯ da música que toca tem “Parar de tocar…”, e o timer fica à vista na barra, em “Tocando agora” e no Fluxo', async () => {
-    eq(await chips(g), { 'b-nap': null, 'np-nap': null, 'fx-nap': null, 'fx-nap-top': null }, 'sem timer, nada aparece');
+  await step('o ⋯ da música que toca tem “Parar de tocar…”, e o timer fica à vista na barra, em “Tocando agora” e no Modo CD', async () => {
+    eq(await chips(g), { 'b-nap': null, 'np-nap': null, 'fx-nap': null }, 'sem timer, nada aparece');
     await p.click('.bar-title', { button: 'right' });
     await g.menu('Parar de tocar…');
     eq(await js(() => [...document.querySelectorAll('.menu button')].map((b) => b.textContent)), ['Voltar', 'Em 15 minutos', 'Em 30 minutos', 'Em 45 minutos', 'Em 1 hora', 'No fim desta música'], 'as escolhas');
     await g.menu('Em 30 minutos');
     await toast('Vai parar de tocar em 30 minutos.');
     const say = 'Vai parar de tocar em 30 min';
-    eq(await chips(g), { 'b-nap': say + 'utos', 'np-nap': say, 'fx-nap': say, 'fx-nap-top': say }, 'com o timer');
+    eq(await chips(g), { 'b-nap': say + 'utos', 'np-nap': say, 'fx-nap': say }, 'com o timer');
     ok(await p.isVisible('#b-nap'), 'a lua devia estar na barra');
     await js(() => (V.player.nap.at -= 60000 * 18.5, V.emit('nap'))); // passaram 18 minutos e meio
     eq((await chips(g))['np-nap'], 'Vai parar de tocar em 12 min', 'a conta');
@@ -41,7 +41,11 @@ async function computador() {
     await p.keyboard.press('Escape');
     await js(() => (V.ui.closeNp ? V.ui.closeNp() : document.querySelector('[data-act="close-np"]').click(), V.fluxo.show(true, { instant: true })));
     await p.waitForTimeout(400);
-    eq([await p.isVisible('#fx-nap'), await p.isVisible('#fx-nap-top'), await p.textContent('#fx-nap')], [true, false, '12 min'], 'no Fluxo, ao lado da curva');
+    for (const where of ['encarte', 'tocando']) {
+      await js((v) => V.fluxo.visual(v), where);
+      await p.waitForTimeout(400);
+      eq([await p.isVisible('#fx-nap'), await p.textContent('#fx-nap')], [true, '12 min'], `no alto do Modo CD (${where})`);
+    }
   });
 
   await step('“Não parar mais” desliga, e o foco passa para um botão ao lado', async () => {
@@ -49,7 +53,7 @@ async function computador() {
     await p.keyboard.press('Enter');
     await g.menu('Não parar mais');
     await toast('Não vai mais parar de tocar.');
-    eq([(await state(g)).nap, await chips(g)], [false, { 'b-nap': null, 'np-nap': null, 'fx-nap': null, 'fx-nap-top': null }], 'desligado');
+    eq([(await state(g)).nap, await chips(g)], [false, { 'b-nap': null, 'np-nap': null, 'fx-nap': null }], 'desligado');
     eq(await js(() => document.activeElement.id), 'fx-menu', 'o foco');
     await js(() => V.fluxo.show(false, { instant: true }));
   });
@@ -176,14 +180,25 @@ async function celular(width, height) {
     await p.waitForTimeout(600);
     for (const v of [12, 'end']) {
       await js((v) => V.player.sleepIn(v), v);
-      eq([await p.isVisible('#fx-nap-top'), await p.isVisible('#fx-nap')], [true, false], 'no Fluxo, ele fica no alto');
-      eq(await free('.fx-brand > *, .fx-acts > *'), [], `o alto do Fluxo (${v})`);
+      for (const [where, open] of [
+        ['Coleção', () => V.fluxo.visual('encarte')],
+        ['encarte', () => V.fluxo.encarte.pick('album:' + V.lib.albumOf.get(V.player.current))],
+        ['“A seguir”', () => V.fluxo.ahead()],
+        ['Tocando', () => (V.fluxo.rio.rise(false), V.fluxo.visual('tocando'))],
+        ['letra inteira', () => V.fluxo.setWhole(true)],
+      ]) {
+        await js(open);
+        await p.waitForTimeout(450);
+        ok(await p.isVisible('#fx-nap'), `o timer à vista: ${where}`);
+        eq(await free('.fx-top > :not(.fx-tabs, .fx-acts), .fx-tabs > *, .fx-acts > *'), [], `o alto do Modo CD: ${where} (${v})`);
+      }
+      await js(() => V.fluxo.setWhole(false));
     }
-    // O nome da interface e o texto do botão Clássica reaparecem em larguras diferentes.
+    // A etiqueta do timer é mais curta nas telas estreitas.
     if (width === 360) {
-      for (const w of [380, 420, 440, 448, 480]) {
+      for (const w of [380, 420, 440, 448, 480, 760]) {
         await p.setViewportSize({ width: w, height });
-        eq(await free('.fx-brand > *, .fx-acts > *'), [], `Abas e timer em ${w} px`);
+        eq(await free('.fx-top > :not(.fx-tabs, .fx-acts), .fx-tabs > *, .fx-acts > *'), [], `abas e timer em ${w} px`);
       }
     }
   });

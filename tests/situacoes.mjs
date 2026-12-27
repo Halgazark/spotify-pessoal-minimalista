@@ -1009,7 +1009,8 @@ async function telas(label, opts, sizes) {
     await ctx.addInitScript(() => {
       window.__espera = (ms = 0) => new Promise((r) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(r)), ms));
       // O que passa dos lados de uma tela sem estar dentro de algo que corta ou rola: é o que faz tudo balançar de
-      // lado sob o dedo. O fundo desfocado do Fluxo e da tela cheia, e a capa que sai voando, passam de propósito.
+      // lado sob o dedo. O fundo desfocado do Modo CD e da tela cheia, e as caixas dos lados da estante, passam de propósito.
+      // O disco é redondo e gira: a caixa dele, de lado, é maior do que ele. Quem conta é o quadrado parado em volta.
       window.__passa = (sel) => {
         const root = document.querySelector(sel);
         if (!root || root.hidden) return ['não abriu'];
@@ -1018,7 +1019,7 @@ async function telas(label, opts, sizes) {
         const out = [];
         for (const e of root.querySelectorAll('*')) {
           const r = e.getBoundingClientRect();
-          if (r.width < 1 || r.height < 1 || (r.right <= end + 1 && r.left >= at - 1) || e.closest('.fx-field, .np-bg, .fx-fly')) continue;
+          if (r.width < 1 || r.height < 1 || (r.right <= end + 1 && r.left >= at - 1) || e.closest('.fx-field, .np-bg, .cd-rotor, .cd-case:not([data-offset="0"])')) continue;
           if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
           let p = e.parentElement;
           while (p !== root && getComputedStyle(p).overflowX === 'visible') p = p.parentElement;
@@ -1064,7 +1065,7 @@ async function telas(label, opts, sizes) {
       ok(!bad.length, bad.slice(0, 4).join(' | '));
     });
 
-    await g.step(`${size}: a barra, a fila, "Tocando agora" e o Fluxo também não`, async () => {
+    await g.step(`${size}: a barra, a fila, "Tocando agora" e o Modo CD também não`, async () => {
       const bad = await g.js(async () => {
         const by = (re) => [...V.lib.tracks.values()].find((t) => re.test(t.title)).id;
         const out = [];
@@ -1075,17 +1076,32 @@ async function telas(label, opts, sizes) {
           see('barra', '#bar');
           V.ui.toggleQueue(true), await __espera(300), see('fila', '#queue'), V.ui.toggleQueue(false);
           V.ui.openNp(), await __espera(400), see('tela cheia', '#np'), V.ui.closeNp(), await __espera(300);
-          V.fluxo.show(true), await __espera(500), see('Fluxo', '#fx'), V.fluxo.show(false), await __espera(300);
+          V.fluxo.show(true);
+          for (const where of ['encarte', 'tocando']) V.fluxo.visual(where), await __espera(500), see(`Modo CD (${where})`, '#fx');
+          V.fluxo.ahead(), await __espera(400), see('“A seguir” no Modo CD', '#fx');
+          V.fluxo.rio.rise(false), V.fluxo.show(false), await __espera(300);
         }
-        // no Fluxo, um álbum, artista ou playlist abre dentro dele
+        // No Modo CD, um álbum e uma playlist abrem no encarte, e um artista filtra a estante; os mesmos CDs, também na caixa.
         V.fluxo.show(true);
+        V.fluxo.visual('encarte');
         await __espera(500);
         for (const [v, m] of [['album', V.lib.albums], ['artista', V.lib.artists], ['playlist', V.lib.playlists]]) {
           for (const x of [...m.values()].filter((x) => (x.title || x.name).length > 60 || /[<أف]/.test(x.title || x.name))) {
             V.ui.go({ v, id: x.id });
-            await __espera(120);
-            see(`${v} no Fluxo`, '#fx');
+            await __espera(450); // a folha entra de lado
+            see(`${v} no Modo CD`, '#fx');
+            if (v === 'artista') continue;
+            V.fluxo.encarte.pick(`${v}:${x.id}`, false);
+            await __espera(450);
+            see(`a caixa (${v})`, '#fx');
           }
+        }
+        for (const q of ['', 'umapal', 'feat', '<b>', 'nadaparecidocomisso'.repeat(9)]) {
+          V.fluxo.encarte.find(q);
+          await __espera(250);
+          see(`Procurar “${q.slice(0, 20)}”`, '#layer');
+          V.ui.closeDialogs();
+          await __espera(250);
         }
         V.fluxo.show(false);
         await __espera(300);
@@ -1184,8 +1200,14 @@ async function telas(label, opts, sizes) {
         await __espera(400);
         columns('tela do equalizador', '#ez-now .ez-v span');
         V.fluxo.show(true);
-        await __espera(600);
-        clash('alto do Fluxo', texts('#fx .fx-brand > span, #fx .fx-from, #fx .fx-top .btn span'));
+        V.player.sleepIn(12);
+        for (const [where, open] of [['Coleção', () => V.fluxo.visual('encarte')], ['Tocando', () => V.fluxo.visual('tocando')], ['“A seguir”', () => V.fluxo.ahead()]]) {
+          open();
+          await __espera(500);
+          clash(`alto do Modo CD, ${where}`, texts('#fx .fx-tabs button, #fx-ahead, #fx-from, #fx-nap > span'));
+        }
+        V.player.sleepIn(0);
+        V.fluxo.rio.rise(false);
         V.fluxo.show(false);
         await __espera(300);
         return [...new Set(out)];

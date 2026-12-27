@@ -1772,15 +1772,15 @@ await step('fotos e capas: dentro de outra página (como no Claude), a busca som
   await ctx.close();
 });
 
-/* =================== Fluxo, a interface alternativa =================== */
-console.log('\nFluxo (a interface alternativa)');
-await open({ viewport: { width: 1440, height: 960 } }); // com menos de 920 px de altura, o rio parado mostra só as abas
+/* =================== Modo CD, a interface alternativa =================== */
+console.log('\nModo CD (a interface alternativa)');
+await open({ viewport: { width: 1440, height: 960 } });
 const fxState = () => js(() => V.fluxo.state());
 const savedLayout = () => js(async () => (await V.store.kv('settings', {})).layout);
-const fxCard = (label) => page.locator(`#fx-cards .fx-card[aria-label^="${label}"]`).first();
-// O rio, a letra inteira, o descanso e as formas de tela ficam em tests/fluxo.mjs.
+// A Coleção, o encarte e o Procurar ficam em tests/encarte.mjs; Tocando, "A seguir", a letra inteira, o descanso e as
+// formas de tela, em tests/fluxo.mjs.
 
-await step('Fluxo: escolhido em Ajustes, abre na frente e continua aberto ao recarregar a página', async () => {
+await step('Modo CD: escolhido em Ajustes, abre na frente e continua aberto ao recarregar a página', async () => {
   await page.click('.side [data-nav="ajustes"]');
   await page.waitForSelector('#ui-set');
   ok((await page.getAttribute('#ui-set [data-val="classica"]', 'aria-pressed')) === 'true', 'a Clássica devia vir marcada');
@@ -1790,37 +1790,43 @@ await step('Fluxo: escolhido em Ajustes, abre na frente e continua aberto ao rec
   ok(s.inert && s.focus === 'fx-books' && s.pressed === 'true', 'ao abrir: ' + JSON.stringify(s));
   ok(s.title === 'Nada tocando', 'título: ' + s.title);
   const st = await fxState();
-  ok(st.tab === 'mix' && st.cards > 0, 'sem nada ouvido, o rio devia abrir no Mix do dia: ' + JSON.stringify(st));
+  ok(st.visual === 'encarte' && !st.open && (await page.locator('.cd-case').count()) > 2, 'devia abrir na Coleção, com os CDs: ' + JSON.stringify(st));
   ok((await savedLayout()) === 'fluxo', 'a escolha não ficou guardada');
   await page.waitForTimeout(800);
   await shot('fx-01-nada-tocando');
   await page.reload();
   await page.waitForSelector('html.ready', { timeout: 20000 });
-  ok(await js(() => V.fluxo.on && !document.querySelector('#fx').hidden && location.hash === '#ajustes'), 'depois de recarregar, o Fluxo devia continuar aberto');
+  ok(await js(() => V.fluxo.on && !document.querySelector('#fx').hidden && location.hash === '#ajustes'), 'depois de recarregar, o Modo CD devia continuar aberto');
 });
 
-await step('Fluxo: toca um álbum pelo rio, com a onda tirada do arquivo e a letra sincronizada', async () => {
-  await page.click('#fx-visual'); // da coleção para o aparelho de CD
-  await page.click('#fx-chip-albums');
-  await fxCard('Tocar o álbum Janela Aberta').click();
+await step('Modo CD: Procurar acha um CD, Ouvir o toca, com a onda tirada do arquivo e a letra sincronizada', async () => {
+  await blur();
+  await page.keyboard.press('/');
+  await page.waitForSelector('.cd-find');
+  await page.keyboard.type('janela');
+  await until(() => document.querySelector('.cd-find .fx-card')?.textContent.includes('Janela Aberta'), null, 5000);
+  await shot('fx-02-procurar');
+  await page.keyboard.press('Enter');
+  await until(() => !document.querySelector('.cd-find') && document.querySelector('.cd-name h2')?.textContent === 'Janela Aberta', null, 5000);
+  ok(await js(() => document.activeElement.dataset.book === 'load' && !V.player.current), 'escolher o CD só o traz para o centro, com o foco em Ouvir');
+  await page.keyboard.press('Enter');
   await playingTitle('Manhã de Domingo');
-  await until(() => V.fluxo.state().wave === 'arquivo', null, 15000);
-  const s = await js(() => ({ title: document.querySelector('#fx-title').dataset.text, words: document.querySelectorAll('#fx-title .w').length, sub: document.querySelector('#fx-sub').textContent, from: document.querySelector('#fx-from').textContent, c1: document.querySelector('#fx').style.getPropertyValue('--c1') }));
+  await until(() => V.fluxo.state().visual === 'tocando' && V.fluxo.state().wave === 'arquivo', null, 15000);
+  const s = await js(() => ({ title: document.querySelector('#fx-title').dataset.text, words: document.querySelectorAll('#fx-title .w').length, sub: document.querySelector('#fx-sub').textContent, c1: document.querySelector('#fx').style.getPropertyValue('--c1') }));
   ok(s.title === 'Manhã de Domingo' && s.words === 3, 'título: ' + JSON.stringify(s));
   ok(s.sub.includes('Ana Lume') && s.sub.includes('Janela Aberta'), 'artista e álbum: ' + s.sub);
-  ok(s.from.includes('Janela Aberta'), '"Tocando de": ' + s.from);
   ok(/^hsl\(/.test(s.c1), 'o fundo devia ganhar a cor da capa: ' + s.c1);
   await until(() => V.fluxo.state().lyrics, null, 5000);
   await js(() => V.player.seek(8.5));
   await until(() => (document.querySelector('#fx-lyr .v-now') || { textContent: '' }).textContent.startsWith('O café'), null, 5000);
-  ok(await js(() => document.querySelector('#fx-lyr').textContent === V.verso.lines[V.verso.i].s), 'só o verso atual na capa');
+  ok(await js(() => document.querySelector('#fx-lyr').textContent === V.verso.lines[V.verso.i].s), 'só o verso atual embaixo do disco');
   await page.click('#fx-like');
   await until(() => V.lib.tracks.get(V.player.current).liked > 0 && document.querySelector('#fx-like').getAttribute('aria-pressed') === 'true');
   await toastHas('Adicionada às Curtidas');
   // O aviso não cobre o título nem os botões de cima.
   const hit = await js(() => {
     const a = document.querySelector('#toasts .toast').getBoundingClientRect();
-    return ['#fx-title', '#fx .fx-acts', '#fx .fx-brand'].filter((s) => {
+    return ['#fx-title', '#fx .fx-acts', '#fx-places'].filter((s) => {
       const b = document.querySelector(s).getBoundingClientRect();
       return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     });
@@ -1829,10 +1835,10 @@ await step('Fluxo: toca um álbum pelo rio, com a onda tirada do arquivo e a let
   await page.click('#fx-like');
   await until(() => !V.lib.tracks.get(V.player.current).liked);
   await page.waitForTimeout(900);
-  await shot('fx-02-tocando');
+  await shot('fx-03-tocando');
 });
 
-await step('Fluxo: a onda é a barra de progresso (teclado, clique e dica com o tempo)', async () => {
+await step('Modo CD: a onda é a barra de progresso (teclado, clique e dica com o tempo)', async () => {
   await js(() => V.player.isPlaying() && V.player.toggle());
   await until(() => !V.player.isPlaying());
   await js(() => V.player.seek(10));
@@ -1866,51 +1872,46 @@ await step('Fluxo: a onda é a barra de progresso (teclado, clique e dica com o 
   await until(() => V.player.isPlaying());
 });
 
-await step('Fluxo: abas e cartões pelo teclado; a busca toca com Enter e Esc só limpa o texto', async () => {
-  await page.focus('#fx-chip-albums');
-  await page.keyboard.press('ArrowRight');
-  ok((await fxState()).tab === 'artists' && (await js(() => document.activeElement.id)) === 'fx-chip-artists', '→ nas abas devia ir para Artistas');
-  await page.keyboard.press('ArrowDown');
-  ok(await js(() => document.activeElement.matches('.fx-card') && document.activeElement.dataset.i === '0'), '↓ devia ir para o primeiro cartão');
-  await page.keyboard.press('ArrowRight');
-  ok(await js(() => document.activeElement.dataset.i === '1'), '→ devia ir para o segundo cartão');
-  const t0 = await js(() => V.player.time());
-  await page.keyboard.press('ArrowLeft');
-  await page.keyboard.press('ArrowLeft');
-  ok(await js(() => document.activeElement.dataset.i === '0'), '← devia voltar ao primeiro cartão');
-  ok((await js(() => V.player.time())) >= t0 - 0.3, 'no primeiro cartão, ← não devia voltar a música 5 s');
-  await page.keyboard.press('ArrowUp');
-  ok((await js(() => document.activeElement.id)) === 'fx-chip-artists', '↑ devia voltar para a aba');
-  await page.keyboard.press('End');
-  await until(() => V.fluxo.state().tab === 'search' && document.activeElement.id === 'fx-q');
+await step('Modo CD: uma música achada no Procurar toca, e as setas andam pelos resultados', async () => {
+  await blur();
+  await page.keyboard.press('/');
+  await page.waitForSelector('.cd-find');
   await page.keyboard.type('bicicleta');
-  await until(() => V.fluxo.state().cards > 0 && document.querySelector('#fx-cards .fx-card').getAttribute('aria-label').startsWith('Tocar Bicicleta'), null, 5000);
-  await shot('fx-03-busca');
+  await until(() => document.querySelector('.cd-find .fx-card')?.textContent.startsWith('Bicicleta'), null, 5000);
+  await page.keyboard.press('ArrowDown');
+  ok(await js(() => document.activeElement.matches('.cd-find .fx-card')), '↓ devia ir do campo ao primeiro resultado');
+  await page.keyboard.press('ArrowUp');
+  ok(await js(() => document.activeElement.matches('.cd-find input')), '↑ devia voltar ao campo');
   await page.keyboard.press('Enter');
   await playingTitle('Bicicleta');
-  await page.keyboard.press('Escape');
-  ok(await js(() => V.fluxo.on && document.querySelector('#fx-q').value === ''), 'Esc com texto na busca devia só limpar o texto');
+  ok(await js(() => V.fluxo.on && !document.querySelector('.cd-find')), 'a janela devia fechar, e o Modo CD continuar');
 });
 
-await step('Fluxo: música posta na fila pelo menu aparece em A seguir, com a marca; Q leva até lá', async () => {
-  await page.click('#fx-chip-mix');
-  // Uma que não esteja tocando (o Mix muda a cada dia): o menu da que toca é o do player, sem "Adicionar à fila".
-  const card = page.locator(`#fx-cards .fx-card[data-tid]:not([data-tid="${await js(() => V.player.current)}"])`).nth(1);
-  const label = await card.getAttribute('aria-label');
-  await card.click({ button: 'right' });
+await step('Modo CD: música posta na fila pelo menu aparece em "A seguir", com a marca; Q leva até lá', async () => {
+  await page.click('#fx-books');
+  await js(() => V.fluxo.encarte.pick('album:' + [...V.lib.albums.values()].find((a) => a.title !== V.lib.albums.get(V.lib.albumOf.get(V.player.current)).title && a.tracks.length > 2).id));
+  await page.waitForSelector('.cd-row');
+  const row = page.locator('.cd-row').nth(1);
+  const label = await row.locator('b').textContent();
+  await row.click({ button: 'right' });
   await menuClick('Adicionar à fila');
   await toastHas('Adicionada à fila');
   await blur();
   await page.keyboard.press('q');
-  await until(() => V.fluxo.state().tab === 'next' && document.activeElement.id === 'fx-chip-next');
+  await until(() => V.fluxo.state().open && document.activeElement.matches('#fx-cards [data-n="0"] .fx-card'));
   const first = await js(() => {
     const c = document.querySelector('#fx-cards .fx-card');
-    return { label: c.getAttribute('aria-label'), tag: (c.querySelector('.fx-tag') || {}).textContent };
+    return { title: c.querySelector('b').textContent, tag: (c.querySelector('.fx-tag') || {}).textContent };
   });
-  ok(first.label === label && first.tag === 'Na fila', 'A seguir: ' + JSON.stringify(first));
+  ok(first.title === label && first.tag === 'Na fila', `A seguir: ${JSON.stringify(first)}, e não ${label}`);
+  // Uma camada por vez: a lista, o encarte de onde ela foi aberta, e a estante.
+  await page.keyboard.press('Escape');
+  await until(() => !V.fluxo.state().open && !!document.querySelector('#fx.inside'));
+  await page.keyboard.press('Escape');
+  await until(() => V.fluxo.on && !document.querySelector('.cd-row') && !!document.querySelector('.cd-name h2'));
 });
 
-await step('Fluxo: Esc esconde sem mudar a escolha; o botão Clássica guarda e avisa como voltar; V volta', async () => {
+await step('Modo CD: Esc esconde sem mudar a escolha; “Interface Clássica”, no ⋯, guarda e avisa como voltar; V volta', async () => {
   await blur();
   await page.keyboard.press('Escape');
   await until(() => document.querySelector('#fx').hidden);
@@ -1920,33 +1921,35 @@ await step('Fluxo: Esc esconde sem mudar a escolha; o botão Clássica guarda e 
   await blur();
   await page.keyboard.press('v');
   await page.waitForSelector('#fx:not([hidden])');
-  await page.click('#fx .fx-classic');
+  await page.click('#fx-menu');
+  await menuClick('Interface Clássica');
   await until(() => document.querySelector('#fx').hidden);
   await toastHas('pela tecla V');
-  ok((await savedLayout()) === 'classica', 'o botão Clássica devia guardar a escolha');
+  ok((await savedLayout()) === 'classica', 'a escolha no ⋯ devia ficar guardada');
   await page.reload();
   await page.waitForSelector('html.ready', { timeout: 20000 });
-  ok(await js(() => !V.fluxo.on), 'com a Clássica escolhida, o Fluxo não devia abrir ao recarregar');
+  ok(await js(() => !V.fluxo.on), 'com a Clássica escolhida, o Modo CD não devia abrir ao recarregar');
   await blur();
   await page.keyboard.press('v');
   await page.waitForSelector('#fx:not([hidden])');
-  ok((await savedLayout()) === 'fluxo', 'a tecla V devia guardar o Fluxo');
+  ok((await savedLayout()) === 'fluxo', 'a tecla V devia guardar o Modo CD');
 });
 
-await step('Fluxo: o nome do artista abre no rio, sem sair dele; escondido com Esc, o botão de CD do player traz o Fluxo de volta', async () => {
+await step('Modo CD: o nome do artista leva aos CDs dele, sem sair dali; escondido com Esc, o botão de CD do player o traz de volta', async () => {
+  await page.click('#fx-visual');
+  const name = await page.locator('#fx-sub a').first().textContent();
   await page.locator('#fx-sub a').first().click();
-  await until(() => V.fluxo.on && (V.fluxo.state().into || '').startsWith('artist:'));
-  // Uma camada por vez: a lista do artista, e depois o Fluxo.
-  await page.keyboard.press('Escape');
-  await until(() => V.fluxo.on && !V.fluxo.state().into && !V.fluxo.state().open);
+  await until(() => V.fluxo.on && V.fluxo.state().visual === 'encarte' && !document.querySelector('#cd-only').hidden);
+  ok((await page.textContent('#cd-only')).includes(name), 'a etiqueta devia dizer de quem são os CDs: ' + (await page.textContent('#cd-only')));
+  await blur();
   await page.keyboard.press('Escape');
   await until(() => !V.fluxo.on && document.querySelector('#fx').hidden);
-  ok((await savedLayout()) === 'fluxo', 'esconder o Fluxo não devia mudar a escolha');
+  ok((await savedLayout()) === 'fluxo', 'esconder o Modo CD não devia mudar a escolha');
   await page.click('.bar-side .x-fx');
   await page.waitForSelector('#fx:not([hidden])');
 });
 
-await step('Fluxo: aberto numa janela nova, segue a escolha; um atalho para uma tela abre a tela (uma Trilha ativa por vez)', async () => {
+await step('Modo CD: aberto numa janela nova, segue a escolha; um atalho para uma tela abre a tela (uma Trilha ativa por vez)', async () => {
   // Uma Trilha ativa por aparelho (copias.js): com esta parada, a janela nova assume, esta mostra o
   // aviso, e a vez volta para esta quando a nova fecha (ela recarrega).
   await js(() => V.player.isPlaying() && V.player.pause());
@@ -1964,7 +1967,7 @@ await step('Fluxo: aberto numa janela nova, segue a escolha; um atalho para uma 
   const p2 = watch(await page.context().newPage());
   await p2.goto(URL_APP);
   await p2.waitForSelector('html.ready', { timeout: 20000 });
-  ok(await p2.evaluate(() => V.fluxo.on), 'numa janela nova, com o Fluxo escolhido, ele devia abrir');
+  ok(await p2.evaluate(() => V.fluxo.on), 'numa janela nova, com o Modo CD escolhido, ele devia abrir');
   await parada();
   await p2.close();
   await volta();
@@ -1975,10 +1978,10 @@ await step('Fluxo: aberto numa janela nova, segue a escolha; um atalho para uma 
   await parada();
   await p3.close();
   await volta();
-  ok(await js(() => V.fluxo.on && !document.querySelector('.copia:not([hidden])')), 'depois de a vez voltar, a primeira janela devia estar no Fluxo, sem o aviso');
+  ok(await js(() => V.fluxo.on && !document.querySelector('.copia:not([hidden])')), 'depois de a vez voltar, a primeira janela devia estar no Modo CD, sem o aviso');
 });
 
-// Até 1199px a fila flutua sobre a tela. O Fluxo e a tela cheia têm de cobri-la: antes, ela ficava por
+// Até 1199px a fila flutua sobre a tela. O Modo CD e a tela cheia têm de cobri-la: antes, ela ficava por
 // cima dos dois, à vista e sem responder (a Clássica fica inerte por baixo deles). Como elementFromPoint
 // pula o que está inerte, o teste tira o inert por um instante para ver a ordem de pintura.
 const topAtQueue = () =>
@@ -1990,10 +1993,10 @@ const topAtQueue = () =>
     app.inert = false;
     const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     app.inert = was;
-    return el.closest('#fx') ? 'Fluxo' : el.closest('#np') ? 'tela cheia' : el.closest('#queue') ? 'fila' : el.tagName;
+    return el.closest('#fx') ? 'Modo CD' : el.closest('#np') ? 'tela cheia' : el.closest('#queue') ? 'fila' : el.tagName;
   });
 
-await step('Fila aberta numa tela média (1100×800): o Fluxo e a tela cheia ficam por cima dela, e Q na tela cheia mostra "A seguir"', async () => {
+await step('Fila aberta numa tela média (1100×800): o Modo CD e a tela cheia ficam por cima dela, e Q na tela cheia mostra "A seguir"', async () => {
   await page.setViewportSize({ width: 1100, height: 800 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await js(() => V.fluxo.show(false));
@@ -2006,9 +2009,9 @@ await step('Fila aberta numa tela média (1100×800): o Fluxo e a tela cheia fic
   await until(() => V.fluxo.on);
   await page.waitForTimeout(500);
   top = await topAtQueue();
-  ok(top === 'Fluxo', 'com o Fluxo aberto, quem aparece no meio da fila é ' + top);
+  ok(top === 'Modo CD', 'com o Modo CD aberto, quem aparece no meio da fila é ' + top);
   await shot('fx-06-tela-media-com-fila');
-  // Esc esconde o Fluxo; a fila continua aberta, responde e recebe o foco de volta.
+  // Esc esconde o Modo CD; a fila continua aberta, responde e recebe o foco de volta.
   await page.keyboard.press('Escape');
   await until(() => !V.fluxo.on);
   ok(await js(() => !document.querySelector('#queue').hidden && !document.querySelector('#app').inert), 'a fila devia continuar aberta e respondendo');
@@ -2029,10 +2032,10 @@ await step('Fila aberta numa tela média (1100×800): o Fluxo e a tela cheia fic
 });
 await page.context().close();
 
-console.log('\nFluxo no celular (390×844, toque)');
+console.log('\nModo CD no celular (390×844, toque)');
 await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-await step('Fluxo no celular: o botão de CD do Tocando agora abre o Fluxo, e a busca do rio acha', async () => {
+await step('Modo CD no celular: o botão de CD do Tocando agora o abre, e o Procurar acha sem o teclado subir sozinho', async () => {
   await homeCard('Janela Aberta').locator('.c-t').tap();
   await page.waitForSelector('.hero h1:text-is("Janela Aberta")');
   await page.locator('#tracklist .tr').first().tap({ position: { x: 60, y: 16 } });
@@ -2041,24 +2044,26 @@ await step('Fluxo no celular: o botão de CD do Tocando agora abre o Fluxo, e a 
   await page.waitForSelector('#np:not([hidden])');
   await page.locator('#np [data-act="fluxo"]').tap();
   await page.waitForSelector('#fx:not([hidden])');
-  ok(await js(() => document.querySelector('#np').hidden && document.querySelector('#app').inert), 'o Tocando agora devia fechar por baixo do Fluxo');
+  ok(await js(() => document.querySelector('#np').hidden && document.querySelector('#app').inert), 'o Tocando agora devia fechar por baixo do Modo CD');
   await until(() => V.fluxo.state().lyrics && V.fluxo.state().wave === 'arquivo', null, 15000);
   await page.waitForTimeout(900);
   await shot('fx-06-celular');
-  if (await page.locator('#fx-book').isVisible()) await page.locator('#fx-visual').tap();
-  await page.locator('#fx-chip-search').tap();
-  await page.locator('#fx-q').fill('ana');
-  await until(() => V.fluxo.state().cards > 2, null, 5000);
-  await shot('fx-07-celular-busca');
+  await page.locator('#fx-search').tap();
+  await page.waitForSelector('.cd-find');
+  ok(await js(() => !document.activeElement.matches('input')), 'o teclado não devia subir sozinho');
+  await page.locator('.cd-find input').fill('ana');
+  await until(() => document.querySelectorAll('.cd-find .fx-card').length > 2, null, 5000);
+  await shot('fx-07-celular-procurar');
+  await page.locator('.cd-find .cd-dismiss').tap();
+  await until(() => !document.querySelector('.cd-find'));
 });
 
-await step('Fluxo no celular: o botão Clássica explica onde o Fluxo fica', async () => {
-  await page.locator('#fx-rise').tap(); // com a lista aberta, o alto da tela é o minitocador
-  await until(() => !V.fluxo.state().open);
-  await page.locator('#fx .fx-classic').tap();
+await step('Modo CD no celular: “Interface Clássica”, no ⋯, explica onde o Modo CD fica', async () => {
+  await page.locator('#fx-menu').tap();
+  await menuClick('Interface Clássica');
   await until(() => document.querySelector('#fx').hidden);
   await toastHas('botão de CD do Tocando agora');
-  ok((await savedLayout()) === 'classica', 'o botão Clássica devia guardar a escolha');
+  ok((await savedLayout()) === 'classica', 'a escolha no ⋯ devia ficar guardada');
 });
 await page.context().close();
 
