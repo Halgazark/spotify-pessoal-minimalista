@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="2.0.4">
+<meta name="versao" content="2.1">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -203,6 +203,7 @@
   <section id="fx-book" aria-label="Coleção de CDs" hidden>
     <button type="button" id="cd-only" data-book="all" hidden></button>
     <div id="cd-body"></div>
+    <div class="cd-rail" id="cd-rail" hidden><input type="range" min="0" max="1" step="1" value="0" aria-label="Ir para um CD"><span aria-hidden="true"></span></div>
   </section>
   <div class="fx-stage" id="fx-stage">
     <div class="fx-art" id="fx-deck">
@@ -216,10 +217,11 @@
       </div>
       <span class="cover ph" id="fx-art"></span>
       <button type="button" class="cd-now" aria-label="Abrir Tocando" title="Abrir Tocando"></button>
-      <div class="cd-display">
+      <button type="button" class="cd-display" id="fx-visor">
         <span id="fx-track-number" hidden></span>
         <span class="cd-clock" aria-hidden="true">00:00</span>
-      </div>
+        <span class="cd-say" id="fx-say" aria-hidden="true"></span>
+      </button>
     </div>
     <div class="fx-type">
       <h2 class="fx-title" id="fx-title">Nada tocando</h2>
@@ -304,6 +306,7 @@
 <script src="js/rotulo.js"></script>
 <script src="js/rotulo-web.js"></script>
 <script src="js/cd.js"></script>
+<script src="js/passagens.js"></script>
 <script src="js/fluxo.js"></script>
 <script src="js/rio.js"></script>
 <script src="js/encarte.js"></script>

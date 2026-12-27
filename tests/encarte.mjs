@@ -168,7 +168,8 @@ await step('uma capa que chega enquanto se puxa um CD não o tira da mão; a que
   const x = () => js(() => Math.round(document.querySelector('[data-offset="0"]').getBoundingClientRect().x));
   // Com o dedo na caixa: a coleção muda por fora (a busca guardou uma capa), e o CD continua na mão.
   await js(() => { window.__case = document.querySelector('[data-offset="0"]'); });
-  await g.swipe(290, 245, 150, 245, { steps: 12, hold: 60, during: async () => {
+  // (Menos de meia caixa de lado: dali em diante, o CD do meio já é o vizinho.)
+  await g.swipe(290, 245, 190, 245, { steps: 12, hold: 60, during: async () => {
     const before = await x();
     await js(() => V.emit('art'));
     await p.waitForTimeout(400);
@@ -213,7 +214,8 @@ await step('abre, lê e folheia sem trocar a música. Voltar devolve a estante d
   ok(await p.locator('.cd-row').count() === 3 && await btn('tracks').getAttribute('aria-pressed') === 'true', 'antes da primeira letra vêm as faixas');
   await tap('lyrics');
   await g.back();
-  ok(await title() === album && !await p.locator('.cd-leaf').count(), 'voltar à capa');
+  // O papel que se fecha até a caixa é uma cópia, por cima da estante, que já está pronta.
+  ok(await title() === album && !await p.locator('#cd-body .cd-leaf').count(), 'voltar à capa');
 });
 await step('a letra impressa acompanha a música e não puxa quem lê outro trecho', async () => {
   const view = () => js(() => {

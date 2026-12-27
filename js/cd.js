@@ -178,23 +178,26 @@
         // Se o navegador recusar a leitura do canvas, permanece a impressão nítida e imóvel.
       }
     }
+    // O disco desta música é o que já está na bandeja?
+    const same = t => JSON.stringify(t && V.rotulo.playing(t)) === currentKey;
+    // Devolve, quando o disco é outro, a promessa de que a impressão dele está pronta.
     function label(t, changed) {
       start = t ? startOf(t) : 0;
       const data = t && V.rotulo.playing(t);
       const key = JSON.stringify(data);
-      if (key === currentKey && !changed) return;
+      if (key === currentKey && !changed) return null;
       currentKey = key;
       id = {};
       freeze();
       disc.classList.remove('exposed');
       ink.textContent = '';
-      if (data) void develop(data, id);
+      return data ? develop(data, id) : null;
     }
     V.on('cd-print', key => {
       const t = L.tracks.get(P.current);
       if (t && (!key || key === V.rotulo.keyOf(V.rotulo.playing(t)))) label(t, true);
     });
-    return { frame, freeze, label };
+    return { frame, freeze, label, same };
   };
   V.cd.exposure = exposure;
   V.cd.motor = motor;

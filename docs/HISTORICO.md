@@ -1656,3 +1656,45 @@ Esta versão foi feita por cima da 2.0.2, de outra conversa, que continua inteir
 - **O player** foi carregado no Node com um `<audio>` e uma biblioteca de mentira, e passou por 60 sequências de 300 operações ao acaso (tocar, próxima, anterior, fila, aleatório, repetir, tirar músicas, o fim de uma música, o timer) e por 400 remoções da música que toca, sem nenhum estado errado. Tirar a última de uma lista emitia `play-end`; agora não emite. A etapa “a última do álbum” de `ordem` `remocao` passou a conferir isso.
 - **Os testes de tela não rodaram:** não havia como instalar o Chromium. As mudanças do Modo CD e do Voltar foram conferidas lendo o código, passo a passo; nenhuma muda uma medida ou uma cor. Vale rodar `node tests/todos.mjs encarte fluxo ordem situacoes navegar` antes da próxima versão.
 - **Não foi testado num celular de verdade,** nem no computador da pessoa.
+
+## Versão 2.1
+
+**Pedido**
+
+“Estude possiveis melhorias de animações e interface no modo CD”, depois “Queria uma prévia de cada alteração” e, com as 13 prévias numeradas em preparo, “Prossiga com todas as alterações”. O estudo mostrou o que mais pesava: a ida entre as telas era animada, e a volta era um corte seco.
+
+**O que a pessoa sente**
+
+1. **Abrir e fechar o encarte.** A capa sai da caixa, cresce e vira, como a primeira página. Fechar faz o caminho de volta até a caixa. Antes, o papel aparecia virando, por cima das abas, e fechar não tinha movimento.
+2. **O disco vai e volta.** Ao ouvir, a caixa desliza para o lado e o disco sai de trás dela. Ao voltar para o CD que toca, ele entra de novo atrás da capa. Se o CD do meio é outro, o disco encolhe até o mini player.
+3. **“A seguir”.** O disco encolhe como disco até o mini player, e cresce dele ao fechar. Antes, virava uma capa quadrada do tamanho da tela no primeiro instante.
+4. **A letra inteira.** O verso cantado sobe até o lugar dele, e os outros aparecem em volta. Antes, o texto passava por cima da onda e dos botões.
+5. **O título fica quieto** quando a música é a mesma. Ele entrava de novo, palavra por palavra, a cada volta a Tocando.
+6. **Mudar a ordem em Procurar com um encarte aberto** não mexe mais na página nem no ponto da letra. Era um dos pontos deixados de fora na 2.0.4.
+7. **A caixa anda junto com o dedo.** Ela gira e escurece conforme sai do meio, e o dedo pode pegá-la em movimento. Antes, a estante andava 60% do que o dedo andava, até 160 px, com as caixas paradas na pose.
+8. **Um trilho para a coleção grande** (24 CDs ou mais), só enquanto se passam os CDs, com a letra ou o ano. Arrastá-lo vai direto até lá.
+9. **Trocar o disco.** Se a próxima música é de outro CD, um disco sai e o outro entra, já impresso. Antes, o disco ficava sem nada impresso por 0,3 a 0,4 segundo.
+10. **O visor** diz LENDO e o total do CD quando entra um disco. Tocar nele troca o tempo que passou pelo que falta, e a escolha fica guardada.
+11. **A caixa cresce** até 80% da largura num celular alto, em que sobravam uns 300 px vazios.
+12. **A capa do álbum**, em miniatura, ao lado do nome dele em Tocando.
+13. **Um toque leve no celular** quando um CD passa pelo meio com o dedo e quando o disco assenta.
+
+**Decisões**
+
+- **A tela muda primeiro, e o movimento vem por cima.** O que se move são as peças da tela nova, a caminho do lugar em que já estão, e cópias do que saiu. Nenhum estado, foco ou Voltar depende de uma animação acabar. As *View Transitions* do navegador fariam as cópias sozinhas, mas seguram o toque enquanto correm e trocam a tela um quadro depois.
+- **As poses da estante são uma conta só, no CSS.** Com o dedo, só mudam as variáveis. Assim, parar não dá um salto, e uma medida nova muda num lugar.
+- **O trilho e a capa ao lado do nome** contrariam a regra da 2.0 de não ter mais nada à vista. O estudo dizia isso, e a pessoa quis todas. O trilho mostra letra ou ano, nunca um contador.
+- **O toque leve não acontece quando a música muda sozinha:** o celular vibraria no bolso a cada disco.
+- **O que ficou como estava:** o giro borrado e a freada, puxar o disco para fora da caixa, o descanso e o Compartilhar trecho em destaque. Giro lento e fundo que pulsa continuam fora (1.9.18 a 1.9.24).
+- **Em `tests/encarte.mjs`,** a etapa em que uma capa chega no meio de um arrasto passou a arrastar menos de meia caixa: dali em diante, o CD do meio já é o vizinho.
+
+**Verificação**
+
+- **`tests/passagens.mjs`, novo,** confere as 13 no Chromium, num celular emulado: 8 de 8 etapas. Cada passagem anima na ida e na volta, a tela nova responde no meio dela, e nenhuma cópia sobra no fim, também com quatro mudanças em 0,3 segundo.
+- **O Modo CD:** `encarte` (30 etapas), `fluxo` no celular (10), no computador (12), nas formas de tela com o toque (8) e com o mouse (7) e no disco (4) passaram. As etapas do visor mudaram com ele: agora é um botão, e entra na lista do que está à vista.
+- **O resto do app:** `ordem`, `verso`, `letras`, `navegar`, `timer`, `playlists`, `inicio`, `interrupcao`, `duas-copias` e `situacoes` passaram; de `situacoes`, a largura das telas foi conferida em 360 × 700, 280 × 600 e 860 × 600. Os que abrem muitas telas ao mesmo tempo falham por prazo nesta máquina, que desenha sem placa de vídeo. Repetidos um grupo por vez, passaram, e a 2.0.4 se comporta igual. O `fluxo.mjs` ganhou as partes `computador`, `celular`, `mouse` e `toque` por isso.
+- **`e2e`** (90 etapas) e **`atualizacao`** passaram: o arquivo novo entra na cópia que abre sem internet, e quem está na 2.0.4 recebe a 2.1 inteira.
+- **As passagens foram vistas quadro a quadro,** com as animações paradas em tempos exatos, em 390 × 844, 412 × 915 e 1360 × 820; as telas novas, também em 320 × 568, 820 × 1180 e 844 × 390, no claro e no escuro.
+- **O peso:** arrastar a estante e o disco girando pedem o mesmo tempo por quadro que na 2.0.4, ou menos (metade dos quadros em até 17 ms; ao arrastar, 95% em até 83 ms, contra 150 ms), nesta máquina sem placa de vídeo.
+- **Não rodaram:** `tags.test`, `aparelhos`, `envio` e `imagens`, que pedem arquivos de áudio feitos com o `mutagen`. Nada do que eles conferem mudou.
+- **Não foi testado num celular de verdade.** Lá, falta sentir se a estante acompanha o dedo sem engasgar, o quanto o toque leve se percebe e o gasto de bateria.

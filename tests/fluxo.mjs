@@ -2,8 +2,8 @@
 // teclado) e num Android emulado (toques de verdade e o botão Voltar), ao mesmo tempo; depois, muitas formas de tela, a
 // letra sem os tempos e a biblioteca vazia.
 //
-// Uso: node tests/fluxo.mjs [uso|telas|onda|disco]
-//   uso    só o computador e o celular; telas, só as formas de tela; onda, só a onda da música; disco, só o CD (dá
+// Uso: node tests/fluxo.mjs [uso|computador|celular|telas|mouse|toque|onda|disco]
+//   uso    só o computador e o celular (ou um deles, pelo nome, numa máquina que não aguenta os dois juntos); telas, só as formas de tela (ou mouse, ou toque); onda, só a onda da música; disco, só o CD (dá
 //          para rodar as partes ao mesmo tempo). Sem nada, roda tudo.
 // CAPTURAS=pasta guarda fotos; precisa do Playwright, como o e2e.mjs.
 //
@@ -15,8 +15,8 @@
 import { start, ok, PC, PHONE, COMPOSE } from './navegador.mjs';
 
 const part = process.argv[2] || '';
-if (part && !['uso', 'telas', 'onda', 'disco'].includes(part)) {
-  console.error('Uso: node tests/fluxo.mjs [uso|telas|onda|disco]');
+if (part && !['uso', 'computador', 'celular', 'telas', 'mouse', 'toque', 'onda', 'disco'].includes(part)) {
+  console.error('Uso: node tests/fluxo.mjs [uso|computador|celular|telas|mouse|toque|onda|disco]');
   process.exit(2);
 }
 const t = await start();
@@ -59,7 +59,7 @@ async function computador() {
     await g.playing('Manhã de Domingo');
     await js(() => V.player.seek(5));
     await until((v) => document.querySelector('#fx-lyr').textContent === v, VERSE, 'o verso');
-    const want = ['Coleção', 'Tocando', 'Procurar', 'Mais opções', 'Ana Lume', 'Janela Aberta', VERSE, 'Posição na música', 'Curtir', 'Adicionar à playlist', 'Compartilhar trecho', 'Aleatório', 'Anterior', 'Pausar', 'Próxima', 'Repetir: desligado', 'A seguir', 'Silenciar', 'Volume'];
+    const want = ['Coleção', 'Tocando', 'Procurar', 'Mais opções', 'Faixa 01 / 03. Mostrar o tempo que falta', 'Ana Lume', 'Janela Aberta', VERSE, 'Posição na música', 'Curtir', 'Adicionar à playlist', 'Compartilhar trecho', 'Aleatório', 'Anterior', 'Pausar', 'Próxima', 'Repetir: desligado', 'A seguir', 'Silenciar', 'Volume'];
     ok((await seen(g)).join('|') === want.join('|'), 'à vista: ' + (await seen(g)).join(' | '));
     const items = await menuOf(g, '#fx-menu');
     ok(['Esconder a letra', 'Tela inteira', 'Interface Clássica', 'Parar de tocar…'].every((x) => items.includes(x)), 'o ⋯ da música: ' + items.join(' | '));
@@ -624,7 +624,7 @@ async function celular() {
     await p.keyboard.press('Escape');
     await p.waitForTimeout(400);
     s = await state(g);
-    ok(s.on && !(await p.locator('.cd-leaf').count()) && (await p.locator('.cd-name').isVisible()), 'Esc de novo devia fechar só o encarte: ' + JSON.stringify(s));
+    ok(s.on && !(await p.locator('#cd-body .cd-leaf').count()) && (await p.locator('.cd-name').isVisible()), 'Esc de novo devia fechar só o encarte: ' + JSON.stringify(s));
   });
 
   await step('o mini player: a capa e o nome abrem Tocando, o verso abre a letra, e ⏸ ⏭ funcionam ali', async () => {
@@ -1064,7 +1064,7 @@ async function disco() {
     const deck = p.locator('#fx-deck');
     const next = p.locator('#fx-next');
     await js(() => V.player.playNext([[...V.lib.tracks.values()].find(t => t.title === 'Bicicleta').id]));
-    ok(!await deck.locator('button:visible, .cover:visible').count(), 'o CD não deve exibir atalhos ou capas laterais');
+    ok(!await deck.locator('button:visible:not(.cd-display), .cover:visible').count(), 'o CD não deve exibir atalhos ou capas laterais');
     await next.tap();
     await g.playing('Bicicleta');
     await js(() => V.player.seek(6));
@@ -1084,7 +1084,7 @@ async function disco() {
     ok(await p.locator('.fx-cd').isVisible(), 'o disco continua visível');
     await p.locator('#fx-deck').tap();
     await until(() => !V.fluxo.state().idle, null, 'sair do descanso');
-    ok(!await p.locator('#fx-deck button:visible, #fx-deck .cover:visible').count(), 'nenhuma prévia volta ao sair do descanso');
+    ok(!await p.locator('#fx-deck button:visible:not(.cd-display), #fx-deck .cover:visible').count(), 'nenhuma prévia volta ao sair do descanso');
     for (const id of ['#fx-prev', '#fx-play', '#fx-next']) ok(await p.locator(id).isVisible(), 'controle ausente ' + id);
   });
   await step('cada CD tem sua impressão na caixa e na bandeja, sem perder a identidade durante o giro', async () => {
@@ -1130,18 +1130,18 @@ async function disco() {
   await g.close();
 }
 
-if (!part || part === 'uso') {
+if (!part || ['uso', 'computador', 'celular'].includes(part)) {
   console.log('\nModo CD: Tocando, "A seguir", a letra inteira e o descanso');
-  await Promise.all([computador(), celular()]);
+  await Promise.all([part === 'celular' ? null : computador(), part === 'computador' ? null : celular()]);
 }
 if (!part || part === 'disco') await disco();
 if (part === 'onda') await onda();
-if (!part || part === 'telas') {
+if (!part || ['telas', 'mouse', 'toque'].includes(part)) {
   console.log('\nModo CD em muitas formas de tela, e a onda da música');
   await Promise.all([
     ...(part ? [] : [onda()]),
-    telas('mouse', false, [[1366, 640], [1366, 560], [1250, 903], [800, 600], [1024, 768], [1920, 1080], [2560, 1080]]),
-    telas('toque', true, [[390, 844], [320, 568], [340, 600], [360, 727], [412, 915], [600, 960], [820, 1180], [1180, 820], [640, 360], [740, 340], [915, 412]]),
+    part === 'toque' ? null : telas('mouse', false, [[1366, 640], [1366, 560], [1250, 903], [800, 600], [1024, 768], [1920, 1080], [2560, 1080]]),
+    part === 'mouse' ? null : telas('toque', true, [[390, 844], [320, 568], [340, 600], [360, 727], [412, 915], [600, 960], [820, 1180], [1180, 820], [640, 360], [740, 340], [915, 412]]),
   ]);
 }
 await t.done();

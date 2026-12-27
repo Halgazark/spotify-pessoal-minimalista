@@ -6,7 +6,7 @@
  */
 (() => {
   const V = window.V;
-  const { u, lib: L, ui: UI, fluxo: F, player: P } = V;
+  const { u, lib: L, ui: UI, fluxo: F, player: P, passagens: X } = V;
   const { $, esc, icon } = u;
   const fx = $('#fx');
   const book = $('#fx-book');
@@ -14,6 +14,7 @@
   const chip = $('#cd-only');
   const sorter = $('#cd-sort');
   const pages = $('#cd-pages');
+  const rail = $('#cd-rail');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let kind = 'album'; // a estante: os álbuns ou as playlists
   let only = ''; // só os CDs deste artista (o nome, por u.norm)
@@ -32,7 +33,8 @@
   const artOf = (a, full = false) => a.tracks
     ? UI.cover(a.cover, { full, hue: u.hueOf(a.title), fb: a.cover0 })
     : UI.mosaic(L.playlistCovers(a), u.hueOf(a.name), full);
-  const focus = act => fx.querySelector(`[data-book="${act}"]:not(:disabled)`)?.focus({ preventScroll: true });
+  const focus = act => fx.querySelector(`[data-book="${act}"]:not(:disabled, .cd-ghost *)`)?.focus({ preventScroll: true });
+  const middle = sel => body.querySelector('[data-offset="0"] ' + sel); // uma peça da caixa em destaque
 
   /* ---------- a estante ---------- */
   // Mudar os CDs de lugar nunca reordena as faixas.
@@ -84,9 +86,11 @@
     }
     // Um álbum que se juntou a outro (as mesmas músicas em duas pastas) mudou de id: o encarte continua nele.
     if (kind === 'album' && id) id = L.album(id)?.id ?? id;
-    const pos = items.findIndex(a => id === null ? !a.ctx : a.id === id);
-    if (pos < 0) (page = -1), (from = false);
-    index = pos >= 0 ? pos : Math.min(index, Math.max(0, items.length - 1));
+    const spot = items.findIndex(a => id === null ? !a.ctx : a.id === id);
+    if (spot < 0) (page = -1), (from = false);
+    const was = index;
+    index = spot >= 0 ? spot : Math.min(index, Math.max(0, items.length - 1));
+    shift(index - was); // com a estante em movimento, ou na mão da pessoa, o CD continua onde está
     sorter.hidden = items.filter(a => !a.ctx).length < 2; // com um CD só, não há o que ordenar
     sortName(sorter, kind);
     draw(0, quiet);
@@ -96,7 +100,9 @@
     index = 0;
     page = -1;
     from = false; // outra estante: o encarte que se abrir nela volta para ela (pick, que vem de Tocando, põe de novo)
+    halt();
     collect(id);
+    pos = goal = index;
   }
   // Todos os CDs, sem o artista nem as playlists.
   function everything() {
@@ -118,6 +124,7 @@
     book.hidden = !on;
     fx.classList.toggle('folio', on);
     if (!on) {
+      halt();
       fx.classList.remove('inside');
       if (off) off = void off();
       request++;
@@ -153,7 +160,7 @@
   // se foi de lá que ele abriu).
   function back() {
     if (offReturn) {
-      F.visual('encarte');
+      leave();
       focus(page < 0 ? 'open' : page ? 'lyrics' : 'tracks');
       return true;
     }
@@ -161,7 +168,7 @@
     if (from) {
       page = -1;
       from = false;
-      F.visual('tocando');
+      F.flip(() => F.visual('tocando'));
       F.refocus('#fx-play');
     } else turn(-1);
     return true;
@@ -179,7 +186,7 @@
     if (type === 'album' && only && !hasArtist(item)) only = '';
     select(type === 'album' ? type : 'playlist', item.id);
     from = inside && playing;
-    if (inside) turn(0);
+    if (inside) turn(0, true);
     return true;
   }
   // O destino de UI.go que cabe no Modo CD. false: é uma tela da Clássica.
@@ -213,6 +220,7 @@
       request++;
       current = null;
       page = -1;
+      rail.hidden = true;
       const none = !L.tracks.size;
       body.innerHTML = `<div class="cd-empty">${icon('album')}<h2>${none ? 'Sua coleção começa aqui' : 'Nenhum CD ainda'}</h2>
         <p>${none ? 'Adicione as suas músicas, e cada álbum vira um CD.' : 'As suas músicas não dizem de que álbum são. Elas estão em Procurar.'}</p>
@@ -227,6 +235,7 @@
     fx.style.setProperty('--disc-tint', F.fieldColors(L.coverColor(color), title)[0]);
     current = { a, title, sub, ids, ctx: ctxOf(a) };
     if (page > ids.length) page = 0;
+    rail.hidden = page >= 0 || items.length < MANY;
     if (page === -1) shelf(dir);
     else booklet(dir, quiet);
     mark();
@@ -263,12 +272,12 @@
   function shelf(dir) {
     request++;
     const { title, sub, ids, a: now } = current;
-    if (!$('#cd-stack')) {
+    if (!$('#cd-stack', body)) {
       body.innerHTML = `<div class="cd-space"><div id="cd-stack"></div></div>
         <div id="cd-caption"><div class="cd-name" aria-live="polite"><h2><span></span></h2><p></p></div>
         <div class="cd-actions"><button type="button" class="btn primary" data-book="load"></button><button type="button" class="btn" data-book="open">Encarte</button></div></div>`;
     }
-    const stack = $('#cd-stack');
+    const stack = $('#cd-stack', body);
     const old = new Map([...stack.children].map(b => [b.dataset.cd, b]));
     for (let d = -2; d <= 2; d++) {
       const k = index + d;
@@ -285,7 +294,7 @@
         b.innerHTML = '<span class="cd-face" aria-hidden="true"></span><span class="cd-plastic"></span>';
         stack.append(b);
       }
-      dress(b, a, Math.abs(d) < 2);
+      dress(b, a, Math.abs(d) < 2 && !rush);
       if (!dir) delete b.firstElementChild.dataset.done; // o rótulo pode ser outro agora
       b.dataset.at = k;
       b.dataset.book = d ? 'choose' : 'open';
@@ -300,12 +309,14 @@
     const print = () => face.isConnected && !face.dataset.done && ((face.dataset.done = 1), void V.rotulo.sleeve(face, now, !now.tracks));
     if (dir) settle = setTimeout(print, 110);
     else print();
-    const name = $('#cd-caption h2');
-    const under = $('#cd-caption p');
+    if (moving()) pose();
+    notch();
+    const name = $('#cd-caption h2', body);
+    const under = $('#cd-caption p', body);
     if (name.title !== title) name.firstChild.textContent = name.title = title; // o mesmo nome não é lido de novo em voz alta
     if (under.textContent !== sub) under.textContent = sub;
     fit();
-    const main = $('#cd-caption .primary');
+    const main = $('#cd-caption .primary', body);
     main.dataset.book = ids.length ? 'load' : 'add';
     if (ids.length) return;
     main.innerHTML = icon('plus') + 'Adicionar músicas';
@@ -314,24 +325,142 @@
   // O nome inteiro, no maior corpo com que ele cabe no lugar dele. A conta é do CSS, pela largura do nome; se uma palavra
   // comprida ainda o fizer passar da altura, ele diminui mais um pouco.
   function fit() {
-    const name = $('#cd-caption h2');
+    const name = $('#cd-caption h2', body);
     if (!name) return;
     F.wide(name, name.textContent);
     name.style.setProperty('--fit', 1);
     for (let k = .92; k > .6 && name.firstChild.offsetHeight > name.clientHeight + 1; k -= .08) name.style.setProperty('--fit', k);
+    if (rail.hidden) return;
+    book.classList.remove('tight');
+    const r = X.rect(rail);
+    const over = el => { const o = X.rect(el); return !!o.width && o.top < r.bottom && o.bottom > r.top && o.left < r.right && o.right > r.left; };
+    book.classList.toggle('tight', r.width < 160 || over(chip) || over($('.cd-actions', body)));
   }
   window.addEventListener('resize', u.debounce(fit, 120));
   document.fonts.addEventListener('loadingdone', fit);
-  // Passa n CDs, um a um.
-  let run = 0;
-  function spin(n) {
-    clearTimeout(run);
-    const dir = Math.sign(n);
-    if (!n || !items[index + dir]) return;
-    index += dir;
-    draw(dir);
-    if (n - dir) run = setTimeout(() => page < 0 && !book.hidden && spin(n - dir), 75);
+
+  /* ---------- a estante anda ---------- */
+  // pos é o ponto da estante que está no meio da tela, em CDs, com as frações: 3,5 é entre o quarto e o quinto. O dedo o leva
+  // direto; solto, uma mola sem rebote, que começa com a velocidade do dedo, o leva até goal. index, o CD em destaque, é o
+  // mais perto dele. Parada, quem põe cada caixa no lugar é só o CSS, pelas mesmas contas (app.css, .cd-case).
+  let pos = 0, goal = 0, speed = 0, frame = 0, ticked = 0;
+  let rush = false; // passando depressa por muitos: as capas grandes esperam a estante parar
+  let touched = false; // foi com o dedo: cada CD que passa pelo meio dá um toque leve no celular
+  const moving = () => body.classList.contains('gliding');
+  const within = n => u.clamp(n, 0, Math.max(0, items.length - 1));
+  function pose() {
+    for (const b of $('#cd-stack', body)?.children || []) {
+      const d = +b.dataset.at - pos, m = Math.abs(d);
+      b.style.setProperty('--n1', Math.min(1, m).toFixed(4));
+      b.style.setProperty('--n2', u.clamp(m - 1, 0, 1.3).toFixed(4));
+      b.style.setProperty('--way', d < 0 ? -1 : 1);
+      b.style.zIndex = 20 - Math.round(m * 4);
+    }
+    // Entre dois CDs não há um nome só: o de um sai e o do outro entra.
+    const name = $('.cd-name', body);
+    if (name) name.style.opacity = u.clamp(1 - Math.abs(pos - index) * 2.3, 0, 1).toFixed(3);
   }
+  // Para onde está: o CSS assume, com tudo no mesmo ponto.
+  function halt() {
+    cancelAnimationFrame(frame);
+    frame = speed = 0;
+    pos = goal = index;
+    touched = false;
+    if (!moving()) return;
+    body.classList.remove('gliding');
+    for (const b of $('#cd-stack', body)?.children || []) b.removeAttribute('style');
+    $('.cd-name', body)?.removeAttribute('style');
+    if (rush) (rush = false), page < 0 && current && shelf(0);
+  }
+  // A lista mudou por fora: o mesmo CD, noutra posição dela.
+  function shift(n) {
+    pos += n;
+    goal = within(goal + n);
+    if (drag) drag.base += n;
+  }
+  // Põe em destaque o CD que está no meio ou, a menos de dois do fim do caminho, o último: o nome não corre atrás da caixa.
+  function follow() {
+    const left = goal - pos;
+    const to = drag ? within(Math.round(pos)) : Math.abs(left) < 1.5 ? goal : within(Math.round(pos) + Math.sign(left));
+    if (to !== index) {
+      const dir = Math.sign(to - index);
+      index = to;
+      draw(dir);
+      if (touched) X.tap(8);
+    }
+    pose();
+  }
+  function tick(now) {
+    const dt = Math.min(.032, (now - ticked) / 1000), w = 13;
+    ticked = now;
+    for (let k = 0; k < 2; k++) {
+      speed += (w * w * (goal - pos) - 2 * w * speed) * dt / 2;
+      pos += speed * dt / 2;
+    }
+    frame = 0;
+    if (Math.abs(goal - pos) < .002 && Math.abs(speed) < .03) pos = goal;
+    follow();
+    if (pos === goal) return halt();
+    frame = requestAnimationFrame(tick);
+  }
+  // Vai até o CD n, saindo com v CDs por segundo. De muito longe, já parte de perto dele.
+  function glide(n, v = 0) {
+    if (page >= 0 || book.hidden || !items.length) return;
+    goal = within(n);
+    if (still.matches || document.hidden) {
+      const dir = Math.sign(goal - index);
+      index = goal;
+      halt();
+      if (dir) draw(dir);
+      return wake();
+    }
+    if (goal === pos && !moving()) return;
+    if (Math.abs(goal - pos) > 7) pos = goal - 7 * Math.sign(goal - pos);
+    rush = rush || Math.abs(goal - pos) > 3;
+    speed = v;
+    body.classList.add('gliding');
+    wake();
+    follow();
+    if (!frame) (ticked = performance.now()), (frame = requestAnimationFrame(tick));
+  }
+  // Passa n CDs, a partir de onde a estante já ia.
+  function spin(n) {
+    const to = within(goal + Math.trunc(n));
+    if (to !== goal) glide(to);
+  }
+
+  /* ---------- o trilho ---------- */
+  // Numa coleção grande, passar os CDs mostra embaixo da caixa um trilho que leva direto a uma letra (ou a um ano). Some
+  // sozinho, e só aparece onde cabe sem encostar nos botões.
+  const MANY = 24;
+  const range = rail.firstElementChild;
+  let asleep = 0;
+  function wake() {
+    if (rail.hidden) return;
+    rail.classList.add('on');
+    clearTimeout(asleep);
+    asleep = setTimeout(() => rail.classList.remove('on'), 2400);
+  }
+  function notch() {
+    const a = items[index];
+    range.max = Math.max(1, items.length - 1);
+    range.value = index;
+    range.setAttribute('aria-valuetext', label(a));
+    rail.style.setProperty('--k', (index / range.max).toFixed(4));
+    const key = order(kind)[0];
+    const by = key === 'artist' ? a.artist : key === 'title' ? label(a) : '';
+    const letter = u.norm(by || '').charAt(0).toUpperCase();
+    rail.lastElementChild.textContent = key === 'year' ? a.year || '' : /[A-Z]/.test(letter) ? letter : by ? '#' : '';
+  }
+  range.addEventListener('input', () => {
+    const far = +range.value;
+    // Atrás do dedo no trilho, a estante nunca fica a mais de três CDs dele.
+    pos = u.clamp(pos, far - 3, far + 3);
+    touched = !UI.FINE;
+    rush = true;
+    glide(far, speed);
+  });
+  range.addEventListener('focus', wake);
 
   /* ---------- o encarte ---------- */
   let printed = {}; // o que a página aberta mostra
@@ -343,7 +472,7 @@
     const track = L.tracks.get(ids[page - 1]);
     const look = JSON.stringify([ctx, page, title, sub, artOf(a, true), track ? [about(track.id), ids.length] : ids.map(about)]);
     // Nada do que está à vista mudou. Um arquivo relido é outro objeto: a letra dele pode ser outra.
-    if (quiet && look === printed.look && track === printed.track && $('.cd-spread')) return;
+    if (quiet && look === printed.look && track === printed.track && $('.cd-spread', body)) return;
     printed = { look, track };
     request++;
     const [tracks, lyrics] = pages.children;
@@ -361,7 +490,7 @@
         <div id="cd-print" tabindex="0" role="region" aria-label="${track ? 'Letra' : 'Lista de faixas'}"></div>
         ${track ? `<footer>${btn('earlier', 'left', page > 1 ? 'Letra anterior' : 'Voltar às faixas')}<span>${page} de ${ids.length}</span>${btn('later', 'right', 'Próxima letra', page >= ids.length)}</footer>` : ''}
       </section></div>`;
-    const box = $('#cd-print');
+    const box = $('#cd-print', body);
     if (track) printLyrics(track, box, request, kept?.id === track.id ? kept.top : 0);
     else if (!ids.length) box.innerHTML = '<button type="button" class="btn" data-book="add">Adicionar músicas</button>';
     else {
@@ -394,9 +523,9 @@
         }
       };
     }
-    if (dir && !still.matches && box.animate) $('.cd-leaf').animate([
-      { transform: `perspective(1000px) rotateY(${dir * -36}deg)`, opacity: .45 },
-      { transform: 'perspective(1000px) rotateY(0)', opacity: 1 }
+    if (dir && !folding && !still.matches && box.animate) $('.cd-leaf', body).animate([
+      { transform: `perspective(4200px) rotateY(${dir * -36}deg)`, opacity: .45 },
+      { transform: 'perspective(4200px) rotateY(0)', opacity: 1 }
     ], { duration: 360, easing: 'cubic-bezier(.2,.75,.2,1)' });
   }
 
@@ -458,7 +587,7 @@
   function mark() {
     if (book.hidden || !current) return;
     if (page < 0) {
-      const b = $('#cd-caption [data-book="load"]');
+      const b = $('#cd-caption [data-book="load"]', body);
       if (!b) return;
       const on = loaded() && P.isOn();
       if (b.dataset.on === String(on)) return;
@@ -479,24 +608,96 @@
       song.setAttribute('aria-label', song.title);
     }
   }
-  function turn(to) {
-    if (!current || to < -1 || to > current.ids.length) return;
+  // plain: sem a capa se abrindo, quando a caixa nem chegou a aparecer.
+  function turn(to, plain = false) {
+    if (!current || to < -1 || to > current.ids.length || to === page) return;
+    halt();
     const dir = Math.sign(to - page);
+    const cover = !plain && (to < 0 || page < 0) ? to < 0 ? closing() : opening() : null;
     page = to;
     if (to < 0) from = false;
-    draw(dir);
+    folding = !!cover;
+    draw(cover && to < 0 ? 0 : dir);
+    folding = false;
+    cover?.();
     focus(page < 0 ? 'open' : page ? 'lyrics' : 'tracks');
   }
   const step = dir => page < 0 ? spin(dir) : turn(page + dir);
 
+  // Abrir: a capa sai da caixa, cresce até o tamanho do papel e vira, como a primeira página dele. Fechar é o mesmo caminho,
+  // ao contrário. Quem está no meio é o papel de verdade; a capa que vira e a tela que sai são cópias.
+  let folding = false; // o papel entra com a capa, e não virando como as outras páginas
+  const ART = ':is(.cover, .mosaic)';
+  function ghost(nodes, z) {
+    const el = document.createElement('div');
+    el.className = 'cd-ghost';
+    el.style.zIndex = z;
+    X.prop(X.at(el, X.rect(body), book), book);
+    el.append(...nodes);
+    return el;
+  }
+  function opening() {
+    if (!X.begin()) return null;
+    const c = X.rect(middle('.cd-plastic > ' + ART));
+    const shelf = [...body.childNodes];
+    return () => {
+      const old = ghost(shelf, -1);
+      fold(c, body.firstElementChild, old.querySelector('[data-offset="0"]'), old.querySelectorAll('#cd-caption, .cd-case:not([data-offset="0"])'), false);
+    };
+  }
+  function closing() {
+    if (!X.begin()) return null;
+    const paper = body.firstElementChild;
+    const top = $('#cd-print', body).scrollTop;
+    return () => {
+      const c = X.rect(middle('.cd-plastic > ' + ART));
+      ghost([paper], 4);
+      $('#cd-print', paper).scrollTop = top; // sair do lugar rola o papel de volta para o começo
+      fold(c, paper, $('[data-offset="0"]', body), body.querySelectorAll('#cd-caption, .cd-case:not([data-offset="0"])'), true);
+    };
+  }
+  // c: o lugar da capa na caixa.
+  function fold(c, paper, box, rest, back) {
+    const MS = 480, o = { back, curve: X.EVEN };
+    const leaf = $('.cd-leaf', paper), left = $('.cd-left', paper);
+    const p = X.rect(leaf);
+    if (!c.width || !p.width) return X.stop();
+    if (left.offsetWidth) {
+      // Duas páginas: a capa pousa na da esquerda, e a da direita se abre pela lombada.
+      const a = X.rect($(ART, left)), s = X.rect(paper);
+      const k = c.width / a.width;
+      X.move(paper, [{ transform: `translate(${c.left - s.left - (a.left - s.left) * k}px,${c.top - s.top - (a.top - s.top) * k}px) scale(${k})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0', offset: .62 }, { transform: 'none', transformOrigin: '0 0' }], MS, o);
+      X.move(left, [{ opacity: 0 }, { opacity: 1, offset: .14 }, { opacity: 1 }], MS, o); // a margem do papel não aparece de uma vez
+      X.move(leaf, [{ transform: 'perspective(3200px) rotateY(-90deg)', opacity: 0 }, { transform: 'perspective(3200px) rotateY(-90deg)', opacity: 1, offset: .3 }, { transform: 'perspective(3200px) rotateY(0deg)', opacity: 1 }], MS, o);
+    } else {
+      X.move(leaf, [{ transform: `translate(${c.left - p.left}px,${c.top - p.top}px) scale(${c.width / p.width},${c.height / p.height})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0', offset: .5 }, { transform: 'none', transformOrigin: '0 0' }], MS, o);
+      for (const el of leaf.children) X.move(el, [{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1, offset: .7 }, { opacity: 1 }], MS, o);
+      const flap = document.createElement('div');
+      flap.className = 'cd-flap';
+      flap.append(X.copy($(ART, left)));
+      Object.assign(flap.style, { left: leaf.offsetLeft + 'px', top: leaf.offsetTop + 'px', width: p.width + 'px', height: p.width + 'px' });
+      X.prop(flap, paper);
+      const far = 'perspective(4200px) '; // de longe, para a capa não crescer por cima das abas ao virar
+      const [x, y] = [c.left - p.left, c.top + c.height / 2 - p.top - p.width / 2];
+      X.move(flap, [
+        { transform: far + `translate(${x}px,${y}px) scale(${c.width / p.width}) rotateY(0deg)`, opacity: 1 },
+        { transform: far + 'translate(0px,0px) scale(1) rotateY(-16deg)', opacity: 1, offset: .5 },
+        { transform: far + 'translate(0px,0px) scale(1) rotateY(-84deg)', opacity: 1, offset: .94 },
+        { transform: far + 'translate(0px,0px) scale(1) rotateY(-90deg)', opacity: 0 }
+      ], MS, o);
+    }
+    X.move(box, [{ opacity: 1 }, { opacity: 0 }], 180, { back, delay: back ? 260 : 60 });
+    for (const el of rest) X.move(el, [{ opacity: 1 }, { opacity: 0 }], 160, { back, delay: back ? 200 : 0 });
+    X.end();
+  }
+
   /* ---------- do encarte para o aparelho ---------- */
   // O mini player leva a Tocando, e Voltar devolve o lugar de onde se veio, sem escolher outra faixa.
   function openDeck() {
-    const change = () => F.visual('tocando');
     // Com "A seguir" aberta por cima, a estante ou o encarte estão escondidos, mas é para eles que o Voltar leva. Também quando
     // já se tinha vindo de um deles: F.visual tira essa volta, e ela é posta de novo aqui.
     const were = !book.hidden || !!offReturn || UI.settings.visual === 'encarte';
-    F.flip(change);
+    enter();
     if (were) clearReturn(), (offReturn = UI.onBack(back)); // uma volta só, mesmo se F.visual não tirou a anterior
     F.refocus('#fx-play');
   }
@@ -507,25 +708,77 @@
     openDeck();
   }, true);
 
+  // O CD em destaque é o do aparelho: o disco sai de trás da capa dele e volta para trás dela.
+  const mine = () => {
+    const t = !book.hidden && page < 0 && current && L.tracks.get(P.current);
+    return !!t && V.rotulo.keyOf(V.rotulo.playing(t)) === V.rotulo.keyOf(V.rotulo.edition(current.a, !current.a.tracks));
+  };
+  const SLIDE = [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-74%) rotate(-2deg)', opacity: 1, offset: .7 }, { transform: 'translateX(-104%) rotate(-3deg)', opacity: 0 }];
+  // Ir a Tocando. Com o disco de outro CD, ele cresce a partir do mini player (F.flip).
+  function enter(then) {
+    const go = () => F.visual('tocando');
+    if (!mine()) return F.flip(go);
+    halt();
+    if (!X.begin()) return go();
+    const face = middle('.cd-face');
+    const a = X.rect(face);
+    const print = $('canvas', face) && X.copy(face);
+    const size = middle('.cd-plastic').offsetHeight;
+    const old = document.createElement('div');
+    old.className = 'cd-ghost';
+    old.style.setProperty('--size', size + 'px');
+    old.append(...[...body.children].map(X.copy));
+    X.at(old, X.rect(body));
+    go();
+    const deck = $('.fx-cd');
+    const b = X.rect(deck);
+    if (!b.width || !a.width) return;
+    X.prop(old, fx);
+    if (print) {
+      // O rótulo já desenhado na caixa cobre o do aparelho enquanto o dele fica pronto.
+      print.className = 'cd-double';
+      X.prop(print, deck);
+      X.move(print, [{ opacity: 1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], 500);
+    }
+    X.move(deck, [{ transform: X.onto(a, b) }, { transform: 'none' }], 500, { curve: X.EVEN });
+    old.querySelector('[data-offset="0"] .cd-face').style.visibility = 'hidden';
+    X.move(old.querySelector('[data-offset="0"] .cd-plastic'), SLIDE, 420, { curve: X.EVEN });
+    for (const el of old.querySelectorAll('#cd-caption, .cd-case:not([data-offset="0"])')) X.move(el, [{ opacity: 1 }, { opacity: 0 }], 170);
+    X.settle(260, 80);
+    X.end(then);
+  }
+  // E voltar à Coleção. O disco de outro CD (ou com um encarte aberto) encolhe até o mini player.
+  function leave() {
+    const go = () => F.visual('encarte');
+    if (F.open || F.whole || !P.current || UI.settings.visual !== 'tocando') return go();
+    if (!X.begin()) return go();
+    const a = X.rect($('.fx-cd'));
+    const spinning = X.disc();
+    go();
+    if (!mine()) return X.shrink(a, spinning);
+    const face = middle('.cd-face');
+    const b = X.rect(face);
+    if (!a.width || !b.width) return;
+    const path = [{ transform: X.onto(a, b) }, { transform: 'none' }];
+    X.move(face, path, 500, { curve: X.EVEN });
+    // O disco como estava, no meio de uma volta, dá lugar ao rótulo parado.
+    X.prop(spinning, face.parentNode, face.nextSibling);
+    spinning.classList.add('home');
+    X.move(spinning, path, 500, { curve: X.EVEN });
+    X.move(spinning.firstChild, [{ opacity: 1 }, { opacity: 0 }], 260);
+    X.move(middle('.cd-plastic'), SLIDE, 420, { back: true, curve: X.EVEN, delay: 80 });
+    for (const el of body.querySelectorAll('#cd-caption, .cd-case:not([data-offset="0"])')) X.fade(el, 180, { delay: 260 });
+    for (const el of fx.querySelectorAll('.fx-stage, .fx-main, .fx-loud, #fx-verso, #fx-wave')) X.fade(el, 220, { delay: 160 });
+    X.fade(fx, 220, { delay: 160, pseudoElement: '::after' });
+    X.end();
+  }
   // Tirar o CD da caixa leva ao aparelho. Se já está tocando, conserva a posição.
-  function insert() {
-    const rect = book.querySelector('[data-offset="0"] .cd-face').getBoundingClientRect();
+  function insert(byHand) {
     if (!loaded()) UI.playCtx(current.ctx);
     else if (!P.isOn()) P.play();
-    F.visual('tocando');
+    enter(byHand ? () => X.tap(20) : undefined);
     offReturn = UI.onBack(back);
     $('#fx-play').focus({ preventScroll: true });
-    const deck = $('.fx-cd');
-    if (still.matches || !deck.animate || !rect.width) return;
-    const dest = deck.getBoundingClientRect();
-    if (!dest.width) return;
-    const x = rect.x - dest.x + (rect.width - dest.width) / 2;
-    const y = rect.y - dest.y + (rect.height - dest.height) / 2;
-    deck.animate([
-      { transform: `translate(${x}px,${y}px) scale(${rect.width / dest.width})`, opacity: .82 },
-      { transform: `translate(${x * .18}px,${y * .18}px) scale(1.036)`, offset: .69, opacity: 1 },
-      { transform: 'none', opacity: 1 }
-    ], { duration: 620, easing: 'cubic-bezier(.34,.09,.18,1)' });
   }
   function play(k) {
     if (current.ids[k] === P.current && UI.ctxOn(current.ctx)) P.toggle();
@@ -656,7 +909,7 @@
           if (b.dataset.tab) return (tab = b.dataset.tab), paint();
           // A lista recomeça na ordem nova, e a estante, atrás dela, continua no mesmo CD.
           if (b === sort) return sortMenu(sort, tab, () => {
-            if (kind === tab && !book.hidden) collect(last[kind]);
+            if (kind === tab && !book.hidden) collect(last[kind], page >= 0); // e o encarte aberto, na página e no ponto em que estava
             paint();
           });
           if (b.dataset.group) {
@@ -710,16 +963,16 @@
     const b = e.target.closest('[data-book]');
     if (!b || b.disabled) return;
     // A parte do disco que sai da caixa é um atalho para o botão Ouvir.
-    if (current?.ids.length && e.target.closest('[data-offset="0"] .cd-face')) return insert();
+    if (current?.ids.length && e.target.closest('[data-offset="0"] .cd-face')) return insert(e.pointerType === 'touch');
     switch (b.dataset.book) {
       case 'find': return find();
       case 'sort': return sortMenu(b, kind, () => select(kind, null)); // a estante recomeça do primeiro CD da ordem nova
       case 'all': return everything();
-      case 'choose': return spin(+b.dataset.at - index);
+      case 'choose': return glide(+b.dataset.at);
       case 'open': case 'tracks': return turn(0);
       case 'lyrics': if (page > 0) return; return turn(Math.max(0, current.ids.indexOf(P.current)) + 1);
       case 'earlier': case 'later': return turn(page + (b.dataset.book === 'earlier' ? -1 : 1));
-      case 'load': return insert();
+      case 'load': return insert(e.pointerType === 'touch');
       case 'listen': return UI.ctxOn(current.ctx) ? P.toggle() : UI.playCtx(current.ctx);
       case 'row': return play(+b.dataset.pos);
       case 'song': return play(page - 1);
@@ -767,10 +1020,11 @@
     // Com o mouse, arrastar sobre a letra seleciona o texto. As setas e as teclas viram a página.
     if (e.pointerType === 'mouse' && e.target.closest('.cd-words')) return;
     const edge = current?.ids.length && e.target.closest('[data-offset="0"] .cd-face');
-    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, edge, hist: [] };
+    drag = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, edge, hist: [], skip: 0, base: 0, unit: 1 };
   });
   body.addEventListener('pointermove', e => {
     if (!drag || drag.id !== e.pointerId) return;
+    if (book.hidden) return void (drag = null);
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.on) {
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return void (drag = null);
@@ -780,6 +1034,7 @@
       body.setPointerCapture(e.pointerId);
       drag.on = true;
       body.classList.add('dragging');
+      if (page < 0 && !drag.edge) grab(dx, e.pointerType !== 'mouse');
     }
     drag.hist.push([e.timeStamp, dx]);
     if (drag.hist.length > 5) drag.hist.shift();
@@ -788,38 +1043,60 @@
       const pull = u.clamp(dx, 0, drag.edge.clientWidth * .67);
       drag.edge.style.transform = 'translateX(' + pull + 'px)';
       body.style.setProperty('--pull', -pull * .54 + 'px');
-    } else body.style.setProperty('--pull', u.clamp(dx * .6, -160, 160) + 'px');
+    } else if (page >= 0) body.style.setProperty('--pull', u.clamp(dx * .6, -160, 160) + 'px');
+    else {
+      // A caixa anda o mesmo que o dedo. Depois da última, a estante resiste.
+      const to = drag.base - (dx - drag.skip) / drag.unit, end = items.length - 1;
+      pos = to < 0 ? to * .3 : to > end ? end + (to - end) * .3 : to;
+      wake();
+      follow();
+    }
   });
+  // O dedo segura a estante onde ela está, também no meio de um movimento.
+  function grab(dx, touch) {
+    const box = middle('.cd-plastic');
+    if (still.matches || !box) return;
+    cancelAnimationFrame(frame);
+    frame = speed = 0;
+    touched = touch;
+    drag.skip = dx;
+    drag.base = pos;
+    drag.unit = box.offsetWidth * parseFloat(getComputedStyle(body).getPropertyValue('--x1')) / 100;
+    body.classList.add('gliding');
+  }
   function release(e) {
     // Ao capturar no corpo, o botão que estava debaixo do dedo perde sua captura implícita.
     if (e.type === 'lostpointercapture' && e.target !== body) return;
     if (!drag || drag.id !== e.pointerId) return;
-    const { edge, hist, on } = drag;
+    const { edge, hist, on, base, skip, unit } = drag;
     const dx = e.clientX - drag.x;
     const limit = edge ? Math.min(36, body.clientWidth * .075) : Math.min(60, body.clientWidth * .14);
     const ok = on && e.type === 'pointerup';
     const move = ok && Math.abs(dx) > limit;
     drag = null;
-    if (move && dx > 0 && edge?.isConnected && page < 0 && !book.hidden) insert();
+    if (move && dx > 0 && edge?.isConnected && page < 0 && !book.hidden) insert(e.pointerType === 'touch');
     if (edge) edge.style.transform = '';
     body.classList.remove('dragging');
     body.style.removeProperty('--pull');
-    if (!ok || edge) return;
+    if (!on || edge) return;
+    const held = page < 0 && moving(); // a estante estava na mão, e volta ao CD mais perto se o gesto não passou nenhum
+    if (!ok) return void (held && glide(Math.round(base)));
     // Um peteleco passa mais de um CD: quanto mais rápido, mais longe.
     const [[t0, d0], [t1, d1]] = [hist[0], hist[hist.length - 1]];
-    const speed = t1 > t0 && e.timeStamp - t1 < 90 ? (d1 - d0) / (t1 - t0) : 0; // px por ms, no fim do gesto
-    const flick = Math.abs(speed) > .35 && Math.sign(speed) === Math.sign(dx) && Math.abs(dx) > 24;
-    if (!move && !flick) return;
+    const v = t1 > t0 && e.timeStamp - t1 < 90 ? (d1 - d0) / (t1 - t0) : 0; // px por ms, no fim do gesto
+    const flick = Math.abs(v) > .35 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 24;
     const dir = dx < 0 ? 1 : -1;
-    if (page >= 0) turn(page + dir);
-    else spin(dir * (flick ? u.clamp(Math.floor(Math.abs(speed) * 1.6), 1, 6) : 1));
+    if (page >= 0) return void ((move || flick) && turn(page + dir));
+    const far = Math.max(move ? 1 : 0, flick ? u.clamp(Math.floor(Math.abs(v) * 1.6), 1, 6) : 0, held ? Math.round(Math.abs(dx - skip) / unit) : 0);
+    if (held) glide(Math.round(base) + dir * far, -v * 1000 / unit);
+    else spin(dir * far);
   }
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) body.addEventListener(name, release);
 
   /* ---------- eventos ---------- */
   const refresh = u.debounce(() => {
     if (book.hidden) return;
-    const top = $('#cd-print')?.scrollTop;
+    const top = $('#cd-print', body)?.scrollTop;
     const a = document.activeElement;
     const action = book.contains(a) && a.dataset.book;
     const pos = a.dataset.pos;
@@ -842,5 +1119,5 @@
     refresh();
   });
   for (const name of ['track', 'state']) V.on(name, mark);
-  F.encarte = { show, reset, back, pick, clearReturn, find, menu, get open() { return !book.hidden && !!current; }, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, !current.a.tracks) : null };
+  F.encarte = { show, reset, back, pick, enter, leave, clearReturn, find, menu, get open() { return !book.hidden && !!current; }, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, !current.a.tracks) : null };
 })();

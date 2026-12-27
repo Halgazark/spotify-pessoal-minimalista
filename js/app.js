@@ -19,10 +19,10 @@
   };
   // webArt, webCD e webLyr: a busca de fotos, rótulos e letras, ligada (true), recusada (false) ou ainda sem
   // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js). repeated: a pessoa já
-  // soube que há músicas repetidas escondidas.
+  // soube que há músicas repetidas escondidas. left: o visor do Modo CD mostra o tempo que falta.
   const saveSettings = () => {
-    const { dynColor, webArt, webCD, webLyr, layout, visual, verso, repeated } = UI.settings;
-    return V.store.setKv('settings', { dynColor, webArt, webCD, webLyr, layout, visual: 'cd:' + visual, verso, repeated });
+    const { dynColor, webArt, webCD, webLyr, layout, visual, verso, repeated, left } = UI.settings;
+    return V.store.setKv('settings', { dynColor, webArt, webCD, webLyr, layout, visual: 'cd:' + visual, verso, repeated, left });
   };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
@@ -480,6 +480,7 @@
     UI.settings.visual = ['cd:tocando', 'cd:pulso'].includes(settings.visual) ? 'tocando' : 'encarte';
     UI.settings.verso = settings.verso !== false;
     UI.settings.repeated = settings.repeated === true;
+    UI.settings.left = settings.left === true;
     UI.settings.sorts = (await V.store.kv('sorts', {})) || {};
     await L.load();
     V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada

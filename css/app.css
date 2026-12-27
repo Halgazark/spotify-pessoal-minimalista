@@ -1282,10 +1282,15 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx.with-lyr .fx-type { gap: 4px; }
 .fx.with-lyr .fx-title { font-size: clamp(17px, var(--one), var(--ts)); line-height: 1.12; -webkit-line-clamp: 2; }
 .fx.with-lyr .fx-sub { font-size: var(--ss); }
-.fx-title .w { display: inline-block; animation: fx-word .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 60ms + 60ms); }
+.fx-title .w { display: inline-block; }
+.fx-title.new .w { animation: fx-word .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 60ms + 60ms); }
 @keyframes fx-word { from { opacity: 0; transform: translateY(.42em); filter: blur(8px); } }
 .fx-sub { flex: none; max-width: 100%; color: var(--fx-soft); font-size: clamp(16px, 1.6vw, 21px); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-sub:empty { display: none; }
+/* A capa do álbum, do tamanho da linha: não a deixa mais alta. */
+.fx-stamp { display: inline-block; width: 1.36em; height: 1.36em; margin: -.3em .35em -.3em 0; vertical-align: -.02em; }
+.fx-stamp > .cover { display: block; width: 100%; height: 100%; border-radius: 3px; }
+.fx-stamp > .cover.ph { display: none; }
 .fx-sub a:hover { color: var(--ink); text-decoration: underline; }
 .fx-by { flex: none; color: var(--fx-soft); font-size: 14px; line-height: 1.3; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx:not(.folio, .open, .lyr-all) .fx-by { display: none; }
@@ -1458,7 +1463,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
     var(--deck-edge) 89%, var(--deck-dark) 95%, var(--steel) 99%, transparent);
 }
 .cd-optic::after { content: ""; position: absolute; inset: 43.75%; border-radius: 50%; opacity: 0; transition: opacity .18s ease-out; }
-.fx-art.playing .cd-optic::after { opacity: 1; }
+.playing .cd-optic::after { opacity: 1; }
 .cd-ink canvas, .cd-face canvas { pointer-events: none; position: relative; display: block; width: 100%; height: 100%; }
 .lay-pv.fl::before { content: ""; width: 32px; height: 32px; background-color: var(--panel); }
 /* O aro rebaixado da bandeja (vazia, sem música: só o eixo no meio dela). */
@@ -1478,10 +1483,15 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   display: flex; align-items: center; gap: 10px; padding: 6px 12px;
   color: var(--screen-ink); background: linear-gradient(168deg, var(--glint), transparent 48%), var(--screen);
   border: 2px solid var(--case); box-shadow: 0 0 0 1px var(--steel-edge), 0 3px 6px var(--shade), inset 0 2px 4px var(--shade);
-  border-radius: 6px; white-space: nowrap; pointer-events: none;
+  border-radius: 6px; white-space: nowrap;
   font: 600 clamp(11px, 1.4dvh, 14px)/1 ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase;
   text-shadow: 0 0 7px color-mix(in srgb, var(--screen-ink) 35%, transparent);
 }
+.cd-display::after { content: ""; position: absolute; inset: -9px 0; } /* 44 px para o dedo */
+.cd-display:focus-visible { outline-offset: 4px; }
+.cd-say { position: absolute; inset: 0; display: none; place-items: center; }
+.saying .cd-say { display: grid; }
+.saying > :not(.cd-say) { visibility: hidden; }
 .cd-clock { font-size: 1.24em; display: flex; gap: 7px; align-items: center; }
 .cd-clock::before { content: ""; width: 7px; height: 9px; border-inline: 2px solid; }
 .playing .cd-clock::before { border: 5px solid transparent; border-left: 8px solid; width: 0; height: 0; margin-right: -4px; }
@@ -1506,7 +1516,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 /* ---------- a Coleção (encarte.js) ----------
    --size, o tamanho da caixa, só depende da janela: nem o nome do CD, nem a música, nem a letra o mudam. --cap é o lugar do
    nome e dos botões; --chip, o da etiqueta do filtro, quando ela está ligada. */
-.fx.folio {
+.fx {
   --paper: #eeeae0;
   --print: #222326;
   --pencil: #5e5c58;
@@ -1514,6 +1524,8 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   --crease: #27211730;
   --edge-light: #ffffffad;
   --shadow-box: #0005;
+}
+.fx.folio {
   background: radial-gradient(ellipse 90% 64% at 50% 34%, color-mix(in srgb, var(--disc-tint, var(--accent)) 34%, transparent), transparent), var(--bg);
 }
 .fx.folio .fx-field { opacity: .22; }
@@ -1536,6 +1548,17 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 #cd-only .ic { flex: none; width: 17px; height: 17px; }
 @media (min-width: 760px) { .fx:has(#fx-nap:not([hidden])) #cd-only { --beside: calc(var(--fx-gut) + 276px); } }
 #cd-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+/* O trilho: no celular, embaixo dos botões; na tela larga, no meio do alto, onde fica a etiqueta. Se encostar em alguma coisa
+   (.tight, de encarte.js), não aparece. A letra vai dentro do botão que se arrasta (--k, de 0 a 1, é o lugar dele). */
+.cd-rail { position: absolute; z-index: 4; top: calc(var(--top) / -2 - 22px); left: 50%; transform: translateX(-50%); width: min(100% - 2 * var(--fx-gut) - 380px, 360px); height: 44px; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
+.cd-rail.on { opacity: 1; visibility: visible; }
+.cd-rail[hidden], .tight .cd-rail { display: none; }
+.cd-rail input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; touch-action: none; }
+.cd-rail input::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+.cd-rail input::-webkit-slider-thumb { -webkit-appearance: none; width: 46px; height: 28px; margin-top: -12.5px; border: 0; border-radius: 8px; background: var(--ink); }
+.cd-rail input::-moz-range-track { height: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+.cd-rail input::-moz-range-thumb { width: 46px; height: 28px; border: 0; border-radius: 8px; background: var(--ink); }
+.cd-rail span { position: absolute; top: 8px; left: calc((100% - 46px) * var(--k, 0)); width: 46px; line-height: 28px; text-align: center; color: var(--bg); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; }
 .cd-empty { display: grid; gap: 10px; justify-items: center; padding: 24px; text-align: center; }
 .cd-empty > .ic { width: 52px; height: 52px; color: var(--fx-soft); }
 .cd-empty h2 { font-size: 24px; letter-spacing: -.02em; }
@@ -1546,15 +1569,27 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   position: absolute; inset: 0; display: grid; place-items: center;
   transform: translateX(var(--pull, 0px)); transition: transform .44s cubic-bezier(.18,.79,.17,1);
 }
+/* O lugar de cada caixa sai de duas contas: --n1, o quanto ela já saiu do meio para o lado (0 a 1), e --n2, o quanto passou dali
+   para trás. --way é o lado (-1, à esquerda). Parada, elas vêm do número da caixa (data-offset); com a estante andando, de
+   encarte.js, a cada quadro. --x1 e --r1 são o lugar e o giro da vizinha; --x2 e --r2, os da que vem depois dela. */
+#cd-body, .cd-ghost { --deep: 880px; --x1: 93%; --r1: 43deg; --x2: 134%; --r2: 55deg; }
 .cd-case {
+  --n1: 1; --n2: 1; --way: 1;
   grid-area: 1/1; width: calc(var(--size) * 1.105); height: var(--size); position: relative;
   isolation: isolate; border-radius: 1.8%; text-align: left; transform-origin: center;
+  transform: perspective(var(--deep))
+    translateX(calc(-9% * (1 - var(--n1)) + var(--way) * (var(--x1) * var(--n1) + (var(--x2) - var(--x1)) * var(--n2))))
+    rotateY(calc(-1 * var(--way) * (var(--r1) * var(--n1) + (var(--r2) - var(--r1)) * var(--n2))))
+    scale(calc(1 - .22 * var(--n1) - .19 * var(--n2)));
   transition: transform .5s cubic-bezier(.2,.78,.22,1);
 }
+.cd-case[data-offset="0"] { --n1: 0; --n2: 0; }
+.cd-case:is([data-offset="-1"], [data-offset="1"]) { --n2: 0; }
+.cd-case[data-offset^="-"] { --way: -1; }
 /* As vizinhas escurecem (no tema claro, clareiam) sem ficar transparentes: uma caixa não deixa ver a que está atrás dela. */
 .cd-case::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: color-mix(in srgb, var(--disc-tint, var(--accent)) 12%, var(--bg)); opacity: 0; transition: opacity .4s;
+  background: color-mix(in srgb, var(--disc-tint, var(--accent)) 12%, var(--bg)); opacity: calc(.45 * var(--n1) + .29 * var(--n2)); transition: opacity .4s;
 }
 .cd-plastic {
   -webkit-box-reflect: below 3px linear-gradient(transparent 82%, rgb(0 0 0 / 28%));
@@ -1575,21 +1610,27 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 }
 .cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }
 .cd-case .cd-face { position: absolute; height: 96%; aspect-ratio: 1; right: -20%; top: 2%; z-index: -1; transition: transform .5s cubic-bezier(.2,.78,.22,1); }
-.cd-case:not([data-offset="0"]) .cd-face { transform: translateX(-30%); }
-.cd-case[data-offset="0"] { z-index: 3; transform: translateX(-9%); }
+.cd-case .cd-face { transform: translateX(calc(-30% * var(--n1))); }
+.cd-case[data-offset="0"] { z-index: 3; }
 .cd-case:is([data-offset="-1"], [data-offset="1"]) { z-index: 2; }
-.cd-case:is([data-offset="-1"], [data-offset="1"])::after { opacity: .45; }
-.cd-case:is([data-offset="-2"], [data-offset="2"])::after { opacity: .74; }
-.cd-case[data-offset="-1"] { transform: perspective(880px) translateX(-93%) rotateY(43deg) scale(.78); }
-.cd-case[data-offset="1"] { transform: perspective(880px) translateX(93%) rotateY(-43deg) scale(.78); }
-.cd-case[data-offset="-2"] { transform: perspective(880px) translateX(-134%) rotateY(55deg) scale(.59); }
-.cd-case[data-offset="2"] { transform: perspective(880px) translateX(134%) rotateY(-55deg) scale(.59); }
+#cd-body.gliding { cursor: grabbing; }
+#cd-body.gliding :is(.cd-case, .cd-case::after, .cd-face) { transition: none; }
+#cd-body.gliding .cd-case { will-change: transform; }
 .cd-case:focus-visible { outline-offset: 6px; }
 @media (hover:hover) {
   .cd-case[data-offset="0"] .cd-face:hover { transform: translateX(6%); }
   .cd-case:not([data-offset="0"]):hover::after { opacity: .05; }
 }
 #cd-body.dragging :is(#cd-stack, .cd-spread, .cd-face) { transition: none; }
+/* As peças de cena de uma passagem (passagens.js): cópias do que estava na tela. */
+.cd-ghost, .cd-double, .cd-flap, .fx-flying { position: absolute; pointer-events: none; }
+.cd-ghost { display: flex; flex-direction: column; justify-content: center; overflow-x: clip; }
+.cd-flap { overflow: hidden; border-radius: 2px; transform-origin: 0 50%; box-shadow: 0 6px 22px var(--shade); }
+.cd-flap > * { width: 100%; height: 100%; border-radius: 0; }
+.cd-double { inset: 0; border-radius: 50%; }
+.fx .cd-double .fx-cd { display: block; }
+.cd-case .cd-double.home { inset: 2% -20% auto auto; height: 96%; aspect-ratio: 1; z-index: -1; }
+.fx-cd > .cd-double canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* O nome ocupa sempre a mesma altura (--tall): os botões não saem do lugar de um CD para outro. Ele não é cortado: --one é o
    corpo com que cabe numa linha (--w, a largura dele em em, vem de fluxo.js). Se der menos que --calm, vale o maior
    com que cabe em duas, três ou quatro. */
@@ -1767,12 +1808,14 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   #fx-verso { --pad: 12px; font-size: 16px; }
   .fx-cards { padding-inline: 4px; }
   /* A Coleção */
-  #fx-book { --cap: 178px; --size: clamp(110px, min(67vw, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 34px), 420px); }
+  #fx-book { --cap: 178px; --spare: 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 34px;
+    /* Numa tela alta, em que sobrava muito vazio, a caixa cresce de 74% para 80% da largura, com ou sem a etiqueta. */
+    --size: clamp(110px, min(72.4vw, max(67vw, var(--spare) + var(--chip) - 210px), var(--spare)), 420px); }
   #fx-book:has(#cd-only:not([hidden])) { --chip: 44px; }
   #cd-only { --beside: 16px; position: relative; top: 0; left: 0; transform: none; align-self: center; flex: none; margin: 2px 0; }
-  .cd-case[data-offset="-1"] { transform: perspective(700px) translateX(-86%) rotateY(56deg) scale(.78); }
-  .cd-case[data-offset="1"] { transform: perspective(700px) translateX(86%) rotateY(-56deg) scale(.78); }
+  #cd-body, .cd-ghost { --deep: 700px; --x1: 86%; --r1: 56deg; --r2: 55deg; }
   #cd-caption { padding: 10px 16px 0; }
+  .cd-rail { top: auto; bottom: 6px; width: min(100% - 48px, 420px); }
   .cd-name h2 { --tall: 66px; --big: 31px; --calm: 25px; }
   .cd-name p { margin-top: 4px; font-size: 16px; }
   .cd-actions { margin-top: 16px; }
@@ -1833,7 +1876,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx:is(.folio, .open) #fx-verso { display: none; }
   #fx-book { --size: min(30vw, 100dvh - var(--edge) - var(--top) - var(--bar) - 26px); }
   #cd-only { --beside: calc(var(--fx-gut) + 190px); position: absolute; top: calc(-1 * var(--top) + 3px); left: 50%; transform: translateX(-50%); margin: 0; }
-  #cd-body:has(#cd-stack) { flex-direction: row; align-items: center; gap: 0; }
+  :is(#cd-body, .cd-ghost):has(#cd-stack) { flex-direction: row; align-items: center; gap: 0; }
   .cd-space { flex: 1.25; height: 100%; mask-image: linear-gradient(90deg, var(--case) 88%, transparent); }
   #cd-caption { flex: 1; min-width: 0; padding: 0 var(--fx-gut) 0 12px; text-align: left; }
   .cd-name h2 { --tall: 64px; --big: 28px; --calm: 20px; margin: 0; }
@@ -1851,6 +1894,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx-tabs button[aria-pressed="true"], .cd-row[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
   .cd-case, .cd-leaf, .fx:is(.folio, .open)::after { outline: 1px solid ButtonText; }
   .fx-cd { outline: 1px solid CanvasText; }
+  .cd-rail { forced-color-adjust: none; --ink: CanvasText; --bg: Canvas; }
   .fx-cd, .cd-face { forced-color-adjust: none; }
   .fx .cd-display { text-shadow: none; }
   .fx:not(.open, .folio) :is(#fx-prev, #fx-next, #fx-play)::before { border: 1px solid ButtonText; }
