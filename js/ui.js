@@ -35,7 +35,7 @@
      (126 em diante): um de cada vez, com a pilha guardada aqui. Só no Android: no computador ele responde
      ao Esc, que o app já trata. O app do Android que toca a música (nativo.js) recebe o Voltar ele mesmo e
      chama goBack. */
-  const ANDROID = /Android/i.test(navigator.userAgent) && typeof window.CloseWatcher === 'function' && !V.nativo.on;
+  const ANDROID = u.ANDROID && typeof window.CloseWatcher === 'function' && !V.nativo.on;
   const backs = []; // o que fechar, do mais antigo para o mais novo
   let watcher = null;
   function armBack() {

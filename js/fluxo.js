@@ -164,7 +164,7 @@
     const art = t ? UI.cover(L.coverOf(t), { full: true, hue: u.hueOf(t.album), alt: t.album ? `Capa de ${t.album}` : '', fb: t.cover }) : UI.cover(null);
     if (art !== artHTML) {
       artHTML = art;
-      $('#fx-art').outerHTML = art.replace('class="cover', 'id="fx-art" class="cover');
+      $('#fx-art').outerHTML = art.replace('class="cover', 'id="fx-art" class="cover').replace('loading="lazy" decoding="async"', 'decoding="sync"');
     }
     cd.label(t);
     deck.classList.toggle('loaded', !!t);

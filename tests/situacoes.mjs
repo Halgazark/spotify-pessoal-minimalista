@@ -4,13 +4,13 @@
 //
 //   node tests/situacoes.mjs
 //   node tests/situacoes.mjs deitado telas    só alguns grupos (computador, pasta, volume, disco, dedo,
-//                                             abertura, deitado, entalhe, pintado, contraste, abrir, telas, avisos)
+//                                             abertura, deitado, tablet, entalhe, pintado, contraste, abrir, telas, avisos)
 //   CAPTURAS=pasta node tests/situacoes.mjs   guarda uma foto de cada etapa que falhar
 //
 // Cada etapa nasceu de um defeito que existia na 1.7 (as do disco, na 1.7.1). O envio entre aparelhos em situações ruins fica em
 // envio.mjs, e a troca de versão do app, em atualizacao.mjs.
 
-import { start, ok, PC, PHONE } from './navegador.mjs';
+import { start, ok, PC, PHONE, COMPOSE } from './navegador.mjs';
 import { strange, curves } from './estranha.mjs';
 
 const t = await start({ expected: /A sua biblioteca não respondeu agora/ });
@@ -222,7 +222,7 @@ async function computador() {
     const was = await g.js(() => V.player.current);
     await drag(0.5, 0.8);
     await g.js(() => V.player.next());
-    await g.until((id) => V.player.current !== id && V.player.isPlaying() && V.player.time() > 0.1, was, 'a próxima começar', 15000);
+    await g.until((id) => V.player.current !== id && V.player.isPlaying() && V.player.time() > 0.1, was, 'a próxima começar', COMPOSE);
     await g.p.mouse.up();
     await g.p.waitForTimeout(200);
     const at = () => g.js(() => V.player.time() / V.player.duration());
@@ -1093,6 +1093,94 @@ async function avisos() {
     ok(!(await shown('cheio')), 'com espaço de novo, nada a avisar');
   });
   await g.close();
+  await front('no celular', phone(360, 727), [[360, 727], [853, 384], [640, 360], [320, 568]]);
+  await front('no tablet', phone(800, 1280), [[800, 1280], [1280, 800], [600, 960], [1024, 768]]);
+  await front('no computador', PC, [[1250, 872], [1000, 700], [1920, 1080]]);
+}
+
+// Um aviso com "Desfazer" fica 8 segundos, e o progresso de um envio, às vezes uma hora: nenhum dos dois pode ficar na frente dos
+// controles. O que rola dentro do painel (a letra, a lista) não conta, porque sai de baixo dele, nem a capa, onde o aviso fica:
+// ela recebe o toque em volta.
+async function front(where, opts, sizes) {
+  const g = await t.open('avisos ' + where, opts);
+  // Os controles que param de receber o toque com o aviso, e com o progresso, na tela.
+  const lost = (all) =>
+    g.js(async (all) => {
+      const next = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
+      const free = (e) => {
+        const r = e.getBoundingClientRect();
+        const at = r.width > 4 && r.height > 4 && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!at && e.contains(at);
+      };
+      const names = (list) => list.filter((e) => !free(e)).map((e) => e.getAttribute('aria-label') || e.textContent.trim());
+      const list = [...document.querySelectorAll(all)].filter((e) => !e.closest('#np-panel, .np-art') && free(e));
+      V.ui.toast('“Um nome nem curto nem comprido” usa “leve”.', { key: 'frente', action: 'Desfazer', run() {}, ms: 60000 });
+      await next();
+      const box = document.querySelector('#toasts [data-key="frente"]');
+      const r = box.getBoundingClientRect();
+      const aviso = names(list);
+      box.remove();
+      const task = document.querySelector('#task');
+      task.hidden = false;
+      await next();
+      const progresso = names(list);
+      task.hidden = true;
+      return { controles: list.length > 3, aviso, progresso, inteiro: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+    }, all);
+  const fine = { controles: true, aviso: [], progresso: [], inteiro: true };
+
+  await g.step('nem um aviso nem o progresso de um envio cobrem os controles de “Tocando agora”', async () => {
+    await g.album('Janela Aberta', 0);
+    await g.playing('Manhã de Domingo');
+    await g.js(() => (V.player.pause(), V.eq.commit(V.curvas.lines('curva leve = +1 0 0 0 0 0 0 0 0 +1\n* | * | leve'), 'colar')));
+    await g.js(() => (document.querySelector('#toasts').textContent = '')); // o de "1 curva nova"
+    for (const [width, height] of sizes) {
+      await g.p.setViewportSize({ width, height });
+      for (const tab of ['cover', 'simple', 'lyrics', 'queue', 'info']) {
+        await g.js((tab) => V.ui.openNp(tab), tab);
+        await g.p.waitForTimeout(tab === 'cover' ? 400 : 120);
+        eq(await lost('#np :is(button, a, input)'), fine, `${width}×${height}, ${tab}`);
+      }
+    }
+  });
+
+  await g.step('um menu abre por cima do aviso, com todos os itens à mão', async () => {
+    for (const [width, height] of sizes) {
+      await g.p.setViewportSize({ width, height });
+      const seen = await g.js(async () => {
+        V.ui.closeNp();
+        V.ui.toast('“Um nome nem curto nem comprido” usa “leve”.', { key: 'frente', action: 'Desfazer', run() {}, ms: 60000 });
+        await new Promise((r) => setTimeout(r, 300));
+        const [toast, box] = [document.querySelector('#toasts [data-key="frente"]'), document.querySelector('#layer')];
+        const r = toast.getBoundingClientRect();
+        V.ui.menu({ x: r.left, y: r.bottom + 8 }, Array.from({ length: 6 }, (_, i) => ({ label: 'Item ' + (i + 1), run() {} })), 'Teste');
+        const m = box.querySelector('.menu').getBoundingClientRect();
+        const hidden = [...box.querySelectorAll('.menu button')].filter((b) => {
+          const q = b.getBoundingClientRect();
+          return !b.contains(document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2));
+        });
+        const out = { junto: m.top < r.bottom && m.bottom > r.top && m.left < r.right && m.right > r.left, cobertos: hidden.map((b) => b.textContent) };
+        V.ui.closeMenu();
+        toast.remove();
+        return out;
+      });
+      eq(seen, { junto: true, cobertos: [] }, `${width}×${height}`);
+    }
+  });
+
+  if (opts === PC)
+    await g.step('com uma janela aberta, o aviso vai para o alto, e os botões dela continuam livres', async () => {
+      for (const [width, height] of sizes) {
+        await g.p.setViewportSize({ width, height });
+        await g.js(() => void V.eqTela.open('t:' + V.player.current, true));
+        await g.p.click('.ez-win .ez-tile:not([aria-pressed="true"])'); // só com uma curva por salvar os botões aparecem
+        await g.p.waitForTimeout(250);
+        eq({ ...(await lost('.scrim :is(button, input)')), progresso: [] }, fine, `${width}×${height}`);
+        await g.p.keyboard.press('Escape');
+        await g.until(() => !document.querySelector('.ez-win'), null, 'a janela fechar');
+      }
+    });
+  await g.close();
 }
 
 /* =================== todas as telas, menus e janelas, com nomes difíceis, em várias larguras =================== */
@@ -1591,8 +1679,60 @@ async function pintado() {
     });
     await g.close();
   };
+  // Abertas sem pressa pelo navegador, as capas ficavam pretas por meio segundo. Com as animações ligadas, como no uso.
+  const covers = async ([name, opts]) => {
+    const g = await t.open(name, opts);
+    await g.step('Modo CD: ao abrir a Coleção, a capa da caixa e a do player já entram pintadas', async () => {
+      await g.album('Janela Aberta', 0);
+      await g.playing('Manhã de Domingo');
+      await g.js(() => V.player.pause());
+      await g.p.waitForTimeout(800);
+      const cdp = await g.p.context().newCDPSession(g.p);
+      const frames = [];
+      cdp.on('Page.screencastFrame', (f) => {
+        frames.push(f.data);
+        cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+      });
+      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, maxWidth: 1300, maxHeight: 1300, everyNthFrame: 1 });
+      await g.p.waitForTimeout(250); // o primeiro quadro é o da tela de antes
+      await g.js(() => (V.fluxo.show(true, { instant: true }), V.fluxo.visual('encarte')));
+      await g.p.waitForTimeout(1500);
+      await cdp.send('Page.stopScreencast');
+      const r = await g.js(async (frames) => {
+        const N = 7; // pontos por lado
+        const read = (src, w, h, box) => {
+          const c = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+          c.drawImage(src, 0, 0, w, h);
+          return Array.from({ length: N * N }, (_, i) => c.getImageData((box.x + (((i % N) + 0.5) / N) * box.w) | 0, (box.y + ((((i / N) | 0) + 0.5) / N) * box.h) | 0, 1, 1).data);
+        };
+        const like = (a, b, far) => a.filter((p, i) => Math.abs(p[0] - b[i][0]) + Math.abs(p[1] - b[i][1]) + Math.abs(p[2] - b[i][2]) < far).length / N / N;
+        const pics = [];
+        for (const f of frames) pics.push(await createImageBitmap(new Blob([Uint8Array.from(atob(f), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })));
+        const whole = (p) => read(p, p.width, p.height, { x: 0, y: 0, w: p.width, h: p.height });
+        const before = whole(pics[0]);
+        const now = pics.filter((p) => like(whole(p), before, 24) < 0.8);
+        const out = { n: now.length };
+        for (const [what, sel] of [['a caixa', '.cd-case[data-offset="0"] img'], ['o player', '#fx-art']]) {
+          const img = document.querySelector(sel);
+          const b = img.getBoundingClientRect();
+          const want = read(img, 210, 210, { x: 0, y: 0, w: 210, h: 210 });
+          const k = pics[0].width / innerWidth;
+          const got = now.map((p) => like(read(p, p.width, p.height, { x: b.x * k, y: b.y * k, w: b.width * k, h: b.height * k }), want, 150) > 0.6);
+          out[what] = { bare: got.filter((v) => !v).length, end: got.at(-1) };
+        }
+        return out;
+      }, frames);
+      for (const what of ['a caixa', 'o player']) {
+        ok(r[what].end, `${what}: a capa não chegou a aparecer (${r.n} quadros)`);
+        ok(r[what].bare < 4, `${what}: ${r[what].bare} de ${r.n} quadros sem a capa`);
+      }
+    });
+    await g.close();
+  };
   await Promise.all(shapes.slice(0, 2).map(one));
   await Promise.all(shapes.slice(2).map(one));
+  await covers(['capas do Modo CD, no celular em pé', phone(360, 740)]);
+  await covers(['capas do Modo CD, no celular deitado', phone(800, 360)]);
 }
 
 /* =================== alto contraste do Windows: o que só existe como fundo some =================== */
@@ -1802,6 +1942,103 @@ async function abrir() {
   await g.close();
 }
 
+/* =================== o tablet =================== */
+// O Chrome de um tablet Android grande abre os sites no modo computador e se apresenta como um Linux: aqui também.
+async function tablet() {
+  const userAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+  const g = await t.open('tablet', { ...phone(800, 1280), userAgent });
+  const size = async (width, height) => (await g.p.setViewportSize({ width, height }), await g.p.waitForTimeout(250));
+
+  await g.step('o Chrome do tablet diz que é um Linux, e a Trilha sabe que é um tablet Android', async () => {
+    await g.until(() => V.sync.me, null, 'o aparelho ter um nome');
+    const r = await g.js(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+      const out = { nome: V.sync.me.name, texto: V.u.kind(), rede: V.rede.android, emenda: V.emenda.needed() };
+      delete document.hidden;
+      return out;
+    });
+    // emenda: a música seguinte entra com a tela apagada (emenda.js). rede: a permissão que o Android 17 exige (rede.js).
+    eq(r, { nome: 'Tablet Android', texto: 'tablet', rede: true, emenda: true }, 'o tablet');
+  });
+
+  await g.step('um tablet que já se chamava “Computador Linux” ganha o nome certo, com o mesmo id', async () => {
+    const id = await g.js(async () => (await V.store.setKv('sync:me', { ...V.sync.me, name: 'Computador Linux' }), V.sync.me.id));
+    await reload(g);
+    await g.until(() => V.sync.me, null, 'o aparelho ter um nome');
+    eq(await g.js(async () => [V.sync.me.name, V.sync.me.id, (await V.store.kv('sync:me')).name]), ['Tablet Android', id, 'Tablet Android'], 'o nome');
+  });
+
+  await g.step('o Voltar do tablet fecha o que está aberto e depois volta uma tela, em vez de sair da Trilha', async () => {
+    await g.album('Janela Aberta', 0);
+    await g.playing('Manhã de Domingo');
+    await g.js(() => (V.player.pause(), V.ui.go('ajustes'), V.ui.openNp('cover')));
+    await g.until(() => !document.querySelector('#np').hidden && document.querySelector('#sync-set'), null, '“Tocando agora” por cima de Ajustes');
+    await g.back();
+    await g.until(() => document.querySelector('#np').hidden, null, 'o Voltar fechar “Tocando agora”');
+    ok(await g.js(() => !!document.querySelector('#sync-set')), 'o primeiro Voltar devia fechar só “Tocando agora”');
+    await g.back();
+    await g.until(() => !document.querySelector('#sync-set'), null, 'o segundo Voltar trazer a tela anterior');
+    await g.js(() => V.ui.go('ajustes'));
+  });
+
+  await g.step('Seus aparelhos fala do tablet, e dá ao botão do computador o nome que ele tem lá', async () => {
+    const said = await g.js(() => document.querySelector('#sync-set').innerText);
+    ok(/Tenha neste tablet as mesmas músicas do seu computador/.test(said) && /toque em “Conectar outro aparelho”/.test(said) && !/celular/i.test(said), said.slice(0, 400));
+  });
+
+  await g.step('o nome da música cabe no player, com os botões no lugar deles, em toda largura de tablet', async () => {
+    for (const [w, h] of [[760, 1100], [800, 1280], [960, 600], [1024, 768], [1100, 700], [1180, 820]]) {
+      await size(w, h);
+      const r = await g.js(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const name = document.querySelector('.bar-title');
+        const [now, left, right, side] = [box('.bar-now'), box('#b-shuffle'), box('#b-repeat'), box('.bar-side')];
+        return { falta: name.scrollWidth - name.clientWidth, antes: Math.round(left.left - now.right), depois: Math.round(side.left - right.right), borda: Math.round(innerWidth - side.right) };
+      });
+      ok(r.falta <= 0 && r.antes >= 0 && r.depois >= 0 && r.borda >= 0, `${w}×${h}: ${JSON.stringify(r)}`);
+    }
+  });
+
+  await g.step('com o tablet deitado, Equalizador e Ajustes ficam à vista, e o resto da barra rola por baixo', async () => {
+    for (const [w, h] of [[960, 552], [1024, 560], [1280, 600]]) {
+      await size(w, h);
+      const r = await g.js(() => {
+        const side = document.querySelector('.side');
+        side.scrollTop = 0;
+        const foot = side.querySelector('.foot');
+        const hit = (a) => {
+          const r = a.getBoundingClientRect();
+          return a.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+        };
+        const kept = [...foot.querySelectorAll('a')].map(hit);
+        // Pelo teclado (ou por um leitor de tela), quem estava embaixo deles sobe para a parte à vista.
+        const lost = [...side.querySelectorAll('.nav:not(.foot) a')].filter((a) => a.offsetParent && (a.focus(), !hit(a))).map((a) => a.title);
+        document.activeElement.blur();
+        return { kept, lost };
+      });
+      eq(r, { kept: [true, true], lost: [] }, `${w}×${h}`);
+    }
+  });
+
+  await g.step('com o tablet em pé, o encarte é uma folha só, que ocupa a tela; deitado, são duas', async () => {
+    const id = await g.js(() => V.lib.albumOf.get(V.player.current));
+    for (const [w, h, folhas] of [[800, 1280, 1], [834, 1112, 1], [1024, 1366, 1], [1280, 800, 2], [1112, 834, 2]]) {
+      await size(w, h);
+      await g.js((id) => (V.fluxo.show(true, { instant: true }), V.fluxo.encarte.pick('album:' + id)), id);
+      await g.until(() => document.querySelector('.cd-spread'), null, 'o encarte');
+      await g.p.waitForTimeout(500);
+      const r = await g.js(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const [leaf, body] = [box('.cd-leaf'), box('#cd-body')];
+        return { folhas: box('.cd-left').width > 0 ? 2 : 1, selo: box('.cd-stamp').width > 0, largura: +(leaf.width / innerWidth).toFixed(2), altura: +(leaf.height / body.height).toFixed(2) };
+      });
+      ok(r.folhas === folhas && r.selo === (folhas === 1) && r.altura > (folhas === 1 ? .84 : .7) && r.largura > (folhas === 1 ? .7 : .4), `${w}×${h}: ${JSON.stringify(r)}`);
+      await g.js(() => V.fluxo.show(false, { instant: true }));
+    }
+  });
+  await g.close();
+}
+
 console.log('Situações ruins e cantos da interface');
 const phone = (width, height) => ({ ...t.devices[PHONE], viewport: { width, height }, deviceScaleFactor: 1 });
 const only = process.argv.slice(2);
@@ -1809,6 +2046,6 @@ const run = (groups) => Promise.all(Object.entries(groups).filter(([name]) => !o
 await run({ computador, pasta, volume, disco });
 await run({ dedo, abertura, deitado, contraste });
 await run({ avisos, entalhe, pintado });
-await run({ abrir });
+await run({ abrir, tablet });
 await run({ telas: () => Promise.all([telas('telas do computador', PC, [[1440, 900], [860, 600]]), telas('telas do celular', phone(360, 700), [[360, 700], [320, 568], [280, 600], [760, 340]])]) });
 await t.done();

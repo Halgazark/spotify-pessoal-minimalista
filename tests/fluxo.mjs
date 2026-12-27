@@ -12,7 +12,7 @@
 // Coleção, os encartes e Procurar têm a própria suíte (encarte.mjs); abrir e sair do Modo CD fica no e2e.mjs; as contas
 // da onda, no fluxo.test.mjs.
 
-import { start, ok, PC, PHONE } from './navegador.mjs';
+import { start, ok, PC, PHONE, COMPOSE } from './navegador.mjs';
 
 const part = process.argv[2] || '';
 if (part && !['uso', 'telas', 'onda', 'disco'].includes(part)) {
@@ -430,8 +430,8 @@ async function onda() {
   };
   await js(count);
   await p.addInitScript(count);
-  const real = (msg, ms = 20000) => until(() => V.fluxo.state().wave === 'arquivo', null, msg, ms);
-  const saved = (title) => until(async (title) => !!(await V.store.kv('onda:' + [...V.lib.tracks.values()].find((x) => x.title === title).id, null)), title, `a onda de “${title}” ficar guardada`, 20000);
+  const real = (msg, ms = COMPOSE) => until(() => V.fluxo.state().wave === 'arquivo', null, msg, ms);
+  const saved = (title) => until(async (title) => !!(await V.store.kv('onda:' + [...V.lib.tracks.values()].find((x) => x.title === title).id, null)), title, `a onda de “${title}” ficar guardada`, COMPOSE);
 
   await step('com a onda de uma pronta, a da próxima já é preparada: ao pular, aparece na hora', async () => {
     await g.album('Janela Aberta');
@@ -476,7 +476,7 @@ async function onda() {
 
   await step('mudando o que vem a seguir, a onda da nova próxima também fica pronta', async () => {
     const id = await js(() => (V.player.moveAhead(1, 0), V.player.peek(1)));
-    await until(async (id) => !!(await V.store.kv('onda:' + id, null)), id, 'a onda da nova próxima ficar guardada', 20000);
+    await until(async (id) => !!(await V.store.kv('onda:' + id, null)), id, 'a onda da nova próxima ficar guardada', COMPOSE);
   });
 
   await step('a onda sai do aparelho junto com a música, e todas com a biblioteca', async () => {

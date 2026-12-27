@@ -23,7 +23,7 @@
  */
 (() => {
   const V = window.V;
-  const { esc } = V.u;
+  const { esc, ANDROID, kind } = V.u;
   const LOCK = 'trilha:ativa';
   const forever = () => new Promise(() => {});
 
@@ -249,8 +249,8 @@
     importando: 'Ela está adicionando músicas agora. Se você usar aqui, isso para no meio.',
     conectando: 'Ela está conectando um aparelho agora. Se você usar aqui, a conexão de lá para.',
   };
-  const SELF = 'Este link é do próprio aparelho que mostra o código. Leia o código com a câmera do celular, ou abra o link no outro aparelho.';
-  const phone = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const SELF = 'Este link é do próprio aparelho que mostra o código. Leia o código com o outro aparelho, ou abra o link nele.';
+  const phone = ANDROID || /iPhone|iPad/i.test(navigator.userAgent);
   function show(what, mode) {
     // O link do QR aberto no aparelho que mostra o código (V.devices guardou o código ao carregar).
     const self = what === 'conectando' && V.devices && V.devices.hasCode && V.devices.hasCode();
@@ -268,7 +268,7 @@
       document.body.appendChild(box);
     }
     const title = mode === 'perdeu' ? 'A Trilha foi aberta em outra janela' : 'A Trilha já está aberta em outra janela';
-    const where = phone ? 'No celular, o app da Trilha e a Trilha aberta no Chrome contam como duas.' : 'A janela do app instalado e uma aba do navegador contam como duas.';
+    const where = phone ? `No ${kind()}, o app da Trilha e a Trilha aberta no Chrome contam como duas.` : 'A janela do app instalado e uma aba do navegador contam como duas.';
     const note = self ? SELF : WHAT[what];
     box.innerHTML = `<div class="copia-box">
       <span class="logo" aria-hidden="true"></span>

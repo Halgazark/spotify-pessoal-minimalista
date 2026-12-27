@@ -122,6 +122,8 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 **Por que 2.0, se já havia um 2.1:** o app passou a levar o número da Trilha com que saiu. O nome parece voltar, mas o Android não compara nomes: compara um número interno, que subiu de 2 para 5. Para ele, este é o mais novo.
 
+**No tablet Android,** o instalador é o mesmo, e o app se ajeita ao tamanho da tela, em pé ou deitado. A música não para quando você gira o tablet. O tablet é mais um aparelho, com a própria cópia das músicas: conecte-o ao computador como fez com o celular (abaixo).
+
 **Para trazer as músicas**
 
 1. Abra a **Trilha** com internet. Atualize o Android System WebView pela Play Store se o app pedir.
@@ -138,7 +140,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 | Músicas, curtidas e histórico | Os mesmos da Trilha no Chrome do celular | Separados: conecte ao computador e receba as músicas nele |
 | Ícone | Onda branca no coral | Onda coral no fundo escuro |
 | Precisa de | Android 7 e o Chrome | Android 8 |
-| Testado | Em uso num celular com Android 17 | Num Android 17 simulado, com ligações e a tela apagada; ainda não num celular de verdade |
+| Testado | Em uso num celular com Android 17 | Num Android 17 simulado, em formato de celular (com ligações e a tela apagada) e de tablet; ainda não num aparelho de verdade |
 
 **Por que o símbolo do Chrome aparece no primeiro:** o Android mostra o símbolo do app que toca o som, e quem toca é o Chrome, com o símbolo dele escrito no próprio código. Nem o site nem o APK conseguem trocar. O Google começou a mudar isso em dezembro de 2026 ([o código](https://github.com/chromium/chromium/commit/15798ff4119e138f5a36b3420c310d136ab5b0ce)), sem data para chegar aos celulares. Quem preferir esperar pode ficar com o primeiro.
 
@@ -187,7 +189,7 @@ O Google planeja estender a verificação para o mundo todo em 2027.
 - **No Android:** mande o `trilha-2.0-android.apk` (instalação acima). Também serve o endereço do site, para instalar pelo Chrome (**⋮ → Instalar app**).
 - **No computador (Windows):** mande o endereço [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/). Ele abre no Edge ou no Chrome e clica no ícone de instalar da barra de endereço. A Trilha entra no menu Iniciar como um app.
 - **A Trilha dele começa vazia**, só com os álbuns de exemplo. As músicas, as curtidas e o histórico dele ficam nos aparelhos dele, e os seus nos seus. Para o celular e o computador dele terem as mesmas músicas, ele conecta os dois em **Ajustes → Seus aparelhos**, como você fez.
-- **No iPhone,** o APK não serve. Pelo Safari, **Compartilhar → Adicionar à Tela de Início** instala o app da web, com os cuidados da seção anterior.
+- **No iPhone ou no iPad,** o APK não serve. Pelo Safari, **Compartilhar → Adicionar à Tela de Início** instala o app da web, com os cuidados da seção anterior.
 
 ### Adicionar músicas
 
@@ -425,7 +427,7 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 
 **Conectar (uma vez só):**
 
-1. No computador, vá em **Ajustes → Seus aparelhos → Conectar um celular**. Aparece um QR code.
+1. No computador, vá em **Ajustes → Seus aparelhos → Conectar outro aparelho**. Aparece um QR code. (Num tablet, os passos são os mesmos do celular.)
 2. No celular, abra a Trilha (o app ou o site) em **Ajustes → Seus aparelhos** e toque em **Ler código**. Na primeira vez, o Chrome pede a câmera: toque em **Permitir**. Aponte para o código, e os dois se conectam. Ler pela Trilha, e não pela câmera do celular, também ajuda a conexão direta (veja "Se conectou, mas as músicas não passam", abaixo). Sem câmera, **Colar o link** aceita o link que o computador copia em **Copiar link**.
    - Ainda sem a Trilha no celular? Aponte a câmera do celular para o código e toque no link que aparecer. A Trilha abre no Chrome e pergunta **Conectar aparelhos?**: toque em **Conectar**.
 3. O celular pergunta **Quais músicas trazer?**: todas, ou só as curtidas e as das playlists. Ele mostra quantas são, o tamanho e o espaço livre.
@@ -442,7 +444,7 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 - Apagar a cópia no celular não mexe no computador. Para recuperá-la do computador, use **Receber de novo** em Ajustes.
 - **Apagar histórico de escuta** num deles apaga nos dois.
 - Em **Ajustes → Seus aparelhos**: o estado de cada aparelho ("Aberto agora", "Visto há 5 min", "Recebendo 8 de 21 músicas"), **Trazer músicas de lá** (todas, curtidas e playlists ou nenhuma), **Sincronizar agora** (compara tudo e continua um envio parado) e **Desconectar** (os dois param de se acertar; as músicas que já passaram ficam).
-- Também funciona entre dois computadores, ou com um tablet: **Conectar outro aparelho**.
+- Também funciona com vários aparelhos (um celular e um tablet, por exemplo) e entre dois computadores. **Conectar outro aparelho** mostra um código novo para cada um.
 
 **Se conectou, mas as músicas não passam:**
 

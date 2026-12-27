@@ -107,7 +107,8 @@ const nowTitle = () => js(() => (V.lib.tracks.get(V.player.current) || {}).title
 const homeCard = (name) => page.locator('.home .card', { hasText: name }).first();
 const menuClick = (label) => page.locator('#layer .menu button', { hasText: label }).first().click();
 const toastHas = (text) => until((t) => [...document.querySelectorAll('#toasts .toast')].some((x) => x.textContent.includes(t)), text, 8000);
-const playingTitle = (title, timeout = 20000) =>
+// O prazo é longo por causa das músicas de exemplo, compostas na hora (COMPOSE, em navegador.mjs).
+const playingTitle = (title, timeout = 60000) =>
   until((t) => V.player.current && V.lib.tracks.get(V.player.current).title === t && V.player.isPlaying() && V.player.audio.currentTime > 0.15, title, timeout);
 // Duplo clique numa linha da lista, na coluna da duração (fora de links e botões).
 async function dblRow(row) {

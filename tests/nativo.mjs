@@ -11,7 +11,7 @@
 //
 // CAPTURAS=pasta guarda uma foto de cada etapa que falhar.
 
-import { start, ok, PC, PHONE } from './navegador.mjs';
+import { start, ok, PC, PHONE, COMPOSE } from './navegador.mjs';
 
 const t = await start({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
 const local = (ctx) => ctx.addInitScript((port) => (window.__trilhaSync = { relays: [`ws://127.0.0.1:${port}/relay`], ice: [] }), t.port);
@@ -105,7 +105,7 @@ await g.step('conta ao app o que toca, com o nome e a capa de uma vez só', asyn
 await g.step('de uma música para a outra, não há uma "pausa" no meio', async () => {
   const antes = await g.js(() => ((window.__n = window.__app.got.length), V.player.current));
   await g.js(() => V.player.seek(V.player.duration() - 0.6)); // chega ao fim sozinha
-  await g.until((id) => V.player.current !== id && V.player.isPlaying(), antes, 'passar para a próxima', 15000);
+  await g.until((id) => V.player.current !== id && V.player.isPlaying(), antes, 'passar para a próxima', COMPOSE);
   await g.p.waitForTimeout(900);
   const r = await g.js(() => window.__app.got.slice(window.__n).filter((m) => m.t === 'estado' || m.t === 'faixa').map((m) => (m.t === 'faixa' ? 'faixa' : m.tocando)));
   ok(!r.includes(false), 'a notificação piscou "pausada": ' + JSON.stringify(r));
@@ -126,9 +126,9 @@ await g.step('os botões da notificação e do fone mandam na página', async ()
   await g.until(() => Math.abs(window.__app.last('estado').pos - 12) < 1.5 && Math.abs(V.player.time() - 12) < 2, null, 'pular para 12 s');
   const id = await g.js(() => V.player.current);
   await say({ t: 'acao', acao: 'nexttrack', tempo: 0 });
-  await g.until((id) => V.player.current !== id && V.player.isPlaying(), id, 'ir para a próxima');
+  await g.until((id) => V.player.current !== id && V.player.isPlaying(), id, 'ir para a próxima', COMPOSE);
   await say({ t: 'acao', acao: 'previoustrack', tempo: 0 });
-  await g.until((id) => V.player.current === id && V.player.isPlaying(), id, 'voltar para a anterior');
+  await g.until((id) => V.player.current === id && V.player.isPlaying(), id, 'voltar para a anterior', COMPOSE);
 });
 await g.step('uma capa trocada vai para a notificação; a mesma capa, não', async () => {
   await g.p.waitForTimeout(500);

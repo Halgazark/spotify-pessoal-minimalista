@@ -391,20 +391,24 @@ await step('computador: curtidas, uma playlist, curvas do equalizador, escutas e
   ok(s.h === 3 && s.p === 1, JSON.stringify(s));
 });
 
-await step('computador: Ajustes → Seus aparelhos → “Conectar um celular” mostra o QR code do link', async () => {
+// Os textos mudaram na 2.0.3 (o outro aparelho pode ser um tablet): uma versão anterior num dos dois ainda diz “o celular”.
+const WAITING = /Esperando o (outro aparelho|celular)/;
+const waiting = () => /Esperando o (outro aparelho|celular)/.test(document.querySelector('.dlg .pair-st').textContent);
+
+await step('computador: Ajustes → Seus aparelhos → “Conectar outro aparelho” mostra o QR code do link', async () => {
   await js(pc, () => V.ui.go('ajustes'));
   const sec = await pc.textContent('#sync-set');
-  ok(/Tenha no celular as mesmas músicas daqui/.test(sec), sec);
+  ok(/Tenha no celular( e no tablet)? as mesmas músicas daqui/.test(sec), sec);
   await pc.click('#sync-set [data-act="sync-invite"]');
   await pc.waitForSelector('.dlg .pair-qr svg', { timeout: 10000 });
-  await until(pc, () => /Esperando o celular/.test(document.querySelector('.dlg .pair-st').textContent), null, 10000);
+  await until(pc, waiting, null, 10000);
   await pc.click('.dlg [data-copy]');
   link = await js(pc, () => navigator.clipboard.readText());
   ok(new RegExp(`^http://127\\.0\\.0\\.1:${PORT}/#parear=[A-Za-z0-9_-]{22}$`).test(link), 'link: ' + link);
   // O navegador reescreve o SVG ao montar (aspas, tags vazias): compara montado com montado.
   const same = await js(pc, (url) => {
     const box = document.createElement('div');
-    box.innerHTML = V.qr.svg(url, { ecl: 'M', border: 4, label: 'Código QR para conectar o celular' });
+    box.innerHTML = V.qr.svg(url, { ecl: 'M', border: 4, label: document.querySelector('.dlg .pair-qr svg').getAttribute('aria-label') });
     return document.querySelector('.dlg .pair-qr').innerHTML === box.innerHTML;
   }, link);
   ok(same, 'o QR na tela não é o do link copiado');
@@ -413,7 +417,7 @@ await step('computador: Ajustes → Seus aparelhos → “Conectar um celular”
   if (SHOTS) await pc.locator('.dlg .pair-qr').screenshot({ path: path.join(SHOTS, 'qr-code.png') });
 });
 
-await step('o link aberto no próprio computador (outra aba) explica que é para o celular', async () => {
+await step('o link aberto no próprio computador (outra aba) explica que é para o outro aparelho', async () => {
   // Uma Trilha ativa por aparelho (js/copias.js): a aba nova espera, porque a outra está conectando,
   // e o aviso explica que o link é para o outro aparelho. Antes da 1.6.1, a aba abria e o computador
   // respondia "self" ao convite.
@@ -427,7 +431,7 @@ await step('o link aberto no próprio computador (outra aba) explica que é para
   ok(!/parear/.test(await js(tab, () => location.hash)), 'o código ficou no endereço da aba');
   ok(await js(tab, () => !document.documentElement.classList.contains('ready') && !V.copia.active), 'a aba devia esperar, sem abrir a biblioteca');
   await tab.close();
-  ok(/Esperando o celular/.test(await pc.textContent('.dlg .pair-st')), 'o código do computador parou de valer');
+  ok(WAITING.test(await pc.textContent('.dlg .pair-st')), 'o código do computador parou de valer');
   ok(await js(pc, () => V.copia.active && !V.copia.dormant), 'o computador perdeu a vez para a aba');
 });
 
@@ -801,7 +805,7 @@ await step('“Desconectar” no celular desconecta os dois; as músicas ficam',
 await step('celular: “Ler código” lê o QR pela câmera da própria Trilha e conecta, sem perguntar de novo', async () => {
   await until(cel, () => !!document.querySelector('#sync-set [data-act="sync-scan"].primary'), null, 10000);
   await pc.click('#sync-set [data-act="sync-invite"]');
-  await until(pc, () => /Esperando o celular/.test(document.querySelector('.dlg .pair-st').textContent), null, 10000);
+  await until(pc, waiting, null, 10000);
   await pc.click('.dlg [data-copy]');
   const url = await js(pc, () => navigator.clipboard.readText());
   await cel.click('#sync-set [data-act="sync-scan"]');

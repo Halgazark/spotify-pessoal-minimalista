@@ -1,6 +1,6 @@
 /* Trilha · aparelhos.js
  * As telas dos aparelhos conectados (o motor fica em sync.js):
- *   - Ajustes → Seus aparelhos: "Conectar um celular" (QR code), a lista dos aparelhos pareados com
+ *   - Ajustes → Seus aparelhos: "Conectar outro aparelho" (QR code), a lista dos aparelhos pareados com
  *     o estado de cada um, o que trazer de lá, "Sincronizar agora" ("Parar", enquanto as músicas
  *     passam) e "Desconectar";
  *   - o link do QR (#parear=…): o segredo sai do endereço na hora, a Trilha pergunta e conecta;
@@ -47,7 +47,7 @@
   const perm = { camera: 'prompt', microphone: 'prompt' }; // granted | denied | prompt
   const gear = { camera: true, microphone: false }; // o que este aparelho tem (look)
   // Onde a pessoa libera o que bloqueou.
-  const where = (what) => (V.nativo.on ? `nas configurações do celular (Apps → Trilha → Permissões → ${what})` : `nas configurações do navegador (Configurações do site → ${what})`);
+  const where = (what) => (V.nativo.on ? `nas configurações do ${u.kind()} (Apps → Trilha → Permissões → ${what})` : `nas configurações do navegador (Configurações do site → ${what})`);
   const ASK = {
     camera: { label: 'Permitir a câmera', icon: 'camera', want: { video: true }, no: `A câmera ficou bloqueada. Dá para liberar ${where('Câmera')}.`, off: 'Não deu para usar a câmera agora.' },
     microphone: { label: 'Permitir o microfone', icon: 'mic', want: { audio: true }, no: `O microfone ficou bloqueado. Dá para liberar ${where('Microfone')}.`, off: 'Não deu para usar o microfone agora.' },
@@ -202,12 +202,12 @@
   }
   function failText(p) {
     const why = whyNow(p);
-    const here = coarse.matches ? 'deste celular' : 'deste computador';
+    const here = `deste ${u.kind()}`;
     const app = N.browser || 'navegador';
     const fix = showFix(p);
     if (why === 'android') {
       if (N.asking) return `Aceite os avisos do ${app} e do Android. As músicas vêm em seguida.`;
-      if (N.asked) return `O Android ainda não deixa o ${app} falar com o ${p.name}. Nas configurações do celular, abra Apps → ${N.browser || 'o seu navegador'} → Permissões → Dispositivos por perto e escolha Permitir (a permissão é do ${app}, não da Trilha). Se já estiver permitida, negue e permita de novo. Depois, volte para cá.`;
+      if (N.asked) return `O Android ainda não deixa o ${app} falar com o ${p.name}. Nas configurações do ${u.kind()}, abra Apps → ${N.browser || 'o seu navegador'} → Permissões → Dispositivos por perto e escolha Permitir (a permissão é do ${app}, não da Trilha). Se já estiver permitida, negue e permita de novo. Depois, volte para cá.`;
       return `${N.state === 'falta' ? 'Falta' : 'Pode faltar'} uma permissão: sem ela, o Android não deixa o ${app} falar com o ${p.name} pelo Wi-Fi. Toque em “Permitir no Android” e aceite os avisos. As músicas vêm em seguida.`;
     }
     if (why === 'android-la') return `${p.lan === 'talvez' ? 'Pode faltar' : 'Falta'} uma permissão no ${p.name}: sem ela, o Android não deixa os dois conversarem pelo Wi-Fi. Nele, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir no Android”.`;
@@ -221,7 +221,7 @@
       // Num Android que exige a permissão, a falta dela vem primeiro, a não ser que já se saiba que ela
       // está lá (rede.js).
       const unsure = N.android ? N.ver >= 17 && N.report() !== 'ok' : /^Android (1[7-9]|[2-9]\d)/.test(p.os) && p.lan !== 'ok';
-      const also = unsure ? (N.android ? ` Nas configurações do celular, confira também se o ${app} tem a permissão “Dispositivos por perto”.` : ` No ${p.name}, confira também se o navegador tem a permissão “Dispositivos por perto”.`) : '';
+      const also = unsure ? (N.android ? ` Nas configurações do ${u.kind()}, confira também se o ${app} tem a permissão “Dispositivos por perto”.` : ` No ${p.name}, confira também se o navegador tem a permissão “Dispositivos por perto”.`) : '';
       const start = `O ${p.name} não respondeu pelo Wi-Fi.`;
       if (fix) return `${start} Toque em “${ASK[fix].label}”: só com essa permissão o navegador mostra o endereço ${here} aos seus aparelhos, e os dois ganham outro caminho para se achar. ${askNote(fix)}${also}`;
       if (p.show) return `${start} Abra a Trilha nele, em Ajustes → Seus aparelhos, e toque em “${ASK[p.show].label}”: com essa permissão, os dois ganham outro caminho para se achar.${also}`;
@@ -246,7 +246,7 @@
     const st = p.stats;
     if (!st) return '';
     const out = [];
-    if (st.cellular) out.push('As músicas esperam o celular estar num Wi-Fi.');
+    if (st.cellular) out.push(`As músicas esperam o ${u.kind()} estar num Wi-Fi.`);
     if (st.full) out.push(`${u.plural(st.full, 'música não coube', 'músicas não couberam')} no espaço livre deste aparelho. Libere espaço e toque em “Sincronizar agora”.`);
     if (st.perm) out.push(`${u.plural(st.perm, 'música esperando', 'músicas esperando')} a permissão da pasta no ${p.name}.`);
     if (st.gone > 0) out.push(goneText(p.name, st.gone));
@@ -293,10 +293,10 @@
     const phone = coarse.matches;
     let h = '';
     if (!list.length) {
-      h += `<p class="muted sync-intro">${phone ? 'Tenha neste celular as mesmas músicas do seu computador' : 'Tenha no celular as mesmas músicas daqui'}, com as mesmas curtidas, playlists, curvas do equalizador, contagens de plays e Retrospectiva.</p>`;
+      h += `<p class="muted sync-intro">${phone ? `Tenha neste ${u.kind()} as mesmas músicas do seu computador` : 'Tenha no celular e no tablet as mesmas músicas daqui'}, com as mesmas curtidas, playlists, curvas do equalizador, contagens de plays e Retrospectiva.</p>`;
       h += phone
-        ? `<div class="note">${icon('computer')}<p><strong>Comece pelo computador</strong>Abra a Trilha nele pelo site, vá em Ajustes → Seus aparelhos e toque em “Conectar um celular”. Depois, toque em “Ler código” aqui e aponte para o código.</p></div><div class="row sync-more"><button class="btn primary" data-act="sync-scan">${icon('scan')}Ler código</button><button class="btn" data-act="sync-invite">${icon('phone')}Mostrar código daqui</button></div>`
-        : `<div class="row"><button class="btn primary" data-act="sync-invite">${icon('phone')}Conectar um celular</button></div>`;
+        ? `<div class="note">${icon('computer')}<p><strong>Comece pelo computador</strong>Abra a Trilha nele pelo site, vá em Ajustes → Seus aparelhos e toque em “Conectar outro aparelho”. Depois, toque em “Ler código” aqui e aponte para o código.</p></div><div class="row sync-more"><button class="btn primary" data-act="sync-scan">${icon('scan')}Ler código</button><button class="btn" data-act="sync-invite">${icon('phone')}Mostrar código daqui</button></div>`
+        : `<div class="row"><button class="btn primary" data-act="sync-invite">${icon('phone')}Conectar outro aparelho</button></div>`;
     } else {
       h += `<div class="devs">${list.map(row).join('')}</div><div class="row sync-more">${phone ? `<button class="btn" data-act="sync-scan">${icon('scan')}Ler código</button><button class="btn" data-act="sync-invite">${icon('phone')}Mostrar código daqui</button>` : `<button class="btn" data-act="sync-invite">${icon('plus')}Conectar outro aparelho</button>`}</div>`;
     }
@@ -395,7 +395,7 @@
       if (r.result.full) UI.toast(`Falta espaço neste aparelho: ${u.plural(r.result.full, 'música não coube', 'músicas não couberam')}. Libere espaço e toque em “Sincronizar agora”, em Ajustes.`, { ms: 9000 });
       else if (asked && gone > 0) UI.toast(goneText(name, gone), { ms: 8000 });
       else if (asked) UI.toast(`Tudo sincronizado com o ${name}`);
-      if (r.result.cellular) UI.toast('No 4G ou 5G as músicas não vêm: elas chegam quando o celular estiver num Wi-Fi.', { ms: 7000 });
+      if (r.result.cellular) UI.toast(`No 4G ou 5G as músicas não vêm: elas chegam quando o ${u.kind()} estiver num Wi-Fi.`, { ms: 7000 });
       if (r.recv.perm) UI.toast(`${u.plural(r.recv.perm, 'música ficou', 'músicas ficaram')} para depois: no ${name}, toque em “Permitir” para a Trilha ler a pasta.`, { ms: 9000 });
       return;
     }
@@ -439,7 +439,7 @@
       body: `<p>O ${esc(from)} tem ${songs(all.n)} que não ${all.n === 1 ? 'está' : 'estão'} aqui.${free != null ? ` Este aparelho tem cerca de ${u.fmtBytes(free)} livres para a Trilha.` : ''}</p>
         ${opt('tudo', 'download', 'Todas as músicas', all.n, all.bytes)}
         ${favs.n && favs.n < all.n ? opt('curtidas', 'heart', 'Só as curtidas e as das playlists', favs.n, favs.bytes) : ''}
-        <p class="pair-note">${cell ? 'O celular está no 4G ou 5G agora: as músicas começam a vir quando ele estiver num Wi-Fi. ' : ''}Curtidas, playlists, curvas do equalizador e estatísticas ficam iguais nos dois de qualquer jeito. Dá para mudar depois em Ajustes → Seus aparelhos.</p>`,
+        <p class="pair-note">${cell ? `O ${u.kind()} está no 4G ou 5G agora: as músicas começam a vir quando ele estiver num Wi-Fi. ` : ''}Curtidas, playlists, curvas do equalizador e estatísticas ficam iguais nos dois de qualquer jeito. Dá para mudar depois em Ajustes → Seus aparelhos.</p>`,
       actions: [{ label: 'Agora não', value: 'nada' }],
     });
     const rule = v === 'tudo' || v === 'curtidas' ? v : 'nada';
@@ -452,8 +452,6 @@
   async function invite() {
     if (!S.available || inviting) return;
     inviting = true;
-    const phone = coarse.matches;
-    const other = phone ? 'o outro aparelho' : 'o celular';
     let box = null;
     let close = () => {};
     let inv = null;
@@ -465,19 +463,19 @@
     const say = (text) => setText(box && box.querySelector('.pair-st'), text);
     const status = () => {
       if (paired) return say(`Pronto: conectado com o ${paired.peer.name}.`);
-      if (found) return say(`${phone ? 'Aparelho' : 'Celular'} encontrado. Terminando a conexão…`);
+      if (found) return say('Aparelho encontrado. Terminando a conexão…');
       if (!inv) return say('Preparando o código…');
       if ((!net || !net.open) && Date.now() - t0 > 8000) return say('Os servidores de conexão não respondem. Confira a internet deste aparelho.'); // nenhum chegou a ligar
-      say(`Esperando ${other}…`);
+      say('Esperando o outro aparelho…');
     };
     const timer = setInterval(status, 2000);
     UI.dialog({
-      title: phone ? 'Conectar outro aparelho' : 'Conectar um celular',
+      title: 'Conectar outro aparelho',
       wide: true,
       body: `<div class="pair"><div class="pair-qr"><span class="pair-ph" aria-hidden="true"></span></div><div>
         <ol class="pair-steps">
-          <li>${phone ? 'No outro aparelho, abra a Trilha em Ajustes → Seus aparelhos e toque em “Ler código”.' : 'No celular, abra a Trilha (o app ou o site) em Ajustes → Seus aparelhos e toque em “Ler código”.'}</li>
-          <li>Aponte para este código. Sem a Trilha ${phone ? 'no outro aparelho' : 'no celular'} ainda? Use a câmera ${phone ? 'dele' : 'do celular'} e toque no link que aparecer.</li>
+          <li>${coarse.matches ? 'No outro aparelho, abra a Trilha' : 'No celular ou tablet, abra a Trilha (o app ou o site)'} em Ajustes → Seus aparelhos e toque em “Ler código”.</li>
+          <li>Aponte para este código. Sem a Trilha nele ainda? Use a câmera dele e toque no link que aparecer.</li>
           <li>Deixe a Trilha aberta nos dois enquanto as músicas passam, no mesmo Wi-Fi.</li>
         </ol>
         <p class="pair-st" aria-live="polite">Preparando o código…</p>
@@ -490,7 +488,7 @@
           if (!inv) return;
           try {
             await navigator.clipboard.writeText(inv.url);
-            UI.toast(`Link copiado. Abra no ${phone ? 'outro aparelho' : 'celular'}.`);
+            UI.toast('Link copiado. Abra no outro aparelho.');
           } catch {
             UI.toast('O navegador não deixou copiar');
           }
@@ -516,7 +514,7 @@
       return UI.toast('Não deu para criar o código agora. Tente de novo.');
     }
     if (over) return inv.cancel();
-    const svg = V.qr.svg(inv.url, { ecl: 'M', border: 4, label: `Código QR para conectar ${other}` });
+    const svg = V.qr.svg(inv.url, { ecl: 'M', border: 4, label: 'Código QR para conectar o outro aparelho' });
     const qr = box.querySelector('.pair-qr');
     qr.style.setProperty('--qr', +(/viewBox="0 0 (\d+)/.exec(svg) || [0, 49])[1]); // módulos inteiros: 5 px cada
     qr.innerHTML = svg;
@@ -526,7 +524,7 @@
     status();
   }
 
-  /* ---------- ler o código pela própria Trilha (celular) ---------- */
+  /* ---------- ler o código pela própria Trilha (celular e tablet) ---------- */
   // A câmera da Trilha lê o QR (BarcodeDetector, que o Chrome do Android tem), e a conexão fica no
   // app em que a pessoa está, e não no navegador que a câmera do celular escolher para o link. Sem
   // câmera ou sem leitor: colar o link (o computador tem "Copiar link").
@@ -562,7 +560,7 @@
       title: 'Ler código',
       body: `<div class="scan"><video playsinline muted></video><span class="scan-frame" aria-hidden="true"></span></div>
         <p class="pair-st" aria-live="polite">Abrindo a câmera…</p>
-        <p class="muted scan-help">No computador, abra a Trilha em Ajustes → Seus aparelhos → “Conectar um celular” e aponte para o código que aparecer.</p>
+        <p class="muted scan-help">No computador, abra a Trilha em Ajustes → Seus aparelhos → “Conectar outro aparelho” e aponte para o código que aparecer.</p>
         <div class="scan-paste" hidden><input class="field" aria-label="Link do código" placeholder="Cole aqui o link do código" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" data-paste>Conectar</button></div>
         <button class="btn sm ghost" data-show-paste>${icon('link')}Colar o link</button>`,
       actions: [{ label: 'Fechar', value: null }],
@@ -584,7 +582,7 @@
           else say('Este link não é um código da Trilha. No computador, toque em “Copiar link” e cole aqui.');
         };
         show.addEventListener('click', () => {
-          showPaste('No computador, toque em “Copiar link”, mande para este celular (pelo WhatsApp, por exemplo) e cole aqui.');
+          showPaste(`No computador, toque em “Copiar link”, mande para este ${u.kind()} (pelo WhatsApp, por exemplo) e cole aqui.`);
           input.focus();
         });
         paste.querySelector('[data-paste]').addEventListener('click', tryPaste);
@@ -616,7 +614,7 @@
         if (!det) {
           stop();
           box.querySelector('.scan').hidden = true;
-          return showPaste('Este navegador não lê códigos pela câmera. Use a câmera do celular e toque no link, ou cole o link aqui.');
+          return showPaste(`Este navegador não lê códigos pela câmera. Use o app da câmera do ${u.kind()} e toque no link, ou cole o link aqui.`);
         }
         say('Aponte para o código que aparece no computador.');
         let other = 0;
@@ -655,8 +653,8 @@
     if (N.asking) return;
     const st = await askLan();
     if (st !== 'falta') return retry(id, true);
-    // Em Ajustes, o caminho pelas configurações do celular já está na linha do aparelho.
-    if (!UI.route || UI.route.v !== 'ajustes') UI.toast('O Android ainda não deu a permissão. Em Ajustes → Seus aparelhos, veja como liberar pelas configurações do celular.', { ms: 9000 });
+    // Em Ajustes, o caminho pelas configurações do Android já está na linha do aparelho.
+    if (!UI.route || UI.route.v !== 'ajustes') UI.toast(`O Android ainda não deu a permissão. Em Ajustes → Seus aparelhos, veja como liberar pelas configurações do ${u.kind()}.`, { ms: 9000 });
   }
   let offered = false; // uma vez por abertura da Trilha
   function offerLan() {
@@ -802,8 +800,8 @@
     else pending = code;
   });
   const JOIN_ERR = {
-    invalido: 'Este código não funciona. No computador, toque em “Conectar um celular” de novo e leia o código novo.',
-    self: 'Este link é do próprio aparelho que mostra o código. Leia o código com a câmera do celular, ou abra o link no outro aparelho.',
+    invalido: 'Este código não funciona. No computador, toque em “Conectar outro aparelho” de novo e leia o código novo.',
+    self: 'Este link é do próprio aparelho que mostra o código. Leia o código com o outro aparelho, ou abra o link nele.',
     rede: 'Não consegui falar com os servidores de conexão. Confira a internet deste aparelho e leia o código de novo.',
     tempo: 'O outro aparelho não respondeu. Confira se o código ainda aparece na tela dele e leia de novo.',
   };

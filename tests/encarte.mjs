@@ -1,5 +1,5 @@
 // A Coleção do Modo CD: a estante, o encarte, Procurar e a passagem ao aparelho (js/encarte.js e js/rotulo.js).
-import { start, ok, PHONE } from './navegador.mjs';
+import { start, ok, PHONE, COMPOSE } from './navegador.mjs';
 const t = await start({ expected: /status of 503/ }); // a busca de rótulos insiste quando o serviço está cheio
 const g = await t.open('coleção', { ...t.devices[PHONE], viewport: { width: 390, height: 805 } });
 const { p, js, step, until } = g;
@@ -337,7 +337,7 @@ await step('playlist com nome especial, ordem, faixa, pausa e retomada', async (
   const stamp = await p.locator('.cd-case[data-offset="0"] .cd-face canvas').evaluate(el => el.toDataURL());
   await tap('open');
   await p.locator('.cd-row').nth(2).tap();
-  await until(id => V.player.ctx.src.id === id && V.player.ctx.pos === 2 && V.player.isPlaying(), pl, 'a terceira faixa da playlist');
+  await until(id => V.player.ctx.src.id === id && V.player.ctx.pos === 2 && V.player.isPlaying(), pl, 'a terceira faixa da playlist', COMPOSE);
   await p.locator('.cd-row').nth(2).tap();
   await until(() => !V.player.isPlaying(), null, 'segunda vez pausa');
   await shut();
@@ -366,7 +366,7 @@ await step('Curtidas e Mix do dia são CDs: abrem o encarte, tocam e ficam antes
   ok(await title() === 'Curtidas' && await p.locator('.cd-name p').textContent() === '3 faixas', 'o CD das curtidas');
   await tap('open');
   await p.locator('.cd-row').nth(1).tap();
-  await until(() => V.player.ctx.src.type === 'liked' && V.player.isPlaying(), null, 'tocar as curtidas');
+  await until(() => V.player.ctx.src.type === 'liked' && V.player.isPlaying(), null, 'tocar as curtidas', COMPOSE);
   await js(() => V.ui.like(V.player.ctx.ids[2]));
   await until(() => document.querySelectorAll('.cd-row').length === 2, null, 'a descurtida sair do encarte');
   await shut();

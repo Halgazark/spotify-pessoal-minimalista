@@ -238,7 +238,12 @@
     const box = b.lastElementChild;
     const was = b.art;
     b.art = art;
-    if (!was) return void (box.innerHTML = art);
+    if (!was) {
+      // Uma caixa que acabou de chegar já entra com a capa pintada: a decodificação sem pressa a deixava preta por um instante.
+      box.innerHTML = art;
+      for (const img of box.querySelectorAll('img')) (img.loading = 'eager'), (img.decoding = 'sync');
+      return;
+    }
     const next = document.createElement('div');
     next.innerHTML = art;
     const images = [...next.querySelectorAll('img')];

@@ -26,6 +26,7 @@
   const secure = location.protocol === 'https:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const usable = secure && !framed && !window.claude;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const iphone = /iPhone|iPod/.test(navigator.userAgent);
   const touch = matchMedia('(pointer: coarse)').matches;
   // Só os modos de janela de app instalado: "fullscreen" também vale para F11 e para a tela cheia do
   // navegador, numa aba comum.
@@ -85,7 +86,7 @@
     if (ios)
       return row(
         'Pôr na Tela de Início',
-        'No Safari, toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>. Aberto por lá, o iPhone pode pausar a música quando a tela bloqueia; no Safari, ela continua tocando.'
+        `No Safari, toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>. Aberto por lá, o ${iphone ? 'iPhone' : 'iPad'} pode pausar a música quando a tela bloqueia; no Safari, ela continua tocando.`
       );
     return '';
   }

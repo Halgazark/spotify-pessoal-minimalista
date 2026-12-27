@@ -18,7 +18,7 @@ A versão **2.0** refez o **Modo CD** com menos coisas na tela: uma fileira em c
 - **⋯:** o resto, como **Personalizar CD**, a tela inteira e a volta para a **Interface Clássica**.
 - **Tocando:** o disco, a letra e os botões. Toque no verso para ver a letra inteira. **A seguir** é o botão da lista.
 
-A **2.0.1** corrige o que uma revisão do app inteiro encontrou: gasta menos bateria com a música tocando, avisa quando o aparelho enche e acerta vários detalhes ([a lista](docs/HISTORICO.md#versão-201)). A **2.0.2** põe de volta à vista, no alto da Coleção, a escolha da ordem dos CDs ([o que mudou](docs/HISTORICO.md#versão-202)).
+A **2.0.1** corrige o que uma revisão do app inteiro encontrou: gasta menos bateria com a música tocando, avisa quando o aparelho enche e acerta vários detalhes ([a lista](docs/HISTORICO.md#versão-201)). A **2.0.2** põe de volta à vista, no alto da Coleção, a escolha da ordem dos CDs ([o que mudou](docs/HISTORICO.md#versão-202)). A **2.0.3** arruma a Trilha no **tablet**, em pé e deitado, e o instalador do Android serve para ele também ([o que mudou](docs/HISTORICO.md#versão-203)).
 
 As fotos dos discos de verdade são opcionais, em **Ajustes → Rótulos de CD**. O [README](README.md#clássica-ou-modo-cd) explica tudo, e o [histórico](docs/HISTORICO.md#versão-20) mostra para onde foi cada botão da versão anterior.
 

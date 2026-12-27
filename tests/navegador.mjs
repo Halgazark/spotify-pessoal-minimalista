@@ -27,6 +27,9 @@ export function ok(cond, msg) {
 }
 export const PC = { viewport: { width: 1360, height: 820 } };
 export const PHONE = 'Galaxy S24'; // um Android do Playwright: toque, e o botão Voltar pelo CloseWatcher
+// O prazo para uma música de exemplo tocar (ou ter a onda). Elas são compostas na hora: uns 4 segundos com o computador
+// livre, e até 40 com vários testes juntos. Um arquivo de verdade abre em uns 15 ms, então demora aqui não é do app.
+export const COMPOSE = 60000;
 
 export async function start({ args = [], expected = null } = {}) {
   const require = createRequire(import.meta.url);
@@ -128,7 +131,7 @@ export async function start({ args = [], expected = null } = {}) {
       menu: (text) => p.locator('#layer .menu button', { hasText: text }).first().click(),
       toast: (text) => until((t) => [...document.querySelectorAll('#toasts .toast')].some((x) => x.textContent.includes(t)), text, `aviso “${text}”`),
       // As músicas de exemplo são sintetizadas na hora: a primeira pode levar alguns segundos.
-      playing: (title) => until((t) => V.player.isPlaying() && (!t || V.lib.tracks.get(V.player.current).title === t), title || null, 'tocar ' + (title || 'alguma música'), 25000),
+      playing: (title) => until((t) => V.player.isPlaying() && (!t || V.lib.tracks.get(V.player.current).title === t), title || null, 'tocar ' + (title || 'alguma música'), COMPOSE),
       album: (title, index = null) => js(([t, index]) => V.ui.playCtx('album:' + [...V.lib.albums.values()].find((a) => a.title === t).id, { index }), [title, index]),
     };
   }

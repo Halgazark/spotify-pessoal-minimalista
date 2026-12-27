@@ -1576,3 +1576,44 @@ As 26 telas foram fotografadas na 2.0.1 e nesta versão, no computador e no celu
 Com o computador ocupado, a etapa "abre, lê e folheia" de `encarte` falha de vez em quando, também na 2.0.1 sem mudanças (3 de 15 vezes): o primeiro toque depois do gesto de virar a página chega, e o clique dele não. Não é desta versão, e a causa não foi encontrada.
 
 Não foi testado num celular de verdade nem no computador da pessoa.
+
+## Versão 2.0.3
+
+**Pedido**
+
+“E para tablet?”, logo depois de receber o instalador 2.0. Ele serve: é o mesmo arquivo, para Android 8 ou mais novo, e a tela se ajeita. Antes de responder, o app foi aberto num Android simulado em formato de tablet, e as telas foram fotografadas em cinco tamanhos, em pé e deitado. Apareceram oito coisas para acertar. As três últimas valem para todos os aparelhos.
+
+**O que a pessoa sente**
+
+- **O tablet é reconhecido como tablet.** Num tablet Android grande, o Chrome abre os sites no modo computador e se apresenta como um Linux ([Chrome for Developers](https://developer.chrome.com/blog/desktop-mode)). Pelo Chrome (a aba, o app instalado por ele ou o `trilha.apk`), a Trilha achava que estava num computador: o aparelho se chamava "Computador Linux", o Voltar saía do app em vez de fechar o que estava aberto, a permissão "Dispositivos por perto" do Android 17 não era conferida, e a troca de música com a tela apagada ficava sem a proteção da 1.9.12. O `trilha-2.0-android.apk` não tinha esse problema.
+- **Os textos dizem "tablet"** num tablet. E o botão que mostra o código se chama sempre **Conectar outro aparelho**: no computador, ele mudava de nome depois do primeiro aparelho, e o segundo mandava tocar num botão que não estava mais lá.
+- **O nome da música não aparece mais cortado** no player com espaço sobrando ao lado. No toque não há volume na barra, e o lugar dele passou para o nome.
+- **Equalizador e Ajustes ficam sempre à vista** na barra lateral, também numa janela baixa: um tablet pequeno deitado, ou uma janela do computador com menos de uns 700 px de altura. Os dois ficavam escondidos embaixo, sem sinal de que a barra rolava.
+- **Modo CD com o tablet em pé:** o encarte é uma folha só, que ocupa a tela, com a letra maior. Eram duas folhas baixas no meio dela. A caixa do CD também cresceu.
+- **Modo CD: as capas já entram pintadas.** Ao abrir a Coleção, a caixa do CD e a capa do player apareciam pretas por um instante, de 0,3 a 1 segundo, também no computador e no celular.
+- **Um aviso não cobre mais os botões de "Tocando agora".** Com "Desfazer", ele fica 8 segundos. Num tablet em pé, cobria os cinco botões de tocar; no celular e no computador, a barra da música e a etiqueta do equalizador. Agora ele aparece na beirada de baixo da capa (ou do painel, com uma aba aberta). Com uma janela aberta no computador, vai para o alto, como já fazia no celular: embaixo, cobria os botões dela. E um menu abre por cima dele: depois de criar uma curva, o aviso escondia por 8 segundos os itens do menu dela.
+- **O progresso de um envio também sai da frente.** "Recebendo músicas, 11 de 436" fica na tela até o fim, às vezes por uma hora. Em "Tocando agora", num tablet em pé, cobria Próxima e Repetir; no celular, o verso e a barra da música. Onde não cabe no canto sem cobrir nada, ele espera fora desta tela.
+
+**Decisões que não devem mudar sem motivo**
+
+- **`u.ANDROID` e `u.kind()`** (`js/util.js`) são os dois lugares que sabem que aparelho é este. O `userAgent` sozinho engana.
+- **O encarte segue a forma da janela, e não a largura:** uma folha até a proporção 5:6. Assim, metade de um monitor (960 × 1040) continua com duas.
+- **Nada que aparece sozinho fica na frente de um controle.** Em "Tocando agora", o aviso segue a capa por uma âncora do CSS (`--np-say`), e não por uma altura fixa: a tela muda de forma demais para um número só. O Modo CD já cuidava disso.
+- **O nome do aparelho é dado uma vez,** na primeira abertura, e os outros o conhecem por ele: um celular que dobra não muda de nome a cada vez que abre. A exceção é o tablet que já se chamava "Computador Linux": ele ganha o nome certo ao abrir a 2.0.3, e os outros ficam sabendo no próximo recado.
+
+**Verificação**
+
+- **Cada correção tem uma etapa** que falha na 2.0.1 e passa aqui: os grupos `tablet` (novo), `pintado` e `avisos` de `situacoes`, e `permissao.test`. As dos menus falham também na 2.0.2.
+- **O instalador num tablet:** o `trilha-2.0-android.apk` foi instalado num Android 17 simulado em formato de tablet. Tocou, continuou tocando ao girar e com o app em segundo plano, e é o mesmo arquivo do celular.
+- **O modo computador do Chrome** foi imitado com o `userAgent` e a janela que ele dá a um tablet de 800 px em pé: 980 × 1568, com tudo 18% menor.
+- **As capas do Modo CD,** filmadas quadro a quadro ao abrir a Coleção: de 12 a 25 quadros sem capa antes, no máximo 1 agora.
+- **Os avisos:** num tablet em pé, um "Desfazer" cobria os cinco botões de tocar. Agora nenhum controle fica coberto em onze formas de tela, nas cinco abas de "Tocando agora", num menu ou numa janela. Nas outras telas, rolando até o fim, também se alcança tudo com o progresso de um envio à vista.
+- **As telas** foram fotografadas em seis formas de tablet, inteiras e sem nada cortado. No computador e no celular, comparadas ponto a ponto com as da 2.0.2, só mudou o que devia mudar.
+- **Uma versão em cada aparelho:** a 2.0.3 num deles e a 2.0.1 no outro, nas duas ordens, passaram nas 33 etapas de `aparelhos`.
+- **Com 20 mil músicas,** os tempos são os de antes.
+- **A bateria completa:** 35 dos 36 testes na versão final. O que falhou foi `fluxo`, no prazo do próprio teste (logo abaixo). Com o prazo certo, ele passou, junto com outros seis, quatro ao mesmo tempo.
+- **Testes com pressa.** Três falhavam só com o computador muito ocupado, e o app estava certo nos três. As músicas de exemplo são compostas na hora: uns 4 segundos com o computador livre e até 40 com vários testes juntos (um arquivo de verdade abre em uns 15 ms). `ordem` esperava 8 segundos por uma, e `fluxo`, 20 pela onda de outra, que fica guardada meio segundo depois de a música ficar pronta. Agora o prazo é um só, `COMPOSE`, em `tests/navegador.mjs`. Já o de `verso` esperava 90 ms por um verso que chega ao lugar em 40 a 95 ms, mesmo num processador 6 vezes mais lento: ele passou a esperar o verso.
+- **A falha rara de `encarte`** anotada na 2.0.2 (o clique que não chega logo depois de virar a página) não apareceu em 108 tentativas, com o computador livre, lento e ocupado. A causa continua sem explicação, e nada no app segura o clique.
+- **Não foi testado num tablet de verdade,** nem num Chrome que tenha entrado sozinho no modo computador.
+
+Esta versão foi feita por cima da 2.0.2, de outra conversa, que continua inteira.

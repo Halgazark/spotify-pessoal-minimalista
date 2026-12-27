@@ -211,7 +211,7 @@ async function scenario(name, opts, mobile, odd, plain) {
   // Sem seletor de pastas nativo (abriria uma janela do sistema); o app cai no <input>.
   await ctx.addInitScript((relay) => {
     delete window.showDirectoryPicker;
-    window.__trilhaSync = { relays: [relay], ice: [] }; // o acaso também abre "Conectar um celular"
+    window.__trilhaSync = { relays: [relay], ice: [] }; // o acaso também abre "Conectar outro aparelho"
   }, `ws://127.0.0.1:${port}/relay`);
   // Nada sai daqui: a busca de capas (um script do Deezer) recebe sempre uma lista vazia.
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => route.fulfill({ contentType: 'text/javascript', body: `${new URL(route.request().url()).searchParams.get('callback') || 'void '}({"data":[]})` }));

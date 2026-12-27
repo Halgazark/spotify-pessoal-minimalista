@@ -8,7 +8,7 @@
 //   node tests/ordem.mjs contas classica    só alguns grupos (contas, classica, rio, celular, tocando, aleatorio, remocao)
 //   CAPTURAS=pasta node tests/ordem.mjs     guarda uma foto de cada etapa que falhar
 
-import { start, ok, PC, PHONE } from './navegador.mjs';
+import { start, ok, PC, PHONE, COMPOSE } from './navegador.mjs';
 
 const t = await start();
 const eq = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: ${JSON.stringify(a)} (devia ser ${JSON.stringify(b)})`);
@@ -460,7 +460,7 @@ async function tocando() {
     await open(other);
     eq((await face('.cd-leaf .play'))[0], 'play', 'o de outro CD');
     await p.click('.cd-leaf .play');
-    await until((id) => V.player.isPlaying() && V.player.ctx.src.id === id, other, 'tocar o outro CD');
+    await until((id) => V.player.isPlaying() && V.player.ctx.src.id === id, other, 'tocar o outro CD', COMPOSE);
     await js(() => V.fluxo.show(false));
   });
   await step('a playlist que toca acompanha o que se põe e se tira dela; o que saiu de "A seguir" à mão não volta', async () => {

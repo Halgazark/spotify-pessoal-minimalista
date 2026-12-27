@@ -13,6 +13,11 @@ tela cheia. Nenhum traz uma cópia da Trilha: quando o site muda, eles mudam jun
 | Ícone | Onda branca no coral | Onda coral no escuro |
 | Android | 7 ou mais novo, com o Chrome | 8 ou mais novo, com o Android System WebView em dia |
 
+**Num tablet, é o mesmo arquivo.** O app não prende a posição da tela nem exige câmera, e girar não recarrega a página nem
+para a música (`configChanges`, no manifesto). O leiaute é o do site, que se ajeita ao tamanho da janela. O 1.0.1, que é uma
+aba do Chrome, segue o Chrome: num tablet grande, ele abre os sites no modo computador e se apresenta como um Linux, e a
+Trilha o reconhece mesmo assim desde a 2.0.3 (`u.ANDROID`, em `js/util.js`).
+
 Podem ficar os dois no celular ao mesmo tempo. Um não vê as músicas do outro: quem troca do 1.0.1 para o 2.0 conecta
 o app novo ao computador e recebe as músicas de novo.
 

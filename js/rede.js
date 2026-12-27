@@ -38,12 +38,13 @@
   const N = { android: false, ver: 0, os: '', browser: '', state: '', site: '', ms: -1, asked: false, asking: false };
   V.rede = N;
 
-  N.android = /Android/i.test(ua) || !!(uad && uad.platform === 'Android');
+  N.android = V.u.ANDROID || !!(uad && uad.platform === 'Android');
   const names = uad && Array.isArray(uad.brands) ? uad.brands.map((b) => b.brand) : [];
   const known = [['Microsoft Edge', 'Edge'], ['Samsung Internet', 'Samsung Internet'], ['Brave', 'Brave'], ['Opera', 'Opera'], ['Google Chrome', 'Chrome']].find(([brand]) => names.includes(brand));
   N.browser = known ? known[1] : /Firefox\//.test(ua) ? 'Firefox' : '';
   // A versão de verdade do sistema: o texto do Chrome diz "Android 10" e "Windows 10" para todos. O
-  // Firefox não tem userAgentData, e nele o texto traz a versão (menos quando é 10, que pode ser fixo).
+  // Firefox não tem userAgentData, e nele o texto traz a versão (menos quando é 10, que pode ser fixo). Num
+  // tablet no modo computador (util.js), ninguém diz a versão: ela fica em 0, e check() descobre o resto.
   const version = (async () => {
     const m = /Android (\d+)/.exec(ua);
     if (N.android) N.ver = m && +m[1] > 10 ? +m[1] : 0;

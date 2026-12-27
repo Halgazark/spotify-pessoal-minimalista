@@ -100,12 +100,13 @@ const swTests = [
 /* ---------- js/rede.js ---------- */
 const CHROME = { platform: 'Android', brands: [{ brand: 'Not_A Brand' }, { brand: 'Chromium' }, { brand: 'Google Chrome' }] };
 // sw(vez, mensagem): o que o service worker responde; page(signal): o pedido feito pela página.
-function phone({ ver = '17.0.0', uad = CHROME, ua = 'Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile', sw = null, page = (signal) => hang(signal), type = 'wifi', site = '' } = {}) {
+function phone({ ver = '17.0.0', uad = CHROME, ua = 'Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile', sw = null, page = (signal) => hang(signal), type = 'wifi', site = '', touch = false } = {}) {
   const log = { sw: [], page: 0, aborted: 0, events: [] };
   const change = [];
   const hear = { conn: [], sw: [] };
   const ctx = {
     console, setTimeout, clearTimeout, AbortController, MessageChannel, EventTarget, CustomEvent,
+    matchMedia: (q) => ({ matches: touch && /coarse/.test(q) }),
     navigator: {
       userAgent: ua,
       userAgentData: uad && { ...uad, getHighEntropyValues: async () => ({ platformVersion: ver }) },
@@ -170,6 +171,14 @@ const pageTests = [
     eq([await b.N.check(), b.N.os, b.log.sw.length], ['', 'Android 14', 0], 'Firefox no Android 14: não precisa da permissão');
     const c = fire(10);
     eq([await c.N.check(), c.N.os, c.log.sw.length], ['falta', 'Android', 1], 'Android de versão desconhecida (10 pode ser um número fixo): confere também');
+  },
+  async () => {
+    // O Chrome de um tablet abre os sites no modo computador: diz que é um Linux, sem versão. Quem o entrega é o toque.
+    const linux = { uad: { ...CHROME, platform: 'Linux' }, ua: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36', ver: '', sw: () => ({ st: 'falta' }) };
+    const a = phone({ ...linux, touch: true });
+    eq([await a.N.check(), a.N.os, a.N.browser, a.log.sw.length], ['falta', 'Android', 'Chrome', 1], 'tablet no modo computador: confere a permissão');
+    const b = phone(linux);
+    eq([await b.N.check(), b.N.os, b.log.sw.length], ['', '', 0], 'computador com Linux e mouse: nada a conferir');
   },
   async () => {
     const { N } = phone({ page: refused });

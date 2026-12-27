@@ -202,8 +202,8 @@
 
   function deviceName() {
     const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
-    if (/Android/i.test(ua)) {
-      const name = /Mobile/i.test(ua) ? 'Celular' : 'Tablet';
+    if (u.ANDROID) {
+      const name = u.kind() === 'tablet' ? 'Tablet' : 'Celular';
       // No mesmo celular, este app e a Trilha aberta pelo Chrome são dois aparelhos: cada um com a sua biblioteca.
       return V.nativo.on ? `${name} (app)` : `${name} Android`;
     }
@@ -2354,6 +2354,10 @@
         let me = await store.kv('sync:me', null);
         if (!me || typeof me.id !== 'string') {
           me = { id: hex(random(8)), name: deviceName() };
+          await store.setKv('sync:me', me);
+        } else if (u.ANDROID && me.name === 'Computador Linux') {
+          // Até a 2.0.1, um tablet no modo computador do Chrome ganhava este nome. O certo vai no próximo recado.
+          me = { ...me, name: deviceName() };
           await store.setKv('sync:me', me);
         }
         S.me = me;

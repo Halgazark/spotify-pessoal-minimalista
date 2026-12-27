@@ -7,7 +7,7 @@
 // desfazer, fechar sem escolher nada; a seleção de várias músicas, arrastar para a barra lateral, o menu
 // com ✓, a fila salva como playlist e as sugestões na tela da playlist (js/ui.js, js/views.js).
 
-import { start, ok, PC, PHONE } from './navegador.mjs';
+import { start, ok, PC, PHONE, COMPOSE } from './navegador.mjs';
 
 const t = await start();
 const names = (g, id) => g.js((id) => V.lib.playlists.get(id).ids.map((x) => V.lib.tracks.get(x).title), id);
@@ -202,7 +202,7 @@ async function computador() {
     await builder();
     await p.click('[data-mt="src"][data-src="new"]');
     await p.locator('#mt-a .mt-r').nth(4).locator('.mt-art').click();
-    await until(() => V.montar.hear.live && V.montar.hear.audio.currentTime > 0 && !V.montar.hear.audio.paused, null, 'o trecho tocar', 20000);
+    await until(() => V.montar.hear.live && V.montar.hear.audio.currentTime > 0 && !V.montar.hear.audio.paused, null, 'o trecho tocar', COMPOSE);
     ok(await js(() => !V.player.isPlaying()), 'a música de antes devia pausar');
     ok(await js(() => V.montar.hear.audio.currentTime > V.montar.hear.audio.duration * 0.25), 'o trecho devia começar mais para o meio');
     await p.keyboard.press('Escape');

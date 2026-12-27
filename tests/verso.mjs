@@ -67,11 +67,13 @@ const songs = (g) =>
     L.changed();
     V.player.volume = 0;
   });
-// Põe a música num segundo, pausada ou tocando, com a letra dela já lida.
+// Põe a música num segundo, pausada ou tocando, com a letra dela já lida e o verso já nele. Com o computador ocupado, o verso
+// demora a acompanhar. Se ele nunca chegar, quem acusa é a etapa.
 async function put(g, id, at, playing = false) {
   await g.js(([id, order]) => V.player.current === id || V.player.playContext(order, order.indexOf(id), { type: 'playlist', id: 'x', name: 'Domingo' }), [id, ORDER]);
   await g.until((id) => V.player.current === id && V.verso.id === id && V.player.duration() > 0, id, `“${id}” abrir`, 15000);
   await g.js(([at, playing]) => (playing ? V.player.play() : V.player.pause(), V.player.seek(at)), [at, playing]);
+  await g.until((i) => !V.verso.lines || V.verso.i === Math.max(-1, Math.min(i, V.verso.lines.length - 1)), verseAt(at), 'o verso acompanhar', 2000).catch(() => {});
 }
 const verseAt = (sec) => Math.floor((sec + 0.15 - FIRST) / STEP);
 const mode = (g, m) => g.js((m) => (V.ui.closeNp(), V.ui.settings.visual = 'tocando', V.fluxo.show(m === 'fluxo', { instant: true }), m === 'agora' && V.ui.openNp()), m);
@@ -128,8 +130,8 @@ const small = (g, ...sels) =>
         const r = x.getBoundingClientRect();
         const [cx, cy] = [r.left + r.width / 2, (r.top + r.bottom) / 2];
         const own = (y) => ((e) => !!e && (x === e || x.contains(e)))(document.elementFromPoint(cx, y));
-        const box = x.closest('.rolo');
-        if (!own(cy) || (box && r.bottom > box.getBoundingClientRect().bottom)) continue;
+        const box = x.closest('.rolo')?.getBoundingClientRect();
+        if (!own(cy) || (box && (r.bottom > box.bottom || r.top < box.top))) continue;
         let [up, down] = [0, 0];
         while (up < 30 && own(cy - up - 1)) up++;
         while (down < 30 && own(cy + down + 1)) down++;
@@ -251,9 +253,13 @@ async function vazios() {
           [48.5, (a) => a.end > 0 && a.end <= 45 && a.fade.endsWith(',0')],
         ]) {
           await put(g, 'longa', at);
-          await settle();
-          const a = await whole(g);
-          const w = (await wrong(g)) || (fine(a) ? '' : JSON.stringify(a));
+          // A letra rola até o verso no quadro seguinte. Com o computador ocupado, ele demora.
+          let w = 'x';
+          for (let i = 0; w && i < 10; i++) {
+            await settle();
+            const a = await whole(g);
+            w = (await wrong(g)) || (fine(a) ? '' : JSON.stringify(a));
+          }
           if (w) bad.push(`em ${at} s: ${w}`);
         }
         return bad.join('; ');
@@ -718,7 +724,7 @@ async function celular() {
     await until(() => document.querySelector('#np').hidden && !document.querySelector('#app').inert, null, 'puxada pelo alto, a tela fechar');
     await open();
     ok(!(await np(g)).panel, 'aberta de novo, devia começar na capa');
-    await swipe(180, 200, 184, 290, { steps: 4 });
+    await swipe(180, 200, 184, 290, { steps: 4, pace: 20 });
     await until(() => document.querySelector('#np').hidden, null, 'um peteleco para baixo fechar');
     ok(await js(() => document.querySelector('#np').style.transform === ''), 'a tela devia voltar para o lugar dela');
   });

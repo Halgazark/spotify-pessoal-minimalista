@@ -38,6 +38,18 @@
   };
   const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'); // o behavior de uma rolagem
 
+  // Que aparelho é este. Num tablet Android, o Chrome, o Samsung Internet e o Firefox costumam abrir os sites no modo
+  // computador e se apresentam como um Linux (developer.chrome.com/blog/desktop-mode). Quem os entrega é a tela: num
+  // computador com Linux, o ponteiro principal é o mouse.
+  const UA = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  const byTouch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const ANDROID = /Android/i.test(UA) || (/X11; Linux/.test(UA) && byTouch());
+  // Como chamar este aparelho nos textos: "neste tablet". 600 é a medida com que o próprio Android separa os dois.
+  const kind = () => {
+    if (!ANDROID && !byTouch()) return 'computador';
+    return typeof screen !== 'undefined' && Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'celular';
+  };
+
   const fmtTime = (s) => {
     s = Math.max(0, Math.floor(s || 0));
     const h = Math.floor(s / 3600);
@@ -310,7 +322,7 @@
   const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
   V.u = {
-    $, $$, esc, clamp, sleep, pacer, glide, fmtTime, fmtLong, fmtBytes, num, plural, norm, cmp, hashId, hashBytes, debounce, throttle,
+    $, $$, esc, clamp, sleep, pacer, glide, ANDROID, kind, fmtTime, fmtLong, fmtBytes, num, plural, norm, cmp, hashId, hashBytes, debounce, throttle,
     rng, shuffle, daySeed, greeting, isTyping, rgbToHsl, hslToRgb, accentFrom, luminance, contrast, dominantColor, hueOf, icon, readText,
   };
 
@@ -320,7 +332,7 @@
   // aparelhos (listen, removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '2.0.2';
+  V.versao = '2.0.3';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

@@ -91,7 +91,7 @@ h1, h2, h3, p { margin: 0; }
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-areas: "side top queue" "side main queue" "bar bar bar" "tabs tabs tabs";
 }
-.side { grid-area: side; background: var(--side); display: flex; flex-direction: column; gap: 6px; padding: 18px 12px 12px; overflow-y: auto; border-right: 1px solid var(--line); }
+.side { grid-area: side; background: var(--side); display: flex; flex-direction: column; gap: 6px; padding: 18px 12px 0; overflow-y: auto; scroll-padding-bottom: 116px; border-right: 1px solid var(--line); }
 .top { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 14px var(--gut); min-height: 72px; }
 .main { grid-area: main; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scroll-padding-top: 16px; }
 .main:focus { outline: none; }
@@ -120,7 +120,8 @@ a.side-h:hover, a.side-h.on { color: var(--ink); }
 .pls { overflow-y: auto; }
 .pls a { font-weight: 500; }
 .pls .pl-art { width: 28px; height: 28px; border-radius: 5px; flex: none; overflow: hidden; }
-.foot { border-top: 1px solid var(--line); padding-top: 8px; }
+/* Numa janela baixa (um tablet pequeno deitado), o resto da barra rola por baixo: estes dois ficam sempre à vista. */
+.foot { position: sticky; bottom: 0; z-index: 2; border-top: 1px solid var(--line); padding: 8px 0 12px; background: var(--side); }
 /* Arrastando músicas (ui.js): a playlist embaixo do mouse se acende, e "Nova playlist" cobre o título
    "Suas playlists". Ela não pode empurrar as playlists: quem arrasta já está mirando numa delas. */
 .side-new { display: none; position: absolute; z-index: 1; inset: 0 0 auto; height: 38px; align-items: center; gap: 14px; padding: 0 12px; border-radius: 8px; border: 1px dashed var(--track); background: var(--side); color: var(--mute); font-weight: 600; font-size: 15px; }
@@ -226,8 +227,10 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 @media (max-width: 1239px) { .vol { width: 80px; } }
 @media (max-width: 999px) { .bar-side .x-lyr { display: none; } .vol { width: 72px; } }
 @media (min-width: 760px) and (max-width: 899px) { #bar-add { display: none; } }
-/* No toque, o volume é o das teclas do aparelho (player.js): sem controle de som em lugar nenhum. */
+/* No toque, o volume é o das teclas do aparelho (player.js): sem controle de som em lugar nenhum. Num tablet, o lugar dele no
+   player passa para o nome da música, que ficava cortado com espaço sobrando à direita. */
 .keys-vol :is(#b-mute, #vol, .np-loud, #fx-mute, #fx-vol) { display: none; }
+@media (min-width: 760px) { .keys-vol .bar { grid-template-columns: minmax(312px, 1.25fr) minmax(252px, 2fr) minmax(max-content, 1.25fr); } }
 .badge { font-size: 13px; font-weight: 600; color: var(--mute); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; white-space: nowrap; margin-right: 6px; }
 .bar.loading .play .ic { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
@@ -738,6 +741,17 @@ button.r-ar:hover { background: var(--hover); }
 .np.panel .np-art { display: none; }
 .np.panel .np-panel { display: block; grid-area: panel; margin-top: 12px; }
 .np.panel #np-verso { height: 44px; margin-block: 4px 0; padding-block: 10px 9px; font-size: 18px; } /* uma linha só (verso.js) */
+/* Os avisos, com esta tela aberta: no lugar de sempre, cobririam a barra da música e os botões de tocar (num tablet em pé, todos
+   eles). Ficam na beirada de baixo da capa ou, com uma aba no lugar dela, do painel. Num navegador sem âncoras, em cima. */
+.np-art, .np.panel .np-panel { anchor-name: --np-say; }
+body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 72px); }
+@supports (bottom: anchor(--np-say bottom)) {
+  body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { --say: 320px; position-anchor: --np-say; inset: auto 16px calc(anchor(--np-say bottom) + 12px); justify-self: anchor-center; transform: none; max-width: min(100vw - 32px, max(var(--say), anchor-size(--np-say width))); }
+  /* Celular deitado: o nome e os botões ficam ao lado da capa. */
+  @media (max-height: 480px) and (orientation: landscape) { body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { --say: 264px; } }
+}
+/* E o progresso de um envio, que pode durar uma hora, espera fora dela onde não cabe no canto sem cobrir nada. */
+@media (max-width: 1199px), (max-aspect-ratio: 5/4) { .np:not([hidden]) ~ .task { display: none; } }
 @media (max-width: 999px) {
   .np-from .t-wide, #np-share span { display: none; }
   #np-share { width: 36px; padding: 0; }
@@ -1683,6 +1697,20 @@ button.r-ar:hover { background: var(--hover); }
   :is(#fx-queue, #fx-share) span { display: none; }
   #fx-book { --size: clamp(120px, min(52vw, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 60px), 560px); }
 }
+/* Janela larga e em pé (o tablet em pé, o monitor girado): duas folhas lado a lado ocupavam só o meio da tela. O encarte vira
+   uma folha só, como no celular, e a caixa cresce com a largura. */
+@media (min-width: 760px) and (max-aspect-ratio: 5/6) {
+  #fx-book { --size: clamp(120px, min(62vw, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 60px), 640px); }
+  .cd-spread { max-width: 760px; height: min(100%, 1080px); }
+  .cd-left { display: none; }
+  .cd-stamp { display: block; width: 116px; }
+  .cd-heading { gap: 20px; padding-block: 24px 20px; }
+  .cd-heading h2, .cd-heading h2.long { font-size: 32px; }
+  .cd-heading p { font-size: 17px; }
+  .cd-row { min-height: 56px; }
+  .cd-row b { font-size: 18px; }
+  #cd-print .cd-words { font-size: 23px; }
+}
 @media (max-width: 759px) {
   .fx {
     --top: 54px; --wave: clamp(44px, 6.9dvh, 54px); --ts: clamp(19px, 5.4vw, 24px); --ss: 15px; --vs: clamp(20px, 6vw, 25px); --lines: 3.1;
@@ -1749,7 +1777,7 @@ button.r-ar:hover { background: var(--hover); }
   .cd-name p { margin-top: 4px; font-size: 16px; }
   .cd-actions { margin-top: 16px; }
   /* O encarte: uma folha só, com a capa no alto dela */
-  .cd-spread { width: calc(100% - 24px); max-width: 540px; height: 100%; padding-block: 2px 14px; }
+  .cd-spread { width: calc(100% - 24px); max-width: none; height: 100%; padding-block: 2px 14px; }
   .cd-left { display: none; }
   .cd-stamp { display: block; }
   .cd-leaf { padding-inline: 16px; }
@@ -1831,7 +1859,7 @@ button.r-ar:hover { background: var(--hover); }
 }
 
 /* ---------- camadas: menus, diálogos, avisos ---------- */
-.menu { position: fixed; z-index: 75; /* também por cima de um diálogo: abrir um diálogo fecha o menu que houver */ min-width: 220px; max-width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 520px); overflow-y: auto; padding: 6px; border-radius: 10px; background: var(--raise); border: 1px solid var(--line); box-shadow: var(--shadow); animation: pop .12s ease-out; }
+.menu { position: fixed; z-index: 85; /* por cima de um diálogo (abrir um fecha o menu que houver) e de um aviso, que cobriria os itens dele */ min-width: 220px; max-width: min(320px, calc(100vw - 16px)); max-height: min(70vh, 520px); overflow-y: auto; padding: 6px; border-radius: 10px; background: var(--raise); border: 1px solid var(--line); box-shadow: var(--shadow); animation: pop .12s ease-out; }
 @keyframes pop { from { opacity: 0; transform: scale(.97); } }
 .menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 6px; text-align: left; font-size: 15px; font-weight: 500; }
 .menu button:hover, .menu button:focus { background: var(--hover); outline: none; }
@@ -2007,6 +2035,8 @@ button.r-ar:hover { background: var(--hover); }
 .lyr-state { margin-top: 2px; }
 .lyr-state .link { min-height: 44px; padding: 0 4px; color: var(--ink); }
 .toasts { position: fixed; z-index: 80; left: 50%; bottom: calc(var(--bar-h) + 16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
+/* Com um diálogo aberto, os avisos vão para o topo: embaixo, cobririam os botões dele. */
+body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 12px); }
 .toast { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 18px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; box-shadow: var(--shadow); pointer-events: auto; animation: toast .2s ease-out; }
 .toast button { flex: none; position: relative; font-weight: 800; color: inherit; text-decoration: underline; padding: 6px 4px; }
 .toast button::after { content: ""; position: absolute; inset: -5px -6px; }
@@ -2031,7 +2061,7 @@ button.r-ar:hover { background: var(--hover); }
 /* ---------- trilho de ícones (760–999px) ---------- */
 @media (max-width: 999px) {
   :root { --side-w: 76px; }
-  .side { padding: 16px 10px; align-items: center; }
+  .side { padding: 16px 10px 0; align-items: center; }
   .side .label, .side-h { display: none; }
   .brand { padding: 6px 0 16px; }
   .nav { width: 100%; align-items: center; }
@@ -2040,6 +2070,11 @@ button.r-ar:hover { background: var(--hover); }
   .side-new { inset: auto 0 0; height: 44px; justify-content: center; padding: 0; }
   .pls a { width: 52px; }
   .s-top { grid-template-columns: minmax(0, 1fr); }
+}
+/* Numa janela baixa, o trilho deixa o logo e as capas das playlists de lado, para os ícones caberem todos. */
+@media (min-width: 760px) and (max-width: 999px) and (max-height: 680px) {
+  .brand { display: none; }
+  .side-pl { min-height: 0; }
 }
 /* Até 1199px a fila flutua sobre a tela, mas abaixo da tela cheia (40) e do Fluxo (44): os dois a cobrem
    inteira, e ela continua aberta por baixo quando eles fecham. */
@@ -2166,8 +2201,6 @@ button.r-ar:hover { background: var(--hover); }
   .selbar #sel-remove { display: none; }
   .selecting .toasts, .selecting .task { bottom: calc(var(--bar-h) + 140px + env(safe-area-inset-bottom, 0px)); }
   .toasts { bottom: calc(var(--bar-h) + 72px + env(safe-area-inset-bottom, 0px)); }
-  /* Com um diálogo aberto, os avisos vão para o topo: embaixo, cobririam os botões dele. */
-  body:has(.scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 12px); }
   .task { bottom: calc(var(--bar-h) + 72px + env(safe-area-inset-bottom, 0px)); right: 16px; }
   .queue { bottom: 0; top: 0; width: 100vw; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .best .nm { font-size: 24px; }

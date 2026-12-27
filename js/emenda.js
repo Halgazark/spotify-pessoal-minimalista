@@ -1,5 +1,5 @@
 /* Trilha · emenda.js
- * A troca de música com a tela do celular apagada.
+ * A troca de música com a tela do celular (ou do tablet) apagada.
  *
  * No Android, o Chrome só pode tocar fora da tela enquanto a notificação de mídia existe, e ela existe enquanto há um
  * <audio> tocando. Entre uma música e a seguinte o do player fica um instante sem nada: o Chrome tira a notificação, e
@@ -14,7 +14,7 @@
   const { u } = V;
   const P = V.player;
   const audio = P.audio;
-  const ANDROID = /Android/i.test(navigator.userAgent) && /Chrom/i.test(navigator.userAgent);
+  const ANDROID = u.ANDROID && /Chrom/i.test(navigator.userAgent);
   const LEFT = 3; // segundos antes do fim
   let el = null;
   let offT = 0;
