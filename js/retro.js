@@ -33,7 +33,8 @@
   let timer = 0;
 
   /* ---------- gravação ---------- */
-  const write = (list) => (list.length ? store.putMany('kv', list.map((e) => ({ k: keyOf(e), v: e }))).catch(() => {}) : Promise.resolve());
+  const save = (list) => list.length ? store.putMany('kv', list.map((e) => ({ k: keyOf(e), v: e }))) : Promise.resolve();
+  const write = (list) => save(list).catch(() => {});
 
   const text = (x, max) => (typeof x === 'string' ? x.slice(0, max) : '');
   // Registro conferido (vindo do banco ou de um backup), ou null se não servir.
@@ -111,7 +112,9 @@
     if (!loading) {
       loading = (async () => {
         try {
-          const recs = await store.range('kv', LO, HI).catch(() => []);
+          // Uma leitura que falhou não vira um diário vazio guardado em memória.
+          // O backup precisa falhar junto, e a próxima tentativa deve ler o banco de novo.
+          const recs = await store.range('kv', LO, HI);
           const map = new Map();
           for (const r of recs) {
             const e = r && clean(r.v);
@@ -119,7 +122,7 @@
           }
           // Uma vez só: quem já usava a versão 1.0 tem o histórico recente (até 300 músicas).
           // O que tocou nesta página (fresh) também está no histórico, com o tempo certo: fica de fora.
-          if (!(await store.kv('retroSeeded', false))) {
+          if (!(await store.kv('retroSeeded', false, true))) {
             const skip = new Set(fresh.map(keyOf));
             const seed = [];
             for (const h of L.history) {
@@ -129,7 +132,7 @@
               const k = keyOf(e);
               if (!map.has(k) && !skip.has(k)) map.set(k, e), seed.push(e);
             }
-            await write(seed);
+            await save(seed);
             await store.setKv('retroSeeded', true);
           }
           // Depois do último await: o que tocou durante a leitura entra como objeto vivo
@@ -204,7 +207,7 @@
       add.push(e);
     }
     if (!add.length) return 0;
-    await write(add);
+    await save(add);
     R.log = (R.log || log).concat(add).sort(byTime);
     return add.length;
   }

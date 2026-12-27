@@ -756,12 +756,10 @@
         // Diário já lido: desenha na hora, para a rolagem voltar ao lugar certo ao redesenhar.
         if (R.log) return paintRetro(box);
         const wait = setTimeout(() => (box.firstElementChild.hidden = false), 300);
-        R.load()
-          .catch(() => null)
-          .then(() => {
-            clearTimeout(wait);
-            if (box.isConnected) paintRetro(box);
-          });
+        R.load().then(
+          () => { if (box.isConnected) paintRetro(box); },
+          () => { if (box.isConnected) box.textContent = 'Não consegui ler o histórico. Abra a Retrospectiva de novo para tentar outra vez.'; }
+        ).finally(() => clearTimeout(wait));
       },
     };
   };
@@ -894,7 +892,7 @@
       </section>` : ''}
       <section id="desk-set" hidden><h2>Aplicativo</h2><div id="desk-body"></div><div id="pwa-body"></div></section>
       <section><h2>Backup</h2>
-        <p class="muted" style="margin-bottom:14px">Guarda num arquivo as curtidas, as playlists, as curvas do equalizador e o histórico de escuta. As músicas não vão junto: ao restaurar, elas são reconhecidas pelo nome e pela pasta do arquivo.</p>
+        <p class="muted" style="margin-bottom:14px">Guarda num arquivo as curtidas, as playlists, as curvas do equalizador e o histórico de escuta. O áudio fica de fora. No outro aparelho, adicione as músicas antes de restaurar o backup.</p>
         <div class="row"><button class="btn" data-act="export" id="export-btn">${icon('download')}Exportar backup</button><button class="btn" data-act="import-backup">${icon('upload')}Restaurar backup</button></div>
       </section>
       <section class="keys-sec"><h2>Teclado</h2>

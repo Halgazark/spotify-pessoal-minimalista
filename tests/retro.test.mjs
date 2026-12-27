@@ -158,6 +158,14 @@ eq((await R.load()).some((e) => e.id === 'demo-1'), false, 'e saem do banco tamb
 const backup = JSON.parse(await L.exportBackup());
 eq([backup.version, backup.listens.length, backup.listens[0].id], [2, 5, 't2'], 'o backup leva o diário');
 
+// Um erro ao abrir o diário não é um diário vazio. A próxima tentativa deve reler o banco.
+R._reset();
+const read = store.range;
+store.range = () => Promise.reject(new Error('falha de leitura'));
+eq(await L.exportBackup().then(() => 'exportou', () => 'falhou'), 'falhou', 'não exportar um histórico incompleto');
+store.range = read;
+eq(JSON.parse(await L.exportBackup()).listens.length, 5, 'exportar de novo relê as cinco audições');
+
 L.tracks.get('t1').plays = 4;
 L.tracks.get('t1').lastPlayed = at(2026, 5, 1, 10);
 await L.clearListening();

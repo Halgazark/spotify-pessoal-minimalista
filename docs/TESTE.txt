@@ -1,0 +1,35 @@
+TRILHA  •  Teste no computador
+
+Use a Trilha para ouvir os arquivos de música que você já tem. Para começar,
+bastam os álbuns de exemplo. Você pode testar sem internet e sem criar conta.
+
+Como abrir
+
+1. Extraia o ZIP inteiro. No Windows, clique com o botão direito no ZIP e
+   escolha “Extrair tudo”. Mantenha os arquivos juntos na pasta Trilha.
+2. Abra index.html no Chrome ou no Edge, em uma janela comum.
+3. Ouça uma faixa de exemplo. Experimente pausar, avançar e abrir o Modo CD.
+
+Um teste de cinco minutos
+
+1. Em Adicionar → Escolher arquivos, selecione duas músicas suas.
+2. Curta uma música e coloque as duas em uma playlist.
+3. Feche a aba. Abra o mesmo index.html no mesmo navegador e perfil.
+   Confira a curtida e a playlist. Dê play para continuar.
+4. Em Ajustes → Backup, escolha Exportar backup. Guarde o arquivo para você.
+
+Cuidados com seus dados
+
+O navegador guarda a biblioteca localmente. Um site, outro navegador ou
+outro perfil pode abrir uma biblioteca diferente. Mantenha seus arquivos
+originais. O backup guarda listas, curtidas e histórico, sem os áudios.
+Para restaurar em outro lugar, adicione primeiro as mesmas músicas.
+
+Use “Seus aparelhos” só entre dispositivos seus. O QR conecta bibliotecas.
+Não envie esse código, o arquivo de backup ou suas músicas ao relatar um erro.
+
+Se algo der errado
+
+Anote o sistema e o navegador, o que você fez, o que esperava e o que viu.
+Se foi ao tocar uma faixa, inclua o formato do arquivo, como MP3 ou FLAC.
+Se enviar uma captura, esconda nomes, pastas e outros dados pessoais.

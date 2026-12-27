@@ -1722,3 +1722,36 @@ Ao ver a forma de onda, a pessoa perguntou se ela ainda fazia sentido no Modo CD
 - Passaram as 13 suítes de Node e, no Chromium, `fluxo`, `verso`, `encarte`, `ordem`, `timer`, `passagens`, `situacoes`, `e2e`, `atualizacao`, `equalizador`, `navegar` e `inicio`. As cinco etapas de `fluxo:barra` incluem precisão em pausa, relógio, letra inteira, teclado, valores acessíveis, alto contraste, ausência de decodificação extra e tratamento dos desenhos antigos.
 - Com e sem equalizador, foram conferidos os alvos de toque em nove tamanhos de tela, de 320 × 568 a 1363 × 936, inclusive em paisagem. O teste de toque agora confere cada um dos 44 pixels de altura no centro dos dois controles.
 - Os testes usaram bibliotecas isoladas, com telas e toques emulados. Ainda falta conferir em um celular físico e com leitor de tela.
+
+## Versão 2.1.2
+
+**Pedido**
+
+“Procure por bugs e problemas no geral, quero deixar o app pronto para distribuir para alguns amigos”
+
+**O que mudou**
+
+- A abertura espera a biblioteca, os ajustes e a fila. Uma leitura interrompida oferece tentar de novo. Fechar a aba nesse intervalo preserva o estado salvo. O silêncio usado para ativar o áudio no primeiro toque deixou de aparecer como reprodução.
+- Ao reler uma pasta, a Trilha compara o que sumiu com o que havia antes. Testamos um cartão que perdeu as duas faixas antigas e voltou com uma nova. Antes, a curtida e as faixas saíam sem confirmação. Uma segunda leitura que encontra as faixas também invalida a pergunta anterior.
+- A releitura mantém a data da última mudança na curtida. Abrir um arquivo só por uma sessão preserva a cópia ou o vínculo anterior. Se o navegador recusar a gravação da pasta ou de um acesso, o app avisa.
+- A restauração verifica a estrutura do backup antes de alterar as músicas, ignora contagens inválidas e evita somar duas vezes o mesmo arquivo. Se uma playlist ou outra parte falhar na gravação, o app avisa que a restauração foi parcial. Um erro ao ler o diário interrompe a exportação e permite uma nova tentativa.
+- Em Ajustes, o texto lembra que o áudio fica fora do backup. O pacote de teste para computador inclui um guia de uso e de privacidade. Para gerá-lo junto com o projeto completo, use `python3 tools/empacotar.py --teste`.
+
+**Decisões**
+
+- O banco continua sendo `vitrola`, sem migração. O formato do backup foi preservado. O lote de músicas só aparece alterado em memória depois da gravação. Em uma restauração parcial, o que já foi salvo permanece no aparelho.
+- A versão de teste abre pelo arquivo local. O ZIP para os amigos não inclui os projetos Android, as ferramentas, os testes nem dados de uma biblioteca pessoal. Nenhum site ou instalador foi atualizado nesta revisão.
+- Os testes de conexão aceitam `CANAL_SIMULADO=1` em ambientes sem UDP. O modo padrão continua usando WebRTC. Na ponte Android, há verificações separadas para a próxima música pausada e para o fim da lista.
+
+**Verificação**
+
+- Base do GitHub em 27/12/2026, versão 2.1.1, commit `cc6fcfceeb3a5a1d49de44eab03818a7100be6df`. Todos os testes usaram perfis isolados e arquivos de teste.
+- Das 37 suítes de `tests/todos.mjs tudo`, 36 passaram considerando as repetições e os grupos testados novamente. Passaram as 13 suítes sem navegador, com 177 verificações da biblioteca, 64 da Retrospectiva e 21 arquivos de áudio. O teste de desempenho usou 20 mil músicas fictícias.
+- No Chromium, passaram as 108 etapas de ponta a ponta, as 10 de atualização e as 64 de letras e trechos. Os downloads foram repetidos com um diretório temporário absoluto normalizado e o teste de letras passou isolado após falhas intermitentes no Modo CD em paralelo. Após a rodada com 125 etapas de situações de uso, foram acrescentados dois casos de backup. Os cinco grupos diretamente afetados passaram nas 46 etapas, incluindo os dois novos casos.
+- Em `aparelhos`, `duas-copias`, `envio`, `imagens` e `nativo`, o canal entre os navegadores foi simulado. A ponte do Android também foi simulada. A conexão WebRTC real não abriu neste ambiente.
+- O pacote de teste foi extraído e aberto sem internet. Dois MP3 foram importados, uma faixa tocou e a curtida e a playlist continuaram depois de fechar e abrir a aba. O JSON exportado continha as duas alterações. A seção de backup foi conferida em 360 × 780, 768 × 1024 e 1360 × 835, nos temas claro e escuro.
+
+**O que ainda precisa de teste**
+
+- As 15 etapas de computador de `segundo-plano` passaram. Quatro verificações da sessão de mídia em celular dependiam de `chrome://media-internals`, ausente no Chromium disponível. Em uma verificação complementar com janela oculta, o player avançou, repetiu, pausou e parou ao fim da lista. A permanência da notificação do sistema continua pendente.
+- Antes de recomendar para celulares, conferir em um Android real com tela bloqueada, fones e interrupção por outro app. Testar também transferência, desconexão e retomada entre dois aparelhos próprios. Safari, Firefox, instalação do APK e leitor de tela não foram verificados nesta rodada.

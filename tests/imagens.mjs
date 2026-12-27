@@ -10,6 +10,7 @@
 // Um Deezer de mentira dá a cada aparelho imagens diferentes para o mesmo nome: assim se vê de quem é
 // cada uma. No computador, quatro são escolhidas à mão: uma da internet e três de um arquivo de imagem.
 
+import { canalSimulado } from './canal-simulado.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -126,16 +127,19 @@ const t = await start({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns', 
 const CFG = { relays: [`ws://127.0.0.1:${t.port}/relay`], ice: [] };
 
 async function caso(cheio) {
+  const canal = process.env.CANAL_SIMULADO === '1' && canalSimulado();
   const label = cheio ? 'celular que já tinha as músicas' : 'celular vazio';
   console.log(`\nFotos e capas: ${label}`);
   const names = { artists: [], albums: [] }; // preenchidos quando a biblioteca existir
   const setCfg = (c) => (window.__trilhaSync = c);
   // Com o service worker de verdade: o jeito de o Playwright bloquear dá erro dentro do iframe isolado da busca.
   const pc = await t.open('computador', { ...PC, serviceWorkers: 'allow', permissions: ['clipboard-read', 'clipboard-write'] }, async (ctx) => {
+    if (canal) await canal(ctx);
     await ctx.addInitScript(setCfg, CFG);
     await deezer(ctx, names, 0, ['Maré Alta']); // o Deezer do computador não acha um artista…
   });
   const cel = await t.open('celular', { ...t.devices[PHONE], serviceWorkers: 'allow' }, async (ctx) => {
+    if (canal) await canal(ctx);
     await ctx.addInitScript(setCfg, CFG);
     await deezer(ctx, names, 5000, cheio ? ['Outro Mar'] : ['Outro Mar', 'Maré Alta']); // …e o do celular não acha outro
   });

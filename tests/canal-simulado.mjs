@@ -1,5 +1,8 @@
 // Para reproduzir uma queda no meio de uma música sem depender de UDP. O Playwright encaminha
 // os dados em ordem entre duas páginas. O pareamento, o relay local e a gravação são os normais.
+// CANAL_SIMULADO=1 permite usar o mesmo recurso nas suítes em ambientes sem UDP.
+// Com a variável ausente, os testes de conexão continuam usando o WebRTC do navegador.
+if (process.env.CANAL_SIMULADO === '1') console.log('Canal local simulado. O transporte WebRTC fica fora desta rodada.');
 export function canalSimulado() {
   const paginas = new Map();
   return async (ctx) => {
@@ -25,8 +28,12 @@ export function canalSimulado() {
           });
         }
         createDataChannel() { return this.canal; }
-        createOffer() { return { type: 'offer', sdp: this.id }; }
-        createAnswer() { return { type: 'answer', sdp: this.id }; }
+        // O relay local identifica as ofertas e respostas pelo tamanho para simular a perda
+        // delas. O identificador sozinho é muito menor que uma descrição de sessão.
+        // O app comprime a descrição antes do envio. Espaços repetidos desaparecem nessa etapa.
+        descricao() { return this.id + ' ' + Array.from({ length: 16 }, () => crypto.randomUUID()).join(' '); }
+        createOffer() { return { type: 'offer', sdp: this.descricao() }; }
+        createAnswer() { return { type: 'answer', sdp: this.descricao() }; }
         getStats() { return new Map(); }
         async setLocalDescription(d) {
           this.localDescription = d;
@@ -34,7 +41,7 @@ export function canalSimulado() {
           await window.__canalLocal(this.id);
         }
         setRemoteDescription(d) {
-          this.destino = d.sdp;
+          this.destino = d.sdp.split(' ')[0];
           if (d.type === 'offer') {
             this.dispatchEvent(Object.assign(new Event('datachannel'), { channel: this.canal }));
           } else {

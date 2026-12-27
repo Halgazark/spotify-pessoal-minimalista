@@ -985,7 +985,7 @@
     shuffle: P.shuffle, repeat: P.repeat, volume: P.volume, muted: P.muted, rg: P.rg,
     pos: P.current ? { id: P.current, t: time() } : null, heard: heard(), at: Date.now(),
   });
-  const persistNow = () => store.setKv('player', snapshot());
+  const persistNow = () => restored && store.setKv('player', snapshot());
   const persist = u.debounce(persistNow, 500);
   const savePos = () => P.current && store.setKv('pos', { id: P.current, t: time() });
   const savePosSoon = u.throttle(savePos, 5000);
@@ -993,7 +993,8 @@
   // sumir antes de o IndexedDB terminar, então vai também uma cópia síncrona no localStorage.
   const flush = () => {
     if (V.copia && V.copia.mute) return; // outra cópia da Trilha tem a vez (copias.js): o estado daqui está velho
-    if (!store.persistent) return; // em memória: a cópia no localStorage é da biblioteca que não abriu
+    // Enquanto a fila e a posição ainda estão vindo do banco, a fila vazia não vale.
+    if (!restored || !store.persistent) return;
     const s = snapshot();
     store.setKv('player', s);
     savePos();
@@ -1068,7 +1069,7 @@
   });
 
   async function restore() {
-    let s = await store.kv('player', null);
+    let s = await store.kv('player', null, true);
     let fromMirror = false;
     try {
       const m = JSON.parse(localStorage.getItem(LS) || 'null');
@@ -1099,9 +1100,9 @@
       const h = s.heard;
       if (P.current && h && L.shown(h.id) === P.current && h.at > 0) resume = { id: P.current, at: +h.at, s: Math.max(0, +h.s || 0) };
     }
-    restored = true;
-    const pos = fromMirror && s.pos ? s.pos : await store.kv('pos', null);
+    const pos = fromMirror && s.pos ? s.pos : await store.kv('pos', null, true);
     if (P.current && pos && L.shown(pos.id) === P.current) P.pendingTime = +pos.t || 0;
+    restored = true;
     applyVolume();
     if (P.current) V.emit('track', L.tracks.get(P.current));
     V.emit('mode');
@@ -1155,10 +1156,12 @@
     V.emit('queue');
   });
 
-  const isPlaying = () => !audio.paused && loadedId === P.current;
+  // O primeiro toque destrava o áudio com silêncio. Nesse instante os dois ids são nulos.
+  const isLoaded = () => !!loadedId && loadedId === P.current;
+  const isPlaying = () => isLoaded() && !audio.paused;
   // Tocando ou abrindo para tocar: é o que o botão mostra, e ele não pisca entre uma música e outra.
   const isOn = () => P.interrupted || (P.loading ? wants : isPlaying());
-  const ready = () => loadedId === P.current && placed;
+  const ready = () => isLoaded() && placed;
   const time = () => (P.current ? (ready() ? audio.currentTime : P.pendingTime) || 0 : 0);
   const duration = () => {
     if (!P.current) return 0;
@@ -1176,7 +1179,7 @@
     unlock, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
     playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, sleepIn, level, restore, isPlaying, isOn, time, duration, retry, flush,
     isBusy: () => wants || P.interrupted, // também no instante entre uma música e outra
-    isLoaded: () => loadedId === P.current,
+    isLoaded,
     currentFile: () => loadedId === P.current ? loadedFile : null,
   });
   V.player = P;

@@ -47,6 +47,7 @@ if (list.some((x) => AUDIO.has(nameOf(x))) && (!fs.existsSync(expected) || !fs.r
 }
 
 fs.mkdirSync(LOGS, { recursive: true });
+if (process.env.CANAL_SIMULADO === '1') console.log('Canal simulado em aparelhos, duas-copias, imagens, nativo e envio. Esta rodada não verifica o transporte WebRTC.');
 const start = Date.now();
 const secs = (t) => `${Math.round((Date.now() - t) / 1000)} s`;
 const done = [];
@@ -65,7 +66,7 @@ function run(item) {
   return new Promise((ok) => {
     const t0 = Date.now();
     const out = fs.openSync(log, 'w');
-    const p = spawn(process.execPath, [path.join(TESTS, name + '.mjs'), ...args], { cwd: path.dirname(TESTS), stdio: ['ignore', out, out] });
+    const p = spawn(process.execPath, [path.join(TESTS, name + '.mjs'), ...args], { cwd: path.dirname(TESTS), env: { ...process.env, FIXTURES: FIX }, stdio: ['ignore', out, out] });
     const limit = setTimeout(() => p.kill(), 15 * 60000); // nenhum passa disso; um que travou não segura os outros
     p.on('close', (code) => {
       clearTimeout(limit);

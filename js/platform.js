@@ -44,8 +44,13 @@
     }
   }
   async function exportBackup() {
-    const json = await L.exportBackup();
-    const r = await saveFile(`trilha-backup-${localDate()}.json`, json);
+    let json, r;
+    try {
+      json = await L.exportBackup();
+      r = await saveFile(`trilha-backup-${localDate()}.json`, json);
+    } catch {
+      return UI.toast('Não consegui criar o backup completo. Abra a Trilha de novo e tente outra vez.', { ms: 8000 });
+    }
     if (r === 'saved') return UI.toast('Backup salvo');
     if (r === 'declined') return UI.toast('Download cancelado');
     if (r === 'rate_limited') return UI.toast('Já há um download esperando confirmação');
@@ -71,6 +76,7 @@
     try {
       const r = await L.importBackup(await f.text());
       if (r.arts && V.art) V.art.keepAll(); // baixa as fotos e capas do backup para este aparelho
+      if (r.partial) return UI.toast('Parte do backup ficou de fora. Confira o espaço livre e tente restaurar de novo.', { ms: 9000 });
       UI.toast(`Backup restaurado: ${u.plural(r.matched, 'música reconhecida', 'músicas reconhecidas')} de ${u.num(r.total)}, ${u.plural(r.lists, 'playlist', 'playlists')}${r.eq ? ' e as curvas do equalizador' : r.eq === null ? '. Não deu para guardar as curvas do equalizador' : ''}`, { ms: 6000 });
     } catch (err) {
       UI.toast(err && err.message ? err.message : 'Não consegui ler este arquivo.', { ms: 5000 });

@@ -13,8 +13,13 @@
 
 import { start, ok, PC, PHONE, COMPOSE } from './navegador.mjs';
 
+import { canalSimulado } from './canal-simulado.mjs';
+const canal = process.env.CANAL_SIMULADO === '1' && canalSimulado();
 const t = await start({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
-const local = (ctx) => ctx.addInitScript((port) => (window.__trilhaSync = { relays: [`ws://127.0.0.1:${port}/relay`], ice: [] }), t.port);
+const local = async (ctx) => {
+  if (canal) await canal(ctx);
+  await ctx.addInitScript((port) => (window.__trilhaSync = { relays: [`ws://127.0.0.1:${port}/relay`], ice: [] }), t.port);
+};
 const app = async (ctx) => {
   await local(ctx);
   await ctx.addInitScript(() => {
@@ -270,13 +275,28 @@ await pc.step('o computador mostra qual das Trilhas do celular é', async () => 
 });
 await pc.close();
 
-await g.step('sem música carregada, a notificação sai', async () => {
+await g.step('se a lista continua, a notificação passa à próxima música pausada', async () => {
   await g.js(() => V.ui.closeDialogs());
+  const [a, b] = await g.js(() => {
+    const P = V.player;
+    const ids = [P.current, [...V.lib.tracks.keys()].find((id) => id !== P.current)];
+    P.clearQueue();
+    P.playContext(ids, 0);
+    return ids;
+  });
+  await g.playing();
+  await g.js((id) => V.lib.removeTracks([id]), a);
+  await g.until((id) => V.player.current === id && !V.player.isPlaying() &&
+    window.__app.last('faixa')?.titulo === V.lib.tracks.get(id).title && !window.__app.last('estado')?.tocando,
+    b, 'mostrar a próxima música pausada', COMPOSE);
+});
+await g.step('sem música carregada, a notificação sai', async () => {
+  const antes = await g.js(() => window.__app.of('nada').length);
   await g.js(() => V.lib.removeTracks([V.player.current]));
-  await g.until(() => window.__app.got.at(-1).t === 'nada' || window.__app.of('nada').length > 0, null, 'avisar que não há música');
+  await g.until((n) => !V.player.current && window.__app.of('nada').length > n, antes, 'avisar que não há música');
   await g.p.waitForTimeout(800);
   const r = await g.js(() => window.__app.got.slice(window.__app.got.findLastIndex((m) => m.t === 'nada') + 1).filter((m) => m.t === 'estado' || m.t === 'faixa'));
-  ok(!r.length, 'depois do "nada" ainda chegou ' + JSON.stringify(r));
+  ok(!r.length, 'depois do "nada" ainda chegou ' + JSON.stringify(r.map((m) => m.t)));
 });
 
 await t.done();

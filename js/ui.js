@@ -1993,6 +1993,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         root = await L.pickRoot();
       } catch (e) {
         if (e && e.name === 'AbortError') return;
+        if (e && e.code === 'pasta') return toast(e.message, { ms: 8000 });
         console.warn('Trilha: seletor de pastas indisponível, usando o <input>', e);
       }
       if (root) {

@@ -77,7 +77,7 @@ Enquanto os scripts carregam e o boot roda, `#view` mostra o logo da onda pulsan
 10. Com músicas que não sejam os exemplos, pede armazenamento persistente (1.7.2), menos no Firefox, que perguntaria à pessoa a cada abertura. O navegador só atende um app instalado ou um site muito usado: por isso o pedido se repete até dar certo. Sem ele, com menos de 2 GB livres no disco (10%, num disco pequeno), o Chromium apaga os dados da Trilha para liberar espaço.
 11. Se não há armazenamento, um toast avisa. Por fim, a classe `ready` entra no `<html>`; o teste de ponta a ponta espera por ela antes de começar.
 
-Se algo falhar no boot, `#view` mostra uma mensagem com o erro e um botão "Recarregar".
+A partir da 2.1.2, `readLibrary()` mantém os controles de navegação, importação e reprodução inativos durante a abertura. As leituras essenciais usam `store.kv(chave, padrão, true)` ou propagam a falha do IndexedDB. Uma chave ausente ainda recebe o padrão. Se uma leitura falhar, o app oferece repetir ou abrir em memória. Só uma leitura completa de `L.load()` libera a limpeza das capas. Os outros erros de abertura mostram “Recarregar”.
 
 ## 2. Importação
 
@@ -149,6 +149,8 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 1. `pickRoot()` abre o seletor nativo. Se for a mesma pasta de antes (`isSameEntry`), reaproveita o registro. Senão, grava um novo em `roots`.
    - **Duas pastas com o mesmo nome** (2.0.1), como a "Música" do computador e a do HD: a segunda ganha um número ("Música (2)"). O endereço das músicas começa pelo nome da pasta (`root.name`), e o id vem do endereço: iguais, as duas dividiriam as mesmas músicas.
 2. `scanRoot(root, ask)` lê a pasta e chama `importEntries(..., { mode: 'link' })`. Depois, remove da biblioteca as músicas daquela pasta que não existem mais (`job.removed`).
+   - Na 2.1.2, a base de comparação é a coleção que a pasta tinha antes da leitura. Arquivos novos não reduzem a proporção de ausentes. Uma nova leitura invalida uma confirmação pendente da anterior para a mesma pasta. O `WeakMap` de leituras usa o próprio objeto de `L.roots`.
+   - O vínculo só entra em memória após a gravação. Se a referência de um arquivo falhar, a leitura conta um erro e preserva o registro anterior. Uma nova escolha do mesmo arquivo só para a sessão mantém a pasta vinculada e permite abrir o arquivo escolhido enquanto a aba está aberta.
    - **Uma pasta de dentro que não abriu** (`job.unread`, 2.0.1), por falta de permissão ou por ser do sistema: as músicas dela ficam como estavam, e o resumo diz quantas foram.
    - **Se sumiu tudo, ou 20 músicas ou mais que são mais da metade** (1.7.1), quase sempre é outra coisa: a nuvem ainda não baixou nada, o disco era outro. A Trilha pergunta antes (`UI.askGone`, "Tirar as músicas que sumiram?"). Sem ninguém para responder, na leitura sozinha ao abrir, as músicas ficam (`job.kept`). Tirar tudo levaria junto as curtidas, as contagens e as cópias no celular.
    - **Um arquivo que só mudou de nome ou de pasta** (1.9.13) entrou com o endereço novo na mesma leitura: a música dele não sumiu, então não conta, e tudo que era dela passa para ele (seção 4.4).
@@ -335,6 +337,8 @@ O id de uma música sai do endereço do arquivo. O mesmo álbum adicionado por o
 | Quando uma música conta | a entrada do histórico recente | `kv.history` |
 | A cada 15 s tocando, ao pausar e ao sair | os segundos ouvidos da audição em andamento | `kv` `play:*` |
 | Ao esconder ou fechar a página | tudo acima | `kv.player`, `kv.pos` e o espelho `localStorage['vitrola:player']` |
+
+Enquanto `P.restore()` ainda lê a fila e a posição, `persistNow()` e `flush()` não gravam o estado inicial vazio, mesmo em `pagehide`. O silêncio de desbloqueio do áudio, sem id de música, não conta como faixa carregada nem em reprodução.
 
 O espelho existe porque a gravação no IndexedDB pode não terminar quando a página fecha. `P.restore()` usa a cópia com o `at` mais recente e não toca nada sozinho: a pessoa aperta o play e continua de onde parou. O contexto leva `past` junto, para o aleatório não repetir depois de recarregar; num estado gravado antes da 1.9.11, vale o que estava antes de `pos` na ordem.
 
@@ -563,6 +567,7 @@ A busca roda enquanto a pessoa digita (120 ms depois da última tecla), sem serv
 
 ## 9. Backup
 
+- Desde a 2.1.2, uma falha ao ler o diário cancela a exportação. A próxima tentativa volta ao banco. A restauração valida o formato das coleções de músicas e playlists antes das gravações, ignora contagens inválidas e só soma arquivos com ids distintos. Primeiro grava o lote de músicas e só então atualiza os objetos em memória. As demais partes são independentes. O campo `partial` sinaliza erro ao gravar playlists, diário, histórico ou imagens. As curvas mantêm o aviso próprio em `eq === null`.
 - **`L.exportBackup()`:** JSON `{ app: 'trilha', version: 2, exported, tracks[], playlists[], history[], listens[], art[], eq }` (até a 1.2, `app: 'vitrola'`; na primeira publicação da 1.3, `'onda'`; os três são aceitos na volta). `tracks` leva só id, caminho, tamanho, título, artista, álbum, plays, `lastPlayed` e curtida, sem áudio. `listens` é o diário de escuta inteiro (a versão 1.0 lê o arquivo e ignora o campo). `art` (1.4) leva as fotos e capas da internet, só os endereços, e as voltas ao padrão; imagens escolhidas do computador ficam de fora, como o áudio. `eq` (1.8) é o texto das curvas do equalizador, inteiro; versões anteriores ignoram o campo.
 - **`L.importBackup(text)`:** reconhece cada música pelo id, por caminho + tamanho ou, desde a 1.6.2, por nome do arquivo + tamanho, se só uma música daqui os tiver. É o caso do mesmo arquivo em outra pasta, ou escolhido sem pasta nenhuma no celular ("Escolher arquivos"). A curtida e a playlist que voltam ficam com a data mais nova de todas (`likedAt`, `updated`; 1.9.10), mesmo que a última mudança tenha vindo de um aparelho com o relógio adiantado: senão, a sincronização desfaria o que o backup trouxe.
   - **Plays:** fica o maior valor entre o backup e a biblioteca.

@@ -184,12 +184,13 @@ O Google planeja estender a verificação para o mundo todo em 2027.
 
 **Atualizar o APK:** quase nunca é preciso. Para instalar uma versão nova do mesmo app, abra o arquivo como na primeira vez: ele entra por cima do antigo, sem desinstalar nada. Um APK novo precisa ser assinado com a mesma chave (`trilha.jks`), senão o Android não o instala por cima do antigo. A chave e a senha ficam fora do repositório. Como gerar: [`android/LEIA-ME.md`](android/LEIA-ME.md).
 
-**Para um amigo testar**
+### Para um amigo testar
 
-- **No Android:** mande o `trilha-2.0-android.apk` (instalação acima). Também serve o endereço do site, para instalar pelo Chrome (**⋮ → Instalar app**).
-- **No computador (Windows):** mande o endereço [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/). Ele abre no Edge ou no Chrome e clica no ícone de instalar da barra de endereço. A Trilha entra no menu Iniciar como um app.
-- **A Trilha dele começa vazia**, só com os álbuns de exemplo. As músicas, as curtidas e o histórico dele ficam nos aparelhos dele, e os seus nos seus. Para o celular e o computador dele terem as mesmas músicas, ele conecta os dois em **Ajustes → Seus aparelhos**, como você fez.
-- **No iPhone ou no iPad,** o APK não serve. Pelo Safari, **Compartilhar → Adicionar à Tela de Início** instala o app da web, com os cuidados da seção anterior.
+**Antes da publicação**, envie o `trilha-<versão>-teste.zip`. Quem receber deve extrair a pasta inteira e abrir o `index.html` no Chrome ou Edge do computador. O [roteiro de cinco minutos](docs/TESTE.txt) vai junto como `LEIA-ME.txt`. O comando `python3 tools/empacotar.py --teste` gera esse pacote em `dist/`.
+
+Cada pessoa começa com os álbuns de exemplo e adiciona as próprias músicas. **Mantenha o backup e o QR de conexão em particular.** O backup contém dados de escuta e nomes de arquivos. Use **Ajustes → Seus aparelhos** apenas entre seus próprios dispositivos.
+
+**Depois de publicar e conferir a versão em Ajustes**, envie o [link da Trilha](https://halgazark.github.io/spotify-pessoal-minimalista/). No computador e no Android, o Chrome oferece a instalação. No iPhone e no iPad, use o Safari e escolha **Compartilhar → Adicionar à Tela de Início**. O APK também abre o site publicado. O arquivo local e o site podem ter bibliotecas separadas.
 
 ### Adicionar músicas
 
@@ -595,6 +596,8 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 - Em **Ajustes** você vê o espaço usado e pode exportar um backup, restaurar um backup, desvincular pastas, apagar só o histórico de escuta (o diário da Retrospectiva) ou limpar tudo.
 - A Retrospectiva é calculada aqui mesmo, a partir de um diário de escuta guardado no navegador: música, momento e quanto tempo foi ouvido. Nada sai dos seus aparelhos.
 - O backup em JSON não leva o áudio. Adicione os arquivos antes de restaurar o backup. Na restauração, as músicas são reconhecidas pelo id, pelo caminho e tamanho do arquivo ou, em outro aparelho, pelo nome e tamanho.
+- Se a biblioteca não abrir, use **Tentar de novo**. A opção **Abrir sem ela, só por agora** mantém o teste em memória até fechar a aba. Evite limpar os dados do navegador para resolver um erro de abertura.
+- Se só parte do backup couber, libere espaço e tente restaurar de novo. As contagens usam o maior valor entre o backup e a biblioteca, e o diário ignora audições repetidas. Playlists restauradas com o mesmo identificador substituem as que estavam aqui.
 - Títulos e nomes vindos dos arquivos são sempre tratados como texto (escapados). Um título como `<script>` aparece escrito, sem executar.
 
 ## Estrutura do projeto

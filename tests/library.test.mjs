@@ -360,13 +360,16 @@ await L.setArt('r', 'a', null);
     quebra = q;
     for (const m of [L.covers, L.art.r, L.art.a]) m.clear();
     clearSongs();
-    await L.load();
+    const result = await L.load().then(() => 'abriu', (e) => e.code);
     await L.sweepCovers();
-    return [...L.covers.keys()];
+    return [result, [...L.covers.keys()]];
   };
-  eq(await abre(''), ['cusada', 'cfoto'], 'ao abrir, só a capa que sobrou sem música sai');
-  eq(await abre('tracks'), ['cusada', 'cfoto', 'csobra'], 'com a leitura das músicas falhando, nenhuma capa sai');
-  eq(await abre('kv'), ['cusada', 'cfoto', 'csobra'], 'com a leitura das escolhas falhando, nenhuma capa sai');
+  eq(await abre(''), ['abriu', ['cusada', 'cfoto']], 'ao abrir, só a capa que sobrou sem música sai');
+  const antes = (await all('covers')).map((c) => c.id);
+  for (const s of ['tracks', 'covers', 'playlists', 'roots', 'kv']) {
+    eq(await abre(s), ['biblioteca', []], 'falha em ' + s + ': não começa com dados incompletos');
+    eq((await all('covers')).map((c) => c.id), antes, 'falha em ' + s + ': a limpeza não apaga uma capa do banco');
+  }
   Object.assign(V.store, { all, range });
   for (const m of [L.covers, L.art.r, L.art.a]) m.clear();
   clearSongs();
@@ -417,6 +420,57 @@ await L.setArt('r', 'a', null);
   eq(await L.scanRoot(c.root).then(() => 'leu', (e) => e.name), 'NotAllowedError', 'a pasta inteira não abrir continua sendo um erro');
   await L.unlinkRoot(c.root.id);
 
+  const pen = pasta('Cartão', [arquivo('01 - Farol.wav', wav(8200)), arquivo('02 - Pontal.wav', wav(8300))]);
+  const { root: cartao } = await vincula(pen);
+  const primeira = [...L.tracks.values()].find((x) => x.name === '01 - Farol.wav');
+  L.toggleLike(primeira.id);
+  pen.kids.splice(0, 2, arquivo('03 - Temporal.wav', wav(11200)));
+  const perguntas = [];
+  const res = await L.scanRoot(cartao, async ({ gone, total }) => (perguntas.push([gone, total]), false));
+  eq([perguntas, res.kept, de(cartao).length, !!L.find(primeira.id)?.liked], [[[2, 2]], 2, 3, true], 'duas ausentes e uma nova: perguntar pelas duas de antes, mesmo com a pasta cheia de novidades');
+  // Entre a pergunta e o clique em Tirar, uma leitura nova encontrou o cartão inteiro.
+  const devolve = [arquivo('01 - Farol.wav', wav(8200)), arquivo('02 - Pontal.wav', wav(8300)), ...pen.kids];
+  pen.kids.length = 0;
+  await L.scanRoot(cartao, async () => {
+    pen.kids.push(...devolve);
+    await L.scanRoot(cartao);
+    return true;
+  });
+  eq([de(cartao).length, !!L.find(primeira.id)?.liked], [3, true], 'uma confirmação antiga não apaga músicas que outra leitura já encontrou');
+  await L.unlinkRoot(cartao.id);
+
+  const gravar = V.store.put;
+  let recusa = 'roots';
+  V.store.put = (s, x) => s === recusa ? Promise.reject(new DOMException('sem espaço', 'QuotaExceededError')) : gravar(s, x);
+  const f = pasta('Viagem', [arquivo('Praia.wav', wav(8400))]);
+  const inicio = L.roots.size;
+  globalThis.showDirectoryPicker = async () => f;
+  eq([await L.pickRoot().then(() => 'vinculou', (e) => e.code), L.roots.size], ['pasta', inicio], 'se a pasta não couber no banco, não prometer vínculo');
+  recusa = 'media';
+  const vinculo = await vincula(f);
+  eq([vinculo.job.failed, vinculo.job.added, de(vinculo.root).length], [1, 0, 0], 'um vínculo que não foi guardado não vira uma faixa sem áudio');
+  V.store.put = gravar;
+  for (const id of [...L.roots.keys()]) await L.unlinkRoot(id);
+
+
+  const teste = arquivo('Nuvem.wav', wav(8100));
+  const { root: casa } = await vincula(pasta('Casa', [teste]));
+  const [musica] = L.tracks.values();
+  L.toggleLike(musica.id, true);
+  L.toggleLike(musica.id, false);
+  const quando = musica.likedAt;
+  casa.handle.kids[0] = arquivo('Nuvem.wav', wav(8400));
+  await L.scanRoot(casa);
+  eq(L.find(musica.id).likedAt, quando, 'ao reler o áudio modificado, não perder a data em que a curtida saiu');
+  const avulso = await casa.handle.kids[0].getFile();
+  await L.importEntries([{ path: 'Casa/Nuvem.wav', file: avulso }], { mode: 'session' });
+  eq(await L.getFile(L.find(musica.id), false).then((f) => f === avulso, (e) => e.code), true, 'o arquivo escolhido abre agora mesmo sem a permissão da pasta');
+  L.session.clear();
+  const gravada = await V.store.get('tracks', musica.id);
+  eq([gravada.src, gravada.rootId], ['handle', casa.id], 'abrir de novo só nesta sessão não desfaz um vínculo permanente');
+  await L.unlinkRoot(casa.id);
+  clearSongs();
+
   const imagem = Uint8Array.from({ length: 200 }, (_, i) => i);
   const capa = 'c' + globalThis.V.u.hashBytes(imagem);
   L.covers.set(capa, { id: capa }); // já guardada: sem navegador não há como diminuir a imagem
@@ -461,6 +515,26 @@ await L.setArt('r', 'a', null);
   const erro = (x) => L.importBackup(x).then((r) => r.matched ?? 'leu', (e) => e.message);
   for (const x of ['', 'isto não é um backup', '{"app":"trilha","tracks":[', '[]', '{"app":"trilha"}']) eq(await erro(x), 'Este arquivo não é um backup da Trilha.', `arquivo que não é um backup: ${x.slice(0, 24)}`);
   eq(await erro(JSON.stringify({ app: 'trilha', tracks: [null, 5, 'x', { id: 'boa', path: 'B/boa.mp3', size: 10, liked: 7 }] })), 1, 'linhas estragadas são puladas, e o resto volta');
+  const boa = L.find('boa');
+  boa.plays = 3;
+  const entrada = (extra) => JSON.stringify({ app: 'trilha', tracks: [{ id: 'boa', plays: 20 }], ...extra });
+  eq([await erro(entrada({ playlists: {} })), boa.plays], ['Este arquivo não é um backup da Trilha.', 3], 'se a lista de playlists está quebrada, recusar antes de mudar contagens');
+  boa.plays = 3;
+  await L.importBackup(entrada({ tracks: [{ id: 'boa', plays: 'inválido', lastPlayed: 'ontem' }] }));
+  eq([boa.plays, boa.lastPlayed], [3, 0], 'uma contagem ou data inválida do backup não estraga os números da biblioteca');
+  boa.plays = 3;
+  await L.importBackup(entrada({ tracks: [{ id: 'boa', plays: 6 }, { id: 'boa', plays: 6 }] }));
+  eq(boa.plays, 6, 'duas linhas para o mesmo arquivo no backup não contam duas vezes');
+  const putMany = V.store.putMany;
+  V.store.putMany = (s, rows) => s === 'tracks' ? Promise.reject(new Error('sem espaço')) : putMany(s, rows);
+  eq([await erro(entrada({})), boa.plays], ['Não consegui guardar o backup. Confira o espaço livre e tente de novo.', 6], 'um erro ao guardar as contagens não muda a memória');
+  V.store.putMany = putMany;
+  const put = V.store.put;
+  V.store.put = (s, x) => s === 'playlists' ? Promise.reject(new Error('sem espaço')) : put(s, x);
+  const falhou = await L.importBackup(entrada({ playlists: [{ id: 'p-falha', name: 'Chuva', ids: ['boa'] }] }));
+  V.store.put = put;
+  eq([falhou.partial, falhou.lists, L.playlists.has('p-falha')], [true, 0, false], 'uma playlist que não coube não conta como restaurada');
+
   L.history.length = 0;
   L.history.push({ id: 'boa', at: 1, src: { type: 'constructor', id: 'x' } }, { id: 'boa', at: 2, src: { type: 'toString', id: 'x' } }, { id: 'boa', at: 3, src: { type: 'album', id: L.albumOf.get('boa') } });
   eq(L.recentSources().map((s) => s.type), ['album'], 'Ouvidos recentemente pula um tipo que não existe');

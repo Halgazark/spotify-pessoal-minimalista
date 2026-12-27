@@ -991,7 +991,7 @@
   async function getFile(t, ask) {
     const no = (code, msg) => Object.assign(new Error(msg), { code });
     if (t.src === 'demo') return V.demo.render(t);
-    if (t.src === 'session') {
+    if (t.src === 'session' || (t.src === 'handle' && L.session.has(t.id))) {
       const f = L.session.get(t.id);
       if (!f) throw no('session', 'indisponível');
       return f;
@@ -1226,6 +1226,7 @@
       const old = any(id);
       const same = old && old.mtime === file.lastModified && old.size === file.size && old.src !== 'demo';
       let t = old;
+      let lyrics;
       if (!same) {
         const meta = await V.tags.parse(file);
         const tagArtists = splitNames(meta.artists);
@@ -1236,7 +1237,7 @@
         if (!cover) cover = await dirCover(dirOf(e.path));
         if (!cover && DISC_DIR.test(baseDir(e.path))) cover = await dirCover(dirOf(dirOf(e.path))); // "Álbum/CD2": a do álbum
         if (cover) claimed.add(cover);
-        let lyrics = meta.lyrics;
+        lyrics = meta.lyrics;
         const side = lrcs.get(dirOf(e.path) + '/' + baseOf(e.path));
         if (side) {
           try {
@@ -1279,6 +1280,7 @@
           liked: (old && old.liked) || 0,
         };
         if (old && old.solo) t.solo = 1;
+        if (old && old.likedAt) t.likedAt = old.likedAt;
         const twin = !old && job.mode !== 'link' && (await twinOf(t, file));
         if (twin) {
           if (job.mode === 'copy' && twin.from) {
@@ -1294,7 +1296,6 @@
           job.updated++;
           return;
         }
-        await fileLyrics(t, lyrics && lyrics.trim() ? lyrics : '', old);
       }
       // A pasta foi desvinculada (ou a biblioteca limpa) durante a leitura: para sem pôr a música.
       if (job.mode === 'link' && !L.roots.has(opts.rootId)) {
@@ -1310,9 +1311,28 @@
           job.quota = job.quota || store.isFull(err);
           src = 'session';
         }
-      } else if (src === 'handle') await store.put('media', { id, handle: e.handle }).catch(() => {});
+      } else if (src === 'handle') {
+        // Se não gravou o vínculo, o arquivo não abriria na próxima visita.
+        // Preserve o registro anterior, inclusive a letra, e conte o erro no resumo.
+        try {
+          await store.put('media', { id, handle: e.handle });
+        } catch (e) {
+          if (store.isFull(e)) V.emit('store-full');
+          job.failed++;
+          return;
+        }
+      }
+      if (!same) await fileLyrics(t, lyrics && lyrics.trim() ? lyrics : '', old);
+      // Reabrir o mesmo arquivo só por agora não deve desfazer o vínculo com a pasta
+      // nem deixar outra cópia na memória quando já existe uma no banco.
+      if (src === 'session' && same && (old.src === 'blob' || old.src === 'handle')) {
+        // A pessoa já escolheu o arquivo. Ele pode tocar agora mesmo sem a permissão da pasta.
+        if (old.src === 'handle') L.session.set(id, file);
+        job.updated++;
+        return;
+      }
       if (src === 'session') L.session.set(id, file);
-      if (same && old.src === 'blob' && src === 'session') src = 'blob';
+      else L.session.delete(id);
       // Reutilizar a cópia que veio do par também conta como uma importação permanente.
       if (job.mode === 'copy' && src === 'blob' && t.from) {
         t.own = 1;
@@ -1399,7 +1419,11 @@
     let name = dir.name;
     for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${dir.name} (${n})`;
     const root = { id: 'd' + u.hashId(dir.name + ':' + Date.now()), name, handle: dir, added: Date.now() };
-    await store.put('roots', root).catch(() => {});
+    try {
+      await store.put('roots', root);
+    } catch (cause) {
+      throw Object.assign(new Error('Não consegui guardar o acesso à pasta. Confira o espaço livre e tente de novo.'), { code: 'pasta', cause });
+    }
     L.roots.set(root.id, root);
     return root;
   }
@@ -1407,28 +1431,39 @@
   // maior parte do que tinha, quase sempre é outra coisa: a nuvem ainda não baixou nada, o disco era outro. Tirar
   // tudo levaria junto curtidas, contagens e as cópias nos outros aparelhos. Nesse caso, só com a resposta de
   // ask({ root, gone, total }); sem ela, as músicas ficam (job.kept).
+  const scans = new WeakMap();
   async function scanRoot(root, ask) {
+    const turn = Symbol();
+    scans.set(root, turn);
+    const stale = () => scans.get(root) !== turn || L.roots.get(root.id) !== root;
     const failed = [];
     const entries = await walk(root.handle, root.name, [], failed);
+    if (stale()) return { cancel: true, total: 0, added: 0 };
+    // A confirmação compara com o que a pasta tinha antes. Um cartão trocado pode trazer
+    // muitas músicas novas e, ainda assim, nenhuma das que estavam nele.
+    const here = () => [L.tracks, L.spare].flatMap((m) => [...m.values()].filter((t) => t.rootId === root.id));
+    const previous = here();
+    const total = new Set(previous.map((t) => shown(t.id))).size;
     const job = await importEntries(entries, { mode: 'link', rootId: root.id });
     job.unread = failed.length; // o que está nelas não conta como sumido
+    if (stale()) job.cancel = true;
     if (!job.cancel) {
       const seen = new Set();
       for (const e of entries) if (AUDIO.test(e.path)) seen.add(e.path.toLowerCase());
-      const here = () => [L.tracks, L.spare].flatMap((m) => [...m.values()].filter((t) => t.rootId === root.id));
       const away = (p) => !seen.has(p) && !failed.some((f) => p.startsWith(f));
-      const missing = () => here().filter((t) => away(t.path.toLowerCase())).map((t) => t.id);
+      const missing = () => previous.filter((t) => any(t.id) === t && t.rootId === root.id && away(t.path.toLowerCase())).map((t) => t.id);
       const songs = (ids) => new Set(ids.map(shown)).size;
       // Um arquivo que só mudou de nome ou de pasta acabou de entrar com o endereço novo: a música dele não sumiu.
       const lost = (ids) => {
         const [out, twins] = [new Set(ids), copies()];
         return ids.filter((id) => twinsOf(id, twins).every((x) => out.has(x)));
       };
-      const total = songs(here().map((t) => t.id));
       let gone = missing();
       let n = songs(lost(gone));
       if (n && (n === total || (n >= 20 && n > total / 2))) {
         const ok = ask ? await ask({ root, gone: n, total }).catch(() => false) : false;
+        // Uma resposta da leitura anterior não autoriza tirar o que a nova acaba de reencontrar.
+        if (stale()) return { ...job, cancel: true, removed: 0 };
         gone = missing(); // a biblioteca pode ter mudado enquanto a pessoa pensava
         const out = new Set(lost(gone));
         n = songs([...out]);
@@ -1991,7 +2026,8 @@
     }
     // Backups feitos quando o app se chamava Vitrola (até a 1.2) ou Onda (primeira publicação da
     // 1.3) continuam valendo.
-    if (!data || !['trilha', 'onda', 'vitrola'].includes(data.app) || !Array.isArray(data.tracks)) throw new Error('Este arquivo não é um backup da Trilha.');
+    if (!data || !['trilha', 'onda', 'vitrola'].includes(data.app) || !Array.isArray(data.tracks) ||
+        (data.playlists != null && !Array.isArray(data.playlists))) throw new Error('Este arquivo não é um backup da Trilha.');
     const all = [...L.spare.values(), ...L.tracks.values()];
     const byPath = new Map(all.map((t) => [t.path.toLowerCase() + '|' + t.size, t]));
     // O mesmo arquivo em outra pasta, ou escolhido sem pasta nenhuma (no celular, "Escolher arquivos"):
@@ -2004,27 +2040,46 @@
       byFile.set(fileKey(t), byFile.has(fileKey(t)) && !(was && shown(was.id) === shown(t.id)) ? null : t);
     }
     const map = new Map();
-    const plays = new Map(); // id daqui → plays no backup: até a 1.9.12, cada arquivo de uma música contava os dele
+    // Até a 1.9.12 cada arquivo contava os próprios plays. Some os de arquivos distintos,
+    // sem repetir a contagem se o mesmo id aparecer em duas linhas de um backup danificado.
+    const changes = new Map();
+    const number = (n) => Number.isSafeInteger(n) && n > 0 ? n : 0;
     let matched = 0;
-    const touched = [];
     for (const b of data.tracks) {
-      if (!b || typeof b !== 'object') continue; // uma linha estragada não derruba a restauração inteira
+      if (!b || typeof b.id !== 'string' || !b.id || map.has(b.id)) continue; // uma linha estragada não derruba a restauração inteira
       const file = byPath.get(String(b.path || '').toLowerCase() + '|' + b.size) || byFile.get(fileKey(b));
       const t = find(b.id) || (file && find(file.id));
       if (!t) continue;
       map.set(b.id, t.id);
       matched++;
-      plays.set(t.id, (plays.get(t.id) || 0) + (b.plays || 0));
-      t.plays = Math.max(t.plays || 0, plays.get(t.id));
-      t.lastPlayed = Math.max(t.lastPlayed || 0, b.lastPlayed || 0);
-      // Uma curtida de agora: vale nos outros aparelhos, mesmo se a última mudança veio de um com o relógio adiantado.
-      if (b.liked && !t.liked) (t.liked = b.liked), (t.likedAt = Math.max(Date.now(), (t.likedAt || 0) + 1));
-      touched.push(t);
+      const change = changes.get(t) || { plays: 0, lastPlayed: 0 };
+      change.plays = Math.min(Number.MAX_SAFE_INTEGER, change.plays + number(b.plays));
+      change.lastPlayed = Math.max(change.lastPlayed, t.lastPlayed || 0, number(b.lastPlayed));
+      // Uma curtida de agora: vale mesmo se o relógio do outro aparelho estava adiantado.
+      if (number(b.liked) && !t.liked && !change.liked) {
+        change.liked = b.liked;
+        change.likedAt = Math.max(Date.now(), (t.likedAt || 0) + 1);
+      }
+      changes.set(t, change);
     }
-    await store.putMany('tracks', touched).catch(() => {});
+    // A gravação do lote é uma transação só. Não mude os objetos da tela se ela falhar.
+    const touched = [];
+    for (const [t, change] of changes) {
+      change.plays = Math.max(t.plays || 0, change.plays);
+      touched.push({ ...t, ...change });
+    }
+    await store.putMany('tracks', touched).catch(() => {
+      throw new Error('Não consegui guardar o backup. Confira o espaço livre e tente de novo.');
+    });
+    for (const [t, change] of changes) {
+      t.plays = Math.max(t.plays || 0, change.plays);
+      t.lastPlayed = Math.max(t.lastPlayed || 0, change.lastPlayed);
+      if (change.liked && !t.liked && !(t.likedAt >= change.likedAt)) (t.liked = change.liked), (t.likedAt = change.likedAt);
+    }
+    let partial = false;
     let lists = 0;
     for (const p of data.playlists || []) {
-      if (!p || !p.id || !Array.isArray(p.ids)) continue;
+      if (!p || typeof p.id !== 'string' || !p.id || !Array.isArray(p.ids) || !p.ids.every((id) => typeof id === 'string' && id)) continue;
       // Dois ids do backup podem dar na mesma música daqui (lá, o arquivo estava em duas pastas): ela entra uma
       // vez. Uma repetição que já era da playlist continua.
       const by = new Map(); // id daqui → id do backup que chegou primeiro nele
@@ -2037,20 +2092,32 @@
       const cur = L.playlists.get(String(p.id));
       const q = { id: String(p.id), name: String(p.name || 'Playlist'), ids, created: +p.created || Date.now(), updated: cur ? cur.updated : 0 };
       bump(q); // como a curtida: a que volta agora é a mais nova
-      L.playlists.set(q.id, q);
-      await savePl(q);
-      lists++;
+      try {
+        await store.put('playlists', q);
+        if (L.playlists.get(q.id) === cur) L.playlists.set(q.id, q);
+        lists++;
+      } catch {
+        partial = true;
+      }
     }
     // Diário da retrospectiva antes do histórico recente: na primeira leitura, o diário começa pelo
     // histórico daqui, e o do backup (que não tem o tempo ouvido) tomaria o lugar dos registros
     // exatos. Um backup da 1.0 não tem "listens": o histórico recente dele serve de começo.
-    const listens = await V.retro.importData(Array.isArray(data.listens) ? data.listens : data.history, map);
+    const listens = await V.retro.importData(Array.isArray(data.listens) ? data.listens : data.history, map).catch(() => {
+      partial = true;
+      return 0;
+    });
     if (Array.isArray(data.history) && !L.history.length) {
-      L.history = data.history
+      const history = data.history
         .filter((h) => h && typeof h.id === 'string' && h.at > 0)
         .slice(0, 300)
         .map((h) => ({ id: map.get(h.id) || h.id, at: +h.at, src: h.src && typeof h.src === 'object' ? h.src : null }));
-      saveHistory();
+      try {
+        await store.put('kv', { k: 'history', v: history });
+        if (!L.history.length) L.history = history;
+      } catch {
+        partial = true;
+      }
     }
     // Fotos e capas (backup da 1.4 em diante). Uma escolha feita aqui pela pessoa vale mais. Só entram
     // os endereços: as cópias no aparelho, artwork.js baixa depois (V.art.keepAll, chamado por quem
@@ -2063,13 +2130,16 @@
       const cur = L.art[x.kind].get(x.key);
       if (!v || !(v.s || v.off) || (cur && cur.by === 'manual')) continue;
       if (v.s) v = onlyWeb(v);
-      if (cur && cur.cover) {
-        if (v.s && v.s === cur.s) v.cover = cur.cover;
-        else replaced.push(cur.cover);
+      if (cur && cur.cover && v.s && v.s === cur.s) v.cover = cur.cover;
+      try {
+        await store.put('kv', { k: ART_KV + x.kind + ':' + x.key, v });
+        if (L.art[x.kind].get(x.key) !== cur) continue;
+        if (cur && cur.cover && cur.cover !== v.cover) replaced.push(cur.cover);
+        L.art[x.kind].set(x.key, v);
+        arts++;
+      } catch {
+        partial = true;
       }
-      L.art[x.kind].set(x.key, v);
-      await store.put('kv', { k: ART_KV + x.kind + ':' + x.key, v }).catch(() => {});
-      arts++;
     }
     if (replaced.length) await gcCovers(replaced);
     // Curvas do equalizador (backup da 1.8 em diante). null: não deu para gravar; o resto do backup vale.
@@ -2078,7 +2148,7 @@
     V.emit('playlists');
     if (arts) V.emit('art');
     V.emit('backup-restored');
-    return { matched, total: data.tracks.length, lists, listens, arts, eq };
+    return { matched, total: data.tracks.length, lists, listens, arts, eq, partial };
   }
 
   /* ---------- carga inicial ---------- */
@@ -2108,19 +2178,19 @@
     return JSON.stringify([t.title, t.album, t.artists]) !== before;
   }
   async function load() {
-    let fine = true;
-    const must = (p) => p.catch(() => ((fine = false), []));
+    // Só entregue a biblioteca inteira. Uma lista vazia por erro de leitura parece uma remoção
+    // de verdade para o player, a limpeza de capas e os aparelhos conectados.
+    whole = false;
     const [tracks, covers, playlists, roots, history, rules, art, was] = await Promise.all([
-      must(store.all('tracks')),
-      store.all('covers').catch(() => []),
-      store.all('playlists').catch(() => []),
-      store.all('roots').catch(() => []),
-      store.kv('history', []),
-      store.kv('pathRules', 0),
-      must(store.range('kv', ART_KV, ART_KV + '\uffff')),
-      store.kv('repetidas', {}),
-    ]);
-    whole = fine;
+      store.all('tracks'),
+      store.all('covers'),
+      store.all('playlists'),
+      store.all('roots'),
+      store.kv('history', [], true),
+      store.kv('pathRules', 0, true),
+      store.range('kv', ART_KV, ART_KV + '\uffff'),
+      store.kv('repetidas', {}, true),
+    ]).catch((e) => { throw store.unavailable(e); });
     const pairs = (list) => (Array.isArray(list) ? list : []).filter((x) => Array.isArray(x) && x.length === 2 && x[0] !== x[1]).map((x) => x.map(String));
     for (const [id, to] of pairs(was && was.f)) L.was.set(id, to);
     for (const pair of pairs(was && was.a)) L.homes.set(pair.join('\n'), pair);
@@ -2144,6 +2214,7 @@
     for (const r of roots) L.roots.set(r.id, r);
     L.history = Array.isArray(history) ? history : [];
     rebuild();
+    whole = true;
   }
 
   function stats() {

@@ -23,6 +23,7 @@
 //     com "connected" registrado, o motivo é "caiu".
 // Nos testes, todas as páginas contam como à vista (o Chromium sem janela não esconde nenhuma).
 
+import { canalSimulado } from './canal-simulado.mjs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,9 +68,12 @@ const watch = (p, who) => {
 const setCfg = (cfg) => {
   window.__trilhaSync = cfg;
 };
+const canal = process.env.CANAL_SIMULADO === '1' && canalSimulado();
 const pcCtx = await browser.newContext({ viewport: { width: 1280, height: 860 }, permissions: ['clipboard-read', 'clipboard-write'] });
+if (canal) await canal(pcCtx);
 await pcCtx.addInitScript(setCfg, CFG);
 const celCtx = await browser.newContext({ ...pw.devices['Galaxy S24'] });
+if (canal) await canal(celCtx);
 await celCtx.addInitScript(setCfg, CFG);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -323,7 +327,8 @@ await step('“Copiar detalhes”: o relatório de 21 de dezembro continua “is
     js(pc, async ([extra, par]) => {
       const orig = V.sync.list;
       const net = { mine: ['mdns', 'stun'], peer: ['ip', 'stun'], ice: 'disconnected', gotPeer: true, same: true, myNet: '', peerNet: 'wifi', ...extra };
-      V.sync.list = () => orig().map((x) => ({ ...x, ...par, fail: { at: Date.now(), why: 'sem conexão direta', net } }));
+      // O relatório antigo não oferecia câmera. Não herdar a oferta do celular emulado de hoje.
+      V.sync.list = () => orig().map((x) => ({ ...x, show: '', ...par, fail: { at: Date.now(), why: 'sem conexão direta', net } }));
       try {
         await V.devices.copyDetails(V.sync.pairs[0].id);
         V.ui.go('ajustes', { force: true }); // desenha de novo, mesmo já em Ajustes

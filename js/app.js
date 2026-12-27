@@ -10,6 +10,10 @@
   const UI = V.ui;
   const TOP = ['inicio', 'busca', 'retrospectiva', 'biblioteca', 'albuns', 'artistas', 'musicas', 'curtidas', 'playlists', 'equalizador', 'ajustes'];
   UI.TOP = TOP;
+  // A mensagem de espera e os botões de recuperação ficam no main. Até a biblioteca
+  // chegar, as outras partes da janela não podem navegar, importar nem gravar.
+  const controls = document.querySelectorAll('#app > :not(#main)');
+  for (const el of controls) el.inert = true;
 
   /* ---------- ações ---------- */
   const listOf = (el) => {
@@ -63,6 +67,7 @@
     UI.refresh();
     for (const r of ok) {
       const job = await L.scanRoot(r, UI.askGone).catch(() => null);
+      if (job && job.failed) UI.toast(`“${r.name}” · ${u.plural(job.failed, 'arquivo com erro', 'arquivos com erro')}. Tente “Ler de novo” em Ajustes.`, { ms: 7000 });
       if (job && job.cancel) break; // "Parar" ou outra importação: não passa por cima dela
     }
   }
@@ -156,7 +161,7 @@
       UI.showTask('Lendo a pasta', `“${r.name}”`, 0);
       const job = await L.scanRoot(r, UI.askGone).catch(() => null);
       UI.hideTask();
-      UI.toast(job ? `“${r.name}” lida de novo: ${u.plural(job.added, 'nova', 'novas')}${job.removed ? `, ${u.plural(job.removed, 'removida', 'removidas')}` : ''}${job.kept ? `, ${u.plural(job.kept, 'ausente continua', 'ausentes continuam')} na biblioteca` : ''}${job.unread ? `, ${UI.unread(job.unread)}` : ''}` : 'Não consegui ler a pasta.');
+      UI.toast(job ? `“${r.name}” lida de novo: ${u.plural(job.added, 'nova', 'novas')}${job.removed ? `, ${u.plural(job.removed, 'removida', 'removidas')}` : ''}${job.kept ? `, ${u.plural(job.kept, 'ausente continua', 'ausentes continuam')} na biblioteca` : ''}${job.unread ? `, ${UI.unread(job.unread)}` : ''}${job.failed ? `, ${u.plural(job.failed, 'arquivo com erro', 'arquivos com erro')}` : ''}` : 'Não consegui ler a pasta.');
     },
     unlink: async (el) => {
       const r = L.roots.get(el.dataset.id);
@@ -316,7 +321,7 @@
     // já encontra o endereço da segunda: por isso vale comparar com o que a tela atual pede, e não lembrar
     // qual foi a última troca feita pelo próprio app.
     const h = location.hash.slice(1);
-    if (!TOP.includes(h) || (UI.route && h === UI.hashName())) return;
+    if (!V.plat.booted || !TOP.includes(h) || (UI.route && h === UI.hashName())) return;
     UI.closeDialogs(); // um atalho do Android ("Curtidas"), com uma janela aberta: a tela pedida apareceria por baixo dela
     UI.go(h);
   });
@@ -330,7 +335,7 @@
   document.addEventListener('keydown', () => (keys = true), true);
   document.addEventListener('focusin', () => (viaKeys = keys), true);
   document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented) return;
+    if (!V.plat.booted || e.defaultPrevented) return;
     const t = e.target;
     const k = e.key;
     if (k === 'Escape') {
@@ -434,7 +439,7 @@
   let depth = 0;
   const hasFiles = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
   addEventListener('dragenter', (e) => {
-    if (!hasFiles(e)) return;
+    if (!V.plat.booted || !hasFiles(e)) return;
     depth++;
     $('#drop').hidden = false;
   });
@@ -453,11 +458,31 @@
     e.preventDefault();
     depth = 0;
     $('#drop').hidden = true;
+    if (!V.plat.booted || V.copia?.mute) return;
     const entries = await L.fromDrop(e.dataTransfer);
     UI.importFlow(entries);
   });
 
   /* ---------- início ---------- */
+  async function readLibrary() {
+    const settings = await V.store.kv('settings', {}, true) || {};
+    UI.settings.dynColor = settings.dynColor !== false;
+    for (const k of ['webArt', 'webCD', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
+    UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
+    // As preferências antigas entram na coleção. Só os estilos escolhidos a partir dos CDs são gravados com cd:.
+    UI.settings.visual = ['cd:tocando', 'cd:pulso'].includes(settings.visual) ? 'tocando' : 'encarte';
+    UI.settings.verso = settings.verso !== false;
+    UI.settings.repeated = settings.repeated === true;
+    UI.settings.left = settings.left === true;
+    UI.settings.sorts = (await V.store.kv('sorts', {}, true)) || {};
+    await L.load();
+    V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada
+    V.letras.init(UI.settings.webLyr === true);
+    V.rotulo.web.on = V.art.available && UI.settings.webCD === true;
+    if (!L.tracks.size && !(await V.store.kv('demoDone', false, true))) await V.demo.install().catch((e) => console.warn('Trilha: exemplos', e));
+    await V.eq.load(); // antes do player: a música restaurada já aparece com a curva dela
+    await P.restore();
+  }
   async function boot() {
     // Uma Trilha ativa por aparelho (copias.js): com outra cópia aberta e ocupada, espera aqui, antes de
     // ler a biblioteca, até a pessoa escolher "Usar aqui" ou a outra parar.
@@ -469,26 +494,11 @@
     }, 3500);
     try {
       await V.store.init();
+      await readLibrary();
     } finally {
       clearTimeout(slow);
     }
-    const settings = await V.store.kv('settings', {});
-    UI.settings.dynColor = settings.dynColor !== false;
-    for (const k of ['webArt', 'webCD', 'webLyr']) UI.settings[k] = typeof settings[k] === 'boolean' ? settings[k] : undefined;
-    UI.settings.layout = settings.layout === 'fluxo' ? 'fluxo' : 'classica';
-    // As preferências antigas entram na coleção. Só os estilos escolhidos a partir dos CDs são gravados com cd:.
-    UI.settings.visual = ['cd:tocando', 'cd:pulso'].includes(settings.visual) ? 'tocando' : 'encarte';
-    UI.settings.verso = settings.verso !== false;
-    UI.settings.repeated = settings.repeated === true;
-    UI.settings.left = settings.left === true;
-    UI.settings.sorts = (await V.store.kv('sorts', {})) || {};
-    await L.load();
-    V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada
-    V.letras.init(UI.settings.webLyr === true);
-    V.rotulo.web.on = V.art.available && UI.settings.webCD === true;
-    if (!L.tracks.size && !(await V.store.kv('demoDone', false))) await V.demo.install().catch((e) => console.warn('Trilha: exemplos', e));
-    await V.eq.load(); // antes do player: a música restaurada já aparece com a curva dela
-    await P.restore();
+    for (const el of controls) el.inert = false;
     UI.paintSidePlaylists();
     UI.paintTrack(L.tracks.get(P.current) || null);
     UI.paintState();

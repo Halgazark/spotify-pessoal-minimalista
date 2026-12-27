@@ -28,6 +28,7 @@ const CFG = { relays: [`ws://127.0.0.1:${t.port}/relay`], ice: [] };
 
 // Um computador com a pasta de teste e um celular vazio, ainda sem conexão entre eles.
 async function pair(label, { onPc, onPhone, before, canal } = {}) {
+  if (!canal && process.env.CANAL_SIMULADO === '1') canal = canalSimulado();
   const set = (init, before) => async (ctx) => {
     if (canal) await canal(ctx);
     if (before) await before(ctx);
@@ -83,7 +84,8 @@ async function qualidade() {
         window.__audio++;
         return make.apply(this, a);
       };
-      const x = [...V.lib.tracks.values()].find((y) => y.from);
+      // A ordem de chegada varia. O primeiro arquivo pode ser ALAC, que o Chromium não toca.
+      const x = [...V.lib.tracks.values()].find((y) => y.from && y.codec === 'MP3');
       void V.player.playContext([x.id], 0, null);
     });
     await cel.playing(null);

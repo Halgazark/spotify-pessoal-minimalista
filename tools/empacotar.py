@@ -5,9 +5,11 @@ Gera o pacote para compartilhar a Trilha com pessoas ou com outras IAs.
     python3 tools/empacotar.py                              (a versão que está em js/util.js)
     python3 tools/empacotar.py 1.8                          (outro número no nome dos arquivos)
     python3 tools/empacotar.py --desde trilha-1.9.3.zip     (também separa o que mudou desde aquele pacote)
+    python3 tools/empacotar.py --teste                      (também prepara uma cópia para amigos)
 
 Cria em dist/:
   trilha-<versão>.zip          o projeto inteiro (código, documentação, testes e ferramentas) numa pasta trilha/
+  trilha-<versão>-teste.zip    com --teste, o app para abrir no computador e um guia curto
   trilha-<versão>-para-ia.md   a documentação e o app num arquivo de texto só, para IAs que não aceitam .zip
   trilha-<versão>-mudou.zip    com --desde: só os arquivos novos e alterados, cada um na sua pasta, prontos para
                                arrastar para o projeto no GitHub
@@ -92,10 +94,15 @@ def cerca(texto):
     return '`' * max(3, maior + 1)
 
 
-def zipar(destino, lista, pasta=''):
+def arquivo_do_app(c):
+    return c in ('index.html', 'sw.js', 'manifest.json') or c.startswith(('js/', 'css/', 'fonts/', 'icons/'))
+
+
+def zipar(destino, lista, pasta='', nomes=None):
+    nomes = nomes or {}
     with zipfile.ZipFile(destino, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for c in lista:
-            z.write(os.path.join(RAIZ, *c.split('/')), pasta + c)
+            z.write(os.path.join(RAIZ, *c.split('/')), pasta + nomes.get(c, c))
     with zipfile.ZipFile(destino) as z:
         defeito = z.testzip()
     if defeito:
@@ -159,6 +166,9 @@ def em_texto(destino, versao, lista):
 
 def main():
     args = sys.argv[1:]
+    teste = '--teste' in args
+    if teste:
+        args.remove('--teste')
     desde = None
     if '--desde' in args:
         i = args.index('--desde')
@@ -178,6 +188,10 @@ def main():
     os.makedirs(dist, exist_ok=True)
     zipar(os.path.join(dist, f'trilha-{versao}.zip'), lista, 'trilha/')
     em_texto(os.path.join(dist, f'trilha-{versao}-para-ia.md'), versao, lista)
+    if teste:
+        guia = 'docs/TESTE.txt'
+        app = [c for c in lista if arquivo_do_app(c)]
+        zipar(os.path.join(dist, f'trilha-{versao}-teste.zip'), [guia] + app, 'Trilha/', {guia: 'LEIA-ME.txt'})
     if desde is None:
         return
     mudou = [c for c in lista if desde.get(c) != conteudo(c)]
@@ -189,7 +203,7 @@ def main():
         print('Nada mudou desde aquele pacote.')
     if saiu:
         print('Saíram do projeto (no GitHub, apague à mão): ' + ', '.join(saiu))
-    app = [c for c in mudou if c in ('index.html', 'sw.js', 'manifest.json') or c.startswith(('js/', 'css/', 'fonts/', 'icons/'))]
+    app = [c for c in mudou if arquivo_do_app(c)]
     if app and desde.get('index.html') == conteudo('index.html'):
         print('ATENÇÃO: o app mudou, e o número da versão não. Troque-o em js/util.js e no index.html e rode de novo: '
               'é por ele que os aparelhos percebem a versão nova.')

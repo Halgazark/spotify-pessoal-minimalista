@@ -697,6 +697,41 @@ async function disco() {
     await g.toast('Falta espaço neste aparelho');
   });
   await g.close();
+
+  const b = await t.open('backup', PC, (ctx) => ctx.addInitScript(() => {
+    window.claude = { use: async () => null };
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s) => (window.__texto = s) } });
+  }));
+  await b.step('sem download, Copiar entrega o backup completo', async () => {
+    await b.js(() => V.plat.exportBackup());
+    await b.p.getByRole('button', { name: 'Copiar', exact: true }).click();
+    ok(await b.js(() => {
+      const d = JSON.parse(window.__texto || '{}');
+      return d.app === 'trilha' && d.tracks.length === V.lib.tracks.size && Array.isArray(d.listens);
+    }), 'não copiou o JSON');
+  });
+  await b.step('se uma playlist não couber, avisa da restauração parcial e aceita tentar de novo', async () => {
+    const text = await b.js(async () => {
+      const d = JSON.parse(await V.lib.exportBackup());
+      d.playlists = [{ id: 'p_teste', name: 'Viagem', ids: [d.tracks[0].id] }];
+      const put = V.store.put;
+      V.store.put = async (...args) => {
+        if (args[0] !== 'playlists') return put(...args);
+        V.store.put = put;
+        throw new DOMException('Disco cheio', 'QuotaExceededError');
+      };
+      return JSON.stringify(d);
+    });
+    const restore = () => b.p.setInputFiles('#in-backup', { name: 'teste.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+    await restore();
+    await b.toast('Parte do backup ficou de fora');
+    ok(await b.js(() => !V.lib.playlists.has('p_teste')), 'a playlist sem gravação apareceu');
+    await restore();
+    await b.toast('Backup restaurado');
+    await reload(b);
+    ok(await b.js(() => V.lib.playlists.get('p_teste')?.name === 'Viagem'), 'a segunda tentativa não gravou');
+  });
+  await b.close();
 }
 
 /* =================== volume =================== */
@@ -942,9 +977,18 @@ async function abertura() {
   const g = await t.open('abertura', PHONE, (ctx) =>
     ctx.addInitScript(() => {
       const mode = () => sessionStorage.getItem('teste-banco') || '';
+      const all = IDBObjectStore.prototype.getAll;
+      IDBObjectStore.prototype.getAll = function (...a) {
+        if (this.name === 'tracks' && mode() === 'leitura') throw new DOMException('Falhou a leitura', 'UnknownError');
+        if (this.name === 'tracks' && mode() === 'saindo') {
+          // A aba foi escondida depois de abrir o banco, antes da recuperação da fila.
+          window.dispatchEvent(new Event('pagehide'));
+        }
+        return all.apply(this, a);
+      };
       const open = IDBFactory.prototype.open;
       IDBFactory.prototype.open = function (name, ...a) {
-        if (name !== 'vitrola' || !mode()) return open.call(this, name, ...a);
+        if (name !== 'vitrola' || !['lento', 'recusa'].includes(mode())) return open.call(this, name, ...a);
         const r = open.call(this, mode() === 'recusa' ? 'vitrola-recusa' : name, ...a);
         const h = {};
         for (const k of ['onsuccess', 'onerror', 'onupgradeneeded']) Object.defineProperty(r, k, { get: () => h[k], set: (f) => (h[k] = f) });
@@ -984,6 +1028,27 @@ async function abertura() {
     await g.p.click('#reload');
     await g.p.waitForSelector('html.ready', { timeout: 15000 });
     ok(await g.js(() => V.store.persistent && V.player.queue.length === 3), 'a biblioteca não voltou');
+  });
+
+  await g.step('fechar a aba enquanto as músicas ainda estão sendo lidas não zera a fila', async () => {
+    await mode('saindo');
+    await reload(g);
+    await mode('');
+    eq(await g.js(() => V.player.queue.length), 3, 'fila da última visita');
+  });
+
+  await g.step('o banco abriu mas as músicas não vieram: interrompe a abertura até tentar de novo', async () => {
+    await g.js(() => (V.player.clearQueue(), V.player.addToQueue([...V.lib.tracks.keys()].slice(0, 3)), V.player.flush()));
+    await mode('leitura');
+    await g.p.reload();
+    await g.p.waitForSelector('#reload, html.ready', { state: 'attached' });
+    await mode('');
+    ok(await g.js(() => !!document.querySelector('#reload') && !V.plat.booted), 'abriu uma biblioteca incompleta');
+    await g.p.keyboard.press('n');
+    ok(await g.js(() => !document.querySelector('.dlg') && !!document.querySelector('.tabs').inert), 'a tela de erro deixou criar uma playlist');
+    await g.p.click('#reload');
+    await g.p.waitForSelector('html.ready');
+    eq(await g.js(() => [V.player.queue.length, V.lib.tracks.size > 0, document.querySelector('.tabs').inert]), [3, true, false], 'fila, músicas e navegação na volta');
   });
 
   await g.step('"Abrir sem ela, só por agora": funciona em memória, e a fila de verdade continua guardada', async () => {
@@ -1816,6 +1881,13 @@ async function contraste() {
 async function abrir() {
   const g = await t.open('música que demora a abrir', PC);
   const { p, js, until, step } = g;
+  await step('o silêncio que prepara o áudio no primeiro toque não conta como música carregada nem tocando', async () => {
+    const state = await js(() => {
+      V.player.unlock();
+      return [V.player.current, V.player.isLoaded(), V.player.isPlaying(), V.player.isOn()];
+    });
+    eq(state, [null, false, false, false], 'sem faixa');
+  });
   // Quatro músicas já prontas: só a espera pedida em slow() conta, e não o tempo de compor as de exemplo.
   await js(async () => {
     const L = V.lib;

@@ -174,7 +174,7 @@
   }
 
   async function load() {
-    const [text, mode, copies, at] = await Promise.all([store.kv('eq:texto', ''), store.kv('eq:modo', null), store.kv('eq:copias', []), store.kv('eq:quando', 0)]);
+    const [text, mode, copies, at] = await Promise.all([store.kv('eq:texto', '', true), store.kv('eq:modo', null, true), store.kv('eq:copias', [], true), store.kv('eq:quando', 0, true)]);
     take(C.lines(typeof text === 'string' ? text : ''));
     E.copies = Array.isArray(copies) ? copies.filter((c) => c && typeof c.text === 'string') : [];
     E.at = +at || 0;

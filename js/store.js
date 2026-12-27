@@ -61,6 +61,7 @@
   // biblioteca já guardada aqui, espera bem mais e tenta de novo. Abrir em memória pareceria que ela sumiu.
   const PATIENCE = 45000;
   const SEM = 'trilha:sem-biblioteca'; // sessionStorage: a pessoa escolheu abrir em memória (app.js)
+  const unavailable = (cause) => Object.assign(new Error('A sua biblioteca não respondeu agora. Ela continua guardada neste aparelho. Feche as outras janelas da Trilha e tente de novo.'), { code: 'biblioteca', cause });
   async function connect() {
     const had = known();
     try {
@@ -72,7 +73,7 @@
       if (d) return d;
       if (d === undefined) break; // nem respondeu: insistir só dobraria a espera
     }
-    if (had) throw Object.assign(new Error('A sua biblioteca não respondeu agora. Ela continua guardada neste aparelho: feche as outras janelas da Trilha e tente de novo.'), { code: 'biblioteca' });
+    if (had) throw unavailable();
     return null;
   }
 
@@ -182,11 +183,14 @@
       }
       return run(store, 'readwrite', (s) => s.delete(IDBKeyRange.bound(lo, hi)));
     },
-    async kv(k, fallback) {
+    unavailable,
+    // Na abertura é preciso distinguir uma chave que ainda não existe de uma leitura que falhou.
+    async kv(k, fallback, required = false) {
       try {
         const r = await S.get('kv', k);
         return r ? r.v : fallback;
-      } catch {
+      } catch (e) {
+        if (required) throw unavailable(e);
         return fallback;
       }
     },

@@ -31,6 +31,7 @@
 // WebRTC liberado para endereços locais (no contêiner não há mDNS) e sem exigir clique para tocar. A
 // conexão direta com o mDNS de verdade, entre duas redes, fica no teste de rede (tests/rede.mjs).
 
+import { canalSimulado } from './canal-simulado.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -204,10 +205,13 @@ const surdo = () => {
     console.error('mensagem perdida: saiu antes de o canal poder mandar: ' + String(data).slice(0, 80));
   };
 };
+const canal = process.env.CANAL_SIMULADO === '1' && canalSimulado();
 const pcCtx = await browser.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: 'dark', deviceScaleFactor: 1, permissions: ['clipboard-read', 'clipboard-write'] });
+if (canal) await canal(pcCtx);
 await pcCtx.addInitScript(setCfg, CFG);
 await pcCtx.addInitScript(surdo);
 const celCtx = await browser.newContext({ ...pw.devices['Galaxy S24'], colorScheme: 'light' });
+if (canal) await canal(celCtx);
 await celCtx.addInitScript(setCfg, CFG);
 await celCtx.addInitScript(surdo);
 // Celular: o leitor de QR do Chrome do Android (BarcodeDetector) não existe no Chromium do Linux; este
