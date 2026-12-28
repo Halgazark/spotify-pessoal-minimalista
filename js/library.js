@@ -1102,7 +1102,7 @@
     const lrcs = new Map();
     for (const e of entries) {
       const name = e.path.slice(e.path.lastIndexOf('/') + 1);
-      if (name.startsWith('.') || name.startsWith('._')) continue;
+      if (name.startsWith('.') || e.path.includes('/.')) continue; // arquivo oculto, ou dentro de uma pasta oculta
       if (AUDIO.test(name)) audio.push(e);
       else if (IMAGE.test(name)) {
         const d = dirOf(e.path);
@@ -1157,8 +1157,9 @@
   async function runImport(entries, opts) {
     const { audio, images, lrcs } = classify(entries);
     // same: arquivo que não entrou porque um idêntico já está aqui (id → id dele). twins: entraram, mas a música já estava
-    // aqui em outro arquivo; better: e este é melhor.
-    const job = { total: audio.length, done: 0, added: 0, updated: 0, twins: 0, better: 0, same: new Map(), failed: 0, cancel: false, quota: false, mode: opts.mode || 'copy', rootId: opts.rootId || null };
+    // aqui em outro arquivo; better: e este é melhor. quota: faltou espaço para alguma. unsaved: quantas o navegador não
+    // guardou por outro motivo, e só tocam até a Trilha fechar.
+    const job = { total: audio.length, done: 0, added: 0, updated: 0, twins: 0, better: 0, same: new Map(), failed: 0, cancel: false, quota: false, unsaved: 0, mode: opts.mode || 'copy', rootId: opts.rootId || null };
     if (!audio.length) return job;
     if (L.importing) L.importing.cancel = true;
     L.importing = job;
@@ -1188,7 +1189,10 @@
       // aparece na tela) voltaria ao banco sem áudio e reapareceria quebrada ao recarregar.
       const b = batch.filter((t) => any(t.id) === t);
       batch = [];
-      if (b.length) await store.putMany('tracks', b).catch(() => {});
+      if (b.length)
+        await store.putMany('tracks', b).catch((err) => {
+          if (!store.isFull(err)) for (const t of b) if (fresh.has(t.id)) lost.add(t.id); // da falta de espaço, store.js avisa
+        });
       if (last || Date.now() - built >= 2000) {
         built = Date.now();
         changed();
@@ -1197,6 +1201,8 @@
     const queue = audio.slice();
     const now = Date.now();
     const fresh = new Set(); // ids que entraram agora
+    const lost = new Set(); // ids que o navegador não guardou (job.unsaved)
+    const freed = new Set(); // pastas vinculadas com músicas que agora são cópias
     // As guardadas na Trilha, pelo tamanho do arquivo: uma que já está aqui não ocupa espaço de novo.
     const bySize = new Map();
     const stock = (t) => t.src === 'blob' && (bySize.has(t.size) ? bySize.get(t.size).push(t) : bySize.set(t.size, [t]));
@@ -1302,13 +1308,16 @@
         job.cancel = true;
         return;
       }
-      // Onde o áudio fica guardado.
-      let src = job.mode === 'link' ? 'handle' : job.mode === 'session' ? 'session' : 'blob';
+      // Onde o áudio fica guardado. No Android, uma pasta vinculada até a 2.2.1 ainda é lida, mas o que já virou cópia fica cópia.
+      const kept = job.mode === 'link' && !canLink() && old && old.src === 'blob';
+      let src = kept ? 'blob' : job.mode === 'link' ? 'handle' : job.mode === 'session' ? 'session' : 'blob';
+      let refused = false; // sem ser por falta de espaço: as abas privadas do Safari não guardam arquivos (WebKit, bug 156347)
       if (src === 'blob' && !(same && old.src === 'blob')) {
         try {
           await store.put('media', { id, blob: file });
         } catch (err) {
-          job.quota = job.quota || store.isFull(err);
+          if (store.isFull(err)) job.quota = true;
+          else refused = true;
           src = 'session';
         }
       } else if (src === 'handle') {
@@ -1331,6 +1340,7 @@
         job.updated++;
         return;
       }
+      if (refused) lost.add(id);
       if (src === 'session') L.session.set(id, file);
       else L.session.delete(id);
       // Reutilizar a cópia que veio do par também conta como uma importação permanente.
@@ -1338,6 +1348,7 @@
         t.own = 1;
         delete t.old;
       }
+      if (src === 'blob' && old && old.rootId) freed.add(old.rootId);
       t.src = src;
       if (src === 'handle') t.rootId = opts.rootId;
       else delete t.rootId;
@@ -1366,6 +1377,13 @@
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+    // No Android, a pasta que ficou sem nenhuma música vinculada só serviria para pedir a permissão a cada abertura.
+    if (!canLink())
+      for (const id of freed) {
+        if ([L.tracks, L.spare].some((m) => [...m.values()].some((t) => t.rootId === id))) continue;
+        L.roots.delete(id);
+        await store.del('roots', id).catch(() => {});
+      }
     await flush(true);
     // Das que entraram, as que já eram da biblioteca, em outro arquivo.
     const twins = copies();
@@ -1378,6 +1396,7 @@
       else job.twins++;
     }
     if (hadDemo && job.added + job.updated + job.twins + job.better > 0) await removeDemo();
+    job.unsaved = lost.size;
     job.finished = true;
     if (L.importing === job) L.importing = null;
     V.emit('import', job);
@@ -1398,7 +1417,9 @@
     return out;
   }
 
-  // Só funciona na página principal (fora de iframes) em navegadores com File System Access.
+  // Vincular uma pasta só funciona na página principal (fora de iframes), em navegadores com File System Access. No Android,
+  // “Adicionar pasta” copia, embora o Chrome de lá também tenha o seletor desde a versão 132: num celular, a música tem de
+  // tocar sem depender da pasta nem de uma permissão.
   const inFrame = (() => {
     try {
       return window.self !== window.top;
@@ -1406,7 +1427,7 @@
       return true;
     }
   })();
-  const canLink = () => !inFrame && typeof window.showDirectoryPicker === 'function';
+  const canLink = () => !inFrame && !u.ANDROID && typeof window.showDirectoryPicker === 'function';
 
   // Abre o seletor de pastas nativo e registra a pasta vinculada (modo 'link').
   async function pickRoot() {

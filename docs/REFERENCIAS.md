@@ -107,9 +107,19 @@ Os servidores são a melhor escolha para ouvir a coleção inteira do celular, f
 - [Abrir arquivos com um PWA (Microsoft Edge)](https://learn.microsoft.com/microsoft-edge/progressive-web-apps-chromium/how-to/handle-files)
 - [Associar arquivos ao seu PWA (MDN)](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/How_to/Associate_files_with_your_PWA)
 - iPhone, música parando com a tela bloqueada em apps da Tela de Início: [WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277), [Apple Developer Forums](https://developer.apple.com/forums/thread/762582), [Discourse Meta](https://meta.discourse.org/t/media-playback-with-pwa-keep-playing-when-phone-locked/182219)
+- iPhone, a pausa com a tela bloqueada corrigida no iOS 15.4 (o mesmo bug 198277) e, no iOS 26, relatos de som que falha e de a música seguinte não começar com a tela bloqueada, só no app da Tela de Início: [MacRumors](https://forums.macrumors.com/threads/ios-26-audio-issues-in-web-apps.2466839) (consultado em 28/12/2026)
+- iPhone, o app da Tela de Início com o armazenamento separado do Safari: [WebKit, bug 181849](https://bugs.webkit.org/show_bug.cgi?id=181849). A lista do que o iOS faz com apps da web, com a biblioteca à parte e os links que nunca abrem no app instalado: [firt.dev](https://firt.dev/notes/pwa-ios/)
+- iPhone, onde fica o Compartilhar do Safari em cada desenho da barra: [Manual do Usuário do iPhone](https://support.apple.com/pt-br/guide/iphone/iphea86e5236/ios)
 - Dados apagados pelo Safari depois de 7 dias sem uso, e os apps da Tela de Início com contagem à parte: [Apple Developer Forums](https://developer.apple.com/forums/thread/710157), [iTnews](https://www.itnews.com.au/news/apple-cops-flak-for-deleting-local-browser-storage-after-7-days-539833)
 - Servidor que tira o `index.html` dos endereços com um redirecionamento, e a resposta redirecionada que o navegador recusa ao abrir uma página (o motivo da cópia limpa em `saved()`, no `sw.js`): [Cloudflare Pages, "Serving Pages"](https://developers.cloudflare.com/pages/configuration/serving-pages/) e o teste da plataforma web [redirected-response.https.html](https://github.com/web-platform-tests/wpt/blob/master/service-workers/service-worker/redirected-response.https.html)
 - Hospedagem sem servidor: [Netlify Drop](https://docs.netlify.com/start/get-started-with-drop/) e [Vercel Drop x Netlify Drop](https://vercel.com/kb/guide/vercel-drop-vs-netlify-drop). O GitHub Pages ficou como caminho recomendado por ser grátis e permanente.
+
+### Pasta no Android e música que o navegador não guarda (versão 2.2.2)
+
+- O seletor de pastas (`showDirectoryPicker`) e o `<input webkitdirectory>` chegaram ao Chrome do Android na versão 132: [aviso do Chromium](https://groups.google.com/a/chromium.org/g/blink-dev/c/x3IcFv2jY6c)
+- A pergunta sobre o “upload” de uma pasta, com o Cancelar em destaque, e os arquivos de pastas ocultas, que o Chrome entrega junto: [file_select_helper.cc](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/file_select_helper.cc)
+- A permissão de uma pasta que o Chrome de computador pode lembrar desde a versão 122 (a página não fala do Android): [Chrome for Developers](https://developer.chrome.com/blog/persistent-permissions-for-the-file-system-access-api)
+- O Safari que recusa guardar arquivos no IndexedDB numa aba privada: [WebKit, bug 156347](https://bugs.webkit.org/show_bug.cgi?id=156347)
 
 ### Artistas separados (versão 1.3)
 

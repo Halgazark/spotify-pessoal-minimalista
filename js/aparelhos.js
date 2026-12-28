@@ -345,6 +345,8 @@
     }
   }
   V.on('sync', repaint);
+  // Ajustes está na tela, e nada por cima dele: é onde aparece o botão "Permitir o microfone".
+  const rowSeen = () => !!UI.route && UI.route.v === 'ajustes' && !document.getElementById('app').inert;
   setInterval(() => {
     repaint(); // "visto há 5 min"
     if (looked && !gear.camera && !gear.microphone && rowSeen()) look(); // um fone ligado sem o navegador avisar
@@ -632,8 +634,9 @@
           if (c) done(c);
           else say('Este link não é um código da Trilha. No computador, toque em “Copiar link” e cole aqui.');
         };
+        const send = `No computador, toque em “Copiar link”, mande para este ${u.kind()} (pelo WhatsApp, por exemplo) e cole aqui.`;
         show.addEventListener('click', () => {
-          showPaste(`No computador, toque em “Copiar link”, mande para este ${u.kind()} (pelo WhatsApp, por exemplo) e cole aqui.`);
+          showPaste(send);
           input.focus();
         });
         paste.querySelector('[data-paste]').addEventListener('click', tryPaste);
@@ -665,7 +668,10 @@
         if (!det) {
           stop();
           box.querySelector('.scan').hidden = true;
-          return showPaste(`Este navegador não lê códigos pela câmera. Use o app da câmera do ${u.kind()} e toque no link, ou cole o link aqui.`);
+          // No app instalado do iPhone, o app da câmera não serve: o link abriria no navegador, que tem outra biblioteca.
+          const app = V.pwa.ios && V.pwa.standalone();
+          box.querySelector('.scan-help').hidden = app; // “aponte para o código”
+          return showPaste(app ? `Aqui a Trilha não lê códigos pela câmera. ${send}` : `Este navegador não lê códigos pela câmera. Use o app da câmera do ${u.kind()} e toque no link, ou cole o link aqui.`);
         }
         say('Aponte para o código que aparece no computador.');
         let other = 0;
@@ -865,7 +871,7 @@
     try {
       const go = direct || await UI.dialog({
         title: 'Conectar aparelhos?',
-        body: '<p>Este link conecta este aparelho ao que mostrou o código, como o seu computador. Conectados, os dois passam a ter as mesmas curtidas, playlists, curvas do equalizador e estatísticas, e você escolhe quais músicas trazer de lá.</p>',
+        body: `<p>Este link conecta este aparelho ao que mostrou o código, como o seu computador. Conectados, os dois passam a ter as mesmas curtidas, playlists, curvas do equalizador e estatísticas, e você escolhe quais músicas trazer de lá.</p>${V.pwa.homeFirst() ? '<p>Por este link, as músicas vão ficar só nesta aba do navegador. Para usar a Trilha pela Tela de Início, instale antes (veja como em Ajustes → Aplicativo) e conecte por lá.</p>' : ''}`,
         actions: [
           { label: 'Cancelar', value: false },
           { label: 'Conectar', primary: true, value: true },

@@ -11,7 +11,9 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-Na [versão **2.2.1**](docs/HISTORICO.md#versão-221), **Letras** usa o espaço do verso do mini player para mostrar mais do encarte. O botão de compartilhar mostra só o ícone nas duas interfaces. Durante uma transferência de músicas, toque na porcentagem no alto ou abra o **⋯** com o anel de progresso para consultar os detalhes e parar o envio.
+A [versão **2.2.2**](docs/HISTORICO.md#versão-222) prepara a Trilha para celulares de outras pessoas. No Android, **Adicionar pasta** copia as músicas, e elas tocam sem depender da pasta. No iPhone, a Trilha ensina a instalar antes de adicionar as primeiras músicas. Quando o navegador não consegue guardar uma música, um aviso conta. E saiu um erro que aparecia depois de uma falha na conexão entre aparelhos.
+
+Na [versão 2.2.1](docs/HISTORICO.md#versão-221), **Letras** usa o espaço do verso do mini player para mostrar mais do encarte. O botão de compartilhar mostra só o ícone nas duas interfaces. Durante uma transferência de músicas, toque na porcentagem no alto ou abra o **⋯** com o anel de progresso para consultar os detalhes e parar o envio.
 
 A [versão **2.2**](docs/HISTORICO.md#versão-22) permite usar a Trilha inteira pelo **Modo CD**. Abra pelo botão de CD do player ou em **Ajustes → Interface ao abrir**. A tecla **V** alterna as interfaces no computador.
 
@@ -24,7 +26,7 @@ A **2.0.1** corrige o que uma revisão do app inteiro encontrou: gasta menos bat
 
 A [versão 2.1.2](docs/HISTORICO.md#versão-212) protege a fila durante a abertura, confere o que sumiu de uma pasta antes de remover músicas e avisa quando só parte de um backup foi restaurada.
 
-**Para testar com amigos no computador**, mande apenas o `trilha-2.2.1-teste.zip`. O [roteiro](docs/TESTE.txt) acompanha o app. Basta extrair tudo e abrir `index.html` no Chrome ou Edge. Cada pessoa usa músicas próprias. Guarde seu backup e seu código de conexão para você. O site e o app Android só recebem a nova versão depois da publicação.
+**Para testar com amigos no computador**, mande apenas o `trilha-2.2.2-teste.zip`. O [roteiro](docs/TESTE.txt) acompanha o app. Basta extrair tudo e abrir `index.html` no Chrome ou Edge. Cada pessoa usa músicas próprias. Guarde seu backup e seu código de conexão para você. O site e o app Android só recebem a nova versão depois da publicação.
 
 Na [versão 2.1.1](docs/HISTORICO.md#versão-211), a barra do **Modo CD** tem segmentos na cor do visor. Toque ou arraste para escolher um trecho. O visor alterna entre o tempo que passou e o que falta. Ao abrir a letra inteira, os dois lados da barra mostram o tempo decorrido e a duração.
 
@@ -200,5 +202,5 @@ A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem el
 ### Onde o projeto está
 
 - **A versão atual** está em `js/util.js`, e o que ela trouxe, no fim de `docs/HISTORICO.md`.
-- **O que nunca foi testado:** um celular e um Windows de verdade (só emulados, no Chromium), iPhone, Firefox e Safari. O resto está em "Limitações conhecidas", no `AGENTS.md`.
+- **O que nunca foi testado:** um celular e um Windows de verdade (só emulados, no Chromium), iPhone, Firefox e Safari. A importação da 2.2.2 passou também no WebKitGTK, que usa o mesmo motor do Safari, no Linux. O resto está em "Limitações conhecidas", no `AGENTS.md`.
 - **Ideias guardadas:** o fim do `AGENTS.md`. Pergunte antes de começar uma.

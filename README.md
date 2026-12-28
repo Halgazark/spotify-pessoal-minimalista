@@ -85,7 +85,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 | Aparelho | Navegador | Como instalar |
 | --- | --- | --- |
 | **Android** | Chrome | Abra o endereço e toque em **⋮ → Instalar app** (ou em **Ajustes → Aplicativo → Instalar**, dentro da Trilha). O ícone aparece na tela inicial. |
-| **iPhone e iPad** | Safari | Toque em **Compartilhar → Adicionar à Tela de Início**. |
+| **iPhone e iPad** | Safari | Toque em **Compartilhar → Adicionar à Tela de Início** antes de adicionar músicas: o app instalado tem uma biblioteca só dele, separada da aba do Safari. Se o botão Compartilhar não estiver à vista, ele fica no menu ao lado do endereço. |
 | **Windows** | Edge ou Chrome | Clique no ícone de instalar na barra de endereço (ou em **Ajustes → Aplicativo → Instalar**). No Edge, também em **… → Aplicativos → Instalar este site como um aplicativo**. A Trilha entra no menu Iniciar e pode ser fixada na barra de tarefas. |
 | macOS e Linux | Chrome ou Edge (no Mac, também Safari: **Arquivo → Adicionar ao Dock**) | Igual ao Windows. |
 
@@ -93,7 +93,8 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 - **Adicionar músicas:**
   - no computador (Chrome ou Edge), **Adicionar pasta** vincula a pasta: as músicas ficam onde estão e o navegador pede para confirmar o acesso a cada sessão;
-  - no celular, **Escolher arquivos** copia as músicas para o app.
+  - no celular e no tablet, **Adicionar pasta** e **Escolher arquivos** copiam as músicas para o app (2.2.2). No Android, o Chrome pergunta se pode fazer o “upload” dos arquivos da pasta: confirme, porque a cópia fica no próprio aparelho e nada vai para a internet;
+  - numa aba privada ou anônima, nada fica guardado. A Trilha avisa quando o navegador recusa uma música.
 - **Abrir pelo Windows:** clique com o botão direito numa música → **Abrir com → Trilha**. Na primeira vez, o navegador pede permissão. A música entra na biblioteca (copiada) e começa a tocar, na janela que já estiver aberta.
 - **Atalhos do ícone:** com o botão direito no ícone da barra de tarefas (ou tocando e segurando no Android), há atalhos para Retrospectiva, Buscar e Curtidas.
 - **Voltar, no Android** (1.7): o botão ou o gesto de voltar fecha o que está aberto por cima (um menu, a letra, o Modo CD) e, sem nada aberto, volta uma tela. Só sai da Trilha quando não há mais para onde voltar.
@@ -104,7 +105,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 **Cuidados**
 
-- **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app. É uma limitação antiga do iOS com apps da web ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)). Para ouvir com a tela bloqueada, use a Trilha numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra a Trilha por lá pelo menos uma vez por semana e mantenha um backup.
+- **iPhone e iPad:** escolha entre o app da Tela de Início e a aba do Safari antes de adicionar músicas, porque um não vê a biblioteca do outro. A Trilha explica isso na primeira vez (2.2.2). Aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app: o defeito antigo foi corrigido no iOS 15.4 ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)), mas há quem conte que, no iOS 26, a música seguinte não começa com a tela bloqueada ([MacRumors](https://forums.macrumors.com/threads/ios-26-audio-issues-in-web-apps.2466839)). Se acontecer com você, use a Trilha numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra a Trilha por lá pelo menos uma vez por semana e mantenha um backup.
 - **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para conectar o celular ao computador, use a Trilha pelo site nos dois. Para levar curtidas, playlists e histórico, use **Ajustes → Exportar backup** no antigo. No novo, **primeiro adicione as músicas** e só então use **Restaurar backup**. Confira o total de faixas reconhecidas. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
 - **Firefox no computador** não instala apps da web: use o Chrome ou o Edge.
 - **No Android, o `trilha.apk`** (seção seguinte) divide a biblioteca com o Chrome: ele, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. O `trilha-2.0-android.apk` tem a própria biblioteca.
@@ -190,7 +191,7 @@ O Google planeja estender a verificação para o mundo todo em 2027.
 
 Cada pessoa começa com os álbuns de exemplo e adiciona as próprias músicas. **Mantenha o backup e o QR de conexão em particular.** O backup contém dados de escuta e nomes de arquivos. Use **Ajustes → Seus aparelhos** apenas entre seus próprios dispositivos.
 
-**Depois de publicar e conferir a versão em Ajustes**, envie o [link da Trilha](https://halgazark.github.io/spotify-pessoal-minimalista/). No computador e no Android, o Chrome oferece a instalação. No iPhone e no iPad, use o Safari e escolha **Compartilhar → Adicionar à Tela de Início**. O APK também abre o site publicado. O arquivo local e o site podem ter bibliotecas separadas.
+**Depois de publicar e conferir a versão em Ajustes**, envie o [link da Trilha](https://halgazark.github.io/spotify-pessoal-minimalista/). No computador e no Android, o Chrome oferece a instalação. No iPhone e no iPad, use o Safari e escolha **Compartilhar → Adicionar à Tela de Início** antes de adicionar músicas: o app instalado não vê as que ficaram na aba. O APK também abre o site publicado. O arquivo local e o site podem ter bibliotecas separadas.
 
 ### Adicionar músicas
 
@@ -198,9 +199,9 @@ Use o botão **Adicionar** (pasta ou arquivos) ou arraste arquivos e pastas para
 
 | Modo | Quando | O que acontece |
 | --- | --- | --- |
-| **Pasta vinculada** | Chrome ou Edge, com a Trilha aberta como página principal (arquivo local ou servidor) | O app guarda só o "endereço" da pasta e lê os arquivos onde estão. Não ocupa espaço. O navegador pede para confirmar o acesso a cada sessão. Em Ajustes dá para "Ler de novo" (pega músicas novas e tira as apagadas; se sumirem muitas de uma vez, pergunta antes) ou desvincular. |
-| **Cópia na Trilha** | Demais casos (inclusive dentro de um artefato) | Os arquivos são copiados para o IndexedDB e ficam disponíveis sempre, mesmo sem a pasta. |
-| **Só nesta sessão** | Quando não cabe no espaço livre ou a pessoa escolhe | Nada é copiado. Na próxima visita as músicas aparecem como indisponíveis até a pasta ser adicionada de novo. Curtidas, playlists e contagens continuam guardadas. |
+| **Pasta vinculada** | Chrome ou Edge no computador, com a Trilha aberta como página principal (arquivo local ou servidor) | O app guarda só o "endereço" da pasta e lê os arquivos onde estão. Não ocupa espaço. O navegador pede para confirmar o acesso a cada sessão. Em Ajustes dá para "Ler de novo" (pega músicas novas e tira as apagadas; se sumirem muitas de uma vez, pergunta antes) ou desvincular. |
+| **Cópia na Trilha** | Demais casos (inclusive no celular e dentro de um artefato) | Os arquivos são copiados para o IndexedDB e ficam disponíveis sempre, mesmo sem a pasta. |
+| **Só nesta sessão** | Quando não cabe no espaço livre, a pessoa escolhe ou o navegador recusa guardar (numa aba privada, por exemplo; um aviso conta quantas) | Nada é copiado. Na próxima visita as músicas aparecem como indisponíveis até a pasta ser adicionada de novo. Curtidas, playlists e contagens continuam guardadas. |
 
 Se a importação passar de 2 GB, ou do espaço livre, o app pergunta qual modo usar.
 

@@ -478,7 +478,55 @@ await L.setArt('r', 'a', null);
   eq([...L.tracks.values()].map((t) => [t.title, t.cover]).sort(), [['Dois', capa], ['Três', null], ['Um', capa]].sort(), 'a imagem da pasta do álbum vale para as pastas dos discos dele, e só para elas');
   await L.unlinkRoot(d.root.id);
   L.covers.clear();
+
+  // O navegador que não guarda o áudio, sem ser por falta de espaço: as abas privadas do Safari não guardam arquivos (WebKit, bug 156347).
+  clearSongs();
+  L.session.clear();
+  const [put, putMany] = [V.store.put, V.store.putMany];
+  const nega = (loja, nome) => {
+    const erro = () => Promise.reject(new DOMException('Error preparing Blob/File data to be stored in object store', nome));
+    V.store.put = (s, x) => (s === loja ? erro() : put(s, x));
+    V.store.putMany = (s, x) => (s === loja ? erro() : putMany(s, x));
+  };
+  const aceita = () => ([V.store.put, V.store.putMany] = [put, putMany]);
+  const soltas = await Promise.all([['Cais.wav', 8700], ['Duna.wav', 8800], ['Foz.wav', 8900]].map(async ([n, x]) => ({ path: 'Soltas/' + n, file: await arquivo(n, wav(x)).getFile() })));
+  const adiciona = async (list = soltas, mode = 'copy') => {
+    const j = await L.importEntries(list, { mode });
+    return [j.added, j.updated, j.failed, j.quota, j.unsaved, [...L.tracks.values()].map((t) => t.src).join()];
+  };
+  nega('media', 'UnknownError');
+  eq(await adiciona(), [3, 0, 0, false, 3, 'session,session,session'], 'áudio recusado: entram só nesta sessão, e a conta diz quantas');
+  eq(await adiciona(), [0, 3, 0, false, 3, 'session,session,session'], 'adicionadas de novo, e recusadas de novo: a conta continua dizendo');
+  aceita();
+  eq(await adiciona(), [0, 3, 0, false, 0, 'blob,blob,blob'], 'quando o navegador aceita, ficam guardadas');
+  nega('media', 'UnknownError');
+  eq(await adiciona(), [0, 3, 0, false, 0, 'blob,blob,blob'], 'as que já estavam guardadas não contam');
+  clearSongs();
+  eq(await adiciona(soltas, 'session'), [3, 0, 0, false, 0, 'session,session,session'], 'quem escolheu “só nesta sessão” não recebe o aviso');
+  clearSongs();
+  nega('media', 'QuotaExceededError');
+  eq(await adiciona(), [3, 0, 0, true, 0, 'session,session,session'], 'a falta de espaço continua com o aviso dela');
+  clearSongs();
+  nega('tracks', 'UnknownError');
+  eq(await adiciona(), [3, 0, 0, false, 3, 'blob,blob,blob'], 'o áudio ficou, e os dados da música não: na próxima abertura ela não estaria na lista');
+  aceita();
+  clearSongs();
+  await vincula(pasta('Soltas', soltas.map((x) => ({ kind: 'file', name: x.file.name, getFile: async () => x.file }))));
+  nega('media', 'UnknownError');
+  eq(await adiciona(), [0, 3, 0, false, 0, 'handle,handle,handle'], 'as de uma pasta vinculada continuam vinculadas, e não contam');
+  aceita();
+  for (const id of [...L.roots.keys()]) await L.unlinkRoot(id);
+
+  // Num Android, “Adicionar pasta” copia: o Chrome de lá também tem o seletor de pastas do computador (desde a versão 132).
+  eq(L.canLink(), true, 'no computador, a pasta é vinculada');
+  V.u.ANDROID = true;
+  eq(L.canLink(), false, 'no Android, é copiada');
+  V.u.ANDROID = false;
   delete globalThis.showDirectoryPicker;
+
+  // O <input> de pasta entrega também o que está em pastas ocultas (a lixeira de um gerenciador de arquivos, por exemplo).
+  const nomes = ['Música/a.mp3', 'Música/.lixeira/b.mp3', 'Música/.c.mp3', 'Música/Disco/._d.mp3', '.guardadas/e.mp3', 'f.mp3'];
+  eq(L.classify(nomes.map((path) => ({ path }))).audio.map((e) => e.path), ['Música/a.mp3', '.guardadas/e.mp3', 'f.mp3'], 'arquivos e pastas ocultas ficam de fora, menos a pasta que a pessoa escolheu');
 }
 
 /* o Mix do dia e o Redescubra são os mesmos o dia inteiro, mesmo que a biblioteca mude no meio */

@@ -87,12 +87,16 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 
 | Fonte | Função | Observação |
 | --- | --- | --- |
-| Botão "Adicionar pasta" com File System Access | `L.pickRoot()` e `L.scanRoot(root)` | Só Chrome/Edge na página principal (`L.canLink()`). Lê a pasta recursivamente com `walk()`. Uma pasta de dentro que o sistema não abre fica de fora, e a leitura segue |
-| Botão "Adicionar pasta" sem File System Access | `<input webkitdirectory>` → `L.fromFileList` | `path` vem de `webkitRelativePath` |
+| Botão "Adicionar pasta" com File System Access | `L.pickRoot()` e `L.scanRoot(root)` | Só Chrome/Edge de computador, na página principal (`L.canLink()`). Lê a pasta recursivamente com `walk()`. Uma pasta de dentro que o sistema não abre fica de fora, e a leitura segue |
+| Botão "Adicionar pasta" sem File System Access, e sempre no Android (2.2.2) | `<input webkitdirectory>` → `L.fromFileList` | `path` vem de `webkitRelativePath` |
 | Botão "Escolher arquivos" | `<input multiple>` → `L.fromFileList` | `path` é só o nome do arquivo |
 | Arrastar e soltar | `L.fromDrop(dataTransfer)` | Percorre pastas com `webkitGetAsEntry` |
 
-`L.classify(entries)` separa a lista em três grupos e ignora arquivos ocultos (`.algo`, `._algo`):
+**No Android, a pasta é copiada (2.2.2).** O Chrome de lá tem o seletor de pastas desde a versão 132, e até a 2.2.1 a Trilha vinculava a pasta: as músicas dependiam dela e de uma permissão. Com o `<input webkitdirectory>`, o Chrome pergunta se pode fazer o “upload” dos arquivos, com o Cancelar em destaque. `addFolder` avisa antes que nada sai do aparelho (toast com a chave `pasta`), e o aviso some quando a pessoa responde (`change` ou `cancel`).
+
+**No iPhone e no iPad**, os dois botões podem perguntar antes de abrir a escolha dos arquivos (`V.pwa.homeFirst()`, 13.6).
+
+`L.classify(entries)` separa a lista em três grupos e ignora arquivos ocultos (`.algo`, `._algo`) e tudo o que está numa pasta oculta (`.algo/`, 2.2.2: o `<input webkitdirectory>` entrega essas pastas junto, e `walk()` já as pulava):
 - `audio`: as músicas;
 - `images`: imagens agrupadas por pasta;
 - `lrcs`: letras indexadas por pasta e nome do arquivo.
@@ -108,7 +112,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
 
 ### 2.3 `L.importEntries(entries, { mode, rootId })`
 
-1. Cria o `job` (`{ total, done, added, updated, twins, better, same, failed, cancel, quota, mode, rootId }`) e o guarda em `L.importing`. Uma importação nova cancela a anterior (por isso "Permitir acesso", em `app.js`, lê as pastas vinculadas uma de cada vez), e "Limpar tudo" (`L.clearAll`) cancela a que estiver rodando e espera as músicas que já estavam sendo lidas, para nada voltar depois de limpar. Desde a 1.8.1, ele faz o mesmo com as que chegam de outro aparelho (`V.sync.reset`, 16.4) e esvazia a memória antes do banco: na ordem contrária, uma curtida ou um play dado enquanto o banco apagava gravava a música de novo, sem o arquivo. `removeTracks` segue a mesma ordem, e a tela e a fila ficam sabendo na hora. Menos no modo `session`, pede armazenamento persistente (`V.store.persist()`; até a 1.7.1, só no modo `copy`: quem vinculava uma pasta ficava sem proteção).
+1. Cria o `job` (`{ total, done, added, updated, twins, better, same, failed, cancel, quota, unsaved, mode, rootId }`) e o guarda em `L.importing`. Uma importação nova cancela a anterior (por isso "Permitir acesso", em `app.js`, lê as pastas vinculadas uma de cada vez), e "Limpar tudo" (`L.clearAll`) cancela a que estiver rodando e espera as músicas que já estavam sendo lidas, para nada voltar depois de limpar. Desde a 1.8.1, ele faz o mesmo com as que chegam de outro aparelho (`V.sync.reset`, 16.4) e esvazia a memória antes do banco: na ordem contrária, uma curtida ou um play dado enquanto o banco apagava gravava a música de novo, sem o arquivo. `removeTracks` segue a mesma ordem, e a tela e a fila ficam sabendo na hora. Menos no modo `session`, pede armazenamento persistente (`V.store.persist()`; até a 1.7.1, só no modo `copy`: quem vinculava uma pasta ficava sem proteção).
 2. Três *workers* em paralelo tiram arquivos da fila. Para cada arquivo:
    1. Arquivo com 0 byte vira erro ("vazio ou ilegível").
    2. Calcula o id (veja "Música" no AGENTS.md). Se a música já existe com o mesmo `size` e `mtime`, **não relê** as tags (conta como `updated`).
@@ -136,7 +140,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
       - `link` → `media: { id, handle }`;
       - `session` → `L.session`, só em memória.
 
-      Se o navegador recusar por falta de espaço, aquela música cai para `session` e `job.quota` liga o aviso.
+      Se o navegador recusar, aquela música cai para `session`. Por falta de espaço, `job.quota` liga o aviso. Por outro motivo (2.2.2), ela conta em `job.unsaved`, como as que não entraram em `tracks`, e o aviso diz quantas só tocam até a Trilha fechar e o que fazer. É o caso das abas privadas do Safari: o banco abre e guarda os textos, mas recusa os arquivos ([WebKit, bug 156347](https://bugs.webkit.org/show_bug.cgi?id=156347)).
 3. A cada 30 músicas, grava o lote em `tracks` (só as que ainda estão em `L.tracks`: uma música removida enquanto esperava o lote não volta ao banco). Os índices (`L.changed()`) são refeitos no máximo a cada 2 s, e sempre no fim: numa biblioteca grande, refazer a cada lote tomava a maior parte do tempo. A tela se redesenha 1,5 s depois de cada mudança, mas espera a pessoa parar de rolar, tocar ou digitar, e o foco volta para o mesmo controle.
 4. No fim:
    - se havia exemplos e entrou alguma música real, os exemplos saem (`removeDemo`);
@@ -159,6 +163,7 @@ Todas as fontes produzem a mesma lista de **entradas**: `{ path, file }` ou `{ p
    - Nos dois casos, `ui.js` mostra um toast com o botão "Permitir".
    - Ajustes mostra "permitir acesso" ao lado de cada pasta sem permissão.
 4. `unlinkRoot(id)` tira a pasta, para a leitura dela que estiver em andamento (para não pôr músicas de volta), tira as músicas e apaga o registro. Os arquivos no disco nunca são tocados.
+5. **No Android** (2.2.2), nenhuma pasta nova é vinculada, e as vinculadas até a 2.2.1 continuam sendo lidas, com a permissão. Quando a pessoa adiciona a mesma pasta de novo, o id de cada música é o mesmo (vem do endereço e do tamanho), e ela vira cópia com a curtida, as contagens e as playlists. “Ler de novo” não volta atrás (`kept`), e a pasta que ficou sem nenhuma música vinculada sai de `roots` (`freed`): sem isso, a Trilha pediria a permissão dela a cada abertura, à toa.
 
 ## 3. Leitor de tags (`js/tags.js`)
 
@@ -661,7 +666,7 @@ A seção `#desk-set` tem dois corpos: `#desk-body` (app do Claude, `platform.js
 | Rodando como app (`V.pwa.standalone()`, veja 13.7) | "Você está no app instalado", e no computador como usar o "Abrir com" |
 | O navegador mandou `beforeinstallprompt` | "Instalar a Trilha" com o botão Instalar (`data-act="pwa-install"`). O evento é guardado com `preventDefault()` e o botão chama `prompt()` |
 | Acabou de instalar (`appinstalled`) | Toast e "Trilha instalada" |
-| iPhone ou iPad, no Safari | O caminho "Compartilhar → Adicionar à Tela de Início" e o aviso da tela bloqueada |
+| iPhone ou iPad, no Safari | O caminho "Compartilhar → Adicionar à Tela de Início", a biblioteca à parte (2.2.2) e o aviso da tela bloqueada |
 | Outros (Firefox de computador, já instalado, convite ainda não chegou) | Nada |
 
 O Chrome só manda o `beforeinstallprompt` depois de algum uso da página; o menu do navegador oferece "Instalar" de qualquer jeito.
@@ -678,13 +683,22 @@ O Chrome só manda o `beforeinstallprompt` depois de algum uso da página; o men
 
 O IndexedDB é por origem. O app no endereço `https` não vê a biblioteca do artefato nem a do `file://`. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele, e o app de `android/player` também (17.7). Para mudar de endereço: backup (curtidas, playlists, contagens e diário) e adicionar as músicas de novo, que são reconhecidas pelo caminho e pelo tamanho.
 
+**No iPhone e no iPad, instalar vem antes de adicionar (2.2.2).** Quem adiciona na aba do Safari e instala depois encontra o app vazio. `V.pwa.homeFirst()` diz se é hora de explicar: iOS, numa aba do navegador e sem nenhuma música da pessoa (as de exemplo não contam). Aí, “Adicionar pasta” e “Escolher arquivos” abrem `V.pwa.askHome()`, com os três passos e dois botões:
+
+- **“Vou instalar”** fecha a janela, e nada mais;
+- **“Adicionar aqui”** abre a escolha dos arquivos. A pergunta não volta: nesta visita, pela resposta (`here`); depois, porque já há músicas na aba.
+
+O Safari só abre a escolha dos arquivos dentro do toque da pessoa. A resposta do diálogo chega numa microtarefa desse mesmo toque: não ponha nenhuma espera entre ela e o `click()` do `<input>`.
+
+Os aparelhos conectados seguem a mesma ideia (16.10). Pelo link do QR, “Conectar aparelhos?” avisa que as músicas ficariam só na aba. No app instalado, “Ler código” manda colar o link: nenhum link abre o app da Tela de Início, e o da câmera iria para o Safari, com a outra biblioteca.
+
 ### 13.7 Limites
 
-- **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando a pessoa troca de app. É um problema antigo do WebKit com apps da web (bug 198277); numa aba do Safari, a música continua. A seção de Ajustes avisa. Em troca, o Safari pode apagar os dados (IndexedDB incluído) de um site que passa 7 dias de uso do Safari sem ser aberto, e o app da Tela de Início conta os dias à parte. O app pede armazenamento persistente (`navigator.storage.persist()`) ao copiar músicas, mas o navegador decide se concede.
+- **iPhone e iPad:** aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando a pessoa troca de app; numa aba do Safari, a música continua. O defeito antigo do WebKit (bug 198277) foi corrigido no iOS 15.4, mas há relatos, no iOS 26, de a música seguinte não começar com a tela bloqueada (`docs/REFERENCIAS.md`). Nada disso foi conferido num iPhone de verdade. Ajustes e a janela que ensina a instalar avisam. Em troca, o Safari pode apagar os dados (IndexedDB incluído) de um site que passa 7 dias de uso do Safari sem ser aberto, e o app da Tela de Início conta os dias à parte. O app pede armazenamento persistente (`navigator.storage.persist()`) ao copiar músicas, mas o navegador decide se concede.
 - **"Rodando como app"** (`V.pwa.standalone()`): só `display-mode: standalone` ou `window-controls-overlay`, ou `navigator.standalone` no iPhone. `fullscreen` fica de fora porque também vale para F11 numa aba comum.
 - **"Abrir com" e atalhos do ícone:** Chrome e Edge de computador. No Android, o app abre pelo ícone, e as músicas entram por "Escolher arquivos".
 - **Firefox de computador:** não instala apps da web.
-- **Pasta vinculada no celular:** o Android e o iPhone não têm o seletor de pastas do Chrome de computador; as músicas são copiadas para o app.
+- **Pasta vinculada no celular:** não há. O iPhone não tem o seletor de pastas do Chrome, e no Android a Trilha não o usa (2.1): as músicas são copiadas para o app.
 
 ## 14. Fotos e capas da internet (`js/artwork.js`)
 
@@ -1018,8 +1032,8 @@ As mudanças vindas do par passam por `quiet()`: os eventos que elas disparam (`
 - **Redesenho** (`repaint`, só com Ajustes aberto): o motor avisa por `sync` (agrupado em 80 ms) e pelo gancho `progress` (no máximo 4 vezes por segundo, `tick`); também a cada 30 s ("visto há 5 min") e quando a internet cai ou volta. A seção só é refeita quando muda a estrutura (`sig`: os pares, a disponibilidade, as cópias apagadas), devolvendo o foco ao mesmo botão; o resto (estado, barra, regra) muda no lugar, e os botões da falha só quando muda o que eles oferecem (`fixKey`).
 - **Andamento entre aparelhos (2.2.1).** `S.ui.progress` agrupa as atualizações em no máximo quatro por segundo. `paintTransfer` mantém o mesmo par enquanto estiver ativo. A porcentagem vem dos bytes ou, sem esse total, da contagem de faixas. `#sync-progress` fica no cabeçalho, oculto em Ajustes. Nos dois players a classe `transferring` desenha o anel no ⋯ e `progressItems()` acrescenta a opção no menu. `progress()` abre um `UI.dialog` que acompanha o par até o fim. Fechar devolve o foco. Parar verifica o ID antes de chamar `stop`. As importações locais continuam com `#task` e `cancel-import`.
 - **Enquanto tenta de novo** (1.7), o cartão continua mostrando o motivo e os botões da última falha: as tentativas vêm uma atrás da outra, e o que fazer não pode sumir a cada uma.
-- **Diálogos:** o do QR (`invite`: "Conectar outro aparelho"), com "Copiar link" e o estado ("Esperando o outro aparelho…", "Aparelho encontrado…", "Os servidores de conexão não respondem…" depois de 8 s sem nenhum relay); "Ler código" (`scan`, abaixo); "Conectar aparelhos?" e "Conectando…" (`join`; `join(código, true)`, vindo do leitor, não pergunta: a pessoa acabou de apontar a câmera para o código); "Quais músicas trazer?" (`askRule`); os erros do `join` (`JOIN_ERR`); "Detalhes da conexão" (`copyDetails`, quando a área de transferência não aceita).
-- **Ler código** (`scan`, 1.6): o vídeo da câmera traseira (`getUserMedia({ video: { facingMode: 'environment' } })`) num quadrado (`.scan`, com a moldura `.scan-frame`) e o leitor de QR do próprio navegador (`BarcodeDetector`, formato `qr_code`; o Chrome do Android tem), procurando a cada 180 ms. `codeOf(texto)` aceita o link com `#parear=` (20 a 30 caracteres base64url) ou o código sozinho (22); outro QR mostra "Esse código não é da Trilha…" e continua procurando. Sem câmera, sem leitor ou com a câmera negada, o diálogo explica e abre "Colar o link" (`.scan-paste`). Fechar o diálogo desliga a câmera (`track.stop()`). Ligar a câmera também grava `perm.camera = 'granted'`: é a mesma permissão que resolve a conexão direta (16.11).
+- **Diálogos:** o do QR (`invite`: "Conectar outro aparelho"), com "Copiar link" e o estado ("Esperando o outro aparelho…", "Aparelho encontrado…", "Os servidores de conexão não respondem…" depois de 8 s sem nenhum relay); "Ler código" (`scan`, abaixo); "Conectar aparelhos?" e "Conectando…" (`join`; `join(código, true)`, vindo do leitor, não pergunta: a pessoa acabou de apontar a câmera para o código; numa aba do iPhone ainda sem músicas, avisa que elas ficariam só ali, 13.6); "Quais músicas trazer?" (`askRule`); os erros do `join` (`JOIN_ERR`); "Detalhes da conexão" (`copyDetails`, quando a área de transferência não aceita).
+- **Ler código** (`scan`, 1.6): o vídeo da câmera traseira (`getUserMedia({ video: { facingMode: 'environment' } })`) num quadrado (`.scan`, com a moldura `.scan-frame`) e o leitor de QR do próprio navegador (`BarcodeDetector`, formato `qr_code`; o Chrome do Android tem), procurando a cada 180 ms. `codeOf(texto)` aceita o link com `#parear=` (20 a 30 caracteres base64url) ou o código sozinho (22); outro QR mostra "Esse código não é da Trilha…" e continua procurando. Sem câmera, sem leitor ou com a câmera negada, o diálogo explica e abre "Colar o link" (`.scan-paste`). Sem leitor, o texto sugere também o app da câmera, menos no app instalado do iPhone (13.6). Fechar o diálogo desliga a câmera (`track.stop()`). Ligar a câmera também grava `perm.camera = 'granted'`: é a mesma permissão que resolve a conexão direta (16.11).
 - **Falta a permissão do Android** (1.6.2): o cartão mostra o estado normal ("Aberto agora") e o motivo, mesmo com uma tentativa em andamento, que não vai dar. Fora de Ajustes, `offerLan` mostra uma vez por abertura o aviso "Para trocar músicas com o …, falta uma permissão do Android.", com o botão "Permitir", por 20 s.
 - **Avisos ao terminar** (`S.ui.done`): quem tocou em "Parar" ou desconectou (`parado`, `fechado`) não lê nada; até a 1.8, quem desconectava no meio lia "O envio parou em… Ele continua quando os dois estiverem abertos", nos dois aparelhos. Uma falha de "Sincronizar agora" com motivo conhecido (`netWhy`) diz "Veja em Ajustes → Seus aparelhos o que fazer."
 - **Ganchos em outras telas:** a confirmação de "Remover da biblioteca" diz o que acontece nos aparelhos (`removeNote`); "Apagar histórico de escuta" e "Limpar a biblioteca" avisam que valem para os aparelhos conectados (`app.js`); Início e Retrospectiva se refazem no evento `synced`.

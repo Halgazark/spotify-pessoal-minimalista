@@ -2037,6 +2037,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const hideTask = () => ($('#task').hidden = true);
 
   async function addFolder() {
+    if (V.pwa.homeFirst() && !(await V.pwa.askHome())) return; // no iPhone, instalar vem antes
     if (L.canLink()) {
       let root = null;
       try {
@@ -2059,9 +2060,14 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         }
       }
     }
+    // O Chrome do Android pergunta se pode fazer “upload” da pasta escolhida, com o Cancelar em destaque. Dito antes, não assusta.
+    if (u.ANDROID && !V.nativo.on) toast(`Se o navegador perguntar sobre “upload”, pode confirmar: a cópia fica neste ${u.kind()} e nada vai para a internet.`, { key: 'pasta', ms: 30000 });
     $('#in-folder').click();
   }
-  const addFiles = () => $('#in-files').click();
+  async function addFiles() {
+    if (V.pwa.homeFirst() && !(await V.pwa.askHome())) return;
+    $('#in-files').click();
+  }
   const addItems = () => [
     { label: 'Adicionar pasta…', icon: 'folder', run: () => void UI.addFolder() },
     { label: 'Escolher arquivos…', icon: 'file', run: () => void UI.addFiles() },
@@ -2127,6 +2133,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (job.cancel) parts.unshift('Importação interrompida');
     toast(parts.join(' · ') || 'Pronto', { ms: 5000 });
     if (job.quota) toast('Falta espaço neste aparelho: as músicas que não couberam tocam só até você fechar a Trilha.', { ms: 9000 });
+    else if (job.unsaved)
+      toast(`Não consegui guardar ${u.plural(job.unsaved, 'música: ela toca', 'músicas: elas tocam')} só até você fechar a Trilha. ${V.pwa.standalone() ? 'Tente adicionar de novo.' : 'Numa aba privada ou anônima, nada fica guardado: abra a Trilha numa aba comum e adicione de novo.'}`, { keep: true, ms: 15000 });
     if (job.mode === 'session' && !V.store.persistent) toast('Este navegador não deixa guardar dados aqui: a biblioteca dura até fechar a página.', { ms: 8000 });
   }
   V.on('import', (job) => {
@@ -2134,7 +2142,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     showTask(job.mode === 'link' ? 'Lendo a pasta' : 'Adicionando músicas', `${u.num(job.done)} de ${u.num(job.total)}`, job.done / job.total);
   });
   for (const id of ['in-folder', 'in-files']) {
+    const answered = () => $('#toasts [data-key="pasta"]')?.remove();
+    $('#' + id).addEventListener('cancel', answered);
     $('#' + id).addEventListener('change', (e) => {
+      answered();
       const files = [...e.target.files];
       e.target.value = '';
       if (files.length) importFlow(L.fromFileList(files));
