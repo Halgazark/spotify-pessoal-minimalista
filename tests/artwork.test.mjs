@@ -358,6 +358,18 @@ await settle();
 eq(fetched, [], 'cópias: imagem achada sozinha com a busca desligada não é baixada');
 L.artAuto = true;
 await L.setArt('r', ar('Duplo').key, null);
+// Na edição dos amigos (V.amigos), a imagem aparece pelo endereço e nenhuma cópia é feita, nem quando a pessoa escolhe.
+eq(A.keeps, true, 'cópias: fora da edição dos amigos, as imagens são guardadas');
+A.keeps = false;
+await L.setArt('r', ar('Duplo').key, { s: pic('artist', 971), by: 'manual', at: 15 });
+fetched = [];
+A.keep('r', ar('Duplo').key, true);
+A.keepAll(true);
+await settle();
+eq([fetched, A.saving, L.artSaved(L.art.r.get(ar('Duplo').key)), ar('Duplo').photo, L.coverURL(ar('Duplo').cover)], [[], 0, false, true, pic('artist', 971)], 'amigos: a escolha aparece pelo endereço, sem baixar nem guardar cópia');
+eq(/guardada|aparelho/.test(A.statusText()), false, 'amigos: o resumo não fala de cópias no aparelho: ' + A.statusText());
+A.keeps = true;
+await L.setArt('r', ar('Duplo').key, null);
 for (const x of failing) await L.setArt('r', x.key, null);
 
 /* ---------- erros ---------- */

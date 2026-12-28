@@ -18,6 +18,8 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 **Abrir o app:** [halgazark.github.io/spotify-pessoal-minimalista](https://halgazark.github.io/spotify-pessoal-minimalista/). Abra no celular ou no computador e instale (veja [como](#instalar-no-celular-e-no-windows)).
 
+**Mandar para um amigo:** [ouvir-trilha.github.io](https://ouvir-trilha.github.io/). É a mesma Trilha, com uma página que explica como instalar (veja [Para um amigo](#para-um-amigo)).
+
 > **Quer pedir uma mudança a uma IA, ou é a IA que vai fazê-la?** Comece pelo [`COMECE-AQUI.md`](COMECE-AQUI.md).
 
 ---
@@ -185,13 +187,16 @@ O Google planeja estender a verificação para o mundo todo em 2027.
 
 **Atualizar o APK:** quase nunca é preciso. Para instalar uma versão nova do mesmo app, abra o arquivo como na primeira vez: ele entra por cima do antigo, sem desinstalar nada. Um APK novo precisa ser assinado com a mesma chave (`trilha.jks`), senão o Android não o instala por cima do antigo. A chave e a senha ficam fora do repositório. Como gerar: [`android/LEIA-ME.md`](android/LEIA-ME.md).
 
-### Para um amigo testar
+### Para um amigo
 
-**Antes da publicação**, envie o `trilha-<versão>-teste.zip`. Quem receber deve extrair a pasta inteira e abrir o `index.html` no Chrome ou Edge do computador. O [roteiro de cinco minutos](docs/TESTE.txt) vai junto como `LEIA-ME.txt`. O comando `python3 tools/empacotar.py --teste` gera esse pacote em `dist/`.
+**Mande o link:** [ouvir-trilha.github.io](https://ouvir-trilha.github.io/). A página diz o que a Trilha é, que ela não vem com músicas e como instalar em cada aparelho.
 
-Cada pessoa começa com os álbuns de exemplo e adiciona as próprias músicas. **Mantenha o backup e o QR de conexão em particular.** O backup contém dados de escuta e nomes de arquivos. Use **Ajustes → Seus aparelhos** apenas entre seus próprios dispositivos.
+- **É outra edição, com outra biblioteca.** O app é o mesmo. A diferença é que, lá, as fotos e capas do Deezer aparecem só com internet, sem ficar guardadas (veja [por quê](#fotos-e-capas-da-internet)).
+- **Continue no seu endereço.** Quem já usa a Trilha em `halgazark.github.io` tem a biblioteca lá. No endereço dos amigos, ela abriria só com os álbuns de exemplo.
+- **Cada versão só chega aos amigos depois de aprovada.** O site deles é outro repositório, e publicar neste projeto não muda nada lá.
+- **Mantenha o backup e o código de conexão em particular.** O backup traz o histórico de escuta e os nomes dos arquivos. **Ajustes → Seus aparelhos** é só para aparelhos da mesma pessoa: conectar mistura as curtidas, as playlists e as estatísticas dos dois, e desconectar depois não separa.
 
-**Depois de publicar e conferir a versão em Ajustes**, envie o [link da Trilha](https://halgazark.github.io/spotify-pessoal-minimalista/). No computador e no Android, o Chrome oferece a instalação. No iPhone e no iPad, use o Safari e escolha **Compartilhar → Adicionar à Tela de Início** antes de adicionar músicas: o app instalado não vê as que ficaram na aba. O APK também abre o site publicado. O arquivo local e o site podem ter bibliotecas separadas.
+**Sem internet, ou para testar uma versão antes de ela ir ao ar,** envie o `trilha-<versão>-teste.zip`, que `python3 tools/empacotar.py --teste` cria em `dist/`. Quem receber extrai a pasta inteira e abre o `index.html` no Chrome ou no Edge do computador. O [roteiro de cinco minutos](docs/TESTE.txt) vai junto como `LEIA-ME.txt`. O que ficar nessa Trilha não aparece na do site.
 
 ### Adicionar músicas
 
@@ -423,7 +428,7 @@ Sem foto, cada artista aparece com a capa de um álbum dele. A Trilha pode busca
 - **Sem internet:** as imagens da internet que aparecem na tela (as que você escolheu e as que a busca achou) são baixadas e guardadas no aparelho. Depois disso, aparecem sem internet. Até a cópia ficar pronta, a imagem vem da internet; sem conexão, a tela volta para a capa dos arquivos.
 - **Dentro do Claude** (aberta como artefato), o navegador bloqueia imagens de fora: a busca some, e fica a troca por uma imagem do aparelho.
 
-A FAQ de desenvolvedores do Deezer diz que as imagens não podem ser guardadas: "No, images are not allowed to be stored for legal reasons" ([Deezer FAQs For Developers](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers)). A Trilha guarda uma cópia mesmo assim porque é um app pessoal e o dono pediu, para usar sem internet. Se for usar a Trilha de outro jeito, reveja essa decisão (`docs/ARQUITETURA.md`, seção 14).
+A FAQ de desenvolvedores do Deezer diz que as imagens não podem ser guardadas: "No, images are not allowed to be stored for legal reasons" ([Deezer FAQs For Developers](https://support.deezer.com/hc/en-gb/articles/360011538897-Deezer-FAQs-For-Developers)). A Trilha guarda uma cópia mesmo assim porque é um app pessoal e o dono pediu, para usar sem internet. **Na edição dos amigos, ela não guarda:** as imagens aparecem direto do Deezer, só com internet (`docs/ARQUITETURA.md`, 14.4).
 
 ### Celular e computador com as mesmas músicas
 
@@ -597,6 +602,7 @@ O app pergunta ao navegador (`canPlayType`) se ele toca cada formato; o que não
 - **Aparelhos conectados** (só liga quando você conecta um aparelho):
   - as músicas vão direto de um aparelho para o outro (WebRTC, que o navegador sempre cifra) e não passam por servidor nenhum;
   - para os dois se acharem, e para guardar as mudanças enquanto um deles está fechado, a Trilha usa servidores públicos e gratuitos da rede Nostr (`relay.damus.io`, `nos.lol`, `relay.primal.net` e `nostr.mom`). O que vai para lá é cifrado (AES-GCM) com uma chave que só os seus aparelhos têm: os servidores veem uma chave pública aleatória, a hora e o tamanho dos recados e o endereço IP, nunca nomes de músicas, playlists ou aparelhos;
+  - conecte só aparelhos seus: as bibliotecas dos dois se juntam, e desconectar depois não separa;
   - para achar o caminho da conexão direta, o navegador consulta servidores STUN do Google e da Cloudflare, que veem o endereço IP, como em qualquer chamada de vídeo pelo navegador;
   - a câmera, só se você permitir, liga na janela **Ler código**, para ler o QR code, e, por um instante, em **Permitir a câmera** (ou o microfone, em **Permitir o microfone**); nada é gravado nem enviado. Com essa permissão, o navegador deixa a Trilha mandar ao outro aparelho o endereço deste no Wi-Fi (por exemplo, 192.168.0.12), dentro do convite cifrado da conexão direta;
   - no Android 17 ou mais novo, a Trilha confere se o sistema deixa o navegador falar com a rede do Wi-Fi: tenta abrir uma conexão com alguns endereços vazios da rede de casa. Nenhum dado vai junto, e isso não sai para a internet.
@@ -664,8 +670,10 @@ js/equalizador-tela.js  as telas do equalizador (V.eqTela): página, janela de u
 js/app.js           inicialização, cliques, atalhos de teclado, arrastar e soltar
 android/            os dois apps para Android (APK): app/ abre o site pelo Chrome, player/ toca a música ele mesmo;
                     como gerar, testar e assinar em android/LEIA-ME.md
+amigos/             a página de entrada do site dos amigos; não faz parte do app
 tests/              testes (veja abaixo); tests/fotos.mjs fotografa as telas
 tools/empacotar.py  gera o pacote para compartilhar (veja "Compartilhar com outra IA")
+tools/telas.mjs     fotografa a Trilha para a página de entrada dos amigos (precisa do Playwright)
 tools/icones.mjs    gera os ícones de icons/ a partir de um desenho só (precisa do Playwright)
 docs/               ARQUITETURA.md (como funciona), DESIGN.md (visual e texto), HISTORICO.md (o que cada versão
                     mudou e por quê), REFERENCIAS.md (pesquisa)
@@ -696,7 +704,7 @@ Para gerar os pacotes depois de uma mudança, use Python 3.8 ou mais recente.
 python3 tools/empacotar.py
 ```
 
-Com `--desde <um .zip anterior>`, ele separa também um `trilha-<versão>-mudou.zip`, só com os arquivos novos e alterados. O número da versão sai de `js/util.js`.
+Com `--desde <um .zip anterior>`, ele separa também um `trilha-<versão>-mudou.zip`, só com os arquivos novos e alterados. Com `--site`, monta também o site dos amigos, em `dist/site/`. O número da versão sai de `js/util.js`.
 
 Os APKs (`trilha.apk` e `trilha-2.0-android.apk`) não vão no pacote: são gerados à parte (`android/LEIA-ME.md`). A chave de assinatura (`trilha.jks`, `keystore.properties`) nunca vai: o script a deixa de fora.
 

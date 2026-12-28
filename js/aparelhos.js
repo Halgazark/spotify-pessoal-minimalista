@@ -21,7 +21,7 @@
   const S = V.sync;
   const N = V.rede;
 
-  const SITE = 'https://halgazark.github.io/spotify-pessoal-minimalista/';
+  const SITE = `<a href="${esc(V.site)}" target="_blank" rel="noopener">${esc(V.site.replace(/^https?:\/\/|\/$/g, ''))}</a>`;
   const coarse = matchMedia('(pointer: coarse)'); // celular ou tablet
   const RULES = [
     ['tudo', 'Todas'],
@@ -29,10 +29,12 @@
     ['nada', 'Nenhuma'],
   ];
   const WHY = {
-    artefato: `Dentro do Claude, a Trilha não conecta aparelhos. Abra pelo site, <a href="${SITE}" target="_blank" rel="noopener">halgazark.github.io/spotify-pessoal-minimalista</a>, e adicione suas músicas lá.`,
-    inseguro: `Para conectar aparelhos, abra a Trilha por um endereço seguro (https), como o do site: <a href="${SITE}" target="_blank" rel="noopener">halgazark.github.io/spotify-pessoal-minimalista</a>.`,
+    artefato: `Dentro do Claude, a Trilha não conecta aparelhos. Abra pelo site, ${SITE}, e adicione suas músicas lá.`,
+    inseguro: `Para conectar aparelhos, abra a Trilha por um endereço seguro (https), como o do site: ${SITE}.`,
     navegador: 'Este navegador não tem o que a conexão entre aparelhos precisa. Use o Chrome, o Edge, o Firefox ou o Safari atualizados.',
   };
+  // Conectar junta tudo dos dois lados (mergeState, em sync.js), e nada volta atrás: unpair só para as trocas seguintes.
+  const MIX = 'as curtidas, playlists e estatísticas dos dois se misturam, e desconectar depois não separa.';
   const isPhone = (name) => /celular|tablet|iphone|ipad/i.test(name || '');
 
   /* ---------- o endereço deste aparelho no Wi-Fi ---------- */
@@ -531,6 +533,7 @@
           <li>Aponte para este código. Sem a Trilha nele ainda? Use a câmera dele e toque no link que aparecer.</li>
           <li>Deixe a Trilha aberta nos dois enquanto as músicas passam, no mesmo Wi-Fi.</li>
         </ol>
+        <p class="pair-note">Conecte só aparelhos seus: com o de outra pessoa, ${MIX}</p>
         <p class="pair-st" aria-live="polite">Preparando o código…</p>
         <button class="btn sm" data-copy disabled>${icon('link')}Copiar link</button></div></div>`,
       actions: [{ label: 'Fechar', value: null }],
@@ -613,7 +616,7 @@
       title: 'Ler código',
       body: `<div class="scan"><video playsinline muted></video><span class="scan-frame" aria-hidden="true"></span></div>
         <p class="pair-st" aria-live="polite">Abrindo a câmera…</p>
-        <p class="muted scan-help">No computador, abra a Trilha em Ajustes → Seus aparelhos → “Conectar outro aparelho” e aponte para o código que aparecer.</p>
+        <p class="muted scan-help">No seu computador, abra a Trilha em Ajustes → Seus aparelhos → “Conectar outro aparelho” e aponte para o código que aparecer.</p>
         <div class="scan-paste" hidden><input class="field" aria-label="Link do código" placeholder="Cole aqui o link do código" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn primary" data-paste>Conectar</button></div>
         <button class="btn sm ghost" data-show-paste>${icon('link')}Colar o link</button>`,
       actions: [{ label: 'Fechar', value: null }],
@@ -871,7 +874,7 @@
     try {
       const go = direct || await UI.dialog({
         title: 'Conectar aparelhos?',
-        body: `<p>Este link conecta este aparelho ao que mostrou o código, como o seu computador. Conectados, os dois passam a ter as mesmas curtidas, playlists, curvas do equalizador e estatísticas, e você escolhe quais músicas trazer de lá.</p>${V.pwa.homeFirst() ? '<p>Por este link, as músicas vão ficar só nesta aba do navegador. Para usar a Trilha pela Tela de Início, instale antes (veja como em Ajustes → Aplicativo) e conecte por lá.</p>' : ''}`,
+        body: `<p>Este link conecta este aparelho ao que mostrou o código, como o seu computador. Conectados, os dois passam a ter as mesmas curtidas, playlists, curvas do equalizador e estatísticas, e você escolhe quais músicas trazer de lá.</p><p>Se o outro aparelho for de outra pessoa, cancele: ${MIX}</p>${V.pwa.homeFirst() ? '<p>Por este link, as músicas vão ficar só nesta aba do navegador. Para usar a Trilha pela Tela de Início, instale antes (veja como em Ajustes → Aplicativo) e conecte por lá.</p>' : ''}`,
         actions: [
           { label: 'Cancelar', value: false },
           { label: 'Conectar', primary: true, value: true },
