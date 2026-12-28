@@ -3,13 +3,16 @@
 // as telas estreitas, o celular deitado e o alto contraste do Windows.
 //
 //   node tests/situacoes.mjs
-//   node tests/situacoes.mjs deitado telas    só alguns grupos (computador, pasta, volume, disco, dedo,
-//                                             abertura, deitado, tablet, entalhe, pintado, contraste, abrir, telas, avisos)
+//   node tests/situacoes.mjs deitado telas    só alguns grupos (computador, pasta, android, iphone, volume, disco,
+//                                             dedo, abertura, deitado, tablet, entalhe, pintado, contraste, abrir, telas, avisos)
 //   CAPTURAS=pasta node tests/situacoes.mjs   guarda uma foto de cada etapa que falhar
 //
 // Cada etapa nasceu de um defeito que existia na 1.7 (as do disco, na 1.7.1). O envio entre aparelhos em situações ruins fica em
 // envio.mjs, e a troca de versão do app, em atualizacao.mjs.
 
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { start, ok, PC, PHONE, COMPOSE } from './navegador.mjs';
 import { strange, curves } from './estranha.mjs';
 
@@ -640,6 +643,184 @@ async function pasta() {
   await g.close();
 }
 
+/* =================== "Adicionar pasta" num celular Android =================== */
+// A pasta de folder(), agora no disco, para o seletor de pastas do navegador: as músicas de números list e, numa pasta oculta,
+// mais uma, que não deve entrar.
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'trilha-pasta-'));
+process.on('exit', () => fs.rmSync(TMP, { recursive: true, force: true }));
+const onDisk = (list) => {
+  const wav = (n) => {
+    const b = Buffer.alloc(44 + n);
+    b.write('RIFF', 0), b.writeUInt32LE(36 + n, 4), b.write('WAVEfmt ', 8), b.writeUInt32LE(16, 16), b.writeUInt16LE(1, 20), b.writeUInt16LE(1, 22);
+    b.writeUInt32LE(8000, 24), b.writeUInt32LE(8000, 28), b.writeUInt16LE(1, 32), b.writeUInt16LE(8, 34), b.write('data', 36), b.writeUInt32LE(n, 40);
+    return b;
+  };
+  const top = path.join(fs.mkdtempSync(path.join(TMP, 'p')), 'Minhas músicas');
+  fs.mkdirSync(path.join(top, '.lixeira'), { recursive: true });
+  for (const i of list) fs.writeFileSync(path.join(top, `Banda ${1 + (i % 3)} - Canção ${String(i).padStart(2, '0')}.wav`), wav(8000 + i * 10));
+  fs.writeFileSync(path.join(top, '.lixeira', 'Apagada.wav'), wav(7000));
+  return top;
+};
+// O Chrome do Android tem showDirectoryPicker desde a versão 132, e o do teste também, com a pasta de folder(): se a Trilha o
+// usasse, as músicas entrariam vinculadas, dependendo da pasta e de uma permissão.
+async function android() {
+  const g = await t.open('pasta no Android', PHONE);
+  const add = async (dir, screen) => {
+    await g.js((v) => V.ui.go(v, { force: true }), screen);
+    const [chooser] = await Promise.all([g.p.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null), g.p.tap('#view [data-act="add-folder"]')]);
+    ok(chooser && (await chooser.element().evaluate((e) => e.webkitdirectory)), 'devia abrir a escolha de uma pasta para copiar');
+    if (!dir) return;
+    await chooser.setFiles(dir);
+    await g.p.waitForTimeout(100);
+    await g.until(() => !V.lib.importing && [...V.lib.tracks.values()].some((x) => x.src !== 'demo'), null, 'a importação terminar');
+  };
+  const upload = () => g.js(() => [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent).filter((x) => /upload/.test(x)));
+  const kept = () => g.js(() => [...V.lib.tracks.values()].map((x) => x.src).sort().join());
+
+  await g.step('o Chrome vai perguntar sobre “upload”: um aviso diz antes que nada sai do celular, e some se a pessoa desistir', async () => {
+    await folder(g, 6);
+    await add(null, 'inicio');
+    eq(await upload(), ['Se o navegador perguntar sobre “upload”, pode confirmar: a cópia fica neste celular e nada vai para a internet.'], 'aviso');
+    await g.shot('android pasta aviso');
+    await g.js(() => document.querySelector('#in-folder').dispatchEvent(new Event('cancel')));
+    eq(await upload(), [], 'aviso, depois de desistir');
+  });
+  await g.step('“Adicionar pasta” copia as músicas: nada de vínculo, e as pastas ocultas ficam de fora', async () => {
+    await add(onDisk([0, 1, 2, 3, 4, 5]), 'inicio');
+    await g.toast('6 músicas adicionadas');
+    eq([await kept(), await g.js(() => V.lib.roots.size), await upload()], [Array(6).fill('blob').join(), 0, []], 'músicas, pastas vinculadas e avisos que sobraram');
+  });
+  await g.step('ao abrir de novo, elas tocam sem pedir acesso, e Ajustes diz que são cópias', async () => {
+    await reload(g);
+    eq(await g.js(async () => Promise.all([...V.lib.tracks.values()].map(async (x) => (await V.lib.getFile(x)).size === x.size))), Array(6).fill(true), 'arquivos inteiros');
+    await g.js(() => V.ui.playCtx('songs', { index: 0 }));
+    await g.playing();
+    eq(await g.js(() => document.querySelector('#perm-note').hidden), true, 'o pedido de acesso');
+    await g.js(() => V.ui.go('ajustes'));
+    ok(await g.js(() => /As músicas são copiadas para a Trilha/.test(document.querySelector('#view').textContent)), 'o texto de Ajustes');
+  });
+  await g.step('uma pasta que a 2.2.1 vinculou continua lá; o que a pessoa adiciona de novo vira cópia, e fica cópia', async () => {
+    await g.js(() => (V.player.pause(), V.lib.clearAll()));
+    await folder(g, 6);
+    await g.js(async () => {
+      const root = { id: 'pantiga', name: 'Minhas músicas', handle: window.__pasta.top, added: Date.now() };
+      await V.store.put('roots', root);
+      V.lib.roots.set(root.id, root);
+      await V.lib.scanRoot(root);
+      V.lib.toggleLike([...V.lib.tracks.values()].find((x) => /00\.wav$/.test(x.name)).id);
+    });
+    eq(await kept(), Array(6).fill('handle').join(), 'vinculadas');
+    await add(onDisk([0, 1, 2]), 'ajustes');
+    await g.toast('3 já estavam na biblioteca');
+    const half = 'blob,blob,blob,handle,handle,handle';
+    eq([await kept(), await g.js(() => V.lib.roots.size)], [half, 1], 'três copiadas, e a pasta das outras três');
+    await g.js(() => V.ui.go('ajustes', { force: true }));
+    await g.p.tap('[data-act="rescan"]');
+    await g.toast('lida de novo: 0 novas');
+    eq(await kept(), half, 'depois de “Ler de novo”');
+  });
+  await g.step('com a pasta inteira copiada, o vínculo sai, e o pedido de acesso não aparece mais', async () => {
+    await add(onDisk([0, 1, 2, 3, 4, 5]), 'ajustes');
+    await g.toast('6 já estavam na biblioteca');
+    const state = () => g.js(async () => [V.lib.roots.size, (await V.store.all('roots')).length, [...V.lib.tracks.values()].filter((x) => x.liked).map((x) => x.name)]);
+    eq([await kept(), await state()], [Array(6).fill('blob').join(), [0, 0, ['Banda 1 - Canção 00.wav']]], 'músicas, pastas e curtida');
+    await reload(g);
+    eq([await kept(), await state()], [Array(6).fill('blob').join(), [0, 0, ['Banda 1 - Canção 00.wav']]], 'ao abrir de novo');
+    eq(await g.js(() => V.lib.needsPermission().then((r) => r.length)), 0, 'pastas esperando permissão');
+  });
+  await g.close();
+}
+
+/* =================== iPhone: a aba do navegador e o app da Tela de Início, cada um com a sua biblioteca =================== */
+async function iphone() {
+  // Como no Safari: sem o seletor de pastas do Chrome e sem leitor de códigos. app: aberto pela Tela de Início, com uma câmera de mentira.
+  const open = (label, device, app) =>
+    t.open(label, { ...t.devices[device], colorScheme: 'light' }, (ctx) =>
+      ctx.addInitScript((app) => {
+        delete window.showDirectoryPicker;
+        delete window.BarcodeDetector;
+        if (!app) return;
+        Object.defineProperty(navigator, 'standalone', { value: true });
+        navigator.mediaDevices.getUserMedia = async () => document.createElement('canvas').captureStream();
+      }, !!app)
+    );
+  // Toca num botão e diz o que abriu: a escolha dos arquivos, uma janela, ou nada.
+  const tap = async (g, sel) => {
+    const [chooser] = await Promise.all([g.p.waitForEvent('filechooser', { timeout: 1000 }).catch(() => null), g.p.tap(sel)]);
+    return { chooser, text: await g.js(() => document.querySelector('#layer .dlg')?.innerText || '') };
+  };
+  const go = (g, v) => g.js((v) => V.ui.go(v, { force: true }), v);
+  const link = async (g) => {
+    await g.js(() => (location.hash = '#parear=um-codigo-qualquer'));
+    await g.p.waitForSelector('#layer .dlg');
+    const text = await g.js(() => document.querySelector('#layer .dlg').innerText);
+    await g.p.tap('#layer .dlg .acts .btn:not(.primary)');
+    await g.p.waitForSelector('#layer .dlg', { state: 'detached' });
+    ok(/^Conectar aparelhos\?/.test(text), 'a janela devia perguntar se conecta: ' + text);
+    return text;
+  };
+
+  const g = await open('iPhone', 'iPhone 13');
+  await g.step('antes das primeiras músicas, a Trilha ensina a instalar, e a escolha dos arquivos não abre', async () => {
+    for (const act of ['add-folder', 'add-files']) {
+      let r = await tap(g, `#view [data-act="${act}"]`);
+      ok(!r.chooser && /^Instale a Trilha antes de adicionar músicas/.test(r.text), `${act}: ${r.chooser ? 'abriu a escolha dos arquivos' : r.text || 'nada abriu'}`);
+      for (const say of ['No iPhone, o app da Tela de Início não vê as músicas adicionadas nesta aba', 'Compartilhar', 'Adicionar à Tela de Início', 'Abra a Trilha pelo ícone']) ok(r.text.includes(say), `falta “${say}”: ${r.text}`);
+      await g.p.waitForTimeout(300);
+      await g.shot('iphone instalar antes');
+      r = await tap(g, '#layer .dlg .btn.primary');
+      eq([!!r.chooser, r.text], [false, ''], 'depois de “Vou instalar”: a escolha dos arquivos e a janela');
+    }
+  });
+  await g.step('quem chega pelo código do computador também fica sabendo, antes de trazer as músicas para a aba', async () => {
+    const text = await link(g);
+    ok(/as músicas vão ficar só nesta aba do navegador/.test(text) && /Ajustes → Aplicativo/.test(text), text);
+  });
+  await g.step('“Adicionar aqui” abre a escolha dos arquivos no mesmo toque, e a pergunta não volta', async () => {
+    await tap(g, '#view [data-act="add-files"]');
+    const here = await tap(g, '#layer .dlg .acts .btn:not(.primary)');
+    eq([!!here.chooser, here.text], [true, ''], 'em “Adicionar aqui”');
+    const again = await tap(g, '#view [data-act="add-files"]'); // desistiu de escolher, e tocou de novo
+    eq([!!again.chooser, again.text], [true, ''], 'no segundo toque');
+    const top = onDisk([0, 1]);
+    await again.chooser.setFiles(fs.readdirSync(top).filter((f) => f.endsWith('.wav')).map((f) => path.join(top, f)));
+    await g.toast('2 músicas adicionadas');
+    await reload(g);
+    await go(g, 'ajustes');
+    for (const act of ['add-folder', 'add-files']) {
+      const r = await tap(g, `#view [data-act="${act}"]`);
+      eq([!!r.chooser, r.text], [true, ''], `${act}, com músicas na aba`);
+    }
+    ok(!/só nesta aba/.test(await link(g)), 'o código do computador, com músicas na aba, não precisa do aviso');
+  });
+  await g.close();
+
+  const app = await open('iPhone, app instalado', 'iPhone 13', true);
+  await app.step('no app da Tela de Início, a escolha dos arquivos abre direto', async () => {
+    for (const act of ['add-folder', 'add-files']) {
+      const r = await tap(app, `#view [data-act="${act}"]`);
+      eq([!!r.chooser, r.text], [true, ''], act);
+    }
+    ok(!/só nesta aba/.test(await link(app)), 'o código do computador, no app, não precisa do aviso');
+  });
+  await app.step('nele, “Ler código” manda colar o link: pela câmera do iPhone, o link abriria no Safari, com a outra biblioteca', async () => {
+    await go(app, 'ajustes');
+    await app.p.tap('[data-act="sync-scan"]');
+    await app.p.waitForSelector('#layer .scan-paste:not([hidden])');
+    const text = await app.js(() => document.querySelector('#layer .dlg').innerText);
+    ok(/toque em “Copiar link”.*cole aqui/.test(text) && !/app da câmera|aponte/.test(text), text);
+    await app.shot('iphone app colar link');
+  });
+  await app.close();
+
+  const pad = await open('iPad', 'iPad Pro 11');
+  await pad.step('no iPad, o texto fala do iPad', async () => {
+    const r = await tap(pad, '#view [data-act="add-files"]');
+    ok(!r.chooser && /No iPad, o app da Tela de Início/.test(r.text) && !/iPhone/.test(r.text), r.text || (r.chooser ? 'abriu a escolha dos arquivos' : 'nada abriu'));
+  });
+  await pad.close();
+}
+
 /* =================== o disco quase cheio, e o que enche de vez =================== */
 async function disco() {
   // Um navegador que ainda não protege os dados da Trilha (teste:protegido, no localStorage: passou a proteger).
@@ -697,6 +878,48 @@ async function disco() {
     await g.toast('Falta espaço neste aparelho');
   });
   await g.close();
+
+  // As abas privadas do Safari abrem o banco e guardam os textos, mas recusam os arquivos (WebKit, bug 156347).
+  const v = await t.open('aba privada', { ...t.devices['iPhone 13'], colorScheme: 'light' });
+  const add = (n) =>
+    v.js(async (n) => {
+      const entries = [];
+      for (let i = 0; i < n; i++) {
+        const file = await (await window.__pasta.top.getFileHandle(window.__pasta.nome(i))).getFile();
+        entries.push({ path: 'Copiadas/' + file.name, file });
+      }
+      await V.ui.importFlow(entries);
+      return [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent);
+    }, n);
+  const why = 'só até você fechar a Trilha. Numa aba privada ou anônima, nada fica guardado: abra a Trilha numa aba comum e adicione de novo.';
+  await v.step('o navegador recusa os arquivos sem ser por falta de espaço: o aviso diz quantas, e o que fazer', async () => {
+    await folder(v, 3);
+    await v.js(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...a) {
+        const r = put.apply(this, a);
+        if (this.name === 'media' && !window.__aceita)
+          r.addEventListener('success', () => {
+            Object.defineProperty(this.transaction, 'error', { value: new DOMException('Error preparing Blob/File data to be stored in object store', 'UnknownError') });
+            this.transaction.abort();
+          });
+        return r;
+      };
+    });
+    eq(await add(1), ['1 música adicionada', `Não consegui guardar 1 música: ela toca ${why}`], 'avisos de uma');
+    await v.js(() => document.querySelector('#toasts').replaceChildren());
+    eq(await add(3), ['2 músicas adicionadas · 1 já estava na biblioteca', `Não consegui guardar 3 músicas: elas tocam ${why}`], 'avisos de três');
+    await v.shot('aba privada');
+    await v.js(() => V.ui.playCtx('songs', { index: 0 }));
+    await v.playing();
+  });
+  await v.step('quando o navegador aceita, as mesmas ficam guardadas, e não há aviso', async () => {
+    await v.js(() => (V.player.pause(), document.querySelector('#toasts').replaceChildren(), (window.__aceita = true)));
+    eq(await add(3), ['3 já estavam na biblioteca'], 'avisos');
+    await reload(v);
+    eq(await v.js(async () => Promise.all([...V.lib.tracks.values()].map(async (x) => (await V.lib.getFile(x)).size === x.size))), [true, true, true], 'arquivos inteiros ao abrir de novo');
+  });
+  await v.close();
 
   const b = await t.open('backup', PC, (ctx) => ctx.addInitScript(() => {
     window.claude = { use: async () => null };
@@ -2155,7 +2378,7 @@ console.log('Situações ruins e cantos da interface');
 const phone = (width, height) => ({ ...t.devices[PHONE], viewport: { width, height }, deviceScaleFactor: 1 });
 const only = process.argv.slice(2);
 const run = (groups) => Promise.all(Object.entries(groups).filter(([name]) => !only.length || only.includes(name)).map(([, fn]) => fn()));
-await run({ computador, pasta, volume, disco });
+await run({ computador, pasta, android, iphone, volume, disco });
 await run({ dedo, abertura, deitado, contraste });
 await run({ avisos, entalhe, pintado });
 await run({ abrir, tablet });

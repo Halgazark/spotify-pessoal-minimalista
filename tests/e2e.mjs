@@ -1319,7 +1319,7 @@ await step('no iPhone, Ajustes explica como pôr na Tela de Início', async () =
   await js(() => V.ui.go('ajustes'));
   await page.waitForSelector('#desk-set:not([hidden]) #pwa-body');
   const t = await page.locator('#pwa-body').innerText();
-  ok(t.includes('Adicionar à Tela de Início') && t.includes('tela bloqueia'), t);
+  ok(t.includes('Adicionar à Tela de Início') && t.includes('tela bloqueia') && t.includes('não vê as músicas adicionadas nesta aba'), t);
   await shot('26-iphone-ajustes-app');
   await page.context().close();
 });

@@ -3,7 +3,8 @@
  * computador (Windows, macOS, Linux).
  *   - registra o service worker (sw.js), que guarda os arquivos do app para abrir sem internet;
  *   - mostra em Ajustes → Aplicativo como instalar: botão "Instalar" (Chrome e Edge) ou o
- *     caminho no Safari do iPhone, com o aviso sobre a tela bloqueada;
+ *     caminho no Safari do iPhone, com os avisos sobre a biblioteca à parte e a tela bloqueada;
+ *   - no iPhone, ensina a instalar antes de adicionar as primeiras músicas (askHome);
  *   - recebe as músicas abertas pelo sistema ("Abrir com → Trilha" no Windows e no macOS) e os
  *     atalhos do ícone (Retrospectiva, Buscar, Curtidas), com a janela que já estiver aberta.
  * Como arquivo local (file://) ou dentro do artefato do Claude (iframe), nada disto liga.
@@ -26,7 +27,7 @@
   const secure = location.protocol === 'https:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const usable = secure && !framed && !window.claude;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const iphone = /iPhone|iPod/.test(navigator.userAgent);
+  const NAME = /iPhone|iPod/.test(navigator.userAgent) ? 'iPhone' : 'iPad';
   const touch = matchMedia('(pointer: coarse)').matches;
   // Só os modos de janela de app instalado: "fullscreen" também vale para F11 e para a tela cheia do
   // navegador, numa aba comum.
@@ -86,7 +87,7 @@
     if (ios)
       return row(
         'Pôr na Tela de Início',
-        `No Safari, toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>. Aberto por lá, o ${iphone ? 'iPhone' : 'iPad'} pode pausar a música quando a tela bloqueia; no Safari, ela continua tocando.`
+        `No Safari, toque em <b>Compartilhar</b> (em alguns aparelhos, ele fica no menu ao lado do endereço) e depois em <b>Adicionar à Tela de Início</b>. O app instalado tem outra biblioteca e não vê as músicas adicionadas nesta aba. Aberto por lá, o ${NAME} pode pausar a música quando a tela bloqueia; no Safari, ela continua tocando.`
       );
     return '';
   }
@@ -99,6 +100,31 @@
     sec.hidden = !(body.innerHTML || (desk && desk.innerHTML.trim()));
   }
   V.on('settings-mounted', paint);
+
+  /* ---------- iPhone e iPad: instalar antes de adicionar ---------- */
+  // Lá, o app da Tela de Início guarda tudo à parte da aba do navegador: quem adiciona na aba e instala depois encontra a
+  // biblioteca vazia. Por isso a Trilha explica antes das primeiras músicas; com alguma aqui, a pessoa já escolheu a aba.
+  let here = false; // “Adicionar aqui”, nesta visita
+  const homeFirst = () => usable && ios && !standalone() && !here && ![...L.tracks.values()].some((t) => t.src !== 'demo');
+  // Diz se é para adicionar aqui mesmo. A resposta chega ainda dentro do toque no botão: fora dele, o Safari não abriria a
+  // escolha dos arquivos.
+  async function askHome() {
+    const answer = await UI.dialog({
+      title: 'Instale a Trilha antes de adicionar músicas',
+      body: `<p>No ${NAME}, o app da Tela de Início não vê as músicas adicionadas nesta aba.</p>
+        <ol class="pair-steps">
+          <li>Toque em <b>Compartilhar</b>, o quadrado com uma seta para cima, à vista ou no menu ao lado do endereço.</li>
+          <li>Escolha <b>Adicionar à Tela de Início</b>.</li>
+          <li>Abra a Trilha pelo ícone e adicione as músicas lá.</li>
+        </ol>
+        <p class="pair-note">Se preferir usar pelo navegador, adicione aqui. Em alguns aparelhos, só nele a música continua com a tela bloqueada.</p>`,
+      actions: [
+        { label: 'Adicionar aqui', value: 'aqui' },
+        { label: 'Vou instalar', value: 'instalar', primary: true },
+      ],
+    });
+    return (here = answer === 'aqui');
+  }
 
   /* ---------- músicas e atalhos vindos do sistema ---------- */
   // Abre as músicas como "Escolher arquivos" (guarda uma cópia) e toca na ordem em que vieram.
@@ -149,6 +175,6 @@
     if (left.length) openFiles(left).catch((e) => console.warn('Trilha: abrir arquivos', e));
   }
 
-  Object.assign(pwa, { start, install, openFiles, launch: onLaunch, usable, standalone });
+  Object.assign(pwa, { start, install, openFiles, launch: onLaunch, usable, standalone, ios, homeFirst, askHome });
   V.pwa = pwa;
 })();

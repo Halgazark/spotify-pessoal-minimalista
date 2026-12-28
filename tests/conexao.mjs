@@ -6,7 +6,7 @@
 // Aqui a falha é de mentira: V.sync.list devolve o que uma conexão de verdade deixaria. Quem confere a conexão de
 // verdade, entre duas redes, é o tests/rede.mjs. Confere:
 //   - um computador sem câmera nem microfone (não há permissão para pedir): o motivo, "O que fazer" com os passos que
-//     valem para ele e, ao ligar um fone com microfone, o botão "Permitir o microfone";
+//     valem para ele e, ao ligar um fone com microfone, o botão "Permitir o microfone", mesmo sem o navegador avisar;
 //   - um computador com a câmera bloqueada: o passo diz para liberar;
 //   - a Trilha fora da tela no celular; os dois em roteadores diferentes; o relatório copiado;
 //   - no celular: os passos vistos de lá, e a janela, mais alta que a tela, aberta no começo.
@@ -16,14 +16,15 @@ import { start, ok, PC, PHONE } from './navegador.mjs';
 const t = await start();
 
 // As permissões como uma pessoa as teria (sem tela, o Chromium diz "denied" para todas) e os aparelhos de som e imagem
-// que o computador tem. window.__liga(tipo) liga um, como quem encaixa um fone.
+// que o computador tem. window.__liga(tipo) liga um, como quem encaixa um fone; com calado, o navegador não avisa a página.
 const gear = (state) => (ctx) =>
   ctx.addInitScript((state) => {
     const have = [];
     const query = navigator.permissions.query.bind(navigator.permissions);
     navigator.permissions.query = async (what) => (state[what.name] ? Object.assign(new EventTarget(), { state: state[what.name] }) : query(what));
-    navigator.mediaDevices.enumerateDevices = async () => have.map((kind) => ({ kind, deviceId: '', groupId: '', label: '' }));
-    window.__liga = (kind) => (have.push(kind), navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+    window.__olhou = 0; // quantas vezes a Trilha conferiu os aparelhos de som e imagem
+    navigator.mediaDevices.enumerateDevices = async () => (window.__olhou++, have.map((kind) => ({ kind, deviceId: '', groupId: '', label: '' })));
+    window.__liga = (kind, calado) => (have.push(kind), calado || navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
   }, state);
 
 // Um par já conectado antes, com a última falha dada em net; o resto (more) por cima do que a lista diz.
@@ -129,6 +130,49 @@ const blocked = async () => {
   await g.close();
 };
 
+// Nem todo fone faz o navegador avisar a página. Com Ajustes na tela, a Trilha confere de 30 em 30 segundos (aqui, 100 vezes
+// mais depressa).
+const calado = async () => {
+  const g = await t.open('fone sem aviso', PC, async (ctx) => {
+    await gear({ camera: 'prompt', microphone: 'prompt' })(ctx);
+    await ctx.addInitScript(() => {
+      const every = window.setInterval;
+      window.setInterval = (f, ms, ...a) => every(f, ms === 30000 ? 300 : ms, ...a);
+    });
+  });
+  await g.step('um fone ligado sem o navegador avisar: “Permitir o microfone” aparece sozinho', async () => {
+    await fail(g, 'Celular Android');
+    same((await row(g)).buttons, ['O que fazer', 'Copiar detalhes'], 'botões, sem o fone');
+    await g.js(() => window.__liga('audioinput', true));
+    await g.until(() => document.querySelector('.dev [data-act="sync-camera"]'), null, 'o botão da permissão', 3000);
+    same((await row(g)).buttons, ['Permitir o microfone', 'O que fazer', 'Copiar detalhes'], 'botões');
+  });
+  await g.close();
+
+  const h = await t.open('sem fone', PC, async (ctx) => {
+    await gear({ camera: 'prompt', microphone: 'prompt' })(ctx);
+    await ctx.addInitScript(() => {
+      const every = window.setInterval;
+      window.setInterval = (f, ms, ...a) => every(f, ms === 30000 ? 100 : ms, ...a);
+    });
+  });
+  await h.step('a conferência só corre com Ajustes na tela, e também dentro do Modo CD', async () => {
+    const more = () => h.js(async () => {
+      const n = window.__olhou;
+      await new Promise((r) => setTimeout(r, 700));
+      return window.__olhou > n;
+    });
+    await fail(h, 'Celular Android');
+    ok(await more(), 'com Ajustes na tela, devia conferir');
+    await h.js(() => V.ui.go('inicio', { force: true }));
+    ok(!(await more()), 'no Início, não há botão para mostrar');
+    await h.js(() => (V.fluxo.show(true, { instant: true }), V.ui.go('ajustes')));
+    await h.until(() => V.ui.cdPage && document.querySelector('.dev'), null, 'Ajustes dentro do Modo CD');
+    ok(await more(), 'com Ajustes aberto pelo Modo CD, devia conferir');
+  });
+  await h.close();
+};
+
 const phone = async () => {
   const g = await t.open('celular', PHONE, gear({ camera: 'prompt', microphone: 'prompt' }));
   await g.step('o computador não respondeu: os passos vistos do celular, com a janela aberta no começo', async () => {
@@ -153,5 +197,5 @@ const phone = async () => {
   await g.close();
 };
 
-await Promise.all([pc(), blocked(), phone()]);
+await Promise.all([pc(), calado(), blocked(), phone()]);
 await t.done();

@@ -1813,3 +1813,32 @@ Usar a Trilha inteira no Modo CD, preservar a estética minimalista e facilitar 
 **Limites da verificação**
 
 Os testes usaram Chromium e aparelhos emulados. O pareamento funcionou, mas a conexão WebRTC direta não se estabeleceu no ambiente de testes. A transferência pelo canal simulado cobre a interface e o fluxo do aplicativo. A comunicação entre dispositivos físicos e o aviso nativo do Android ainda precisam de validação em aparelho real.
+
+## Versão 2.2.2
+
+**Pedido**
+
+Corrigir quatro pontos que uma revisão da 2.2.1 encontrou antes de a Trilha ir para o celular de outras pessoas: a pasta adicionada no Android, as músicas que o navegador não guarda, a biblioteca à parte do iPhone e um erro que aparece quando a conexão entre aparelhos falha.
+
+**Mudanças e decisões**
+
+- **No Android, “Adicionar pasta” copia as músicas.** O Chrome de lá ganhou o seletor de pastas do computador na versão 132, e a Trilha passou a vincular a pasta: as músicas dependiam dela e de uma permissão. Agora elas entram como cópia e tocam sozinhas. O Chrome pergunta se pode fazer o “upload” dos arquivos, com o Cancelar em destaque. Um aviso da Trilha explica antes que nada sai do aparelho. As pastas ocultas ficam de fora, como já ficavam numa pasta vinculada.
+- **Uma pasta vinculada antes, no Android, continua funcionando.** Ao adicioná-la de novo, as músicas viram cópias, com as curtidas, as contagens e os lugares nas playlists. Quando a última vira cópia, o vínculo sai, e o pedido de acesso não aparece mais.
+- **Um aviso conta quando o navegador não guarda uma música.** Numa aba privada do Safari, o banco abre e guarda os textos, mas recusa os arquivos. A Trilha dizia só “3 músicas adicionadas”, e elas sumiam ao fechar. Agora um segundo aviso diz quantas não ficaram guardadas e o que fazer. A falta de espaço conserva o aviso próprio.
+- **No iPhone e no iPad, a Trilha ensina a instalar antes de adicionar.** Lá, o app da Tela de Início não vê as músicas adicionadas na aba do navegador. Ao tocar em **Adicionar pasta** ou **Escolher arquivos** numa aba ainda sem músicas da pessoa, uma janela mostra os três passos. **Adicionar aqui** segue na aba, e a pergunta não volta. No app já instalado, no Android e no computador, a janela não aparece.
+- **Os aparelhos conectados seguem a mesma ideia.** Quem chega à aba pelo código do computador lê que as músicas ficariam só ali. No app instalado do iPhone, **Ler código** manda colar o link: pela câmera do iPhone, ele abriria no navegador, com a outra biblioteca.
+- **O erro da 2.2.1 saiu.** A função que diz se Ajustes está à vista tinha sido apagada, e a chamada dela ficou. Depois de uma falha na conexão entre aparelhos, isso gerava um erro a cada 30 segundos, e a Trilha não percebia um fone ligado sem o navegador avisar.
+- O banco, os backups, o protocolo de conexão e os projetos Android permanecem iguais aos da 2.2.1.
+
+**Verificação**
+
+- Cada correção tem pelo menos um teste que falhava antes dela. São 11 verificações novas em `library.test`, 13 etapas em `situacoes` (os grupos `android` e `iphone`, e a aba privada em `disco`) e 2 em `conexao`.
+- Passaram os 13 grupos sem navegador e os 25 de tela, com a conexão WebRTC de verdade entre os dois navegadores: entre eles, 108 etapas de ponta a ponta, 141 de situações de uso e 33 de aparelhos conectados. Uma etapa de `playlists` (“Mostrar outras”), numa parte que não mudou, falhou uma vez com três grupos rodando juntos e passou ao ser repetida.
+- A janela do iPhone e a importação passaram também no WebKitGTK 2.52.6, que usa o motor do Safari, com o agente de um iPhone. “Adicionar aqui” abre a escolha dos arquivos no mesmo toque. A aba privada recusa os arquivos, e o aviso aparece; a comum guarda tudo. Na mesma aba privada, a 2.2.1 dizia só “3 músicas adicionadas”.
+- Uma procura automática por nomes que não existem no código (ESLint, `no-undef`, fora do projeto) acusava só a função apagada na 2.2.1. Agora não acusa nenhum.
+- As telas mudadas foram olhadas no claro e no escuro, em 390, 375 e 320 px de largura, com o celular deitado e no tablet. O texto da janela do iPhone foi encurtado para os dois botões aparecerem sem rolar numa tela de 375 × 553.
+
+**Limites da verificação**
+
+- Nada foi conferido num Android nem num iPhone de verdade. No Android, falta ver a pergunta do Chrome sobre o “upload” e o tempo de copiar uma pasta grande.
+- No iPhone, falta ouvir com a tela bloqueada. A pausa antiga do iOS foi corrigida no 15.4, mas há relatos no iOS 26 de a música seguinte não começar com a tela bloqueada no app da Tela de Início, e não na aba do Safari (`docs/REFERENCIAS.md`). Por isso a janela continua oferecendo a aba, com esse aviso.

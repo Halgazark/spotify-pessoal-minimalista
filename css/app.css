@@ -519,6 +519,7 @@ kbd { font: 600 13px/1 var(--font); padding: 5px 8px; border-radius: 6px; border
 .pair-steps li::marker { color: var(--ink); font-weight: 800; }
 .pair-steps b { color: var(--ink); }
 .dlg .pair-st { margin: 16px 0 12px; color: var(--ink); font-weight: 700; }
+.dlg p + .pair-steps { margin-top: 14px; }
 .dlg .pair-note { margin-top: 14px; font-size: 14px; }
 /* "Ler código": a imagem da câmera, quadrada, com o visor por cima (escuro nos dois temas) */
 .scan { position: relative; width: min(100%, 320px); aspect-ratio: 1; margin: 8px auto 0; border-radius: 14px; overflow: hidden; background: #111; }
