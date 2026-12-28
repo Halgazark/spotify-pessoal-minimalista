@@ -2466,3 +2466,45 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
   .tr.drop-before, .tr.drop-after { color: CanvasText; }
   .tr.sel, .ez-tile[aria-pressed="true"], .choice[aria-pressed="true"], .pick.on, .lyr-hit.on, .qi.lift, .mt-r.lift, .fx-cell.lift .fx-card { outline: 2px solid Highlight; outline-offset: -2px; }
 }
+
+/* Troca de interface e páginas abertas por Navegar no Modo CD. */
+.cd-mobile, .top-act .cd-return, .top-act .cd-nav { display: none; }
+.cd-page #fx { visibility: hidden; pointer-events: none; }
+.menu.cd-submenu { max-height: min(580px, 100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+.cd-page .app {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "top" "main" "bar";
+}
+.cd-page :is(.side, .tabs, .queue, .x-fx, .top-act #add-btn) { display: none; }
+.cd-page .cd-return, .cd-page .start.phone { display: inline-flex; }
+.cd-page .cd-nav { display: inline-grid; }
+.cd-page .cd-return .ic { color: var(--accent); }
+.cd-page .selbar { bottom: calc(var(--bar-h) + 12px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 759px) {
+  html:not(.cd-page) .bar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; }
+  html:not(.cd-page) .cd-mobile { display: inline-grid; color: var(--ink); }
+  .cd-page .app { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .cd-page .top { padding-left: 4px; }
+  .cd-page .hist { display: flex; }
+  .cd-page #fwd { display: none; }
+  .cd-page .top-act { gap: 0; }
+  .bar-title { min-height: 24px; }
+  .bar-sub { line-height: 24px; }
+  .bar-sub a { padding-block: 4px; }
+}
+@media (max-width: 359px) {
+  html:not(.cd-page) #bar-add { display: none; }
+}
+/* Quando falta espaço para o atalho, a primeira opção do ⋯ continua sendo a troca. */
+@media (max-width: 374px) { #fx-classic { display: none; } }
+.fx.lyr-all #fx-classic, .fx-acts:has(#fx-nap:not([hidden])) #fx-classic { display: none; }
+@media (max-width: 449px) {
+  .cd-ft .fx-tabs { flex: 1; justify-content: space-evenly; }
+  .cd-ft .fx-tabs button { padding-inline: 4px; font-size: clamp(14px, 4vw, 16px); }
+}
+@media (max-width: 339px) {
+  .cd-ft .fx-tabs button { padding-inline: 2px; }
+}
+body:has(#layer .cd-find) .toasts { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+body:has(#layer .cd-find) .toast:not(:has(button)) { pointer-events: none; }

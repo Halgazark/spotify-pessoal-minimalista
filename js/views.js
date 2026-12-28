@@ -222,7 +222,7 @@
     const pls = [...L.playlists.values()].sort((a, b) => b.updated - a.updated);
     return {
       title: 'Biblioteca',
-      html: `<div class="view"><h1 class="sr">Biblioteca</h1>
+      html: `<div class="view"><h1 class="${UI.cdPage && !UI.mobile.matches ? '' : 'sr'}">Biblioteca</h1>
         <div class="starts lib">${item('curtidas', 'heartf', 'Curtidas', UI.likedIds().length)}${item('albuns', 'album', 'Álbuns', st.albums)}${item('artistas', 'artist', 'Artistas', st.artists)}${item('musicas', 'note', 'Músicas', st.tracks)}${item('retrospectiva', 'stats', 'Retrospectiva')}</div>
         <section><div class="sec-h"><h2>Suas playlists</h2></div><div class="lib-list"><div class="lib-item"><div class="art acc">${icon('plus')}</div><div><button class="nm c-link stretch" data-act="new-playlist">Nova playlist</button><p class="sb">Junte músicas do seu jeito</p></div></div>${pls.map((p) => `<div class="lib-item"><div class="art">${UI.mosaic(L.playlistCovers(p), u.hueOf(p.name))}</div><div><button class="nm c-link stretch" data-go="playlist" data-id="${esc(p.id)}">${esc(p.name)}</button><p class="sb">${esc(u.plural(L.playlistTracks(p).length, 'música', 'músicas'))}</p></div></div>`).join('')}</div></section>
       </div>`,
@@ -867,9 +867,9 @@
       </section>
       ${roots.length ? `<section><h2>Pastas vinculadas</h2><div class="roots">${roots.map((r) => `<div class="root">${icon('folder')}<div><b>${esc(r.name)}</b><p class="muted" data-perm="${esc(r.id)}">${u.plural([...L.tracks.values()].filter((t) => t.rootId === r.id).length, 'música', 'músicas')}</p></div><button class="btn sm" data-act="rescan" data-id="${esc(r.id)}">${icon('refresh')}Ler de novo</button><button class="btn sm ghost danger" data-act="unlink" data-id="${esc(r.id)}">Desvincular</button></div>`).join('')}</div></section>` : ''}
       ${V.devices ? V.devices.section() : ''}
-      <section id="ui-set"><h2>Interface</h2>
+      <section id="ui-set"><h2>Interface ao abrir</h2>
         ${layoutsHTML()}
-        <p class="hint lay-hint">${UI.mobile.matches ? 'Dá para trocar a qualquer hora pelo botão do CD, em “Tocando agora”.' : 'Dá para trocar a qualquer hora pela tecla V ou pelo botão do CD no player.'}</p>
+        <p class="hint lay-hint">${UI.mobile.matches ? 'O botão de CD no player e a opção “Interface Clássica” no menu ⋯ salvam sua escolha. Voltar só fecha a tela atual.' : 'A tecla V e os botões de troca salvam sua escolha. Esc só fecha a tela atual.'}</p>
         ${row('Cor da capa no destaque', 'Botões e barra de progresso ganham a cor do álbum que está tocando.', sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque'))}
       </section>
       <section><h2>Reprodução</h2>

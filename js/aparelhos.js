@@ -848,8 +848,7 @@
   }
   // Depois de conectar: Ajustes, com a seção à vista (é onde aparece o andamento).
   function showSection() {
-    if (V.fluxo && V.fluxo.on) V.fluxo.show(false);
-    if (!UI.route || UI.route.v !== 'ajustes') UI.go('ajustes');
+    if ((V.fluxo?.on && !UI.cdPage) || UI.route?.v !== 'ajustes') UI.go('ajustes');
     requestAnimationFrame(() => {
       const el = document.getElementById('sync-set');
       if (el) el.scrollIntoView({ block: 'start', behavior: u.glide() });

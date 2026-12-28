@@ -58,7 +58,7 @@ await js(() => { V.player.seek(5); V.fluxo.show(true); });
 const playing = await js(() => V.player.current);
 await step('a Coleção só tem o que importa: uma fileira em cima, o CD com dois botões e o mini player', async () => {
   await until(() => document.querySelector('#fx-verso')?.textContent.includes('Abre a janela'), null, 'o verso no mini player');
-  const want = ['Coleção', 'Tocando', 'Ordenar (Título de A a Z)', 'Procurar', 'Mais opções', 'Abrir o encarte de ' + album, 'Tocando', 'Encarte', 'Abrir Tocando', 'Abre a janela, deixa o sol entrar', 'Posição na música', 'Pausar', 'Próxima'];
+  const want = ['Coleção', 'Tocando', 'Ordenar (Título de A a Z)', 'Procurar', 'Interface Clássica', 'Mais opções', 'Abrir o encarte de ' + album, 'Tocando', 'Encarte', 'Abrir Tocando', 'Abre a janela, deixa o sol entrar', 'Pausar', 'Próxima'];
   ok((await seen()).join() === want.join(), 'à vista: ' + (await seen()).join(' | '));
   const tops = await js(() => [...document.querySelectorAll('.fx-top button')].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
   ok(new Set(tops).size === 1, 'a fileira do alto se dividiu: ' + tops);
@@ -309,7 +309,7 @@ await step('dois lugares, sem telas extras, e manusear o disco sem reiniciar a f
   const position = await js(() => V.player.time());
   await tap('open');
   await tap('lyrics');
-  ok(await p.locator('#fx-places').isHidden() && (await seen()).slice(0, 5).join() === 'Voltar,Faixas,Letras,Procurar,Mais opções', 'dentro do encarte, a fileira do alto é a dele: ' + (await seen()).slice(0, 6));
+  ok(await p.locator('#fx-places').isHidden() && (await seen()).slice(0, 6).join() === 'Voltar,Faixas,Letras,Procurar,Interface Clássica,Mais opções', 'dentro do encarte, a fileira do alto é a dele: ' + (await seen()).slice(0, 6));
   await shut();
   ok(await title() === album, 'voltar direto às capas');
   await tabs.nth(1).tap();

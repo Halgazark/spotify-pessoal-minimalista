@@ -9,8 +9,8 @@
  *   - o título entra palavra por palavra, e a letra acompanha a música (verso.js), sempre embaixo do disco e do
  *     título. O tamanho do disco só depende da janela, nunca da letra;
  *   - sem ninguém mexer, os controles saem de cena e fica só a música.
- * A escolha fica em Ajustes, "Interface" (UI.settings.layout: 'classica' ou 'fluxo'), e vale ao abrir o app.
- * Esc, ou ir para uma tela da Clássica, só esconde o Modo CD até a próxima vez.
+ * A escolha fica em Ajustes, "Interface ao abrir" (UI.settings.layout: 'classica' ou 'fluxo'), e vale ao abrir o app.
+ * Esc e Voltar fecham uma camada por vez. Navegar abre as telas compartilhadas em ui.js.
  *
  * As contas de tempo, cor e título não dependem do DOM e têm teste no Node
  * (tests/fluxo.test.mjs); a tela só é montada no navegador, com o #fx do index.html.
@@ -66,7 +66,7 @@
   const clock = $('.cd-clock');
   const visor = $('#fx-visor');
   const current = () => (P.current && L.tracks.get(P.current)) || null;
-  const seen = () => F.on && !document.hidden;
+  const seen = () => F.on && !UI.cdPage && !document.hidden;
   const folio = () => fx.classList.contains('folio'); // a Coleção está à vista
   const mini = () => F.open || folio(); // a música que toca está no mini player
 
@@ -117,7 +117,7 @@
       $('#fx-art').outerHTML = art.replace('class="cover', 'id="fx-art" class="cover').replace('loading="lazy" decoding="async"', 'decoding="sync"');
     }
     // Em Tocando, o disco de outro CD entra no lugar do que sai. Fora dela, só muda a impressão.
-    if (changed && was && t && F.on && !mini() && !whole && !cd.same(t) && X.begin()) exchange(t);
+    if (changed && was && t && seen() && !mini() && !whole && !cd.same(t) && X.begin()) exchange(t);
     else cd.label(t);
     deck.classList.toggle('loaded', !!t);
     number();
@@ -187,9 +187,9 @@
   const left = () => !!UI.settings.left;
   function face() {
     const name = left() ? 'Mostrar o tempo que passou' : 'Mostrar o tempo que falta';
-    const badge = $('#fx-track-number');
     visor.title = name;
-    visor.setAttribute('aria-label', (badge.hidden ? '' : badge.textContent + '. ') + name);
+    const badge = $('#fx-track-number');
+    visor.setAttribute('aria-label', (badge.hidden ? '' : badge.textContent + ' ') + clock.textContent + '. ' + name);
   }
   visor.addEventListener('click', () => {
     UI.settings.left = !left();
@@ -345,7 +345,7 @@
 
   /* ---------- relógio, barra, CD e letra ---------- */
   const pace = u.pacer((now) => {
-    if (!F.on) return;
+    if (!F.on || UI.cdPage) return;
     let busy = false;
     const dur = P.duration();
     const elapsedTime = P.time();
@@ -359,6 +359,7 @@
       lastDur = dur;
       const elapsed = u.fmtTime(cur);
       clock.textContent = left() && dur ? '-' + u.fmtTime(Math.floor(dur) - sec).padStart(5, '0') : elapsed.padStart(5, '0');
+      face();
       $('#fx-cur').textContent = elapsed;
       $('#fx-dur').textContent = u.fmtTime(dur);
       seek.setAttribute('aria-valuemax', String(Math.round(dur)));
@@ -376,7 +377,7 @@
     if (busy || dragging) pace.run();
     else if (playing) pace.later(W.due(100));
   });
-  const kick = () => F.on && pace.run();
+  const kick = () => F.on && !UI.cdPage && pace.run();
 
   /* ---------- arrastar, apontar e teclado na barra ---------- */
   const fracAt = (e) => {
@@ -461,9 +462,17 @@
   let whole = false;
   let offWhole = null;
   const all = $('#fx-all');
-  W.rolo(all, { on: () => F.on && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
-  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !whole && lyrOn && !mini() });
-  W.legenda($('#fx-verso'), { on: () => F.on && !whole && lyrOn && mini() });
+  W.rolo(all, { on: () => F.on && !UI.cdPage && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
+  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !UI.cdPage && !whole && lyrOn && !mini() });
+  W.legenda($('#fx-verso'), { on: () => F.on && !UI.cdPage && !whole && lyrOn && mini() });
+  // No toque a barra de dois pixels só informa o progresso. Em Tocando, volta a aceitar arrasto e teclas.
+  const touch = matchMedia('(hover: none)');
+  function seekRole() {
+    const passive = touch.matches && mini();
+    seek.tabIndex = passive ? -1 : 0;
+    seek.setAttribute('role', passive ? 'progressbar' : 'slider');
+  }
+  touch.addEventListener('change', seekRole);
   function paintLyr() {
     const has = W.has();
     const open = F.on && has && whole;
@@ -475,6 +484,7 @@
     fx.classList.toggle('with-lyr', show);
     fx.classList.toggle('lyr-all', open);
     F.encarte?.show(F.on && UI.settings.visual === 'encarte' && !F.open && !open);
+    seekRole();
     // Sem letra, no lugar dela fica o que dá para fazer: procurar por ela, escolher um CD ou trazer as primeiras músicas.
     const t = current();
     const say = t ? !has && V.letras.stateOf(t) && V.letras.whyNot(t) : L.tracks.size ? 'Escolher um CD' : 'Adicionar músicas';
@@ -570,7 +580,7 @@
   const busy = () => dragging || !!slide || mini() || document.hidden || !!document.querySelector('.menu, .scrim');
   function arm() {
     clearTimeout(restT);
-    if (F.on && P.isPlaying() && !folio()) restT = setTimeout(rest, REST);
+    if (F.on && !UI.cdPage && P.isPlaying() && !folio()) restT = setTimeout(rest, REST);
   }
   function rest(asked) {
     clearTimeout(restT);
@@ -662,21 +672,35 @@
   });
 
   /* ---------- o ⋯ do alto ---------- */
-  // O do que está na tela. No fim, o que vale para o Modo CD inteiro.
+  // O começo do menu é igual na coleção, na fila, em Tocando e nas páginas compartilhadas.
+  function destinations() {
+    return [
+      ['inicio', 'Início', 'home'], ['busca', 'Gêneros e décadas', 'search'], ['biblioteca', 'Biblioteca', 'library'],
+      ['retrospectiva', 'Retrospectiva', 'stats'], ['equalizador', 'Equalizador', 'eq'], ['ajustes', 'Ajustes', 'sliders'],
+      ['musicas', 'Músicas', 'note'], ['curtidas', 'Curtidas', 'heart'], ['albuns', 'Álbuns', 'album'],
+      ['artistas', 'Artistas', 'artist'], ['playlists', 'Playlists', 'list'],
+    ].map(([v, label, icon]) => ({ label, icon, run: () => UI.go(v, { page: true }) }));
+  }
   F.menu = (el) => {
     const t = folio() ? null : current();
     const mode = [
-      ...(canFull ? [{ label: document.fullscreenElement ? 'Sair da tela inteira' : 'Tela inteira', icon: 'expand', key: 'F', run: F.screen }] : []),
-      { label: 'Interface Clássica', icon: 'layout', key: UI.FINE ? 'V' : '', run: () => F.setLayout('classica', { tell: true }) },
+      { label: 'Interface Clássica', icon: 'layout', key: UI.FINE ? 'V' : '', run: () => {
+        F.setLayout('classica');
+        UI.toast(UI.mobile.matches ? 'Volte ao Modo CD pelo botão de CD no player.' : 'Volte ao Modo CD pelo botão de CD no player ou pela tecla V.', { key: 'interface' });
+      } },
+      { label: 'Navegar', icon: 'library', sub: destinations },
+      { label: 'Adicionar músicas', icon: 'plus', sub: UI.addItems },
     ];
-    if (F.encarte.open) return F.encarte.menu(el, mode);
+    const full = canFull ? [{ label: document.fullscreenElement ? 'Sair da tela inteira' : 'Tela inteira', icon: 'expand', key: 'F', run: F.screen }] : [];
+    if (UI.cdPage) return UI.menu(el, [...mode, ...full], 'Modo CD');
+    if (F.encarte.open) return F.encarte.menu(el, mode, full);
     if (F.open || !t) {
       const own = F.rio.items();
-      return UI.menu(el, [...own, ...(own.length ? ['-'] : []), ...mode], own.length ? 'A seguir' : 'Modo CD');
+      return UI.menu(el, [...mode, ...(own.length ? ['-', ...own] : []), ...full], own.length ? 'A seguir' : 'Modo CD');
     }
     UI.trackMenu(el, t.id, null, 0, {
-      first: $('#fx-add').offsetParent ? [] : [{ label: 'Adicionar à playlist', icon: 'plus', sub: UI.playlistSub([t.id]) }],
-      last: [...(W.has() ? [{ label: lyrOn ? 'Esconder a letra' : 'Mostrar a letra', icon: 'mic', run: toggleLyr }] : []), '-', ...mode],
+      first: [...mode, '-', ...($('#fx-add').offsetParent ? [] : [{ label: 'Adicionar à playlist', icon: 'plus', sub: UI.playlistSub([t.id]) }])],
+      last: [...(W.has() ? [{ label: lyrOn ? 'Esconder a letra' : 'Mostrar a letra', icon: 'mic', run: toggleLyr }] : []), ...full],
     });
   };
   function toggleLyr() {
@@ -688,13 +712,27 @@
 
   /* ---------- abrir, fechar e escolher a interface ---------- */
   const visible = (el) => el && el.offsetParent !== null && el;
+  F.suspend = () => {
+    clearTimeout(restT);
+    X.stop();
+    cd.freeze();
+    pace.stop();
+    W.paint();
+  };
+  F.resume = () => {
+    stir();
+    paintLyr();
+    kick();
+    refocus('#fx-menu');
+  };
   let offShow = null;
   F.show = (on, o = {}) => {
     on = !!on;
+    if (UI.cdPage) UI.closeCdPage();
     if (on === F.on) return;
+    UI.closeMenu();
     F.on = on;
     if (on) {
-      UI.closeMenu();
       if (!$('#np').hidden) UI.closeNp();
       opener = document.activeElement;
       fx.classList.toggle('instant', !!o.instant);
@@ -702,16 +740,16 @@
       fx.hidden = false;
       $('#app').inert = true;
       document.documentElement.classList.add('fx-on');
+      // Voltar (Android) sai do Modo CD que a pessoa abriu; quando ele já abre com o app, voltar sai do app.
+      if (!o.instant) offShow = UI.onBack(() => F.show(false));
       fit();
       paint();
       paintLyr();
-      if (!o.instant) (UI.settings.visual === 'encarte' ? books : $('#fx-play')).focus({ preventScroll: true });
-      // Voltar (Android) sai do Modo CD que a pessoa abriu; quando ele já abre com o app, voltar sai do app.
-      if (!o.instant) offShow = UI.onBack(() => F.show(false));
+      if (!o.instant) refocus('#fx-back', UI.settings.visual === 'encarte' ? '#fx-books' : '#fx-play', '#fx-menu');
       stir();
     } else {
       X.stop();
-      F.encarte?.reset();
+      F.encarte?.clearReturn();
       F.rio.reset();
       whole = false;
       paintLyr();
@@ -743,15 +781,13 @@
     V.emit('fluxo', on);
   };
   // Escolha explícita (Ajustes, o ⋯ do Modo CD, o botão de CD, a tecla V): guarda para a próxima vez.
-  F.setLayout = (v, o = {}) => {
+  F.setLayout = (v) => {
     v = v === 'fluxo' ? 'fluxo' : 'classica';
     if (UI.settings.layout !== v) {
       UI.settings.layout = v;
       if (UI.saveSettings) UI.saveSettings();
     }
-    const was = F.on;
     F.show(v === 'fluxo');
-    if (was && !F.on && o.tell) UI.toast(UI.mobile.matches ? 'Interface Clássica. O Modo CD volta pelo botão de CD do Tocando agora ou em Ajustes.' : 'Interface Clássica. O Modo CD volta pelo botão de CD no player ou pela tecla V.', { ms: 5000 });
     paintChoice();
   };
   // Quem estava num controle que saiu da tela continua no que ficou no lugar dele: o primeiro destes que estiver à vista.
@@ -777,7 +813,7 @@
   F.state = () => ({ on: F.on, visual: UI.settings.visual, lyrics: fx.classList.contains('with-lyr'), whole: fx.classList.contains('lyr-all'), idle: fx.classList.contains('idle'), awake: W.lit, ...F.rio.state() });
   // Os dois botões de "Interface" em Ajustes.
   function paintChoice() {
-    for (const b of document.querySelectorAll('[data-act="layout"]')) b.setAttribute('aria-pressed', String(b.dataset.val === (UI.settings.layout || 'classica')));
+    for (const b of document.querySelectorAll('.lays [data-act="layout"]')) b.setAttribute('aria-pressed', String(b.dataset.val === (UI.settings.layout || 'classica')));
   }
   // O teclado do celular cobre a parte de baixo sem mudar o tamanho da página: o Modo CD encolhe para o que
   // sobra à vista. Com zoom de pinça, não: a parte visível encolhe por outro motivo.

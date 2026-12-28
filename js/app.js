@@ -40,7 +40,7 @@
     }
   }
   function focusSearch() {
-    if (V.fluxo.on) return V.fluxo.encarte.find();
+    if (V.fluxo.on && !UI.cdPage) return V.fluxo.encarte.find();
     if (UI.mobile.matches) {
       UI.focusSearch = true;
       if (UI.route.v === 'busca') $('#q2') && $('#q2').focus();
@@ -109,6 +109,7 @@
     'np-menu': (el) => P.current && UI.trackMenu(el, P.current),
     'fx-menu': (el) => V.fluxo.menu(el),
     // Interface: Modo CD (fluxo.js) ou Clássica. A escolha fica guardada para a próxima vez.
+    'cd-return': () => UI.closeCdPage(),
     fluxo: () => V.fluxo.setLayout('fluxo'),
     layout: (el) => V.fluxo.setLayout(el.dataset.val),
     'details-current': () => P.current && UI.details(L.tracks.get(P.current)),
@@ -129,11 +130,7 @@
     'sel-menu': (el) => UI.selMenu(el),
     'sel-clear': () => UI.selClear(),
     'add-menu': (el) =>
-      UI.menu(el, [
-        { label: 'Adicionar pasta…', icon: 'folder', run: () => void UI.addFolder() },
-        { label: 'Escolher arquivos…', icon: 'file', run: () => void UI.addFiles() },
-        ...(UI.FINE ? ['-', { head: 'Ou arraste arquivos e pastas para a janela' }] : []),
-      ], 'Adicionar músicas'),
+      UI.menu(el, UI.addItems(), 'Adicionar músicas'),
     'add-folder': () => UI.addFolder(),
     'add-files': () => UI.addFiles(),
     'new-playlist': () => UI.newPlaylist(),
@@ -340,7 +337,7 @@
     const k = e.key;
     if (k === 'Escape') {
       if (document.querySelector('.menu, .scrim')) return;
-      const shut = V.fluxo.on ? () => V.fluxo.back() || V.fluxo.show(false) : !$('#np').hidden ? UI.npUp : !$('#selbar').hidden ? UI.selClear : !$('#queue').hidden ? () => UI.toggleQueue(false) : null;
+      const shut = UI.cdPage ? UI.goBack : V.fluxo.on ? () => V.fluxo.back() || V.fluxo.show(false) : !$('#np').hidden ? UI.npUp : !$('#selbar').hidden ? UI.selClear : !$('#queue').hidden ? () => UI.toggleQueue(false) : null;
       if (!shut) return;
       e.preventDefault(); // no Android, o Esc de um teclado também vale como Voltar: aqui já foi tratado
       shut();
@@ -366,7 +363,7 @@
       return to.focus();
     }
     if (u.isTyping(t) || document.querySelector('.scrim')) return;
-    if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight')) return V.fluxo.on ? undefined : (e.preventDefault(), UI.step(k === 'ArrowLeft' ? -1 : 1));
+    if (e.altKey && (k === 'ArrowLeft' || k === 'ArrowRight')) return V.fluxo.on && !UI.cdPage ? undefined : (e.preventDefault(), UI.step(k === 'ArrowLeft' ? -1 : 1));
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const shelf = t.closest && t.closest('.shelf');
     if (shelf && (k === 'ArrowLeft' || k === 'ArrowRight')) {
@@ -413,7 +410,7 @@
           case 'l': if (P.current) UI.like(P.current); break;
           case 'a': {
             // O menu abre junto do + da música que toca: o da tela que está na frente.
-            const b = (V.fluxo.on ? ['#fx-add', '#fx-menu'] : [$('#np').hidden ? '#bar-add' : '#np-add', '#bar-title', '#bar']).map((s) => $(s)).find((x) => x && x.offsetParent);
+            const b = (V.fluxo.on && !UI.cdPage ? ['#fx-add', '#fx-menu'] : [$('#np').hidden ? '#bar-add' : '#np-add', '#bar-title', '#bar']).map((s) => $(s)).find((x) => x && x.offsetParent);
             e.preventDefault();
             UI.addCurrent(b || { x: innerWidth / 2, y: innerHeight / 2 });
             break;
@@ -422,7 +419,7 @@
           case 'e': V.eqTela.toggle(); break;
           case 'q':
             // Com o Modo CD ou a tela cheia na frente, a fila aparece dentro deles (o painel da Clássica fica por baixo).
-            if (V.fluxo.on) V.fluxo.ahead(true);
+            if (V.fluxo.on && !UI.cdPage) V.fluxo.ahead(true);
             else if (!$('#np').hidden) UI.openNp('queue'), $('#tab-queue').focus();
             else UI.toggleQueue();
             break;

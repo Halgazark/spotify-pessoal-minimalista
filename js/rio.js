@@ -30,7 +30,7 @@
     const by = L.artistName(t);
     const tab = `tabindex="${n === rowTab ? 0 : -1}"`;
     const [act, ic, label] = n < own ? ['drop', 'x', `Tirar ${t.title} da fila`] : ['menu', 'more', `Mais opções de ${t.title}`];
-    return `<div class="fx-cell" data-n="${n}"${UI.FINE ? ' title="Arraste para mudar a ordem"' : ''}><button type="button" class="fx-card${L.available(t) ? '' : ' off'}" ${tab} aria-label="${esc(`Tocar ${t.title}${by ? `, ${by}` : ''}`)}">${UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover })}<span class="fx-ct"><b>${esc(t.title)}</b><span>${n < own ? '<em class="fx-tag">Na fila</em> · ' : ''}${esc(by)}</span></span></button><button type="button" class="ib fx-side" data-side="${act}" ${tab} aria-label="${esc(label)}"${act === 'menu' ? ' aria-haspopup="menu"' : ''}>${icon(ic)}</button><span class="grip" aria-hidden="true">${icon('grip')}</span></div>`;
+    return `<div class="fx-cell" data-n="${n}"${UI.FINE ? ' title="Arraste para mudar a ordem"' : ''}><button type="button" class="fx-card${L.available(t) ? '' : ' off'}" ${tab}><span class="sr">Tocar </span>${UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover })}<span class="fx-ct"><b>${esc(t.title)}</b> <span>${n < own ? '<em class="fx-tag">Na fila</em> · ' : ''}${esc(by)}</span></span></button><button type="button" class="ib fx-side" data-side="${act}" ${tab} aria-label="${esc(label)}"${act === 'menu' ? ' aria-haspopup="menu"' : ''}>${icon(ic)}</button><span class="grip" aria-hidden="true">${icon('grip')}</span></div>`;
   }
   function chunk(to) {
     let h = '';

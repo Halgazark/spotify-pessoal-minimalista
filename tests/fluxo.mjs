@@ -58,11 +58,13 @@ async function computador() {
     await g.playing('Manhã de Domingo');
     await js(() => V.player.seek(5));
     await until((v) => document.querySelector('#fx-lyr').textContent === v, VERSE, 'o verso');
-    const want = ['Coleção', 'Tocando', 'Procurar', 'Mais opções', 'Faixa 01 / 03. Mostrar o tempo que falta', 'Ana Lume', 'Janela Aberta', VERSE, 'Posição na música', 'Curtir', 'Adicionar à playlist', 'Compartilhar trecho', 'Aleatório', 'Anterior', 'Pausar', 'Próxima', 'Repetir: desligado', 'A seguir', 'Silenciar', 'Volume'];
-    ok((await seen(g)).join('|') === want.join('|'), 'à vista: ' + (await seen(g)).join(' | '));
+    const shown = await seen(g);
+    const want = ['Coleção', 'Tocando', 'Procurar', 'Interface Clássica', 'Mais opções', shown[5], 'Ana Lume', 'Janela Aberta', VERSE, 'Posição na música', 'Curtir', 'Adicionar à playlist', 'Compartilhar trecho', 'Aleatório', 'Anterior', 'Pausar', 'Próxima', 'Repetir: desligado', 'A seguir', 'Silenciar', 'Volume'];
+    ok(shown.join('|') === want.join('|'), 'à vista: ' + shown.join(' | '));
+    ok(/^Faixa 01 \/ 03 \d{2}:\d{2}\. Mostrar o tempo que falta$/.test(shown[5]), 'faixa, tempo e ação do visor');
     const items = await menuOf(g, '#fx-menu');
     ok(['Esconder a letra', 'Tela inteira', 'Interface Clássica', 'Parar de tocar…'].every((x) => items.includes(x)), 'o ⋯ da música: ' + items.join(' | '));
-    ok(!items.some((x) => want.includes(x)), 'o ⋯ repete um botão da tela: ' + items.join(' | '));
+    ok(items.filter(x => want.includes(x)).join() === 'Interface Clássica', 'só a troca de interface se repete no ⋯: ' + items.join(' | '));
   });
 
   await step('"A seguir": o botão abre a lista; dá para tocar, tirar da fila, salvar e limpar; fechar volta ao botão', async () => {
@@ -76,7 +78,7 @@ async function computador() {
     await until(() => V.player.queue.length === 1 && document.querySelectorAll('.fx-tag').length === 1, null, '✕ tirar da fila');
     // O ⋯ do alto é o da lista inteira.
     const items = await menuOf(g, '#fx-menu');
-    ok(items.slice(0, 2).join('|') === 'Salvar como playlist|Limpar a fila' && !items.includes('Detalhes do arquivo'), 'o ⋯ da lista: ' + items.join(' | '));
+    ok(items.slice(0, 5).join('|') === 'Interface Clássica|Navegar|Adicionar músicas|Salvar como playlist|Limpar a fila' && !items.includes('Detalhes do arquivo'), 'o ⋯ da lista: ' + items.join(' | '));
     await p.click('#fx-menu');
     await g.menu('Salvar como playlist');
     await p.waitForSelector('#dlg-input');
@@ -645,7 +647,7 @@ async function celular() {
   });
 
   await step('o mini player: a capa e o nome abrem Tocando, o verso abre a letra, e ⏸ ⏭ funcionam ali', async () => {
-    ok((await seen(g)).slice(-5).join('|') === ['Abrir Tocando', await p.textContent('#fx-verso'), 'Posição na música', 'Pausar', 'Próxima'].join('|'), 'o que há no mini player: ' + (await seen(g)).join(' | '));
+    ok((await seen(g)).slice(-4).join('|') === ['Abrir Tocando', await p.textContent('#fx-verso'), 'Pausar', 'Próxima'].join('|'), 'o que há no mini player: ' + (await seen(g)).join(' | '));
     await p.locator('#fx-play').tap();
     await until(() => !V.player.isPlaying(), null, '⏸ pausar');
     ok(await p.locator('#fx-book').isVisible(), 'pausar saiu da Coleção');

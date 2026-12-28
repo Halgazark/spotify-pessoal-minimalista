@@ -527,7 +527,8 @@ excluir Trio Garoa | Outra Música`;
     }).then((v) => {
       win = null;
       unpick();
-      if (v === 'page') UI.go('equalizador');
+      // A janela da faixa também pode ter vindo de Procurar, que cobriria a página.
+      if (v === 'page') UI.leaveTo('equalizador');
     });
   }
 

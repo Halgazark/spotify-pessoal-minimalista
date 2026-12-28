@@ -20,6 +20,7 @@
   let only = ''; // só os CDs deste artista (o nome, por u.norm)
   let items = [];
   let index = 0;
+  let initial = false; // primeira caixa mostrada antes de tocar algo, ainda sem uma escolha
   let page = -1;
   let current = null; // o CD em destaque, independente da música que toca
   let from = false; // o encarte foi aberto em Tocando: Voltar devolve para lá
@@ -96,6 +97,7 @@
     draw(0, quiet);
   }
   function select(type, id = last[type]) {
+    initial = false;
     kind = type;
     index = 0;
     page = -1;
@@ -121,6 +123,10 @@
   }
   function show(on) {
     if (on === !book.hidden) return;
+    if (!on) {
+      const top = $('#cd-print', body)?.scrollTop;
+      reading = top ? { id: current?.ids[page - 1], top } : null;
+    }
     book.hidden = !on;
     fx.classList.toggle('folio', on);
     if (!on) {
@@ -131,20 +137,15 @@
       return;
     }
     const src = !P.fromQueue && P.ctx?.src;
-    if (current) return collect(last[kind]);
+    if (current && !(initial && P.current)) {
+      collect(last[kind]);
+      reading = null;
+      return;
+    }
     const pl = src && (['liked', 'mix'].includes(src.type) ? src.type : src.type === 'playlist' && L.playlists.has(src.id) && src.id);
     if (pl || (!albums().length && L.playlists.size)) select('playlist', pl || undefined);
     else select('album', L.albumOf.get(P.current));
-  }
-  function reset() {
-    clearReturn();
-    show(false);
-    items = [];
-    current = null;
-    only = '';
-    from = false;
-    page = -1;
-    body.replaceChildren();
+    initial = !P.current;
   }
   function clearReturn() {
     if (offReturn) offReturn = void offReturn();
@@ -189,7 +190,7 @@
     if (inside) turn(0, true);
     return true;
   }
-  // O destino de UI.go que cabe no Modo CD. false: é uma tela da Clássica.
+  // false abre a página compartilhada com histórico próprio.
   F.goTo = ({ v, id }) => {
     if (!F.on) return false;
     if (v === 'album' || v === 'playlist') return pick(v + ':' + id);
@@ -222,9 +223,9 @@
       page = -1;
       rail.hidden = true;
       const none = !L.tracks.size;
-      body.innerHTML = `<div class="cd-empty">${icon('album')}<h2>${none ? 'Sua coleção começa aqui' : 'Nenhum CD ainda'}</h2>
-        <p>${none ? 'Adicione as suas músicas, e cada álbum vira um CD.' : 'As suas músicas não dizem de que álbum são. Elas estão em Procurar.'}</p>
-        <button type="button" class="btn primary" ${none ? 'data-act="add-menu" aria-haspopup="menu"' : 'data-book="find"'}>${none ? 'Adicionar músicas' : 'Procurar'}</button></div>`;
+      body.innerHTML = `<div class="cd-empty">${icon('album')}<h2>${none ? 'Sua coleção começa aqui' : 'Músicas sem álbum'}</h2>
+        <p>${none ? 'Adicione as suas músicas, e cada álbum vira um CD.' : 'Ouça todas as faixas, mesmo sem um CD na coleção.'}</p>
+        <button type="button" class="btn primary" ${none ? 'data-act="add-menu" aria-haspopup="menu"' : 'data-book="songs"'}>${none ? 'Adicionar músicas' : 'Ver músicas'}</button></div>`;
       return;
     }
     last[kind] = a.id;
@@ -383,6 +384,7 @@
     const left = goal - pos;
     const to = drag ? within(Math.round(pos)) : Math.abs(left) < 1.5 ? goal : within(Math.round(pos) + Math.sign(left));
     if (to !== index) {
+      initial = false;
       const dir = Math.sign(to - index);
       index = to;
       draw(dir);
@@ -407,6 +409,7 @@
   function glide(n, v = 0) {
     if (page >= 0 || book.hidden || !items.length) return;
     goal = within(n);
+    if (goal !== index) initial = false;
     if (still.matches || document.hidden) {
       const dir = Math.sign(goal - index);
       index = goal;
@@ -558,7 +561,7 @@
     return p && lines && id === P.current && id === current?.ids[page - 1] && lines.length === p.children.length ? p : null;
   }
   function ink(how) {
-    const paper = !book.hidden && page > 0 && $('.cd-words', body);
+    const paper = !UI.cdPage && !book.hidden && page > 0 && $('.cd-words', body);
     if (!paper) return;
     const p = sheet();
     const was = $('.now', paper);
@@ -582,7 +585,7 @@
     P.seek(t);
     V.verso.tick(t);
   }
-  V.verso.watch({ paint: () => ink(), sync: () => ink(), lit: () => !!sheet() });
+  V.verso.watch({ paint: () => ink(), sync: () => ink(), lit: () => !UI.cdPage && !!sheet() });
   const loaded = () => !P.fromQueue && UI.ctxOn(current.ctx);
   function mark() {
     if (book.hidden || !current) return;
@@ -610,6 +613,7 @@
   }
   // plain: sem a capa se abrindo, quando a caixa nem chegou a aparecer.
   function turn(to, plain = false) {
+    initial = false;
     if (!current || to < -1 || to > current.ids.length || to === page) return;
     halt();
     const dir = Math.sign(to - page);
@@ -786,32 +790,31 @@
     mark();
   }
   // O ⋯ da Coleção é o do CD em destaque. more: o que toda tela do Modo CD tem no fim do menu.
-  function menu(el, more) {
+  function menu(el, mode = [], more = []) {
     const { a, ctx } = current;
     UI.ctxMenu(el, ctx, own => {
       const list = own.slice(1); // "Tocar" já está à vista
       const end = list.findIndex(it => it.danger);
       const custom = { label: 'Personalizar CD', icon: 'edit', run: () => void V.rotulo.edit(V.rotulo.edition(a, !a.tracks)) };
       list.splice(end < 0 ? list.length : end - 1, 0, custom, ...(more.length ? ['-', ...more] : []));
-      return list;
+      return mode.length ? [...mode, '-', ...list] : list;
     });
   }
 
   /* ---------- Procurar ---------- */
   // Com o campo vazio, a coleção inteira, na ordem da estante. Digitando, o que combinar: CDs, artistas, playlists e
   // músicas. Escolher um CD o traz para o centro da estante; escolher uma música toca.
-  const TABS = [['album', 'Álbuns'], ['artist', 'Artistas'], ['playlist', 'Playlists']];
+  const TABS = [['album', 'Álbuns'], ['artist', 'Artistas'], ['playlist', 'Playlists'], ['track', 'Músicas']];
   const FEW = 4; // de cada tipo, até a pessoa pedir mais
-  function find(text = '') {
+  function find(text = '', tab = kind) {
     if (!F.on || document.querySelector('.scrim')) return;
     const say = 'CD, artista, playlist ou música';
-    let tab = kind;
     let groups = []; // [{ name, rows, row, n }]: rows, quantas linhas são; row(k) monta uma; n, quantas já estão na tela
     let asked = null; // o texto do que está na tela
     const got = []; // o que cada linha desenhada faz
     void UI.dialog({
       title: 'Procurar', cls: 'cd-find', focus: UI.FINE ? 'input' : '.cd-dismiss',
-      body: `<div class="cd-fh"><label class="cd-fq">${icon('search')}<input type="search" autocomplete="off" enterkeyhint="search" aria-label="Procurar ${say}" placeholder="${UI.FINE ? say : 'CD, artista ou música'}"></label>
+      body: `<div class="cd-fh"><label class="cd-fq">${icon('search')}<input type="search" autocomplete="off" enterkeyhint="search" aria-label="Procurar ${say}" placeholder="${UI.FINE ? say : 'Buscar na coleção'}"></label>
         <button type="button" class="ib cd-dismiss" data-choice="" aria-label="Fechar" title="Fechar (Esc)">${icon('x')}</button></div>
         <div class="cd-ft"><div class="fx-tabs" role="group" aria-label="O que mostrar">${TABS.map(([key, name]) => `<button type="button" data-tab="${key}">${name}</button>`).join('')}</div>
         <button type="button" class="ib" data-sort aria-haspopup="menu">${icon('sort')}</button></div>
@@ -834,7 +837,7 @@
         const song = (id, k, ids, q) => {
           const t = L.tracks.get(id);
           return { art: UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }), name: t.title, info: [L.artistName(t), t.album].filter(Boolean).join(' · '), tid: id,
-            run: go(() => P.playContext(ids, k, { type: 'search', id: q, name: '“' + q + '”' })) };
+            run: go(() => P.playContext(ids, k, !q ? { type: 'songs', id: 'songs', name: 'Músicas' } : { type: 'search', id: q, name: '“' + q + '”' })) };
         };
         const counts = new Map(); // quantos CDs cada artista tem
         for (const a of albums()) for (const key of new Set(artists(a).map(u.norm))) counts.set(key, (counts.get(key) || 0) + 1);
@@ -846,6 +849,10 @@
           if (tab === 'artist') {
             const who = [...L.artists.values()].filter(count).sort((a, b) => u.cmp(a.name, b.name));
             return { rows: who.length, row: k => artist(withInfo(who[k])), empty: 'Nenhum artista com CD ainda.' };
+          }
+          if (tab === 'track') {
+            const ids = L.sorted([...L.tracks.keys()], 'title');
+            return { rows: ids.length, row: k => song(ids[k], k, ids), empty: 'Nenhuma música ainda.' };
           }
           const these = shelfOf(tab);
           if (tab === 'playlist') return { rows: these.length + 1, row: k => k ? cd(these[k - 1], tab) : fresh };
@@ -884,7 +891,7 @@
           const q = asked = field.value.trim();
           box.classList.toggle('typing', !!q);
           for (const b of box.querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
-          sort.hidden = tab === 'artist';
+          sort.hidden = tab === 'artist' || tab === 'track';
           if (!sort.hidden) sortName(sort, tab);
           got.length = 0;
           groups = (q ? search(q) : [all()]).map(g => ({ ...g, n: 0 }));
@@ -966,6 +973,7 @@
     if (current?.ids.length && e.target.closest('[data-offset="0"] .cd-face')) return insert(e.pointerType === 'touch');
     switch (b.dataset.book) {
       case 'find': return find();
+      case 'songs': return find('', 'track');
       case 'sort': return sortMenu(b, kind, () => select(kind, null)); // a estante recomeça do primeiro CD da ordem nova
       case 'all': return everything();
       case 'choose': return glide(+b.dataset.at);
@@ -989,11 +997,11 @@
     e.preventDefault();
     const spot = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : row || $('#fx-menu');
     if (row) UI.trackMenu(spot, id);
-    else menu(spot, []);
+    else menu(spot);
   });
   // As setas passam os CDs e viram as páginas, onde quer que esteja o foco. Num controle que anda com elas, são dele.
   document.addEventListener('keydown', e => {
-    if (book.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    if (UI.cdPage || book.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
     if (document.querySelector('.menu, .scrim') || u.isTyping(e.target) || e.target.closest?.('input, [role="slider"]')) return;
     e.preventDefault();
     step(e.key === 'ArrowLeft' ? -1 : 1);
@@ -1119,5 +1127,5 @@
     refresh();
   });
   for (const name of ['track', 'state']) V.on(name, mark);
-  F.encarte = { show, reset, back, pick, enter, leave, clearReturn, find, menu, get open() { return !book.hidden && !!current; }, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, !current.a.tracks) : null };
+  F.encarte = { show, back, pick, enter, leave, clearReturn, find, menu, get open() { return !book.hidden && !!current; }, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, !current.a.tracks) : null };
 })();

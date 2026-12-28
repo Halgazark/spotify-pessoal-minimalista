@@ -927,10 +927,10 @@ async function dedo() {
       const r = await m.p.locator(sel).first().boundingBox();
       return [r.x + r.width / 2, r.y + r.height / 2];
     };
-    const [add, play] = [await m.p.locator('#bar-add').boundingBox(), await m.p.locator('#b-play-m').boundingBox()];
+    const [cd, play] = [await m.p.locator('.cd-mobile').boundingBox(), await m.p.locator('#b-play-m').boundingBox()];
     const now = () => m.js(() => ({ np: !document.querySelector('#np').hidden, at: V.ui.route.v, on: V.player.isPlaying(), like: !!V.lib.tracks.get(V.player.current).liked }));
     const was = await now();
-    for (const [what, at] of [['o nome do artista', await mid('#bar-sub a')], ['o vazio entre os botões', [(add.x + add.width + play.x) / 2, play.y + play.height / 2]], ['a capa', await mid('.bar-art')]]) {
+    for (const [what, at] of [['o nome do artista', await mid('#bar-sub a')], ['o vazio entre os botões', [(cd.x + cd.width + play.x) / 2, play.y + play.height / 2]], ['a capa', await mid('.bar-art')]]) {
       await m.p.touchscreen.tap(...at);
       await m.p.waitForTimeout(450);
       eq(await now(), { ...was, np: true }, `tocar em ${what}`);

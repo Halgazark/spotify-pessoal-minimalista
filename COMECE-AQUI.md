@@ -11,18 +11,18 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-A versão **2.0** refez o **Modo CD** com menos coisas na tela: uma fileira em cima, o CD no meio e o player embaixo. Para abrir, use o botão de CD do player ou **Ajustes → Interface → Modo CD**.
+A [versão **2.2**](docs/HISTORICO.md#versão-22) permite usar a Trilha inteira pelo **Modo CD**. Abra pelo botão de CD do player ou em **Ajustes → Interface ao abrir**. A tecla **V** alterna as interfaces no computador.
 
 - **Coleção:** deslize as caixas. **Ouvir** põe o CD para tocar, e **Encarte** abre as faixas e as letras. O botão da seta com linhas, no alto, muda a ordem dos CDs.
-- **🔍 Procurar:** CDs, artistas, playlists e músicas. É também onde se escolhem só os CDs de um artista.
-- **⋯:** o resto, como **Personalizar CD**, a tela inteira e a volta para a **Interface Clássica**.
+- **🔍 Procurar** abre a coleção. A aba **Músicas** inclui as faixas sem álbum mesmo com o campo vazio.
+- **⋯ → Navegar** dá acesso às páginas completas. **Voltar** recua uma tela. O botão de CD no alto retorna ao disco, à fila ou ao encarte. O mesmo menu ⋯ traz **Interface Clássica**, **Adicionar músicas** e as ações do disco, da fila ou da faixa.
 - **Tocando:** o disco, a letra e os botões. Toque no verso para ver a letra inteira. **A seguir** é o botão da lista.
 
 A **2.0.1** corrige o que uma revisão do app inteiro encontrou: gasta menos bateria com a música tocando, avisa quando o aparelho enche e acerta vários detalhes ([a lista](docs/HISTORICO.md#versão-201)). A **2.0.2** põe de volta à vista, no alto da Coleção, a escolha da ordem dos CDs ([o que mudou](docs/HISTORICO.md#versão-202)). A **2.0.3** arruma a Trilha no **tablet**, em pé e deitado, e o instalador do Android serve para ele também ([o que mudou](docs/HISTORICO.md#versão-203)). A **2.0.4** corrige oito defeitos pequenos achados numa revisão: músicas M4A, Opus e WAV que apareciam com 0:00, o Voltar do Modo CD e um aviso errado ao tirar uma música ([o que mudou](docs/HISTORICO.md#versão-204)). A **2.1** dá movimento ao **Modo CD**: a caixa anda junto com o dedo, a capa se abre como a primeira página do encarte, o disco sai da caixa e volta para ela, e um disco sai para o outro entrar ([o que mudou](docs/HISTORICO.md#versão-21)).
 
 A [versão 2.1.2](docs/HISTORICO.md#versão-212) protege a fila durante a abertura, confere o que sumiu de uma pasta antes de remover músicas e avisa quando só parte de um backup foi restaurada.
 
-**Para testar com amigos no computador**, mande apenas o `trilha-2.1.2-teste.zip`. O [roteiro](docs/TESTE.txt) acompanha o app. Basta extrair tudo e abrir `index.html` no Chrome ou Edge. Cada pessoa usa músicas próprias. Guarde seu backup e seu código de conexão para você. O site e o app Android só recebem a nova versão depois da publicação.
+**Para testar com amigos no computador**, mande apenas o `trilha-2.2-teste.zip`. O [roteiro](docs/TESTE.txt) acompanha o app. Basta extrair tudo e abrir `index.html` no Chrome ou Edge. Cada pessoa usa músicas próprias. Guarde seu backup e seu código de conexão para você. O site e o app Android só recebem a nova versão depois da publicação.
 
 Na [versão 2.1.1](docs/HISTORICO.md#versão-211), a barra do **Modo CD** tem segmentos na cor do visor. Toque ou arraste para escolher um trecho. O visor alterna entre o tempo que passou e o que falta. Ao abrir a letra inteira, os dois lados da barra mostram o tempo decorrido e a duração.
 

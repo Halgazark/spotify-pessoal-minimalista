@@ -1755,3 +1755,34 @@ Ao ver a forma de onda, a pessoa perguntou se ela ainda fazia sentido no Modo CD
 
 - As 15 etapas de computador de `segundo-plano` passaram. Quatro verificações da sessão de mídia em celular dependiam de `chrome://media-internals`, ausente no Chromium disponível. Em uma verificação complementar com janela oculta, o player avançou, repetiu, pausou e parou ao fim da lista. A permanência da notificação do sistema continua pendente.
 - Antes de recomendar para celulares, conferir em um Android real com tela bloqueada, fones e interrupção por outro app. Testar também transferência, desconexão e retomada entre dois aparelhos próprios. Safari, Firefox, instalação do APK e leitor de tela não foram verificados nesta rodada.
+
+## Versão 2.2
+
+**Pedido**
+
+Usar a Trilha inteira no Modo CD, preservar a estética minimalista e facilitar a troca com a Clássica.
+
+**O que mudou**
+
+- O ⋯ começa com **Interface Clássica**, **Navegar** e **Adicionar músicas**. Abaixo ficam as ações da caixa, da faixa ou da fila. Com espaço no alto há também um botão direto para a Clássica. No celular, o mini player da Clássica ganhou o botão de CD.
+- **Navegar** abre as onze seções principais, incluindo a Retrospectiva, a busca por gêneros e décadas, o equalizador e os ajustes com backup e aparelhos. Os links dessas páginas dão acesso à edição de playlists, aos artistas, aos detalhes dos álbuns e às ações das listas.
+- A seta de voltar recua uma página. O botão com o CD retorna diretamente ao disco, à letra, à fila ou ao encarte de partida. Abrir o equalizador completo pela busca fecha as janelas que o encobririam.
+- A aba **Músicas** em **Procurar** inclui as faixas sem álbum, em ordem de título. Quando só existem faixas avulsas, **Ver músicas** abre essa lista. Os avisos ficam longe do campo de busca.
+- O visor inclui o tempo no nome acessível. A fila usa o próprio texto da música e do artista. No toque, o traço fino de progresso do mini player indica a posição e o controle deslizante fica em Tocando.
+
+**Decisões**
+
+- Coleção e Tocando continuam sendo as duas abas do disco. As demais páginas usam a mesma implementação da Clássica, com uma pilha de navegação separada e sem a barra lateral. Ao abrir uma delas, o disco deixa de ser desenhado e a barra do player assume a atualização do tempo e do verso.
+- A música, a fila, as curtidas e as playlists pertencem à mesma biblioteca e ao mesmo player. Na mesma sessão, a Clássica conserva seu histórico e sua busca, enquanto o CD guarda o filtro de artista, a caixa e a página do encarte. A primeira entrada sem nenhuma escolha acompanha o álbum que começar a tocar. A seleção é conferida de novo se a biblioteca mudar.
+- A tecla V, os botões de troca e **Ajustes → Interface ao abrir** guardam a preferência. Esc e o Voltar do Android fecham uma camada de cada vez. A versão mantém o banco, o formato de backup e os projetos Android.
+
+**Verificação**
+
+- As 16 etapas de `tests/modo-cd.mjs` passaram. Entre elas estão os onze destinos no computador e no celular emulado, o retorno do equalizador por dois caminhos, a troca com um encarte diferente do álbum que toca, o filtro por artista, a página de letras, a biblioteca vazia e a coleção sem álbuns.
+- A revisão visual incluiu o celular em pé e deitado, o tablet e o computador. A verificação automática com axe-core em 26 combinações de tela e dispositivo terminou sem violações relatadas nas regras executadas. O teste de estresse usou a semente 41 e 300 ações por cenário.
+- A bateria geral e as repetições dos grupos afetados incluíram as 108 etapas de ponta a ponta, o Modo CD, os encartes, as letras, as passagens, a ordem da fila, o equalizador, a navegação, a atualização e os testes de lógica.
+
+**Limites da verificação**
+
+- O celular e o tablet foram emulados no Chromium. As 15 etapas de segundo plano no computador passaram. As quatro de celular precisam de `chrome://media-internals`, que o navegador deste ambiente não fornece.
+- A conexão entre aparelhos usou o canal simulado. Faltam a confirmação do transporte WebRTC real e os testes em aparelhos físicos. O pacote para amigos destina-se a computadores. A publicação depende de autorização para esta versão.

@@ -14,9 +14,14 @@ Um teste de cinco minutos
 
 1. Em Adicionar → Escolher arquivos, selecione duas músicas suas.
 2. Curta uma música e coloque as duas em uma playlist.
-3. Feche a aba. Abra o mesmo index.html no mesmo navegador e perfil.
+3. No botão de CD do player, escolha um álbum e abra o encarte. Use
+   ⋯ → Navegar → Biblioteca → Músicas. A seta volta à Biblioteca. O botão
+   Voltar ao CD leva ao encarte. A faixa deve continuar tocando.
+4. Escolha ⋯ → Interface Clássica. Aperte V e confira se o CD continua
+   no mesmo encarte. Pressione V de novo para voltar à Clássica.
+5. Feche a aba. Abra o mesmo index.html no mesmo navegador e perfil.
    Confira a curtida e a playlist. Dê play para continuar.
-4. Em Ajustes → Backup, escolha Exportar backup. Guarde o arquivo para você.
+6. Em Ajustes → Backup, escolha Exportar backup. Guarde o arquivo para você.
 
 Cuidados com seus dados
 

@@ -16,6 +16,7 @@
 
   const UI = {
     route: null,
+    cdPage: null,
     hist: [],
     hi: -1,
     lists: new Set(),
@@ -753,16 +754,55 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const sameRoute = (a, b) => a && b && a.v === b.v && String(a.id ?? '') === String(b.id ?? '');
 
   const keepPlace = () => UI.route && Object.assign(UI.route, { scroll: main.scrollTop, shelves: shelfPos(), focus: focusMark(document.activeElement) });
+  // Telas compartilhadas do Modo CD. Guardar a pilha inteira da Clássica permite voltar a ela
+  // depois, inclusive com a busca e a posição das prateleiras. O disco permanece montado por baixo.
+  function beginCdPage() {
+    keepPlace();
+    selClear();
+    const { route, hist, hi, q } = UI;
+    const back = () => {
+      step(-1);
+      if (UI.cdPage) UI.cdPage.off = onBack(back);
+    };
+    UI.cdPage = { previous: { route, hist, hi, q }, off: onBack(back) };
+    UI.hist = [];
+    UI.hi = -1;
+    UI.route = null;
+    UI.q = $('#q').value = '';
+    $('#fx').inert = true;
+    $('#app').inert = false;
+    document.documentElement.classList.add('cd-page');
+    V.fluxo.suspend();
+    startLoop();
+  }
+  function closeCdPage() {
+    if (!UI.cdPage) return;
+    closeMenu();
+    selClear();
+    UI.cdPage.off();
+    Object.assign(UI, UI.cdPage.previous);
+    UI.cdPage = null;
+    $('#q').value = UI.q;
+    $('#app').inert = true;
+    $('#fx').inert = false;
+    document.documentElement.classList.remove('cd-page');
+    if (UI.route) render({ scroll: UI.route.scroll, shelves: UI.route.shelves });
+    V.fluxo.resume();
+  }
   function go(route, opts = {}) {
     if (typeof route === 'string') route = { v: route };
     if (!V.views[route.v]) route = { v: 'inicio' };
     closeMenu();
-    // Com o Modo CD na frente, um álbum, um artista ou uma playlist abre na Coleção dele (encarte.js). Outra tela
-    // é da Clássica: esconde o Modo CD até a próxima vez. Trocas feitas pelo próprio app (replace: a tela sumiu;
-    // silent: ao abrir) não o tiram da frente.
-    if (V.fluxo && V.fluxo.on && !opts.replace && !opts.silent) {
-      if (V.fluxo.goTo(route)) return;
-      V.fluxo.show(false, { restore: false });
+    // No disco, os destinos com encarte abrem nele. Em Navegar, inclusive nos links internos,
+    // ficam disponíveis as páginas completas, com todas as ações de cada lista.
+    if (fluxoOn() && !opts.replace && !opts.silent) {
+      if (!opts.page && V.fluxo.goTo(route)) return;
+      beginCdPage();
+    }
+    // A entrada explícita “Gêneros e décadas” também funciona depois de uma pesquisa na página.
+    if (opts.page && route.v === 'busca' && UI.q) {
+      UI.q = $('#q').value = '';
+      if (UI.route?.v === 'busca') opts = { ...opts, replace: true, force: true };
     }
     if (!$('#np').hidden && !opts.keepNp) closeNp();
     if (UI.mobile.matches && !$('#queue').hidden) toggleQueue(false);
@@ -785,6 +825,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const upper = () => (UI.mobile.matches && UI.route && !ROOT.includes(UI.route.v) ? TAB[UI.route.v] || 'inicio' : '');
   function step(d) {
     const i = UI.hi + d;
+    if (i < 0 && UI.cdPage) return closeCdPage();
     if (i < 0 && upper()) return go(upper(), { replace: true });
     if (i < 0 || i >= UI.hist.length) return;
     keepPlace();
@@ -798,6 +839,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   // O endereço que a tela atual pede: o dela, ou o da seção de que ela faz parte (um álbum: #albuns).
   const hashName = () => (TOP.includes(UI.route.v) ? UI.route.v : SECTION[UI.route.v] || 'inicio');
   function syncHash() {
+    if (UI.cdPage) return; // o endereço continua sendo o da tela que estava sob o CD
     const name = hashName();
     if (location.hash.slice(1) === name) return;
     try {
@@ -843,7 +885,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       else a.removeAttribute('aria-current');
     }
     for (const a of $$('#side-pls a')) a.classList.toggle('on', r.v === 'playlist' && r.id === a.dataset.id);
-    $('#back').disabled = UI.hi <= 0 && !upper();
+    $('#back').disabled = !UI.cdPage && UI.hi <= 0 && !upper();
     $('#fwd').disabled = UI.hi >= UI.hist.length - 1;
     syncHash();
     // No título, para o leitor de tela dizer qual é a tela; mas não se ela já pôs o foco num campo (a busca do celular).
@@ -1012,6 +1054,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (title) el.setAttribute('aria-label', title);
     const fill = (list, back) => {
       el.innerHTML = '';
+      el.classList.toggle('cd-submenu', !!back && anchor instanceof Element && anchor.dataset.act === 'fx-menu');
       const shown = back ? [{ label: 'Voltar', icon: 'left', run: () => (fill(back.list, back.back), false) }, '-', ...list] : list;
       shown.forEach((it) => {
         if (it === '-') return el.insertAdjacentHTML('beforeend', '<hr>');
@@ -1019,6 +1062,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         const b = document.createElement('button');
         b.setAttribute('role', it.on === undefined ? 'menuitem' : 'menuitemcheckbox');
         if (it.on !== undefined) b.setAttribute('aria-checked', String(it.on));
+        if (it.sub) b.setAttribute('aria-haspopup', 'menu');
         if (it.danger) b.className = 'danger';
         b.innerHTML = `${it.icon === '' ? '' : icon(it.icon || 'note')}<span>${esc(it.label)}</span>${it.sub ? `<span class="k">${icon('right')}</span>` : it.on ? `<span class="k on">${icon('check')}</span>` : it.key ? `<span class="k">${esc(it.key)}</span>` : ''}`;
         b.onclick = () => {
@@ -1028,6 +1072,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         };
         el.append(b);
       });
+      el.scrollTop = 0;
       place();
       const first = el.querySelector('button');
       if (first) first.focus({ preventScroll: true });
@@ -1303,7 +1348,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       const some = r.ids.length > 1;
       items.push(
         '-',
-        { label: 'Adicionar músicas…', icon: 'plus', run: () => void V.montar.open(id) },
+        { label: fluxoOn() ? 'Adicionar à playlist…' : 'Adicionar músicas…', icon: 'plus', run: () => void V.montar.open(id) },
         ...(some ? [{ label: 'Editar…', icon: 'grip', run: () => void V.montar.open(id, 'list') }, { label: 'Ordenar', icon: 'sliders', sub: () => [...ORDERS.map(([key, label]) => ({ label, icon: 'sliders', run: () => sortPlaylist(id, key) })), { label: 'Embaralhar', icon: 'shuffle', run: () => sortPlaylist(id, 'shuffle') }] }] : []),
         ...(r.ids.length ? [curve] : []),
         { label: 'Renomear', icon: 'edit', run: () => void renamePlaylist(id) },
@@ -1574,7 +1619,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     for (const id of ['#t-dur', '#np-dur']) put($(id), u.fmtTime(dur));
     if (at !== line) $('#bar-line').style.width = (line = at) / 10 + '%';
   }
-  const fluxoOn = () => !!(V.fluxo && V.fluxo.on);
+  const fluxoOn = () => !!V.fluxo?.on && !UI.cdPage;
   // Com o Fluxo na frente, a barra fica parada (o Fluxo desenha o próprio progresso) e volta ao fechar.
   const pace = u.pacer(() => {
     if (fluxoOn()) return;
@@ -1766,6 +1811,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   let queueBack = null;
   function toggleQueue(force) {
+    if (UI.cdPage && force !== false) {
+      closeCdPage();
+      return V.fluxo.ahead(true);
+    }
     const q = $('#queue');
     const open = force === undefined ? q.hidden : force;
     const inside = q.contains(document.activeElement);
@@ -1830,6 +1879,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   UI.npUp = () => (npTab === 'cover' ? closeNp() : npGo('cover'));
   for (const m of [npSlim, npWide]) m.addEventListener('change', () => npOn() && npGo(npTab));
   function openNp(tab = 'cover') {
+    if (UI.cdPage) {
+      closeCdPage();
+      V.fluxo.visual('tocando');
+      if (tab === 'lyrics' && W.has()) V.fluxo.setWhole(true);
+      return V.fluxo.refocus('#fx-play');
+    }
     if (fluxoOn()) return;
     const np = $('#np');
     if (!np.hidden) return npGo(tab);
@@ -2012,6 +2067,11 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#in-folder').click();
   }
   const addFiles = () => $('#in-files').click();
+  const addItems = () => [
+    { label: 'Adicionar pasta…', icon: 'folder', run: () => void UI.addFolder() },
+    { label: 'Escolher arquivos…', icon: 'file', run: () => void UI.addFiles() },
+    ...(FINE ? ['-', { head: 'Ou arraste arquivos e pastas para a janela' }] : []),
+  ];
   // Muitas músicas sumiram da pasta de uma vez (library.js, scanRoot): quem decide é a pessoa.
   const askGone = ({ root, gone, total }) => {
     hideTask();
@@ -2253,10 +2313,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
 
   Object.assign(UI, {
     cover, mosaic, card, ctxOn, playBtn, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, mixtape, playCtx, SRC_NAMES,
-    mountList, updateRows, go, step, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, napMenu, rowMenu, ctxMenu, aheadMenu, playlistSub, addTo, newPlaylist, nextName,
+    mountList, updateRows, go, step, closeCdPage, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, napMenu, rowMenu, ctxMenu, aheadMenu, playlistSub, addTo, newPlaylist, nextName,
     renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, clearQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, leaveTo, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, npGo, paintNp, paintVerso, fromHTML,
-    addFolder, addFiles, askGone, unread, importFlow, showTask, hideTask, likedIds, artistTracks,
+    addFolder, addFiles, addItems, askGone, unread, importFlow, showTask, hideTask, likedIds, artistTracks,
   });
   V.ui = UI;
 })();

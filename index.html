@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="2.1.2">
+<meta name="versao" content="2.2">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -59,6 +59,8 @@
       <input id="q" type="search" placeholder="O que você quer ouvir?" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca">
     </label>
     <div class="top-act">
+      <button class="btn cd-return" data-act="cd-return" title="Voltar ao CD" aria-label="Voltar ao CD"><i data-ic="cd"></i><span>Voltar ao CD</span></button>
+      <button class="ib cd-nav" data-act="fx-menu" aria-label="Mais opções do Modo CD" aria-haspopup="menu" title="Mais opções do Modo CD"><i data-ic="more"></i></button>
       <claude-share></claude-share>
       <button class="btn" id="add-btn" data-act="add-menu" aria-haspopup="menu" aria-label="Adicionar"><i data-ic="plus"></i><span>Adicionar</span></button>
     </div>
@@ -117,6 +119,7 @@
       <button class="ib mode x-eq" id="b-eq" data-act="eq" data-key="now" aria-label="Equalizador" aria-pressed="false" title="Equalizador"><i data-ic="eq"></i></button>
       <button class="ib x-fx" data-act="fluxo" aria-label="Abrir o Modo CD" title="Modo CD (V)"><i data-ic="cd"></i></button>
     </div>
+    <button class="ib cd-mobile" data-act="fluxo" aria-label="Abrir o Modo CD" title="Modo CD (V)"><i data-ic="cd"></i></button>
     <button class="play mini" data-act="toggle" aria-label="Tocar" id="b-play-m"><i data-ic="play"></i></button>
   </footer>
 
@@ -197,6 +200,7 @@
       <button class="fx-pill nap" id="fx-nap" data-act="nap" aria-haspopup="menu" hidden><i data-ic="moon"></i><span></span></button>
       <button class="ib" id="cd-sort" type="button" data-book="sort" aria-label="Ordenar" aria-haspopup="menu" title="Ordenar" hidden><i data-ic="sort"></i></button>
       <button class="ib" id="fx-search" type="button" data-book="find" aria-label="Procurar" aria-haspopup="dialog" title="Procurar (/)"><i data-ic="search"></i></button>
+      <button class="ib" id="fx-classic" type="button" data-act="layout" data-val="classica" aria-label="Interface Clássica" title="Interface Clássica (V)"><i data-ic="layout"></i></button>
       <button class="ib" id="fx-menu" type="button" data-act="fx-menu" aria-label="Mais opções" aria-haspopup="menu" title="Mais opções"><i data-ic="more"></i></button>
     </div>
   </header>
@@ -219,7 +223,7 @@
       <button type="button" class="cd-now" aria-label="Abrir Tocando" title="Abrir Tocando"></button>
       <button type="button" class="cd-display" id="fx-visor">
         <span id="fx-track-number" hidden></span>
-        <span class="cd-clock" aria-hidden="true">00:00</span>
+        <span class="cd-clock">00:00</span>
         <span class="cd-say" id="fx-say" aria-hidden="true"></span>
       </button>
     </div>

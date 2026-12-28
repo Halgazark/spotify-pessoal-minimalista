@@ -2061,7 +2061,7 @@ await step('Modo CD no celular: “Interface Clássica”, no ⋯, explica onde 
   await page.locator('#fx-menu').tap();
   await menuClick('Interface Clássica');
   await until(() => document.querySelector('#fx').hidden);
-  await toastHas('botão de CD do Tocando agora');
+  await toastHas('botão de CD no player');
   ok((await savedLayout()) === 'classica', 'a escolha no ⋯ devia ficar guardada');
 });
 await page.context().close();

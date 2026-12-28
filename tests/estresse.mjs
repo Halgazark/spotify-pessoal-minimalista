@@ -149,7 +149,9 @@ function invariants(deep) {
   const app = document.querySelector('#app');
   if (fx && V.fluxo.on === fx.hidden) out.push('o Fluxo diz uma coisa e a tela mostra outra');
   if (V.fluxo.on && !np.hidden) out.push('Fluxo e tela cheia abertos juntos');
-  if (app.inert !== (V.fluxo.on || !np.hidden)) out.push(app.inert ? 'a Clássica ficou inerte sem nada na frente' : 'a Clássica responde por baixo do Fluxo ou da tela cheia');
+  const page = !!V.ui.cdPage;
+  if (page !== fx.inert || page !== document.documentElement.classList.contains('cd-page') || (page && !V.fluxo.on)) out.push('a página do Modo CD e o disco discordam sobre quem está na frente');
+  if (app.inert !== ((V.fluxo.on && !page) || !np.hidden)) out.push(app.inert ? 'a Clássica ficou inerte sem nada na frente' : 'a Clássica responde por baixo do Fluxo ou da tela cheia');
   // Até 1199px a fila flutua sobre a tela; o Fluxo e a tela cheia têm de cobri-la. Como elementFromPoint
   // pula o que está inerte, o teste tira o inert por um instante para ver a ordem de pintura.
   const q = document.querySelector('#queue');

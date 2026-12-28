@@ -554,7 +554,7 @@
     if (how !== 'done' && s.made && p && !n) (L.deletePlaylist(p.id), (p = null));
     S = null;
     if (!p || (s.pid && !s.made)) return;
-    if (V.fluxo && V.fluxo.on) {
+    if (V.fluxo?.on && !UI.cdPage) {
       UI.toast(`Playlist “${p.name}” criada`, { key: 'playlist' });
       V.fluxo.goTo({ v: 'playlist', id: p.id });
     } else UI.go({ v: 'playlist', id: p.id });
