@@ -60,7 +60,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
 43. **Versão 2.2.** `UI.cdPage` guarda o histórico da Clássica enquanto o Modo CD usa as páginas de `V.views`. Para abrir uma página completa, use `UI.go(v, { page: true })`. A navegação pelo disco continua usando os encartes. Ao acrescentar uma seção principal, inclua o destino em `destinations()` de `js/fluxo.js` e em `tests/modo-cd.mjs`.
 44. **Versão 2.2.1.** Em Letras, `F.reading` reserva a linha do mini player para o encarte. Fora da aba, a legenda segue as preferências de quem ouve. A troca de discos só anima com Tocando à vista. Os dois botões de compartilhar usam só o símbolo e conservam o nome acessível. A transferência aparece no cabeçalho ou no ⋯ dos players. Reserve `#task` para a importação local.
 45. **Versão 2.2.2.** Prepara a Trilha para celulares de outras pessoas. No Android, `L.canLink()` é falso e “Adicionar pasta” copia: não volte a vincular pastas lá, mesmo com o seletor que o Chrome ganhou. `job.unsaved` conta as músicas que o navegador não guardou; a falta de espaço continua em `job.quota`. No iPhone, `V.pwa.homeFirst()` põe a instalação antes das primeiras músicas: um botão novo que traga músicas para a aba precisa passar por ele, sem nenhuma espera entre o toque e a escolha dos arquivos. Confira com `library.test`, `situacoes:android,iphone,disco`, `conexao` e `e2e`.
-46. **Idioma**. Toda a interface, os comentários e os documentos estão em português do Brasil.
+46. **Versão 2.2.3.** A Trilha tem duas edições com o mesmo código: a do dono, no endereço de sempre, e a dos amigos, em `https://ouvir-trilha.github.io/app/`, com uma página de entrada em `/` (`amigos/`). Só o `index.html` muda de uma para a outra, e é de lá que saem `V.site` e `V.amigos` (`docs/ARQUITETURA.md`, 13.8). **Não escreva o endereço do site em outro arquivo.** **O site dos amigos só recebe uma versão depois que a pessoa a aprova.** Lá, as imagens do Deezer aparecem sem ficar guardadas (`V.art.keeps`). E as janelas que conectam aparelhos avisam que as bibliotecas se misturam, nas duas edições. Mexeu em `amigos/`, em `tools/empacotar.py`, no `<head>` do `index.html` ou no que depende da edição? Rode `amigos`.
+47. **Idioma**. Toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
@@ -121,19 +122,19 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
 
 | Arquivo | Expõe | Responsabilidade | Funções principais |
 | --- | --- | --- | --- |
-| `index.html` | | Casca estática: barra lateral, topo, `#view`, fila, barra do player, abas do celular, tela "tocando agora" (`#np`), o Modo CD (`#fx`), `#task`, `#toasts`, `#layer`, `#drop` e os `<input type=file>` escondidos. No `<head>`: manifesto do app, ícones, `theme-color` claro e escuro e as metas do iPhone | Manifesto da plataforma em `#claude-artifacts-manifest` |
+| `index.html` | | Casca estática: barra lateral, topo, `#view`, fila, barra do player, abas do celular, tela "tocando agora" (`#np`), o Modo CD (`#fx`), `#task`, `#toasts`, `#layer`, `#drop` e os `<input type=file>` escondidos. No `<head>`: a versão, o endereço do site (`canonical`, 2.2.3), manifesto do app, ícones, `theme-color` claro e escuro e as metas do iPhone | Manifesto da plataforma em `#claude-artifacts-manifest` |
 | `manifest.json` | | Manifesto do app instalável: nome, ícones (normal e *maskable*), cores, atalhos do ícone (Retrospectiva, Buscar, Curtidas), `file_handlers` (abre MP3, FLAC, M4A, AAC, OGG, Opus e WAV pelo sistema) e `launch_handler` `focus-existing` (uma janela só, um player só). Sem `id` de propósito: a identidade do app é o `start_url` | |
 | `sw.js` | | Service worker: na instalação guarda os arquivos de `SHELL`; depois responde rede primeiro, com a cópia de reserva (nas navegações, sem a marca de redirecionamento), e cuida de cada página ter uma versão só (1.7.1). A pedido de `js/rede.js`, confere em silêncio se o sistema deixa este navegador falar com a rede local (1.6.2) | `SHELL`, `WAIT` (4 s), `ask`, `open`, `answer`, `renew`, `pages`, `asks`, `saved`; `lanState`, `lets`, `DOORS`, `PATIENCE` (1,5 s) |
 | `css/app.css` | | Todo o visual: tokens, layout, componentes, quebras de tela. No topo, o `@font-face` da Figtree | |
 | `fonts/` | | Figtree variável em dois recortes woff2: `latin` e `latin-ext`. O `@font-face` declara os pesos de 400 a 800; os arquivos vão de 300 a 900, se um dia precisar (amplie a faixa no CSS). Licença em `OFL.txt` | |
 | `icons/` | | Ícones do app: `icon.svg` e `favicon-32.png` (aba), `icon-192/512.png` (normal), `maskable-192/512.png` (com fundo, para recorte do Android), `apple-touch-icon.png` (iPhone). Desenho em `docs/DESIGN.md`, "Ícone do app" | |
-| `js/util.js` | `V.u`, `V.on`, `V.emit`, `V.versao` | DOM, escape, formatação, hashes, aleatoriedade com semente, cores, ícones SVG e o barramento de eventos. `V.versao` é o número da versão (também no `<meta name="versao">` do `index.html`) | `$`, `$$`, `esc`, `fmtTime`, `fmtBytes`, `plural`, `norm` (sem acento e minúsculo), `cmp`, `hashId`, `hashBytes`, `debounce`, `throttle`, `rng`, `shuffle`, `daySeed`, `dominantColor`, `accentFrom`, `readText(arquivo)` (um texto em UTF-8, UTF-16 ou Windows-1252, 1.9), `icon(nome)`, `ANDROID` (também o tablet que se diz um Linux) e `kind()` (`'celular'`, `'tablet'` ou `'computador'`, para os textos), 2.0.3, `pacer(desenha)` (o que acompanha a música sem desenhar a cada quadro: `run`, `later(ms)`, `stop`, 2.0.1), `glide()` (`'smooth'`, ou `'auto'` com movimento reduzido) |
+| `js/util.js` | `V.u`, `V.on`, `V.emit`, `V.versao`, `V.site`, `V.amigos` | DOM, escape, formatação, hashes, aleatoriedade com semente, cores, ícones SVG e o barramento de eventos. `V.versao` é o número da versão (também no `<meta name="versao">` do `index.html`). `V.site` é o endereço do site desta edição, e `V.amigos` diz se é a dos amigos: os dois vêm do `<head>` (2.2.3) | `$`, `$$`, `esc`, `fmtTime`, `fmtBytes`, `plural`, `norm` (sem acento e minúsculo), `cmp`, `hashId`, `hashBytes`, `debounce`, `throttle`, `rng`, `shuffle`, `daySeed`, `dominantColor`, `accentFrom`, `readText(arquivo)` (um texto em UTF-8, UTF-16 ou Windows-1252, 1.9), `icon(nome)`, `ANDROID` (também o tablet que se diz um Linux) e `kind()` (`'celular'`, `'tablet'` ou `'computador'`, para os textos), 2.0.3, `pacer(desenha)` (o que acompanha a música sem desenhar a cada quadro: `run`, `later(ms)`, `stop`, 2.0.1), `glide()` (`'smooth'`, ou `'auto'` com movimento reduzido) |
 | `js/nativo.js` | `V.nativo` | A ponte com o app para Android que toca a música ele mesmo (1.7.1, `android/player`). Só liga quando existe `window.trilhaApp`. Imita a parte da Media Session que o WebView não tem, conta ao app o que toca, recebe os botões da notificação e do fone, o Voltar e o QR lido pelo app, guarda arquivos pelo Android e, no app 2.1 em diante, imita o `navigator.share`, que o WebView não tem | `on`, `save(nome, tipo, texto)`, `open`; as mensagens estão no topo do arquivo |
 | `js/store.js` | `V.store` | IndexedDB com reserva em memória. Quem já tem biblioteca espera um banco lento (até 45 s) e tenta 3 vezes antes de desistir, com uma tela que explica (1.7.1); um banco fechado pelo navegador no meio do uso é reaberto. Com `V.copia.mute` (cópia parada), recusa as gravações, menos as com `force` | `init`, `all`, `get`, `put`, `putMany`, `del`, `delMany`, `clear`, `range(store, de, até)`, `delRange`, `kv(k, padrão)`, `setKv`, `estimate`, `free` (espaço livre, ou `null` quando o navegador não diz a verdade), `isFull(erro)` (a cota do site ou o disco cheio de verdade: são dois erros), `skip` (abre sem a biblioteca, só por agora), `persist`, `persisted`, `persistent` |
 | `js/tags.js` | `V.tags` | Leitor de tags e duração sem dependências (ID3, Vorbis, MP4, RIFF). Com o campo `ARTISTS` (um valor por artista), ele substitui `ARTIST` | `parse(blob) → Meta`, `genreName`, `GENRES` |
 | `js/library.js` | `V.lib` | Importação, capas, letras, separação de artistas (o critério do Spotify), índices (álbuns, artistas, gêneros, décadas), busca, curtidas, plays, playlists, pastas vinculadas, backup | `splitNames`, `creditsOf`, `creditNames`, `artistsOf`, `artistName`, `importEntries`, `classify`, `fromFileList`, `fromDrop`, `pickRoot`, `scanRoot(root, ask)` (`ask`: a pergunta quando some quase tudo da pasta), `unlinkRoot`, `rebuild`, `changed`, `search`, `dailyMix`, `rediscover`, `recentSources`, `suggest` (sugestões para uma playlist), `getFile`, `lyricsOf`, `setLyrics` (a única porta para gravar uma letra que não veio do arquivo, 1.9), `cleanLyrWeb`, `toggleLike`, `countPlay`, `createPlaylist`, `addToPlaylist`, `removeFromPlaylist`, `movePlaylistItems`, `setPlaylistIds`..., `held` e `sweepCovers` (limpeza de capas); com uma música em mais de um arquivo (1.9.13), `find(id)` (a música que aparece, dado o id de qualquer arquivo dela), `shown(id)` (o id dela), `any(id)` (o arquivo, apareça ou não), `album(id)`, `copies()`, `twinsOf(id)`, `dropCopies(ids)`, `setApart(id, sim)`; `exportBackup`, `importBackup`, `load`, `clearListening`, `clearAll` |
 | `js/repetidas.js` | `V.repetidas` | A mesma música em mais de um arquivo (1.9.13): as regras (quais são a mesma, qual aparece), sem tela e sem banco, e a limpeza das cópias idênticas, conferidas byte a byte. Quem as aplica é `library.js` (`fold`), a cada `rebuild()` | `find(músicas, de saída)` → `Map` (cópia → a que aparece), `like(a, b)`, `same`, `grade(música)` (a qualidade num número), `equal(arquivo, arquivo)`, `clean()`, `start` (chamado no boot), `home` |
-| `js/artwork.js` | `V.art` | Fotos de artistas e capas de álbuns pela internet (Deezer), opcional: busca automática, escolha manual ("Trocar foto…", "Trocar capa…"), imagem deste aparelho e as cópias guardadas no aparelho. Os pedidos saem de um `iframe` isolado, em JSONP | `init`, `start`, `setOn`, `run`, `offer`, `statusText`, `pick`, `keep`, `keepAll`, `findArtist`, `findAlbum`, `get`, `fetchBytes`, `available`, `on` |
+| `js/artwork.js` | `V.art` | Fotos de artistas e capas de álbuns pela internet (Deezer), opcional: busca automática, escolha manual ("Trocar foto…", "Trocar capa…"), imagem deste aparelho e as cópias guardadas no aparelho. Os pedidos saem de um `iframe` isolado, em JSONP | `init`, `start`, `setOn`, `run`, `offer`, `statusText`, `pick`, `keep`, `keepAll`, `findArtist`, `findAlbum`, `get`, `fetchBytes`, `available`, `keeps` (guarda cópias? na edição dos amigos, não), `on` |
 | `js/letras.js` | `V.letras` | Letras pela internet (LRCLIB), opcional (1.9): a busca da biblioteca inteira, a escolha manual ("Buscar letra…", "Trocar letra…"), abrir um `.lrc`, o que o painel "Letra" diz numa música sem letra e o andamento em Ajustes | `init`, `start`, `setOn`, `run(de novo)`, `retry`, `look(música)`, `find`, `judge`, `split`, `sameArtist`, `needs`, `todo`, `stateOf`, `statusText`, `emptyHTML`, `sourceHTML`, `ask`, `pick`, `send` (os testes trocam), `available`, `on` |
 | `js/retro.js` | `V.retro` | Diário de escuta (um registro por música ouvida, no store `kv`) e as contas da Retrospectiva, puras e testadas | `start`, `progress`, `end`, `flush`, `live`, `resume`, `load`, `clear`, `forget`, `exportData`, `importData`, `periods`, `defaultPeriod`, `bounds`, `topName`, `summarize` |
 | `js/qr.js` | `V.qr` | Gerador de QR code, código próprio (ISO/IEC 18004): modo byte (UTF-8), níveis L, M, Q e H, versões 1 a 40, máscara escolhida pela pontuação da norma. Desenha em SVG, preto no branco, com `role="img"` e rótulo | `svg(texto, { ecl, border, label })`, `matrix(texto, { ecl, mask, version })` → `{ size, version, ecl, mask, get(linha, coluna) }` |
@@ -189,6 +190,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
 | `tests/make_fixtures.py` | | Gera 21 arquivos de áudio de teste e `expected.json` | |
 | `tests/tags.test.mjs` | | Confere `V.tags.parse` contra os arquivos gerados, e o campo `ARTISTS` em MP3, FLAC e M4A montados byte a byte | |
 | `tests/e2e.mjs` | | Ponta a ponta no Chromium via Playwright | |
+| `tests/amigos.mjs` | | O site dos amigos (2.2.3), montado na hora: o que muda do projeto para ele, a página de entrada em 11 larguras e em vários navegadores, o app que vai com ela e a edição do dono como era | Grupos: `pacote`, `pagina`, `app` |
 | `tests/navegador.mjs` | | A base dos testes de tela abaixo: acha o Playwright, entrega o app, abre um computador e um Android emulado (toques de verdade e o botão Voltar), prende a conexão entre aparelhos ao relay local, bloqueia o Deezer e o LRCLIB e conta as etapas | `start`, `ok`, `PC`, `PHONE`, `COMPOSE` (o prazo para uma música de exemplo tocar: elas são compostas na hora, em até 40 segundos com vários testes juntos) |
 | `tests/playlists.mjs` | | Criar e montar playlists: a tela de montar, a seleção, arrastar, o menu com ✓, as sugestões, a fila que vira playlist | |
 | `tests/fluxo.mjs` | | O Modo CD no navegador, o disco e a troca de faixas, o CD que se arrasta, a barra segmentada, "A seguir", a letra inteira, o descanso, o Voltar, e 10 estados em muitas formas de tela | |
@@ -211,7 +213,9 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
 | `tests/estresse.mjs` | | Estresse: centenas de ações ao acaso, repetíveis pela semente, em cinco cenários ao mesmo tempo: computador, celular, tela média clara, e um computador e um celular com a biblioteca estranha; todos com curvas no equalizador, menos a tela média. Cliques, toques, teclas, botão direito, arrastar, segurar, deslizar e o Voltar. Falha com erro no console, estado impossível, tela mais larga que a janela, janela invisível ou sem o foco, uma curva experimentada que ficou tocando, ou se o que ficou gravado não for o que a tela mostrava | |
 | `tests/fotos.mjs` | | Não é um teste: fotografa as 26 telas principais, com as músicas de exemplo, para quem mudou o visual ver o resultado (1.9.3) | `node tests/fotos.mjs <pasta> [claro] [1000x650] [780x360t] [so:agora,fluxo]` |
 | `tests/todos.mjs` | | Roda vários testes com um comando só e diz o que passou, o que falhou e o que não pôde rodar (1.9.3) | `node tests/todos.mjs`, `tela`, `tudo` ou nomes (`verso fluxo:uso`) |
-| `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/trilha-<versão>.zip` (o projeto inteiro) e `dist/trilha-<versão>-para-ia.md` (a documentação e o app num arquivo de texto). Veja "Entregar uma versão" | |
+| `tools/empacotar.py` | | Ferramenta de entrega, fora do app: gera `dist/trilha-<versão>.zip` (o projeto inteiro) e `dist/trilha-<versão>-para-ia.md` (a documentação e o app num arquivo de texto); com `--site`, também o site dos amigos. Veja "Entregar uma versão" | |
+| `amigos/` | | A página de entrada do site dos amigos (2.2.3): `index.html` (com o CSS e o script dentro), `img/` (as telas e o cartão do link) e `LEIA-ME.md`, que vira o `README.md` do repositório de lá. O endereço dos amigos mora no `<head>` dela. Não faz parte do app | |
+| `tools/telas.mjs` | | Ferramenta, fora do app: fotografa a Trilha com os álbuns de exemplo e grava `amigos/img/` (2.2.3). Precisa do Playwright | |
 | `COMECE-AQUI.md`, `CLAUDE.md` | | A porta de entrada para quem vai ajudar no projeto, pessoa ou IA (1.9.3). O `CLAUDE.md` só aponta para ela | |
 | `android/` | | Os dois apps para Android (APK), num projeto Gradle só: `app` (abre o site no Chrome) e `player` (toca a música ele mesmo). Como gerar, assinar, testar e conferir: `android/LEIA-ME.md` | |
 | `android/app/src/test/` | | O teste da abertura, no Robolectric: o ícone, um atalho e o celular sem Chrome, no Android 10, 14 e 17, com um Chrome de mentira e a regra do Android para telas não declaradas | `./gradlew testDebugUnitTest` |
@@ -581,7 +585,7 @@ Diário de escuta e contas da Retrospectiva, sem navegador (Node 18 ou mais novo
 node tests/artwork.test.mjs
 ```
 
-Fotos e capas, sem rede e sem navegador, com respostas do Deezer simuladas: a conferência de artistas e álbuns, a regra do nome sozinho, os valores guardados (`L.cleanArt`, que só aceita endereços do Deezer), o que aparece na tela, as cópias no aparelho, os erros (limite de pedidos, sem internet, sem resposta, resposta estranha), a busca desligada, o que chega no meio dela e o backup. Resultado atual: 91 de 91.
+Fotos e capas, sem rede e sem navegador, com respostas do Deezer simuladas: a conferência de artistas e álbuns, a regra do nome sozinho, os valores guardados (`L.cleanArt`, que só aceita endereços do Deezer), o que aparece na tela, as cópias no aparelho, os erros (limite de pedidos, sem internet, sem resposta, resposta estranha), a busca desligada, o que chega no meio dela, a edição dos amigos sem cópias (2.2.3) e o backup. Resultado atual: 94 de 94.
 
 ```bash
 node tests/letras.test.mjs
@@ -628,7 +632,7 @@ A permissão de rede local do Android (1.6.2), sem navegador e em uns 7 s (as es
 - a conferência do `sw.js`, com endereços que respondem, ficam mudos ou recusam na hora, com e sem internet;
 - o `V.rede`: a versão do Android e o navegador (também no Firefox), quando não precisa conferir, o pedido aceito, recusado e aceito depois, a troca do 4G pelo Wi-Fi, o service worker antigo que não conhece a pergunta e a cópia parada, que não fala com a rede.
 
-Resultado atual: 51 verificações.
+Resultado atual: 53 verificações.
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures
@@ -638,7 +642,7 @@ python3 tests/make_fixtures.py /tmp/fixtures
 node tests/tags.test.mjs /tmp/fixtures
 ```
 
-Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Resultado atual: 21 arquivos e mais os montados no próprio teste (o campo `ARTISTS`; acentos gravados numa codificação e declarados em outra; dois ID3 no mesmo MP3; M4A de 88,2 e 96 kHz), 215 verificações.
+Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Resultado atual: 21 arquivos e mais os montados no próprio teste (o campo `ARTISTS`; acentos gravados numa codificação e declarados em outra; dois ID3 no mesmo MP3; M4A de 88,2 e 96 kHz), 220 verificações.
 
 ```bash
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
@@ -779,6 +783,17 @@ node tests/conexao.mjs
 O que Ajustes diz quando a conexão direta não abre (1.9.9), em segundos: o par e a falha são de mentira, então não depende da rede nem de outro aparelho. Resultado atual: 11 etapas, num computador sem câmera nem microfone, num computador com a câmera negada e num celular: o texto de cada motivo, a Trilha do outro fora da tela, os botões que aparecem e os que não, os passos de "O que fazer" que valem em cada caso (cabendo na tela, abrindo no começo), o fone ligado que faz surgir "Permitir o microfone" (desde a 2.2.2, também quando o navegador não avisa do fone, com a conferência que só corre com Ajustes na tela), e "Copiar detalhes" sem nenhum endereço.
 
 ```bash
+node tests/amigos.mjs          # ou só alguns grupos: pacote, pagina, app
+```
+
+O site dos amigos (2.2.3), em uns 10 s. O teste monta o site com `tools/empacotar.py --site` (precisa do Python 3) e o abre. Resultado atual: 20 etapas, sem erros no console:
+- `pacote`: o app vai igual, byte por byte, e só o `index.html` muda; o `.zip` de teste leva a mesma edição; cada página diz o próprio endereço, e nada cita o do dono; tudo o que a página pede existe; o cartão do link está completo; e, sem script, os passos dos três aparelhos ficam à vista;
+- `pagina`: no celular escuro e no computador claro, de 320 a 1920 px, nada passa da largura, nada é baixo demais para o dedo, e nenhum pedido sai do site; os passos do aparelho certo no Android, no iPhone, no iPad (que se apresenta como Mac), num tablet Android (que se apresenta como Linux), no Windows, no Linux e no Mac; e o aviso nos navegadores de dentro de outros apps;
+- `app`: a página leva ao app; o Sobre, o convite e os avisos de não misturar bibliotecas; o app instala só em `/app/` e abre sem internet; as imagens do Deezer (de mentira) aparecem, e nenhuma é guardada; e a edição do dono continua a guardar e a apontar para o próprio endereço.
+
+O iPhone, o Instagram e os outros são imitados só pelo nome que o navegador dá de si mesmo.
+
+```bash
 node tests/duas-copias.mjs
 ```
 
@@ -826,10 +841,19 @@ No navegador, com 20 mil músicas, o app abre em menos de 1 s, e cada tela desen
    ```
    Se os dois números não baterem, ele para. Em `dist/` saem:
    - o `trilha-<versão>.zip`, com o projeto inteiro;
-   - com `--teste`, o `trilha-<versão>-teste.zip` para amigos abrirem no computador. O guia vem de `docs/TESTE.txt` e entra no pacote como `Trilha/LEIA-ME.txt`.
+   - com `--teste`, o `trilha-<versão>-teste.zip`, com a edição dos amigos (2.2.3), para eles abrirem no computador. O guia vem de `docs/TESTE.txt` e entra no pacote como `Trilha/LEIA-ME.txt`.
+   - com `--site`, a pasta `site/` e o `trilha-<versão>-site.zip`: o site dos amigos, com a página de entrada na raiz e o app em `app/` (veja abaixo);
    - o `trilha-<versão>-para-ia.md`, com a documentação e o app num arquivo de texto, para IAs que não aceitam `.zip` (os testes e os apps para Android vão só no `.zip`);
    - com `--desde <um .zip anterior>`, também o `trilha-<versão>-mudou.zip`, só com os arquivos novos e alterados, cada um na sua pasta: é o que a pessoa arrasta para o GitHub quando a IA não tem acesso a ele.
 5. **No ar:** o que entra na `main` é publicado pelo GitHub Pages em uns 2 minutos, e os aparelhos da pessoa pegam na próxima vez que abrirem a Trilha com internet. Confira no endereço do app que o `<meta name="versao">` já é o novo.
+
+**O site dos amigos** (2.2.3) é outro repositório, `ouvir-trilha/ouvir-trilha.github.io`, público. Ele não acompanha a `main`: **cada versão só vai para lá depois que a pessoa a viu e aprovou.**
+
+1. `python3 tools/empacotar.py --site` monta `dist/site/`.
+2. O conteúdo dela (com o `.nojekyll`) substitui o do repositório, inteiro: um arquivo que saiu do projeto sai de lá também. O histórico do Git de lá fica.
+3. Uns 10 minutos depois, confira o `<meta name="versao">` em `https://ouvir-trilha.github.io/app/`.
+
+Não corrija nada direto lá: a mudança se perderia na versão seguinte. Nas mensagens dos commits, nada da pessoa: o repositório é público, e quem abre são os amigos dela. Para voltar atrás, ponha de novo o conteúdo da versão anterior: o `index.html` muda, e o app instalado troca sozinho.
 
 A pasta `dist/` é gerada e fica fora do git (`.gitignore`): não edite nada nela. O script deixa de fora `dist/`, o que começa com ponto (menos o `.gitignore` e o `.nojekyll`), `__pycache__`, `node_modules`, as pastas `build` (as do Gradle) e a chave do APK (`*.jks`, `*.keystore`, `keystore.properties`, `local.properties`), além de APKs prontos.
 
@@ -862,7 +886,7 @@ O app instalável (PWA) é outra coisa: fica em `js/pwa.js`, funciona fora do Cl
 - **Músicas "só nesta sessão"** ficam indisponíveis depois de recarregar, até a pasta ser adicionada de novo.
 - **Tags:** o app só lê; não edita as tags dos arquivos.
 - **Transições:** sem transição sem pausa (gapless) nem crossfade, porque o player usa um único `<audio>`.
-- **Fotos e capas da internet:** dependem do Deezer (API pública, sem chave e sem contrato). As cópias dependem de o servidor de imagens permitir o download pelo navegador (CORS): hoje ele permite (conferido em 21 de dezembro de 2026, `docs/REFERENCIAS.md`); se mudar, as imagens continuam aparecendo pelo endereço, só que sem cópia. O Deezer não publica um limite de pedidos; a Trilha faz no máximo 4 por segundo. A regra prefere deixar um artista sem foto a mostrar a pessoa errada: nomes curtos ou muito comuns podem ficar sem foto (dá para escolher em "Trocar foto…").
+- **Fotos e capas da internet:** dependem do Deezer (API pública, sem chave e sem contrato). Na edição dos amigos, só aparecem com internet (2.2.3). As cópias dependem de o servidor de imagens permitir o download pelo navegador (CORS): hoje ele permite (conferido em 21 de dezembro de 2026, `docs/REFERENCIAS.md`); se mudar, as imagens continuam aparecendo pelo endereço, só que sem cópia. O Deezer não publica um limite de pedidos; a Trilha faz no máximo 4 por segundo. A regra prefere deixar um artista sem foto a mostrar a pessoa errada: nomes curtos ou muito comuns podem ficar sem foto (dá para escolher em "Trocar foto…").
 - **Letras da internet (1.9):** dependem do LRCLIB (aberto, sem chave e sem contrato), e são escritas pela comunidade dele: uma ou outra vem com erro ou fora do tempo, e o que não está lá não aparece. A regra prefere não mostrar os tempos a mostrar tempos errados: com a duração mais de 3 s diferente, entra só o texto. Não dá para adiantar nem atrasar uma letra. Uma letra trocada à mão não passa para o outro aparelho, e o backup não leva letras.
 - **Aparelhos conectados:** veja "Limites" na seção "Aparelhos conectados (versão 1.5)" e a seção "Permissão de rede local do Android (versão 1.6.2)", em `docs/HISTORICO.md`.
 - **Uma Trilha por vez:** vale só dentro de um navegador (perfil). O Chrome e o Edge no mesmo computador já têm bibliotecas separadas e contam como aparelhos diferentes. Sem a Web Locks API e dentro do artefato, não há trava. A cópia parada que assume recarrega a página, em cerca de 1 s.

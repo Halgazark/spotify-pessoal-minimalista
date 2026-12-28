@@ -3,6 +3,7 @@
 A Trilha é um player de música pessoal: toca os arquivos da própria pessoa, no computador e no celular, com a cara de um app de streaming. É feita em HTML, CSS e JavaScript puros, sem servidor e sem nada para instalar.
 
 - **O app:** <https://halgazark.github.io/spotify-pessoal-minimalista/>
+- **Para mandar aos amigos:** <https://ouvir-trilha.github.io/>
 - **O projeto:** <https://github.com/Halgazark/spotify-pessoal-minimalista>
 
 Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudança, e [para a IA](#para-a-ia), que vai fazer a mudança.
@@ -10,6 +11,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 ---
 
 ## Para você
+
+A [versão **2.2.3**](docs/HISTORICO.md#versão-223) dá aos amigos um endereço só deles, **ouvir-trilha.github.io**, com uma página que explica o que a Trilha é e como instalar. O seu endereço continua o mesmo, com a sua biblioteca. Lá, as fotos e capas do Deezer aparecem sem ficar guardadas no aparelho. E, nas duas, a Trilha avisa, antes de conectar, que as bibliotecas de dois aparelhos se misturam.
 
 A [versão **2.2.2**](docs/HISTORICO.md#versão-222) prepara a Trilha para celulares de outras pessoas. No Android, **Adicionar pasta** copia as músicas, e elas tocam sem depender da pasta. No iPhone, a Trilha ensina a instalar antes de adicionar as primeiras músicas. Quando o navegador não consegue guardar uma música, um aviso conta. E saiu um erro que aparecia depois de uma falha na conexão entre aparelhos.
 
@@ -26,7 +29,7 @@ A **2.0.1** corrige o que uma revisão do app inteiro encontrou: gasta menos bat
 
 A [versão 2.1.2](docs/HISTORICO.md#versão-212) protege a fila durante a abertura, confere o que sumiu de uma pasta antes de remover músicas e avisa quando só parte de um backup foi restaurada.
 
-**Para testar com amigos no computador**, mande apenas o `trilha-2.2.2-teste.zip`. O [roteiro](docs/TESTE.txt) acompanha o app. Basta extrair tudo e abrir `index.html` no Chrome ou Edge. Cada pessoa usa músicas próprias. Guarde seu backup e seu código de conexão para você. O site e o app Android só recebem a nova versão depois da publicação.
+**Para os amigos**, mande o link [ouvir-trilha.github.io](https://ouvir-trilha.github.io/). Cada pessoa usa as próprias músicas. Guarde seu backup e seu código de conexão para você. Uma versão nova só chega a eles depois que você aprova: publicar no seu endereço não muda o deles. Para testar no computador uma versão que ainda não foi ao ar, há o `trilha-<versão>-teste.zip`, com um [roteiro](docs/TESTE.txt): é extrair tudo e abrir o `index.html` no Chrome ou no Edge.
 
 Na [versão 2.1.1](docs/HISTORICO.md#versão-211), a barra do **Modo CD** tem segmentos na cor do visor. Toque ou arraste para escolher um trecho. O visor alterna entre o tempo que passou e o que falta. Ao abrir a letra inteira, os dois lados da barra mostram o tempo decorrido e a duração.
 
@@ -69,6 +72,8 @@ Se a IA gravou a mudança na parte principal do GitHub (`main`), ela já está n
 3. Abra a [página de envio do projeto](https://github.com/Halgazark/spotify-pessoal-minimalista/upload/main), com a sua conta do GitHub, e arraste para lá **tudo o que está dentro da pasta** (as pastas `js`, `css` e as outras, e os arquivos soltos). Na lista que aparece, os nomes têm de vir com a pasta na frente, como `js/player.js`.
 4. Clique em **Commit changes**.
 5. Espere uns 2 minutos, feche a Trilha e abra de novo com internet, no computador e no celular. Não precisa reinstalar nada. O número da versão aparece em **Ajustes → Sobre**.
+
+Isso atualiza o seu endereço. **O dos amigos é outro repositório,** e só muda quando você pede: *“Aprovei a versão tal. Ponha no site dos amigos.”* O caminho está no `AGENTS.md`, em "Entregar uma versão".
 
 ### Se algo der errado
 
@@ -132,6 +137,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | Fotos e capas da internet | 14 | `js/artwork.js` | `artwork.test imagens` |
 | Aparelhos conectados | 16 | `js/sync.js`, `js/aparelhos.js`, `js/nostr.js`, `js/rede.js`, `js/qr.js` | `sync.test permissao.test qr.test conexao aparelhos envio duas-copias situacoes:avisos` e, no Linux, `sudo node tests/rede.mjs`. Se mudou o que um diz ao outro, `aparelhos` também com a versão publicada num deles (`CELULAR=`, `COMPUTADOR=`) |
 | App instalado, atualização, atalhos | 13 e 18 | `sw.js`, `js/pwa.js`, `js/copias.js`, `manifest.json` | `atualizacao duas-copias e2e` |
+| O site dos amigos: a página de entrada e o que muda no app deles | 13.8, e "Página de entrada" em `docs/DESIGN.md` | `amigos/`, `tools/empacotar.py`, `V.amigos` em `js/` | `amigos` |
 | Os apps para Android | `android/LEIA-ME.md` | `android/` | os comandos de lá |
 
 As receitas passo a passo (uma tela nova, um ajuste, um atalho, uma camada por cima da tela, a letra em mais um lugar) estão no `AGENTS.md`.
@@ -188,6 +194,9 @@ A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem el
 - **Uma música em mais de um arquivo aparece uma vez só,** com a melhor qualidade. Duas cópias **idênticas**, conferidas byte a byte: a Trilha apaga uma sozinha. Arquivos **diferentes** da mesma música: só a pessoa apaga. Nada é apagado numa pasta vinculada.
 - **Os artistas são separados como no Spotify,** mas o app não usa a marca, o logo nem o verde dele, e não fala de vinil.
 - **O computador e o celular ficam iguais** pela conexão direta entre eles. Nada de Google Drive.
+- **O endereço de cada edição não muda:** a biblioteca fica presa a ele. A pessoa usa o de sempre, e os amigos, o deles.
+- **O site dos amigos só recebe uma versão que a pessoa viu e aprovou.** O que entra na `main` não vai para lá sozinho.
+- **Na edição dos amigos, as imagens do Deezer não ficam guardadas** no aparelho, porque o Deezer não permite. Na da pessoa, ficam: ela pediu.
 
 ### Nunca
 

@@ -332,7 +332,12 @@
   // aparelhos (listen, removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '2.2.2';
+  V.versao = '2.2.3';
+  // O endereço do site desta edição, e se ela é a dos amigos. Os dois ficam no index.html, o único arquivo do app que
+  // tools/empacotar.py --site muda na cópia que vai para o site deles. Nos testes sem página, ficam vazios.
+  const head = (sel, attr) => (typeof document === 'undefined' ? null : document.querySelector?.(sel)?.getAttribute(attr)) || '';
+  V.site = head('link[rel="canonical"]', 'href');
+  V.amigos = head('meta[name="edicao"]', 'content') === 'amigos';
   // O app do Android que toca a música ele mesmo: js/nativo.js troca por { on: true, … } quando a página está nele.
   V.nativo = { on: false };
   V.on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

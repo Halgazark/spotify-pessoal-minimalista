@@ -8,7 +8,8 @@
 //
 // Cada open() é um perfil novo, com as músicas de exemplo; dois grupos podem correr ao mesmo tempo.
 // start({ args }) passa opções ao Chromium; start({ expected: /…/ }) deixa passar os erros de console que o
-// teste provoca de propósito; t.port é a porta do site e do relay de mentira, e t.devices, os
+// teste provoca de propósito; start({ root, home }) entrega outra pasta e abre o app noutro lugar dela
+// (tests/amigos.mjs); t.port é a porta do site e do relay de mentira, e t.devices, os
 // aparelhos do Playwright. O terceiro argumento de open(label, opts, before) recebe o contexto antes de a
 // página abrir (rotas, scripts).
 // CAPTURAS=pasta guarda as fotos pedidas com g.shot(nome) e uma de cada etapa que falhar.
@@ -31,7 +32,7 @@ export const PHONE = 'Galaxy S24'; // um Android do Playwright: toque, e o botã
 // livre, e até 40 com vários testes juntos. Um arquivo de verdade abre em uns 15 ms, então demora aqui não é do app.
 export const COMPOSE = 60000;
 
-export async function start({ args = [], expected = null } = {}) {
+export async function start({ args = [], expected = null, root = ROOT, home = '/index.html' } = {}) {
   const require = createRequire(import.meta.url);
   let pw = null;
   for (const id of [process.env.PLAYWRIGHT, 'playwright', 'playwright-core', '/opt/node-tools/node_modules/playwright']) {
@@ -46,7 +47,7 @@ export async function start({ args = [], expected = null } = {}) {
     process.exit(2);
   }
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  const { server, port } = await startServer({ root: ROOT });
+  const { server, port } = await startServer({ root });
   // Sem locale UTF-8 (comum em contêineres), o Chromium troca os acentos dos nomes de arquivo.
   const utf8 = /utf-?8/i.test(process.env.LC_ALL || process.env.LANG || '') ? {} : { LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' };
   const browser = await pw.chromium.launch({ env: { ...process.env, ...utf8 }, args: ['--autoplay-policy=no-user-gesture-required', ...args] });
@@ -67,7 +68,7 @@ export async function start({ args = [], expected = null } = {}) {
     p.setDefaultTimeout(8000);
     p.on('console', (m) => m.type() === 'error' && !(expected && expected.test(m.text())) && errors.push(`[${label}] ${m.text()}`));
     p.on('pageerror', (e) => errors.push(`[${label}] ${e.message}`));
-    await p.goto(`http://127.0.0.1:${port}/index.html`);
+    await p.goto(`http://127.0.0.1:${port}${home}`);
     await p.waitForSelector('html.ready', { timeout: 20000 });
     const js = (fn, arg) => p.evaluate(fn, arg);
     // Sempre com um motivo: a mensagem de tempo esgotado do Playwright não diz o que faltou. Uma função async (que lê o

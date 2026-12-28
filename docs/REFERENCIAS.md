@@ -334,3 +334,9 @@ Conferido em 25 de dezembro de 2026, depois de as músicas voltarem a não passa
 - **Que edição tem a foto do disco.** A lista de edições já diz quantas fotos cada uma tem. Em 113 edições em CD de álbuns conhecidos, nenhuma das 16 que só tinham frente e verso trazia o disco. Com uma ou duas fotos a mais, 1 de 5; de três a sete, 13 de 16; com oito ou mais, 72 de 76.
 - **O Internet Archive** guarda as imagens do Cover Art Archive. O endereço normal leva a um servidor numerado dele; `https://archive.org/cors/mbid-<edição>/<arquivo>` entrega o mesmo arquivo sem o desvio, e é o caminho de reserva da Trilha.
 - **Conferido de verdade**, com a versão nova num Chromium e 16 álbuns conhecidos: 14 com o disco certo em 126 segundos. Dos outros dois, um não tem foto do disco em nenhuma edição, e o outro é uma coletânea que o MusicBrainz não credita a vários artistas. As fotos têm dono: nenhuma entrou no projeto.
+
+### O site dos amigos (versão 2.2.3)
+
+- **GitHub Pages para uma organização:** a [página do GitHub](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site) diz que o site na raiz do endereço sai de um repositório chamado `<organização>.github.io`, que ele precisa ser público no plano grátis e que uma mudança leva até 10 minutos para aparecer.
+- **O cartão do link no WhatsApp:** a [página da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/link-previews/) pede `og:title`, `og:description` e `og:url` no `<head>`, dentro dos primeiros 300 KB da página, e uma imagem de endereço completo, com menos de 600 KB, 300 px ou mais de largura e no máximo quatro vezes mais larga do que alta.
+- **As imagens do Deezer:** a mesma FAQ citada em "Fotos e capas (versão 1.4)" diz "No, images are not allowed to be stored for legal reasons". Num app que várias pessoas usam, a exceção pedida pelo dono não se aplica, e a edição dos amigos não guarda cópias.

@@ -5,14 +5,17 @@ Gera o pacote para compartilhar a Trilha com pessoas ou com outras IAs.
     python3 tools/empacotar.py                              (a versão que está em js/util.js)
     python3 tools/empacotar.py 1.8                          (outro número no nome dos arquivos)
     python3 tools/empacotar.py --desde trilha-1.9.3.zip     (também separa o que mudou desde aquele pacote)
-    python3 tools/empacotar.py --teste                      (também prepara uma cópia para amigos)
+    python3 tools/empacotar.py --teste                      (também prepara uma cópia para amigos abrirem no computador)
+    python3 tools/empacotar.py --site                       (também monta o site dos amigos)
 
 Cria em dist/:
   trilha-<versão>.zip          o projeto inteiro (código, documentação, testes e ferramentas) numa pasta trilha/
-  trilha-<versão>-teste.zip    com --teste, o app para abrir no computador e um guia curto
+  trilha-<versão>-teste.zip    com --teste, o app na edição dos amigos, para abrir no computador, e um guia curto
   trilha-<versão>-para-ia.md   a documentação e o app num arquivo de texto só, para IAs que não aceitam .zip
   trilha-<versão>-mudou.zip    com --desde: só os arquivos novos e alterados, cada um na sua pasta, prontos para
                                arrastar para o projeto no GitHub
+  site/                        com --site, o que vai para o repositório do site dos amigos: a página de entrada (amigos/)
+                               na raiz e o app em app/. trilha-<versão>-site.zip traz o mesmo
 
 Ficam de fora: dist/, __pycache__, node_modules, o que o Gradle gera, a chave do APK e o que começa com ponto
 (menos o .gitignore e o .nojekyll). Os testes e os apps para Android vão só no .zip.
@@ -21,6 +24,7 @@ Só usa a biblioteca padrão (Python 3.8 ou mais novo).
 import datetime
 import os
 import re
+import shutil
 import sys
 import zipfile
 
@@ -98,16 +102,64 @@ def arquivo_do_app(c):
     return c in ('index.html', 'sw.js', 'manifest.json') or c.startswith(('js/', 'css/', 'fonts/', 'icons/'))
 
 
-def zipar(destino, lista, pasta='', nomes=None):
-    nomes = nomes or {}
+def zipar(destino, lista, pasta=''):
+    """Os arquivos do projeto, como estão no disco; ou, num dicionário, caminho → conteúdo já pronto."""
     with zipfile.ZipFile(destino, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for c in lista:
-            z.write(os.path.join(RAIZ, *c.split('/')), pasta + nomes.get(c, c))
+            if isinstance(lista, dict):
+                z.writestr(pasta + c, lista[c])
+            else:
+                z.write(os.path.join(RAIZ, *c.split('/')), pasta + c)
     with zipfile.ZipFile(destino) as z:
         defeito = z.testzip()
     if defeito:
         sys.exit(f'O .zip saiu com defeito em {defeito}.')
     print(f'{rel(destino)}: {len(lista)} arquivos, {kb(os.path.getsize(destino))}')
+
+
+ENDERECO = re.compile(r'<link rel="canonical" href="(https://[^"/]+/(?:[^"]*/)?)">')
+
+
+def endereco(caminho, texto):
+    """O endereço em que a página fica, escrito nela uma vez só."""
+    achados = ENDERECO.findall(texto)
+    if len(achados) != 1:
+        sys.exit(f'{caminho}: esperava um <link rel="canonical"> com o endereço, terminado em barra. Achei {len(achados)}.')
+    return achados[0]
+
+
+def site_dos_amigos(lista):
+    """O que vai para o site dos amigos: caminho → conteúdo. O app é o mesmo, byte por byte: só o index.html muda, com o
+    endereço de lá, a marca da edição (V.amigos, em js/util.js) e o cartão que o WhatsApp mostra junto do link."""
+    tudo = {'.nojekyll': b''}
+    for c in lista:
+        if arquivo_do_app(c):
+            tudo['app/' + c] = conteudo(c)
+        elif c.startswith('amigos/'):
+            nome = c[len('amigos/'):]
+            tudo['README.md' if nome == 'LEIA-ME.md' else nome] = conteudo(c)
+    entrada = tudo['index.html'].decode('utf-8')
+    app = tudo['app/index.html'].decode('utf-8')
+    endereco('index.html', app)
+    raiz = endereco('amigos/index.html', entrada)
+    cartao = re.findall(r'^<meta (?:name="(?:description|twitter:card)"|property="og:[^"]+") .*>$', entrada, re.M)
+    novo = '\n'.join([f'<link rel="canonical" href="{raiz}app/">', '<meta name="edicao" content="amigos">',
+                      *(m.replace(f'"{raiz}"', f'"{raiz}app/"') for m in cartao)])
+    tudo['app/index.html'] = ENDERECO.sub(lambda _: novo, app).encode('utf-8')
+    return tudo
+
+
+def montar_site(dist, versao, lista):
+    pasta = os.path.join(dist, 'site')
+    shutil.rmtree(pasta, ignore_errors=True)
+    tudo = site_dos_amigos(lista)
+    for c, dados in tudo.items():
+        fim = os.path.join(pasta, *c.split('/'))
+        os.makedirs(os.path.dirname(fim), exist_ok=True)
+        with open(fim, 'wb') as f:
+            f.write(dados)
+    print(f'{rel(pasta)}/: {len(tudo)} arquivos, {kb(sum(map(len, tudo.values())))}')
+    zipar(os.path.join(dist, f'trilha-{versao}-site.zip'), tudo)
 
 
 def antes(pacote):
@@ -169,6 +221,9 @@ def main():
     teste = '--teste' in args
     if teste:
         args.remove('--teste')
+    site = '--site' in args
+    if site:
+        args.remove('--site')
     desde = None
     if '--desde' in args:
         i = args.index('--desde')
@@ -189,9 +244,10 @@ def main():
     zipar(os.path.join(dist, f'trilha-{versao}.zip'), lista, 'trilha/')
     em_texto(os.path.join(dist, f'trilha-{versao}-para-ia.md'), versao, lista)
     if teste:
-        guia = 'docs/TESTE.txt'
-        app = [c for c in lista if arquivo_do_app(c)]
-        zipar(os.path.join(dist, f'trilha-{versao}-teste.zip'), [guia] + app, 'Trilha/', {guia: 'LEIA-ME.txt'})
+        app = {c[len('app/'):]: dados for c, dados in site_dos_amigos(lista).items() if c.startswith('app/')}
+        zipar(os.path.join(dist, f'trilha-{versao}-teste.zip'), {'LEIA-ME.txt': conteudo('docs/TESTE.txt'), **app}, 'Trilha/')
+    if site:
+        montar_site(dist, versao, lista)
     if desde is None:
         return
     mudou = [c for c in lista if desde.get(c) != conteudo(c)]

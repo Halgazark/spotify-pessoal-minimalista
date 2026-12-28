@@ -1842,3 +1842,35 @@ Corrigir quatro pontos que uma revisão da 2.2.1 encontrou antes de a Trilha ir 
 
 - Nada foi conferido num Android nem num iPhone de verdade. No Android, falta ver a pergunta do Chrome sobre o “upload” e o tempo de copiar uma pasta grande.
 - No iPhone, falta ouvir com a tela bloqueada. A pausa antiga do iOS foi corrigida no 15.4, mas há relatos no iOS 26 de a música seguinte não começar com a tela bloqueada no app da Tela de Início, e não na aba do Safari (`docs/REFERENCIAS.md`). Por isso a janela continua oferecendo a aba, com esse aviso.
+
+## Versão 2.2.3
+
+**Pedido**
+
+Preparar a Trilha para os amigos num endereço só deles, com uma página de entrada, sem mudar o endereço de hoje nem a biblioteca que está nele. A pessoa criou no GitHub a organização `ouvir-trilha`, e o site fica em `https://ouvir-trilha.github.io/`.
+
+**Mudanças e decisões**
+
+- **Duas edições, um app só.** A do dono continua em `halgazark.github.io/spotify-pessoal-minimalista`, e a dos amigos fica em `ouvir-trilha.github.io/app/`. Os arquivos são os mesmos, byte por byte, menos o `index.html`, que leva o endereço de lá, a marca `<meta name="edicao" content="amigos">` e o cartão que o WhatsApp mostra com o link. O que é diferente no app sai dessa marca (`V.amigos`). Com duas cópias do código, um defeito corrigido numa continuaria na outra.
+- **O endereço mora num lugar só.** Ele estava escrito em `js/aparelhos.js` e em `js/sync.js`. Agora os dois leem `V.site`, que vem do `<link rel="canonical">` do `index.html`.
+- **O endereço de hoje não muda,** porque a biblioteca fica presa a ele. A dos amigos começa só com os álbuns de exemplo, e nada passa de uma para a outra.
+- **Um repositório à parte para os amigos.** A `main` do projeto vai ao ar em minutos, com o que ainda está em teste. O `ouvir-trilha/ouvir-trilha.github.io` só recebe uma versão que a pessoa viu e aprovou, montada por `tools/empacotar.py --site`.
+- **A página de entrada** (`amigos/index.html`) diz logo no alto que a Trilha toca os arquivos de quem a usa e não vem com músicas. Mostra os passos do aparelho em que foi aberta, com os outros a um toque, e o que convém saber antes: o backup, os aparelhos conectados, o que vai para a internet e o que ainda está em teste no iPhone. Aberta dentro de outro app, diz em que navegador abrir. Não cita ninguém pelo nome, não leva ao projeto e não pede nada fora do site.
+- **As imagens do Deezer não ficam guardadas na edição dos amigos.** O Deezer proíbe guardar imagens, e a exceção da 1.4 existe porque o app é pessoal e o dono pediu. Lá, elas aparecem direto do Deezer, só com internet, e os textos dizem isso. Na do dono, nada mudou.
+- **Dois avisos ao conectar aparelhos, nas duas edições.** Conectar junta as duas bibliotecas, e desconectar não separa. Entre aparelhos da mesma pessoa, é o que se quer. Entre os de pessoas diferentes, as curtidas, as playlists e as estatísticas ficariam misturadas para sempre. A janela do código e a pergunta “Conectar aparelhos?” agora dizem isso, uma frase em cada. Não há confirmação nova.
+- **O `trilha-<versão>-teste.zip` também leva a edição dos amigos,** porque é para eles. Antes, os textos dele mandavam para o endereço do dono.
+- **O app para Android fica fora desta etapa:** o caminho dos amigos é o link.
+- O banco, os backups, o protocolo de conexão e os projetos Android permanecem iguais aos da 2.2.2.
+
+**Verificação**
+
+- `tests/amigos.mjs` é novo, com 20 etapas: o que muda do projeto para o site, a página de entrada em 11 larguras e nos aparelhos imitados, o app que vai com ela e a edição do dono como era. Com a trava das imagens tirada de propósito, ele falha.
+- Passaram os 13 grupos sem navegador e os 26 de tela, com a conexão WebRTC de verdade entre os dois navegadores. Algumas etapas de `situacoes`, `fluxo` e `verso`, em partes que não mudaram, falharam com três grupos rodando juntos e passaram ao ser repetidas.
+- A 2.2.3 se conectou à 2.2.2, com a antiga no celular e depois no computador: 33 de 33 etapas nos dois casos.
+- O Chromium aceita instalar a Trilha a partir da página de entrada, e o ícone abre em `/app/`.
+- A página foi olhada no claro e no escuro, de 320 a 1440 px de largura; as janelas mudadas, em celulares de 320, 360 e 390 px e no computador.
+
+**Limites da verificação**
+
+- Nada foi conferido num iPhone nem num Android de verdade. O iPhone, o iPad e os navegadores de dentro de outros apps foram imitados só pelo nome que dão de si mesmos.
+- O cartão do link só pode ser visto no WhatsApp depois que o site estiver no ar.

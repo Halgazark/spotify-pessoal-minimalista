@@ -700,6 +700,23 @@ Os aparelhos conectados seguem a mesma ideia (16.10). Pelo link do QR, “Conect
 - **Firefox de computador:** não instala apps da web.
 - **Pasta vinculada no celular:** não há. O iPhone não tem o seletor de pastas do Chrome, e no Android a Trilha não o usa (2.1): as músicas são copiadas para o app.
 
+### 13.8 Duas edições: a do dono e a dos amigos (2.2.3)
+
+O mesmo app fica em dois endereços, cada um com a própria biblioteca (13.6):
+
+| Edição | Endereço | De onde sai |
+| --- | --- | --- |
+| do dono | `https://halgazark.github.io/spotify-pessoal-minimalista/` | a `main` deste projeto, em uns 2 minutos |
+| dos amigos | `https://ouvir-trilha.github.io/app/`, com a página de entrada em `/` | `tools/empacotar.py --site`, para o repositório `ouvir-trilha/ouvir-trilha.github.io`, só depois que a pessoa aprova |
+
+- **Só o `index.html` é diferente.** `site_dos_amigos()`, em `tools/empacotar.py`, troca o `<link rel="canonical">` pelo endereço de lá e põe, na mesma altura, `<meta name="edicao" content="amigos">` e as metas do cartão do link, copiadas da página de entrada. Os outros arquivos vão iguais, byte por byte, e o grupo `pacote` de `tests/amigos.mjs` confere.
+- **`js/util.js` lê os dois:** `V.site` (o endereço, com a barra no fim) e `V.amigos`. Não escreva o endereço em outro arquivo, nem o tire de `location`: por `file://`, dentro do artefato e num servidor local, a página não está no site, e os textos mandam justamente para ele.
+- **Quem usa `V.site`:** os textos de `js/aparelhos.js` que mandam abrir pelo site, o link do convite de quem não está num endereço `https` (`CFG.site`, em `js/sync.js`) e a linha de ajuda do Sobre.
+- **Quem usa `V.amigos`:** `V.art.keeps` (14.4) e a linha de ajuda em Ajustes → Sobre, que leva à página de entrada.
+- **A página de entrada** (`amigos/index.html`) é um arquivo só, com o CSS e o script dentro, e não carrega nada do app além da fonte, dos ícones e do manifesto, que ela busca em `app/`. Com o manifesto, quem instala a partir dela ganha o ícone que abre em `/app/`.
+- **O service worker só cuida de `/app/`.** Sem internet, o app instalado abre, e a página de entrada não.
+- **As telas da página saem do próprio app,** com os álbuns de exemplo: `node tools/telas.mjs` refaz `amigos/img/`. Mudou o visual do app? Rode de novo.
+
 ## 14. Fotos e capas da internet (`js/artwork.js`)
 
 Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busca, opcional, traz fotos de artistas e capas para álbuns sem capa nos arquivos. Resumo e regras em `docs/HISTORICO.md` ("Fotos e capas da internet"); fontes e limites em `docs/REFERENCIAS.md`.
@@ -728,7 +745,8 @@ Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busc
 - Ids de capa que começam com `w` são imagens da internet ainda sem cópia no aparelho (`L.web`); para elas, `L.coverURL` devolve o endereço.
 
 ### 14.4 Cópias no aparelho (`keep`, `keepAll`)
-- **Decisão:** a FAQ de desenvolvedores do Deezer diz que as imagens não podem ser guardadas. A primeira versão da busca seguia isso. A pessoa pediu para usar as imagens sem internet, e como o app é pessoal, a Trilha guarda uma cópia das escolhidas e das achadas pela busca. Para voltar atrás, basta não chamar `keep` e `keepAll`; as cópias já guardadas saem com "Voltar ao padrão" ou ao apagar a biblioteca.
+- **Decisão:** a FAQ de desenvolvedores do Deezer diz que as imagens não podem ser guardadas. A primeira versão da busca seguia isso. A pessoa pediu para usar as imagens sem internet, e como o app é pessoal, a Trilha guarda uma cópia das escolhidas e das achadas pela busca. As cópias já guardadas saem com "Voltar ao padrão" ou ao apagar a biblioteca.
+- **Na edição dos amigos (2.2.3), nenhuma cópia.** O motivo de guardar era o app ser pessoal, e lá ele não é. `V.art.keeps` fica `false`, `keep` sai sem baixar nada, e a imagem aparece pelo endereço do Deezer, só com internet. Os textos de Ajustes e de "Trocar foto…" acompanham. Entre aparelhos, as imagens da internet já passavam só como endereço (`applyArt`, em `sync.js`).
 - **Download:** `fetch(endereço, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer' })`, com tempo máximo. Funciona porque o servidor de imagens (`cdn-images.dzcdn.net`) responde com `Access-Control-Allow-Origin: *` (conferido em 21 de dezembro de 2026). Se isso mudar, as cópias falham e as imagens continuam aparecendo pelo endereço. Os primeiros bytes têm de ser de JPEG, PNG ou WebP, com até 8 MB. Álbum: a imagem de 1000 px; artista: a de 500 px.
 - **Guardar:** `L.keepArt` → `L.coverFromBytes`, o mesmo caminho das capas dos arquivos (redimensiona em canvas para 360 e 960 px, tira a cor dominante e grava no store `covers`); o id da cópia vai para o campo `cover` da escolha.
 - **Quando:** logo depois de uma escolha, 3 s depois de abrir o app, no evento `online` e em "Procurar de novo". Duas por vez (`KEEP_MAX`); três falhas seguidas pausam até a próxima dessas ocasiões.
@@ -911,6 +929,7 @@ computador (invite)                                       celular (join)
 - Mesmo aparelho (o `join` vem de `S.me.id`): o computador responde `self`, e o celular mostra o erro `self`.
 - Erros de `join` (`err.code`): `invalido` (código estragado), `self`, `rede` (nenhum relay respondeu em 2 minutos), `tempo` (relays ligados, mas o computador não respondeu) e `cancelado`.
 - `invite().cancel()` (o diálogo do QR fechou): o código para de valer; um par aceito que nunca deu sinal é desfeito.
+- **Não há volta.** `mergeState` (16.7) junta as duas bibliotecas na primeira conexão, e `unpair` só para as trocas seguintes. Com o aparelho de outra pessoa, as curtidas, playlists e estatísticas dos dois ficam misturadas. Desde a 2.2.3, o convite e "Conectar aparelhos?" avisam (`MIX`, em `js/aparelhos.js`).
 - `addPair`: se o mesmo aparelho já era um par (ou foi um par desfeito, em `sync:antigos`), as cópias que vieram dele passam para o par novo.
 
 ### 16.4 Diário de saída e recados
