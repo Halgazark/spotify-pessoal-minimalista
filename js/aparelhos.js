@@ -5,7 +5,7 @@
  *     passam) e "Desconectar";
  *   - o link do QR (#parear=…): o segredo sai do endereço na hora, a Trilha pergunta e conecta;
  *   - "Ler código" (celular): a câmera da própria Trilha lê o QR, ou a pessoa cola o link;
- *   - a pergunta "Quais músicas trazer?", o progresso no canto (como numa importação; em Ajustes ele já
+ *   - a pergunta "Quais músicas trazer?", o progresso no alto da tela (em Ajustes ele já
  *     está na linha do aparelho) e os avisos;
  *   - quando a conexão direta não abre: o motivo provável, o botão que resolve ("Permitir no Android",
  *     "Permitir a câmera") e os passos, do mais simples ao que sempre serve ("O que fazer"). A Trilha
@@ -352,37 +352,88 @@
   addEventListener('online', repaint);
   addEventListener('offline', repaint);
 
-  /* ---------- progresso no canto ---------- */
-  let taskFor = null; // par cujo envio aparece no canto (#task)
-  // Em Ajustes, a linha do aparelho já mostra o andamento e o "Parar": o canto só cobriria a tela.
-  const rowSeen = () => !!UI.route && UI.route.v === 'ajustes' && !document.getElementById('app').inert;
-  function paintTask(p) {
-    if (L.importing) return; // a importação usa o mesmo canto
-    if (rowSeen()) return hideTask(p.id);
+  /* ---------- andamento da transferência ---------- */
+  // Na navegação, seta e porcentagem no cabeçalho. Nos players, o anel do ⋯ não ocupa um botão a mais.
+  // O painel com os números só abre a pedido. A importação local continua com seu próprio #task.
+  let transfer = null;
+  let detail = null;
+  function paintTransfer(p) {
+    if (!p && !transfer) return;
+    const button = document.getElementById('sync-progress');
+    const menus = document.querySelectorAll('#fx-menu, #np [data-act="np-menu"]');
+    button.hidden = !p;
+    if (detail && detail.id !== p?.id) detail.close();
+    transfer = p;
+    if (!p) {
+      button.removeAttribute('title');
+      for (const m of menus) {
+        m.classList.remove('transferring');
+        m.style.removeProperty('--progress');
+        m.removeAttribute('aria-description');
+      }
+      return;
+    }
     const v = p.session;
-    if (receiving(v)) UI.showTask(`Recebendo do ${p.name}`, `${u.num(v.recv.n)} de ${songs(v.recv.total)} · ${u.fmtBytes(v.recv.bytes)} de ${u.fmtBytes(v.recv.totalBytes)}`, frac(v), 'sync-stop', p.id);
-    else if (sending(v)) UI.showTask(`Enviando para o ${p.name}`, `${u.num(v.sent.n)} de ${songs(v.sent.total)} · deixe a Trilha aberta`, frac(v), 'sync-stop', p.id);
-    else return hideTask(p.id);
-    taskFor = p.id;
+    const down = receiving(v);
+    const part = down ? v.recv : v.sent;
+    const value = Math.floor(u.clamp(frac(v), 0, 1) * 100);
+    const percent = value + '%';
+    const title = down ? 'Recebendo do ' + p.name : 'Enviando para o ' + p.name;
+    const label = title + ' · ' + percent;
+    if (button.title !== label) {
+      button.title = label;
+      button.setAttribute('aria-label', label + '. Ver transferência');
+      button.classList.toggle('sending', !down);
+      setText(button.querySelector('span'), percent);
+      for (const m of menus) {
+        m.classList.add('transferring');
+        m.style.setProperty('--progress', percent);
+        m.setAttribute('aria-description', label);
+      }
+    }
+    if (detail && detail.id === p.id) {
+      const { box } = detail;
+      const bytes = part.totalBytes ? ' · ' + u.fmtBytes(part.bytes) + ' de ' + u.fmtBytes(part.totalBytes) : '';
+      setText(box.querySelector('h2'), title);
+      setText(box.querySelector('p'), u.num(part.n) + ' de ' + songs(part.total) + bytes);
+      const bar = box.querySelector('.meter');
+      bar.firstElementChild.style.width = percent;
+      bar.setAttribute('aria-valuenow', String(value));
+    }
   }
-  function hideTask(id) {
-    if (taskFor !== id) return;
-    taskFor = null;
-    if (!L.importing) UI.hideTask();
+  async function progress() {
+    if (!transfer) return UI.toast('A transferência já terminou.');
+    const { id } = transfer;
+    const result = await UI.dialog({
+      title: 'Transferência de músicas', cls: 'sync-detail',
+      body: '<p></p><div class="meter" role="progressbar" aria-label="Progresso"><i></i></div><p class="pair-note">Deixe a Trilha aberta nos dois aparelhos.</p>',
+      actions: [{ label: 'Parar', value: 'stop' }, { label: 'Fechar', primary: true }],
+      onOpen(box, close) {
+        detail = { id, box, close };
+        paintTransfer(transfer);
+      },
+    });
+    detail = null;
+    if (result === 'stop' && transfer?.id === id) stop(id);
   }
-  // Chamado a cada pedaço de arquivo: a tela se atualiza no máximo 4 vezes por segundo.
+  function progressItems() {
+    if (!transfer) return [];
+    const down = receiving(transfer.session);
+    return [{ label: down ? 'Recebendo músicas' : 'Enviando músicas', icon: down ? 'download' : 'upload', run: progress }];
+  }
+  // Mantém o aparelho escolhido até o fim. A lista completa fica em Ajustes.
   const tick = u.throttle(() => {
-    for (const p of S.list()) p.session ? paintTask(p) : hideTask(p.id);
+    const active = S.list().filter(p => frac(p.session) != null);
+    paintTransfer(active.find(p => p.id === transfer?.id) || active[0]);
     repaint();
   }, 250);
   S.ui.progress = tick;
-  V.on('view', () => S.ready && S.list().some((p) => p.session) && tick()); // entrou em Ajustes, ou saiu
 
   /* ---------- avisos do motor ---------- */
   const manual = new Set(); // pares em que a pessoa tocou "Sincronizar agora": avisa o resultado
   S.ui.paired = (pair) => UI.toast(`Conectado com o ${pair.peer.name}`, { ms: 5000 });
   S.ui.done = (pair, r) => {
-    hideTask(pair.id);
+    if (transfer?.id === pair.id) paintTransfer(null);
     tick();
     const name = pair.peer.name;
     const asked = manual.delete(pair.id);
@@ -891,7 +942,7 @@
   }
   function stop(id) {
     S.stop(id);
-    hideTask(id);
+    if (transfer?.id === id) paintTransfer(null);
     UI.toast('Envio parado. Ele continua quando você abrir a Trilha de novo, ou com “Sincronizar agora” em Ajustes.', { ms: 6000 });
   }
   function forget() {
@@ -926,5 +977,5 @@
   // Escutas e tocadas recentemente que vieram de outro aparelho: Início e Retrospectiva mostram.
   V.on('synced', () => UI.route && ['inicio', 'retrospectiva'].includes(UI.route.v) && UI.refreshSoon());
 
-  V.devices = { start, section, invite, join, scan, allowLan, allowCamera, help, copyDetails, syncNow, unpair, setRule, stop, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0), pairing: () => inviting || joining, joining: () => joining, hasCode: () => pending != null };
+  V.devices = { start, section, invite, join, scan, allowLan, allowCamera, help, copyDetails, syncNow, unpair, setRule, stop, progress, progressItems, forget, removeNote, paired: () => (S.ready ? S.pairs.length : 0), pairing: () => inviting || joining, joining: () => joining, hasCode: () => pending != null };
 })();

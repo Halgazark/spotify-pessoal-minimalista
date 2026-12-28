@@ -1786,3 +1786,30 @@ Usar a Trilha inteira no Modo CD, preservar a estética minimalista e facilitar 
 
 - O celular e o tablet foram emulados no Chromium. As 15 etapas de segundo plano no computador passaram. As quatro de celular precisam de `chrome://media-internals`, que o navegador deste ambiente não fornece.
 - A conexão entre aparelhos usou o canal simulado. Faltam a confirmação do transporte WebRTC real e os testes em aparelhos físicos. O pacote para amigos destina-se a computadores. A publicação depende de autorização para esta versão.
+
+## Versão 2.2.1
+
+**Pedido**
+
+- “verifique possíveis melhorias de design, animação, interface, etc. uma coisa que eu acho estranho é quando eu abro o encarte com a letra, embaixo continua aparecendo a letra da música, fica redundante”
+- “além disso o botão de compartilhar não precisa vir acompanhado de "compartilhar trecho", só o botão de compartilhar já é suficiente”
+- “outra coisa, quando o app ta recebendo música, fica um aviso enorme de que está recebendo, atrapalhando a navegação”
+
+**Mudanças e decisões**
+
+- Na aba **Letras**, o mini player cede a linha do verso ao papel. O espaço de leitura aumenta em 32 px no celular em pé e 36 px na grade maior. Com o celular deitado em tela baixa, os controles já ocupavam só uma linha. A altura se mantém ao folhear outras músicas, para que os controles fiquem no mesmo lugar. A legenda pode voltar em **Faixas**, na estante e em **A seguir**.
+- O destaque no papel muda em 160 ms. Com movimento reduzido, a mudança é imediata. A área de rolagem suaviza o corte nas bordas e o recuo deixa a primeira e a última linha legíveis.
+- As duas interfaces usam o ícone de compartilhar em um círculo de 36 px com 44 px de área de toque. O nome “Compartilhar trecho” continua disponível para leitores de tela e na dica do mouse. A seleção de versos, os cartões e os vídeos continuam iguais.
+- Durante uma transferência entre aparelhos, uma seta e a porcentagem ficam no cabeçalho. Nos players, um anel de progresso envolve o ⋯. O botão ou a opção do menu abre os detalhes atualizados e permite parar. Fechar a janela mantém o envio. Ao terminar a transferência, a janela fecha. Ajustes mantém o cartão por aparelho. A importação de arquivos locais continua com o painel próprio.
+- A revisão encontrou a cópia animada do disco anterior saindo por cima da Coleção ao voltar da Clássica. O Modo CD agora abre com o disco atual. A troca animada continua quando a música muda de álbum em Tocando e termina ao entrar na Coleção.
+- O banco, os backups, a transferência de áudio, o protocolo de conexão e os projetos Android permanecem iguais aos da 2.2.
+
+**Verificação**
+
+- Antes das correções, os novos testes detectaram a legenda duplicada e o texto ao lado do ícone. A revisão de largura detectou o disco antigo em uma tela de 1440 px e em outra de 280 px. Foi possível reproduzir a animação ao trocar de álbum na Clássica e reabrir o Modo CD.
+- As verificações incluem os 13 grupos sem navegador, 31 etapas de encarte, 9 de animações, 16 de Modo CD, 64 de letras e compartilhamento e 108 de ponta a ponta. Também foram exercitados a navegação, a ordem da fila, o timer, as atualizações, os avisos e as telas com nomes longos. As capturas de teste incluem temas claro e escuro, celular em pé e deitado, tablet e computador.
+- Com `CANAL_SIMULADO=1`, as 33 etapas de `tests/aparelhos.mjs` passaram, incluindo a transferência de 21 arquivos de teste, a navegação pela biblioteca, a consulta dos detalhes, a interrupção e a retomada. `situacoes:avisos` também verifica a janela pelo ⋯ de cada player e a retirada do indicador no fim.
+
+**Limites da verificação**
+
+Os testes usaram Chromium e aparelhos emulados. O pareamento funcionou, mas a conexão WebRTC direta não se estabeleceu no ambiente de testes. A transferência pelo canal simulado cobre a interface e o fluxo do aplicativo. A comunicação entre dispositivos físicos e o aviso nativo do Android ainda precisam de validação em aparelho real.

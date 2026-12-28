@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="2.2">
+<meta name="versao" content="2.2.1">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
@@ -59,6 +59,7 @@
       <input id="q" type="search" placeholder="O que você quer ouvir?" autocomplete="off" spellcheck="false" aria-label="Buscar na sua biblioteca">
     </label>
     <div class="top-act">
+      <button id="sync-progress" type="button" data-act="sync-progress" aria-haspopup="dialog" hidden><i data-ic="download"></i><i data-ic="upload"></i><span></span></button>
       <button class="btn cd-return" data-act="cd-return" title="Voltar ao CD" aria-label="Voltar ao CD"><i data-ic="cd"></i><span>Voltar ao CD</span></button>
       <button class="ib cd-nav" data-act="fx-menu" aria-label="Mais opções do Modo CD" aria-haspopup="menu" title="Mais opções do Modo CD"><i data-ic="more"></i></button>
       <claude-share></claude-share>
@@ -137,7 +138,7 @@
     <button class="ib" data-act="close-np" aria-label="Fechar tocando agora" title="Fechar (Esc)"><i data-ic="down"></i></button>
     <p class="np-from" id="np-from"></p>
     <div class="np-acts">
-      <button class="btn primary sm" id="np-share" data-act="share-clip" aria-label="Compartilhar trecho" title="Compartilhar trecho: um cartão ou um vídeo com os versos" hidden><i data-ic="share"></i><span>Compartilhar trecho</span></button>
+      <button class="btn primary sm" id="np-share" data-act="share-clip" aria-label="Compartilhar trecho" title="Compartilhar trecho: um cartão ou um vídeo com os versos" hidden><i data-ic="share"></i></button>
       <button class="ib" data-act="fluxo" aria-label="Abrir o Modo CD" title="Modo CD (V)"><i data-ic="cd"></i></button>
       <button class="ib" data-act="np-menu" aria-label="Mais opções"><i data-ic="more"></i></button>
     </div>
@@ -250,7 +251,7 @@
     <div class="fx-save">
       <button class="ib like" id="fx-like" data-act="like-current" aria-label="Curtir" aria-pressed="false" title="Curtir (L)"><i data-ic="heart"></i></button>
       <button class="ib" id="fx-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu" title="Adicionar à playlist (A)"><i data-ic="plus"></i></button>
-      <button class="fx-pill" id="fx-share" data-act="share-clip" aria-label="Compartilhar trecho" title="Compartilhar trecho: um cartão ou um vídeo com os versos" hidden><i data-ic="share"></i><span>Compartilhar trecho</span></button>
+      <button class="fx-pill" id="fx-share" data-act="share-clip" aria-label="Compartilhar trecho" title="Compartilhar trecho: um cartão ou um vídeo com os versos" hidden><i data-ic="share"></i></button>
     </div>
     <div class="fx-main">
       <button class="ib mode" id="fx-shuffle" data-act="shuffle-toggle" aria-label="Aleatório" aria-pressed="false" title="Aleatório (S)"><i data-ic="shuffle"></i></button>

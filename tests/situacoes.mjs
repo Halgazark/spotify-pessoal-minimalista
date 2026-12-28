@@ -1158,12 +1158,52 @@ async function avisos() {
     ok(!(await shown('cheio')), 'com espaço de novo, nada a avisar');
   });
   await g.close();
+  const mobile = await t.open('transferência', phone(320, 568));
+  await mobile.step('a transferência no ⋯ dos dois players deixa a letra livre e fecha os detalhes ao terminar', async () => {
+    const { p, js, until } = mobile;
+    await mobile.album('Janela Aberta', 0);
+    await mobile.playing();
+    await js(() => {
+      V.player.pause();
+      V.player.seek(12);
+      window.__recv = { n: 5, total: 20, bytes: 250, totalBytes: 1000 };
+      V.sync.list = () => [{ id: 'teste', name: 'Computador', session: { recv: window.__recv, sent: { n: 0, total: 0 } } }];
+      V.sync.ui.progress();
+      V.ui.openNp('cover');
+    });
+    for (const sel of ['#np [data-act="np-menu"]', '#fx-menu']) {
+      const cd = sel === '#fx-menu';
+      if (cd) {
+        await js(() => {
+          V.fluxo.show(true, { instant: true });
+          V.fluxo.encarte.pick('album:' + V.lib.albumOf.get(V.player.current));
+          document.querySelector('#cd-pages [data-book="lyrics"]').click();
+        });
+        await p.waitForSelector('#cd-print .now');
+      }
+      const menu = p.locator(sel);
+      ok(/25%/.test(await menu.getAttribute('aria-description')) && await p.locator('#task').isHidden(), 'o andamento devia ficar só no ⋯');
+      await menu.click();
+      await p.locator('#layer .menu button', { hasText: 'Recebendo músicas' }).click();
+      await p.waitForSelector('.sync-detail [aria-valuenow="25"]');
+      if (!cd) {
+        await p.locator('.sync-detail .btn.primary').click();
+        ok(await menu.evaluate(b => document.activeElement === b), 'o foco devia voltar ao ⋯');
+      }
+    }
+    await js(() => { window.__recv.bytes = 500; V.sync.ui.progress(); });
+    await p.waitForSelector('.sync-detail [aria-valuenow="50"]');
+    await js(() => { V.sync.list = () => []; V.sync.ui.progress(); });
+    await until(() => !document.querySelector('.sync-detail, .transferring') && document.querySelector('#sync-progress').hidden, null, 'o indicador sumir');
+    ok(await p.locator('#cd-print .now').isVisible() && await p.locator('#fx-verso').isHidden(), 'voltar ao encarte');
+  });
+  await mobile.close();
   await front('no celular', phone(360, 727), [[360, 727], [853, 384], [640, 360], [320, 568]]);
   await front('no tablet', phone(800, 1280), [[800, 1280], [1280, 800], [600, 960], [1024, 768]]);
   await front('no computador', PC, [[1250, 872], [1000, 700], [1920, 1080]]);
 }
 
-// Um aviso com "Desfazer" fica 8 segundos, e o progresso de um envio, às vezes uma hora: nenhum dos dois pode ficar na frente dos
+// Um aviso com "Desfazer" fica 8 segundos, e o progresso de uma importação, às vezes uma hora: nenhum dos dois pode ficar na frente dos
 // controles. O que rola dentro do painel (a letra, a lista) não conta, porque sai de baixo dele, nem a capa, onde o aviso fica:
 // ela recebe o toque em volta.
 async function front(where, opts, sizes) {
@@ -1194,7 +1234,7 @@ async function front(where, opts, sizes) {
     }, all);
   const fine = { controles: true, aviso: [], progresso: [], inteiro: true };
 
-  await g.step('nem um aviso nem o progresso de um envio cobrem os controles de “Tocando agora”', async () => {
+  await g.step('nem um aviso nem o progresso de uma importação cobrem os controles de “Tocando agora”', async () => {
     await g.album('Janela Aberta', 0);
     await g.playing('Manhã de Domingo');
     await g.js(() => (V.player.pause(), V.eq.commit(V.curvas.lines('curva leve = +1 0 0 0 0 0 0 0 0 +1\n* | * | leve'), 'colar')));

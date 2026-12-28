@@ -217,6 +217,30 @@ await step('abre, lê e folheia sem trocar a música. Voltar devolve a estante d
   // O papel que se fecha até a caixa é uma cópia, por cima da estante, que já está pronta.
   ok(await title() === album && !await p.locator('#cd-body .cd-leaf').count(), 'voltar à capa');
 });
+await step('em Letras o verso só aparece no papel. Faixas, estante e A seguir recuperam a legenda', async () => {
+  const verse = p.locator('#fx-verso');
+  await tap('open');
+  const tracks = await verse.isVisible();
+  const height = () => js(() => document.querySelector('#fx-book').offsetHeight);
+  const before = await height();
+  await tap('lyrics');
+  await until(() => document.querySelector('#cd-print .cd-words.live'), null, 'a letra da faixa que toca');
+  const first = await verse.isHidden() && await height() > before;
+  const play = await place('#fx-play');
+  await tap('later');
+  const next = await verse.isHidden() && await place('#fx-play') === play;
+  await p.keyboard.press('q');
+  await p.waitForSelector('#fx-cards');
+  const queue = await verse.isVisible();
+  await shut();
+  const back = await verse.isHidden();
+  await tap('tracks');
+  const list = await verse.isVisible();
+  await tap('lyrics');
+  await shut();
+  const shelf = await verse.isVisible();
+  ok(tracks && first && next && queue && back && list && shelf, JSON.stringify({ tracks, first, next, queue, back, list, shelf }));
+});
 await step('a letra impressa acompanha a música e não puxa quem lê outro trecho', async () => {
   const view = () => js(() => {
     const box = document.querySelector('#cd-print'), el = box.querySelector('.now');

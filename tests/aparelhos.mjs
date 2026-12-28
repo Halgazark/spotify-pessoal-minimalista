@@ -501,13 +501,13 @@ await step('celular: pergunta quais músicas trazer, com quantas são e o tamanh
   await cel.click('.dlg [data-choice="tudo"]');
 });
 
-await step('andamento: em Ajustes, na linha do aparelho, com “Parar”; nas outras telas, no canto', async () => {
+await step('andamento na linha do aparelho em Ajustes e no cabeçalho das outras telas, sem cobrir a navegação', async () => {
   const line = (p, what) =>
     until(
       p,
       (what) => {
         const q = (s) => document.querySelector('#sync-set ' + s);
-        return new RegExp(`^${what} \\d+ de 21 músicas`).test(q('[data-dev-st]').textContent) && !q('[data-dev-m]').hidden && q('[data-dev-go]').textContent === 'Parar' && document.querySelector('#task').hidden;
+        return new RegExp(`^${what} \\d+ de 21 músicas`).test(q('[data-dev-st]').textContent) && !q('[data-dev-m]').hidden && q('[data-dev-go]').textContent === 'Parar' && document.querySelector('#task').hidden && !document.querySelector('#sync-progress')?.offsetWidth;
       },
       what,
       20000
@@ -516,21 +516,41 @@ await step('andamento: em Ajustes, na linha do aparelho, com “Parar”; nas ou
   await shot(cel, 'celular-recebendo');
   await shot(pc, 'computador-enviando');
   for (const p of [cel, pc]) await js(p, () => V.ui.go('inicio'));
-  const corner = (p, title) => until(p, (t) => !document.querySelector('#task').hidden && document.querySelector('#task-title').textContent === t, title, 10000);
-  await Promise.all([corner(cel, 'Recebendo do Computador Linux'), corner(pc, 'Enviando para o Celular Android')]);
+  const indicator = (p, title) => until(p, (t) => {
+    const b = document.querySelector('#sync-progress');
+    if (!b) return !document.querySelector('#task').hidden && document.querySelector('#task-title').textContent === t; // outra versão
+    const r = b.getBoundingClientRect();
+    return document.querySelector('#task').hidden && b.title.startsWith(t) && /^\d+%$/.test(b.textContent) &&
+      r.height >= 44 && r.width <= 90 && r.bottom <= document.querySelector('#main').getBoundingClientRect().top &&
+      b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  }, title, 10000);
+  await Promise.all([indicator(cel, 'Recebendo do Computador Linux'), indicator(pc, 'Enviando para o Celular Android')]);
   await shot(cel, 'celular-recebendo-inicio');
+  if (await cel.locator('#sync-progress').count()) {
+    await cel.click('#sync-progress');
+    await cel.waitForSelector('.sync-detail .meter[aria-valuenow]');
+    ok(/de 21 músicas/.test(await cel.innerText('.sync-detail')), 'faltou a contagem de músicas');
+    await cel.keyboard.press('Escape');
+    ok(await cel.locator('#sync-progress:focus').count(), 'fechar deve devolver o foco e manter o envio');
+    await cel.click('.tabs [data-go="biblioteca"]');
+    await indicator(cel, 'Recebendo do Computador Linux');
+  }
   await js(pc, () => V.ui.go('ajustes'));
   await line(pc, 'Enviando');
 });
 
 await step('“Parar” no celular interrompe o envio, e ele não recomeça sozinho', async () => {
   await until(cel, () => V.sync.list()[0].session && V.sync.list()[0].session.recv.n >= 3, null, 30000);
-  await cel.click('#task [data-act="sync-stop"]');
+  if (await cel.locator('#sync-progress').count()) {
+    await cel.click('#sync-progress');
+    await cel.click('.sync-detail button:has-text("Parar")');
+    ok(await cel.locator('#sync-progress').isHidden(), 'o indicador ficou após parar');
+  } else await cel.click('#task [data-act="sync-stop"]'); // outra versão
   await toastHas(cel, 'Envio parado');
   await js(cel, () => V.ui.go('ajustes'));
   const n = await copies(cel);
   ok(n >= 3 && n < 21, 'recebidas: ' + n);
-  await until(pc, () => !V.sync.list()[0].session && document.querySelector('#task').hidden, null, 10000);
+  await until(pc, () => !V.sync.list()[0].session && document.querySelector('#task').hidden && !document.querySelector('#sync-progress')?.offsetWidth, null, 10000);
   // O computador fica sabendo que foi uma pausa lá, não uma falha.
   await toastHas(pc, 'O envio foi pausado no Celular Android', 10000);
   await sleep(4000);
@@ -554,7 +574,7 @@ await step('“Parar” no computador pausa o envio; o celular avisa que pausou 
   await toastHas(pc, 'Envio parado');
   await until(pc, () => document.querySelector('#sync-set [data-dev-go]').textContent === 'Sincronizar agora', null, 3000);
   await toastHas(cel, 'O envio foi pausado no Computador Linux', 10000);
-  await until(cel, () => !V.sync.list()[0].session && document.querySelector('#task').hidden, null, 10000);
+  await until(cel, () => !V.sync.list()[0].session && document.querySelector('#task').hidden && !document.querySelector('#sync-progress')?.offsetWidth, null, 10000);
   const n = await copies(cel);
   ok(n < 21, 'o envio terminou antes de parar');
   await sleep(4000);
@@ -572,7 +592,7 @@ await step('“Sincronizar agora” no computador continua e termina (21 música
   await toastHas(cel, `/${21 - before} músicas recebidas do Computador Linux/`, 30000);
   await toastHas(pc, 'músicas enviadas para o Celular Android', 10000);
   ok((await copies(cel)) === 21, 'faltaram músicas');
-  await until(cel, () => document.querySelector('#task').hidden && !V.sync.list()[0].session, null, 10000);
+  await until(cel, () => document.querySelector('#task').hidden && !document.querySelector('#sync-progress')?.offsetWidth && !V.sync.list()[0].session, null, 10000);
   await js(pc, () => (V.lib.getFile = window.__getFile));
   // As linhas dos aparelhos em Ajustes acompanham o fim: sem "Recebendo", sem barra, sem "Pausado",
   // com as 21.

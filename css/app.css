@@ -140,6 +140,15 @@ a.side-h:hover, a.side-h.on { color: var(--ink); }
 .search input::placeholder { color: var(--mute); }
 .search input::-webkit-search-cancel-button { filter: grayscale(1); }
 .top-act { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+/* A transferência fica no alto, sem cobrir o conteúdo e sem deslocar ações a cada novo dígito. */
+#sync-progress { flex: none; display: flex; align-items: center; justify-content: center; gap: 3px; width: 82px; height: 44px; border-radius: 22px; color: var(--ink); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#sync-progress:hover { background: var(--hover); }
+#sync-progress .ic { width: 19px; height: 19px; color: var(--accent); }
+#sync-progress.sending .ic:first-child, #sync-progress:not(.sending) .ic:nth-child(2), .top[data-v="ajustes"] #sync-progress { display: none; }
+.ib.transferring::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: conic-gradient(var(--accent) var(--progress), color-mix(in srgb, currentColor 22%, transparent) 0); mask: radial-gradient(closest-side, transparent 84%, black 88%); }
+.sync-detail h2 { text-wrap: balance; overflow-wrap: anywhere; }
+.sync-detail .meter i { transition: width .25s linear; }
+@media (forced-colors: active) { .ib.transferring::before { border: 2px solid Highlight; } }
 claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-family: var(--font); }
 
 /* ---------- botões ---------- */
@@ -677,7 +686,8 @@ button.r-ar:hover { background: var(--hover); }
 .np-top { display: flex; align-items: center; gap: 8px; padding: 12px 16px; }
 .np-acts { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 /* Compartilhar um trecho: o único botão daqui com a cor de destaque. Sem lugar para o texto, só o símbolo. */
-#np-share { margin-right: 6px; }
+#np-share { width: 36px; padding: 0; margin-right: 6px; }
+#np-share::after, #fx-share::after { inset: -4px; }
 .np-from { max-width: calc(50vw - 250px); color: var(--mute); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-from b { color: var(--ink); }
 /* Uma coluna só: a capa, o nome, a letra embaixo dele, o tempo e os botões. O tamanho da capa (--np-art) depende só da
@@ -753,9 +763,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 /* E o progresso de um envio, que pode durar uma hora, espera fora dela onde não cabe no canto sem cobrir nada. */
 @media (max-width: 1199px), (max-aspect-ratio: 5/4) { .np:not([hidden]) ~ .task { display: none; } }
 @media (max-width: 999px) {
-  .np-from .t-wide, #np-share span { display: none; }
-  #np-share { width: 36px; padding: 0; }
-  #np-share::after { inset: -4px; }
+  .np-from .t-wide { display: none; }
 }
 /* Fila e detalhes só abrem ao lado a partir de 1000 px. A capa fica do mesmo tamanho ao abrir
    o painel e só sai do centro se faltar espaço para ele. */
@@ -1196,7 +1204,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
    Três manchas fixas recebem as cores da capa (--c1..3). A tinta com transparência mantém o contraste
    em todas as cores do fundo.
    Uma fileira no alto, o que importa no meio e um bloco só embaixo. Estados, em classes de .fx: folio (a Coleção) e
-   inside (um encarte aberto nela), open ("A seguir"), with-lyr (há letra embaixo do título), lyr-all (a letra inteira),
+   inside (um encarte aberto nela), reading (aba Letras), open ("A seguir"), with-lyr (há letra embaixo do título), lyr-all (a letra inteira),
    quiet (nada tocando), idle (só a música: os controles saem de cena) e instant (sem entrada). */
 @property --c1 { syntax: '<color>'; inherits: true; initial-value: #f2555a; }
 @property --c2 { syntax: '<color>'; inherits: true; initial-value: #f2a055; }
@@ -1352,7 +1360,8 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx-main { gap: clamp(2px, 1.2vw, 16px); }
 .fx-loud { justify-content: flex-end; padding-right: 10px; }
 .fx-loud .vol { width: clamp(80px, 9vw, 130px); }
-#fx-share { margin-left: 8px; }
+#fx-share { width: 36px; height: 36px; margin-left: 8px; padding: 0; }
+#fx-share .ic { width: 20px; height: 20px; }
 .fx-ctl .ib { flex: none; width: 44px; height: 44px; }
 .fx-ctl .ib .ic { width: 24px; height: 24px; }
 .fx-ctl .play { flex: none; width: 68px; height: 68px; margin: 0 clamp(4px, 1vw, 12px); background: var(--accent); color: var(--on-accent); }
@@ -1407,6 +1416,8 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx:is(.folio, .open) .fx-ctl .play .ic { width: 22px; height: 22px; }
 #fx-verso { grid-area: verso; align-self: start; position: relative; margin-block: -4px -18px; padding-block: 4px 18px; /* 44 px para o dedo */ --pad: 14px; font-size: 17px; }
 .fx:not(.folio, .open) #fx-verso { display: none; }
+/* Em Letras, a linha do verso fica para o papel. A estante conserva a mesma altura com e sem letra. */
+.fx.folio.reading { --sing: 0px; }
 /* Sem verso, a capa e os botões ficam no meio do cartão. */
 .fx:is(.folio, .open):has(> #fx-verso[hidden]) :is(.fx-stage, .fx-main, .fx-loud) { grid-row: 3 / 5; }
 .fx:is(.folio, .open) .fx-seek { grid-area: 4 / 2 / 5 / 5; align-self: end; height: 3px; margin: 0 16px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
@@ -1720,10 +1731,17 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .cd-heading :is(.play, [data-book="song"]) .ic { width: 21px; height: 21px; }
 #cd-print { position: relative; margin-inline: -6px; padding-inline: 6px; touch-action: pan-y pinch-zoom; flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--pencil) transparent; }
 .cd-leaf :focus-visible { outline: 2px solid var(--print); outline-offset: -3px; }
+/* Só os 12 px da borda somem aos poucos. O recuo de 16 px deixa o primeiro e o último verso inteiros. */
+@media (forced-colors: none) {
+  #cd-print:not(:focus-visible):has(> .cd-words:only-child) { mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent); }
+}
 #cd-print .cd-words { font: 500 clamp(19px, 2vw, 25px)/1.46 Georgia, serif; white-space: pre-wrap; overflow: visible; overflow-wrap: anywhere; padding-block: 16px; user-select: text; -webkit-user-select: text; }
 /* O verso cantado, como quem passou uma caneta marca-texto da cor do disco. */
 .cd-words span { --pen: transparent; background: var(--pen); box-shadow: -5px 0 var(--pen), 5px 0 var(--pen); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .cd-words.live span { cursor: pointer; }
+@media (prefers-reduced-motion: no-preference) {
+  .cd-words.live span { transition: background-color .16s ease-out, box-shadow .16s ease-out; }
+}
 .cd-words .now:not(:empty) { --pen: color-mix(in srgb, var(--disc-tint) 34%, transparent); }
 @media (hover: hover) { .cd-words.live span:not(.now, :empty):hover { --pen: var(--rule); } }
 .cd-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 4px; text-align: left; border-bottom: 1px solid var(--rule); }
@@ -1759,10 +1777,9 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx { --sides: 400px; }
   .fx-loud .vol { display: none; }
   .fx-loud { padding-right: 0; }
-  #fx-queue, #fx-share { width: 44px; height: 44px; padding: 0; }
-  #fx-queue { background: none; }
-  #fx-queue .ic, #fx-share .ic { width: 22px; height: 22px; }
-  :is(#fx-queue, #fx-share) span { display: none; }
+  #fx-queue { width: 44px; height: 44px; padding: 0; background: none; }
+  #fx-queue .ic { width: 22px; height: 22px; }
+  #fx-queue span { display: none; }
   #fx-book { --size: clamp(120px, min(52vw, 100dvh - var(--edge) - var(--top) - var(--bar) - var(--cap) - var(--chip) - 60px), 560px); }
 }
 /* Janela larga e em pé (o tablet em pé, o monitor girado): duas folhas lado a lado ocupavam só o meio da tela. O encarte vira
@@ -1803,9 +1820,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx-main { grid-area: 1 / 1 / 2 / -1; gap: clamp(4px, 2.6vw, 14px); }
   .fx-ctl .play { width: 64px; height: 64px; margin: 0 clamp(2px, 1vw, 6px); }
   #fx-add, #fx-mute { display: none; }
-  #fx-share { width: auto; height: 38px; margin: 0; padding: 0 18px; }
-  #fx-share .ic { width: 18px; height: 18px; }
-  #fx-share span { display: inline; }
+  #fx-share { margin: 0; }
   #fx-queue { grid-column: 3; }
   .fx.idle :is(#fx-like, #fx-share, #fx-queue) { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
   /* A letra inteira */
@@ -1864,7 +1879,6 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx-tabs button { padding: 0 7px; font-size: 17px; }
   .fx-acts { gap: 0; }
   .fx-main { gap: clamp(0px, 11vw - 30px, 9px); }
-  #fx-share { padding: 0 12px; }
   .cd-actions .btn { padding-inline: 16px; }
 }
 /* Tela baixa e deitada (o celular na horizontal): o disco, com o título e os botões ao lado; embaixo dos dois, de ponta a
@@ -1888,8 +1902,8 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx:not(.open, .folio) :is(.fx-save, .fx-main, .fx-loud) { display: contents; }
   .fx:not(.open, .folio) .fx-ctl .ib { flex: 0 1 44px; min-width: 0; }
   .fx:not(.open, .folio) .fx-ctl .play { width: 52px; height: 52px; margin: 0; }
-  #fx-share { order: 1; width: 44px; height: 44px; margin: 0; padding: 0; }
-  #fx-share span, #fx-add, #fx-mute { display: none; }
+  #fx-share { order: 1; margin: 0 4px; }
+  #fx-add, #fx-mute { display: none; }
   #fx-queue { order: 2; }
   .fx.idle :is(#fx-like, #fx-share, #fx-queue) { opacity: 0; pointer-events: none; transition: opacity .9s ease; }
   .fx.lyr-all .fx-ctl { display: flex; justify-content: center; gap: 14px; }

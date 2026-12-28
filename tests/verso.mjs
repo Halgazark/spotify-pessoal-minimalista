@@ -954,11 +954,11 @@ async function trechos() {
             probe.remove();
             // O dedo acerta também um pouco fora do desenho: 44 px em cada sentido.
             const finger = [[0, 0], [-20, 0], [20, 0], [0, -20], [0, 20]].every(([dx, dy]) => b.contains(document.elementFromPoint(x + dx, y + dy)));
-            return { finger, accent: getComputedStyle(b).backgroundColor === accent, text: b.innerText.trim(), name: b.getAttribute('aria-label') };
+            return { finger, icon: !!b.querySelector('svg')?.getBoundingClientRect().width, accent: getComputedStyle(b).backgroundColor === accent, text: b.innerText.trim(), name: b.getAttribute('aria-label') };
           }, sel);
           const at = `${where}, ${view}, “${id}”: ${JSON.stringify(s)}`;
           ok(s.finger && s.accent && s.name === 'Compartilhar trecho', 'o botão devia estar à vista, inteiro e em destaque: ' + at);
-          ok(s.text === (where === 'celular' && view === 'agora' ? '' : 'Compartilhar trecho'), 'ele diz o que faz; só no Tocando agora do celular fica o símbolo: ' + at);
+          ok(s.icon && !s.text, 'só o símbolo, nas duas interfaces: ' + at);
           await who.p.click(more);
           const items = await who.p.locator('#layer .menu button').allInnerTexts();
           await who.p.keyboard.press('Escape');

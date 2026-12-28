@@ -219,5 +219,23 @@ await step('com "reduzir movimento", nada passa: cada tela troca de uma vez, e a
   }
   await p.emulateMedia({ reducedMotion: 'no-preference' });
 });
+await step('a troca de discos só aparece em Tocando e acaba ao abrir a Coleção', async () => {
+  await js(() => V.fluxo.visual('tocando'));
+  await g.album('Janela Aberta', 0);
+  await g.playing('Manhã de Domingo');
+  await js(() => V.fluxo.show(false));
+  await g.album('Café Lunar', 0);
+  await g.playing('Fase Crescente');
+  const state = await js(() => {
+    const swapping = () => !!document.querySelector('#fx-deck > .cd-double, #fx-visor.saying');
+    V.fluxo.show(true);
+    const opening = swapping();
+    V.ui.playCtx('album:' + [...V.lib.albums.values()].find(a => a.title === 'Janela Aberta').id, { index: 0 });
+    const playing = swapping();
+    V.fluxo.visual('encarte');
+    return { opening, playing, shelf: swapping() };
+  });
+  ok(!state.opening && state.playing && !state.shelf, JSON.stringify(state));
+});
 await g.close();
 await t.done();

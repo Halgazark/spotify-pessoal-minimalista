@@ -11,6 +11,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+Na [versão **2.2.1**](docs/HISTORICO.md#versão-221), **Letras** usa o espaço do verso do mini player para mostrar mais do encarte. O botão de compartilhar mostra só o ícone nas duas interfaces. Durante uma transferência de músicas, toque na porcentagem no alto ou abra o **⋯** com o anel de progresso para consultar os detalhes e parar o envio.
+
 A [versão **2.2**](docs/HISTORICO.md#versão-22) permite usar a Trilha inteira pelo **Modo CD**. Abra pelo botão de CD do player ou em **Ajustes → Interface ao abrir**. A tecla **V** alterna as interfaces no computador.
 
 - **Coleção:** deslize as caixas. **Ouvir** põe o CD para tocar, e **Encarte** abre as faixas e as letras. O botão da seta com linhas, no alto, muda a ordem dos CDs.
@@ -22,7 +24,7 @@ A **2.0.1** corrige o que uma revisão do app inteiro encontrou: gasta menos bat
 
 A [versão 2.1.2](docs/HISTORICO.md#versão-212) protege a fila durante a abertura, confere o que sumiu de uma pasta antes de remover músicas e avisa quando só parte de um backup foi restaurada.
 
-**Para testar com amigos no computador**, mande apenas o `trilha-2.2-teste.zip`. O [roteiro](docs/TESTE.txt) acompanha o app. Basta extrair tudo e abrir `index.html` no Chrome ou Edge. Cada pessoa usa músicas próprias. Guarde seu backup e seu código de conexão para você. O site e o app Android só recebem a nova versão depois da publicação.
+**Para testar com amigos no computador**, mande apenas o `trilha-2.2.1-teste.zip`. O [roteiro](docs/TESTE.txt) acompanha o app. Basta extrair tudo e abrir `index.html` no Chrome ou Edge. Cada pessoa usa músicas próprias. Guarde seu backup e seu código de conexão para você. O site e o app Android só recebem a nova versão depois da publicação.
 
 Na [versão 2.1.1](docs/HISTORICO.md#versão-211), a barra do **Modo CD** tem segmentos na cor do visor. Toque ou arraste para escolher um trecho. O visor alterna entre o tempo que passou e o que falta. Ao abrir a letra inteira, os dois lados da barra mostram o tempo decorrido e a duração.
 
@@ -111,7 +113,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | As telas da Clássica: Início, Buscar, Biblioteca, álbum, artista, Ajustes | 6 e 7 | `js/views.js` | `navegar inicio situacoes e2e` |
 | "Tocando agora", o player embaixo, a fila, menus e janelas | 6.3 e 6.5 | `js/ui.js`, `index.html` | `verso situacoes navegar` |
 | Compartilhar trechos, baixar e abrir Meus vídeos | 22 | `js/trecho.js` | `verso:trechos` |
-| A letra na tela | 21 | `js/verso.js` | `verso letras` |
+| A letra na tela | 21 e 15.5 | `js/verso.js`, `js/fluxo.js`, `js/encarte.js` | `verso letras encarte` |
 | O espaço em volta da letra e o tamanho da capa | 6.3, 15.2 e "Letra" em `docs/DESIGN.md` | `css/app.css` | `verso:tamanhos,vazios fluxo:telas` |
 | A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
 | O Modo CD | 15 | `js/encarte.js` (ordem, filtro, lista, caixas e páginas), `js/rotulo.js` (arte e editor), `js/disco.js` (acha o CD numa foto), `js/rotulo-web.js` (busca opcional em Ajustes), `js/cd.js` (alta rotação), `css/cd.webp` e `tools/cd.mjs` (material do disco), `js/fluxo.js` (aparelho), `js/rio.js` (listas), `js/passagens.js` (o movimento entre as telas) | `fluxo.test disco.test rotulos.test passagens encarte fluxo verso:fluxo` |
@@ -126,7 +128,7 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | Equalizador | 19 | `js/curvas.js` (o texto), `js/som.js`, `js/equalizador.js`, `js/equalizador-tela.js` | `curvas.test equalizador` |
 | Retrospectiva | 5.5 e 7.1 | `js/retro.js`, `js/views.js` | `retro.test e2e` |
 | Fotos e capas da internet | 14 | `js/artwork.js` | `artwork.test imagens` |
-| Aparelhos conectados | 16 | `js/sync.js`, `js/aparelhos.js`, `js/nostr.js`, `js/rede.js`, `js/qr.js` | `sync.test permissao.test qr.test conexao aparelhos envio duas-copias` e, no Linux, `sudo node tests/rede.mjs`. Se mudou o que um diz ao outro, `aparelhos` também com a versão publicada num deles (`CELULAR=`, `COMPUTADOR=`) |
+| Aparelhos conectados | 16 | `js/sync.js`, `js/aparelhos.js`, `js/nostr.js`, `js/rede.js`, `js/qr.js` | `sync.test permissao.test qr.test conexao aparelhos envio duas-copias situacoes:avisos` e, no Linux, `sudo node tests/rede.mjs`. Se mudou o que um diz ao outro, `aparelhos` também com a versão publicada num deles (`CELULAR=`, `COMPUTADOR=`) |
 | App instalado, atualização, atalhos | 13 e 18 | `sw.js`, `js/pwa.js`, `js/copias.js`, `manifest.json` | `atualizacao duas-copias e2e` |
 | Os apps para Android | `android/LEIA-ME.md` | `android/` | os comandos de lá |
 
@@ -174,7 +176,7 @@ Os que importam áudio pedem também `ffmpeg` e `pip install mutagen pillow`. Se
 
 A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem ela pedir:
 
-- **A letra fica sempre embaixo da capa e do nome da música,** nunca ao lado, nas duas interfaces. Com a capa, só o verso atual. Um toque nele abre a letra inteira.
+- **A letra fica sempre embaixo da capa e do nome da música,** nunca ao lado, nas duas interfaces. Com a capa, só o verso atual. Um toque nele abre a letra inteira. A aba Letras do encarte tem um mini player compacto, sem repetir o verso.
 - **O download automático do vídeo acontece ao tocar em Compartilhar.** Gerar a prévia, assistir ou mudar a seleção não deve iniciar downloads. A pessoa pode baixar de novo em **Meus vídeos**.
 - **A capa tem sempre o mesmo tamanho na mesma janela,** com ou sem letra. Na aba Capa do computador, divida a altura disponível entre uma capa maior e as margens do conjunto. A barra fica perto do verso e os botões permanecem na parte de baixo. Nenhum botão sai do lugar de uma música para outra.
 - **Minimalismo:** um caminho à vista para cada coisa, telas arrumadas, nada repetido, texto simples. Tudo em português do Brasil.

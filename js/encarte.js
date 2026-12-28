@@ -131,7 +131,7 @@
     fx.classList.toggle('folio', on);
     if (!on) {
       halt();
-      fx.classList.remove('inside');
+      fx.classList.remove('inside', 'reading');
       if (off) off = void off();
       request++;
       return;
@@ -208,7 +208,7 @@
   function draw(dir = 0, quiet = false) {
     watchBack();
     const a = items[index];
-    fx.classList.toggle('inside', !book.hidden && page >= 0);
+    fx.classList.toggle('inside', !book.hidden && !!a && page >= 0);
     const who = kind === 'playlist' ? 'Playlists' : only && a && artists(a).find(name => u.norm(name) === only);
     // Sem nenhum álbum, as playlists são a coleção inteira: o × levaria a uma estante vazia, sem caminho de volta.
     chip.hidden = !who || page >= 0 || !a || (kind === 'playlist' && !albums().length);
@@ -222,6 +222,7 @@
       current = null;
       page = -1;
       rail.hidden = true;
+      F.reading(false);
       const none = !L.tracks.size;
       body.innerHTML = `<div class="cd-empty">${icon('album')}<h2>${none ? 'Sua coleção começa aqui' : 'Músicas sem álbum'}</h2>
         <p>${none ? 'Adicione as suas músicas, e cada álbum vira um CD.' : 'Ouça todas as faixas, mesmo sem um CD na coleção.'}</p>
@@ -236,6 +237,7 @@
     fx.style.setProperty('--disc-tint', F.fieldColors(L.coverColor(color), title)[0]);
     current = { a, title, sub, ids, ctx: ctxOf(a) };
     if (page > ids.length) page = 0;
+    F.reading(!book.hidden && page > 0);
     rail.hidden = page >= 0 || items.length < MANY;
     if (page === -1) shelf(dir);
     else booklet(dir, quiet);

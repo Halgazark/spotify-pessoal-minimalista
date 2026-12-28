@@ -2027,17 +2027,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
 
   /* ---------- importação ---------- */
   const GB = 1024 ** 3;
-  // act: o que o botão "Parar" faz (importação, ou o envio entre aparelhos com o id do par).
-  function showTask(title, sub, frac, act = 'cancel-import', id = '') {
+  function showTask(title, sub, frac) {
     const t = $('#task');
     t.hidden = false;
     $('#task-title').textContent = title;
     $('#task-sub').textContent = sub || '';
     $('#task-bar').style.width = (frac == null ? 0 : u.clamp(frac, 0, 1) * 100) + '%';
-    const b = t.querySelector('button');
-    b.dataset.act = act;
-    if (id) b.dataset.id = id;
-    else delete b.dataset.id;
   }
   const hideTask = () => ($('#task').hidden = true);
 

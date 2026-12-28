@@ -106,7 +106,7 @@
       UI.npGo(el.dataset.tab);
       if (!e.detail && el.dataset.tab === 'lyrics' && !el.closest('.seg')) ($('#np-panel .ln[tabindex="0"]') || $('#tab-lyrics')).focus({ preventScroll: true });
     },
-    'np-menu': (el) => P.current && UI.trackMenu(el, P.current),
+    'np-menu': (el) => P.current && UI.trackMenu(el, P.current, null, 0, { first: V.devices.progressItems() }),
     'fx-menu': (el) => V.fluxo.menu(el),
     // Interface: Modo CD (fluxo.js) ou Clássica. A escolha fica guardada para a próxima vez.
     'cd-return': () => UI.closeCdPage(),
@@ -278,6 +278,7 @@
     'sync-unpair': (el) => V.devices.unpair(el.dataset.id),
     'sync-rule': (el) => V.devices.setRule(el.dataset.id, el.dataset.val),
     'sync-forget': () => V.devices.forget(),
+    'sync-progress': () => V.devices.progress(),
     'sync-stop': (el) => V.devices.stop(el.dataset.id),
   };
 

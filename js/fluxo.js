@@ -78,6 +78,7 @@
   }
   F.visual = (style) => {
     if (style === UI.settings.visual && !whole && !F.open) return;
+    if (seating && style === 'encarte') X.stop(); // o disco que sai não pode passar por cima da Coleção
     F.encarte?.clearReturn();
     if (whole) setWhole(false);
     if (F.open) F.rio.rise(false);
@@ -104,7 +105,7 @@
   let artHTML = '';
   let fresh = 0; // o nome acabou de mudar
   /* ---------- palco: capa, título, artistas, cores ---------- */
-  function paint() {
+  function paint({ opening = false } = {}) {
     const t = current();
     const id = t ? t.id : null;
     const was = painted;
@@ -117,7 +118,7 @@
       $('#fx-art').outerHTML = art.replace('class="cover', 'id="fx-art" class="cover').replace('loading="lazy" decoding="async"', 'decoding="sync"');
     }
     // Em Tocando, o disco de outro CD entra no lugar do que sai. Fora dela, só muda a impressão.
-    if (changed && was && t && seen() && !mini() && !whole && !cd.same(t) && X.begin()) exchange(t);
+    if (!opening && changed && was && t && seen() && !mini() && !whole && !cd.same(t) && X.begin()) exchange(t);
     else cd.label(t);
     deck.classList.toggle('loaded', !!t);
     number();
@@ -464,7 +465,13 @@
   const all = $('#fx-all');
   W.rolo(all, { on: () => F.on && !UI.cdPage && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
   W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !UI.cdPage && !whole && lyrOn && !mini() });
-  W.legenda($('#fx-verso'), { on: () => F.on && !UI.cdPage && !whole && lyrOn && mini() });
+  const caption = W.legenda($('#fx-verso'), { on: () => F.on && !UI.cdPage && !whole && lyrOn && mini() && !fx.classList.contains('reading') });
+  // Em Letras só o papel mostra os versos. O mini player fica compacto enquanto se folheia o encarte.
+  F.reading = on => {
+    if (fx.classList.contains('reading') === on) return;
+    fx.classList.toggle('reading', on);
+    caption.paint();
+  };
   // No toque a barra de dois pixels só informa o progresso. Em Tocando, volta a aceitar arrasto e teclas.
   const touch = matchMedia('(hover: none)');
   function seekRole() {
@@ -690,6 +697,7 @@
       } },
       { label: 'Navegar', icon: 'library', sub: destinations },
       { label: 'Adicionar músicas', icon: 'plus', sub: UI.addItems },
+      ...(UI.cdPage ? [] : V.devices.progressItems()),
     ];
     const full = canFull ? [{ label: document.fullscreenElement ? 'Sair da tela inteira' : 'Tela inteira', icon: 'expand', key: 'F', run: F.screen }] : [];
     if (UI.cdPage) return UI.menu(el, [...mode, ...full], 'Modo CD');
@@ -743,7 +751,7 @@
       // Voltar (Android) sai do Modo CD que a pessoa abriu; quando ele já abre com o app, voltar sai do app.
       if (!o.instant) offShow = UI.onBack(() => F.show(false));
       fit();
-      paint();
+      paint({ opening: true }); // se a música mudou na Clássica, já abrir com o disco certo
       paintLyr();
       if (!o.instant) refocus('#fx-back', UI.settings.visual === 'encarte' ? '#fx-books' : '#fx-play', '#fx-menu');
       stir();
