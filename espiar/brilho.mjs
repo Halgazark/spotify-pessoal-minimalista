@@ -40,8 +40,8 @@ await p.evaluate(() => {
   } }).observe(body, { attributes: true, childList: true, subtree: true, attributeFilter: ['class', 'data-offset'] });
   const tick = (t) => {
     if (O.on) {
-      const el = document.querySelector('#cd-body .cd-case[data-offset="0"] .cd-glare');
-      if (el) { const s = getComputedStyle(el); const w = el.offsetWidth; O.x.push([t, new DOMMatrix(s.transform).e + (parseFloat(s.translate) || 0) * w / 100, w, el.parentNode.offsetWidth, el.parentNode.dataset.cd]); }
+      const el = document.querySelector('#cd-body .cd-case[data-offset="0"] .cd-glare > *');
+      if (el) { const s = getComputedStyle(el); const w = el.offsetWidth; O.x.push([t, new DOMMatrix(s.transform).e + (parseFloat(s.translate) || 0) * w / 100, w, el.closest('.cd-case').offsetWidth, el.closest('.cd-case').dataset.cd]); }
     }
     requestAnimationFrame(tick);
   };
