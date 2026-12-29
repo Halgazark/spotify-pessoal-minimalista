@@ -85,7 +85,7 @@ const sleep = (ms) => p.waitForTimeout(ms);
 const idOf = (t) => p.evaluate((t) => 'album:' + [...V.lib.albums.values()].find((a) => a.title === t).id, t);
 const shelf = async (t) => { const id = await idOf(t); await p.evaluate((id) => V.fluxo.encarte.pick(id, false), id); await sleep(900); };
 const load = '.cd-actions [data-book=load]';
-const click = (sel) => p.evaluate((s) => { const el = document.querySelector(s); el.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' })); }, sel);
+const click = (sel) => p.evaluate((s) => { V.fluxo.stir(); V.fluxo.stir(); const el = document.querySelector(s); el.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' })); }, sel);
 
 async function film(scene, ms, act, { every = 5 } = {}) {
   if (only && !only.split(',').includes(scene)) { await act(true); await sleep(2600); return; }
@@ -138,7 +138,12 @@ await film('girando', 6000, async () => {}, { every: 20 });
 await film('arrastar-disco', 1500, async (skip, frame) => { await drag('#fx-deck', phone ? 200 : 680, phone ? 120 : 560, phone ? 260 : 250, 14, frame); }, { every: 4 });
 await sleep(400);
 await click('#fx-books'); await sleep(1700);
+await film('luz-parada', 5000, async () => {}, { every: 30 });
 await shelf('Noite na Cidade');
+await film('ouvir-outro', 3000, () => click(load), { every: 3 });
+await sleep(1500);
+await click('#fx-books'); await sleep(1500);
+await shelf('Maré Mansa');
 await film('ir-outro', 1400, () => click('#fx-visual'), { every: 3 });
 await sleep(700);
 await film('voltar-outro', 1400, () => click('#fx-books'), { every: 3 });
@@ -155,7 +160,7 @@ await film('trocar-disco', 2200, () => click('#fx-next'), { every: 4 });
 await sleep(1500);
 await p.evaluate(() => { V.fluxo.show(false); V.ui.go('albuns'); });
 await sleep(900);
-await film('classica-album', 1300, () => click('#view .card [data-go], #view .card .art, #view .card'), { every: 3 });
+await film('classica-album', 1300, () => click('#view .card [data-go="album"]'), { every: 3 });
 await sleep(500);
 await film('classica-voltar', 1200, () => p.evaluate(() => V.ui.goBack()), { every: 3 });
 await browser.close();

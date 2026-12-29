@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         tela: [celular, computador]
-        versao: [v23, nova]
+        versao: [nova]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
