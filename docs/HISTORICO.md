@@ -1974,3 +1974,29 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 
 - Nada foi conferido num celular de verdade: a fluidez em 120 quadros por segundo, a bateria e a memória.
 - As medidas são de um computador com o processador quatro vezes mais lento e a tela de um celular. Servem para comparar a 2.4 com a 2.3, e não para dizer quantos quadros um celular mostra.
+
+## Versão 2.4.1
+
+**Pedido**
+
+- “O brilho do cd agora ta mexendo sozinho loucamente”. Era a caixa da estante.
+
+**O que mudou**
+
+- **O reflexo da caixa para junto com ela.** Ele só anda quando a caixa anda: no dedo ou girando até o lugar dela. Com a estante parada, nada nela se mexe.
+- O balanço da luz no disco que toca, a estante, a volta à Coleção e o resto da 2.4 continuam iguais.
+
+**A causa**
+
+- Não havia animação reiniciada nem duas ao mesmo tempo: a luz fazia o que a 2.4 mandava. Na caixa do meio, ela ia e voltava sozinha por um minuto, e o minuto recomeçava a cada CD. No fim da 2.4, o caminho dela dobrou, para aparecer mais no vídeo: numa caixa de 267 px, a luz cruzava 105 px a cada 4,5 s. O vídeo tinha poucos segundos, e nele não se via que ela não parava.
+
+**Verificação**
+
+- **A luz, medida em tempo real** num celular emulado: com a estante parada por 14 s, e por mais 20 s com a música tocando e mudando, ela não anda nada (na 2.4, andava 320 e 444 px). Com o dedo tremendo 2 px em cima da caixa, anda no máximo 1 px. Ao passar um CD, corre com a caixa e chega com ela.
+- `tests/passagens.mjs` agora olha a estante parada, quadro a quadro, com e sem música: nada nas caixas pode se mexer. Com o app da 2.4, as duas etapas falham.
+- Os 27 grupos de tela rodaram de novo. Continuam sem correr, também com a 2.3, as três etapas que usam uma pasta vinculada. Uma etapa de `playlists` e uma de `segundo-plano` falharam na primeira vez, por causa do computador dos testes, e passaram ao ser repetidas duas vezes.
+- A estante parada e em movimento foi filmada e olhada em velocidade normal, no celular e no computador.
+
+**Limites da verificação**
+
+- Nada foi conferido num celular de verdade.

@@ -12,6 +12,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+A [versão **2.4.1**](docs/HISTORICO.md#versão-241) acalma o reflexo das caixas na estante: ele só anda quando a caixa anda, com o dedo ou girando até o lugar dela.
+
 A [versão **2.4**](docs/HISTORICO.md#versão-24) deixa a Trilha mais leve, principalmente ao passar os CDs na estante. O reflexo agora se move: a luz corre no plástico das caixas e balança no disco que toca. E o CD que está tocando fica no aparelho: de volta à **Coleção**, ele desce girando até o player pequeno, em vez de voltar para a caixa.
 
 A [versão **2.3**](docs/HISTORICO.md#versão-23) traz oito mudanças de um estudo. No **Modo CD**, a caixa abre e o disco sai dela; o aparelho lê o disco por uns 2 segundos antes de tocar, e um toque em qualquer lugar pula; no fim de um CD, o disco freia e **Tocar de novo** aparece no lugar do verso; o miolo do disco é transparente. Na **Clássica**, a capa viaja do cartão até o álbum e do player até **Tocando agora**, os cartões e as músicas respondem ao dedo na hora, e um álbum aberto no celular mostra mais músicas. Os **sons do aparelho** têm uma chave em **Ajustes → Interface ao abrir**, desligada até você ouvir, no seu celular, que eles não mexem na música.

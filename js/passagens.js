@@ -85,12 +85,9 @@
     Object.assign(el.style, { position: 'absolute', left: r.left - o.left + 'px', top: r.top - o.top + 'px', width: r.width + 'px', height: r.height + 'px' });
     return el;
   }
-  // Uma cópia do que está na tela. cloneNode não leva o desenho dos canvas, nem o ponto em que a luz da caixa estava, nem espera as
-  // capas abrirem.
+  // Uma cópia do que está na tela. cloneNode não leva o desenho dos canvas nem espera as capas abrirem.
   function copy(el) {
     const out = el.cloneNode(true);
-    const [lights, spots] = [el, out].map((x) => (x.matches('.cd-glare') ? [x] : [...x.querySelectorAll('.cd-glare')]));
-    lights.forEach((x, i) => (spots[i].style.transform = getComputedStyle(x).transform));
     const [from, to] = [el, out].map((x) => x.querySelectorAll('canvas'));
     from.forEach((c, i) => {
       const k = Math.min(1, 640 / (c.width || 1)); // a impressão inteira pesaria no celular
