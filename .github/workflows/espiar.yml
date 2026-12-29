@@ -1,0 +1,31 @@
+# Só neste ramo de trabalho: olha de perto uma cena, nas duas versões. Não publica nada e não entra na main.
+name: espiar
+on:
+  push:
+    branches: ['claude/trilha-medidas']
+    paths: ['espiar/**']
+permissions:
+  contents: read
+jobs:
+  espiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        versao: [v23, nova]
+        prova: [camadas, chave]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+      - run: |
+          c=$(grep '^${{ matrix.versao }}=' espiar/versoes.txt | cut -d= -f2)
+          git worktree add -f /tmp/v $c
+          node espiar/${{ matrix.prova }}.mjs /tmp/v ${{ matrix.versao }}
+        env:
+          PLAYWRIGHT: /tmp/pw/node_modules/playwright
