@@ -1974,3 +1974,22 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 
 - Nada foi conferido num celular de verdade: a fluidez em 120 quadros por segundo, a bateria e a memória.
 - As medidas são de um computador com o processador quatro vezes mais lento e a tela de um celular. Servem para comparar a 2.4 com a 2.3, e não para dizer quantos quadros um celular mostra.
+
+## Versão 2.4.1
+
+**Pedido**
+
+- “O brilho do cd agora ta mexendo sozinho loucamente”. Era a caixa da estante.
+
+**O que mudou**
+
+- **O reflexo da caixa para junto com ela.** Ele só anda quando a caixa anda: no dedo ou girando até o lugar dela. Com a estante parada, nada nela se mexe.
+- O balanço da luz no disco que toca, a estante, a volta à Coleção e o resto da 2.4 continuam iguais.
+
+**A causa**
+
+- Não havia animação reiniciada nem duas ao mesmo tempo: a luz fazia o que a 2.4 mandava. Na caixa do meio, ela ia e voltava sozinha por um minuto, e o minuto recomeçava a cada CD. No fim da 2.4, o caminho dela dobrou, para aparecer mais no vídeo: numa caixa de 267 px, a luz cruzava 105 px a cada 4,5 s. O vídeo tinha poucos segundos, e nele não se via que ela não parava.
+
+**Verificação**
+
+@@TESTES@@

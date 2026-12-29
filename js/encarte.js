@@ -325,7 +325,6 @@
         // O reflexo na mesa, a caixa com a capa, a luz que corre no plástico e o véu que escurece as vizinhas.
         b.innerHTML = '<span class="cd-face" aria-hidden="true"></span><span class="cd-mirror" aria-hidden="true"></span><span class="cd-plastic"></span><span class="cd-glare"></span><span class="cd-shade"></span>';
         [b.face, b.mirror, b.plastic, b.glare, b.shade] = b.children;
-        b.gleam = 0;
         stack.append(b);
       }
       dress(b, a, Math.abs(d) < 2 && !rush);
@@ -410,21 +409,18 @@
   function lift() {
     const css = getComputedStyle(body);
     lens = Object.fromEntries(['deep', 'x1', 'r1', 'x2', 'r2'].map(k => [k, parseFloat(css.getPropertyValue('--' + k))]));
-    // A luz da caixa do meio passeava (cd-gleam): ela segue de onde estava.
-    const it = !moving() && center()?.glare;
-    if (it) center().gleam = new DOMMatrix(getComputedStyle(it).transform).e / (it.offsetWidth || 1) * 100;
     body.classList.add('gliding');
   }
   // Uma caixa a d CDs do meio: o lugar dela, o véu e a luz do plástico. Quem gira em frente a uma luz parada a vê correr para o
-  // lado contrário, mais forte no meio do caminho. gleam: o quanto ela já estava fora do lugar.
-  function place(d, gleam = 0) {
+  // lado contrário, mais forte no meio do caminho.
+  function place(d) {
     const { deep, x1, r1, x2, r2 } = lens;
     const m = Math.abs(d), way = d < 0 ? -1 : 1;
     const n1 = Math.min(1, m), n2 = u.clamp(m - 1, 0, 1.3);
     return {
       box: { transform: `perspective(${deep}px) translateX(${(way * (x1 * n1 + (x2 - x1) * n2)).toFixed(3)}%) rotateY(${(-way * (r1 * n1 + (r2 - r1) * n2)).toFixed(3)}deg) scale(${(1 - .22 * n1 - .19 * n2).toFixed(4)})` },
       shade: { opacity: (.45 * n1 + .29 * n2).toFixed(3) },
-      glare: { translate: (gleam * (1 - n1) - way * n1 * 37).toFixed(2) + '%', opacity: (.7 + 1.2 * n1 * (1 - n1) - .3 * n1).toFixed(3) }
+      glare: { translate: (-way * n1 * 37).toFixed(2) + '%', opacity: (.7 + 1.2 * n1 * (1 - n1) - .3 * n1).toFixed(3) }
     };
   }
   // Entre dois CDs não há um nome só: o de um sai e o do outro entra.
@@ -452,7 +448,7 @@
   // Na mão da pessoa, cada peça vai para o lugar dela a cada quadro. A que não saiu do lugar não é tocada.
   function pose() {
     for (const b of cases()) {
-      const p = place(b.dataset.at - pos, b.gleam);
+      const p = place(b.dataset.at - pos);
       for (const part in p) for (const k in p[part]) if (b.was?.[part][k] !== p[part][k]) (part === 'box' ? b : b[part]).style[k] = p[part][k];
       b.was = p;
     }
@@ -520,7 +516,7 @@
   function cast(b) {
     if (b.trip === trip) return;
     b.trip = trip;
-    const looks = trip.path.map((at, i) => place(b.dataset.at - at, (b.gleam || 0) * (1 - trip.times[i] / trip.s)));
+    const looks = trip.path.map(at => place(b.dataset.at - at));
     run(b, (at, i) => looks[i].box);
     run(b.shade, (at, i) => looks[i].shade);
     run(b.glare, (at, i) => looks[i].glare);
@@ -530,7 +526,6 @@
     if (!trip) return;
     const s = trip.start == null ? 0 : u.clamp((performance.now() - trip.start) / 1000, 0, trip.s);
     [pos, speed] = trip.at(s);
-    for (const b of cases()) b.gleam *= 1 - s / trip.s;
   }
   function drop() {
     const it = trip;
@@ -545,7 +540,6 @@
     touched = false;
     if (!moving()) return;
     body.classList.remove('gliding');
-    for (const b of cases()) b.gleam = 0;
     bare();
     glow();
     if (rush) (rush = false), page < 0 && current && shelf(0);

@@ -70,7 +70,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
    - **O que muda a cada quadro é só `transform`, `translate`, `rotate`, `scale` ou `opacity`, numa peça que já é uma camada.** Nada de variável herdada, `@property`, `filter`, `-webkit-box-reflect` ou cor em transição numa peça grande. O fundo troca de cor em duas camadas que se cruzam.
    - **Trabalho pesado espera a tela parar** e vai em pedaços (`ripen` e `print`, em `js/encarte.js`; `V.cd.prepare`; `u.breathe`).
    - **O CD que toca fica no aparelho**, em pausa também: voltar à Coleção leva o disco, girando, até o mini player, e a caixa só abre para pôr outro CD (`put`). Não o devolva à caixa.
-   - **A luz se move, e a tinta não gira com ela:** no plástico da caixa (`.cd-glare`) e no disco (`.cd-light`), devagar e pouco. Com movimento reduzido, fica parada.
+   - **A luz se move, e a tinta não gira com ela:** no plástico da caixa (`.cd-glare`), só quando a caixa anda, e no disco (`.cd-light`), enquanto ele toca, devagar e pouco. Com movimento reduzido, fica parada.
+   - **Luz nenhuma se mexe do nada (2.4.1).** Na 2.4, a da caixa do meio ia e voltava com a estante parada, e a pessoa reclamou: "O brilho do cd agora ta mexendo sozinho loucamente". Antes de publicar um movimento que se repete, olhe a tela parada por um minuto, e não só um vídeo curto.
    - Ao mexer nisso, rode `passagens`, `encarte`, `fluxo:disco`, `ouvir-cd` e `modo-cd`, e olhe a animação em velocidade normal, não só os quadros.
 49. **Idioma**. Toda a interface, os comentários e os documentos estão em português do Brasil.
 

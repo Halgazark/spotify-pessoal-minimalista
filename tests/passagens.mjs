@@ -9,6 +9,21 @@ const COPIES = '.cd-ghost, .cd-double, .cd-flap, .cd-scene, .cd-tray, .fx-slab[i
 // O que está em cena agora: quantas peças se movem e quantas cópias há.
 const scene = () => js((s) => ({ moves: document.getAnimations().filter((a) => a.id === 'passagem').length, copies: document.querySelectorAll(s).length }), COPIES);
 const still = (what) => until((s) => !document.getAnimations().some((a) => a.id === 'passagem') && !document.querySelector(s), COPIES, 'nada sobrar depois de ' + what);
+// Olha a estante por um tempo, quadro a quadro. Devolve o que se mexeu nela, ou null.
+const moved = (ms) => js((ms) => new Promise((done) => {
+  const parts = () => [...document.querySelectorAll('#cd-body .cd-case')].flatMap((b) => [b, ...b.querySelectorAll('.cd-glare, .cd-shade, .cd-plastic, .cd-mirror')]);
+  const look = () => parts().map((el) => {
+    const s = getComputedStyle(el), r = el.getBoundingClientRect();
+    return [el.className, s.transform, s.translate, s.rotate, s.opacity, r.x.toFixed(2), r.width.toFixed(2)].join(' ');
+  });
+  const first = look(), end = performance.now() + ms;
+  (function tick() {
+    const now = look();
+    const odd = now.find((x, i) => x !== first[i]) || (parts().some((el) => el.getAnimations().length) ? 'há animação numa caixa parada' : null);
+    if (odd || performance.now() > end) done(odd || null);
+    else requestAnimationFrame(tick);
+  })();
+}), ms);
 const pick = (title) => js((t) => V.fluxo.encarte.pick('album:' + [...V.lib.albums.values()].find((a) => a.title === t).id, false), title);
 const middle = () => js(() => {
   const r = document.querySelector('#cd-body [data-offset="0"]').getBoundingClientRect();
@@ -120,6 +135,9 @@ await step('o CD que toca fica no aparelho: voltar à estante o leva girando at�
   await js(() => V.player.pause());
   await until(() => !document.querySelector('.cd-rotor').style.transform, null, 'pausar pelo mini player freia o disco');
   await js(() => V.player.play());
+  await turning();
+  const odd = await moved(1200);
+  ok(!odd, 'com a música tocando, algo se mexeu nas caixas: ' + odd);
 });
 
 await step('pôr outro CD: a caixa abre com as faixas por dentro da tampa, o disco solta do berço e vai num arco só até a bandeja', async () => {
@@ -330,11 +348,9 @@ await step('a caixa anda o mesmo que o dedo, e solta para no CD mais perto', asy
   ok(Math.abs(end.x - rest.x) < 1 && end.name === 'Horta Dois', 'parada no lugar, no vizinho: ' + JSON.stringify(end));
   ok(await js(() => ![...document.querySelectorAll('#cd-body .cd-case, #cd-body .cd-name, #cd-body .cd-glare')].some((el) => el.style.length)), 'parada, quem põe cada caixa no lugar é o CSS');
   await until(() => document.querySelector('#cd-body [data-offset="0"] .cd-face canvas'), null, 'parada, o rótulo ficar pronto');
-  // Parada, a luz ainda vai e volta na caixa do meio, e só nela.
-  const where = () => js(() => getComputedStyle(document.querySelector('#cd-body [data-offset="0"] .cd-glare')).transform);
-  const gleam = await where();
-  await until((was) => getComputedStyle(document.querySelector('#cd-body [data-offset="0"] .cd-glare')).transform !== was, gleam, 'a luz andar na caixa parada');
-  ok(await js(() => [...document.querySelectorAll('#cd-body .cd-glare')].filter((el) => el.getAnimations().length).length === 1), 'só a luz da caixa do meio anda sozinha');
+  // Parada a caixa, a luz para com ela: nada na estante se mexe sozinho, nem com o tempo, nem com a música.
+  const odd = await moved(1200);
+  ok(!odd, 'com a estante parada, algo se mexeu nela: ' + odd);
   ok((await js(() => __buzz.join())) === '8', 'um toque leve por CD que passa: ' + (await js(() => __buzz.join())));
   // Um gesto que o sistema toma devolve a estante para onde estava.
   await touch('touchStart', 250, 300);
