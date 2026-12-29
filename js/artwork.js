@@ -8,7 +8,8 @@
  * library.js) e logo baixa a imagem e guarda uma cópia no aparelho (L.keepArt), para ela aparecer
  * mesmo sem internet. Até a cópia ficar pronta, a tela mostra pelo endereço; sem internet, volta para
  * a capa dos arquivos. Guardar as imagens foi pedido do dono do app (é um app pessoal); a FAQ de
- * desenvolvedores do Deezer diz que elas não podem ser guardadas. Veja docs/ARQUITETURA.md.
+ * desenvolvedores do Deezer diz que elas não podem ser guardadas. Por isso a edição dos amigos
+ * (V.amigos) só mostra pelo endereço e não guarda cópia nenhuma (keeps). Veja docs/ARQUITETURA.md.
  *
  * Como os pedidos à API saem: ela responde em JSONP (um <script> que chama uma função com os dados).
  * Para que esse script de fora nunca rode dentro do app, com acesso à biblioteca, ele roda num iframe
@@ -56,6 +57,7 @@
 
   const A = {
     available: !framed && !window.claude && typeof document !== 'undefined',
+    keeps: !V.amigos, // guarda no aparelho uma cópia das imagens; na edição dos amigos, não
     on: false, // busca automática ligada
     running: false,
     done: 0,
@@ -474,7 +476,7 @@
   function keep(kind, key, force) {
     const id = kind + ':' + key;
     const e = L.art[kind].get(key);
-    if (!A.available || keeping.has(id) || !wants(kind, key, e) || (failed.has(e.s) && !force)) return;
+    if (!A.keeps || !A.available || keeping.has(id) || !wants(kind, key, e) || (failed.has(e.s) && !force)) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     if (paused && !force) return;
     if (force) (paused = false), (streak = 0);
@@ -586,12 +588,14 @@
     }
     const got = [photos && u.plural(photos, 'foto de artista', 'fotos de artistas'), covers && u.plural(covers, 'capa de álbum', 'capas de álbuns')].filter(Boolean);
     if (!got.length) return 'Nada encontrado por enquanto.';
+    const from = `Da internet: ${got.join(' e ')}.`;
+    if (!A.keeps) return from; // que elas só aparecem com internet, a chave ao lado já diz
     const all = photos + covers;
     const kept = !left
       ? all === 1 ? 'Guardada no aparelho: aparece mesmo sem internet.' : 'Todas guardadas no aparelho: aparecem mesmo sem internet.'
       : left === 1 ? `${all === 1 ? 'Ainda está' : '1 ainda está'} só na internet: ${paused ? 'não deu para guardar agora, e a Trilha tenta de novo depois' : 'fica guardada no aparelho assim que der'}.`
         : `${left === all ? 'Ainda estão' : `${u.num(left)} ainda estão`} só na internet: ${paused ? 'não deu para guardar agora, e a Trilha tenta de novo depois' : 'ficam guardadas no aparelho assim que der'}.`;
-    return `Da internet: ${got.join(' e ')}. ${kept}`;
+    return `${from} ${kept}`;
   }
 
   /* ---------- escolha manual ---------- */
@@ -616,7 +620,7 @@
     const body = A.available
       ? `<form class="pick-q" role="search"><input class="field" id="pick-q" type="search" aria-label="Buscar no Deezer" value="${u.esc(q0)}" maxlength="120" enterkeyhint="search" autocomplete="off"><button class="btn" type="submit" aria-label="Buscar">${u.icon('search')}<span>Buscar</span></button></form>
         <div class="picks" id="picks" aria-live="polite"></div>
-        <p class="src">Imagens do Deezer. A escolhida fica guardada no aparelho e aparece mesmo sem internet.</p>`
+        <p class="src">Imagens do Deezer. ${A.keeps ? 'A escolhida fica guardada no aparelho e aparece mesmo sem internet.' : 'A escolhida só aparece com internet.'}</p>`
       : `<p>${u.esc(statusText())}</p>`;
     const actions = [{ label: 'Escolher deste aparelho…', value: 'file' }];
     if (hasChoice) actions.push({ label: resetLabel, value: 'reset' });

@@ -17,7 +17,7 @@ import path from 'node:path';
 
 export async function startServer({ root, phone = '', host = '127.0.0.1', port = 0, verify = null, board: useBoard = false } = {}) {
   const board = useBoard ? new Map() : null;
-  const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
   const server = http.createServer((req, res) => {
     if (board && req.url.startsWith('/ctl')) {
       const k = new URL(req.url, 'http://x').searchParams.get('k');
@@ -36,7 +36,7 @@ export async function startServer({ root, phone = '', host = '127.0.0.1', port =
       return res.end('<!DOCTYPE html><title>moldura</title><iframe src="/index.html#ajustes" style="width:1100px;height:760px;border:0"></iframe>');
     }
     const base = phone && /Android/.test(req.headers['user-agent'] || '') ? phone : root;
-    const file = path.join(base, rel === '/' ? 'index.html' : rel);
+    const file = path.join(base, rel.endsWith('/') ? rel + 'index.html' : rel);
     if (!file.startsWith(base) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404);
       return res.end('404');

@@ -32,7 +32,7 @@
     {
       relays: ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom'],
       ice: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }],
-      site: 'https://halgazark.github.io/spotify-pessoal-minimalista/',
+      site: V.site,
     },
     (typeof window !== 'undefined' && window.__trilhaSync) || {} // os testes de ponta a ponta trocam por um relay local
   );

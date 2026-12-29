@@ -881,7 +881,7 @@
         <p class="muted lyr-state"><span id="lyr-status" aria-live="polite">${esc(V.letras.statusText())}</span> <button class="link" id="lyr-again" data-act="lyr-again"${V.letras.lacking() ? '' : ' hidden'}>Procurar de novo</button></p>
       </section>
       <section id="art-set"><h2>Fotos e capas</h2>
-        ${V.art.available ? row('Buscar fotos e capas na internet', 'Procura no Deezer fotos dos artistas e as capas que faltam, e guarda no aparelho: elas aparecem mesmo sem internet. Vão para a internet só os nomes de artistas, álbuns e músicas.', sw('toggle-art', V.art.on, 'Buscar fotos e capas na internet')) : ''}
+        ${V.art.available ? row('Buscar fotos e capas na internet', `Procura no Deezer fotos dos artistas e as capas que faltam${V.art.keeps ? ', e guarda no aparelho: elas aparecem mesmo sem internet' : '. Elas só aparecem com internet'}. Vão para a internet só os nomes de artistas, álbuns e músicas.`, sw('toggle-art', V.art.on, 'Buscar fotos e capas na internet')) : ''}
         <p class="muted lyr-state"><span id="art-status" aria-live="polite">${esc(V.art.statusText())}</span>${V.art.available && V.art.on ? ' <button class="link" data-act="art-again">Procurar de novo</button>' : ''}</p>
         <p class="hint">Para trocar uma imagem, abra o menu do artista ou do álbum: “Trocar foto…” ou “Trocar capa…”.</p>
       </section>
@@ -905,6 +905,7 @@
       </section>
       <section class="credits"><h2>Sobre</h2>
         <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do aparelho, sem servidor e sem conta. Só usam a internet as buscas de letras, fotos e capas, se você ligar, e a conexão entre os seus aparelhos.</p>
+        ${V.amigos ? `<p class="muted" style="margin-top:10px">Como instalar, o que ainda está em teste e o que fazer se algo der errado: <a href="${esc(new URL('../', V.site).href)}" target="_blank" rel="noopener">${esc(new URL(V.site).host)}</a>.</p>` : ''}
         <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
       </section></div>`,
       async mount(el) {
