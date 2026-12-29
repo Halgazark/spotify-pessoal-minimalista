@@ -42,7 +42,7 @@ const songs = async () => {
     const my = (window.take = {});
     (function look() {
       if (take !== my) return;
-      const now = { waiting: P.waiting, silent: P.audio.paused, scene: !!$('.cd-scene'), spin: !!$('.fx-cd .cd-rotor').style.transform, visor: visor(), button: $('#fx-play').getAttribute('aria-label'), pulse: $('#fx').classList.contains('loading'), song: song() };
+      const now = { waiting: P.waiting, silent: P.audio.paused, scene: !!$('.cd-scene'), spin: !!$('#fx-deck > .fx-cd .cd-rotor').style.transform, visor: visor(), button: $('#fx-play').getAttribute('aria-label'), pulse: $('#fx').classList.contains('loading'), song: song() };
       const last = log.at(-1);
       if (!last || JSON.stringify({ ...last, ms: 0, time: 0 }) !== JSON.stringify({ ...now, ms: 0, time: 0 })) log.push({ ...now, ms: Math.round(performance.now() - at), time: +P.time().toFixed(2) });
       requestAnimationFrame(look);
@@ -102,10 +102,10 @@ await step('outro CD: a música de antes cala no toque, o disco assenta, o visor
 });
 await step('um toque em qualquer lugar pula: a música na hora, a cena no fim, e mais nada acontece', async () => {
   await slow();
-  for (const [at, what, sel] of [['scene', 'o nome da música', '#fx-title'], ['scene', 'o disco', '.fx-cd'], ['read', 'o disco assentado', '.fx-cd'], ['read', 'o visor', '#fx-visor'], ['read', 'o ▶', '#fx-play'], ['read', 'a barra', '#fx-seek']]) {
+  for (const [at, what, sel] of [['scene', 'o nome da música', '#fx-title'], ['scene', 'o disco', '#fx-deck > .fx-cd'], ['read', 'o disco assentado', '#fx-deck > .fx-cd'], ['read', 'o visor', '#fx-visor'], ['read', 'o ▶', '#fx-play'], ['read', 'a barra', '#fx-seek']]) {
     const first = await put(at);
     const r = await p.locator(sel).boundingBox();
-    await p.touchscreen.tap(sel === '#fx-seek' ? r.x + 2 : r.x + r.width / 2, r.y + r.height * (sel === '.fx-cd' ? .3 : .5));
+    await p.touchscreen.tap(sel === '#fx-seek' ? r.x + 2 : r.x + r.width / 2, r.y + r.height * (sel === '#fx-deck > .fx-cd' ? .3 : .5));
     await plays(first, what);
     const s = await js(() => ({ scene: !!document.querySelector('.cd-scene'), left: !!V.ui.settings.left, idle: V.fluxo.state().idle, visor: visor(), whole: V.fluxo.state().whole, visual: V.fluxo.state().visual }));
     if (sel !== '#fx-seek') ok(!s.scene, what + ': a cena continuou');
@@ -135,7 +135,7 @@ await step('pausar deixa o CD pronto no começo; próxima, anterior e um ponto d
   await js(() => V.player.pause());
   await until(() => !V.player.waiting && !V.player.loading && !V.player.isOn() && visor() === 'Faixa 01 / 03', null, 'o CD pausado');
   await wait(400);
-  ok(await js((first) => V.player.audio.paused && V.player.isLoaded() && V.player.time() === 0 && song() === first && !document.querySelector('.fx-cd .cd-rotor').style.transform, first), 'pausada, a música entrou ou o disco girou');
+  ok(await js((first) => V.player.audio.paused && V.player.isLoaded() && V.player.time() === 0 && song() === first && !document.querySelector('#fx-deck > .fx-cd .cd-rotor').style.transform, first), 'pausada, a música entrou ou o disco girou');
   await p.locator('#fx-play').tap();
   await plays(first, '▶ depois da pausa');
   first = await put('read');
@@ -265,7 +265,7 @@ const now = () => js(async () => {
   const none = $('#fx-none');
   for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); // a barra e o relógio andam no próximo quadro
   return { song: song(), title: /Tom \d/.exec($('#fx-title').textContent)?.[0], on: V.player.isOn(), over: V.player.over, at: +V.player.time().toFixed(1), visor: visor(), clock: $('.cd-clock').textContent,
-    line: none.offsetWidth && getComputedStyle(none).opacity > .9 && none.matches('.over') ? none.textContent : '', said: $('#fx-live').textContent, bar: +$('#fx-seek').style.getPropertyValue('--at'), spin: !!$('.fx-cd .cd-rotor').style.transform,
+    line: none.offsetWidth && getComputedStyle(none).opacity > .9 && none.matches('.over') ? none.textContent : '', said: $('#fx-live').textContent, bar: +$('#fx-seek').style.getPropertyValue('--at'), spin: !!$('#fx-deck > .fx-cd .cd-rotor').style.transform,
     toast: [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent).join() };
 });
 // Toca a última faixa de um CD até o fim. ctx: outro contexto.
@@ -286,7 +286,7 @@ await step('no fim, o disco freia, o visor conta o que ele tem e fica assim, e t
   let s = await now();
   ok(s.over && s.song === 'Tom 3' && s.title === 'Tom 3' && s.line === LINE && s.said === 'O CD terminou.' && !s.toast, 'na hora: ' + JSON.stringify(s));
   ok(s.visor === 'Faixa 03 / 03' && s.clock === '00:08' && s.bar === 1, 'o visor e a barra no fim da faixa, enquanto ele freia: ' + JSON.stringify(s));
-  await until(() => visor() === '03 faixas 0:24' && !document.querySelector('.fx-cd .cd-rotor').style.transform, null, 'o visor contar, com o disco parado', 1800);
+  await until(() => visor() === '03 faixas 0:24' && !document.querySelector('#fx-deck > .fx-cd .cd-rotor').style.transform, null, 'o visor contar, com o disco parado', 1800);
   await wait(2200);
   s = await now();
   ok(s.visor === '03 faixas 0:24' && s.title === 'Tom 3' && s.line === LINE && !s.toast && !s.on, 'e fica assim: ' + JSON.stringify(s));
@@ -302,7 +302,7 @@ await step('no fim, o disco freia, o visor conta o que ele tem e fica assim, e t
 });
 
 await step('quando a última tem letra, o nome não sai do lugar: a linha do fim ocupa o do verso', async () => {
-  const at = () => js(() => ['#fx-title', '#fx-sub', '#fx-seek', '.fx-cd'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }).join(' / '));
+  const at = () => js(() => ['#fx-title', '#fx-sub', '#fx-seek', '#fx-deck > .fx-cd'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }).join(' / '));
   await js(async () => {
     const t = [...V.lib.tracks.values()].find((t) => /Tom 3$/.test(t.title));
     await V.lib.setLyrics(t.id, 'mine', '[00:01]Um verso que passa\n[00:04]E um verso comprido o bastante para precisar de duas linhas no celular');
@@ -536,6 +536,7 @@ await step('vêm desligados, e assim nenhuma saída de som se abre. A chave fica
   ok(await js(() => outs.length) === 0, 'uma saída de som se abriu');
   await js(() => V.ui.go('ajustes', { page: true }));
   const sw = p.locator('#view [data-act="toggle-ruidos"]');
+  await wait(600); // um toque logo depois de um arrasto, o Chrome às vezes entrega sem o clique
   ok(await sw.getAttribute('role') === 'switch' && await sw.getAttribute('aria-checked') === 'false' && await sw.getAttribute('aria-label') === 'Sons do aparelho', 'a chave não veio desligada');
   await sw.tap();
   ok(await sw.getAttribute('aria-checked') === 'true', 'a chave não ligou');
@@ -630,7 +631,7 @@ await step('um toque que pula a leitura cala o que ainda soava', async () => {
   await load('Dois');
   await until(() => V.player.waiting && visor() === 'Lendo', null, 'o visor dizer LENDO');
   await wait(250);
-  const r = await p.locator('.fx-cd').boundingBox();
+  const r = await p.locator('#fx-deck > .fx-cd').boundingBox();
   await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height * .3);
   await plays('Tom 4', 'pular');
   await wait(1300);

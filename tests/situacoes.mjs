@@ -2040,12 +2040,13 @@ async function pintado() {
         const before = whole(pics[0]);
         const now = pics.filter((p) => like(whole(p), before, 24) < 0.8);
         const out = { n: now.length };
-        for (const [what, sel] of [['a caixa', '.cd-case[data-offset="0"] img'], ['o player', '#fx-art']]) {
+        // No player, o disco: os cantos do quadrado e o furo não são dele.
+        for (const [what, sel, part] of [['a caixa', '.cd-case[data-offset="0"] .cd-plastic img', 0.6], ['o player', '#fx-deck .cd-ink canvas', 0.4]]) {
           const img = document.querySelector(sel);
           const b = img.getBoundingClientRect();
           const want = read(img, 210, 210, { x: 0, y: 0, w: 210, h: 210 });
           const k = pics[0].width / innerWidth;
-          const got = now.map((p) => like(read(p, p.width, p.height, { x: b.x * k, y: b.y * k, w: b.width * k, h: b.height * k }), want, 150) > 0.6);
+          const got = now.map((p) => like(read(p, p.width, p.height, { x: b.x * k, y: b.y * k, w: b.width * k, h: b.height * k }), want, 150) > part);
           out[what] = { bare: got.filter((v) => !v).length, end: got.at(-1) };
         }
         return out;
