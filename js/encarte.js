@@ -34,7 +34,12 @@
   const artOf = (a, full = false) => a.tracks
     ? UI.cover(a.cover, { full, hue: u.hueOf(a.title), fb: a.cover0 })
     : UI.mosaic(L.playlistCovers(a), u.hueOf(a.name), full);
-  const tintOf = a => F.fieldColors(L.coverColor(a.tracks ? a.cover : L.playlistCovers(a)[0]), label(a))[0];
+  // A cor de cada CD, guardada até a coleção mudar (collect).
+  const tints = new Map();
+  function tintOf(a) {
+    if (!tints.has(a)) tints.set(a, F.fieldColors(L.coverColor(a.tracks ? a.cover : L.playlistCovers(a)[0]), label(a))[0]);
+    return tints.get(a);
+  }
   const focus = act => fx.querySelector(`[data-book="${act}"]:not(:disabled, .cd-ghost *)`)?.focus({ preventScroll: true });
   const middle = sel => body.querySelector('[data-offset="0"] ' + sel); // uma peça da caixa em destaque
 
@@ -81,6 +86,7 @@
   // id null: o primeiro da ordem. Curtidas e Mix do dia, que não entram nela, ficam antes dele.
   function collect(id, quiet) {
     items = shelfOf(kind);
+    tints.clear();
     if (kind === 'album' && only) {
       const subset = items.filter(hasArtist);
       if (subset.length) items = subset;
@@ -233,6 +239,7 @@
       chip.title = 'Voltar a todos os CDs';
     }
     if (!a) {
+      glow();
       request++;
       current = null;
       page = -1;
@@ -270,7 +277,7 @@
     for (const img of images) (img.loading = 'eager'), (img.decoding = 'sync'); // fora da página, a preguiçosa nunca abriria
     opened.set(art, it = { box, done: !images.length, wait: Promise.all(images.map(img => img.decode())).then(() => void (it.done = true)) });
     it.wait.catch(() => opened.delete(art));
-    if (opened.size > 14) opened.delete(opened.keys().next().value);
+    if (opened.size > 16) opened.delete(opened.keys().next().value);
     return it;
   }
   // A capa de uma caixa: a grande, perto do centro, e a pequena nas pontas. A que entra no lugar de outra já vem aberta,
@@ -426,11 +433,9 @@
     const at = Math.floor(pos);
     for (const k of [at, at + 1]) {
       const el = glows[Math.abs(k) % 2], on = 1 - Math.abs(k - pos);
-      if (on > 0 && items[k]) {
-        const tint = tintOf(items[k]);
-        if (el.tint !== tint) el.style.setProperty('--tint', el.tint = tint);
-      }
-      el.style.opacity = items[k] ? on.toFixed(3) : 0;
+      const tint = items[k] ? tintOf(items[k]) : '';
+      if (on > 0 && el.tint !== tint) el.style.setProperty('--tint', el.tint = tint);
+      el.style.opacity = items[k] || !items.length ? on.toFixed(3) : 0; // sem nenhum CD, a cor é a de destaque
     }
   }
   // Para onde está: o CSS assume, com tudo no mesmo ponto.

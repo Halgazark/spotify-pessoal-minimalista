@@ -1652,7 +1652,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .cd-empty p { max-width: 34ch; color: var(--fx-soft); text-wrap: balance; }
 .cd-empty .btn { margin-top: 10px; }
 .cd-space { flex: none; position: relative; height: calc(var(--size) + 20px); overflow-x: clip; }
-#cd-stack { position: absolute; inset: 0; display: grid; place-items: center; }
+#cd-stack { position: absolute; inset: 0; display: grid; place-items: center; isolation: isolate; } /* a ordem das caixas é só entre elas */
 /* O lugar de cada caixa sai de duas contas: --n1, o quanto ela já saiu do meio para o lado (0 a 1), e --n2, o quanto passou dali
    para trás. --way é o lado (-1, à esquerda). --x1 e --r1 são o lugar e o giro da vizinha; --x2 e --r2, os da que vem depois dela.
    Aqui, a estante está parada; andando, encarte.js faz as mesmas contas (pose) e escreve só transform e opacity, a cada quadro.

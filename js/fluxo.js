@@ -83,7 +83,7 @@
   F.visual = (style) => {
     if (style === UI.settings.visual && !whole && !F.open) return;
     if (style === 'encarte') F.skip();
-    if (seating && style === 'encarte') X.stop(); // o disco que sai não pode passar por cima da Coleção
+    X.stop(); // o que corria ia para a tela de antes: o disco pararia fora do lugar
     F.encarte?.clearReturn();
     if (whole) setWhole(false);
     if (F.open) F.rio.rise(false);

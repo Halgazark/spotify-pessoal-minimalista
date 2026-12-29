@@ -97,6 +97,9 @@ await step('o CD que toca fica no aparelho: voltar à estante o leva girando at�
     ok(near(s.cd, big.cd, 2) && s.spin && await js(() => __spin.playState === 'running'), size + 'o disco volta à bandeja, girando');
   }
   await p.setViewportSize({ width: 390, height: 844 });
+  // A tela que muda sem passagem (um atalho, um link) no meio de uma: o disco já está no lugar dele.
+  await js(() => { V.fluxo.encarte.leave(); V.fluxo.visual('tocando'); });
+  ok(near((await at()).cd, await js(() => { const b = document.querySelector('#fx-deck').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width }; }), 1), 'o disco ficou no meio do caminho: ' + JSON.stringify(await at()));
   // No meio do caminho, voltar atrás: o disco parte de onde está, sem pular.
   await js(() => { V.fluxo.encarte.leave(); for (const a of document.getAnimations()) if (a.id === 'passagem') a.pause(), a.currentTime = 200; });
   const half = await at();
