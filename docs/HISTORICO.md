@@ -1922,3 +1922,37 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 - Nada foi conferido num celular de verdade: a vibração, a fluidez, a bateria e, sobretudo, os sons ao lado da música. O ambiente também não permitia baixar o emulador do Android.
 - Ninguém ouviu os sons. Eles foram medidos, no volume e no tempo.
 - O motor do Safari no Linux não é um iPhone.
+
+## Versão 2.4
+
+**Pedido**
+
+- “Agora trabalhe em otimizar o app, além disso o reflexo dos CDs está estático altere isso”. O app dava travadas, e mais na estante, ao mudar de CD.
+- “as animações precisam ser muito bonitas, fluidas e otimizadas”. A passagem entre Coleção e Tocando estava “meio dura”.
+- “quando eu volto de tocando para a coleção, ele guarda o cd de volta, mesmo o cd ainda tocando”.
+
+**O que mudou**
+
+- **A estante anda sozinha.** Quando o dedo solta, o caminho das caixas já está calculado, e quem as move é o navegador. Montar o próximo CD, trocar o nome e desenhar o rótulo não seguram mais o movimento. O que pode esperar (o rótulo do disco guardado e as capas dos próximos) só é feito com ela parada, em pedaços curtos.
+- **A cor do fundo passa com o dedo**, de um CD para o outro, sem a tela inteira ser pintada de novo a cada quadro.
+- **O reflexo se move.** No plástico da caixa, a luz corre para o lado contrário quando ela gira e passeia devagar na do meio. No disco, dois pares de leques de cor balançam por cima da tinta enquanto ele toca, e mudam de lugar quando o dedo o puxa e quando ele viaja.
+- **O CD que toca fica no aparelho.** De volta à Coleção, o disco desce girando até o player pequeno e continua ali, com a luz. **Tocando** faz o caminho ao contrário: o disco, o nome e os botões vão de um lugar ao outro, sem parar. Só outro CD o tira do aparelho.
+- **Ao ouvir um CD,** o disco sai da caixa numa curva só, e o do CD de antes se apaga com o player pequeno.
+- **As listas de músicas** são montadas em grupos, com uma folga maior: rolar pede menos trabalho.
+
+**Decisões**
+
+- **O giro do disco é do navegador.** Em velocidade constante, a página não faz nada por quadro: o disco gira igual com ela ocupada. O arranque e o freio continuam calculados, porque mudam de velocidade a cada instante.
+- **Nada do que muda a cada quadro é uma variável do CSS.** Era o que fazia o navegador recalcular o estilo de tudo e pintar a tela inteira.
+- **A luz da caixa para depois de um minuto** com a estante parada, para não gastar bateria. A do disco para com a música.
+- **Com o movimento reduzido,** a luz fica parada, e as telas trocam na hora, como antes.
+- O banco, os backups, o protocolo de conexão e os projetos Android permanecem iguais aos da 2.3.
+
+**Verificação**
+
+@@VERIFICACAO@@
+
+**Limites da verificação**
+
+- Nada foi conferido num celular de verdade: a fluidez em 120 quadros por segundo, a bateria e a memória.
+- As medidas são de um computador com o processador quatro vezes mais lento e a tela de um celular. Servem para comparar a 2.4 com a 2.3, e não para dizer quantos quadros um celular mostra.
