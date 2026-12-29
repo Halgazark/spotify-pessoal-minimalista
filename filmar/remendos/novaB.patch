@@ -1,0 +1,13 @@
+diff --git a/js/encarte.js b/js/encarte.js
+index 68d2367..6e879cd 100644
+--- a/js/encarte.js
++++ b/js/encarte.js
+@@ -325,7 +325,7 @@
+         // O reflexo na mesa, a caixa com a capa, a luz que corre no plástico e o véu que escurece as vizinhas.
+         b.innerHTML = '<span class="cd-face" aria-hidden="true"></span><span class="cd-mirror" aria-hidden="true"></span><span class="cd-plastic"></span><span class="cd-glare"></span><span class="cd-shade"></span>';
+         [b.face, b.mirror, b.plastic, , b.shade] = b.children;
+-        b.children[3].append(b.glare = pane());
++        b.children[3].append(b.glare = document.createElement('span'));
+         stack.append(b);
+       }
+       dress(b, a, Math.abs(d) < 2 && !rush);
