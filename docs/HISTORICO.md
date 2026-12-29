@@ -1950,7 +1950,25 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 
 **Verificação**
 
-@@VERIFICACAO@@
+- **As medidas,** contra a 2.3, na mesma máquina, com o processador quatro vezes mais lento, a tela de um celular, 60 álbuns com capa e a mediana de quatro rodadas:
+
+| | 2.3 | 2.4 |
+|---|---|---|
+| Passar 12 CDs, um por vez: trabalho da página | 7,5 s | 3,8 s |
+| … vezes em que ela travou por mais de 50 ms | 10 | 0 |
+| … quadros mostrados sem a parte que dependia da página | 526 | 27 |
+| Pôr um CD para tocar: trabalho da página | 3,0 s | 1,3 s |
+| … a travada maior | 332 ms | 150 ms |
+| O disco girando por 5 s: trabalho da página | 2,3 s | 0,6 s |
+| De Coleção para Tocando: trabalho da página | 0,80 s | 0,45 s |
+| De Tocando para Coleção: a travada maior | 76 ms | 56 ms |
+| Rolar a lista de músicas: trabalho da página | 3,7 s | 2,1 s |
+
+- Abrir o app, rolar os álbuns e o Início e a memória do JavaScript ficaram iguais (0,43 s para abrir, contra 0,44 s).
+- **Quadro a quadro:** cada passagem foi filmada a 60 quadros por segundo, no celular e no computador, e olhada em velocidade normal: a estante, a caixa que abre, a ida e a volta entre Coleção e Tocando, o encarte, o disco puxado e trocado, e a capa que viaja na Clássica.
+- **`tests/passagens.mjs` tem 12 etapas.** São novas a do disco que vai ao mini player, a da caixa que abre para outro CD e a da estante que anda sem a página e para na mão. Com o app da 2.3, cinco das doze falham. O giro sem trabalho por quadro e a luz que balança são conferidos em `tests/fluxo.mjs`.
+- Passaram os grupos sem navegador e os de tela. Três etapas que usam uma pasta vinculada (uma de `e2e` e duas de `repetidas`) não puderam correr: naquele computador, o Chromium fecha sozinho nelas, e também com a 2.3. Uma etapa de `playlists` falha às vezes nas duas versões, em partes que não mudaram.
+- No motor do Safari (WebKit) e no Firefox, a estante anda, a caixa abre, e o disco vai e volta, sem erros.
 
 **Limites da verificação**
 
