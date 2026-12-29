@@ -69,7 +69,7 @@ await cdp.send('Performance.enable');
 const bc = await browser.newBrowserCDPSession();
 
 const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
-const CATS = ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'toplevel', 'cc', 'viz', 'gpu', 'blink', 'latencyInfo'];
+const CATS = ['benchmark', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'toplevel', 'cc', 'viz', 'gpu', 'blink', 'latencyInfo'];
 async function trace(fn) {
   const events = [];
   const on = (e) => events.push(...e.value);
@@ -85,13 +85,16 @@ async function trace(fn) {
   return { events, r };
 }
 // Os quadros que a página conseguiu desenhar, e quanto a linha principal trabalhou.
-const watch = () => p.evaluate(() => {
+// Sem OLHO, a página não ganha um laço só para ser medida: ele acordaria a linha principal a cada quadro, e o que anda sem ela
+// pareceria custar.
+const OLHO = !!process.env.OLHO;
+const watch = () => p.evaluate((raf) => {
   const w = (window.__w = { t: [], long: [], on: true });
   const look = (n) => { if (!w.on) return; w.t.push(n); requestAnimationFrame(look); };
-  requestAnimationFrame(look);
+  if (raf) requestAnimationFrame(look);
   w.po = new PerformanceObserver((l) => { for (const e of l.getEntries()) w.long.push(Math.round(e.duration)); });
   w.po.observe({ entryTypes: ['longtask'] });
-});
+}, OLHO);
 const stopWatch = () => p.evaluate(() => { const w = window.__w; w.on = false; w.po.disconnect(); return { t: w.t, long: w.long }; });
 
 function sum(events) {
@@ -101,6 +104,16 @@ function sum(events) {
   const pid = (() => { const n = {}; for (const e of main) n[e.pid] = (n[e.pid] || 0) + e.dur; return +Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0]; })();
   const add = (k, ms) => (names[k] = (names[k] || 0) + ms);
   const count = {};
+  // O destino de cada quadro que o navegador começou, e a maior fila de quadros perdidos com algo se movendo.
+  const fate = {}; let gone = 0, worst = 0;
+  for (const e of events.filter((e) => e.ph === 'b' && e.args?.frame_reporter).sort((a, b) => a.ts - b.ts)) {
+    const f = e.args.frame_reporter, k = f.state.replace('STATE_', '');
+    fate[k] = (fate[k] || 0) + 1;
+    if (f.has_missing_content || f.checkerboarded_needs_raster) fate.falta = (fate.falta || 0) + 1;
+    if (k === 'DROPPED' && f.affects_smoothness) worst = Math.max(worst, ++gone); else if (/PRESENTED/.test(k)) gone = 0;
+    if (k === 'DROPPED' && f.affects_smoothness) fate.sentidos = (fate.sentidos || 0) + 1;
+  }
+  fate.fila = worst;
   for (const e of events) {
     if (e.ph !== 'X' || !e.dur) continue;
     const th = threads[e.pid + ':' + e.tid] || '';
@@ -116,12 +129,12 @@ function sum(events) {
     if (e.name === 'DirectRenderer::DrawFrame') count.quadros = (count.quadros || 0) + 1;
   }
   for (const k in names) names[k] = Math.round(names[k] * 10) / 10;
-  return { ms: names, n: count };
+  return { ms: names, n: count, destino: fate };
 }
 function frames({ t, long }) {
   const gap = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b);
   const q = (k) => Math.round((gap[Math.floor(gap.length * k)] || 0) * 10) / 10;
-  return { quadros: t.length, meio: q(.5), p95: q(.95), pior: Math.round(gap.at(-1) || 0), acima34: gap.filter((x) => x > 34).length, acima50: gap.filter((x) => x > 50).length, longas: long.length, somaLongas: long.reduce((a, b) => a + b, 0) };
+  return { quadros: t.length, meio: q(.5), p95: q(.95), pior: Math.round(gap.at(-1) || 0) || Math.max(0, ...long), acima34: gap.filter((x) => x > 34).length, acima50: gap.filter((x) => x > 50).length, longas: long.length, somaLongas: long.reduce((a, b) => a + b, 0) };
 }
 async function scene(label, fn, { keep = false } = {}) {
   await p.waitForTimeout(700);
