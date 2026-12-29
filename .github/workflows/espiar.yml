@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         versao: [nova]
-        prova: [quadros]
+        prova: [brilho]
         espera: [0]
     steps:
       - uses: actions/checkout@v4
