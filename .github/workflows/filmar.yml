@@ -15,7 +15,8 @@ jobs:
       matrix:
         tela: [celular, computador]
         versao: [nova]
-        cenas: ['estante', 'luz-parada', 'ouvir']
+        cenas: ['estante', 'ouvir', 'voltar,ir', 'arrastar-disco,trocar-disco,girando']
+        tema: [dark, light]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -30,10 +31,11 @@ jobs:
           [ -z "$c" ] && exit 0
           git worktree add -f /tmp/v $c
           mkdir -p saida
-          node filmar/filmar.mjs /tmp/v ${{ matrix.versao }} "$PWD/saida" ${{ matrix.tela }} "${{ matrix.cenas }}"
+          node filmar/filmar.mjs /tmp/v ${{ matrix.versao }}-${{ matrix.tema }} "$PWD/saida" ${{ matrix.tela }} "${{ matrix.cenas }}"
           ls -la saida
         env:
           PLAYWRIGHT: /tmp/pw/node_modules/playwright
+          TEMA: ${{ matrix.tema }}
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'filme-${{ matrix.versao }}-${{ matrix.tela }}-${{ strategy.job-index }}', path: saida, retention-days: 3, if-no-files-found: ignore }

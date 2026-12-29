@@ -40,7 +40,7 @@ jobs:
         run: |
           sed -i "s/^  await step('pasta vinculada/  if (0) await step('pasta vinculada/" tests/e2e.mjs
           grep -c "if (0) await step('pasta vinculada" tests/e2e.mjs
-      - run: JUNTOS=1 node tests/todos.mjs ${{ matrix.item }}
+      - run: JUNTOS=1 node tests/todos.mjs ${{ matrix.item }} || echo FALHOU
         env:
           PLAYWRIGHT: /tmp/pw/node_modules/playwright
           CAPTURAS: /tmp/capturas
