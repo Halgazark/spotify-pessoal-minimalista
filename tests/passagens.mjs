@@ -348,6 +348,55 @@ await step('a caixa anda o mesmo que o dedo, e solta para no CD mais perto', asy
   await until(() => !document.querySelector('#cd-body.gliding'), null, 'a estante parar');
 });
 
+await step('solta, a estante anda sem a página: ninguém escreve o lugar das caixas a cada quadro, e o dedo a pega onde ela estiver', async () => {
+  const r = await js(() => new Promise((done) => {
+    const stack = document.querySelector('#cd-stack');
+    const box = stack.querySelector('[data-offset="0"]');
+    const seen = new Set();
+    let [writes, runs] = [0, 0];
+    const eye = new MutationObserver(() => writes++);
+    eye.observe(stack, { subtree: true, attributes: true, attributeFilter: ['style'] });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    const t0 = performance.now();
+    (function look() {
+      seen.add(Math.round(box.getBoundingClientRect().x));
+      runs = Math.max(runs, stack.getAnimations({ subtree: true }).filter((a) => a.id === 'estante').length);
+      if (performance.now() - t0 < 2500 && document.querySelector('#cd-body.gliding')) return requestAnimationFrame(look);
+      eye.disconnect();
+      done({ places: seen.size, writes, runs, left: stack.getAnimations({ subtree: true }).filter((a) => a.id === 'estante').length });
+    })();
+  }));
+  ok(r.places > 8 && r.runs >= 9, 'a caixa devia passar por muitos lugares: ' + JSON.stringify(r));
+  ok(r.writes <= 8 && !r.left, 'a página devia escrever só na saída, na passagem e na chegada: ' + JSON.stringify(r));
+  const hold = await js(() => new Promise((done) => {
+    const body = document.querySelector('#cd-body');
+    const box = document.querySelector('#cd-stack [data-offset="0"]');
+    const x = () => box.getBoundingClientRect().x;
+    const capture = Element.prototype.setPointerCapture; // o dedo daqui não é de verdade
+    Element.prototype.setPointerCapture = () => {};
+    const send = (type, at) => body.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: at, clientY: 300, pointerId: 77, isPrimary: true, button: 0, buttons: 1, pointerType: 'touch' }));
+    const from = x();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    const t0 = performance.now();
+    (function look() {
+      const before = x();
+      if (performance.now() - t0 < 160) return requestAnimationFrame(look);
+      send('pointerdown', 250);
+      send('pointermove', 238);
+      const after = x();
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const held = x();
+        send('pointercancel', 238);
+        Element.prototype.setPointerCapture = capture;
+        done({ gone: Math.abs(before - from), jump: Math.abs(after - before), drift: Math.abs(held - after) });
+      }));
+    })();
+  }));
+  ok(hold.gone > 20 && hold.jump < 40 && hold.drift < 1, 'no meio do caminho, ela para na mão, sem saltar: ' + JSON.stringify(hold));
+  await until(() => !document.querySelector('#cd-body.gliding'), null, 'a estante parar');
+  await pick('Horta Um');
+});
+
 await step('o trilho aparece ao passar os CDs, diz a letra ou o ano, leva direto e some', async () => {
   await until(() => getComputedStyle(document.querySelector('#cd-rail')).visibility === 'hidden', null, 'o trilho sumir sozinho');
   const mark = () => p.locator('#cd-rail span').textContent();
