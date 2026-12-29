@@ -87,6 +87,7 @@
   function rise(on) {
     on = !!on;
     if (on === F.open) return;
+    if (on) F.skip();
     if (on && F.whole) F.setWhole(false);
     if (off) off = void off();
     F.flip(() => {

@@ -78,6 +78,7 @@
   }
   F.visual = (style) => {
     if (style === UI.settings.visual && !whole && !F.open) return;
+    if (style === 'encarte') F.skip();
     if (seating && style === 'encarte') X.stop(); // o disco que sai não pode passar por cima da Coleção
     F.encarte?.clearReturn();
     if (whole) setWhole(false);
@@ -221,7 +222,31 @@
   // O que tocava sai por um lado e o outro entra pelo outro, quando a impressão dele está pronta: quem olha nunca vê um disco
   // sem nada impresso. Entre duas músicas do mesmo CD, ele continua na bandeja.
   let seating = false; // ainda entrando: só gira depois de assentar
-  F.seat = (on) => ((seating = on), kick());
+  let reading = false; // a música espera o aparelho ler o disco (P.waiting): ele já gira, e o visor diz o que achou
+  F.READ = 620; // ms: LENDO e, depois, as faixas e os minutos
+  // O disco que a pessoa tirou da caixa (encarte.js) está a caminho da bandeja, ou assentou nela.
+  F.seat = (on) => {
+    seating = on;
+    if (P.waiting) {
+      reading = true;
+      say(on ? ' ' : 'Lendo'); // apagado, até haver o que ler
+      if (!on) saying = setTimeout(total, F.READ);
+    }
+    kick();
+  };
+  // Sem esperar mais. Um toque em qualquer lugar pula a leitura, e sair de Tocando também. Um botão faz o que ele faz, e a
+  // música entra junto.
+  F.skip = () => P.waiting && P.play();
+  document.addEventListener('click', (e) => {
+    if (!P.waiting) return;
+    const own = e.detail < 2 && e.target.closest('button, a, input, [role="link"]');
+    if (own && !own.matches('#fx-play, #fx-visor')) return void setTimeout(F.skip);
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.detail > 1) return; // o segundo de um toque duplo em Ouvir não pula nada
+    X.stop();
+    P.play();
+  }, true);
   let lastSrc = null; // de onde vinha a música de antes, e em que ponto da lista: diz o lado por que o disco entra
   let lastPos = 0;
   // A impressão do próximo disco já vai ficando pronta.
@@ -242,6 +267,7 @@
     const at = performance.now();
     const ready = cd.label(t);
     seating = true;
+    reading = false;
     say('Lendo');
     X.after(() => {
       seating = false;
@@ -306,7 +332,7 @@
     if (!s || e.pointerId !== s.pid) return;
     if (!s.on) {
       slide = null;
-      if (ok && !s.calm) rest(true);
+      if (ok && !s.calm && !P.waiting) rest(true);
       return;
     }
     const [t0, d0] = s.hist[0];
@@ -368,7 +394,7 @@
       seek.setAttribute('aria-valuenow', String(Math.min(Math.round(cur), Math.round(dur))));
       seek.setAttribute('aria-valuetext', `${u.fmtTime(cur)} de ${u.fmtTime(dur)}`);
     }
-    const playing = P.isPlaying();
+    const playing = P.isPlaying() || (reading && !seating);
     deck.classList.toggle('playing', playing);
     if (painted && !document.hidden && UI.settings.visual === 'tocando' && !F.open && !whole && !reduce.matches) {
       if (cd.frame(now, playing && !seating, elapsedTime)) busy = true;
@@ -512,6 +538,7 @@
   function setWhole(on) {
     on = !!on;
     if (whole === on) return;
+    if (on) F.skip();
     if (on && F.open) F.rio.rise(false);
     whole = on;
     stir();
@@ -722,6 +749,7 @@
   /* ---------- abrir, fechar e escolher a interface ---------- */
   const visible = (el) => el && el.offsetParent !== null && el;
   F.suspend = () => {
+    F.skip();
     clearTimeout(restT);
     X.stop();
     cd.freeze();
@@ -757,6 +785,7 @@
       if (!o.instant) refocus('#fx-back', UI.settings.visual === 'encarte' ? '#fx-books' : '#fx-play', '#fx-menu');
       stir();
     } else {
+      F.skip();
       X.stop();
       F.encarte?.clearReturn();
       F.rio.reset();
@@ -836,6 +865,11 @@
   V.on('track', () => F.on && paint());
   let quietT = 0;
   V.on('state', () => {
+    // A leitura acabou: o visor volta à faixa. O disco só para se a música não vier.
+    if (reading && !P.waiting) {
+      hush();
+      reading = P.loading && P.isOn();
+    }
     kick();
     clearTimeout(quietT);
     if (!F.on) return;

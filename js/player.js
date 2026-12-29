@@ -26,6 +26,7 @@
     rg: false,
     nap: null, // o timer: { at, min } (a hora de parar e quantos minutos foram pedidos) ou { end: true } (no fim da música)
     loading: false,
+    waiting: false, // abrindo, e esperando o aparelho do Modo CD ler o disco (o.wait, em load)
     interrupted: false, // o iPhone avisou que vai devolver a saída de som (navigator.audioSession)
     pendingTime: 0,
   };
@@ -150,12 +151,33 @@
   }
   const reach = (t, ask) => (ask ? open(t, true) : within(open(t, false), SLOW, 'slow'));
 
+  // No Modo CD, a música de outro CD só entra depois de o aparelho ler o disco. O som de antes cala na hora, o arquivo abre
+  // nesse meio-tempo, e ela sai do começo. Quem espera é uma carga só, a de agora. Tocar, pausar, trocar de música, mexer no
+  // ponto, esconder a página ou um erro acabam com a espera, que nunca passa do tempo pedido.
+  let gate = null; // { open, t }
+  function stay(ms) {
+    if (loadedId) audio.pause();
+    void V.emenda.hold(); // no Android, a notificação fica enquanto não há música
+    P.waiting = true;
+    return new Promise((open) => (gate = { open, t: setTimeout(() => hurry() && V.emit('state'), ms) }));
+  }
+  function hurry() {
+    if (!gate) return false;
+    clearTimeout(gate.t);
+    gate.open();
+    gate = null;
+    P.waiting = false;
+    return true;
+  }
+
   // o: { at: de onde; ask: a pessoa está mexendo (pode abrir o pedido de permissão da pasta); picked: ela escolheu esta
-  // música; back: ela pediu a anterior; again: a mesma audição continua (broke) }. Sem nada, é a lista passando sozinha.
+  // música; back: ela pediu a anterior; again: a mesma audição continua (broke); wait: quantos ms esperar antes de ela
+  // entrar }. Sem nada, é a lista passando sozinha.
   async function load(id, autoplay = true, o = {}) {
     const t = L.tracks.get(id);
     if (!t) return false;
     const my = ++token;
+    hurry();
     P.interrupted = false;
     externalPause = -Infinity;
     away = '';
@@ -180,6 +202,7 @@
       }
     }
     P.loading = autoplay;
+    const read = o.wait > 0 && autoplay && !o.again && !document.hidden && stay(o.wait);
     if (!o.again) V.emit('track', t);
     V.emit('state');
     let more = false; // não tocou, mas vem outra tentativa por aí
@@ -221,6 +244,8 @@
       V.eq.swap(); // a curva desta música
       applyVolume();
       mediaMeta(t);
+      if (read) await read;
+      if (my !== token) return false;
       if (wants) {
         await audio.play();
         if (my !== token) return false;
@@ -230,6 +255,7 @@
       return true;
     } catch (e) {
       if (my !== token) return false;
+      hurry();
       // Uma falha do <audio> chega por aqui e pelo evento 'error', que cuida dela.
       if (my === failedToken || (audio.error && loadedId === id)) more = true;
       else if (e && (e.name === 'AbortError' || e.name === 'NotAllowedError')) more = audio.paused && held(t);
@@ -378,6 +404,7 @@
   // pode ter mudado desde que foi aberto).
   const WAITS = [300, 1000, 2000, 4000, 8000, 10000];
   function broke(why, at) {
+    hurry();
     const id = P.current;
     const t = L.tracks.get(id);
     const again = placed || why === 'sound'; // sem nem ter aberto, não adianta insistir
@@ -526,7 +553,7 @@
     }
     inList = listIds();
     V.emit('mode');
-    go(pos, true, { ask: true, picked });
+    go(pos, true, { ask: true, picked, wait: opts.wait });
   }
 
   // A playlist que está tocando, como ela estava da última vez que mudou: o que a pessoa puser nela depois entra no que
@@ -709,6 +736,7 @@
     }
     if (loadedId !== P.current && !P.loading) return retry();
     wants = true;
+    hurry();
     if (P.loading) return V.emit('state'); // já está abrindo: começa quando ficar pronta
     const my = token;
     audio.play().catch(() => {
@@ -726,13 +754,15 @@
     externalPause = -Infinity;
     if (away) away = 'fica';
     wants = false; // se a música ainda está abrindo, ela fica pronta, mas não começa
+    hurry();
     V.emenda.drop(); // antes dela, senão a notificação continuaria dizendo que toca
     audio.pause();
     V.emit('state');
   }
-  const toggle = () => (isOn() ? pause() : play());
+  const toggle = () => (isOn() && !P.waiting ? pause() : play()); // com o disco ainda sendo lido, é tocar já
   function seek(t) {
     if (!P.current) return;
+    if (hurry()) V.emit('state');
     t = u.clamp(t, 0, Math.max(0, duration() - 0.25));
     if (!ready()) {
       P.pendingTime = t; // a música ainda não abriu: vai começar dali
@@ -1004,7 +1034,11 @@
     } catch {}
   };
   addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    if (hurry()) V.emit('state'); // ninguém olha o disco: a música entra já
+    flush();
+  });
 
   // Tira do contexto as músicas que saíram da biblioteca, mantendo a ordem e a posição.
   // Uma playlist pode repetir a mesma música, por isso o mapa é por posição, não por id. out: outras posições que saem.
@@ -1130,6 +1164,7 @@
     if (cut) {
       P.interrupted = false;
       token++; // um load() dessa música ainda esperando o arquivo não pode mais tocá-la
+      hurry();
       wants = false;
       V.retro.end();
       audio.pause();

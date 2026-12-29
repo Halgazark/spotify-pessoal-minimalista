@@ -241,7 +241,7 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .keys-vol :is(#b-mute, #vol, .np-loud, #fx-mute, #fx-vol) { display: none; }
 @media (min-width: 760px) { .keys-vol .bar { grid-template-columns: minmax(312px, 1.25fr) minmax(252px, 2fr) minmax(max-content, 1.25fr); } }
 .badge { font-size: 13px; font-weight: 600; color: var(--mute); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; white-space: nowrap; margin-right: 6px; }
-.bar.loading .play .ic { animation: pulse 1s ease-in-out infinite; }
+:is(.bar, .fx).loading .play .ic { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* ---------- capas ---------- */

@@ -256,7 +256,7 @@
   function playCtx(ctx, opts = {}) {
     const r = resolve(ctx);
     if (!r || !r.ids.length) return toast('Nada para tocar aqui.');
-    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle });
+    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle, wait: opts.wait });
   }
 
   /* ---------- seleção de várias músicas ---------- */
@@ -1721,15 +1721,16 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   function paintState() {
     const playing = P.isPlaying();
-    const label = P.isOn() ? 'Pausar' : 'Tocar';
+    const on = P.isOn() && !P.waiting; // com o disco ainda sendo lido, o botão põe a música na hora
+    const label = on ? 'Pausar' : 'Tocar';
     for (const b of els('b-play', 'np-play', 'b-play-m', 'fx-play')) {
-      b.innerHTML = icon(P.isOn() ? 'pause' : 'play');
+      b.innerHTML = icon(on ? 'pause' : 'play');
       b.setAttribute('aria-label', label);
     }
-    $('#bar').classList.toggle('loading', P.loading);
+    for (const el of els('bar', 'fx')) el.classList.toggle('loading', P.loading);
     for (const e of $$('.tr.on .eq')) e.classList.toggle('paused', !playing);
     for (const b of $$('.tr.on .pb')) {
-      b.innerHTML = icon(P.isOn() ? 'pause' : 'play');
+      b.innerHTML = icon(on ? 'pause' : 'play');
       b.setAttribute('aria-label', `${label} ${b.closest('.tr').querySelector('.tn').textContent}`);
     }
     paintPlays();

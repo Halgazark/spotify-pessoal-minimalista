@@ -851,13 +851,16 @@
     X.fade(fx, 220, { delay: 160, pseudoElement: '::after' });
     X.end();
   }
-  // Tirar o CD da caixa leva ao aparelho. Se já está tocando, conserva a posição.
-  function insert(byHand) {
+  // Tirar o CD da caixa leva ao aparelho. Se já está tocando, conserva a posição. A música de outro CD espera ele assentar e ser
+  // lido, a não ser pelo teclado ou sem animação.
+  function insert(e) {
     halt();
     const same = loaded(), from = spot();
-    if (!same) UI.playCtx(current.ctx);
+    const wait = !e.detail || mine() || still.matches ? 0 : SCENE + 2 * F.READ;
+    if (!same) UI.playCtx(current.ctx, { wait });
     else if (!P.isOn()) P.play();
-    enter({ byHand, pace: same ? BRISK : 1, from });
+    enter({ byHand: e.pointerType === 'touch', pace: same ? BRISK : 1, from });
+    if (!$('.cd-scene', fx)) F.skip();
     offReturn = UI.onBack(back);
     $('#fx-play').focus({ preventScroll: true });
   }
@@ -1055,7 +1058,7 @@
       case 'open': case 'tracks': return turn(0);
       case 'lyrics': if (page > 0) return; return turn(Math.max(0, current.ids.indexOf(P.current)) + 1);
       case 'earlier': case 'later': return turn(page + (b.dataset.book === 'earlier' ? -1 : 1));
-      case 'load': return insert(e.pointerType === 'touch');
+      case 'load': return insert(e);
       case 'listen': return UI.ctxOn(current.ctx) ? P.toggle() : UI.playCtx(current.ctx);
       case 'row': return play(+b.dataset.pos);
       case 'song': return play(page - 1);
