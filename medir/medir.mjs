@@ -56,7 +56,7 @@ const ctx = await browser.newContext({ serviceWorkers: 'block', colorScheme: 'da
 await ctx.route(/^https:\/\//, (r) => r.abort());
 await ctx.addInitScript(() => { window.__trilhaSync = { relays: [], ice: [] }; });
 const p = await ctx.newPage();
-p.setDefaultTimeout(60000);
+p.setDefaultTimeout(20000);
 const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
 const url = `http://127.0.0.1:${port}/index.html`;
@@ -134,7 +134,16 @@ async function scene(label, fn, { keep = false } = {}) {
   out.scenes[label] = { tela: frames(w), script: d('ScriptDuration'), estilo: d('RecalcStyleDuration'), layout: d('LayoutDuration'), tarefa: d('TaskDuration'), estilos: m1.RecalcStyleCount - m0.RecalcStyleCount, layouts: m1.LayoutCount - m0.LayoutCount, ...sum(events), extra: r };
   if (keep) fs.writeFileSync(outFile.replace(/\.json$/, `-${label.replace(/\W+/g, '-')}.trace.json`), JSON.stringify({ traceEvents: events }));
   console.log(name, label, JSON.stringify(out.scenes[label]));
+  fs.writeFileSync(outFile, JSON.stringify(out, null, 1)); // o que já foi medido não se perde
 }
+// As camadas que a tela usa agora, e quantos megabytes elas pediriam na densidade deste aparelho.
+await cdp.send('LayerTree.enable');
+let tree = [];
+cdp.on('LayerTree.layerTreeDidChange', (e) => { if (e.layers) tree = e.layers; });
+const layers = (label) => {
+  const own = tree.filter((l) => l.drawsContent);
+  (out.camadas = out.camadas || {})[label] = { n: own.length, MB: Math.round(own.reduce((a, l) => a + l.width * l.height * 4, 0) * S24.deviceScaleFactor ** 2 / 1e5) / 10 };
+};
 const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
 async function swipe(x0, x1, y, steps, gap = 16) {
   await touch('touchStart', x0, y);
@@ -162,6 +171,7 @@ await freio(RATE);
 
 /* ---------- a estante ---------- */
 await scene('estante parada', async () => { await p.waitForTimeout(3000); });
+layers('estante');
 await scene('passar um CD por vez', async () => {
   for (let i = 0; i < 12; i++) { await swipe(290, 130, y, 10); await p.waitForTimeout(1100); }
   return p.evaluate(() => document.querySelector('#cd-caption h2').textContent);
@@ -185,7 +195,12 @@ await scene('Ouvir', async () => {
   return p.evaluate(() => V.player.isPlaying());
 }, { keep: true });
 await scene('disco girando', async () => { await p.waitForTimeout(5000); return p.evaluate(() => V.player.isPlaying()); });
-await scene('voltar a Colecao', async () => { await p.locator('#fx-books').tap(); await p.waitForTimeout(1600); });
+layers('tocando');
+const click = (sel) => p.evaluate((s) => { V.fluxo.stir(); document.querySelector(s).click(); }, sel);
+await scene('voltar a Colecao', async () => { await click('#fx-books'); await p.waitForTimeout(1600); });
+await scene('ir a Tocando', async () => { await click('#fx-visual'); await p.waitForTimeout(1600); });
+await scene('voltar de novo', async () => { await click('#fx-books'); await p.waitForTimeout(1600); });
+layers('estante com musica');
 await scene('passar um CD com musica', async () => {
   for (let i = 0; i < 8; i++) { await swipe(290, 130, y, 10); await p.waitForTimeout(1100); }
 });
