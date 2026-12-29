@@ -54,6 +54,11 @@
     }, () => {});
   }
   const after = (fn) => (bye = fn);
+  // Um instante no meio da passagem: se ela acabar antes, não acontece.
+  function later(fn, ms) {
+    const my = turn;
+    setTimeout(() => my === turn && fn(), ms);
+  }
 
   const rect = (el) => el.getBoundingClientRect();
   // O que leva uma peça do lugar b ao lugar a, pelo meio dela.
@@ -97,6 +102,7 @@
   /* ---------- o aparelho e o mini player ---------- */
   const parts = (...sels) => sels.flatMap((s) => [...fx.querySelectorAll(s)]);
   const RINGS = ['::before', '::after']; // a bandeja (app.css, .fx-art)
+  const SOON = 80;
   // O disco encolhe como disco até a miniatura, e o mini player sobe para o lugar dele.
   function shrink(from, was) {
     const to = rect(deck);
@@ -119,10 +125,18 @@
     settle(240, 140);
     end();
   }
-  // O que está em volta do disco, em Tocando.
-  function settle(ms, delay) {
+  // O que está em volta do disco, em Tocando. Com uma caixa aberta na frente (box, o lugar dela), a bandeja e o visor esperam;
+  // o texto e os controles já aparecem, se não ficarem embaixo dela.
+  function settle(ms, delay, box = null) {
     for (const pseudoElement of RINGS) move(deck, [{ opacity: 0 }, { opacity: 1 }], ms, { delay, pseudoElement });
-    for (const el of parts('.cd-display', '.fx-type', '#fx-seek', '.fx-times', '.fx-ctl')) fade(el, ms, { delay });
+    fade($('.cd-display', deck), ms, { delay });
+    const under = (r) => r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+    // Com o celular deitado, o texto não tem uma caixa só dele: cada linha é uma parte.
+    const type = $('.fx-type');
+    for (const group of [getComputedStyle(type).display === 'contents' ? [...type.children] : [type], parts('#fx-seek', '.fx-times', '.fx-ctl')]) {
+      const soon = box && !group.some((el) => under(rect(el)));
+      for (const el of group) fade(el, ms, { delay: soon ? SOON : delay });
+    }
   }
 
   /* ---------- a vibração do celular ---------- */
@@ -136,5 +150,5 @@
     navigator.vibrate(ms);
   }
 
-  V.passagens = { begin, stop, after, move, fade, end, rect, onto, prop, at, copy, disc, shrink, grow, settle, tap, EVEN };
+  V.passagens = { begin, stop, after, later, move, fade, end, rect, onto, prop, at, copy, disc, shrink, grow, settle, tap, EVEN };
 })();

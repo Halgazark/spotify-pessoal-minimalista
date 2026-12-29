@@ -221,6 +221,7 @@
   // O que tocava sai por um lado e o outro entra pelo outro, quando a impressão dele está pronta: quem olha nunca vê um disco
   // sem nada impresso. Entre duas músicas do mesmo CD, ele continua na bandeja.
   let seating = false; // ainda entrando: só gira depois de assentar
+  F.seat = (on) => ((seating = on), kick());
   let lastSrc = null; // de onde vinha a música de antes, e em que ponto da lista: diz o lado por que o disco entra
   let lastPos = 0;
   // A impressão do próximo disco já vai ficando pronta.

@@ -326,7 +326,7 @@ await step('Ver CD mantém a posição, pousa na bandeja e volta à coleção de
   ok(await title() === album, 'esqueceu a caixa');
   ok(await btn('load').textContent() === 'Ouvir', 'pausado, o botão volta a dizer Ouvir');
 });
-await step('dois lugares, sem telas extras, e manusear o disco sem reiniciar a faixa', async () => {
+await step('dois lugares, sem telas extras, e a caixa fechada, que devolve o disco sem reiniciar a faixa', async () => {
   const tabs = p.locator('#fx-places button');
   ok((await tabs.allTextContents()).join('/') === 'Coleção/Tocando', 'só duas opções');
   ok(!await js(() => V.pulso || document.getElementById('fx-pulse')), 'módulo extra ativo');
@@ -342,17 +342,16 @@ await step('dois lugares, sem telas extras, e manusear o disco sem reiniciar a f
   ok(await p.locator('#fx-art').isHidden() && (await p.locator('.cd-ink').textContent()).includes(album), 'rótulo no disco, foto na caixa');
   ok(await js(at => !V.player.isPlaying() && V.player.time() === at, position), 'alternar abas alterou o áudio');
   await tabs.first().tap();
-  const r = await p.locator('[data-offset="0"] .cd-face').boundingBox();
-  const x = r.x + .86 * r.width, y = r.y + r.height / 2;
-  await g.swipe(x, y, x + 22, y);
-  await p.waitForTimeout(520);
-  ok(await title() === album && !await js(() => V.player.isPlaying()), 'arrasto curto não carrega');
-  await g.swipe(x, y, x + 42, y);
+  // A caixa está no meio e fechada, sem a ponta do disco ao lado. Tocar em qualquer parte dela abre o encarte.
+  const r = await p.locator('[data-offset="0"]').boundingBox();
+  ok(Math.abs(r.x + r.width / 2 - 195) < 1 && await js(() => [...document.querySelectorAll('.cd-case .cd-face')].every(el => !el.offsetWidth)), 'a caixa fechada, no meio: ' + JSON.stringify(r));
+  await p.touchscreen.tap(r.x + r.width - 5, r.y + r.height / 2);
+  await p.locator('.cd-leaf').waitFor();
+  ok(!await js(() => V.player.isPlaying()), 'a borda da caixa abre o encarte, e não toca');
+  await shut();
+  await tap('load');
   await g.playing('Manhã de Domingo');
-  ok(await p.locator('.fx-cd').isVisible() && await js(at => V.player.time() >= at, position), 'puxar carrega o disco');
-  await g.back();
-  await p.touchscreen.tap(x, y);
-  await p.waitForSelector('.cd-display');
+  ok(await p.locator('.fx-cd').isVisible() && await js(at => V.player.time() >= at, position), 'Ouvir continua de onde a faixa parou');
   ok(await js(() => Math.abs(V.player.time() - +document.querySelector('.cd-clock').textContent.split(':')[1]) < 1.1), 'relógio do visor');
   await g.back();
 });
