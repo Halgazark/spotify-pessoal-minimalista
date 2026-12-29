@@ -1,0 +1,51 @@
+# Só neste ramo de trabalho: filma as animações, com os álbuns inventados do app. Não publica nada e não entra na main.
+name: filmar
+on:
+  push:
+    branches: ['claude/trilha-medidas']
+    paths: ['filmar/**']
+permissions:
+  contents: write
+jobs:
+  filmar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        tela: [celular, computador]
+        versao: [v23, nova]
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+          sudo apt-get install -y -q ffmpeg >/dev/null
+      - run: |
+          c=$(grep '^${{ matrix.versao }}=' filmar/versoes.txt | cut -d= -f2)
+          [ -z "$c" ] && exit 0
+          git worktree add -f /tmp/v $c
+          mkdir -p saida
+          node filmar/filmar.mjs /tmp/v ${{ matrix.versao }} "$PWD/saida" ${{ matrix.tela }} "$(cat filmar/cenas.txt)"
+          ls -la saida
+        env:
+          PLAYWRIGHT: /tmp/pw/node_modules/playwright
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'filme-${{ matrix.versao }}-${{ matrix.tela }}', path: saida, retention-days: 3, if-no-files-found: ignore }
+  juntar:
+    needs: filmar
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/saida, merge-multiple: true }
+      # O resultado vai para um ramo de trabalho, sem história, para eu poder ver.
+      - run: |
+          git config user.name medidas; git config user.email noreply@anthropic.com
+          git checkout --orphan saida; git rm -rfq . ; cp /tmp/saida/* . ; git add -A; git commit -qm "Filmes de trabalho ($GITHUB_SHA)"
+          git push -f origin HEAD:refs/heads/claude/trilha-filmes
