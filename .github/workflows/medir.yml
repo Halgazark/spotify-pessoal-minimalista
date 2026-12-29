@@ -1,0 +1,28 @@
+# Só neste ramo de trabalho: mede a Trilha no computador do GitHub. Não publica nada e não entra na main.
+name: medir
+on:
+  push:
+    branches: ['claude/trilha-medidas']
+permissions:
+  contents: read
+concurrency:
+  group: medir
+  cancel-in-progress: true
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+      - run: bash medir/rodar.sh
+        env:
+          PLAYWRIGHT: /tmp/pw/node_modules/playwright
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: medidas, path: saida, retention-days: 7 }
