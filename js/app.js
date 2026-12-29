@@ -23,10 +23,10 @@
   };
   // webArt, webCD e webLyr: a busca de fotos, rótulos e letras, ligada (true), recusada (false) ou ainda sem
   // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js). repeated: a pessoa já
-  // soube que há músicas repetidas escondidas. left: o visor do Modo CD mostra o tempo que falta.
+  // soube que há músicas repetidas escondidas. left: o visor do Modo CD mostra o tempo que falta. ruidos: os sons do aparelho.
   const saveSettings = () => {
-    const { dynColor, webArt, webCD, webLyr, layout, visual, verso, repeated, left } = UI.settings;
-    return V.store.setKv('settings', { dynColor, webArt, webCD, webLyr, layout, visual: 'cd:' + visual, verso, repeated, left });
+    const { dynColor, webArt, webCD, webLyr, layout, visual, verso, repeated, left, ruidos } = UI.settings;
+    return V.store.setKv('settings', { dynColor, webArt, webCD, webLyr, layout, visual: 'cd:' + visual, verso, repeated, left, ruidos });
   };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
@@ -91,9 +91,10 @@
     like: (el) => UI.like(el.dataset.id),
     'like-current': () => P.current && UI.like(P.current),
     'ctx-menu': (el) => UI.ctxMenu(el, el.dataset.ctx),
-    toggle: () => P.toggle(),
-    next: () => P.next(),
-    prev: () => P.prev(),
+    // No Modo CD, são as teclas do aparelho (ruidos.js).
+    toggle: (el) => V.ruidos.key(el, () => P.toggle()),
+    next: (el) => V.ruidos.key(el, () => P.next()),
+    prev: (el) => V.ruidos.key(el, () => P.prev()),
     // Só liga e desliga o modo: quem começa a tocar é o botão de tocar.
     'shuffle-toggle': () => P.setShuffle(!P.shuffle),
     'repeat-cycle': () => P.cycleRepeat(),
@@ -177,6 +178,10 @@
       saveSettings();
       UI.applyAccent(L.tracks.get(P.current));
       el.setAttribute('aria-checked', String(UI.settings.dynColor));
+    },
+    'toggle-ruidos': (el) => {
+      V.ruidos.setOn(!UI.settings.ruidos);
+      el.setAttribute('aria-checked', String(UI.settings.ruidos));
     },
     'toggle-verso': (el) => {
       UI.settings.verso = !UI.settings.verso;
@@ -472,6 +477,7 @@
     UI.settings.verso = settings.verso !== false;
     UI.settings.repeated = settings.repeated === true;
     UI.settings.left = settings.left === true;
+    UI.settings.ruidos = settings.ruidos === true;
     UI.settings.sorts = (await V.store.kv('sorts', {}, true)) || {};
     await L.load();
     V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada

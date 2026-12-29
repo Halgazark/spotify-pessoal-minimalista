@@ -48,6 +48,7 @@
   const UI = V.ui;
   const W = V.verso;
   const X = V.passagens;
+  const R = V.ruidos;
   const fx = $('#fx');
   const deck = $('#fx-deck');
   const seek = $('#fx-seek');
@@ -229,7 +230,11 @@
     if (ended === P.over) return;
     ended = P.over;
     hush();
-    if (ended) saying = setTimeout(count, 760); // o tempo de ele parar
+    if (ended) {
+      saying = setTimeout(count, 760); // o tempo de ele parar
+      R.play('freia');
+      R.play('laser', .62, 4);
+    }
     $('#fx-live').textContent = ended ? 'O CD terminou.' : '';
     paintLyr();
   }
@@ -246,7 +251,12 @@
     if (P.waiting) {
       reading = true;
       say(on ? ' ' : 'Lendo'); // apagado, até haver o que ler
-      if (!on) saying = setTimeout(total, F.READ);
+      if (!on) {
+        saying = setTimeout(total, F.READ);
+        R.play('giro', 0, 1); // some um pouco antes da primeira nota
+        R.play('laser', .12);
+        R.play('laser', .42, 3);
+      }
     }
     kick();
   };
@@ -770,6 +780,7 @@
   const visible = (el) => el && el.offsetParent !== null && el;
   F.suspend = () => {
     F.skip();
+    R.hush();
     clearTimeout(restT);
     X.stop();
     cd.freeze();
@@ -806,6 +817,7 @@
       stir();
     } else {
       F.skip();
+      R.hush();
       X.stop();
       F.encarte?.clearReturn();
       F.rio.reset();

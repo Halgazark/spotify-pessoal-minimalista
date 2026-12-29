@@ -6,7 +6,7 @@
  */
 (() => {
   const V = window.V;
-  const { u, lib: L, ui: UI, fluxo: F, player: P, passagens: X } = V;
+  const { u, lib: L, ui: UI, fluxo: F, player: P, passagens: X, ruidos: R } = V;
   const { $, esc, icon } = u;
   const fx = $('#fx');
   const book = $('#fx-book');
@@ -392,6 +392,7 @@
       index = to;
       draw(dir);
       if (touched) X.tap(8);
+      R.play('caixa');
     }
     pose();
   }
@@ -784,6 +785,10 @@
       X.tap(10);
       X.later(() => X.tap(8), LOOSE * pace);
     }
+    if (!back) {
+      R.play('abre');
+      X.later(() => R.play('solta'), LOOSE * pace);
+    }
     return { left: c.left, right: c.right + side, top: c.top, bottom: c.bottom };
   }
   const center = () => $('[data-offset="0"]', body);
@@ -824,7 +829,10 @@
     const place = unbox(scene, disc, { pace, feel: byHand });
     X.move(old, [{ opacity: 1 }, { opacity: 0 }], 170);
     X.settle(260, AWAY * pace, place);
-    X.end(byHand ? () => X.tap(20) : undefined);
+    X.end(() => {
+      if (byHand) X.tap(20);
+      R.play('assenta');
+    });
   }
   // E voltar à Coleção. O disco de outro CD (ou com um encarte aberto) encolhe até o mini player.
   function leave() {
@@ -1059,7 +1067,7 @@
       case 'lyrics': if (page > 0) return; return turn(Math.max(0, current.ids.indexOf(P.current)) + 1);
       case 'earlier': case 'later': return turn(page + (b.dataset.book === 'earlier' ? -1 : 1));
       case 'load': return insert(e);
-      case 'listen': return UI.ctxOn(current.ctx) ? P.toggle() : UI.playCtx(current.ctx);
+      case 'listen': return void R.key(b, () => UI.ctxOn(current.ctx) ? P.toggle() : UI.playCtx(current.ctx));
       case 'row': return play(+b.dataset.pos);
       case 'song': return play(page - 1);
       case 'verse': return singFrom(+b.dataset.at);
