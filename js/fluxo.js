@@ -635,8 +635,8 @@
       it.style.color = getComputedStyle(fx).color;
       X.prop(X.at(it, { left: b.left, top: b.top, width: Math.ceil(b.width) + 1, height: b.height }), fx);
       const k = size / parseFloat(css.fontSize);
-      X.move(it, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: 'none' }], 420, { curve: X.EVEN });
-      X.move(to, [{ opacity: 0 }, { opacity: 0 }], 420);
+      X.move(it, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: 'none' }], 420, { curve: X.EVEN }).finished.then(() => it.remove(), () => {}); // chegou: o verso de verdade aparece
+      X.move(to, [{ opacity: 0 }, { opacity: 0 }], 420, { fill: 'backwards' });
     } else if (to) X.fade(to, 240, { delay: 120 });
     X.end();
   }
