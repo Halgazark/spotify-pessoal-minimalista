@@ -1446,7 +1446,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx.folio.reading { --sing: 0px; }
 /* Sem verso, o disco e os botões ficam no meio do cartão. */
 .fx:is(.folio, .open):has(> #fx-verso[hidden]) :is(.fx-stage, .fx-main, .fx-loud) { grid-row: 3 / 5; }
-.fx:is(.folio, .open) .fx-seek { grid-area: 4 / 2 / 5 / 5; align-self: end; height: 3px; margin: 0 16px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.fx:is(.folio, .open) .fx-seek { grid-area: 4 / 2 / 5 / 5; align-self: end; z-index: 1; height: 3px; margin: 0 16px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
 .fx:is(.folio, .open) .fx-seek::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; transform: scaleX(var(--at, 0)); transform-origin: 0 50%; }
 .fx:is(.folio, .open) .fx-seek::after { content: ""; position: absolute; inset: -5px 0 -9px; }
 /* Com o dedo, a linha só mostra: o alvo dela tiraria a metade de baixo do verso, e um toque nele pularia a música. */
@@ -2591,6 +2591,8 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
 .cd-mobile, .top-act .cd-return, .top-act .cd-nav { display: none; }
 .cd-page #fx { visibility: hidden; pointer-events: none; }
 .cd-page #fx * { animation-play-state: paused !important; } /* escondido por uma página, nada nele anda */
+/* Embaixo do Modo CD, a Clássica não aparece. Escondida depois que ele entra, ela não ocupa memória nem o tempo de cada quadro. */
+.fx-on:not(.cd-page) .app { visibility: hidden; transition: visibility 0s .6s; }
 .menu.cd-submenu { max-height: min(580px, 100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
 .cd-page .app {
   grid-template-columns: minmax(0, 1fr);
