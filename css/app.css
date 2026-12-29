@@ -241,7 +241,7 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .keys-vol :is(#b-mute, #vol, .np-loud, #fx-mute, #fx-vol) { display: none; }
 @media (min-width: 760px) { .keys-vol .bar { grid-template-columns: minmax(312px, 1.25fr) minmax(252px, 2fr) minmax(max-content, 1.25fr); } }
 .badge { font-size: 13px; font-weight: 600; color: var(--mute); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; white-space: nowrap; margin-right: 6px; }
-:is(.bar, .fx).loading .play .ic { animation: pulse 1s ease-in-out infinite; }
+:is(.bar, .fx).loading .play .ic { will-change: opacity; animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* ---------- capas ---------- */
@@ -1440,7 +1440,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx:is(.folio, .open) .fx-main .ib { color: var(--ink); }
 .fx:is(.folio, .open) .fx-ctl .play { width: 46px; height: 46px; margin: 0; background: var(--ink); color: var(--bg); }
 .fx:is(.folio, .open) .fx-ctl .play .ic { width: 22px; height: 22px; }
-#fx-verso { grid-area: verso; align-self: start; position: relative; margin-block: -4px -18px; padding-block: 4px 18px; /* 44 px para o dedo */ --pad: 14px; font-size: 17px; }
+#fx-verso { grid-area: verso; align-self: start; position: relative; z-index: 1; margin-block: -4px -18px; padding-block: 4px 18px; /* 44 px para o dedo */ --pad: 14px; font-size: 17px; }
 .fx:not(.folio, .open) #fx-verso { display: none; }
 /* Em Letras, a linha do verso fica para o papel. A estante conserva a mesma altura com e sem letra. */
 .fx.folio.reading { --sing: 0px; }
@@ -1540,8 +1540,8 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 /* Um pêndulo: só para nas duas pontas, e não ao passar pelo meio. */
 @keyframes cd-sway {
   0% { animation-timing-function: cubic-bezier(.39, .58, .57, 1); }
-  25% { transform: rotate(11deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
-  75% { transform: rotate(-11deg); animation-timing-function: cubic-bezier(.47, 0, .75, .72); }
+  25% { transform: rotate(14deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  75% { transform: rotate(-14deg); animation-timing-function: cubic-bezier(.47, 0, .75, .72); }
 }
 /* O eixo, com 15 mm em 120: girando, as três presilhas viram um anel claro, sem deslocar a imagem (tools/cd.mjs). */
 .cd-optic::after {
@@ -1655,7 +1655,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 #cd-stack { position: absolute; inset: 0; display: grid; place-items: center; isolation: isolate; } /* a ordem das caixas é só entre elas */
 /* O lugar de cada caixa sai de duas contas: --n1, o quanto ela já saiu do meio para o lado (0 a 1), e --n2, o quanto passou dali
    para trás. --way é o lado (-1, à esquerda). --x1 e --r1 são o lugar e o giro da vizinha; --x2 e --r2, os da que vem depois dela.
-   Aqui, a estante está parada; andando, encarte.js faz as mesmas contas (pose) e escreve só transform e opacity, a cada quadro.
+   Aqui, a estante está parada; andando, encarte.js faz as mesmas contas (place) e só muda transform e opacity.
    Cada caixa é uma camada pronta, com a capa, e por cima dela, noutras duas, a luz e o véu. */
 #cd-body, .cd-ghost { --deep: 880px; --x1: 93%; --r1: 43deg; --x2: 134%; --r2: 55deg; }
 .cd-case {
@@ -1699,17 +1699,17 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
    um minuto depois que ela chega (transform). */
 .cd-glare {
   position: absolute; top: 1px; bottom: 1px; left: 21%; width: 58%; pointer-events: none; will-change: transform;
-  background: linear-gradient(112deg, transparent 38.5%, rgb(255 255 255 / 7%) 41%, rgb(255 255 255 / 30%) 46.4%, rgb(255 255 255 / 11%) 47.1%,
-    rgb(255 255 255 / 21%) 54%, transparent 54.7% 57%, rgb(255 255 255 / 16%) 57.6% 60%, transparent 60.7%);
+  background: linear-gradient(112deg, transparent 34%, rgb(20 40 70 / 7%) 39.5%, rgb(255 255 255 / 9%) 41%, rgb(255 255 255 / 30%) 46.4%, rgb(255 255 255 / 11%) 47.1%,
+    rgb(255 255 255 / 21%) 54%, transparent 54.7% 57%, rgb(255 255 255 / 16%) 57.6% 60%, rgb(20 40 70 / 7%) 61%, transparent 66%);
   translate: calc(-37% * var(--way, 1) * var(--n1, 0)); opacity: calc(.7 - .3 * var(--n1, 0));
 }
 @media (prefers-reduced-motion: no-preference) {
-  .cd-case[data-offset="0"] .cd-glare { animation: cd-gleam 9s 7; }
+  #cd-body:not(.gliding) .cd-case[data-offset="0"] .cd-glare { animation: cd-gleam 9s 7; }
 }
 @keyframes cd-gleam {
   0% { animation-timing-function: cubic-bezier(.39, .58, .57, 1); }
-  25% { transform: translateX(20%); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
-  75% { transform: translateX(-20%); animation-timing-function: cubic-bezier(.47, 0, .75, .72); }
+  25% { transform: translateX(34%); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  75% { transform: translateX(-34%); animation-timing-function: cubic-bezier(.47, 0, .75, .72); }
 }
 .cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }
 .cd-case .cd-face { display: none; } /* o disco está guardado: só a caixa aberta (.cd-scene) o mostra */

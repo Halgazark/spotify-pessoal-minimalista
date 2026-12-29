@@ -325,6 +325,7 @@
         // O reflexo na mesa, a caixa com a capa, a luz que corre no plástico e o véu que escurece as vizinhas.
         b.innerHTML = '<span class="cd-face" aria-hidden="true"></span><span class="cd-mirror" aria-hidden="true"></span><span class="cd-plastic"></span><span class="cd-glare"></span><span class="cd-shade"></span>';
         [b.face, b.mirror, b.plastic, b.glare, b.shade] = b.children;
+        b.gleam = 0;
         stack.append(b);
       }
       dress(b, a, Math.abs(d) < 2 && !rush);
@@ -338,7 +339,8 @@
       b.setAttribute('aria-label', (d ? 'Ver ' : 'Abrir o encarte de ') + label(a));
     }
     for (const b of old.values()) b.remove();
-    if (moving()) pose();
+    if (trip) for (const b of stack.children) cast(b);
+    else if (moving()) pose();
     else ripen(dir ? 260 : 120);
     notch();
     const name = $('#cd-caption h2', body);
@@ -393,73 +395,169 @@
 
   /* ---------- a estante anda ---------- */
   // pos é o ponto da estante que está no meio da tela, em CDs, com as frações: 3,5 é entre o quarto e o quinto. O dedo o leva
-  // direto; solto, uma mola sem rebote, que começa com a velocidade do dedo, o leva até goal. index, o CD em destaque, é o
-  // mais perto dele. Parada, quem põe cada caixa no lugar é só o CSS, pelas mesmas contas (app.css, .cd-case).
-  let pos = 0, goal = 0, speed = 0, frame = 0, ticked = 0;
+  // direto. Solto, uma mola sem rebote, que começa com a velocidade do dedo, o leva até goal. index, o CD em destaque, é o mais
+  // perto dele. Parada, quem põe cada caixa no lugar é só o CSS, pelas mesmas contas (app.css, .cd-case).
+  let pos = 0, goal = 0, speed = 0;
+  let trip = null; // o caminho da mola, já calculado inteiro (travel)
   let rush = false; // passando depressa por muitos: as capas grandes esperam a estante parar
   let touched = false; // foi com o dedo: cada CD que passa pelo meio dá um toque leve no celular
   const moving = () => body.classList.contains('gliding');
   const within = n => u.clamp(n, 0, Math.max(0, items.length - 1));
-  // Os lugares da estante, do CSS (--deep, --x1 e os outros), lidos uma vez quando ela começa a andar. Dali em diante, cada quadro
-  // só muda transform e opacity, em peças que já são camadas: a tela não é pintada de novo.
+  const cases = () => $('#cd-stack', body)?.children || [];
+  // Os lugares da estante, do CSS (--deep, --x1 e os outros), lidos uma vez quando ela começa a andar. Dali em diante só mudam
+  // transform e opacity, em peças que já são camadas: a tela não é pintada de novo.
   let lens;
   function lift() {
     const css = getComputedStyle(body);
     lens = Object.fromEntries(['deep', 'x1', 'r1', 'x2', 'r2'].map(k => [k, parseFloat(css.getPropertyValue('--' + k))]));
+    // A luz da caixa do meio passeava (cd-gleam): ela segue de onde estava.
+    const it = !moving() && center()?.glare;
+    if (it) center().gleam = new DOMMatrix(getComputedStyle(it).transform).e / (it.offsetWidth || 1) * 100;
     body.classList.add('gliding');
   }
-  function pose() {
+  // Uma caixa a d CDs do meio: o lugar dela, o véu e a luz do plástico. Quem gira em frente a uma luz parada a vê correr para o
+  // lado contrário, mais forte no meio do caminho. gleam: o quanto ela já estava fora do lugar.
+  function place(d, gleam = 0) {
     const { deep, x1, r1, x2, r2 } = lens;
-    const top = Math.round(pos);
-    for (const b of $('#cd-stack', body)?.children || []) {
-      const d = +b.dataset.at - pos, m = Math.abs(d), way = d < 0 ? -1 : 1;
-      const n1 = Math.min(1, m), n2 = u.clamp(m - 1, 0, 1.3);
-      b.style.transform = `perspective(${deep}px) translateX(${way * (x1 * n1 + (x2 - x1) * n2)}%) rotateY(${-way * (r1 * n1 + (r2 - r1) * n2)}deg) scale(${1 - .22 * n1 - .19 * n2})`;
-      b.style.zIndex = 20 - 2 * Math.abs(b.dataset.at - top);
-      b.shade.style.opacity = .45 * n1 + .29 * n2;
-      // Quem gira em frente a uma luz parada a vê correr para o lado contrário, mais forte no meio do caminho.
-      b.glare.style.translate = -way * n1 * 37 + '%';
-      b.glare.style.opacity = .7 + 1.2 * n1 * (1 - n1) - .3 * n1;
-    }
-    // Entre dois CDs não há um nome só: o de um sai e o do outro entra.
-    const name = $('.cd-name', body);
-    if (name) name.style.opacity = u.clamp(1 - Math.abs(pos - index) * 2.3, 0, 1).toFixed(3);
-    glow();
+    const m = Math.abs(d), way = d < 0 ? -1 : 1;
+    const n1 = Math.min(1, m), n2 = u.clamp(m - 1, 0, 1.3);
+    return {
+      box: { transform: `perspective(${deep}px) translateX(${(way * (x1 * n1 + (x2 - x1) * n2)).toFixed(3)}%) rotateY(${(-way * (r1 * n1 + (r2 - r1) * n2)).toFixed(3)}deg) scale(${(1 - .22 * n1 - .19 * n2).toFixed(4)})` },
+      shade: { opacity: (.45 * n1 + .29 * n2).toFixed(3) },
+      glare: { translate: (gleam * (1 - n1) - way * n1 * 37).toFixed(2) + '%', opacity: (.7 + 1.2 * n1 * (1 - n1) - .3 * n1).toFixed(3) }
+    };
   }
+  // Entre dois CDs não há um nome só: o de um sai e o do outro entra.
+  const name = (at, k) => ({ opacity: u.clamp(1 - Math.abs(at - k) * 2.3, 0, 1).toFixed(3) });
   // A cor do fundo é a do CD do meio e, entre dois, um pouco de cada um. São duas camadas, uma para os lugares pares da estante e
   // outra para os ímpares: cada uma só troca de cor apagada.
   const glows = [...$('.fx-glow').children];
-  function glow() {
-    const at = Math.floor(pos);
-    for (const k of [at, at + 1]) {
-      const el = glows[Math.abs(k) % 2], on = 1 - Math.abs(k - pos);
-      const tint = items[k] ? tintOf(items[k]) : '';
-      if (on > 0 && el.tint !== tint) el.style.setProperty('--tint', el.tint = tint);
-      el.style.opacity = items[k] || !items.length ? on.toFixed(3) : 0; // sem nenhum CD, a cor é a de destaque
-    }
+  const near = (at, side) => Math.floor(at) + (Math.abs(Math.floor(at)) % 2 === side ? 0 : 1); // o lugar que a camada mostra
+  const lit = (at, side) => ({ opacity: items[near(at, side)] || !items.length ? (1 - Math.abs(near(at, side) - at)).toFixed(3) : 0 }); // sem nenhum CD, a cor é a de destaque
+  function hue(at = pos) {
+    glows.forEach((el, side) => {
+      const a = items[near(at, side)], tint = a ? tintOf(a) : '';
+      if (el.tint !== tint && lit(at, side).opacity > 0) el.style.setProperty('--tint', el.tint = tint);
+    });
   }
-  // Para onde está: o CSS assume, com tudo no mesmo ponto.
-  function halt() {
-    cancelAnimationFrame(frame);
-    frame = speed = 0;
-    pos = goal = index;
-    touched = false;
-    if (!moving()) return;
-    body.classList.remove('gliding');
-    for (const b of $('#cd-stack', body)?.children || []) {
+  function glow() {
+    hue();
+    glows.forEach((el, side) => Object.assign(el.style, lit(pos, side)));
+  }
+  // A mais perto do meio fica por cima.
+  function pile() {
+    const top = Math.round(pos);
+    for (const b of cases()) b.style.zIndex = 20 - 2 * Math.abs(b.dataset.at - top);
+  }
+  // Na mão da pessoa, cada peça vai para o lugar dela a cada quadro. A que não saiu do lugar não é tocada.
+  function pose() {
+    for (const b of cases()) {
+      const p = place(b.dataset.at - pos, b.gleam);
+      for (const part in p) for (const k in p[part]) if (b.was?.[part][k] !== p[part][k]) (part === 'box' ? b : b[part]).style[k] = p[part][k];
+      b.was = p;
+    }
+    pile();
+    const it = $('.cd-name', body);
+    if (it) Object.assign(it.style, name(pos, index));
+    glow();
+  }
+  // Tira o que pose escreveu: vale o CSS.
+  function bare() {
+    for (const b of cases()) {
+      b.was = null;
       b.removeAttribute('style');
       b.shade.style.opacity = b.glare.style.translate = b.glare.style.opacity = '';
     }
     $('.cd-name', body)?.removeAttribute('style');
+  }
+  // Solta, o caminho já é conhecido: é calculado de uma vez, e cada peça recebe o seu inteiro (cast). Quem as move é o navegador,
+  // que não espera pela página: montar o próximo CD não segura a estante. A página só acorda quando um CD passa pelo meio.
+  const SPRING = 13;
+  function travel(v) {
+    const a = pos - goal, b = v + SPRING * a;
+    const it = trip = { end: goal, start: null, runs: [], path: [], times: [] };
+    it.at = s => {
+      const x = a + b * s, e = Math.exp(-SPRING * s);
+      return [it.end + x * e, (b - SPRING * x) * e];
+    };
+    const turns = []; // quando a caixa do meio muda, ou a cor de uma das camadas do fundo
+    for (let k = 0, s = 0, half = Math.floor(pos * 2); ; k++, s = k / 120) {
+      const [x, w] = it.at(s);
+      const over = k > 1 && Math.abs(it.end - x) < .002 && Math.abs(w) < .03 || s > 3;
+      if (half !== (half = Math.floor(x * 2)) && !over) turns.push(s);
+      // Um ponto por quadro no começo, quando ela muda mais de velocidade, e um a cada dois depois.
+      if (over || k % (s < .25 ? 2 : 4) === 0) it.times.push(s), it.path.push(over ? it.end : x);
+      if (over) break;
+    }
+    it.s = it.times[it.times.length - 1];
+    const named = (at, left = it.end - at) => Math.abs(left) < 1.5 ? it.end : within(Math.round(at) + Math.sign(left));
+    follow();
+    hue(it.at(1 / 60)[0]);
+    for (const box of cases()) cast(box);
+    bare();
+    pile();
+    const title = $('.cd-name', body);
+    if (title) run(title, at => name(at, named(at)));
+    glows.forEach((el, side) => {
+      run(el, at => lit(at, side));
+      Object.assign(el.style, lit(it.end, side));
+    });
+    const lead = it.runs[it.runs.length - 1];
+    lead.finished.then(() => trip === it && halt(), () => {});
+    // O relógio do caminho é o da tela: começa no primeiro quadro que ela mostrar.
+    lead.ready.then(() => {
+      if (trip !== it) return;
+      it.start = lead.startTime ?? performance.now() - lead.currentTime;
+      for (const r of it.runs) if (r.startTime !== it.start) r.startTime = it.start;
+      for (const s of turns) setTimeout(() => trip === it && ([pos, speed] = it.at(s), follow()), it.start + s * 1000 - performance.now());
+    }, () => {});
+  }
+  function run(el, look) {
+    const a = el.animate(trip.path.map((at, i) => ({ ...look(at, i), offset: trip.times[i] / trip.s })), { duration: trip.s * 1000, id: 'estante' });
+    if (trip.start != null) a.startTime = trip.start;
+    trip.runs.push(a);
+  }
+  function cast(b) {
+    if (b.trip === trip) return;
+    b.trip = trip;
+    const looks = trip.path.map((at, i) => place(b.dataset.at - at, (b.gleam || 0) * (1 - trip.times[i] / trip.s)));
+    run(b, (at, i) => looks[i].box);
+    run(b.shade, (at, i) => looks[i].shade);
+    run(b.glare, (at, i) => looks[i].glare);
+  }
+  // Onde a estante está neste instante do caminho.
+  function here() {
+    if (!trip) return;
+    const s = trip.start == null ? 0 : u.clamp((performance.now() - trip.start) / 1000, 0, trip.s);
+    [pos, speed] = trip.at(s);
+    for (const b of cases()) b.gleam *= 1 - s / trip.s;
+  }
+  function drop() {
+    const it = trip;
+    trip = null;
+    for (const a of it?.runs || []) a.cancel();
+  }
+  // Para onde está: o CSS assume, com tudo no mesmo ponto.
+  function halt() {
+    drop();
+    speed = 0;
+    pos = goal = index;
+    touched = false;
+    if (!moving()) return;
+    body.classList.remove('gliding');
+    for (const b of cases()) b.gleam = 0;
+    bare();
     glow();
     if (rush) (rush = false), page < 0 && current && shelf(0);
     else ripen(260);
   }
   // A lista mudou por fora: o mesmo CD, noutra posição dela.
   function shift(n) {
+    here();
     pos += n;
     goal = within(goal + n);
     if (drag) drag.base += n;
+    if (trip && (trip.end += n) !== goal) queueMicrotask(() => trip && glide(goal)); // o CD aonde ela ia já não existe
   }
   // Põe em destaque o CD que está no meio ou, a menos de dois do fim do caminho, o último: o nome não corre atrás da caixa.
   function follow() {
@@ -473,25 +571,16 @@
       if (touched) X.tap(8);
       R.play('caixa');
     }
-    pose();
+    if (!trip) return pose();
+    pile();
+    hue();
   }
-  function tick(now) {
-    const dt = Math.min(.032, (now - ticked) / 1000), w = 13;
-    ticked = now;
-    for (let k = 0; k < 2; k++) {
-      speed += (w * w * (goal - pos) - 2 * w * speed) * dt / 2;
-      pos += speed * dt / 2;
-    }
-    frame = 0;
-    if (Math.abs(goal - pos) < .002 && Math.abs(speed) < .03) pos = goal;
-    follow();
-    if (pos === goal) return halt();
-    frame = requestAnimationFrame(tick);
-  }
-  // Vai até o CD n, saindo com v CDs por segundo. De muito longe, já parte de perto dele.
-  function glide(n, v = 0) {
+  // Vai até o CD n, saindo com v CDs por segundo ou, no meio de um caminho, com a velocidade que ela já tem. De muito longe, já
+  // parte de perto dele.
+  function glide(n, v) {
     if (page >= 0 || book.hidden || !items.length) return;
     X.stop();
+    here();
     goal = within(n);
     if (goal !== index) initial = false;
     if (still.matches || document.hidden) {
@@ -502,13 +591,12 @@
       return wake();
     }
     if (goal === pos && !moving()) return;
+    drop();
     if (Math.abs(goal - pos) > 7) pos = goal - 7 * Math.sign(goal - pos);
     rush = rush || Math.abs(goal - pos) > 3;
-    speed = v;
     if (!moving()) lift();
     wake();
-    follow();
-    if (!frame) (ticked = performance.now()), (frame = requestAnimationFrame(tick));
+    travel(v ?? speed);
   }
   // Passa n CDs, a partir de onde a estante já ia.
   function spin(n) {
@@ -542,6 +630,8 @@
   range.addEventListener('input', () => {
     const far = +range.value;
     // Atrás do dedo no trilho, a estante nunca fica a mais de três CDs dele.
+    here();
+    drop();
     pos = u.clamp(pos, far - 3, far + 3);
     touched = !UI.FINE;
     rush = true;
@@ -1233,12 +1323,14 @@
     const box = center();
     if (still.matches || !box) return;
     X.stop(); // a caixa que ainda se fechava é uma cópia, parada no meio da tela
-    cancelAnimationFrame(frame);
-    frame = speed = 0;
+    here();
+    drop();
+    speed = 0;
     touched = touch;
     drag.skip = dx;
     drag.base = pos;
     lift();
+    pose();
     drag.unit = box.offsetWidth * lens.x1 / 100;
   }
   function release(e) {

@@ -85,9 +85,12 @@
     Object.assign(el.style, { position: 'absolute', left: r.left - o.left + 'px', top: r.top - o.top + 'px', width: r.width + 'px', height: r.height + 'px' });
     return el;
   }
-  // Uma cópia do que está na tela. cloneNode não leva o desenho dos canvas nem espera as capas abrirem.
+  // Uma cópia do que está na tela. cloneNode não leva o desenho dos canvas, nem o ponto em que a luz da caixa estava, nem espera as
+  // capas abrirem.
   function copy(el) {
     const out = el.cloneNode(true);
+    const [lights, spots] = [el, out].map((x) => (x.matches('.cd-glare') ? [x] : [...x.querySelectorAll('.cd-glare')]));
+    lights.forEach((x, i) => (spots[i].style.transform = getComputedStyle(x).transform));
     const [from, to] = [el, out].map((x) => x.querySelectorAll('canvas'));
     from.forEach((c, i) => {
       const k = Math.min(1, 640 / (c.width || 1)); // a impressão inteira pesaria no celular
@@ -152,6 +155,7 @@
       const y = was.word.top + was.word.height / 2 - box.top - (now.word.top + now.word.height / 2 - box.top) * k;
       move(type, [{ transform: `translate(${x}px,${y}px) scale(${k})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], RIDE, { curve: EVEN });
     } else fade($('#fx-title'), 240, { delay: 120 });
+    KEYS.forEach((s, i) => !was.keys[i].width && now.keys[i].width && fade($(s), 260, { delay: 160 }));
     for (const el of parts('.fx-sub', '.fx-by', '#fx-lyr', '#fx-none')) fade(el, 240, { delay: down ? 160 : 220 });
     if (down) {
       // A bandeja vazia some embaixo do disco que sai.
@@ -174,7 +178,8 @@
     if (was.slab.width) move(prop(at(slab.cloneNode(), was.slab), fx, $('#fx-book')), away, 240);
     if (old) move(prop(at(old, was.cd), fx), away, 240).finished.then(() => old.remove(), () => {});
   }
-  const parts = (...sels) => sels.flatMap((s) => [...fx.querySelectorAll(s)]);
+  // Um grupo sem caixa própria (display: contents, no celular) não se apaga: quem se move são os botões dele.
+  const parts = (...sels) => sels.flatMap((s) => [...fx.querySelectorAll(s)]).flatMap((el) => (getComputedStyle(el).display === 'contents' ? [...el.children] : el));
   // A bandeja e o visor, em volta do disco.
   function around(ms, delay) {
     for (const pseudoElement of RINGS) move(deck, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], ms, { delay, pseudoElement });
