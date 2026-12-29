@@ -1895,6 +1895,7 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 - **A capa viaja.** Do cartão que a pessoa abriu, ela vai até o alto da tela dele, em 0,4 s, e do mini player até **Tocando agora**. Voltar é o mesmo caminho.
 - **Cartões e músicas respondem ao dedo.** Com o dedo parado, o cartão encolhe e escurece, e a linha ganha um fundo, antes de a outra tela aparecer. Encostar para rolar não acende nada.
 - **Mais músicas à vista.** Ao abrir um álbum, um artista, uma playlist ou as Curtidas no celular, a capa é menor e o cabeçalho, mais junto. Antes de rolar, cabem 4 músicas inteiras em 360 × 780, e cabia 1; em 390 × 844, 5, e cabiam 2; em 412 × 915, 6, e cabiam 3.
+- **Na página dos amigos,** as imagens foram refeitas. A do Modo CD mostra a caixa aberta, com o disco solto do berço, porque na estante ela agora fica fechada: `tools/telas.mjs` para a passagem nesse quadro.
 
 **Decisões**
 
