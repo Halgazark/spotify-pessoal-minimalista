@@ -7,9 +7,9 @@ on:
 permissions:
   contents: write
 jobs:
-  telas:
+  motores:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -17,14 +17,15 @@ jobs:
         with: { node-version: 22 }
       - run: |
           npm install --prefix /tmp/pw playwright@1.63.0
-          npx --prefix /tmp/pw playwright install --with-deps chromium
+          npx --prefix /tmp/pw playwright install --with-deps webkit firefox
       - run: |
           git worktree add -f /tmp/v $(cat telas/versao.txt)
-          cd /tmp/v && node tools/telas.mjs
+          node telas/motores.mjs /tmp/v webkit /tmp/saida || true
+          node telas/motores.mjs /tmp/v firefox /tmp/saida || true
         env:
           PLAYWRIGHT: /tmp/pw/node_modules/playwright
           LANG: C.UTF-8
       - run: |
           git config user.name medidas; git config user.email noreply@anthropic.com
-          git checkout --orphan saida; git rm -rfq . ; cp /tmp/v/amigos/img/* . ; git add -A; git commit -qm "Telas de trabalho ($GITHUB_SHA)"
+          git checkout --orphan saida; git rm -rfq . ; cp /tmp/saida/* . ; git add -A; git commit -qm "Motores ($GITHUB_SHA)"
           git push -f origin HEAD:refs/heads/claude/trilha-telas
