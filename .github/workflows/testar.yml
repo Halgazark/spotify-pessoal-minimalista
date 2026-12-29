@@ -1,0 +1,45 @@
+# Só neste ramo de trabalho: roda os testes do projeto no commit de testar/ref.txt. Não publica nada e não entra na main.
+name: testar
+on:
+  push:
+    branches: ['claude/trilha-medidas']
+    paths: ['testar/**']
+permissions:
+  contents: read
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    outputs:
+      itens: ${{ steps.x.outputs.itens }}
+      ref: ${{ steps.x.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: x
+        run: |
+          echo "itens=$(jq -R . testar/itens.txt | jq -cs .)" >> $GITHUB_OUTPUT
+          echo "ref=$(cat testar/ref.txt)" >> $GITHUB_OUTPUT
+  teste:
+    needs: lista
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        item: ${{ fromJson(needs.lista.outputs.itens) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.lista.outputs.ref }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          pip install -q mutagen pillow
+      - run: JUNTOS=1 node tests/todos.mjs ${{ matrix.item }}
+        env:
+          PLAYWRIGHT: /tmp/pw/node_modules/playwright
+          CAPTURAS: /tmp/capturas
+          LANG: C.UTF-8
+      - if: always()
+        run: tail -n 60 /tmp/trilha-testes/*.txt || true
