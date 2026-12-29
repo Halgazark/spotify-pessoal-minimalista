@@ -962,6 +962,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   let finger = false;
   const lift = (e) => {
     finger = e.touches.length > 0;
+    unpress(e.type === 'touchend');
     e.currentTarget.removeEventListener('touchend', lift);
     e.currentTarget.removeEventListener('touchcancel', lift);
   };
@@ -969,6 +970,39 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     finger = true;
     e.target.addEventListener('touchend', lift, { passive: true });
     e.target.addEventListener('touchcancel', lift, { passive: true });
+    pressOn(e);
+  }, { passive: true, capture: true });
+  // O cartão e a linha da música respondem ao dedo antes de a outra tela aparecer (2.3, .press no app.css). Só com ele
+  // parado há 60 ms: quem encosta para rolar, ou para parar uma rolagem, não vê nada acender. Um toque mais curto que isso
+  // acende ao soltar, pelo tempo de se ver.
+  const SEEN = 110;
+  let press = null; // { el, x, y, timer, at: quando acendeu }
+  let rolled = 0;
+  function pressOn(e) {
+    unpress();
+    const el = e.touches.length === 1 && performance.now() - rolled > 120 && e.target.closest('.card, .best, .genre, .lib-item, .tr');
+    const btn = el && e.target.closest('button'); // os outros botões dentro deles (⋯, tocar) já respondem por si
+    if (!el || (btn && btn !== el && el.contains(btn) && !btn.matches('.c-link'))) return;
+    const { clientX: x, clientY: y } = e.touches[0];
+    press = { el, x, y, at: 0, timer: setTimeout(() => (press.at = performance.now(), el.classList.add('press')), 60) };
+  }
+  function unpress(tapped) {
+    const was = press;
+    press = null;
+    if (!was) return;
+    clearTimeout(was.timer);
+    if (tapped && !was.at) was.el.classList.add('press');
+    const left = tapped ? SEEN - (was.at && performance.now() - was.at) : 0;
+    const off = () => (!press || press.el !== was.el) && was.el.classList.remove('press');
+    if (left > 0) setTimeout(off, left);
+    else off();
+  }
+  addEventListener('touchmove', (e) => {
+    if (press && Math.hypot(e.touches[0].clientX - press.x, e.touches[0].clientY - press.y) > 6) unpress();
+  }, { passive: true, capture: true });
+  addEventListener('scroll', () => {
+    rolled = performance.now();
+    unpress();
   }, { passive: true, capture: true });
   // Encostar o dedo num controle deslizante já muda o valor dele: o navegador não espera para saber se vem um
   // arrasto. Quem só queria rolar a tela a partir dali mudava a curva, a intensidade ou o ponto da música. Aqui o valor

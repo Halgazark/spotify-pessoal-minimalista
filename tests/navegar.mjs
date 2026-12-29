@@ -6,8 +6,9 @@
 // celular, que sempre leva a algum lugar, mesmo numa tela aberta direto; a ordem das listas, em botões lado a lado no
 // computador e num menu no celular; os atalhos da Biblioteca com a conta de cada um; o + só onde ele é usado; o clique
 // no campo de busca; os menus, que não repetem o que já está à vista nem levam para a tela em que a pessoa está; a
-// barra do player, em que a capa abre "Tocando agora" e nada passa por cima de nada, em nenhuma largura; e os gêneros,
-// em cartões neutros, com a mesma cor em todos os lugares.
+// barra do player, em que a capa abre "Tocando agora" e nada passa por cima de nada, em nenhuma largura; os gêneros,
+// em cartões neutros, com a mesma cor em todos os lugares; e, no celular (2.3), a resposta do cartão e da linha ao dedo e
+// quantas músicas já aparecem ao abrir um álbum.
 
 import { start, ok, PC, PHONE } from './navegador.mjs';
 
@@ -385,6 +386,76 @@ async function celular() {
     ok(new Set(all.map((x) => x.bg)).size === 1, 'um fundo só: ' + [...new Set(all.map((x) => x.bg))]);
     const bad = all.filter((x) => x.text !== x.name || x.count || x.label !== spoken(x) || x.cut || x.h < 44);
     ok(!bad.length, JSON.stringify(bad));
+  });
+
+  await step('o cartão e a linha da música respondem ao dedo parado, antes de a tela mudar; rolar não acende nada', async () => {
+    await js(() => V.ui.go('albuns'));
+    const b = await p.locator('#view .card').first().boundingBox();
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await g.touch('touchStart', x, y);
+    await until(() => { const c = document.querySelector('#view .card.press'); return c && +getComputedStyle(c).opacity < 0.75 && getComputedStyle(c).transform.startsWith('matrix(0.95'); }, null, 'o cartão encolher e escurecer com o dedo parado');
+    ok(await js(() => V.ui.route.v === 'albuns'), 'a tela só muda ao soltar');
+    await g.touch('touchEnd');
+    await until(() => V.ui.route.v === 'album', null, 'soltar abrir o álbum');
+    // O resto com toques montados aqui: quanto o dedo espera não depende de quanto o computador está ocupado.
+    const got = await js(async () => {
+      const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+      const touch = (type, el, dy = 0) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [new Touch({ identifier: 1, target: el, clientX: 100, clientY: 300 + dy })] }));
+      const row = document.querySelector('.tl .tr');
+      const lit = () => row.classList.contains('press');
+      const res = {};
+      await wait(200); // a rolagem da tela que acabou de abrir
+      const calm = getComputedStyle(row).backgroundColor;
+      touch('touchstart', row);
+      await wait(20);
+      touch('touchmove', row, -9);
+      await wait(120);
+      res.rolar = lit();
+      touch('touchend', row);
+      touch('touchstart', row);
+      await wait(260);
+      res.segurar = lit() && getComputedStyle(row).backgroundColor !== calm;
+      touch('touchmove', row, -9);
+      res.desistir = lit();
+      touch('touchend', row);
+      touch('touchstart', row);
+      touch('touchend', row);
+      res.rapido = lit();
+      await wait(200);
+      res.depois = lit();
+      touch('touchstart', row.querySelector('.mo'));
+      await wait(120);
+      res.menu = lit();
+      touch('touchend', row.querySelector('.mo'));
+      document.querySelector('#main').dispatchEvent(new Event('scroll'));
+      touch('touchstart', row); // o dedo que para uma rolagem
+      await wait(100);
+      res.parar = lit();
+      touch('touchend', row);
+      return res;
+    });
+    ok(JSON.stringify(got) === JSON.stringify({ rolar: false, segurar: true, desistir: false, rapido: true, depois: false, menu: false, parar: false }), JSON.stringify(got));
+  });
+
+  await step('ao abrir um álbum, um artista, uma playlist ou as Curtidas, as músicas já estão à vista, e o tipo da página continua para o leitor de tela', async () => {
+    const pages = await js(() => {
+      const id = (m, name) => [...m.values()].find((x) => (x.title || x.name) === name).id;
+      return [['Álbum', { v: 'album', id: id(V.lib.albums, 'Janela Aberta') }], ['Playlist', { v: 'playlist', id: id(V.lib.playlists, 'Todas') }], ['Coleção', { v: 'curtidas' }], ['Artista', { v: 'artista', id: id(V.lib.artists, 'Ana Lume') }]];
+    });
+    const bad = [];
+    for (const [width, height, songs] of [[360, 780, 4], [412, 915, 6]]) {
+      await p.setViewportSize({ width, height });
+      for (const [kind, r] of pages) {
+        await js((r) => V.ui.go(r), r);
+        // Quantas linhas inteiras cabem entre a primeira e o mini player (os exemplos têm 3 músicas por álbum).
+        const n = await js(() => Math.floor((document.querySelector('#main').getBoundingClientRect().bottom - document.querySelector('.tl-body').getBoundingClientRect().top) / 56));
+        const want = kind === 'Artista' ? songs - 1 : songs; // com o título "Populares" no meio
+        if (n < want) bad.push(`${kind} em ${width} × ${height}: ${n} músicas à vista, e não ${want}`);
+        const said = await p.locator('.hero').ariaSnapshot();
+        if (!said.includes(kind) || (await js(() => document.querySelector('.hero .kind').offsetWidth)) > 1) bad.push(`${kind}: ${said}`);
+      }
+    }
+    ok(!bad.length, bad.join(' | '));
   });
   await g.close();
 }

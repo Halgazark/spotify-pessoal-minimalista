@@ -431,6 +431,14 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .lib-item .nm { font-weight: 700; overflow-wrap: anywhere; }
 .lib-item .sb { color: var(--mute); font-size: 13.5px; }
 
+/* A resposta ao dedo (2.3): .press vem de ui.js, com ele parado no cartão ou na linha. A ida é rápida, e a volta, mais calma. */
+@media (pointer: coarse) {
+  .card { transition: background-color .2s, transform .2s ease-out, opacity .2s; }
+  .card.press { transform: scale(.955); opacity: .72; transition-duration: .11s; }
+  .tr, .lib-item, .genre, .best { transition: background-color .26s; }
+  :is(.tr, .lib-item, .genre, .best).press { background: var(--press); transition-duration: .09s; }
+}
+
 /* avisos */
 .note { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border-radius: 12px; background: var(--panel); }
 .note > .ic { color: var(--accent); } /* só o ícone do aviso; o dos botões segue a cor do botão */
@@ -2201,7 +2209,7 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
   .top:not([data-v="biblioteca"]) #add-btn { display: none; }
   /* O nome da tela já está na barra do alto: aqui ele fica só para os leitores de tela. */
   .page-h { padding-top: 0; }
-  :is(.page-h, #ez[data-none]) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  :is(.page-h h1, #ez[data-none] h1, .hero .kind) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .page-h .sub { margin-top: 0; }
   .page-h:not(:has(.sub, :nth-child(2))) + * { margin-top: 0; }
   .page-h > div:first-child { flex: 1; }
@@ -2222,12 +2230,16 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
   .bar .play.mini { position: relative; display: inline-grid; width: 44px; height: 44px; background: none; color: var(--ink); }
   .bar .play.mini .ic { width: 26px; height: 26px; }
   .view > * + * { margin-top: 22px; }
-  .hero { flex-direction: column; align-items: center; text-align: center; padding-top: 16px; gap: 18px; }
-  .hero .h-art { width: min(62vw, 260px); }
+  /* Capa menor e tudo mais junto: ao abrir um álbum, o que se quer ver são as músicas (2.3). O tipo da página ("Álbum",
+     "Playlist") fica só para os leitores de tela, junto com o h1 das outras telas. */
+  .hero { flex-direction: column; align-items: center; text-align: center; padding-block: 6px 10px; gap: 12px; }
+  .hero .h-art { width: min(46vw, 190px); }
   .hero .meta { justify-content: center; }
-  .hero .meta .q { flex-basis: 100%; margin-top: 2px; }
+  .hero .meta .q { flex-basis: 100%; }
   .hero .meta .q::before { content: none; }
-  .hero h1 { margin-top: 4px; }
+  .hero h1 { margin: 0 0 6px; }
+  .hero + * { margin-top: 4px; }
+  .hero + .actions + * { margin-top: 10px; }
   .tl-h, .tl .al { display: none; }
   /* A capa de cada linha começa na mesma margem dos títulos; o fundo de quem está tocando ou marcada passa dela. */
   .tl { margin-inline: -12px; }
@@ -2464,6 +2476,7 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .card.press { transform: none; } /* só a opacidade responde ao dedo */
   .booting { opacity: 1; }
 }
 /* Alto contraste do Windows: o sistema tira os fundos e as sombras, e sumia o que só existe assim (a barra de tempo,
