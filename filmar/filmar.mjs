@@ -88,7 +88,7 @@ const load = '.cd-actions [data-book=load]';
 const click = (sel) => p.evaluate((s) => { V.fluxo.stir(); V.fluxo.stir(); const el = document.querySelector(s); el.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' })); }, sel);
 
 async function film(scene, ms, act, { every = 5 } = {}) {
-  if (only && !only.split(',').includes(scene)) { await act(true); await sleep(2600); return; }
+  if (only && !only.split(',').includes(scene)) { await act(true); await sleep(2200); return; }
   const dir = `/tmp/quadros/${name}-${size}-${scene}`;
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
   await p.evaluate(() => __clock.start());
@@ -134,7 +134,7 @@ await film('voltar', 1700, () => click('#fx-books'), { every: 3 });
 await sleep(500);
 await film('ir', 1700, () => click('#fx-visual'), { every: 3 });
 await sleep(900);
-await film('girando', 6000, async () => {}, { every: 20 });
+await film('girando', 3000, async () => {}, { every: 10 });
 await film('arrastar-disco', 1500, async (skip, frame) => { await drag('#fx-deck', phone ? 200 : 680, phone ? 120 : 560, phone ? 260 : 250, 14, frame); }, { every: 4 });
 await sleep(400);
 await click('#fx-books'); await sleep(1700);

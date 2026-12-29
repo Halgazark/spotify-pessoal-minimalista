@@ -15,6 +15,7 @@ jobs:
       matrix:
         tela: [celular, computador]
         versao: [nova]
+        cenas: ['estante,ouvir', 'voltar,ir', 'luz-parada,girando', 'arrastar-disco,ouvir-outro', 'ir-outro,voltar-outro,encarte-abre,encarte-fecha', 'trocar-disco,classica-album,classica-voltar']
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -29,13 +30,13 @@ jobs:
           [ -z "$c" ] && exit 0
           git worktree add -f /tmp/v $c
           mkdir -p saida
-          node filmar/filmar.mjs /tmp/v ${{ matrix.versao }} "$PWD/saida" ${{ matrix.tela }} "$(cat filmar/cenas.txt)"
+          node filmar/filmar.mjs /tmp/v ${{ matrix.versao }} "$PWD/saida" ${{ matrix.tela }} "${{ matrix.cenas }}"
           ls -la saida
         env:
           PLAYWRIGHT: /tmp/pw/node_modules/playwright
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'filme-${{ matrix.versao }}-${{ matrix.tela }}', path: saida, retention-days: 3, if-no-files-found: ignore }
+        with: { name: 'filme-${{ matrix.versao }}-${{ matrix.tela }}-${{ strategy.job-index }}', path: saida, retention-days: 3, if-no-files-found: ignore }
   juntar:
     needs: filmar
     if: always()
