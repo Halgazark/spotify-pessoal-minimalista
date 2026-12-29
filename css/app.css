@@ -1454,7 +1454,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx-empty { padding: 24px 12px; color: var(--fx-soft); font-size: 16px; text-align: center; }
 
 /* ---------- o disco (cd.js) ---------- */
-.fx, .cd-find {
+.fx, .cd-find, .lay-pv.fl {
   --case: #111115;
   --steel-edge: #595a61;
   --steel: #b9b9c2;
@@ -1478,9 +1478,6 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
 }
 .fx-cd { box-shadow: 0 1px 2px var(--case), 0 3px 0 var(--steel-edge), 0 7px 12px var(--shade), 0 24px 48px -10px var(--shade); }
-.cd-optic {
-  mask-image: radial-gradient(circle closest-side, var(--case) 12%, var(--shade) 12.5% 27%, var(--case) 28% 100%);
-}
 .cd-ink { color: var(--case); }
 .cd-trace, .cd-arc { width: 100%; height: 100%; opacity: 0; }
 /* Marcas curtas da prensagem no aro e na borda. Giram junto com a tinta, sob a luz fixa. */
@@ -1494,12 +1491,11 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 @media (prefers-reduced-motion: no-preference) {
   .fx-art.playing .fx-cd.exposed .cd-rotor { will-change: transform; }
 }
-/* Diâmetro de 15 mm em 120. O eixo troca de acabamento sem deslocar a imagem. */
-.cd-optic::after, .quiet .fx-art::after {
+/* O eixo, com 15 mm em 120: girando, as três presilhas viram um anel claro, sem deslocar a imagem (tools/cd.mjs). */
+.cd-optic::after {
   background: radial-gradient(circle closest-side,
-    var(--case) 24%, var(--deck-edge) 57%, var(--steel-edge) 60%,
-    var(--deck-dark) 65% 71%, var(--deck-edge) 75%, var(--steel-edge) 81%,
-    var(--deck-edge) 89%, var(--deck-dark) 95%, var(--steel) 99%, transparent);
+    var(--steel) 10%, color-mix(in srgb, var(--steel), var(--steel-edge)) 26%, var(--deck-edge) 28% 52%,
+    var(--steel-edge) 62% 82%, var(--case) 92%, var(--deck-dark) 95% 99%, transparent);
 }
 .cd-optic::after { content: ""; position: absolute; inset: 43.75%; border-radius: 50%; opacity: 0; transition: opacity .18s ease-out; }
 .playing .cd-optic::after { opacity: 1; }
@@ -1514,7 +1510,14 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx:not(.open, .folio) .fx-art::after {
   content: ""; position: absolute; z-index: -1; inset: max(-4px, -1.7%); border-radius: 50%; background-color: var(--deck-dark); pointer-events: none;
 }
-.fx.quiet:not(.open, .folio) .fx-art::after { background-position: center; background-size: 14% 14%; background-repeat: no-repeat; }
+/* Parado, o eixo da bandeja é o mesmo que aparece no furo do disco: três presilhas claras em volta do pino. */
+.fx.quiet:not(.open, .folio) .fx-art::after {
+  background-image: radial-gradient(circle closest-side,
+      var(--steel) 10%, color-mix(in srgb, var(--steel), var(--steel-edge)) 26%, var(--deck-edge) 28%, var(--case) 54%,
+      transparent 56% 88%, var(--case) 90%, var(--steel-edge) 93% 96%, var(--deck-dark) 99%),
+    repeating-conic-gradient(from 89deg, var(--steel-glow) 0 17deg, var(--case) 0 120deg);
+  background-position: center; background-size: 14% 14%; background-repeat: no-repeat;
+}
 /* O visor de segmentos */
 .cd-display { display: none; }
 .fx:not(.open, .folio) .loaded .cd-display {

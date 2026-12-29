@@ -37,24 +37,24 @@ for (let j = 0; j < n; j++) {
       l = (r < .972 ? 102 : r < .977 ? 238 : r < .984 ? 161 : r < .988 ? 84 :
         r < .993 ? 215 : r < .997 ? 251 : 90) + light * .87 - y * 27;
     } else {
-      // Pista de identificação e janela do cubo, com furo de 15 mm em um CD de 120 mm.
-      l = 120 + light * 1.65 + noise + 42 * cos(7 * a);
-      if (r > .361) l = r > .364 ? 222 : 84;
-      else if (r > .325) {
-        if (sin(499 * a + sin(103 * a) * 4) > .2 && cos(8 * a) > -.12) l -= 64;
-      } else if (r > .283) l += 47;
-      else if (r > .273) l = (r > .279 ? 50 : 226) + light;
-      else if (r > .125) {
-        l = 49 + light * .37 + 13 * cos(3 * a - .6) + 15 * r + noise;
-        l += 48 * gauss(sin(a + .5) * 6) + 17 * gauss(sin(a + .4) * 9);
-        for (const rim of [.14, .187, .214, .263]) {
-          l += 137 * gauss((r - rim) * 428) - 60 * gauss((r - rim - .004) * 388);
-        }
-      } else {
-        l = 17 + noise - 52 * y;
-        if (r > .119) l = 106 + light * 2;
-        else if (r > .089 && cos(a * 3 - .4) > .85) l = 140 + light * 1.9 - 1200 * (r - .1);
-        else if (r < .083) l = 26 + 14 * cos(a + 1.6) + noise + 7 * cos(8 * a) + 70 * gauss((r - .079) * 370);
+      // Policarbonato transparente do furo até a pista espelhada (2.3): um anel de empilhar, um risco de luz e nada mais. As
+      // medidas são as de um CD de 120 mm: furo de 15 (r .125), anel de 34 (r .283) e a pista onde a impressão começa.
+      const wedge = gauss(sin(a - .72) * 3.2) + .75 * gauss(sin(a + .92) * 4.5);
+      if (r > .374) l = 118 + light * .5;                                       // onde a tinta começa
+      else if (r > .322) {                                                       // pista espelhada, estreita e sem cromado
+        l = 128 + light * .75 + 6 * cos(5 * a) + noise;
+        if (r > .338 && r < .352 && sin(499 * a + sin(103 * a) * 4) > .35 && cos(a * 2.4 + 2.2) > .55) l -= 34;
+        l += 46 * gauss((r - .325) * 300) - 40 * gauss((r - .371) * 300);
+      } else if (r > .125) {                                                     // plástico: deixa ver a bandeja
+        l = 74 + 58 * wedge + noise * .7;
+        l += 86 * gauss((r - .283) * 260) - 46 * gauss((r - .291) * 260);        // anel de empilhar, 34 mm
+        l += 52 * gauss((r - .135) * 260);                                       // borda do furo
+      } else {                                                                   // eixo com três esferas
+        l = 34 + 46 * (1 - r / .125) + light * .35 + noise * .6;
+        const k = cos(a * 3 - .4);
+        if (r > .07 && r < .11 && k > .9) l = 176 + 60 * gauss((r - .085) * 60);
+        if (r > .118) l = 12;
+        if (r < .034) l = 120 + 70 * gauss((r - .012) * 60);
       }
     }
     const index = (j * n + i) * 3;
