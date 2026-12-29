@@ -1517,7 +1517,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 }
 /* A luz no disco: dois pares de leques, nos mesmos ângulos dos que o metal já traz (cd.webp), por cima da tinta. Num CD de verdade,
    eles apontam para a lâmpada e não giram com ele: parecem parados, e só tremem um pouco, porque nenhum disco gira bem plano.
-   Aqui, os leques e o metal balançam 3 graus, juntos, porque a luz é uma só. Quando o disco sai do lugar, a lâmpada fica
+   Aqui, os leques e o metal balançam 7 graus para cada lado, juntos, porque a luz é uma só. Quando o disco sai do lugar, a lâmpada fica
    para o outro lado, e o conjunto vira com ele (passagens.js, lean). No mini player, mais longe dela, ele já está virado. */
 .fx:is(.folio, .open) .cd-light { rotate: 21deg; }
 .cd-light i {
@@ -1540,8 +1540,8 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 /* Um pêndulo: só para nas duas pontas, e não ao passar pelo meio. */
 @keyframes cd-sway {
   0% { animation-timing-function: cubic-bezier(.39, .58, .57, 1); }
-  25% { transform: rotate(3deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
-  75% { transform: rotate(-3deg); animation-timing-function: cubic-bezier(.47, 0, .75, .72); }
+  25% { transform: rotate(7deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  75% { transform: rotate(-7deg); animation-timing-function: cubic-bezier(.47, 0, .75, .72); }
 }
 /* O eixo, com 15 mm em 120: girando, as três presilhas viram um anel claro, sem deslocar a imagem (tools/cd.mjs). */
 .cd-optic::after {

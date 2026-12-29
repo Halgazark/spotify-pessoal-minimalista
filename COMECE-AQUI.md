@@ -12,6 +12,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+A [versão **2.5**](docs/HISTORICO.md#versão-25) refaz a luz dos CDs. O brilho na caixa agora é o reflexo de uma janela: vai junto com a caixa quando você passa um CD, sai pela borda e para com ela. No disco que toca, as cores apontam para uma luz só e se movem menos.
+
 A [versão **2.4.1**](docs/HISTORICO.md#versão-241) acalma o reflexo das caixas na estante: ele só anda quando a caixa anda, com o dedo ou girando até o lugar dela.
 
 A [versão **2.4**](docs/HISTORICO.md#versão-24) deixa a Trilha mais leve, principalmente ao passar os CDs na estante. O reflexo agora se move: a luz corre no plástico das caixas e balança no disco que toca. E o CD que está tocando fica no aparelho: de volta à **Coleção**, ele desce girando até o player pequeno, em vez de voltar para a caixa.
