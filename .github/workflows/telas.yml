@@ -17,11 +17,11 @@ jobs:
         with: { node-version: 22 }
       - run: |
           npm install --prefix /tmp/pw playwright@1.63.0
-          npx --prefix /tmp/pw playwright install --with-deps webkit firefox
+          npx --prefix /tmp/pw playwright install --with-deps webkit
       - run: |
-          git worktree add -f /tmp/v $(cat telas/versao.txt)
-          node telas/motores.mjs /tmp/v webkit /tmp/saida || true
-          node telas/motores.mjs /tmp/v firefox /tmp/saida || true
+          git worktree add -f /tmp/v $(cat telas/versao.txt); git worktree add -f /tmp/v23 7e24f8f
+          NOME=nova node telas/motores2.mjs /tmp/v webkit /tmp/saida || true
+          NOME=v23 node telas/motores2.mjs /tmp/v23 webkit /tmp/saida || true
         env:
           PLAYWRIGHT: /tmp/pw/node_modules/playwright
           LANG: C.UTF-8
