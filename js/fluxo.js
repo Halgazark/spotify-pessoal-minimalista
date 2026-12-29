@@ -48,6 +48,7 @@
   const UI = V.ui;
   const W = V.verso;
   const X = V.passagens;
+  const R = V.ruidos;
   const fx = $('#fx');
   const deck = $('#fx-deck');
   const seek = $('#fx-seek');
@@ -78,6 +79,7 @@
   }
   F.visual = (style) => {
     if (style === UI.settings.visual && !whole && !F.open) return;
+    if (style === 'encarte') F.skip();
     if (seating && style === 'encarte') X.stop(); // o disco que sai não pode passar por cima da Coleção
     F.encarte?.clearReturn();
     if (whole) setWhole(false);
@@ -209,18 +211,73 @@
     visor.classList.toggle('saying', !!text);
   }
   const hush = () => say('');
-  function total() {
+  function count() {
     const tracks = number();
     const sum = tracks.reduce((n, id) => n + (L.tracks.get(id)?.duration || 0), 0);
-    if (tracks.length < 2) return hush();
-    say(two(tracks.length) + ' faixas' + (sum ? ' ' + u.fmtTime(sum) : ''));
+    say(tracks.length < 2 ? '' : two(tracks.length) + ' faixas' + (sum ? ' ' + u.fmtTime(sum) : ''));
+  }
+  function total() {
+    count();
     saying = setTimeout(hush, 1100);
+  }
+
+  /* ---------- o fim do CD ---------- */
+  // Em Tocando, o fim de um CD inteiro se vê no aparelho: o disco freia, o visor diz o que ele tem, e tocar de novo fica no lugar
+  // do verso. A última faixa continua na tela (P.over, em player.js). Nos outros lugares, quem diz é o aviso (ui.js).
+  P.ending = (src) => F.on && !UI.cdPage && !mini() && !whole && ['album', 'playlist', 'liked', 'mix'].includes(src?.type);
+  let ended = false;
+  function finish() {
+    if (ended === P.over) return;
+    ended = P.over;
+    hush();
+    if (ended) {
+      saying = setTimeout(count, 760); // o tempo de ele parar
+      R.play('freia');
+      R.play('laser', .62, 4);
+    }
+    $('#fx-live').textContent = ended ? 'O CD terminou.' : '';
+    paintLyr();
   }
 
   /* ---------- a troca do disco ---------- */
   // O que tocava sai por um lado e o outro entra pelo outro, quando a impressão dele está pronta: quem olha nunca vê um disco
   // sem nada impresso. Entre duas músicas do mesmo CD, ele continua na bandeja.
   let seating = false; // ainda entrando: só gira depois de assentar
+  let reading = false; // a música espera o aparelho ler o disco (P.waiting): ele já gira, e o visor diz o que achou
+  F.READ = 620; // ms: LENDO e, depois, as faixas e os minutos
+  // O disco que a pessoa tirou da caixa (encarte.js) está a caminho da bandeja, ou assentou nela.
+  F.seat = (on) => {
+    seating = on;
+    if (P.waiting) {
+      reading = true;
+      say(on ? ' ' : 'Lendo'); // apagado, até haver o que ler
+      if (!on) {
+        saying = setTimeout(total, F.READ);
+        // O motor e a lente somem antes da primeira nota. Se a cena atrasou, soa o que ainda couber.
+        const left = (P.waiting - performance.now()) / 1000 - .2;
+        if (left > .3) {
+          R.play('giro', 0, Math.min(1, left));
+          R.play('laser', .12);
+        }
+        if (left > .54) R.play('laser', .42, 3);
+      }
+    }
+    kick();
+  };
+  // Sem esperar mais. Um toque em qualquer lugar pula a leitura, e sair de Tocando também. Um botão faz o que ele faz, e a
+  // música entra junto.
+  // Sair com o CD no fim é tirar o fim da tela.
+  F.skip = () => (P.waiting ? P.play() : P.rewind());
+  document.addEventListener('click', (e) => {
+    if (!P.waiting) return;
+    const own = e.detail < 2 && e.target.closest('button, a, input, [role="link"]');
+    if (own && !own.matches('#fx-play, #fx-visor')) return void setTimeout(F.skip);
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.detail > 1) return; // o segundo de um toque duplo em Ouvir não pula nada
+    X.stop();
+    P.play();
+  }, true);
   let lastSrc = null; // de onde vinha a música de antes, e em que ponto da lista: diz o lado por que o disco entra
   let lastPos = 0;
   // A impressão do próximo disco já vai ficando pronta.
@@ -241,6 +298,7 @@
     const at = performance.now();
     const ready = cd.label(t);
     seating = true;
+    reading = false;
     say('Lendo');
     X.after(() => {
       seating = false;
@@ -305,7 +363,7 @@
     if (!s || e.pointerId !== s.pid) return;
     if (!s.on) {
       slide = null;
-      if (ok && !s.calm) rest(true);
+      if (ok && !s.calm && !P.waiting) rest(true);
       return;
     }
     const [t0, d0] = s.hist[0];
@@ -367,7 +425,7 @@
       seek.setAttribute('aria-valuenow', String(Math.min(Math.round(cur), Math.round(dur))));
       seek.setAttribute('aria-valuetext', `${u.fmtTime(cur)} de ${u.fmtTime(dur)}`);
     }
-    const playing = P.isPlaying();
+    const playing = P.isPlaying() || (reading && !seating);
     deck.classList.toggle('playing', playing);
     if (painted && !document.hidden && UI.settings.visual === 'tocando' && !F.open && !whole && !reduce.matches) {
       if (cd.frame(now, playing && !seating, elapsedTime)) busy = true;
@@ -464,7 +522,7 @@
   let offWhole = null;
   const all = $('#fx-all');
   W.rolo(all, { on: () => F.on && !UI.cdPage && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
-  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !UI.cdPage && !whole && lyrOn && !mini() });
+  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !UI.cdPage && !whole && lyrOn && !mini() && !P.over });
   const caption = W.legenda($('#fx-verso'), { on: () => F.on && !UI.cdPage && !whole && lyrOn && mini() && !fx.classList.contains('reading') });
   // Em Letras só o papel mostra os versos. O mini player fica compacto enquanto se folheia o encarte.
   F.reading = on => {
@@ -494,9 +552,11 @@
     seekRole();
     // Sem letra, no lugar dela fica o que dá para fazer: procurar por ela, escolher um CD ou trazer as primeiras músicas.
     const t = current();
-    const say = t ? !has && V.letras.stateOf(t) && V.letras.whyNot(t) : L.tracks.size ? 'Escolher um CD' : 'Adicionar músicas';
+    const say = P.over ? 'O CD terminou. ' : t ? !has && V.letras.stateOf(t) && V.letras.whyNot(t) : L.tracks.size ? 'Escolher um CD' : 'Adicionar músicas';
     none.hidden = !say;
-    if (none.textContent !== (say || '')) none.textContent = say || '';
+    if (none.firstChild?.data !== say) none.textContent = say || '';
+    if (P.over && !none.lastElementChild) none.insertAdjacentHTML('beforeend', '<b>Tocar de novo</b>');
+    none.classList.toggle('over', P.over);
     none.classList.toggle('btn', !t);
     none.classList.toggle('primary', !t);
     if (t || L.tracks.size) delete none.dataset.act;
@@ -504,13 +564,15 @@
     W.paint();
   }
   none.addEventListener('click', () => {
-    if (P.current) V.letras.ask(P.current);
+    if (P.over) P.play(), refocus('#fx-play');
+    else if (P.current) V.letras.ask(P.current);
     else if (!none.dataset.act) F.visual('encarte');
   });
   // Abre ou fecha a letra inteira.
   function setWhole(on) {
     on = !!on;
     if (whole === on) return;
+    if (on) F.skip();
     if (on && F.open) F.rio.rise(false);
     whole = on;
     stir();
@@ -721,6 +783,8 @@
   /* ---------- abrir, fechar e escolher a interface ---------- */
   const visible = (el) => el && el.offsetParent !== null && el;
   F.suspend = () => {
+    F.skip();
+    R.hush();
     clearTimeout(restT);
     X.stop();
     cd.freeze();
@@ -741,7 +805,7 @@
     UI.closeMenu();
     F.on = on;
     if (on) {
-      if (!$('#np').hidden) UI.closeNp();
+      if (!$('#np').hidden) UI.closeNp(true);
       opener = document.activeElement;
       fx.classList.toggle('instant', !!o.instant);
       showVisual();
@@ -756,6 +820,8 @@
       if (!o.instant) refocus('#fx-back', UI.settings.visual === 'encarte' ? '#fx-books' : '#fx-play', '#fx-menu');
       stir();
     } else {
+      F.skip();
+      R.hush();
       X.stop();
       F.encarte?.clearReturn();
       F.rio.reset();
@@ -835,6 +901,12 @@
   V.on('track', () => F.on && paint());
   let quietT = 0;
   V.on('state', () => {
+    // A leitura acabou: o visor volta à faixa. O disco só para se a música não vier.
+    if (reading && !P.waiting) {
+      hush();
+      reading = P.loading && P.isOn();
+    }
+    finish();
     kick();
     clearTimeout(quietT);
     if (!F.on) return;

@@ -5,9 +5,10 @@ const t = await start();
 const g = await t.open('celular', { ...t.devices[PHONE], viewport: { width: 390, height: 844 } });
 const { p, js, step, until, touch } = g;
 const wait = (ms) => p.waitForTimeout(ms);
+const COPIES = '.cd-ghost, .cd-double, .cd-flap, .cd-scene, .fx-flying';
 // O que está em cena agora: quantas peças se movem e quantas cópias há.
-const scene = () => js(() => ({ moves: document.getAnimations().filter((a) => a.id === 'passagem').length, copies: document.querySelectorAll('.cd-ghost, .cd-double, .cd-flap, .fx-flying').length }));
-const still = (what) => until(() => !document.getAnimations().some((a) => a.id === 'passagem') && !document.querySelector('.cd-ghost, .cd-double, .cd-flap, .fx-flying'), null, 'nada sobrar depois de ' + what);
+const scene = () => js((s) => ({ moves: document.getAnimations().filter((a) => a.id === 'passagem').length, copies: document.querySelectorAll(s).length }), COPIES);
+const still = (what) => until((s) => !document.getAnimations().some((a) => a.id === 'passagem') && !document.querySelector(s), COPIES, 'nada sobrar depois de ' + what);
 const pick = (title) => js((t) => V.fluxo.encarte.pick('album:' + [...V.lib.albums.values()].find((a) => a.title === t).id, false), title);
 const middle = () => js(() => {
   const r = document.querySelector('#cd-body [data-offset="0"]').getBoundingClientRect();
@@ -22,16 +23,16 @@ await step('cada passagem anima na ida e na volta, a tela nova responde no meio 
   await wait(500);
   const run = async (what, act, there) => {
     // A mudança e a medida na mesma tarefa: num computador lento, a passagem acabaria antes da pergunta.
-    const now = await js(([act, there]) => {
+    const now = await js(([act, there, s]) => {
       new Function(act)();
       const el = document.querySelector(there);
       return {
         moves: document.getAnimations().filter((a) => a.id === 'passagem').length,
-        copies: document.querySelectorAll('.cd-ghost, .cd-double, .cd-flap, .fx-flying').length,
+        copies: document.querySelectorAll(s).length,
         ready: !!el && !!el.offsetWidth && !el.closest('[inert]'),
-        dead: [...document.querySelectorAll('.cd-ghost, .cd-double, .cd-flap, .fx-flying')].every((x) => x.inert && getComputedStyle(x).pointerEvents === 'none'),
+        dead: [...document.querySelectorAll(s)].every((x) => x.inert && x.getAttribute('aria-hidden') === 'true' && getComputedStyle(x).pointerEvents === 'none'),
       };
-    }, [act, there]);
+    }, [act, there, COPIES]);
     ok(now.moves > 2 && now.copies > 0 && now.ready && now.dead, what + ': ' + JSON.stringify(now));
     await still(what);
   };
@@ -52,6 +53,80 @@ await step('cada passagem anima na ida e na volta, a tela nova responde no meio 
   await js(() => { V.fluxo.encarte.leave(); document.querySelector('.cd-actions [data-book=open]').click(); V.fluxo.back(); document.querySelector('.cd-actions [data-book=load]').click(); });
   await still('quatro passagens seguidas');
   ok(await js(() => V.fluxo.state().visual === 'tocando' && !document.querySelector('#fx').matches('.inside, .folio') && getComputedStyle(document.querySelector('.fx-cd')).transform === 'none'), 'a tela pedida por último');
+});
+
+await step('a caixa abre: a tampa vira com as faixas por dentro, o disco solta do berço e vai para a bandeja, e a volta é igual', async () => {
+  // A cena parada num instante (ms, no tempo inteiro). Na volta, o relógio dela anda ao contrário.
+  const at = (ms, back) => js(([ms, back]) => {
+    const all = window.__cena;
+    const T = Math.max(...document.querySelector('.cd-scene').getAnimations().map((a) => a.effect.getComputedTiming().endTime));
+    for (const a of all) a.currentTime = back ? T * (1 - ms / 1020) : T * ms / 1020;
+    const el = (s) => document.querySelector(s);
+    const flying = back ? el('#fx > .cd-double') : el('#fx-deck > .fx-cd');
+    const seen = (x) => +getComputedStyle(x).opacity;
+    const r = (x) => { const b = x.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, top: b.top, left: b.left, right: b.right }; };
+    return { lid: new DOMMatrix(getComputedStyle(el('.cd-lid')).transform).m11, top: r(el('.cd-lid')).top, tabs: el('#fx-places').getBoundingClientRect(), box: r(el('.cd-base')), lying: r(el('.cd-scene > .cd-face')),
+      disc: r(flying), inBox: seen(el('.cd-scene > .cd-face')), out: seen(flying), page: el('.cd-inlay').textContent, wide: innerWidth };
+  }, [ms, back]);
+  const near = (a, b, d = 2) => Math.abs(a - b) < d;
+  // Guarda as animações: parada fora do tempo dela, uma sai da lista do navegador, e a cena nunca acabaria.
+  const go = (back) => js((back) => {
+    if (back) V.fluxo.back();
+    else document.querySelector('.cd-actions [data-book=load]').click();
+    window.__cena = document.getAnimations().filter((a) => a.id === 'passagem');
+    for (const a of __cena) a.pause();
+  }, back);
+  const end = () => js(() => { for (const a of window.__cena || []) if (a.playState !== 'idle') a.finish(); });
+  try {
+    for (const [width, height] of [[390, 844], [320, 568], [740, 360], [1280, 720]]) {
+      const size = width + ' × ' + height + ': ';
+      await p.setViewportSize({ width, height });
+      await js(() => V.fluxo.visual('encarte'));
+      await pick('Janela Aberta');
+      await wait(700);
+      const rest = await js(() => { const b = document.querySelector('#cd-body [data-offset="0"]').getBoundingClientRect(); return { x: b.x + b.width / 2, w: b.width }; });
+      for (const back of [false, true]) {
+        const way = size + (back ? 'na volta, ' : '');
+        await go(back);
+        let s = await at(0, back);
+        ok(near(s.lid, 1, .01) && near(s.box.x, rest.x) && near(s.box.w, rest.w), way + 'a caixa começa fechada, no lugar dela: ' + JSON.stringify(s));
+        ok(s.inBox === 1 && s.out === 0, way + 'fechada, o disco está dentro dela');
+        ok(/^Janela Aberta1\. Manhã de Domingo2\. /.test(s.page), way + 'as faixas por dentro da tampa: ' + s.page);
+        // Em pé, no meio da volta, a tampa cresce na direção de quem olha. Ela não chega às abas que estiverem em cima dela.
+        for (const ms of [60, 100, 130, 160, 200, 260]) {
+          s = await at(ms, back);
+          if (s.tabs.right > s.box.left && s.tabs.left < s.box.right) ok(s.top >= s.tabs.bottom - 1, `${way}aos ${ms} ms a tampa passou por baixo das abas: ${s.top} e ${s.tabs.bottom}`);
+        }
+        s = await at(395, back);
+        ok(s.lid < -.8 && s.box.right <= s.wide - 7 && s.box.x > rest.x, way + 'aberta, com a base inteira na tela: ' + JSON.stringify(s));
+        s = await at(402, back);
+        ok(s.inBox === 0 && s.out === 1 && near(s.disc.x, s.lying.x, 4) && near(s.disc.w, s.lying.w, 4), way + 'o disco que solta é o que estava deitado, no mesmo lugar: ' + JSON.stringify([s.disc, s.lying]));
+        s = await at(548, back);
+        ok(s.disc.y < s.lying.y - 4 && s.disc.w > s.lying.w * 1.04, way + 'ele sobe e chega mais perto');
+        for (const ms of [700, 760, 820]) {
+          s = await at(ms, back);
+          ok(s.disc.top > -1 && s.disc.right < s.wide + 1, `${way}aos ${ms} ms o disco sai da tela: ` + JSON.stringify(s.disc));
+        }
+        s = await at(1019, back);
+        const tray = await js(() => { const b = document.querySelector('#fx-deck').getBoundingClientRect(); return { x: b.left + b.width / 2, w: b.width }; });
+        ok(s.lid > .99 && (back || (near(s.disc.x, tray.x) && near(s.disc.w, tray.w, 3))), way + 'o disco na bandeja, e a caixa já fechada: ' + JSON.stringify([s.disc, tray, s.lid]));
+        await end();
+        await still(way + 'a cena da caixa');
+      }
+    }
+    // Mexer na estante no meio da volta acaba com a cena: a caixa que se fechava é uma cópia, que ficaria parada na frente.
+    await p.setViewportSize({ width: 390, height: 844 });
+    await js(() => V.fluxo.encarte.enter());
+    await still('ir a Tocando');
+    ok(await js(() => { V.fluxo.encarte.leave(); const on = !!document.querySelector('.cd-scene'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); return on && !document.querySelector('.cd-scene'); }), 'a estante andou com a cena por cima dela');
+    await until(() => !document.querySelector('#cd-body.gliding'), null, 'a estante parar');
+  } finally {
+    await end();
+    await p.setViewportSize({ width: 390, height: 844 });
+    await pick('Janela Aberta');
+    await js(() => V.fluxo.visual('tocando'));
+    await wait(300);
+  }
 });
 
 await step('o título só entra palavra por palavra quando a música é outra', async () => {
@@ -123,6 +198,7 @@ await step('tocar no visor troca o tempo que passou pelo que falta, e a escolha 
   await p.locator('#fx-visor').tap();
   await until(() => /^\d\d:\d\d$/.test(document.querySelector('.cd-clock').textContent), null, 'de novo, o que passou');
   ok(await js(() => { const el = document.querySelector('#fx-sub a[data-go=album]'); const img = el.querySelector('.fx-stamp img'); return !!img && img.naturalWidth > 0 && el.textContent === 'Janela Aberta' && img.offsetWidth < 26; }), 'a capa ao lado do nome do álbum');
+  ok(await js(() => { const el = document.querySelector('.fx-stamp'); const old = el.innerHTML; el.innerHTML = V.ui.cover(null); const wide = el.offsetWidth; el.innerHTML = old; return el.offsetWidth > 15 && wide === 0; }), 'num álbum sem capa, um vão antes do nome');
 });
 
 await step('mudar a ordem em Procurar não mexe no encarte aberto', async () => {

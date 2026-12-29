@@ -1,5 +1,5 @@
 // Refaz as imagens da página de entrada dos amigos (amigos/img) a partir do próprio app, com as músicas de exemplo:
-// o celular em "Tocando agora", o computador no Início e a estante do Modo CD, no claro e no escuro, e o cartão que o
+// o celular em "Tocando agora", o computador no Início e a caixa de um CD aberta no Modo CD, no claro e no escuro, e o cartão que o
 // WhatsApp mostra junto do link. Rode de novo quando uma dessas telas mudar de cara, e olhe o resultado antes de guardar.
 //
 //   node tools/telas.mjs
@@ -30,6 +30,18 @@ async function sing(g) {
   await g.playing('Manhã de Domingo');
   await g.js(() => V.player.seek(3.4));
 }
+// O Modo CD com a caixa aberta: a passagem da estante para o aparelho (unbox, em js/encarte.js), parada com a tampa virada e o
+// disco solto do berço. ms: antes de ele sair para a bandeja (AWAY, no ritmo BRISK).
+async function unbox(g, ms = 436) {
+  await g.js(() => V.fluxo.show(true));
+  await calm(g, 1800);
+  await g.js((at) => {
+    V.player.seek(3.4); // de novo no primeiro verso
+    document.querySelector('#fx [title="Ver o CD no aparelho"]').click();
+    for (const a of document.getAnimations()) if (a.id === 'passagem') (a.pause(), (a.currentTime = at));
+  }, ms);
+  await calm(g, 700);
+}
 // WebP pelo próprio Chromium: as fotos do Playwright só saem em PNG ou JPEG.
 async function webp(g, name, clip) {
   const png = (await g.p.screenshot({ clip })).toString('base64');
@@ -53,8 +65,8 @@ async function scheme(colorScheme, end, hour) {
   await phone.js(() => V.ui.openNp());
   await calm(phone, 1000);
   await webp(phone, 'celular' + end);
-  await phone.js(() => (V.ui.closeNp(), V.fluxo.show(true)));
-  await calm(phone, 1800);
+  await phone.js(() => V.ui.closeNp());
+  await unbox(phone);
   await webp(phone, 'cd-celular' + end);
   await phone.close();
 
@@ -64,8 +76,7 @@ async function scheme(colorScheme, end, hour) {
   await calm(pc, 800);
   await webp(pc, 'computador' + end);
   await pc.p.setViewportSize({ width: 1280, height: 720 });
-  await pc.js(() => V.fluxo.show(true));
-  await calm(pc, 1800);
+  await unbox(pc);
   await webp(pc, 'cd' + end);
   await pc.close();
 }

@@ -241,7 +241,7 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .keys-vol :is(#b-mute, #vol, .np-loud, #fx-mute, #fx-vol) { display: none; }
 @media (min-width: 760px) { .keys-vol .bar { grid-template-columns: minmax(312px, 1.25fr) minmax(252px, 2fr) minmax(max-content, 1.25fr); } }
 .badge { font-size: 13px; font-weight: 600; color: var(--mute); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; white-space: nowrap; margin-right: 6px; }
-.bar.loading .play .ic { animation: pulse 1s ease-in-out infinite; }
+:is(.bar, .fx).loading .play .ic { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* ---------- capas ---------- */
@@ -430,6 +430,14 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .lib-item > div:last-child { min-width: 0; }
 .lib-item .nm { font-weight: 700; overflow-wrap: anywhere; }
 .lib-item .sb { color: var(--mute); font-size: 13.5px; }
+
+/* A resposta ao dedo (2.3): .press vem de ui.js, com ele parado no cartão ou na linha. A ida é rápida, e a volta, mais calma. */
+@media (pointer: coarse) {
+  .card { transition: background-color .2s, transform .2s ease-out, opacity .2s; }
+  .card.press { transform: scale(.955); opacity: .72; transition-duration: .11s; }
+  .tr, .lib-item, .genre, .best { transition: background-color .26s; }
+  :is(.tr, .lib-item, .genre, .best).press { background: var(--press); transition-duration: .09s; }
+}
 
 /* avisos */
 .note { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 18px; border-radius: 12px; background: var(--panel); }
@@ -676,9 +684,17 @@ button.r-ar:hover { background: var(--hover); }
 .moving .lift { z-index: 3; }
 .qi.lift { background: color-mix(in srgb, var(--ink) 11%, var(--raise)); box-shadow: var(--shadow); }
 
+/* ---------- a capa que viaja de uma tela para outra (viagem.js) ---------- */
+/* .air: por cima da tela, e cortada nela; .was: a tela de antes; .fly: a capa, já do tamanho com que chega. */
+.air { position: fixed; z-index: 4; overflow: clip; pointer-events: none; }
+.was { position: absolute; inset: 0 auto 0 0; overflow: clip; background: var(--bg); }
+.air.over { z-index: 41; } /* por cima de "Tocando agora" */
+.fly > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; box-shadow: none; }
+
 /* ---------- tocando agora ---------- */
-.np { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); animation: np-in .28s cubic-bezier(.2, .8, .2, 1); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.np { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 @keyframes np-in { from { transform: translateY(24px); opacity: 0; } }
+.np.leaving { display: flex !important; pointer-events: none; } /* já fechada, enquanto desce (viagem.js) */
 .np-bg { position: absolute; inset: 0; z-index: -1; background:
   radial-gradient(120% 80% at 15% 0%, color-mix(in srgb, var(--tint, var(--accent)) 46%, var(--bg)) 0%, transparent 65%),
   linear-gradient(to bottom, color-mix(in srgb, var(--tint, var(--accent)) 26%, var(--bg)), var(--bg)); }
@@ -1299,7 +1315,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 /* A capa do álbum, do tamanho da linha: não a deixa mais alta. */
 .fx-stamp { display: inline-block; width: 1.36em; height: 1.36em; margin: -.3em .35em -.3em 0; vertical-align: -.02em; }
 .fx-stamp > .cover { display: block; width: 100%; height: 100%; border-radius: 3px; }
-.fx-stamp > .cover.ph { display: none; }
+.fx-stamp:has(> .ph) { display: none; } /* sem capa, não fica um vão antes do nome */
 .fx-sub a:hover { color: var(--ink); text-decoration: underline; }
 .fx-by { flex: none; color: var(--fx-soft); font-size: 14px; line-height: 1.3; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx:not(.folio, .open, .lyr-all) .fx-by { display: none; }
@@ -1309,6 +1325,10 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx-none:not(.btn) { color: var(--fx-soft); font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent); text-underline-offset: 4px; }
 .fx-none:not(.btn):hover { color: var(--ink); }
 .fx .fx-none.btn { margin-block: 6px 0; padding: 0 22px; }
+/* No fim do CD, no lugar do verso: o que ele ocupava continua dele, e o nome não se mexe. */
+.fx-none.over, .fx-none.over:hover { color: var(--ink); text-decoration: none; }
+.fx-none.over b { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.fx.with-lyr .fx-none { flex: 1 1 0; margin-block: 10px 0; }
 #fx-all { flex: 1 1 0; width: 100%; min-height: 0; margin-top: 4px; --ln-h: 16cqh; }
 #fx-all :is(.ln, .plain) { text-align: center; text-wrap: balance; }
 
@@ -1454,7 +1474,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx-empty { padding: 24px 12px; color: var(--fx-soft); font-size: 16px; text-align: center; }
 
 /* ---------- o disco (cd.js) ---------- */
-.fx, .cd-find {
+.fx, .cd-find, .lay-pv.fl {
   --case: #111115;
   --steel-edge: #595a61;
   --steel: #b9b9c2;
@@ -1478,9 +1498,6 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
 }
 .fx-cd { box-shadow: 0 1px 2px var(--case), 0 3px 0 var(--steel-edge), 0 7px 12px var(--shade), 0 24px 48px -10px var(--shade); }
-.cd-optic {
-  mask-image: radial-gradient(circle closest-side, var(--case) 12%, var(--shade) 12.5% 27%, var(--case) 28% 100%);
-}
 .cd-ink { color: var(--case); }
 .cd-trace, .cd-arc { width: 100%; height: 100%; opacity: 0; }
 /* Marcas curtas da prensagem no aro e na borda. Giram junto com a tinta, sob a luz fixa. */
@@ -1494,27 +1511,30 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 @media (prefers-reduced-motion: no-preference) {
   .fx-art.playing .fx-cd.exposed .cd-rotor { will-change: transform; }
 }
-/* Diâmetro de 15 mm em 120. O eixo troca de acabamento sem deslocar a imagem. */
-.cd-optic::after, .quiet .fx-art::after {
+/* O eixo, com 15 mm em 120: girando, as três presilhas viram um anel claro, sem deslocar a imagem (tools/cd.mjs). */
+.cd-optic::after {
   background: radial-gradient(circle closest-side,
-    var(--case) 24%, var(--deck-edge) 57%, var(--steel-edge) 60%,
-    var(--deck-dark) 65% 71%, var(--deck-edge) 75%, var(--steel-edge) 81%,
-    var(--deck-edge) 89%, var(--deck-dark) 95%, var(--steel) 99%, transparent);
+    var(--steel) 10%, color-mix(in srgb, var(--steel), var(--steel-edge)) 26%, var(--deck-edge) 28% 52%,
+    var(--steel-edge) 62% 82%, var(--case) 92%, var(--deck-dark) 95% 99%, transparent);
 }
 .cd-optic::after { content: ""; position: absolute; inset: 43.75%; border-radius: 50%; opacity: 0; transition: opacity .18s ease-out; }
 .playing .cd-optic::after { opacity: 1; }
 .cd-ink canvas, .cd-face canvas { pointer-events: none; position: relative; display: block; width: 100%; height: 100%; }
 .lay-pv.fl::before { content: ""; width: 32px; height: 32px; background-color: var(--panel); }
-/* O aro rebaixado da bandeja (vazia, sem música: só o eixo no meio dela). */
+/* O aro rebaixado da bandeja, com o eixo no meio, que só se vê sem disco. */
 .fx:not(.open, .folio) .fx-art::before {
   content: ""; position: absolute; z-index: -2; inset: max(-7px, -3%); border-radius: 50%; pointer-events: none;
   background: conic-gradient(from 40deg, var(--steel-edge), var(--case) 24%, var(--steel) 40%, var(--deck-edge) 64%, var(--case) 80%, var(--steel-edge));
   box-shadow: 0 1px 1px var(--steel-edge), 0 4px 8px var(--shade), inset 0 0 0 1px var(--case);
 }
 .fx:not(.open, .folio) .fx-art::after {
-  content: ""; position: absolute; z-index: -1; inset: max(-4px, -1.7%); border-radius: 50%; background-color: var(--deck-dark); pointer-events: none;
+  content: ""; position: absolute; z-index: -1; inset: max(-4px, -1.7%); border-radius: 50%; pointer-events: none;
+  /* Parado, o eixo é o mesmo que aparece no furo do disco: três presilhas claras em volta do pino. */
+  background: radial-gradient(circle closest-side,
+      var(--steel) 10%, color-mix(in srgb, var(--steel), var(--steel-edge)) 26%, var(--deck-edge) 28%, var(--case) 54%,
+      transparent 56% 88%, var(--case) 90%, var(--steel-edge) 93% 96%, var(--deck-dark) 99%) center / 14% 14% no-repeat,
+    repeating-conic-gradient(from 89deg, var(--steel-glow) 0 17deg, var(--case) 0 120deg) center / 14% 14% no-repeat var(--deck-dark);
 }
-.fx.quiet:not(.open, .folio) .fx-art::after { background-position: center; background-size: 14% 14%; background-repeat: no-repeat; }
 /* O visor de segmentos */
 .cd-display { display: none; }
 .fx:not(.open, .folio) .loaded .cd-display {
@@ -1604,10 +1624,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .cd-empty p { max-width: 34ch; color: var(--fx-soft); text-wrap: balance; }
 .cd-empty .btn { margin-top: 10px; }
 .cd-space { flex: none; position: relative; height: calc(var(--size) + 20px); overflow-x: clip; }
-#cd-stack {
-  position: absolute; inset: 0; display: grid; place-items: center;
-  transform: translateX(var(--pull, 0px)); transition: transform .44s cubic-bezier(.18,.79,.17,1);
-}
+#cd-stack { position: absolute; inset: 0; display: grid; place-items: center; }
 /* O lugar de cada caixa sai de duas contas: --n1, o quanto ela já saiu do meio para o lado (0 a 1), e --n2, o quanto passou dali
    para trás. --way é o lado (-1, à esquerda). Parada, elas vêm do número da caixa (data-offset); com a estante andando, de
    encarte.js, a cada quadro. --x1 e --r1 são o lugar e o giro da vizinha; --x2 e --r2, os da que vem depois dela. */
@@ -1617,7 +1634,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   grid-area: 1/1; width: calc(var(--size) * 1.105); height: var(--size); position: relative;
   isolation: isolate; border-radius: 1.8%; text-align: left; transform-origin: center;
   transform: perspective(var(--deep))
-    translateX(calc(-9% * (1 - var(--n1)) + var(--way) * (var(--x1) * var(--n1) + (var(--x2) - var(--x1)) * var(--n2))))
+    translateX(calc(var(--way) * (var(--x1) * var(--n1) + (var(--x2) - var(--x1)) * var(--n2))))
     rotateY(calc(-1 * var(--way) * (var(--r1) * var(--n1) + (var(--r2) - var(--r1)) * var(--n2))))
     scale(calc(1 - .22 * var(--n1) - .19 * var(--n2)));
   transition: transform .5s cubic-bezier(.2,.78,.22,1);
@@ -1630,16 +1647,15 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: color-mix(in srgb, var(--disc-tint, var(--accent)) 12%, var(--bg)); opacity: calc(.45 * var(--n1) + .29 * var(--n2)); transition: opacity .4s;
 }
+/* O reflexo na mesa fica de fora no motor do Safari, que é quem conhece hanging-punctuation: lá, ele perdia a transparência, e a
+   capa inteira aparecia de cabeça para baixo por cima do nome e dos botões. */
+@supports not (hanging-punctuation: first) {
+  .cd-plastic { -webkit-box-reflect: below 3px linear-gradient(transparent 82%, rgb(0 0 0 / 28%)); }
+}
 .cd-plastic {
-  -webkit-box-reflect: below 3px linear-gradient(transparent 82%, rgb(0 0 0 / 28%));
   position: absolute; inset: 0; border: 1px solid var(--edge-light); border-radius: inherit;
   background: linear-gradient(122deg, var(--steel), var(--steel-edge) 33%, var(--steel-glow) 72%, var(--steel-edge));
   box-shadow: 0 3px 2px var(--shade), 0 22px 32px -14px var(--shade), inset 0 0 0 2px var(--edge-light);
-}
-.cd-plastic::before {
-  content: ""; position: absolute; inset: .85% auto .85% .65%; width: 8.6%; border-radius: 4% 0 0 4%;
-  background: repeating-linear-gradient(90deg, var(--glint) 0 .8px, transparent 1.2px 3px), linear-gradient(90deg, var(--case), var(--steel-edge) 12%, var(--case) 20% 92%, var(--steel-edge) 96%, var(--case));
-  box-shadow: inset 0 1px 1px var(--steel), inset 0 -2px 1px var(--shade);
 }
 .cd-plastic::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
@@ -1648,28 +1664,64 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   box-shadow: inset 0 0 0 1px var(--glint), inset 0 0 4px var(--shade);
 }
 .cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }
-.cd-case .cd-face { position: absolute; height: 96%; aspect-ratio: 1; right: -20%; top: 2%; z-index: -1; transition: transform .5s cubic-bezier(.2,.78,.22,1); }
-.cd-case .cd-face { transform: translateX(calc(-30% * var(--n1))); }
+.cd-case .cd-face { display: none; } /* o disco está guardado: só a caixa aberta (.cd-scene) o mostra */
 .cd-case[data-offset="0"] { z-index: 3; }
 .cd-case:is([data-offset="-1"], [data-offset="1"]) { z-index: 2; }
 #cd-body.gliding { cursor: grabbing; }
-#cd-body.gliding :is(.cd-case, .cd-case::after, .cd-face) { transition: none; }
+#cd-body.gliding :is(.cd-case, .cd-case::after) { transition: none; }
 #cd-body.gliding .cd-case { will-change: transform; }
 .cd-case:focus-visible { outline-offset: 6px; }
-@media (hover:hover) {
-  .cd-case[data-offset="0"] .cd-face:hover { transform: translateX(6%); }
-  .cd-case:not([data-offset="0"]):hover::after { opacity: .05; }
-}
-#cd-body.dragging :is(#cd-stack, .cd-spread, .cd-face) { transition: none; }
+@media (hover:hover) { .cd-case:not([data-offset="0"]):hover::after { opacity: .05; } }
+#cd-body.dragging .cd-spread { transition: none; }
 /* As peças de cena de uma passagem (passagens.js): cópias do que estava na tela. */
-.cd-ghost, .cd-double, .cd-flap, .fx-flying { position: absolute; pointer-events: none; }
+.cd-ghost, .cd-double, .cd-flap, .cd-scene, .fx-flying { position: absolute; pointer-events: none; }
 .cd-ghost { display: flex; flex-direction: column; justify-content: center; overflow-x: clip; }
 .cd-flap { overflow: hidden; border-radius: 2px; transform-origin: 0 50%; box-shadow: 0 6px 22px var(--shade); }
 .cd-flap > * { width: 100%; height: 100%; border-radius: 0; }
 .cd-double { inset: 0; border-radius: 50%; }
 .fx .cd-double .fx-cd { display: block; }
-.cd-case .cd-double.home { inset: 2% -20% auto auto; height: 96%; aspect-ratio: 1; z-index: -1; }
 .fx-cd > .cd-double canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cd-double > .cd-face { position: absolute; inset: 0; }
+/* A caixa aberta, enquanto o disco sai dela ou volta (encarte.js, unbox): a base com o berço, o disco deitado nele e a tampa,
+   com a capa por fora e o encarte por dentro. A tampa vira pela lombada, e --far é de onde se olha. */
+.cd-scene { perspective: var(--far); perspective-origin: 62% 50%; text-align: left; forced-color-adjust: none; }
+.cd-base, .cd-lid { position: absolute; inset: 0; border-radius: 1.8%; }
+.cd-base {
+  background: linear-gradient(122deg, var(--steel), var(--deck-edge) 33%, var(--steel) 72%, var(--deck-edge));
+  box-shadow: 0 3px 2px var(--shade), 0 22px 32px -14px var(--shade);
+}
+.cd-base::before, .cd-plastic::before {
+  content: ""; position: absolute; inset: .85% auto .85% .65%; width: 8.6%; border-radius: 4% 0 0 4%;
+  background: repeating-linear-gradient(90deg, var(--glint) 0 .8px, transparent 1.2px 3px), linear-gradient(90deg, var(--case), var(--steel-edge) 12%, var(--case) 20% 92%, var(--steel-edge) 96%, var(--case));
+  box-shadow: inset 0 1px 1px var(--steel), inset 0 -2px 1px var(--shade);
+}
+.cd-base::after {
+  content: ""; position: absolute; left: 9.6%; top: 1.1%; width: 89.4%; height: 97.8%; border-radius: 1%;
+  background: radial-gradient(circle closest-side, var(--deck-dark) 5%, var(--steel) 6% 8%, var(--deck-edge) 9% 14%, var(--steel-edge) 15% 16.5%,
+    color-mix(in srgb, var(--case), var(--deck-edge) 32%) 18% 95%, var(--steel-edge) 97% 98.4%, color-mix(in srgb, var(--case), var(--deck-edge) 62%) 100%);
+}
+.cd-scene > .cd-face { position: absolute; height: 96%; aspect-ratio: 1; top: 2%; left: 54.3%; margin-left: calc(var(--size) * -.48); }
+.cd-scene > .cd-face, .cd-double > .cd-face { box-shadow: 0 1px 2px var(--case), 0 3px 0 var(--steel-edge), 0 7px 12px var(--shade); }
+.cd-lid { transform-origin: 2.5% 50%; transform-style: preserve-3d; }
+.cd-lid > * { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.cd-lid > .cd-plastic { box-shadow: inset 0 0 0 2px var(--edge-light); } /* a sombra é da base */
+:is(.cd-lid, .cd-ghost) .mosaic .cover { border-radius: 0; }
+.cd-inlay {
+  position: absolute; inset: 0; border-radius: inherit; transform: rotateY(180deg); overflow: hidden;
+  background: linear-gradient(100deg, var(--steel), var(--steel-edge) 40%, var(--steel));
+}
+.cd-inlay p {
+  position: absolute; left: 2%; top: 2%; width: 88%; height: 96%; padding: 6.4% 7%; overflow: hidden; white-space: nowrap;
+  background: linear-gradient(to right, var(--crease), transparent 5%), var(--paper); color: var(--print);
+  font-size: calc(var(--size) * .049); font-weight: 600; line-height: 1.75;
+}
+.cd-inlay b { display: block; margin-bottom: .4em; font-size: 1.36em; line-height: 1.2; }
+/* As duas presilhas que seguram o encarte na tampa. */
+.cd-inlay::before, .cd-inlay::after {
+  content: ""; position: absolute; z-index: 1; left: 87%; top: 14%; width: 4%; height: 11.5%; border-radius: 60% 0 0 60% / 50% 0 0 50%;
+  background: color-mix(in srgb, var(--steel-glow) 70%, transparent); box-shadow: 0 0 3px var(--shade);
+}
+.cd-inlay::after { top: 75%; }
 /* O nome ocupa sempre a mesma altura (--tall): os botões não saem do lugar de um CD para outro. Ele não é cortado: --one é o
    corpo com que cabe numa linha (--w, a largura dele em em, vem de fluxo.js). Se der menos que --calm, vale o maior
    com que cabe em duas, três ou quatro. */
@@ -2198,7 +2250,7 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
   .top:not([data-v="biblioteca"]) #add-btn { display: none; }
   /* O nome da tela já está na barra do alto: aqui ele fica só para os leitores de tela. */
   .page-h { padding-top: 0; }
-  :is(.page-h, #ez[data-none]) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  :is(.page-h h1, #ez[data-none] h1, .hero .kind) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .page-h .sub { margin-top: 0; }
   .page-h:not(:has(.sub, :nth-child(2))) + * { margin-top: 0; }
   .page-h > div:first-child { flex: 1; }
@@ -2219,12 +2271,16 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
   .bar .play.mini { position: relative; display: inline-grid; width: 44px; height: 44px; background: none; color: var(--ink); }
   .bar .play.mini .ic { width: 26px; height: 26px; }
   .view > * + * { margin-top: 22px; }
-  .hero { flex-direction: column; align-items: center; text-align: center; padding-top: 16px; gap: 18px; }
-  .hero .h-art { width: min(62vw, 260px); }
+  /* Capa menor e tudo mais junto: ao abrir um álbum, o que se quer ver são as músicas (2.3). O tipo da página ("Álbum",
+     "Playlist") fica só para os leitores de tela, junto com o h1 das outras telas. */
+  .hero { flex-direction: column; align-items: center; text-align: center; padding-block: 6px 10px; gap: 12px; }
+  .hero .h-art { width: min(46vw, 190px); }
   .hero .meta { justify-content: center; }
-  .hero .meta .q { flex-basis: 100%; margin-top: 2px; }
+  .hero .meta .q { flex-basis: 100%; }
   .hero .meta .q::before { content: none; }
-  .hero h1 { margin-top: 4px; }
+  .hero h1 { margin: 0 0 6px; }
+  .hero + * { margin-top: 4px; }
+  .hero + .actions + * { margin-top: 10px; }
   .tl-h, .tl .al { display: none; }
   /* A capa de cada linha começa na mesma margem dos títulos; o fundo de quem está tocando ou marcada passa dela. */
   .tl { margin-inline: -12px; }
@@ -2461,6 +2517,7 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .card.press { transform: none; } /* só a opacidade responde ao dedo */
   .booting { opacity: 1; }
 }
 /* Alto contraste do Windows: o sistema tira os fundos e as sombras, e sumia o que só existe assim (a barra de tempo,

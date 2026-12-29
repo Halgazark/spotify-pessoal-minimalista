@@ -6,8 +6,9 @@
 // celular, que sempre leva a algum lugar, mesmo numa tela aberta direto; a ordem das listas, em botões lado a lado no
 // computador e num menu no celular; os atalhos da Biblioteca com a conta de cada um; o + só onde ele é usado; o clique
 // no campo de busca; os menus, que não repetem o que já está à vista nem levam para a tela em que a pessoa está; a
-// barra do player, em que a capa abre "Tocando agora" e nada passa por cima de nada, em nenhuma largura; e os gêneros,
-// em cartões neutros, com a mesma cor em todos os lugares.
+// barra do player, em que a capa abre "Tocando agora" e nada passa por cima de nada, em nenhuma largura; os gêneros,
+// em cartões neutros, com a mesma cor em todos os lugares; no celular (2.3), a resposta do cartão e da linha ao dedo e
+// quantas músicas já aparecem ao abrir um álbum; e a capa que viaja de uma tela para outra (2.3, js/viagem.js).
 
 import { start, ok, PC, PHONE } from './navegador.mjs';
 
@@ -386,8 +387,296 @@ async function celular() {
     const bad = all.filter((x) => x.text !== x.name || x.count || x.label !== spoken(x) || x.cut || x.h < 44);
     ok(!bad.length, JSON.stringify(bad));
   });
+
+  await step('o cartão e a linha da música respondem ao dedo parado, antes de a tela mudar; rolar não acende nada', async () => {
+    await js(() => V.ui.go('albuns'));
+    const b = await p.locator('#view .card').first().boundingBox();
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await g.touch('touchStart', x, y);
+    await until(() => { const c = document.querySelector('#view .card.press'); return c && +getComputedStyle(c).opacity < 0.75 && getComputedStyle(c).transform.startsWith('matrix(0.95'); }, null, 'o cartão encolher e escurecer com o dedo parado');
+    ok(await js(() => V.ui.route.v === 'albuns'), 'a tela só muda ao soltar');
+    await g.touch('touchEnd');
+    await until(() => V.ui.route.v === 'album', null, 'soltar abrir o álbum');
+    // O resto com toques montados aqui: quanto o dedo espera não depende de quanto o computador está ocupado.
+    const got = await js(async () => {
+      const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+      const touch = (type, el, dy = 0) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [new Touch({ identifier: 1, target: el, clientX: 100, clientY: 300 + dy })] }));
+      const row = document.querySelector('.tl .tr');
+      const lit = () => row.classList.contains('press');
+      const res = {};
+      await wait(200); // a rolagem da tela que acabou de abrir
+      const calm = getComputedStyle(row).backgroundColor;
+      touch('touchstart', row);
+      await wait(20);
+      touch('touchmove', row, -9);
+      await wait(120);
+      res.rolar = lit();
+      touch('touchend', row);
+      touch('touchstart', row);
+      await wait(260);
+      res.segurar = lit() && getComputedStyle(row).backgroundColor !== calm;
+      touch('touchmove', row, -9);
+      res.desistir = lit();
+      touch('touchend', row);
+      touch('touchstart', row);
+      touch('touchend', row);
+      res.rapido = lit();
+      await wait(200);
+      res.depois = lit();
+      touch('touchstart', row.querySelector('.mo'));
+      await wait(120);
+      res.menu = lit();
+      touch('touchend', row.querySelector('.mo'));
+      document.querySelector('#main').dispatchEvent(new Event('scroll'));
+      touch('touchstart', row); // o dedo que para uma rolagem
+      await wait(100);
+      res.parar = lit();
+      touch('touchend', row);
+      return res;
+    });
+    ok(JSON.stringify(got) === JSON.stringify({ rolar: false, segurar: true, desistir: false, rapido: true, depois: false, menu: false, parar: false }), JSON.stringify(got));
+  });
+
+  await step('ao abrir um álbum, um artista, uma playlist ou as Curtidas, as músicas já estão à vista, e o tipo da página continua para o leitor de tela', async () => {
+    const pages = await js(() => {
+      const id = (m, name) => [...m.values()].find((x) => (x.title || x.name) === name).id;
+      return [['Álbum', { v: 'album', id: id(V.lib.albums, 'Janela Aberta') }], ['Playlist', { v: 'playlist', id: id(V.lib.playlists, 'Todas') }], ['Coleção', { v: 'curtidas' }], ['Artista', { v: 'artista', id: id(V.lib.artists, 'Ana Lume') }]];
+    });
+    const bad = [];
+    for (const [width, height, songs] of [[360, 780, 4], [412, 915, 6]]) {
+      await p.setViewportSize({ width, height });
+      for (const [kind, r] of pages) {
+        await js((r) => V.ui.go(r), r);
+        // Quantas linhas inteiras cabem entre a primeira e o mini player (os exemplos têm 3 músicas por álbum).
+        const n = await js(() => Math.floor((document.querySelector('#main').getBoundingClientRect().bottom - document.querySelector('.tl-body').getBoundingClientRect().top) / 56));
+        const want = kind === 'Artista' ? songs - 1 : songs; // com o título "Populares" no meio
+        if (n < want) bad.push(`${kind} em ${width} × ${height}: ${n} músicas à vista, e não ${want}`);
+        const said = await p.locator('.hero').ariaSnapshot();
+        if (!said.includes(kind) || (await js(() => document.querySelector('.hero .kind').offsetWidth)) > 1) bad.push(`${kind}: ${said}`);
+      }
+    }
+    ok(!bad.length, bad.join(' | '));
+  });
   await g.close();
 }
 
-await Promise.all([computador(), celular()]);
+// A capa que viaja (js/viagem.js), parada no instante que se quer: o relógio das animações fica na mão do teste.
+async function viagens() {
+  const g = await t.open('viagem', { ...t.devices[PHONE], viewport: { width: 390, height: 844 } });
+  const { p, js, until, step } = g;
+  await seed(g);
+  const HERO = '#view .hero .h-art > :first-child';
+  const near = (a, b, d = 2) => !!a && !!b && a.every((x, i) => Math.abs(x - b[i]) <= d);
+  const spot = (sel, n = 0) => js(([sel, n]) => { const r = [...document.querySelectorAll(sel)][n].getBoundingClientRect(); return [r.x, r.y, r.width]; }, [sel, n]);
+  // Faz a troca e para tudo no começo dela, na mesma tarefa: num computador lento, a viagem acabaria antes da medida.
+  const go = (act) => js((act) => {
+    new Function(act)();
+    window.__voo = document.getAnimations().filter((a) => a.id === 'passagem');
+    for (const a of __voo) a.pause();
+    return __voo.length;
+  }, act);
+  const at = (ms) => js((ms) => {
+    for (const a of window.__voo) a.currentTime = ms;
+    const box = (el) => { const r = el && el.getBoundingClientRect(); return r && [r.x, r.y, r.width]; };
+    const seen = (el) => (el ? +getComputedStyle(el).opacity : null);
+    const r = document.querySelector('#main').getBoundingClientRect();
+    const ids = [...document.querySelectorAll('[id]')].map((x) => x.id);
+    return { fly: box(document.querySelector('.fly')), was: seen(document.querySelector('.was')), np: seen(document.querySelector('#np')), air: document.querySelectorAll('.air').length,
+      twice: ids.filter((x, i) => ids.indexOf(x) !== i),
+      dead: [...document.querySelectorAll('.air')].every((x) => x.inert && x.getAttribute('aria-hidden') === 'true' && getComputedStyle(x).pointerEvents === 'none'),
+      // O que se vê da tela de antes, e onde.
+      left: [...document.querySelectorAll('.was :is(h1, h2, .c-t, .nm)')].map((x) => [x.textContent, x.getBoundingClientRect()]).filter(([, b]) => b.width > 2 && b.bottom > r.top && b.top < r.bottom).map(([name, b]) => name + ' ' + Math.round(b.x) + ',' + Math.round(b.y)) };
+  }, ms);
+  const now = () => js(() => {
+    const r = document.querySelector('#main').getBoundingClientRect();
+    return [...document.querySelectorAll('#view :is(h1, h2, .c-t, .nm)')].map((x) => [x.textContent, x.getBoundingClientRect()]).filter(([, b]) => b.width > 2 && b.bottom > r.top && b.top < r.bottom).map(([name, b]) => name + ' ' + Math.round(b.x) + ',' + Math.round(b.y));
+  });
+  const land = async (what) => {
+    await js(() => { for (const a of window.__voo) if (a.playState !== 'idle') a.finish(); });
+    await until(() => !document.querySelector('.air, .fly, .leaving') && !document.getAnimations().some((a) => a.id === 'passagem'), null, 'nada sobrar depois de ' + what);
+  };
+  const shown = (sel, n = 0) => js(([sel, n]) => { const s = getComputedStyle([...document.querySelectorAll(sel)][n]); return s.visibility === 'visible' && +s.opacity === 1; }, [sel, n]);
+
+  await step('a capa do cartão vai até o alto da tela dele e volta ao mesmo lugar; a tela nova já é a de agora desde o começo', async () => {
+    const id = await js(() => ({ mix: V.lib.createPlaylist('De tudo', [...V.lib.tracks.keys()].filter((_, i) => i % 2)).id, two: [...V.lib.artists.values()].find((a) => a.albums.length > 1).id }));
+    await p.waitForTimeout(500); // a playlist nova redesenha a tela daqui a pouco
+    // tela, cartão, quanto a página e a prateleira estão roladas
+    const from = [
+      ['inicio', '#view .shelf [data-go="album"]', 2, 0, 200],
+      ['albuns', '#view .grid [data-go="album"]', 3, 90, 0],
+      ['playlists', `#view .grid [data-go="playlist"][data-id="${id.mix}"]`, 0, 0, 0],
+      ['playlists', '#view .grid [data-go="curtidas"]', 0, 0, 0],
+      ['artistas', '#view .grid [data-go="artista"]', 1, 0, 0],
+      [{ v: 'artista', id: id.two }, '#view .shelf [data-go="album"], #view .grid [data-go="album"]', 0, 400, 0], // as duas têm uma lista de músicas
+      ['biblioteca', '#view .lib-item [data-go="playlist"]', 1, 0, 0],
+    ];
+    for (const [width, height] of [[390, 844], [1280, 720]]) {
+      await p.setViewportSize({ width, height });
+      for (const [v, link, n, roll, shelf] of from) {
+        if (v === 'biblioteca' && width > 760) continue; // só no celular
+        const what = `${width} × ${height}, ${v.v || v} ${link}: `;
+        await js(([v, roll, shelf]) => { V.ui.go(v); document.querySelector('#main').scrollTop = roll; if (shelf) document.querySelector('#view .shelf').scrollLeft = shelf; }, [v, roll, shelf]);
+        await p.waitForTimeout(150);
+        const place = await js(() => [document.querySelector('#main').scrollTop, document.querySelector('#view .shelf')?.scrollLeft || 0]);
+        // A capa do cartão: a marca que ela leva não sai com a tela.
+        const art = `:is(.card, .lib-item):has(> .mira, * > .mira, .mira) .art > :first-child`;
+        const mark = () => js(([link, n]) => { for (const x of document.querySelectorAll('.mira')) x.classList.remove('mira'); const el = [...document.querySelectorAll(link)][n]; el.classList.add('mira'); el.focus({ preventScroll: true }); return el.dataset.go; }, [link, n]);
+        const kind = await mark();
+        const a = await spot('#view ' + art);
+        const before = await now();
+        const moves = await go(`document.querySelector('.mira').click()`);
+        ok(moves >= 3, what + 'nada se moveu: ' + moves);
+        const b = await spot(HERO);
+        let s = await at(0);
+        ok(near(s.fly, a) && s.was === 1 && s.air === 1 && s.dead, what + 'começa na capa do cartão, com a tela de antes inteira: ' + JSON.stringify([s, a]));
+        ok(!s.twice.length, what + 'dois elementos com o mesmo id: ' + s.twice);
+        ok(JSON.stringify(s.left) === JSON.stringify(before), what + 'a tela de antes saiu do lugar: ' + JSON.stringify([before, s.left]));
+        ok(await js((kind) => V.ui.route.v === kind && document.activeElement.matches('#view h1'), kind), what + 'a tela nova já é a de agora, com o foco no título');
+        ok(!(await shown(HERO)), what + 'a capa de verdade espera a cópia chegar');
+        s = await at(399.9);
+        ok(near(s.fly, b, 3) && s.was < 0.02, what + 'chega à capa do alto: ' + JSON.stringify([s, b]));
+        await land(what + 'a ida');
+        ok(await shown(HERO), what + 'a capa de verdade aparece');
+        await go('V.ui.goBack()');
+        s = await at(0);
+        ok(near(s.fly, b, 3) && s.was === 1 && !s.twice.length, what + 'na volta, começa na capa do alto: ' + JSON.stringify([s, b]));
+        ok(JSON.stringify(await js(() => [document.querySelector('#main').scrollTop, document.querySelector('#view .shelf')?.scrollLeft || 0])) === JSON.stringify(place), what + 'a tela volta na rolagem em que estava');
+        await mark();
+        const c = await spot('#view ' + art);
+        ok(near(c, a), what + 'o cartão está onde estava: ' + JSON.stringify([c, a]));
+        ok(!(await shown('#view ' + art)), what + 'a capa do cartão espera a cópia chegar');
+        s = await at(379.9);
+        ok(near(s.fly, a, 3) && s.was < 0.02, what + 'e termina na do cartão: ' + JSON.stringify([s, a]));
+        await land(what + 'a volta');
+        ok(await shown('#view ' + art), what + 'a capa do cartão aparece');
+      }
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+  });
+
+  await step('sem a capa à vista nas duas pontas, uma tela só se desfaz sobre a outra; sem um cartão, a troca é seca', async () => {
+    await js(() => { V.ui.go('albuns'); document.querySelector('#view .grid [data-go="album"]').click(); });
+    await js(() => { const m = document.querySelector('#main'); document.querySelector('#view > *').style.paddingBottom = '900px'; m.scrollTop = 320; });
+    await p.waitForTimeout(150);
+    ok(await js(() => !document.querySelector('.air')), 'rolar a tela acaba com a viagem');
+    await go('V.ui.goBack()');
+    let s = await at(0);
+    ok(!s.fly && s.was === 1 && (await shown('#view .grid .art > :first-child')), 'sem a capa: ' + JSON.stringify(s));
+    await land('uma volta sem a capa');
+    for (const act of [`document.querySelector('.tabs [data-nav="inicio"]').click()`, `V.ui.go({ v: 'album', id: [...V.lib.albums.keys()][0] })`, `document.querySelector('#view .hero [data-go="artista"]').click()`]) {
+      ok((await go(act)) === 0 && (await js(() => !document.querySelector('.air'))), 'devia ser seca: ' + act);
+    }
+  });
+
+  await step('no meio da viagem, a tela nova já responde; rolar, redesenhar a tela ou ir a outra acaba com ela na hora', async () => {
+    const open = `document.querySelector('#view .grid [data-go="album"]').click()`;
+    const gone = () => js(() => !document.querySelector('.air, .fly') && !document.getAnimations().some((a) => a.id === 'passagem') && +getComputedStyle(document.querySelector('#view .art > :first-child, #view .h-art > :first-child')).opacity === 1);
+    await js(() => V.ui.go('albuns'));
+    await go(open);
+    await at(60);
+    const b = await p.locator('#view .actions .play').boundingBox();
+    await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    await g.playing();
+    ok(await js(() => V.player.ctx.src.id === V.ui.route.id), 'o toque tocou o álbum aberto');
+    await land('um toque no meio');
+    for (const [what, act] of [['rolar', () => (document.querySelector('#main').scrollTop = 60)], ['redesenhar a tela', () => V.ui.refresh()], ['ir a outra tela', () => V.ui.go('musicas')]]) {
+      await js(() => V.ui.go('albuns'));
+      await js(() => (document.querySelector('#view').style.minHeight = '1600px'));
+      ok((await go(open)) >= 3, what + ': havia uma viagem');
+      await at(100);
+      await js(act);
+      await until(() => !document.querySelector('.air, .fly'), null, what + ' acabar com a viagem', 1500);
+      if (what !== 'ir a outra tela') ok(await gone(), what + ': a capa de verdade aparece');
+    }
+    // O que muda sozinho (uma capa que chegou, uma importação) espera a viagem acabar.
+    await js(() => (V.ui.go('albuns'), (document.querySelector('#view').style.minHeight = '')));
+    await go(open);
+    await js(() => { document.querySelector('#view > *').dataset.antes = 1; V.emit('library'); });
+    await p.waitForTimeout(450);
+    ok(await js(() => !!document.querySelector('.fly') && !!document.querySelector('#view > [data-antes]')), 'redesenhar sozinha não corta a viagem');
+    await land('a viagem que fez a tela esperar');
+    await until(() => !document.querySelector('#view > [data-antes]'), null, 'a tela se redesenhar depois dela', 3000);
+  });
+
+  await step('a capa do mini player vai até Tocando agora e volta; fechada, a tela já está fechada para o resto do app', async () => {
+    await js(() => V.ui.go('inicio'));
+    await g.album('Janela Aberta');
+    await g.playing('Manhã de Domingo');
+    await js(() => (V.player.pause(), V.player.seek(6)));
+    await until(() => document.querySelector('#bar-verso .v-now')?.textContent.length > 3, null, 'o verso no mini player');
+    const a = await spot('#bar-art');
+    await go('V.ui.openNp()');
+    const b = await js(() => { const np = document.querySelector('#np'); const m = new DOMMatrix(getComputedStyle(np).transform); const r = document.querySelector('#np-art').getBoundingClientRect(); return [r.x, r.y - m.m42, r.width]; });
+    let s = await at(0);
+    ok(near(s.fly, a) && s.np === 0 && s.dead, 'começa na capa do mini player: ' + JSON.stringify([s, a]));
+    ok(await js(() => document.activeElement.id === 'np-play' && document.querySelector('#app').inert), 'o foco já está na tela que abriu');
+    s = await at(419.9);
+    ok(near(s.fly, b, 3) && s.np === 1, 'chega à capa grande: ' + JSON.stringify([s, b]));
+    await land('abrir Tocando agora');
+    ok((await shown('#np-art')) && (await shown('#bar-art')), 'as capas de verdade aparecem');
+    await go('V.ui.closeNp()');
+    ok(await js(() => { const np = document.querySelector('#np'); return np.hidden && np.inert && !document.querySelector('#app').inert && getComputedStyle(np).pointerEvents === 'none'; }), 'fechada na hora, e só à vista enquanto desce');
+    s = await at(0);
+    ok(near(s.fly, b, 3) && s.np === 1, 'na volta, começa na capa grande: ' + JSON.stringify([s, b]));
+    ok(await js(() => { const [x, y] = ['#np-verso', '#bar-verso'].map((q) => document.querySelector(q)); return x.offsetHeight > 0 && x.textContent === y.textContent; }), 'o verso desce junto com a tela');
+    // Um toque onde a tela ainda se vê já é do que está embaixo dela.
+    const tab = await p.locator('.tabs [data-nav="biblioteca"]').boundingBox();
+    await p.touchscreen.tap(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    await until(() => V.ui.route.v === 'biblioteca', null, 'o toque chegar à aba');
+    await js(() => V.ui.go('inicio'));
+    await js(() => V.ui.openNp());
+    await go('V.ui.closeNp()');
+    s = await at(379.9);
+    ok(near(s.fly, a, 3) && s.np === 0, 'e termina na do mini player: ' + JSON.stringify([s, a]));
+    await js(() => V.ui.openNp());
+    ok(await js(() => { const np = document.querySelector('#np'); return !np.hidden && !np.inert && !np.classList.contains('leaving'); }), 'aberta de novo no meio da descida');
+    await js(() => V.ui.closeNp());
+    await until(() => !document.querySelector('.air, .fly, .leaving') && getComputedStyle(document.querySelector('#np')).display === 'none', null, 'sair da vista');
+    // Na aba da letra, a capa não aparece: a tela só sobe.
+    await go(`V.ui.openNp('lyrics')`);
+    s = await at(0);
+    ok(!s.fly && s.np === 0, 'na letra: ' + JSON.stringify(s));
+    await land('abrir na letra');
+    await js(() => V.ui.closeNp());
+    await until(() => getComputedStyle(document.querySelector('#np')).display === 'none', null, 'fechar');
+  });
+
+  await step('com movimento reduzido, nada disso existe: as telas trocam na hora', async () => {
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await js(() => V.ui.go('albuns'));
+    for (const act of [`document.querySelector('#view .grid [data-go="album"]').click()`, 'V.ui.goBack()', 'V.ui.openNp()', 'V.ui.closeNp()']) ok((await go(act)) === 0 && (await js(() => !document.querySelector('.air, .leaving'))), act);
+    ok(await js(() => getComputedStyle(document.querySelector('#np')).display === 'none'), 'fechada na hora');
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
+  });
+
+  await step('numa coleção grande, da tela que sai só vai o que está à vista, no lugar em que estava', async () => {
+    await js(() => {
+      const base = [...V.lib.tracks.values()][0];
+      for (let i = 0; i < 400; i++) V.lib.tracks.set('vg' + i, { ...base, id: 'vg' + i, title: 'Faixa ' + i, album: (i % 3 ? 'Disco ' : 'Um disco de nome bem comprido, de duas linhas, ') + String(i).padStart(3, '0'), albumArtist: 'Banda ' + (i % 9), artists: ['Banda ' + (i % 9)], added: i, src: 'session', path: `v/${i}.mp3`, name: i + '.mp3' });
+      V.lib.changed();
+    });
+    for (const [width, height] of [[390, 844], [1280, 720]]) {
+      await p.setViewportSize({ width, height });
+      await js(() => V.ui.go('albuns'));
+      await until(() => document.querySelectorAll('#view .card').length >= 120, null, 'a grade');
+      await js(() => (document.querySelector('#main').scrollTop = 2150));
+      await p.waitForTimeout(200);
+      const before = await now();
+      const all = await js(() => document.querySelectorAll('#view .card').length);
+      await go(`const m = document.querySelector('#main').getBoundingClientRect(); [...document.querySelectorAll('#view .card')].find((c) => c.getBoundingClientRect().top > m.top + 20).querySelector('[data-go]').click()`);
+      const s = await at(0);
+      const kept = await js(() => document.querySelectorAll('.was .card').length);
+      ok(JSON.stringify(s.left) === JSON.stringify(before) && before.length > 5, `${width} × ${height}, fora do lugar: ` + JSON.stringify([before, s.left]));
+      ok(all >= 120 && kept < 45 && s.fly, `${width} × ${height}: ${kept} cartões de ${all}`);
+      await land('sair da grade');
+      await js(() => V.ui.goBack());
+      ok(await js(() => document.querySelectorAll('#view .card').length >= 120 && Math.abs(document.querySelector('#main').scrollTop - 2150) < 2), 'a grade volta inteira, na mesma rolagem');
+    }
+  });
+  await g.close();
+}
+
+const parts = { computador, celular, viagens };
+const pick = process.argv.slice(2);
+await Promise.all(Object.keys(parts).filter((k) => !pick.length || pick.includes(k)).map((k) => parts[k]()));
 await t.done();

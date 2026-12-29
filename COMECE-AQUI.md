@@ -12,6 +12,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+A [versão **2.3**](docs/HISTORICO.md#versão-23) traz oito mudanças de um estudo. No **Modo CD**, a caixa abre e o disco sai dela; o aparelho lê o disco por uns 2 segundos antes de tocar, e um toque em qualquer lugar pula; no fim de um CD, o disco freia e **Tocar de novo** aparece no lugar do verso; o miolo do disco é transparente. Na **Clássica**, a capa viaja do cartão até o álbum e do player até **Tocando agora**, os cartões e as músicas respondem ao dedo na hora, e um álbum aberto no celular mostra mais músicas. Os **sons do aparelho** têm uma chave em **Ajustes → Interface ao abrir**, desligada até você ouvir, no seu celular, que eles não mexem na música.
+
 A [versão **2.2.3**](docs/HISTORICO.md#versão-223) dá aos amigos um endereço só deles, **ouvir-trilha.github.io**, com uma página que explica o que a Trilha é e como instalar. O seu endereço continua o mesmo, com a sua biblioteca. Lá, as fotos e capas do Deezer aparecem sem ficar guardadas no aparelho. E, nas duas, a Trilha avisa, antes de conectar, que as bibliotecas de dois aparelhos se misturam.
 
 A [versão **2.2.2**](docs/HISTORICO.md#versão-222) prepara a Trilha para celulares de outras pessoas. No Android, **Adicionar pasta** copia as músicas, e elas tocam sem depender da pasta. No iPhone, a Trilha ensina a instalar antes de adicionar as primeiras músicas. Quando o navegador não consegue guardar uma música, um aviso conta. E saiu um erro que aparecia depois de uma falha na conexão entre aparelhos.
@@ -119,11 +121,12 @@ As seções são de `docs/ARQUITETURA.md`, e os nomes da última coluna vão dep
 | Cores, tamanhos, espaços | `docs/DESIGN.md` | `css/app.css` | `situacoes:telas,contraste navegar verso` e as fotos |
 | As telas da Clássica: Início, Buscar, Biblioteca, álbum, artista, Ajustes | 6 e 7 | `js/views.js` | `navegar inicio situacoes e2e` |
 | "Tocando agora", o player embaixo, a fila, menus e janelas | 6.3 e 6.5 | `js/ui.js`, `index.html` | `verso situacoes navegar` |
+| A capa que viaja de uma tela para outra e a resposta ao dedo, na Clássica | 6.1 e 6.7 | `js/viagem.js`, `js/ui.js`, `css/app.css` | `navegar:viagens,celular` |
 | Compartilhar trechos, baixar e abrir Meus vídeos | 22 | `js/trecho.js` | `verso:trechos` |
 | A letra na tela | 21 e 15.5 | `js/verso.js`, `js/fluxo.js`, `js/encarte.js` | `verso letras encarte` |
 | O espaço em volta da letra e o tamanho da capa | 6.3, 15.2 e "Letra" em `docs/DESIGN.md` | `css/app.css` | `verso:tamanhos,vazios fluxo:telas` |
 | A busca de letras na internet | 20 | `js/letras.js` | `letras.test letras` |
-| O Modo CD | 15 | `js/encarte.js` (ordem, filtro, lista, caixas e páginas), `js/rotulo.js` (arte e editor), `js/disco.js` (acha o CD numa foto), `js/rotulo-web.js` (busca opcional em Ajustes), `js/cd.js` (alta rotação), `css/cd.webp` e `tools/cd.mjs` (material do disco), `js/fluxo.js` (aparelho), `js/rio.js` (listas), `js/passagens.js` (o movimento entre as telas) | `fluxo.test disco.test rotulos.test passagens encarte fluxo verso:fluxo` |
+| O Modo CD | 15 | `js/encarte.js` (ordem, filtro, lista, caixas e páginas), `js/rotulo.js` (arte e editor), `js/disco.js` (acha o CD numa foto), `js/rotulo-web.js` (busca opcional em Ajustes), `js/cd.js` (alta rotação), `css/cd.webp` e `tools/cd.mjs` (material do disco), `js/fluxo.js` (aparelho), `js/rio.js` (listas), `js/passagens.js` (o movimento entre as telas), `js/ruidos.js` (os sons do aparelho) | `fluxo.test disco.test rotulos.test passagens ouvir-cd encarte fluxo verso:fluxo` |
 | Retomar depois de outra fonte de som | 5.6 e 17.7 | `js/player.js`, `js/nativo.js`, `js/som.js`, `android/player` | `interrupcao nativo segundo-plano equalizador timer` e os testes de `android/player` |
 | Tocar, aleatório, repetir, volume | 5 | `js/player.js` | `ordem segundo-plano situacoes:volume,abrir verso e2e` |
 | A música com o app minimizado ou a tela apagada, e o que fazer quando uma não abre | 5.6 | `js/player.js`, `js/emenda.js`, `js/som.js`, `js/ui.js` | `segundo-plano ordem situacoes:abrir duas-copias` |
@@ -211,5 +214,5 @@ A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem el
 ### Onde o projeto está
 
 - **A versão atual** está em `js/util.js`, e o que ela trouxe, no fim de `docs/HISTORICO.md`.
-- **O que nunca foi testado:** um celular e um Windows de verdade (só emulados, no Chromium), iPhone, Firefox e Safari. A importação da 2.2.2 passou também no WebKitGTK, que usa o mesmo motor do Safari, no Linux. O resto está em "Limitações conhecidas", no `AGENTS.md`.
+- **O que nunca foi testado:** um celular e um Windows de verdade (só emulados, no Chromium), iPhone, Firefox e Safari. A importação da 2.2.2 e os movimentos da 2.3 passaram também no WebKitGTK, que usa o mesmo motor do Safari, no Linux. O resto está em "Limitações conhecidas", no `AGENTS.md`.
 - **Ideias guardadas:** o fim do `AGENTS.md`. Pergunte antes de começar uma.

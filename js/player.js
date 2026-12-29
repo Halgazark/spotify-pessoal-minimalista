@@ -26,6 +26,9 @@
     rg: false,
     nap: null, // o timer: { at, min } (a hora de parar e quantos minutos foram pedidos) ou { end: true } (no fim da música)
     loading: false,
+    waiting: 0, // abrindo, e esperando o aparelho do Modo CD ler o disco (o.wait, em load): a hora em que ela entra (performance.now)
+    over: false, // a lista acabou com a tela mostrando o fim dela: a última música continua aqui, até tocar de novo ou sair dali
+    ending: null, // (src) => a tela mostra o fim desta lista? Quem responde é o Modo CD (fluxo.js)
     interrupted: false, // o iPhone avisou que vai devolver a saída de som (navigator.audioSession)
     pendingTime: 0,
   };
@@ -150,12 +153,34 @@
   }
   const reach = (t, ask) => (ask ? open(t, true) : within(open(t, false), SLOW, 'slow'));
 
+  // No Modo CD, a música de outro CD só entra depois de o aparelho ler o disco. O som de antes cala na hora, o arquivo abre
+  // nesse meio-tempo, e ela sai do começo. Quem espera é uma carga só, a de agora. Tocar, pausar, trocar de música, mexer no
+  // ponto, esconder a página ou um erro acabam com a espera, que nunca passa do tempo pedido.
+  let gate = null; // { open, t }
+  function stay(ms) {
+    if (loadedId) audio.pause();
+    void V.emenda.hold(); // no Android, a notificação fica enquanto não há música
+    P.waiting = performance.now() + ms;
+    return new Promise((open) => (gate = { open, t: setTimeout(() => hurry() && V.emit('state'), ms) }));
+  }
+  function hurry() {
+    if (!gate) return false;
+    clearTimeout(gate.t);
+    gate.open();
+    gate = null;
+    P.waiting = 0;
+    return true;
+  }
+
   // o: { at: de onde; ask: a pessoa está mexendo (pode abrir o pedido de permissão da pasta); picked: ela escolheu esta
-  // música; back: ela pediu a anterior; again: a mesma audição continua (broke) }. Sem nada, é a lista passando sozinha.
+  // música; back: ela pediu a anterior; again: a mesma audição continua (broke); wait: quantos ms esperar antes de ela
+  // entrar }. Sem nada, é a lista passando sozinha.
   async function load(id, autoplay = true, o = {}) {
     const t = L.tracks.get(id);
     if (!t) return false;
     const my = ++token;
+    hurry();
+    P.over = false;
     P.interrupted = false;
     externalPause = -Infinity;
     away = '';
@@ -180,6 +205,7 @@
       }
     }
     P.loading = autoplay;
+    const read = o.wait > 0 && autoplay && !o.again && !document.hidden && stay(o.wait);
     if (!o.again) V.emit('track', t);
     V.emit('state');
     let more = false; // não tocou, mas vem outra tentativa por aí
@@ -221,6 +247,8 @@
       V.eq.swap(); // a curva desta música
       applyVolume();
       mediaMeta(t);
+      if (read) await read;
+      if (my !== token) return false;
       if (wants) {
         await audio.play();
         if (my !== token) return false;
@@ -230,6 +258,7 @@
       return true;
     } catch (e) {
       if (my !== token) return false;
+      hurry();
       // Uma falha do <audio> chega por aqui e pelo evento 'error', que cuida dela.
       if (my === failedToken || (audio.error && loadedId === id)) more = true;
       else if (e && (e.name === 'AbortError' || e.name === 'NotAllowedError')) more = audio.paused && held(t);
@@ -378,6 +407,7 @@
   // pode ter mudado desde que foi aberto).
   const WAITS = [300, 1000, 2000, 4000, 8000, 10000];
   function broke(why, at) {
+    hurry();
     const id = P.current;
     const t = L.tracks.get(id);
     const again = placed || why === 'sound'; // sem nem ter aberto, não adianta insistir
@@ -414,7 +444,7 @@
   setInterval(() => {
     const now = audio.currentTime;
     const ctx = V.som.context();
-    const idle = !wants || !loadedId || loadedId !== P.current || now !== beat || (ctx && ctx.state === 'interrupted'); // uma ligação no iPhone
+    const idle = !wants || P.waiting || !loadedId || loadedId !== P.current || now !== beat || (ctx && ctx.state === 'interrupted'); // o CD ainda sendo lido, ou uma ligação no iPhone
     beat = now;
     if (idle) return void (still = 0);
     const fed = audio.readyState > 2; // há o que tocar: quem não anda é a saída de som
@@ -526,7 +556,7 @@
     }
     inList = listIds();
     V.emit('mode');
-    go(pos, true, { ask: true, picked });
+    go(pos, true, { ask: true, picked, wait: opts.wait });
   }
 
   // A playlist que está tocando, como ela estava da última vez que mudou: o que a pessoa puser nela depois entra no que
@@ -581,6 +611,7 @@
 
   // quiet: a lista acabou porque a última música saiu da biblioteca, e não porque tocou até o fim. Não há o que anunciar.
   async function next(manual = true, quiet = false) {
+    if (P.over && !P.queue.some(ok)) return manual ? play() : undefined; // depois do fim, a próxima é a primeira
     if (manual) fresh();
     const o = { ask: manual };
     if (!manual && P.repeat === 'one' && P.current && loadedId === P.current) {
@@ -607,8 +638,24 @@
       wants = false;
       return told();
     }
-    // A lista acabou: a volta seguinte começa ou, sem "repetir tudo", fica pronta e pausada. No aleatório ela tem outra ordem,
-    // que não começa pela música que acabou de tocar.
+    // A lista acabou: a volta seguinte começa ou, sem "repetir tudo", fica pronta e pausada.
+    const end = !again && !quiet && c.ids.length > 1;
+    P.over = end && !P.fromQueue && !!P.ending && P.ending(c.src);
+    const done = P.over ? halt() : round(again, o);
+    if (again) return done;
+    if (P.over) {
+      newListen();
+      savePos();
+      persist();
+    }
+    // Vista de longe, uma lista que acabou é igual a uma que parou sozinha: a tela diz.
+    told();
+    if (end) V.emit('play-end', { src: c.src, shuffle: P.shuffle });
+    return done;
+  }
+  // A volta seguinte da lista, do começo. No aleatório ela tem outra ordem, que não começa pela música que acabou de tocar.
+  function round(on, o) {
+    const c = P.ctx;
     c.past = [];
     c.pos = 0;
     if (P.shuffle) {
@@ -616,12 +663,14 @@
       if (here(c) === P.current && c.pos + 1 < c.order.length) c.order.push(...c.order.splice(c.pos, 1));
     }
     c.pos = findFrom(c.pos, 1);
-    const done = go(c.pos, again, o);
-    if (again) return done;
-    // Vista de longe, uma lista que acabou é igual a uma que parou sozinha: a tela diz.
-    told();
-    if (c.ids.length > 1 && !quiet) V.emit('play-end', { src: c.src, shuffle: P.shuffle });
-    return done;
+    return go(c.pos, on, o);
+  }
+  // A tela que mostrava o fim da lista saiu de cena: a volta seguinte fica pronta, e pausada.
+  function rewind() {
+    if (!P.over) return;
+    if (P.ctx && P.ctx.ids.some(ok)) return void round(false);
+    P.over = false;
+    V.emit('state');
   }
   // Uma música da fila conta como tocada nesta volta: se ela também está na lista, o aleatório não a traz de novo.
   function playQueued(id, o) {
@@ -702,6 +751,8 @@
     externalPause = -Infinity;
     away = '';
     unlock();
+    if (P.over && P.ctx && P.ctx.ids.some(ok)) return void round(true, { ask: true });
+    P.over = false;
     if (!P.current) {
       const all = L.sorted([...L.tracks.keys()], 'artist');
       if (all.length) playContext(all, null, { type: 'songs', id: 'songs', name: 'Músicas' });
@@ -709,6 +760,7 @@
     }
     if (loadedId !== P.current && !P.loading) return retry();
     wants = true;
+    hurry();
     if (P.loading) return V.emit('state'); // já está abrindo: começa quando ficar pronta
     const my = token;
     audio.play().catch(() => {
@@ -726,13 +778,18 @@
     externalPause = -Infinity;
     if (away) away = 'fica';
     wants = false; // se a música ainda está abrindo, ela fica pronta, mas não começa
+    hurry();
     V.emenda.drop(); // antes dela, senão a notificação continuaria dizendo que toca
     audio.pause();
     V.emit('state');
   }
-  const toggle = () => (isOn() ? pause() : play());
+  const toggle = () => (isOn() && !P.waiting ? pause() : play()); // com o disco ainda sendo lido, é tocar já
   function seek(t) {
     if (!P.current) return;
+    if (hurry() || P.over) {
+      P.over = false; // voltar um pouco, no fim do CD, é voltar na última faixa
+      V.emit('state');
+    }
     t = u.clamp(t, 0, Math.max(0, duration() - 0.25));
     if (!ready()) {
       P.pendingTime = t; // a música ainda não abriu: vai começar dali
@@ -979,15 +1036,23 @@
     const e = V.retro.live();
     return e && L.shown(e.id) === P.current ? { id: P.current, at: e.at, s: e.s } : resume;
   };
+  // O fim de um CD é só da tela: ao abrir de novo, a lista está no começo.
+  const spot = () => P.current && { id: P.current, t: P.over ? 0 : time() };
+  function place() {
+    const c = P.ctx;
+    if (!P.over || !c) return { ctx: c, current: P.current };
+    const order = P.shuffle ? u.shuffle([...c.order]) : c.order;
+    return { ctx: { ...c, order, pos: 0, past: [] }, current: c.ids[order[0]] };
+  }
   // v: 2 desde a 1.7.1, quando o volume de quem nunca mexeu nele passou de 80% para 100% (ver restore).
   const snapshot = () => ({
-    v: 2, ctx: P.ctx, queue: P.queue, fromQueue: P.fromQueue, current: P.current,
+    v: 2, ...place(), queue: P.queue, fromQueue: P.fromQueue,
     shuffle: P.shuffle, repeat: P.repeat, volume: P.volume, muted: P.muted, rg: P.rg,
-    pos: P.current ? { id: P.current, t: time() } : null, heard: heard(), at: Date.now(),
+    pos: spot(), heard: heard(), at: Date.now(),
   });
   const persistNow = () => restored && store.setKv('player', snapshot());
   const persist = u.debounce(persistNow, 500);
-  const savePos = () => P.current && store.setKv('pos', { id: P.current, t: time() });
+  const savePos = () => P.current && store.setKv('pos', spot());
   const savePosSoon = u.throttle(savePos, 5000);
   // Ao sair (fechar a aba, recarregar, trocar de app no celular), grava na hora. A página pode
   // sumir antes de o IndexedDB terminar, então vai também uma cópia síncrona no localStorage.
@@ -1004,7 +1069,11 @@
     } catch {}
   };
   addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return;
+    if (hurry()) V.emit('state'); // ninguém olha o disco: a música entra já
+    flush();
+  });
 
   // Tira do contexto as músicas que saíram da biblioteca, mantendo a ordem e a posição.
   // Uma playlist pode repetir a mesma música, por isso o mapa é por posição, não por id. out: outras posições que saem.
@@ -1130,6 +1199,8 @@
     if (cut) {
       P.interrupted = false;
       token++; // um load() dessa música ainda esperando o arquivo não pode mais tocá-la
+      hurry();
+      P.over = false;
       wants = false;
       V.retro.end();
       audio.pause();
@@ -1162,7 +1233,7 @@
   // Tocando ou abrindo para tocar: é o que o botão mostra, e ele não pisca entre uma música e outra.
   const isOn = () => P.interrupted || (P.loading ? wants : isPlaying());
   const ready = () => isLoaded() && placed;
-  const time = () => (P.current ? (ready() ? audio.currentTime : P.pendingTime) || 0 : 0);
+  const time = () => (!P.current ? 0 : P.over ? duration() : (ready() ? audio.currentTime : P.pendingTime) || 0);
   const duration = () => {
     if (!P.current) return 0;
     const t = L.tracks.get(P.current);
@@ -1176,7 +1247,7 @@
   };
 
   Object.assign(P, {
-    unlock, playContext, next, prev, peek, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
+    unlock, playContext, next, prev, peek, rewind, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
     playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, sleepIn, level, restore, isPlaying, isOn, time, duration, retry, flush,
     isBusy: () => wants || P.interrupted, // também no instante entre uma música e outra
     isLoaded,

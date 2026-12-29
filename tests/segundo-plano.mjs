@@ -421,6 +421,7 @@ async function session(g) {
       await q.front();
       ok(await g.js(() => document.hidden), 'a página devia estar escondida');
     },
+    hide: () => q.front(),
     states: () => q.js(() => log.join(' → ')),
     clear: () => q.js(() => void log.splice(0, log.length - 1)), // fica só como ela está agora
   };
@@ -472,6 +473,26 @@ const spy = () => {
   };
   window.sounding = () => [...all].filter((x) => !x.paused).length;
 };
+phone('nem o aparelho do Modo CD, que lê o disco antes de tocar, com a tela apagada no meio da leitura', { phone: true, n: 4, secs: 8, early: spy }, async (g) => {
+  const s = await session(g);
+  await g.js(async () => {
+    const pl = await V.lib.createPlaylist('Outro', ids.slice(2));
+    window.outro = 'playlist:' + (pl.id || pl);
+    V.ui.settings.visual = 'encarte';
+    V.fluxo.show(true);
+    play(1);
+  });
+  await g.until(() => heard.includes(1), null, 'a música começar');
+  await g.js(() => V.fluxo.encarte.pick(outro, false));
+  await sleep(400);
+  await s.clear();
+  await g.js(() => document.querySelector('.cd-actions [data-book=load]').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })));
+  await sleep(900);
+  ok(await g.js(() => V.player.waiting && V.player.audio.paused && sounding() === 1), 'na leitura, só o silêncio devia tocar: ' + JSON.stringify(await g.js(() => now())));
+  await s.hide();
+  await stays(g, s, () => heard.includes(3) && V.player.time() > 1.5, 'o outro CD tocar');
+  ok((await g.js(() => sounding())) === 1, 'com a música tocando, o silêncio continuou');
+});
 phone('pausar e o fim da lista param também o silêncio da passagem', { phone: true, n: 2, secs: 6, early: spy }, async (g) => {
   const s = await session(g);
   await s.from(2);

@@ -1874,3 +1874,51 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 
 - Nada foi conferido num iPhone nem num Android de verdade. O iPhone, o iPad e os navegadores de dentro de outros apps foram imitados só pelo nome que dão de si mesmos.
 - O cartão do link só pode ser visto no WhatsApp depois que o site estiver no ar.
+
+## Versão 2.3
+
+**Pedido**
+
+- Oito mudanças, escolhidas de um estudo com 16 ideias em que cada uma aparecia como era e como ficaria. As outras oito ficaram de fora.
+- “Depois já pode publicar com tudo que é necessário para compartilhar com amigos”
+
+**O que mudou no Modo CD**
+
+- **A caixa abre.** Ao ouvir um CD, a tampa vira para a esquerda, pela lombada, com as faixas impressas por dentro. O disco solta do berço, sobe e vai para a bandeja, e a caixa fecha e sai. Voltar à Coleção é o mesmo caminho, ao contrário. Na estante, a caixa fica fechada e no meio: a ponta do disco ao lado dela e o gesto de puxá-la saíram, como a ideia propunha. Tocar na caixa abre o encarte, e quem põe o CD para tocar é o botão **Ouvir**.
+- **O aparelho lê antes de tocar.** Com outro CD, a música de antes cala no toque. O disco assenta e começa a girar, o visor diz LENDO e depois quantas faixas e minutos ele tem, e a música sai do começo, uns 2,3 s depois do toque. Um toque em qualquer lugar pula a espera, e um botão faz o que ele faz. Não espera quem põe o CD que já está no aparelho, escolhe uma faixa no encarte, usa o teclado ou a Clássica, ou reduz o movimento.
+- **No fim do CD, o disco freia.** Antes, a primeira faixa tomava o lugar da última, pausada, e um aviso branco cobria o disco. Agora a última continua na tela, a impressão para de pé, o visor conta o que o CD tem, e **Tocar de novo** ocupa o lugar do verso. Vale para álbuns, playlists, Curtidas e mixes, em Tocando. Nas outras telas, o aviso continua.
+- **O miolo do disco é transparente,** com o furo, o anel de empilhar e uma faixa espelhada estreita, nas medidas de um CD. O eixo do aparelho tem três presilhas claras. A imagem do disco ficou 17% menor.
+- **Os sons do aparelho:** a caixa, o disco que solta e assenta, o motor, a lente, as teclas e o freio, feitos na hora, sem nenhum arquivo. **Ajustes → Interface ao abrir → Sons do aparelho** liga e desliga, e a chave vem desligada.
+
+**O que mudou no app inteiro**
+
+- **A capa viaja.** Do cartão que a pessoa abriu, ela vai até o alto da tela dele, em 0,4 s, e do mini player até **Tocando agora**. Voltar é o mesmo caminho.
+- **Cartões e músicas respondem ao dedo.** Com o dedo parado, o cartão encolhe e escurece, e a linha ganha um fundo, antes de a outra tela aparecer. Encostar para rolar não acende nada.
+- **Mais músicas à vista.** Ao abrir um álbum, um artista, uma playlist ou as Curtidas no celular, a capa é menor e o cabeçalho, mais junto. Antes de rolar, cabem 4 músicas inteiras em 360 × 780, e cabia 1; em 390 × 844, 5, e cabiam 2; em 412 × 915, 6, e cabiam 3.
+- **Na página dos amigos,** as imagens foram refeitas. A do Modo CD mostra a caixa aberta, com o disco solto do berço, porque na estante ela agora fica fechada: `tools/telas.mjs` para a passagem nesse quadro.
+
+**Decisões**
+
+- **A espera é da música, e não da animação.** O player abre o arquivo enquanto o disco é lido e conta o tempo por conta própria. Se a cena atrasa num celular ocupado, a música entra na hora combinada, e o som do motor se encurta para acabar antes dela.
+- **O que fica guardado, no fim do CD, é o começo dele.** Quem fecha a Trilha ali a encontra na primeira faixa, pausada, como antes.
+- **Os sons ficam prontos e desligados.** São o maior risco do estudo, que já recomendava deixá-los de fora se atrapalhassem. A página passa a ter duas saídas de som, e só um celular de verdade mostra se a segunda pausa a música, muda o volume ou mexe na notificação. Com a chave desligada, a segunda saída nem se abre. O roteiro da prova está em `docs/ARQUITETURA.md`, 15.12.
+- **Nada soa por cima da música.** Os sons só existem com ela parada, e o que ainda soar se cala em 8 ms quando ela começa.
+- **A viagem da capa é uma cópia por cima da tela.** Por baixo, a outra tela já está lá e já responde ao toque. Rolar, tocar ou sair acaba com ela na hora. Sem o cartão ou a capa à vista, a troca é a de sempre.
+- **No celular, a palavra “Álbum” em cima do nome saiu da vista** para dar lugar às músicas. Os leitores de tela continuam a dizê-la.
+- No caminho, três defeitos antigos saíram. A prévia do Modo CD em Ajustes mostrava um círculo escuro no lugar do disco. Em Tocando, um álbum sem capa deixava um vão antes do nome. E, no motor do Safari, o reflexo da caixa na mesa saía inteiro, de cabeça para baixo, por cima do nome e dos botões: lá, ela fica sem ele.
+- O banco, os backups, o protocolo de conexão e os projetos Android permanecem iguais aos da 2.2.3.
+
+**Verificação**
+
+- `tests/ouvir-cd.mjs` é novo, com 28 etapas: põe um CD, espera a leitura, vai até o fim dele e anota tudo o que sai das duas saídas de som, contra o relógio da música. Os outros testes ganharam mais 10 etapas: quantas músicas se veem ao abrir um álbum, a resposta ao dedo, a viagem da capa, parada no começo e no fim de cada caminho, a caixa quadro a quadro, e o CD que ainda ia ser lido com a janela escondida. Com o app da 2.2.3, elas falham, menos uma: a que confere que nada viaja com o movimento reduzido.
+- Passaram os 13 grupos sem navegador e os 27 de tela, com a conexão WebRTC de verdade entre os dois navegadores: entre eles, 108 etapas de ponta a ponta, 141 de situações de uso e 33 de aparelhos conectados. Três etapas de `playlists` e `verso`, em partes que não mudaram, falharam com o computador sobrecarregado e passaram ao ser repetidas.
+- Rodar tudo junto mostrou defeitos que não apareciam com o computador livre, como num celular ocupado, e todos saíram: o som do motor encostava na primeira nota; a vigia do player tomava o silêncio da leitura por uma falha do som; e, durante a viagem da capa, a tela que saía repetia os nomes internos da que entrava.
+- Com 606 álbuns na tela e o processador quatro vezes mais lento, um álbum leva 97 ms para começar a aparecer, e levava 78. A volta leva 406 ms, e levava 420.
+- As telas foram olhadas no claro e no escuro, em celulares em pé e deitados, em tablets e no computador. A caixa que abre foi olhada quadro a quadro, também com uma capa em mosaico, um nome enorme e um rótulo que ainda não estava pronto.
+- No WebKitGTK 2.52.6, que usa o motor do Safari, passaram a caixa que abre e fecha, a leitura (a música entrou 2,3 s depois do toque), o fim do CD, os sons ligados e a capa que viaja. Foi lá que apareceu o reflexo inteiro, e o brilho do disco que chegava atrasado na primeira caixa aberta.
+
+**Limites da verificação**
+
+- Nada foi conferido num celular de verdade: a vibração, a fluidez, a bateria e, sobretudo, os sons ao lado da música. O ambiente também não permitia baixar o emulador do Android.
+- Ninguém ouviu os sons. Eles foram medidos, no volume e no tempo.
+- O motor do Safari no Linux não é um iPhone.

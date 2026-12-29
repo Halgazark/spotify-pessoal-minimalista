@@ -871,6 +871,7 @@
         ${layoutsHTML()}
         <p class="hint lay-hint">${UI.mobile.matches ? 'O botão de CD no player e a opção “Interface Clássica” no menu ⋯ salvam sua escolha. Voltar só fecha a tela atual.' : 'A tecla V e os botões de troca salvam sua escolha. Esc só fecha a tela atual.'}</p>
         ${row('Cor da capa no destaque', 'Botões e barra de progresso ganham a cor do álbum que está tocando.', sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque'))}
+        ${row('Sons do aparelho', 'No Modo CD, a caixa, o disco e as teclas fazem o som deles, sempre com a música parada.', sw('toggle-ruidos', UI.settings.ruidos, 'Sons do aparelho'))}
       </section>
       <section><h2>Reprodução</h2>
         ${row('Normalizar volume', 'Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.', sw('toggle-rg', P.rg, 'Normalizar volume'))}
