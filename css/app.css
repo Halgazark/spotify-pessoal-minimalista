@@ -1515,10 +1515,11 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   mask-image: radial-gradient(circle closest-side, transparent 13.2%, var(--case) 14.2% 16.3%, transparent 17.2% 94.8%,
     var(--case) 95.4% 96.4%, transparent 97%);
 }
-/* A luz no disco: dois pares de leques, nos mesmos ângulos dos que o metal já traz (cd.webp), por cima da tinta. Enquanto ele toca,
-   os dois pares e o metal balançam devagar e fora de passo, como num disco que gira quase plano: as cores se abrem e se fecham, e
-   a tinta não acompanha. Só transform, sem pintar nada. Quando o disco anda, é o conjunto que vira (passagens.js, fluxo.js). */
-.cd-light { transition: rotate .35s ease-out; }
+/* A luz no disco: dois pares de leques, nos mesmos ângulos dos que o metal já traz (cd.webp), por cima da tinta. Num CD de verdade,
+   eles apontam para a lâmpada e não giram com ele: parecem parados, e só tremem um pouco, porque nenhum disco gira bem plano.
+   Aqui, os leques e o metal balançam 3 graus, juntos, porque a luz é uma só. Quando o disco sai do lugar, a lâmpada fica
+   para o outro lado, e o conjunto vira com ele (passagens.js, lean). No mini player, mais longe dela, ele já está virado. */
+.fx:is(.folio, .open) .cd-light { rotate: 21deg; }
 .cd-light i {
   opacity: .5;
   mask-image: radial-gradient(circle closest-side, transparent 17%, #000 40% 93%, transparent 96%);
@@ -1533,15 +1534,14 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 }
 @media (prefers-reduced-motion: no-preference) {
   .fx-art.playing .fx-cd.exposed .cd-rotor { will-change: transform; }
-  .fx-cd :is(.cd-optic, .cd-light i) { animation: cd-sway 7s infinite paused; }
-  .fx-cd .cd-light i:last-child { animation: cd-sway 9.5s infinite paused; animation-direction: reverse; }
-  .fx-art.playing .fx-cd :is(.cd-optic, .cd-light i) { animation-play-state: running; }
+  .fx-cd :is(.cd-optic, .cd-light) { animation: cd-sway 9s infinite paused; }
+  .fx-art.playing .fx-cd :is(.cd-optic, .cd-light) { animation-play-state: running; }
 }
 /* Um pêndulo: só para nas duas pontas, e não ao passar pelo meio. */
 @keyframes cd-sway {
   0% { animation-timing-function: cubic-bezier(.39, .58, .57, 1); }
-  25% { transform: rotate(14deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
-  75% { transform: rotate(-14deg); animation-timing-function: cubic-bezier(.47, 0, .75, .72); }
+  25% { transform: rotate(3deg); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  75% { transform: rotate(-3deg); animation-timing-function: cubic-bezier(.47, 0, .75, .72); }
 }
 /* O eixo, com 15 mm em 120: girando, as três presilhas viram um anel claro, sem deslocar a imagem (tools/cd.mjs). */
 .cd-optic::after {
@@ -1690,17 +1690,16 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 }
 .cd-plastic::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
-  background: linear-gradient(118deg, var(--glint), transparent 23% 87%, var(--glint)),
-    linear-gradient(90deg, transparent 9.1%, var(--shade) 9.3%, var(--edge-light) 9.65%, transparent 10.2% 98.3%, var(--shade) 98.6%, var(--edge-light) 99.2%, transparent);
+  background: linear-gradient(90deg, transparent 9.1%, var(--shade) 9.3%, var(--edge-light) 9.65%, transparent 10.2% 98.3%, var(--shade) 98.6%, var(--edge-light) 99.2%, transparent);
   box-shadow: inset 0 0 0 1px var(--glint), inset 0 0 4px var(--shade);
 }
-/* A luz que corre no plástico: um reflexo em diagonal, mais estreito que a caixa, que nunca passa das bordas dela e por isso não
-   precisa ser cortado. Só corre quando a caixa anda (translate, com as contas de cima): parada a caixa, ela fica parada (2.4.1). */
-.cd-glare {
-  position: absolute; top: 1px; bottom: 1px; left: 21%; width: 58%; pointer-events: none; will-change: transform;
-  background: linear-gradient(112deg, transparent 34%, rgb(20 40 70 / 7%) 39.5%, rgb(255 255 255 / 9%) 41%, rgb(255 255 255 / 30%) 46.4%, rgb(255 255 255 / 11%) 47.1%,
-    rgb(255 255 255 / 21%) 54%, transparent 54.7% 57%, rgb(255 255 255 / 16%) 57.6% 60%, rgb(20 40 70 / 7%) 61%, transparent 66%);
-  translate: calc(-37% * var(--way, 1) * var(--n1, 0)); opacity: calc(.7 - .3 * var(--n1, 0));
+/* A luz no plástico. A tampa é um espelho fraco: o que brilha nela é uma janela do quarto, atrás e à esquerda de quem olha. Ela é
+   uma faixa bem maior que a tampa (o desenho e as contas estão em encarte.js, window), que passa por trás de um recorte do
+   tamanho dela, como o reflexo de verdade, que sai pela borda. Só anda com a caixa: parada uma, parada a outra (2.4.1). */
+.cd-glare { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; overflow: hidden; pointer-events: none; }
+.cd-glare > canvas {
+  position: absolute; top: 0; left: -190%; width: 480%; height: 100%; will-change: transform;
+  translate: calc(var(--way, 1) * var(--n1, 0) * 39.583%); /* uma caixa do lado já não vê a janela */
 }
 .cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }
 .cd-case .cd-face { display: none; } /* o disco está guardado: só a caixa aberta (.cd-scene) o mostra */

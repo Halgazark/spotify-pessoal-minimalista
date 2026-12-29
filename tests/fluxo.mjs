@@ -1051,18 +1051,18 @@ async function disco() {
       ok(await js(playing => {
         const axis = getComputedStyle(document.querySelector('.cd-optic'), '::after');
         const parts = document.querySelectorAll('.fx-cd, .cd-trace, .fx-field, .fx-field i');
-        const light = [...document.querySelectorAll('#fx-deck > .fx-cd .cd-optic, #fx-deck > .fx-cd .cd-light i')].flatMap(el => el.getAnimations());
+        const light = [...document.querySelectorAll('#fx-deck > .fx-cd .cd-optic, #fx-deck > .fx-cd .cd-light')].flatMap(el => el.getAnimations());
         const rotor = document.querySelector('.cd-rotor');
         return !!rotor.style.transform === playing && axis.opacity === (playing ? '1' : '0')
           && [...parts].every(el => getComputedStyle(el).transform === 'none' && !el.getAnimations().length)
-          && light.length === 3 && light.every(a => a.playState === (playing ? 'running' : 'paused'));
+          && light.length === 2 && light.every(a => a.playState === (playing ? 'running' : 'paused'));
       }, on), 'só o rótulo gira, a luz balança enquanto ele toca, e o fundo fica no lugar');
     };
     await checkDisc(true);
     const angle = () => js(() => getComputedStyle(document.querySelector('.cd-rotor')).transform);
     await until(a => getComputedStyle(document.querySelector('.cd-rotor')).transform !== a, await angle(), 'rotação visível');
-    const light = await js(() => getComputedStyle(document.querySelector('.cd-light i')).transform);
-    await until(a => getComputedStyle(document.querySelector('.cd-light i')).transform !== a, light, 'a luz andar no disco');
+    const light = await js(() => getComputedStyle(document.querySelector('.cd-light')).transform);
+    await until(a => getComputedStyle(document.querySelector('.cd-light')).transform !== a, light, 'a luz andar no disco');
     // Na velocidade de leitura quem gira é o navegador: a página não acorda a cada quadro.
     await until(() => document.querySelector('.cd-rotor').getAnimations().some(a => a.id === 'giro'), null, 'a volta constante');
     const woke = await js(async () => {
