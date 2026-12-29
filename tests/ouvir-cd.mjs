@@ -1,15 +1,15 @@
-// O aparelho do Modo CD lê o disco antes de tocar (2.3): o que se vê e se ouve entre Ouvir e a primeira nota, tudo o que pula
-// essa espera, e quem não espera (js/player.js, stay e hurry; js/fluxo.js, F.seat e F.skip).
+// Um CD no aparelho do Modo CD, do começo ao fim (2.3). Ele é lido antes de tocar: o que se vê e se ouve entre Ouvir e a
+// primeira nota, tudo o que pula essa espera, e quem não espera (js/player.js, stay e hurry; js/fluxo.js, F.seat e F.skip). E,
+// no fim, o disco freia, e o aparelho diz que ele acabou (P.over).
 //
-//   node tests/leitura.mjs
+//   node tests/ouvir-cd.mjs                 tudo (um minuto e meio)
+//   node tests/ouvir-cd.mjs leitura         ou fim
 import { start, ok, PHONE } from './navegador.mjs';
 const t = await start();
-const g = await t.open('leitura', { ...t.devices[PHONE], viewport: { width: 390, height: 844 } });
-const { p, js, step, until } = g;
-const wait = (ms) => p.waitForTimeout(ms);
+const FIRST = { Um: 'Tom 1', Dois: 'Tom 4' };
 
 // Três playlists, que na estante são três CDs, com músicas de 8 segundos que abrem na hora. Da terceira falta o primeiro arquivo.
-await js(async () => {
+const songs = async () => {
   const wav = (hz) => {
     const [rate, len] = [8000, 64000];
     const d = new DataView(new ArrayBuffer(44 + len * 2));
@@ -48,11 +48,16 @@ await js(async () => {
   };
   document.addEventListener('click', (e) => e.target.closest('.cd-actions [data-book=load]') && film(), true);
   window.READ = F.READ;
-});
+};
+
+async function leitura() {
+const g = await t.open('leitura', { ...t.devices[PHONE], viewport: { width: 390, height: 844 } });
+const { p, js, step, until } = g;
+const wait = (ms) => p.waitForTimeout(ms);
+await js(songs);
 const cd = (name) => js((n) => (V.fluxo.visual('encarte'), V.fluxo.encarte.pick(cds[n], false)), name);
 const slow = (on = true) => js((on) => (V.fluxo.READ = on ? 30000 : READ), on); // uma leitura que só acaba se algo a pular
 const still = () => until(() => !document.querySelector('.cd-scene, .cd-double') && !document.getAnimations().some((a) => a.id === 'passagem'), null, 'a passagem acabar');
-const FIRST = { Um: 'Tom 1', Dois: 'Tom 4' };
 // Põe no aparelho, com o dedo, um CD que não está nele. on: até que ponto ir antes de devolver. Devolve a primeira música dele.
 async function put(on = 'scene', name = null) {
   name ||= await js(() => (cds.Um === 'playlist:' + V.player.ctx.src.id ? 'Dois' : 'Um'));
@@ -224,5 +229,178 @@ await step('a contagem de quanto se ouviu só começa com a música', async () =
   await js(() => (V.player.audio.playbackRate = 1));
   ok(c.s >= 4 && c.s < 6.5 && c.late > 1100, JSON.stringify(c));
 });
+await g.close();
+}
 
+async function fim() {
+const g = await t.open('fim', { ...t.devices[PHONE], viewport: { width: 390, height: 844 } });
+const { p, js, step, until } = g;
+const wait = (ms) => p.waitForTimeout(ms);
+await js(songs);
+const LINE = 'O CD terminou. Tocar de novo';
+const now = () => js(async () => {
+  const $ = (s) => document.querySelector(s);
+  const none = $('#fx-none');
+  for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); // a barra e o relógio andam no próximo quadro
+  return { song: song(), title: /Tom \d/.exec($('#fx-title').textContent)?.[0], on: V.player.isOn(), over: V.player.over, at: +V.player.time().toFixed(1), visor: visor(), clock: $('.cd-clock').textContent,
+    line: none.offsetWidth && getComputedStyle(none).opacity > .9 && none.matches('.over') ? none.textContent : '', said: $('#fx-live').textContent, bar: +$('#fx-seek').style.getPropertyValue('--at'), spin: !!$('.fx-cd .cd-rotor').style.transform,
+    toast: [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent).join() };
+});
+// Toca a última faixa de um CD até o fim. ctx: outro contexto.
+const last = async (name = 'Um', { by = 'end' } = {}) => {
+  await js((name) => V.ui.playCtx(cds[name], { index: 2 }), name);
+  await js(() => document.querySelector('#toasts').replaceChildren());
+  const title = name === 'Um' ? 'Tom 3' : 'Tom 6';
+  await until((t) => V.player.isPlaying() && song() === t && V.player.isLoaded(), title, 'a última faixa tocar');
+  await js((by) => (by === 'end' ? V.player.seek(7) : V.player.next()), by);
+  await until(() => !V.player.isOn(), null, 'a lista acabar', 4000);
+  return title;
+};
+const plays = (title, what) => until((title) => V.player.isPlaying() && song() === title && !V.player.over && V.player.time() < 3, title, 'tocar: ' + what, 4000);
+await js(() => { V.ui.settings.visual = 'tocando'; V.fluxo.show(true); });
+
+await step('no fim, o disco freia, o visor conta o que ele tem e fica assim, e tocar de novo está no lugar do verso', async () => {
+  await last();
+  let s = await now();
+  ok(s.over && s.song === 'Tom 3' && s.title === 'Tom 3' && s.line === LINE && s.said === 'O CD terminou.' && !s.toast, 'na hora: ' + JSON.stringify(s));
+  ok(s.visor === 'Faixa 03 / 03' && s.clock === '00:08' && s.bar === 1, 'o visor e a barra no fim da faixa, enquanto ele freia: ' + JSON.stringify(s));
+  await until(() => visor() === '03 faixas 0:24' && !document.querySelector('.fx-cd .cd-rotor').style.transform, null, 'o visor contar, com o disco parado', 1800);
+  await wait(2200);
+  s = await now();
+  ok(s.visor === '03 faixas 0:24' && s.title === 'Tom 3' && s.line === LINE && !s.toast && !s.on, 'e fica assim: ' + JSON.stringify(s));
+  // O que está à vista vale para o que está na tela: Curtir é da última.
+  await p.locator('#fx-like').tap();
+  ok(await js(() => [...V.lib.tracks.values()].filter((t) => t.liked && /Tom/.test(t.title)).map((t) => /Tom \d/.exec(t.title)[0]).join()) === 'Tom 3', 'curtiu outra música');
+  const r = await p.locator('#fx-none').boundingBox();
+  ok(r.height >= 44, 'o alvo do dedo: ' + JSON.stringify(r));
+  await p.locator('#fx-none').tap();
+  await plays('Tom 1', 'Tocar de novo');
+  s = await now();
+  ok(s.title === 'Tom 1' && !s.line && !s.said && s.visor === 'Faixa 01 / 03', 'de novo no começo: ' + JSON.stringify(s));
+});
+
+await step('quando a última tem letra, o nome não sai do lugar: a linha do fim ocupa o do verso', async () => {
+  const at = () => js(() => ['#fx-title', '#fx-sub', '#fx-seek', '.fx-cd'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }).join(' / '));
+  await js(async () => {
+    const t = [...V.lib.tracks.values()].find((t) => /Tom 3$/.test(t.title));
+    await V.lib.setLyrics(t.id, 'mine', '[00:01]Um verso que passa\n[00:04]E um verso comprido o bastante para precisar de duas linhas no celular');
+    V.ui.playCtx(cds.Um, { index: 2 });
+  });
+  await until(() => V.player.isPlaying() && !!document.querySelector('#fx-lyr')?.offsetWidth, null, 'o verso na tela');
+  for (const [width, height] of [[390, 844], [320, 568], [740, 360]]) {
+    await p.setViewportSize({ width, height });
+    await js(() => (V.player.seek(6.5), V.player.play())); // voltar um pouco e tocar: ainda é a última
+    await until(() => V.player.isPlaying() && !!document.querySelector('#fx-lyr').offsetWidth, null, 'o verso de novo na tela');
+    await wait(150);
+    const was = await at();
+    await until(() => V.player.over && !!document.querySelector('#fx-none').offsetWidth && !document.querySelector('#fx-lyr').offsetWidth, null, 'a linha do fim');
+    ok(await at() === was, `${width} × ${height}: ${was} virou ${await at()}`);
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
+});
+
+await step('⏭ depois da última também é o fim. ▶ e ⏭ recomeçam o CD; ⏮ e a barra voltam na última faixa', async () => {
+  await last('Dois', { by: 'next' });
+  let s = await now();
+  ok(s.over && s.song === 'Tom 6' && s.line === LINE && s.bar === 1 && !s.toast, '⏭ na última: ' + JSON.stringify(s));
+  await p.locator('#fx-play').tap();
+  await plays('Tom 4', '▶');
+  await last('Dois');
+  await p.locator('#fx-next').tap();
+  await plays('Tom 4', '⏭');
+  await last('Dois');
+  await p.locator('#fx-prev').tap();
+  await until(() => !V.player.over && V.player.time() === 0 && song() === 'Tom 6', null, '⏮ voltar ao começo da última');
+  s = await now();
+  ok(!s.on && !s.line && s.visor === 'Faixa 03 / 03', '⏮: ' + JSON.stringify(s));
+  await last('Dois');
+  const r = await p.locator('#fx-seek').boundingBox();
+  await p.touchscreen.tap(r.x + r.width * .5, r.y + r.height / 2);
+  await until(() => !V.player.over && Math.abs(V.player.time() - 4) < .3 && song() === 'Tom 6', null, 'a barra ir ao meio da última');
+  s = await now();
+  ok(!s.on && !s.line && s.visor === 'Faixa 03 / 03' && s.clock === '00:04', 'a barra: ' + JSON.stringify(s));
+  await js(() => (V.player.play(), V.player.seek(7)));
+  await until(() => V.player.over && !V.player.isOn(), null, 'o CD acabar outra vez', 4000);
+});
+
+await step('sair de Tocando tira o fim da tela: a primeira fica pronta e pausada, sem aviso', async () => {
+  for (const [what, act, back] of [
+    ['a Coleção', () => p.locator('#fx-books').tap(), () => V.fluxo.visual('tocando')],
+    ['A seguir', () => p.locator('#fx-queue').tap(), () => V.fluxo.back()],
+    ['a Clássica', () => js(() => V.fluxo.show(false)), () => V.fluxo.show(true)],
+    ['Navegar', () => js(() => V.ui.go('ajustes', { page: true })), () => V.ui.closeCdPage()],
+  ]) {
+    await last();
+    await act();
+    await until(() => !V.player.over && !V.player.loading && song() === 'Tom 1', null, what + ': a primeira ficar pronta');
+    await wait(200);
+    ok(await js(() => !V.player.isOn() && V.player.time() === 0 && !document.querySelector('#toasts .toast')), what + ': ' + JSON.stringify(await now()));
+    await js(back);
+    await wait(100);
+    const s = await now();
+    ok(s.title === 'Tom 1' && !s.line && s.visor === 'Faixa 01 / 03' && s.clock === '00:00', 'de volta de ' + what + ': ' + JSON.stringify(s));
+  }
+});
+
+await step('fora de Tocando, ou sem ser um CD, o aviso de sempre', async () => {
+  const told = async (what, text) => {
+    await until(() => !!document.querySelector('#toasts .toast'), null, what + ': o aviso');
+    const s = await now();
+    ok(!s.over && !s.on && s.toast.startsWith(text), what + ': ' + JSON.stringify(s));
+    await js(() => document.querySelector('#toasts').replaceChildren());
+  };
+  await js(() => V.fluxo.visual('encarte'));
+  await last();
+  await told('na Coleção', '“Disco Um” terminou.');
+  await js(() => V.fluxo.show(false));
+  await last();
+  await told('na Clássica', '“Disco Um” terminou.');
+  await js(() => { V.fluxo.show(true); V.fluxo.visual('tocando'); });
+  await js(() => {
+    const ids = [...V.lib.tracks.values()].filter((t) => /Tom [12]$/.test(t.title)).map((t) => t.id);
+    V.player.playContext(ids, 1, { type: 'songs', id: 'songs', name: 'Músicas' });
+  });
+  await until(() => V.player.isPlaying() && song() === 'Tom 2', null, 'a última da lista tocar');
+  await js(() => V.player.seek(7));
+  await until(() => !V.player.isOn(), null, 'a lista acabar', 4000);
+  await told('uma lista que não é um CD', 'Todas as suas músicas já tocaram.');
+});
+
+await step('no aleatório, tocar de novo é outra volta, que não começa pela que acabou. Tirar a última do CD não prende a tela', async () => {
+  await js(() => V.player.setShuffle(true));
+  await js(() => V.ui.playCtx(cds.Dois));
+  await until(() => V.player.isPlaying(), null, 'tocar');
+  for (let i = 0; i < 2; i++) await js(() => V.player.next());
+  await until(() => V.player.isPlaying() && V.player.ctx.pos === 2, null, 'a terceira do sorteio');
+  await js(() => V.player.seek(7));
+  await until(() => V.player.over, null, 'o CD acabar', 4000);
+  const was = await js(() => song());
+  await js(() => V.player.play());
+  await until(() => V.player.isPlaying() && !V.player.over, null, 'outra volta');
+  const s = await js(() => ({ song: song(), pos: V.player.ctx.pos, left: V.player.upcoming().next.length }));
+  ok(s.song !== was && s.pos === 0 && s.left === 2, JSON.stringify([was, s]));
+  await js(() => V.player.setShuffle(false));
+  await last();
+  const id = await js(() => V.player.current);
+  await js((id) => V.lib.removeTracks ? V.lib.removeTracks([id]) : V.lib.remove([id]), id);
+  await until((id) => V.player.current !== id && !V.player.over && !V.player.loading, id, 'a que foi tirada sair do aparelho');
+  const e = await now();
+  ok(!e.on && !e.line && e.title === e.song && e.song, 'depois de tirar: ' + JSON.stringify(e));
+});
+
+await step('com o CD no fim, fechar e abrir a Trilha a encontra no começo dele', async () => {
+  await last('Dois');
+  await js(() => V.player.flush());
+  await wait(300);
+  await p.reload();
+  await p.waitForSelector('html.ready', { timeout: 20000 });
+  const s = await js(() => ({ song: V.lib.tracks.get(V.player.current)?.title, at: V.player.time(), over: V.player.over, on: V.player.isOn(), pos: V.player.ctx.pos }));
+  ok(/Tom 4$/.test(s.song) && s.at === 0 && !s.over && !s.on && s.pos === 0, JSON.stringify(s));
+});
+await g.close();
+}
+
+const groups = { leitura, fim };
+const asked = process.argv.slice(2).filter((a) => groups[a]);
+await Promise.all((asked.length ? asked : Object.keys(groups)).map((k) => groups[k]()));
 await t.done();

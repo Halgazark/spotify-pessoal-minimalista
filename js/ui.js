@@ -2245,6 +2245,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   });
   // A lista acabou. Para quem estava longe, parece igual a ela ter parado sozinha.
   V.on('play-end', ({ src, shuffle }) => {
+    if (P.over) return; // o aparelho do Modo CD está à vista, e é nele que se vê (fluxo.js)
     const name = src && src.name ? (src.type === 'search' ? src.name : `“${src.name}”`) : '';
     const msg = src && src.type === 'songs' ? 'Todas as suas músicas já tocaram.' : shuffle ? `Todas as músicas ${name ? 'de ' + name : 'da lista'} já tocaram.` : `${name || 'A lista'} terminou.`;
     toast(msg, { key: 'parou', keep: true, ms: 8000, action: 'Tocar de novo', run: () => P.play() });

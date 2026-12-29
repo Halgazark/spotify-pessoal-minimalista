@@ -1317,6 +1317,10 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx-none:not(.btn) { color: var(--fx-soft); font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent); text-underline-offset: 4px; }
 .fx-none:not(.btn):hover { color: var(--ink); }
 .fx .fx-none.btn { margin-block: 6px 0; padding: 0 22px; }
+/* No fim do CD, no lugar do verso: o que ele ocupava continua dele, e o nome não se mexe. */
+.fx-none.over, .fx-none.over:hover { color: var(--ink); text-decoration: none; }
+.fx-none.over b { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.fx.with-lyr .fx-none { flex: 1 1 0; margin-block: 10px 0; }
 #fx-all { flex: 1 1 0; width: 100%; min-height: 0; margin-top: 4px; --ln-h: 16cqh; }
 #fx-all :is(.ln, .plain) { text-align: center; text-wrap: balance; }
 

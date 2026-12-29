@@ -210,12 +210,28 @@
     visor.classList.toggle('saying', !!text);
   }
   const hush = () => say('');
-  function total() {
+  function count() {
     const tracks = number();
     const sum = tracks.reduce((n, id) => n + (L.tracks.get(id)?.duration || 0), 0);
-    if (tracks.length < 2) return hush();
-    say(two(tracks.length) + ' faixas' + (sum ? ' ' + u.fmtTime(sum) : ''));
+    say(tracks.length < 2 ? '' : two(tracks.length) + ' faixas' + (sum ? ' ' + u.fmtTime(sum) : ''));
+  }
+  function total() {
+    count();
     saying = setTimeout(hush, 1100);
+  }
+
+  /* ---------- o fim do CD ---------- */
+  // Em Tocando, o fim de um CD inteiro se vê no aparelho: o disco freia, o visor diz o que ele tem, e tocar de novo fica no lugar
+  // do verso. A última faixa continua na tela (P.over, em player.js). Nos outros lugares, quem diz é o aviso (ui.js).
+  P.ending = (src) => F.on && !UI.cdPage && !mini() && !whole && ['album', 'playlist', 'liked', 'mix'].includes(src?.type);
+  let ended = false;
+  function finish() {
+    if (ended === P.over) return;
+    ended = P.over;
+    hush();
+    if (ended) saying = setTimeout(count, 760); // o tempo de ele parar
+    $('#fx-live').textContent = ended ? 'O CD terminou.' : '';
+    paintLyr();
   }
 
   /* ---------- a troca do disco ---------- */
@@ -236,7 +252,8 @@
   };
   // Sem esperar mais. Um toque em qualquer lugar pula a leitura, e sair de Tocando também. Um botão faz o que ele faz, e a
   // música entra junto.
-  F.skip = () => P.waiting && P.play();
+  // Sair com o CD no fim é tirar o fim da tela.
+  F.skip = () => (P.waiting ? P.play() : P.rewind());
   document.addEventListener('click', (e) => {
     if (!P.waiting) return;
     const own = e.detail < 2 && e.target.closest('button, a, input, [role="link"]');
@@ -491,7 +508,7 @@
   let offWhole = null;
   const all = $('#fx-all');
   W.rolo(all, { on: () => F.on && !UI.cdPage && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
-  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !UI.cdPage && !whole && lyrOn && !mini() });
+  W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !UI.cdPage && !whole && lyrOn && !mini() && !P.over });
   const caption = W.legenda($('#fx-verso'), { on: () => F.on && !UI.cdPage && !whole && lyrOn && mini() && !fx.classList.contains('reading') });
   // Em Letras só o papel mostra os versos. O mini player fica compacto enquanto se folheia o encarte.
   F.reading = on => {
@@ -521,9 +538,11 @@
     seekRole();
     // Sem letra, no lugar dela fica o que dá para fazer: procurar por ela, escolher um CD ou trazer as primeiras músicas.
     const t = current();
-    const say = t ? !has && V.letras.stateOf(t) && V.letras.whyNot(t) : L.tracks.size ? 'Escolher um CD' : 'Adicionar músicas';
+    const say = P.over ? 'O CD terminou. ' : t ? !has && V.letras.stateOf(t) && V.letras.whyNot(t) : L.tracks.size ? 'Escolher um CD' : 'Adicionar músicas';
     none.hidden = !say;
-    if (none.textContent !== (say || '')) none.textContent = say || '';
+    if (none.firstChild?.data !== say) none.textContent = say || '';
+    if (P.over && !none.lastElementChild) none.insertAdjacentHTML('beforeend', '<b>Tocar de novo</b>');
+    none.classList.toggle('over', P.over);
     none.classList.toggle('btn', !t);
     none.classList.toggle('primary', !t);
     if (t || L.tracks.size) delete none.dataset.act;
@@ -531,7 +550,8 @@
     W.paint();
   }
   none.addEventListener('click', () => {
-    if (P.current) V.letras.ask(P.current);
+    if (P.over) P.play(), refocus('#fx-play');
+    else if (P.current) V.letras.ask(P.current);
     else if (!none.dataset.act) F.visual('encarte');
   });
   // Abre ou fecha a letra inteira.
@@ -870,6 +890,7 @@
       hush();
       reading = P.loading && P.isOn();
     }
+    finish();
     kick();
     clearTimeout(quietT);
     if (!F.on) return;
