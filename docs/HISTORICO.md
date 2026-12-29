@@ -1992,4 +1992,11 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 
 **Verificação**
 
-@@TESTES@@
+- **A luz, medida em tempo real** num celular emulado: com a estante parada por 14 s, e por mais 20 s com a música tocando e mudando, ela não anda nada (na 2.4, andava 320 e 444 px). Com o dedo tremendo 2 px em cima da caixa, anda no máximo 1 px. Ao passar um CD, corre com a caixa e chega com ela.
+- `tests/passagens.mjs` agora olha a estante parada, quadro a quadro, com e sem música: nada nas caixas pode se mexer. Com o app da 2.4, as duas etapas falham.
+- Os 27 grupos de tela rodaram de novo. Continuam sem correr, também com a 2.3, as três etapas que usam uma pasta vinculada. Uma etapa de `playlists` e uma de `segundo-plano` falharam na primeira vez, por causa do computador dos testes, e passaram ao ser repetidas duas vezes.
+- A estante parada e em movimento foi filmada e olhada em velocidade normal, no celular e no computador.
+
+**Limites da verificação**
+
+- Nada foi conferido num celular de verdade.
