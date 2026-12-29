@@ -1,0 +1,30 @@
+# Só neste ramo de trabalho: roda tools/telas.mjs e guarda as imagens num ramo de trabalho. Não publica nada e não entra na main.
+name: telas
+on:
+  push:
+    branches: ['claude/trilha-medidas']
+    paths: ['telas/**']
+permissions:
+  contents: write
+jobs:
+  telas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+      - run: |
+          git worktree add -f /tmp/v $(cat telas/versao.txt)
+          cd /tmp/v && node tools/telas.mjs
+        env:
+          PLAYWRIGHT: /tmp/pw/node_modules/playwright
+          LANG: C.UTF-8
+      - run: |
+          git config user.name medidas; git config user.email noreply@anthropic.com
+          git checkout --orphan saida; git rm -rfq . ; cp /tmp/v/amigos/img/* . ; git add -A; git commit -qm "Telas de trabalho ($GITHUB_SHA)"
+          git push -f origin HEAD:refs/heads/claude/trilha-telas
