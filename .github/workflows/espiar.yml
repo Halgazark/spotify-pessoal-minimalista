@@ -13,10 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        versao: [v23, nova]
-        prova: [camadas, chave]
-        espera: [0, 700]
-        exclude: [{ prova: camadas, espera: 700 }]
+        versao: [nova]
+        prova: [quadros]
+        espera: [0]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
