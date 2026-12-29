@@ -15,62 +15,69 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const SOFT = [.25, .75, .2, 1]; // sai depressa e pousa devagar
   const EVEN = [.42, .12, .2, 1]; // para o que atravessa a tela
-  let run = [];
-  let props = [];
-  let turn = 0;
-  let bye = null; // o que desfazer quando a passagem acaba, também no meio
+  // Um palco: o que corre nele, as peças de cena e o que desfazer no fim. O do Modo CD está aqui; o da Clássica, em viagem.js. O que
+  // começa num palco encerra só o que estava no meio nele mesmo. open: se o lugar está à vista.
+  function stage(open) {
+    let run = [];
+    let props = [];
+    let turn = 0;
+    let bye = null; // o que desfazer quando a passagem acaba, também no meio
 
-  function stop() {
-    turn++;
-    for (const a of run) a.cancel();
-    for (const el of props) el.remove();
-    run = [];
-    props = [];
-    const last = bye;
-    bye = null;
-    last?.();
-  }
-  // Encerra a passagem de antes e diz se esta pode correr. Meça os lugares de saída depois disto.
-  function begin() {
-    stop();
-    return !still.matches && !document.hidden && !fx.hidden && !!fx.animate;
-  }
-  // back: a mesma animação ao contrário, com a curva espelhada, para a volta também pousar devagar.
-  function move(el, frames, ms, { curve = SOFT, back = false, ...o } = {}) {
-    if (!el) return null;
-    const [a, b, c, d] = back ? [1 - curve[2], 1 - curve[3], 1 - curve[0], 1 - curve[1]] : curve;
-    const it = el.animate(frames, { id: 'passagem', fill: 'both', direction: back ? 'reverse' : 'normal', duration: ms, easing: `cubic-bezier(${a},${b},${c},${d})`, ...o });
-    run.push(it);
-    return it;
-  }
-  const fade = (el, ms, o) => move(el, [{ opacity: 0 }, { opacity: 1 }], ms, o);
-  // No fim de tudo, as cópias saem e as peças ficam só com o CSS delas.
-  function end(then) {
-    const my = turn;
-    Promise.all(run.filter((a) => a.playState !== 'idle').map((a) => a.finished)).then(() => {
-      if (my !== turn) return;
+    function stop() {
+      turn++;
+      for (const a of run) a.cancel();
+      for (const el of props) el.remove();
+      run = [];
+      props = [];
+      const last = bye;
+      bye = null;
+      last?.();
+    }
+    // Encerra a passagem de antes e diz se esta pode correr. Meça os lugares de saída depois disto.
+    function begin() {
       stop();
-      then?.();
-    }, () => {});
+      return !still.matches && !document.hidden && open() && !!fx.animate;
+    }
+    // back: a mesma animação ao contrário, com a curva espelhada, para a volta também pousar devagar.
+    function move(el, frames, ms, { curve = SOFT, back = false, ...o } = {}) {
+      if (!el) return null;
+      const [a, b, c, d] = back ? [1 - curve[2], 1 - curve[3], 1 - curve[0], 1 - curve[1]] : curve;
+      const it = el.animate(frames, { id: 'passagem', fill: 'both', direction: back ? 'reverse' : 'normal', duration: ms, easing: `cubic-bezier(${a},${b},${c},${d})`, ...o });
+      run.push(it);
+      return it;
+    }
+    const fade = (el, ms, o) => move(el, [{ opacity: 0 }, { opacity: 1 }], ms, o);
+    // No fim de tudo, as cópias saem e as peças ficam só com o CSS delas. also: outra coisa que tem de acabar antes.
+    function end(then, also) {
+      const my = turn;
+      Promise.all([...run.filter((a) => a.playState !== 'idle').map((a) => a.finished), also]).then(() => {
+        if (my !== turn) return;
+        stop();
+        then?.();
+      }, () => {});
+    }
+    const after = (fn) => (bye = fn);
+    const busy = () => run.length > 0;
+    // Um instante no meio da passagem: se ela acabar antes, não acontece.
+    function later(fn, ms) {
+      const my = turn;
+      setTimeout(() => my === turn && fn(), ms);
+    }
+    // Uma peça de cena: fora da leitura, do foco e do toque.
+    function prop(el, home, before = null) {
+      el.setAttribute('aria-hidden', 'true');
+      el.inert = true;
+      home.insertBefore(el, before);
+      props.push(el);
+      return el;
+    }
+    return { begin, stop, busy, after, later, move, fade, end, prop };
   }
-  const after = (fn) => (bye = fn);
-  // Um instante no meio da passagem: se ela acabar antes, não acontece.
-  function later(fn, ms) {
-    const my = turn;
-    setTimeout(() => my === turn && fn(), ms);
-  }
+  const { begin, stop, after, later, move, fade, end, prop } = stage(() => !fx.hidden);
 
   const rect = (el) => el.getBoundingClientRect();
   // O que leva uma peça do lugar b ao lugar a, pelo meio dela.
   const onto = (a, b) => `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width})`;
-  // Uma peça de cena: fora da leitura, do foco e do toque.
-  function prop(el, home, before = null) {
-    el.setAttribute('aria-hidden', 'true');
-    el.inert = true;
-    home.insertBefore(el, before);
-    props.push(el);
-    return el;
-  }
   function at(el, r, home = fx) {
     const o = rect(home);
     Object.assign(el.style, { position: 'absolute', left: r.left - o.left + 'px', top: r.top - o.top + 'px', width: r.width + 'px', height: r.height + 'px' });
@@ -150,5 +157,5 @@
     navigator.vibrate(ms);
   }
 
-  V.passagens = { begin, stop, after, later, move, fade, end, rect, onto, prop, at, copy, disc, shrink, grow, settle, tap, EVEN };
+  V.passagens = { stage, begin, stop, after, later, move, fade, end, rect, onto, prop, at, copy, disc, shrink, grow, settle, tap, EVEN };
 })();

@@ -801,7 +801,7 @@
     UI.closeMenu();
     F.on = on;
     if (on) {
-      if (!$('#np').hidden) UI.closeNp();
+      if (!$('#np').hidden) UI.closeNp(true);
       opener = document.activeElement;
       fx.classList.toggle('instant', !!o.instant);
       showVisual();

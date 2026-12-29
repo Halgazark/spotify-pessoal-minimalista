@@ -804,7 +804,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       UI.q = $('#q').value = '';
       if (UI.route?.v === 'busca') opts = { ...opts, replace: true, force: true };
     }
-    if (!$('#np').hidden && !opts.keepNp) closeNp();
+    const inNp = !$('#np').hidden;
+    if (inNp && !opts.keepNp) closeNp();
     if (UI.mobile.matches && !$('#queue').hidden) toggleQueue(false);
     if (sameRoute(route, UI.route) && !opts.force) {
       main.scrollTo({ top: 0, behavior: u.glide() });
@@ -817,8 +818,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       UI.hist.push(route);
       UI.hi = UI.hist.length - 1;
     }
+    const land = inNp ? null : V.viagem.leave(route, opts); // a capa do cartão vai até o alto da tela nova
     UI.route = route;
     render({ scroll: 0, focus: !opts.silent });
+    land?.();
   }
   // Aberta direto (pelo endereço, ou ao reabrir o app), uma tela do celular não tem anterior: Voltar leva à aba dela.
   // Antes da primeira tela (UI.route ainda null, ou a biblioteca que não abriu), não há aba: o Voltar fecha o que estiver aberto.
@@ -826,15 +829,17 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   function step(d) {
     const i = UI.hi + d;
     if (i < 0 && UI.cdPage) return closeCdPage();
-    if (i < 0 && upper()) return go(upper(), { replace: true });
+    if (i < 0 && upper()) return go(upper(), { replace: true, back: true });
     if (i < 0 || i >= UI.hist.length) return;
     keepPlace();
+    const inside = view.contains(document.activeElement);
+    const land = V.viagem.leave(UI.hist[i], { back: d < 0, ahead: d > 0 });
     UI.hi = i;
     UI.route = UI.hist[i];
-    const inside = view.contains(document.activeElement);
     render({ scroll: UI.route.scroll || 0, shelves: UI.route.shelves });
     // O foco, que estava na tela que saiu, volta para onde estava nesta (o álbum aberto daqui, por exemplo).
     if (inside) focusAgain(UI.route.focus);
+    land();
   }
   // O endereço que a tela atual pede: o dela, ou o da seção de que ela faz parte (um álbum: #albuns).
   const hashName = () => (TOP.includes(UI.route.v) ? UI.route.v : SECTION[UI.route.v] || 'inicio');
@@ -946,6 +951,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   const refresh = () => {
     if (!UI.route) return;
     if (drag) return void (drag.late = true); // trocar as linhas no meio de um arrasto o cancelaria
+    V.viagem.stop();
     const mark = UI.pendingFocus == null && focusMark(document.activeElement);
     render({ keep: main.scrollTop || 0.01 });
     if (mark && $(mark.zone).querySelector(mark.key)) focusAgain(mark);
@@ -1041,8 +1047,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   };
   // O que muda sozinho (músicas e escutas chegando, capas) redesenha a tela. A do equalizador troca só as partes
   // que mudaram: refeita inteira, soltaria o controle no meio do arrasto e levaria o cursor da busca para o começo.
+  // Com o dedo na tela, ou a capa ainda no caminho (viagem.js), espera.
   const renew = () => (UI.route && UI.route.v === 'equalizador' ? V.eqTela.paint() : refresh());
-  const refreshFast = u.debounce(() => (finger ? refreshFast() : renew()), 250);
+  const refreshFast = u.debounce(() => (finger || V.viagem.busy() ? refreshFast() : renew()), 250);
   const refreshSlow = whenIdle(renew);
   // Músicas chegando aos montes (importação, ou vindo de outro aparelho): a tela espera a pessoa parar.
   const bulk = () => !!(L.importing || (V.sync && V.sync.receiving));
@@ -1923,23 +1930,31 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     if (fluxoOn()) return;
     const np = $('#np');
     if (!np.hidden) return npGo(tab);
-    np.hidden = false;
-    $('#app').inert = true; // o resto do app fica fora do alcance do Tab enquanto a tela cheia está aberta
-    UI.npOpener = document.activeElement;
-    if (!npBack) npBack = onBack(closeNp);
-    npGo(tab);
-    $('#np-play').focus({ preventScroll: true }); // como no Fluxo: espaço pausa, e não fecha a tela
+    // A capa do mini player vai até a daqui, e a tela sobe (viagem.js).
+    V.viagem.rise(() => {
+      np.hidden = false;
+      $('#app').inert = true; // o resto do app fica fora do alcance do Tab enquanto a tela cheia está aberta
+      UI.npOpener = document.activeElement;
+      if (!npBack) npBack = onBack(() => closeNp());
+      npGo(tab);
+      $('#np-play').focus({ preventScroll: true }); // como no Fluxo: espaço pausa, e não fecha a tela
+    });
     startLoop();
   }
-  function closeNp() {
-    if (tabBack) tabBack = void tabBack();
-    if (npBack) npBack = void npBack();
-    npTab = 'cover';
-    $('#np').hidden = true;
-    $('#app').inert = fluxoOn();
-    W.paint();
-    // Com uma janela já aberta por cima (um toque enquanto a tela descia), o foco é dela.
-    if (UI.npOpener && UI.npOpener.isConnected && !openDialogs.size) UI.npOpener.focus({ preventScroll: true });
+  // gone: a tela já saiu da vista (puxada com o dedo) ou some debaixo de outra. Sem isto, ela desce, e a capa volta ao mini player.
+  function closeNp(gone = false) {
+    const hide = () => {
+      if (tabBack) tabBack = void tabBack();
+      if (npBack) npBack = void npBack();
+      npTab = 'cover';
+      $('#np').hidden = true;
+      $('#app').inert = fluxoOn();
+      W.paint();
+      // Com uma janela já aberta por cima (um toque enquanto a tela descia), o foco é dela.
+      if (UI.npOpener && UI.npOpener.isConnected && !openDialogs.size) UI.npOpener.focus({ preventScroll: true });
+    };
+    if (gone) V.viagem.stop(), hide();
+    else V.viagem.sink(hide);
   }
   // Com o dedo, puxar a tela para baixo fecha: ela vai junto e, solta depois de um pedaço ou num peteleco, sai. As barras
   // de arrastar, a letra e o painel, que rolam, ficam de fora.
@@ -1949,7 +1964,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     let s = null;
     const settle = (shut) => {
       const from = np.style.transform;
-      const done = () => ((np.style.transform = ''), shut && closeNp());
+      const done = () => ((np.style.transform = ''), shut && closeNp(true));
       if (!from || still.matches || !np.animate) return done();
       const a = np.animate([{ transform: from }, { transform: shut ? 'translateY(100%)' : 'none' }], { duration: shut ? 180 : 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
       a.onfinish = a.oncancel = done;
@@ -1967,6 +1982,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
         if (Math.max(dx, Math.abs(dy)) < 8) return;
         if (dy < dx * 1.5) return void (s = null);
         s.on = true;
+        V.viagem.stop(); // ainda subindo: daqui em diante, ela é do dedo
       }
       if (e.cancelable) e.preventDefault();
       s.hist.push([e.timeStamp, dy]);

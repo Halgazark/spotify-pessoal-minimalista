@@ -684,9 +684,17 @@ button.r-ar:hover { background: var(--hover); }
 .moving .lift { z-index: 3; }
 .qi.lift { background: color-mix(in srgb, var(--ink) 11%, var(--raise)); box-shadow: var(--shadow); }
 
+/* ---------- a capa que viaja de uma tela para outra (viagem.js) ---------- */
+/* .air: por cima da tela, e cortada nela; .was: a tela de antes; .fly: a capa, já do tamanho com que chega. */
+.air { position: fixed; z-index: 4; overflow: clip; pointer-events: none; }
+.was { position: absolute; inset: 0 auto 0 0; overflow: clip; background: var(--bg); }
+.air.over { z-index: 41; } /* por cima de "Tocando agora" */
+.fly > * { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; box-shadow: none; }
+
 /* ---------- tocando agora ---------- */
-.np { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); animation: np-in .28s cubic-bezier(.2, .8, .2, 1); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+.np { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 @keyframes np-in { from { transform: translateY(24px); opacity: 0; } }
+.np.leaving { display: flex !important; pointer-events: none; } /* já fechada, enquanto desce (viagem.js) */
 .np-bg { position: absolute; inset: 0; z-index: -1; background:
   radial-gradient(120% 80% at 15% 0%, color-mix(in srgb, var(--tint, var(--accent)) 46%, var(--bg)) 0%, transparent 65%),
   linear-gradient(to bottom, color-mix(in srgb, var(--tint, var(--accent)) 26%, var(--bg)), var(--bg)); }

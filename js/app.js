@@ -293,7 +293,7 @@
     if (el.dataset.go) {
       e.preventDefault();
       UI.touched = true;
-      return UI.go({ v: el.dataset.go, id: el.dataset.id });
+      return UI.go({ v: el.dataset.go, id: el.dataset.id }, { from: el });
     }
     const fn = ACT[el.dataset.act];
     if (fn) {
