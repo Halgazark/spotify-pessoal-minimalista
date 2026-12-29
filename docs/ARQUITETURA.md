@@ -21,6 +21,8 @@ app.js ─────────── boot, cliques (data-go / data-act), tec
      │
 copias.js                             uma Trilha ativa por aparelho: trava, aviso, parada (18)
 fluxo.js ── encarte.js ── rio.js      Modo CD: a interface alternativa, por cima da Clássica · a coleção de CDs · "A seguir"
+     ├── ruidos.js                    os sons do aparelho, no Modo CD (15.12)
+     └── passagens.js ── viagem.js    o movimento entre as telas: as do Modo CD (15.11) · a capa que viaja, na Clássica (6.7)
 montar.js                             montar uma playlist: um diálogo, que abre na Clássica e no Modo CD
 aparelhos.js ── qr.js                 Seus aparelhos: QR code, lista, "Quais músicas trazer?"
 equalizador-tela.js                   equalizador: a página, a janela de uma música, o editor, colar (19)
@@ -277,7 +279,7 @@ O id de uma música sai do endereço do arquivo. O mesmo álbum adicionado por o
 
 ### 5.1 Contexto e fila
 - **Contexto:** `P.ctx = { ids[], order[], pos, src, past[] }`.
-  - `playContext(ids, index, src, { shuffle })` começa tudo. `index` é a música escolhida na lista. Sem uma (`null`: o botão de tocar de um álbum), começa pela primeira ou, com o aleatório ligado, por qualquer uma.
+  - `playContext(ids, index, src, { shuffle, wait })` começa tudo. `index` é a música escolhida na lista. Sem uma (`null`: o botão de tocar de um álbum), começa pela primeira ou, com o aleatório ligado, por qualquer uma.
   - `order` é a ordem de execução, em índices de `ids`: sempre uma permutação da lista.
   - `src` diz de onde veio (álbum, playlist...). Vai para o histórico e para o "Tocando de..." da tela cheia.
   - `past` (1.9.11) são os ids do que já tocou nesta volta da lista, da mais antiga para a mais nova. Conta também o que tocou pela fila e, no começo, o que a pessoa tirou de "A seguir". Fica vazio em `playContext` e quando a lista acaba.
@@ -297,11 +299,12 @@ O id de uma música sai do endereço do arquivo. O mesmo álbum adicionado por o
 - **A playlist que toca acompanha as mudanças nela** (1.9.11): o ouvinte de `playlists` compara com a de antes (`inList`). O que entrou no fim dela vai para o fim; no meio (ao desfazer uma retirada, por exemplo), para depois da que vem antes; no aleatório, para um lugar sorteado. O que saiu dela sai também daqui, menos a música que está tocando.
 - **Fim do contexto:**
   - repetir tudo: recomeça (no aleatório, com uma ordem nova que não repete a última música logo de cara);
-  - sem repetir: volta à primeira música (no aleatório, a primeira de outra ordem), pausado, e emite `play-end`. A tela diz que a lista terminou (1.9.12): vista de longe, ela é igual a uma que parou sozinha.
+  - sem repetir: volta à primeira música (no aleatório, a primeira de outra ordem), pausado, e emite `play-end`. A tela diz que a lista terminou (1.9.12): vista de longe, ela é igual a uma que parou sozinha;
+  - com o fim à vista no aparelho do Modo CD (2.3; quem responde é `P.ending(src)`, de `fluxo.js`): a última música continua no lugar, parada no fim, e `P.over` fica `true`. A volta seguinte só é montada (`round`) ao tocar de novo, ou por `rewind()`, quando a tela sai de cena. `P.time()` devolve a duração, `next()` recomeça a lista, e `seek()` volta na última música. Veja 15.7.
 - **Indisponíveis:** músicas que não tocam (codec não suportado, sessão perdida) são puladas automaticamente (`findFrom`), e também as que acabaram de falhar (5.6).
 
-### 5.2 Carregar (`load(id, autoplay, { at, ask, picked, back, again })`)
-`at` é o ponto de onde começar; `ask`, a pessoa está mexendo; `picked`, ela escolheu esta música; `back`, ela pediu a anterior; `again`, a mesma audição continua. Sem nada, é a lista passando sozinha.
+### 5.2 Carregar (`load(id, autoplay, { at, ask, picked, back, again, wait })`)
+`at` é o ponto de onde começar; `ask`, a pessoa está mexendo; `picked`, ela escolheu esta música; `back`, ela pediu a anterior; `again`, a mesma audição continua; `wait`, quantos milissegundos esperar antes de ela entrar. Sem nada, é a lista passando sozinha.
 
 1. Um `token` crescente descarta carregamentos antigos quando a pessoa pula rápido.
 2. `L.getFile(t)` devolve um `Blob`, conforme `t.src`:
@@ -316,6 +319,7 @@ O id de uma música sai do endereço do arquivo. O mesmo álbum adicionado por o
 5. **Safari:** no primeiro clique, `unlock()` toca um WAV silencioso para liberar o áudio.
 6. **Pausar enquanto abre** (1.7.1): a música termina de carregar e fica pronta, mas não começa (`wants` é `false`). Antes, a pausa se perdia, e ela tocava assim mesmo. Tocar de novo antes de ela abrir só volta a querer o som (1.9.3).
 7. **A música que já está no `<audio>`** não é buscada de novo (`reused`, 1.9.3): próxima e anterior em seguida, ou tocar a mesma outra vez, só voltam ao ponto pedido. Se o arquivo mudou desde que foi aberto, o erro do `<audio>` faz buscar de novo.
+8. **A espera** (`wait`, 2.3): só o Modo CD a pede, para o aparelho ler o disco (15.7). `stay(ms)` cala na hora o que tocava, segura a notificação do Android (`V.emenda.hold`) e devolve uma promessa. `load` abre o arquivo nesse meio-tempo e só espera por ela antes do `play()`; `P.waiting` é a hora em que ela acaba, ou 0 se ninguém espera. `hurry()` a encerra antes: tocar, pausar, mexer no ponto, trocar de música, esconder a página ou um erro. Ela nunca passa do tempo pedido, e a audição (5.5) só começa com o som.
 
 **Entre uma música e outra,** o `<audio>` ainda é o da de antes. Por isso (1.9.3):
 - `loadedId` é a música que está no `<audio>`; `P.current`, a escolhida. O `ended` e o `error` da de antes não valem mais: quem manda é a que está abrindo;
@@ -342,6 +346,8 @@ O id de uma música sai do endereço do arquivo. O mesmo álbum adicionado por o
 | Quando uma música conta | a entrada do histórico recente | `kv.history` |
 | A cada 15 s tocando, ao pausar e ao sair | os segundos ouvidos da audição em andamento | `kv` `play:*` |
 | Ao esconder ou fechar a página | tudo acima | `kv.player`, `kv.pos` e o espelho `localStorage['vitrola:player']` |
+
+Com um CD no fim (`P.over`, 2.3), o que se grava é a volta seguinte, do começo (`place` e `spot`): o fim é só da tela, e ao reabrir a Trilha a lista está pronta para tocar outra vez.
 
 Enquanto `P.restore()` ainda lê a fila e a posição, `persistNow()` e `flush()` não gravam o estado inicial vazio, mesmo em `pagehide`. O silêncio de desbloqueio do áudio, sem id de música, não conta como faixa carregada nem em reprodução.
 
@@ -399,7 +405,7 @@ Com a janela minimizada ou a tela apagada, ninguém vê um aviso nem escolhe out
 - **A saída de som** (o erro `AUDIO_RENDERER_ERROR` do Chrome, ou o tempo parado com o arquivo pronto): um fone que desliga, o Windows que troca de saída, o driver que soluça. É sempre a mesma música, do mesmo ponto, com esperas de 0,3 a 10 s; depois de 25 s sem voltar, para com "Continuar". Até a 1.9.11, cada falha pulava uma música, e a lista acabava em segundos.
 - **Com o equalizador em uso**, quem falha é o contexto do Web Audio, e o `<audio>` continua "tocando" sem andar. O Chrome não responde a um `resume()` sozinho depois da falha: `lift`, em `som.js`, chama `suspend()` antes (medido no Edge 159). Até a 1.9.11, a música ficava congelada para sempre.
 - **O arquivo:** uma nova tentativa, do mesmo ponto (ele pode ter mudado desde que foi aberto), e então a próxima.
-- **A vigia:** a cada 5 s, se era para haver som e o tempo não anda há 15 s (30 s sem dados), trata como falha, seja qual for o motivo.
+- **A vigia:** a cada 5 s, se era para haver som e o tempo não anda há 15 s (30 s sem dados), trata como falha, seja qual for o motivo. O silêncio da leitura de um CD (15.7) não conta.
 - **Pausada,** nenhuma falha faz nada tocar: o arquivo abre de novo no próximo play.
 
 **O sistema não deixou começar** (`held`: `play()` recusado, ou uma pausa que ninguém pediu nos 2 primeiros segundos de uma música que a lista pôs): no computador, mais uma tentativa; no celular, onde quem está com o som é uma ligação ou outro app, para e avisa. Uma pausa do sistema no meio da música é só uma pausa.
@@ -433,10 +439,11 @@ Com a janela minimizada ou a tela apagada, ninguém vê um aviso nem escolhe out
 - **Cliques:** um único ouvinte em `document` resolve `[data-go]` (navegar) e `[data-act]` (ação do mapa `ACT` em `app.js`). O botão direito usa `[data-menu]`.
 - **Voltar do Android** (`UI.onBack(fechar)`, 1.7): o botão ou o gesto fecha o que está por cima (menu, diálogo, seleção, letra, "A seguir" e o encarte do Modo CD, o Modo CD, tela cheia, fila) e, sem nada por cima, volta uma tela. É o `CloseWatcher` do Chrome (126 em diante), um de cada vez, com a pilha guardada em `ui.js`. Quem abre algo por cima chama `onBack` e guarda a função devolvida, que tira da pilha e precisa ser chamada ao fechar por qualquer outro caminho. Sem nada para fechar nem tela para voltar, não há watcher, e Voltar sai do app. Antes, Voltar fechava a Trilha inteira. Só no Android (`u.ANDROID`): no computador, o `CloseWatcher` responde ao Esc, que o app já trata.
 - **Que aparelho é este** (`js/util.js`, 2.0.3). `u.ANDROID` vale para o texto do navegador com "Android" e também para "X11; Linux" numa tela de toque: num tablet, o Chrome, o Samsung Internet e o Firefox costumam abrir os sites no modo computador e se apresentam assim. O ponteiro principal decide (`pointer: coarse`): num tablet, o Chrome responde "toque" mesmo com um teclado e um trackpad ligados, e num computador com Linux, "mouse". Dependem dele o Voltar (acima), a notificação que segura a troca de música (5.6), a permissão de rede local (16.12) e o nome do aparelho (`deviceName`, em `sync.js`, dado uma vez só, na primeira abertura). `u.kind()` diz como chamar o aparelho nos textos: `'computador'`, ou, no toque, `'tablet'` a partir de 600 px no menor lado da tela, a medida com que o próprio Android separa os dois, e `'celular'` abaixo.
-- **Atualização:** os eventos da biblioteca redesenham a tela atual (`UI.refresh`) sem tirar nada do lugar: a rolagem, cada prateleira e o foco, que volta ao mesmo elemento contando as repetições (o mesmo álbum pode estar em duas prateleiras). O redesenho é agrupado em 250 ms (1,5 s com músicas chegando aos montes) e espera o dedo sair da tela (`finger`) ou o arrasto do mouse terminar: trocar o que está embaixo interromperia o gesto. Curtir ou trocar de música só atualiza as linhas visíveis.
+- **Atualização:** os eventos da biblioteca redesenham a tela atual (`UI.refresh`) sem tirar nada do lugar: a rolagem, cada prateleira e o foco, que volta ao mesmo elemento contando as repetições (o mesmo álbum pode estar em duas prateleiras). O redesenho é agrupado em 250 ms (1,5 s com músicas chegando aos montes) e espera o dedo sair da tela (`finger`), o arrasto do mouse terminar ou a capa que viaja chegar (6.7): trocar o que está embaixo interromperia o gesto. Curtir ou trocar de música só atualiza as linhas visíveis.
   - **A tela do equalizador não é refeita** (1.8.1): nela, os mesmos eventos chamam `V.eqTela.paint()` (`renew`), que troca só as partes que mudaram. Refeita inteira, a cada música que chegasse o cursor da busca iria para o começo, e o controle sairia da mão no meio de um arrasto.
   - **De um dia para o outro** (`newDay`, 1.8.1): com a Trilha aberta, o Início e o Mix do dia se redesenham quando a saudação ou o dia muda. Confere a cada minuto e quando a tela volta a ser vista.
 - **O dedo num controle deslizante** (`slide`, em `ui.js`, 1.8.1): o Chromium muda o valor de um `<input type="range">` assim que o dedo encosta, antes de saber se é um arrasto ou uma rolagem da tela. Um ouvinte de `input` na captura guarda esse primeiro valor e devolve o de antes; ele só vale se o dedo levantar ali mesmo (um toque naquele ponto). Num arrasto de lado, valem os valores seguintes; se a tela rolar (`pointercancel`), nada muda. Vale para todos os controles da página, sem código em cada um.
+- **A resposta ao dedo** (`pressOn`, em `ui.js`, 2.3): com o dedo parado há 60 ms num cartão ou numa linha (`.card`, `.best`, `.genre`, `.lib-item`, `.tr`), o elemento ganha `.press`, antes de a outra tela aparecer. Um toque mais curto acende ao soltar, por 110 ms (`SEEN`), para dar tempo de ver. Quem encosta para rolar, ou para parar uma rolagem, não vê nada acender, e os botões de dentro (⋯, tocar) já respondem por si.
 - **Uma linha de música, com o dedo**, toca em qualquer ponto fora dos botões (1.8.1): o clique num nome de artista só segue o link com o mouse, ou quando vem de um leitor de tela (`detail` 0).
 - **O mini player** (celular) abre "Tocando agora" em qualquer ponto (1.8.1): `.bar-title::after` cobre a barra, e curtir, + e tocar, que são posicionados, ficam por cima.
 
@@ -454,7 +461,7 @@ Com a janela minimizada ou a tela apagada, ninguém vê um aviso nem escolhe out
 - **Exportar:** `UI.exportFn` entrega todas as linhas (não só as desenhadas) quando a plataforma exporta a página.
 
 ### 6.3 Tocando agora
-- `#np` é um diálogo modal (`aria-modal`). Ao abrir, o resto do app fica `inert` e o foco vai para dentro; ao fechar, volta ao botão que abriu.
+- `#np` é um diálogo modal (`aria-modal`). Ao abrir, o resto do app fica `inert` e o foco vai para dentro; ao fechar, volta ao botão que abriu. A capa vai do mini player até a daqui e volta (6.7).
 - Não abre com o Modo CD na frente, e abrir o Modo CD fecha a tela cheia (seção 15). A fila flutuante das telas médias fica por baixo dela.
 - **Uma coluna só, em qualquer janela** (1.9.3): a capa, o nome, a letra, o tempo e os botões. A letra fica sempre embaixo do nome. `--np-art` (a capa) e `--np-lyr` (o lugar da letra) saem só do tamanho da janela, e o lugar fica guardado também sem letra: de uma música para outra, nada muda de tamanho nem de lugar. O lugar da letra tem duas linhas no computador e três no celular, e o verso curto fica no meio dele (1.9.10). `--np-in` acrescenta a mesma margem acima e abaixo do conjunto (1.9.7), e `--np-inset` põe também ali o que sobra quando é a largura que limita a capa. No celular alto, o que sobra se divide entre as partes (`--air`). O limite horizontal depende das margens e da largura mínima do painel lateral. Medidas em `docs/DESIGN.md`.
 - **O alto da tela:** de um lado, fechar e de onde vem a música; do outro, compartilhar um trecho (`#np-share`, 1.9.10, seção 22), o Modo CD e o ⋯. No computador e com o celular deitado, as abas ficam no meio; deitado e com menos de 620 px de largura, logo depois do botão de fechar.
@@ -498,6 +505,18 @@ O mesmo código serve à fila da Clássica (ao lado e em "Tocando agora") e à l
 - **Enquanto uma música está levantada** (`busy()`), ninguém redesenha a lista. Se a música que tocava acabar no meio do arrasto, os lugares descontam a que saiu; se a lista mudou de outro jeito, nada muda de lugar.
 - **O foco** acompanha a música quando a mudança veio do teclado. Com o mouse ou o dedo, não.
 - **O menu ⋯** (`UI.aheadMenu`) guarda qual é a música, e não só o lugar: `V.ordem.where(id, n)` acha onde ela está agora, se a lista andou com o menu aberto.
+
+### 6.7 A capa que viaja (`js/viagem.js`, 2.3)
+
+Do cartão até o alto da tela dele, do mini player até "Tocando agora", e de volta pelo mesmo caminho. As peças do movimento são as de `passagens.js` (15.11), num palco só da Clássica. A regra é a do Modo CD: **a tela troca primeiro, já na rolagem e com o foco dela, e o movimento vem por cima**.
+
+- **Entre duas telas** (`leave`, que `go` e `step` chamam antes da troca). Ela procura a capa de onde se sai: a do cartão que a pessoa tocou (`from`, o elemento com `data-go`), a do cabeçalho, ao voltar (`back`), ou a do cartão da tela a que o Avançar leva (`ahead`). Sem uma dessas, devolve uma função vazia, e a troca é seca: é o caso de um menu, de uma aba e de um link no meio do texto.
+- **A tela de antes não é copiada: sai do lugar.** `lift` tira de `#view` só as partes que se veem, prende cada uma onde estava e as põe numa camada por cima (`.air`, com `.was` dentro), sem toque, sem leitura e sem os ids: a tela nova pode ter uma parte com o mesmo nome. De uma grade com mais de 60 cartões, vão só as fileiras à vista. Levar a página inteira atrasava a tela nova numa coleção grande.
+- **A função que `leave` devolve** roda com a tela nova pronta. A de antes some em 0,28 s, e uma cópia da capa vai de um lugar ao outro em 0,4 s (`fly`; 0,38 s na volta). A imagem do destino entra por cima dela assim que abre, e a troca de uma pela outra não se vê. A capa de verdade só aparece no fim. Os cantos ficam do mesmo tamanho durante o caminho.
+- **Sem a capa à vista nas duas pontas** (30% dela, pelo menos), as telas só se misturam.
+- **O que acaba com a viagem na hora:** rolar a tela nova, redesenhá-la (`refresh`) ou ir a outra. O redesenho que vem sozinho espera por ela (`V.viagem.busy`).
+- **"Tocando agora"** (`rise` e `sink`): a capa leva 0,42 s, e a tela sobe 60 px por baixo dela, em 0,32 s. Ao fechar, `#np` já está fechado para o resto do app (`hidden`, o foco devolvido, `#app` solto): só continua à vista, inerte, enquanto desce (`.np.leaving`). Puxada com o dedo, ou coberta pelo Modo CD, a tela fecha sem a viagem (`closeNp(true)`).
+- **Quanto custa.** Numa coleção de 606 álbuns, com o processador quatro vezes mais lento, o primeiro quadro da tela nova sai em 97 ms ao abrir um álbum (eram 78) e em 406 ms ao voltar (eram 420). Com movimento reduzido, ou a página escondida, nada disso corre.
 
 ## 7. Telas e seleções
 
@@ -755,7 +774,7 @@ Versão 1.4. Sem foto, cada artista aparece com a capa de um álbum dele. A busc
 ### 14.5 Dentro do artefato
 `V.art.available` fica `false` dentro de um iframe ou com `window.claude`: o navegador do artefato bloqueia scripts e imagens de fora. A seção de Ajustes e o aviso da tela Artistas somem; "Trocar foto…" e "Trocar capa…" explicam o motivo e oferecem só uma imagem deste aparelho e, se houver escolha, a volta ao padrão.
 
-## 15. Modo CD (`js/fluxo.js`, `js/encarte.js`, `js/rio.js`, `js/cd.js`, `js/passagens.js`)
+## 15. Modo CD (`js/fluxo.js`, `js/encarte.js`, `js/rio.js`, `js/cd.js`, `js/passagens.js`, `js/ruidos.js`)
 
 A interface alternativa abre em tela cheia sobre a Clássica. São dois lugares, **Coleção** (`encarte.js`) e **Tocando** (`fluxo.js`), e o que se abre dentro deles: um encarte, a letra inteira, "A seguir" (`rio.js`) e a janela Procurar. O desenho está em `docs/DESIGN.md`, e os motivos dele, na versão 2.0 de `docs/HISTORICO.md`.
 
@@ -804,7 +823,8 @@ A interface alternativa abre em tela cheia sobre a Clássica. São dois lugares,
   - Com movimento reduzido, ou com a página escondida, `glide` vai direto.
 - **O trilho** (`#cd-rail`, 2.1) existe com 24 CDs ou mais (`MANY`). `wake` o mostra por 2,4 s, `notch` põe a letra ou o ano e o lugar, e `fit` põe `.tight` em `#fx-book` quando ele encostaria na etiqueta ou nos botões.
 - **O nome inteiro** (`fit`). `F.wide(el, texto)` mede a largura do nome e a entrega ao CSS em `--w`, em vezes o corpo da letra. O CSS escolhe o maior corpo com que ele cabe na altura fixa, em uma, duas, três ou quatro linhas. Se uma palavra comprida ainda o fizer passar, `--fit` o diminui mais um pouco.
-- **Ouvir** (`insert()`): toca o CD ou, se já é ele, continua de onde estava; vai para Tocando (`enter`, 15.11); e deixa Voltar levar de volta à estante. Tocar no disco que sai da caixa, ou puxá-lo para a direita, faz o mesmo. O gesto de tirar o CD requer mais de 7,5% da largura da coleção, limitado a 36 px. Um gesto cancelado volta à caixa.
+- **Ouvir** (`insert(e)`): toca o CD ou, se já é ele, continua de onde estava; vai para Tocando (`enter`, 15.11); e deixa Voltar levar de volta à estante. Com um CD que não está no aparelho, a caixa abre, e a música espera o disco assentar e ser lido (15.7).
+- **A caixa fica fechada na estante** (2.3). Até a 2.2.3, a ponta do disco saía dela: um toque nela, ou puxá-la para a direita, também punha o CD para tocar. As duas coisas saíram com a caixa que abre, e isso fazia parte da mudança que a pessoa escolheu: não as devolva. O disco continua na caixa, escondido, já com o rótulo pronto para a cena.
 - **Escolher de fora** (`F.encarte.pick(ctx, inside = true)`): leva a um CD (`'album:<id>'`, `'playlist:<id>'`, `'liked'` ou `'mix'`), com o encarte já aberto ou não. É por aqui que passam os links, o menu e uma playlist que acabou de nascer.
 
 ### 15.4 Procurar (`find`, em `js/encarte.js`)
@@ -821,7 +841,7 @@ A interface alternativa abre em tela cheia sobre a Clássica. São dois lugares,
 - **A letra impressa** (1.9.24). Quem sabe o verso cantado é `V.verso`; o encarte só pede para ser avisado, com `V.verso.watch({ paint, sync, lit })`. `sheet()` diz se a página aberta é a da música que toca e se a letra tem os tempos. Se for, `ink()` marca o verso com `.now` e rola o papel para ele ficar a um terço da altura. A página não anda enquanto a pessoa rola (4 s, `hold`), seleciona o texto ou lê um trecho longe do verso cantado. Tocar num verso (`data-book="verse"`) leva a música até ele. Com o mouse, arrastar sobre a letra seleciona o texto e não vira a página. Com a letra à vista, a tela não apaga.
 
 ### 15.6 O disco e a impressão
-- **Material**. `tools/cd.mjs` gera `css/cd.webp` com Node e FFmpeg. A textura local, incluída em `SHELL`, dá a base ao CD na caixa, na prévia e no aparelho. `#fx-art` é a miniatura do player compacto.
+- **Material**. `tools/cd.mjs` gera `css/cd.webp` com Node e FFmpeg. A textura local, incluída em `SHELL`, dá a base ao CD na caixa, na prévia e no aparelho. `#fx-art` é a miniatura do player compacto. Do furo até a pista espelhada, a própria imagem é transparente (2.3), com o anel de empilhar e um risco de luz: por ali se vê o berço da caixa ou o eixo da bandeja, de 15 mm em 120. O eixo tem três presilhas claras, as mesmas da bandeja vazia (`.fx-art::after`), que viram um anel quando o disco gira (`.cd-optic::after`).
 - **Fontes da impressão**. `V.rotulo.edition` e `playing` distinguem álbum, playlist e faixa solta. `js/tags.js` separa a foto da mídia, tipo 6 em APIC/PIC e PICTURE, da capa frontal, tipo 3. A faixa armazena o indicador booleano `discPicture`. Só se lê a imagem de um arquivo por álbum, sem solicitar permissões. Em bibliotecas anteriores e faixas recebidas sem indicador, tenta-se a primeira faixa sem informação. A escolha manual tem prioridade sobre a foto embutida, seguida da foto da busca opcional e da arte feita com a capa. Quem prefere a capa à foto do disco usa **Usar a capa**, no editor (`cover: true`). A playlist usa até quatro imagens locais. Sem imagem, a Trilha usa os metadados.
 - **Enquadramento**. Com uma capa, `analyze` mede contraste de cor, luz e contornos em 40 × 40 amostras. `compose` compara até 220 enquadramentos e penaliza detalhes no centro, na borda ou embaixo das letras. Sem reconhecimento de rostos, o enquadramento pode precisar de ajuste. `print` recorta com dois círculos concêntricos e escreve com `fillText`. O título pode ocupar duas linhas. A tinta acompanha a cor da capa. Fotos da mídia entram encaixadas (abaixo) e sem texto por cima. A matriz tem o tamanho do disco na tela, em pontos de verdade, de 768 a 1080 (`side()`), e alimenta a caixa, com 384 × 384, e a bandeja. O cache em memória guarda até seis impressões.
 - **A foto do disco no lugar** (`js/disco.js`, 1.9.24). As fotos trazem fundo em volta e quase nunca estão centradas: o fundo aparecia na borda do CD da Trilha, e o furo ficava fora do eixo. `V.disco.find` recebe os pixels de uma cópia de até 240 px e devolve o centro, o raio e onde a impressão começa em volta do furo (`hub`). Primeiro, uma procura grossa por todos os círculos grandes com o centro perto do meio, na metade do tamanho. Depois, em cada um de 120 raios, o ponto em que a cor mais muda perto da borda, e o círculo que passa por eles (mínimos quadrados, sem os pontos que fogem). Entre dois círculos nítidos com o mesmo centro, vale o de fora. Uma foto só do miolo, ou em que a borda não dá a volta, devolve `null`. `fit()`, em `js/rotulo.js`, põe essa borda na borda do CD. `sure` diz se a borda é nítida o bastante para encaixar também uma imagem que a pessoa escolheu. A conta leva algumas dezenas de milissegundos no computador e uns 250 ms com o processador quatro vezes mais lento, como num celular simples: o resultado fica guardado, em `discs` ou junto da foto, em `cd-web`.
@@ -841,6 +861,12 @@ A interface alternativa abre em tela cheia sobre a Clássica. São dois lugares,
 - **Faixa atual**. O palco contém só o CD atual, o visor e os dados da faixa. `number()` atualiza a numeração no desenho e nos eventos `queue` e `mode`.
 - **O visor** (`#fx-visor`, um botão desde a 2.1) troca o tempo que passou pelo que falta, e a escolha fica em `settings.left`. `say(texto)` escreve por cima do resto sem mudar a largura (`.saying`): "Lendo" enquanto o disco entra, e `total()`, as faixas e os minutos dele, por 1,1 s.
 - **A troca do disco** (`exchange`, 2.1). Desde a 2.2.1, `paint({ opening: true })` mostra diretamente o disco atual ao voltar da Clássica. Sair para a Coleção no meio da troca encerra a animação pendente. Quando a música nova é de outro disco (`cd.same`) e Tocando está à vista, uma cópia do de antes sai pelo lado e o novo entra pelo outro quando a impressão dele fica pronta (`cd.label` devolve essa promessa) ou, no máximo, em 0,6 s. O lado vem do dedo ou do sentido da lista. Ele só gira depois de assentar (`seating`). `prime` deixa pronta, 2,5 s depois, a impressão do próximo disco. Fora de Tocando, só a impressão muda.
+- **A leitura** (2.3). Quando a pessoa tira da caixa um CD que não está no aparelho, `insert` pede a música com `wait` (`SCENE + 2 * F.READ`, 2,26 s; 5.2). O som de antes cala no toque. A caixa abre e o disco assenta, com o visor apagado; depois ele gira (`reading`), e o visor diz "Lendo" e, 0,62 s adiante, as faixas e os minutos (`F.seat`). A música entra do começo. Enquanto isso, o botão de tocar é um ▶ que pulsa, porque é isso que ele faz ali: põe a música na hora.
+  - **Não esperam:** o CD que já está no aparelho, uma faixa escolhida no encarte ou em Procurar, a Clássica, o teclado (`e.detail` 0), o movimento reduzido e a página escondida.
+  - **Um toque em qualquer lugar pula,** e não faz mais nada (um ouvinte de clique na captura). Num botão, ele faz o que o botão faz, e a música entra junto. O segundo toque de um toque duplo em **Ouvir** não conta. Sair de Tocando, abrir "A seguir" ou a letra inteira também pulam (`F.skip`).
+- **O fim do CD** (2.3). `P.ending` diz se a tela mostra o fim desta lista: Tocando à vista, sem a letra inteira nem uma página por cima, e a lista é um álbum, uma playlist, as Curtidas ou o Mix do dia. Então o player para na última música (`P.over`, 5.1), e `finish()` faz o resto: o disco freia como numa pausa; 0,76 s depois, o tempo de ele parar, o visor passa a dizer quantas faixas e minutos o CD tem; `#fx-none` diz "O CD terminou. **Tocar de novo**" no lugar do verso; e `#fx-live` conta a quem não vê a tela.
+  - ▶, ⏭ e **Tocar de novo** começam outra volta. ⏮ e a barra voltam na última faixa. Sair de Tocando deixa a primeira pronta, pausada.
+  - Em qualquer outro lugar, a lista volta ao começo e o aviso de `play-end` diz que ela acabou, como antes.
 - **Reprodução**. O laço do player chama `cd.frame` com o instante do quadro, `P.isPlaying()` e o tempo real da música. `startOf` soma as durações anteriores no disco, na ordem original. `rate` simula leitura a 1,22 m/s e aproxima o raio pelo tempo gravado, entre 25 e 58 mm em 74 minutos. `motor` integra o ângulo na partida e na escuta. Na pausa, a frenagem termina na próxima posição de leitura alcançável no mesmo sentido. A transformação afeta apenas `.cd-rotor`. O visor, os reflexos, a média radial e a bandeja ficam fixos. `freeze` interrompe o giro quando o CD está oculto, ao sair do modo ou com movimento reduzido. O motor visual não altera o áudio.
 - **Cores:** `fieldColors(cor da capa)` gera as três cores do campo; elas entram em `--c1`, `--c2`, `--c3`, registradas com `@property` para a transição de 1,2 s funcionar.
 - **Título:** `titleSize` escolhe o tamanho pelo comprimento; cada palavra entra com um atraso de 60 ms, só com a classe `new`, que `paint` põe por 1,7 s quando a música muda (2.1). `F.wide` mede a largura dele, como no nome do CD (15.3); daí sai `--one`, o corpo com que ele cabe numa linha.
@@ -877,10 +903,35 @@ A interface alternativa abre em tela cheia sobre a Clássica. São dois lugares,
 
 ### 15.11 As passagens (`js/passagens.js`, 2.1)
 - **A tela troca primeiro, e o movimento vem por cima.** Quem chama mede de onde as peças saem, muda a tela de uma vez (classes, `hidden`, foco, Voltar) e só então anima, com `transform` e `opacity`, o caminho até o lugar em que cada peça já está. Por isso um toque no meio da passagem vale na tela nova, e nenhum estado depende de a animação acabar.
-- **As peças:** `begin()` encerra a passagem de antes e diz se esta pode correr (não com movimento reduzido, com a página escondida ou com o Modo CD fechado); `move(el, quadros, ms, { back, curve, delay })` anima, e `back` faz o mesmo caminho ao contrário, com a curva espelhada; `prop(el, casa)` põe uma cópia em cena, fora do toque, do foco e da leitura; `copy(el)` clona também o desenho dos `canvas`; `disc()` é uma cópia do disco como está, no meio de uma volta; `end(depois)` limpa tudo quando a última animação acaba; `after(fn)`, o que desfazer mesmo se outra passagem cortar esta.
-- **Quem usa cada uma:** `encarte.js`, a capa que abre e fecha o encarte (`opening`, `closing`, `fold`) e o disco que sai da caixa e volta (`enter`, `leave`), quando o CD do meio da estante é o do aparelho (`mine`); `F.flip`, o disco que encolhe até o mini player e cresce dele (`shrink`, `grow`); `setWhole`, o verso que sobe até a letra inteira (`sing`); e `exchange`, a troca de disco.
+- **Um palco** (`stage(à vista)`, 2.3) guarda o que corre nele, as peças de cena e o que desfazer no fim. O do Modo CD está em `passagens.js`, e as funções dele saem direto em `V.passagens`; a Clássica tem o dela (6.7). O que começa num não encerra o que está no outro.
+- **As peças:** `begin()` encerra a passagem de antes e diz se esta pode correr (não com movimento reduzido, com a página escondida ou com o Modo CD fechado); `move(el, quadros, ms, { back, curve, delay })` anima, e `back` faz o mesmo caminho ao contrário, com a curva espelhada; `prop(el, casa)` põe uma cópia em cena, fora do toque, do foco e da leitura; `copy(el)` clona também o desenho dos `canvas`; `disc()` é uma cópia do disco como está, no meio de uma volta; `end(depois)` limpa tudo quando a última animação acaba; `after(fn)`, o que desfazer mesmo se outra passagem cortar esta; `later(fn, ms)`, um instante no meio dela, que não acontece se ela acabar antes; `busy()`, se há algo correndo.
+- **Quem usa cada uma:** `encarte.js`, a capa que abre e fecha o encarte (`opening`, `closing`, `fold`) e a caixa de onde o disco sai e para onde volta (`enter`, `leave`), quando o CD do meio da estante é o do aparelho (`mine`); `F.flip`, o disco que encolhe até o mini player e cresce dele (`shrink`, `grow`); `setWhole`, o verso que sobe até a letra inteira (`sing`); e `exchange`, a troca de disco.
+- **A caixa que abre** (`unbox`, em `encarte.js`, 2.3). A da estante está fechada; `openable` monta por cima dela uma de três partes: a base com o berço, o disco deitado nele e a tampa, com a capa por fora e o encarte por dentro (o título e até 16 faixas). Em 1,02 s (`SCENE`): a tampa vira 152° pela lombada, em 0,43 s; o disco solta do berço aos 0,4 s (`LOOSE`) e sai para a bandeja aos 0,55 s (`AWAY`); a caixa fecha e vai embora. Voltar à Coleção é o mesmo caminho, ao contrário. Com o CD que já estava no aparelho, tudo anda em 80% do tempo (`BRISK`).
+  - `--far` é a distância de quem olha. Com as abas logo acima, ela aumenta, para a tampa, em pé no meio da volta, não chegar até lá. O caminho do disco também para nas bordas da tela.
+  - O disco é um só: ou está deitado na caixa, ou é o que voa. Ao ir, quem voa é o de verdade, com o rótulo já pronto na caixa por cima, até o dele aparecer.
+  - Passar os CDs, com o dedo, a roda ou as setas, ou trocar de estante encerra a cena na hora.
 - **Numa cópia, os ids se repetem** (`#cd-stack`, `#cd-print`...) por meio segundo. Em `encarte.js`, procure sempre a partir de `body`.
-- `tap(ms)` é o toque leve no celular: 8 ms para o CD que passa pelo meio da estante, 20 para o disco que assenta. Só quando foi o dedo que moveu a peça, nunca numa música que muda sozinha.
+- `tap(ms)` é o toque leve no celular: 8 ms para o CD que passa pelo meio da estante e para o disco que solta, 10 para a caixa que abre, 20 para o disco que assenta. Só quando foi o dedo que moveu a peça, nunca numa música que muda sozinha.
+
+### 15.12 Os sons do aparelho (`js/ruidos.js`, 2.3)
+
+A trava da caixa, o disco que solta e assenta, o motor, a lente, as teclas, o freio e as caixas que se encostam na estante. São feitos na hora (`kit`), sem nenhum arquivo: cada batida é a soma de poucos tons que morrem depressa, o plástico, com um estalo de ruído, o contato.
+
+- **Quem manda é a música.** `can()` é a única porta: a chave ligada (`settings.ruidos`), o Modo CD na frente e sem uma página por cima, a Trilha à vista, sem movimento reduzido, com volume, e **a música parada**: pausada, no fim do CD ou à espera da leitura. Quando ela começa, `hush` cala em 8 ms o que ainda soava. O volume dos sons é o dela.
+- **Um contexto à parte.** O do equalizador (19.6) fica como está. Os sons têm um `AudioContext` próprio, que abre com a música já parada, dorme 1 s depois do último som e fecha ao desligar a chave. Com ela desligada, ele nem chega a existir.
+- **As teclas** (`key(botão, ação)`: tocar, próxima e anterior passam por ela, em `app.js`). Com a música parada, o som vem 70 ms antes dela (`LEAD`). Se a saída de som não abre em 120 ms (`OPEN`), a música começa sem ele. Ao pausar, a música cala primeiro, e depois vêm a tecla e o freio. A saída já começa a abrir quando o dedo encosta na tecla.
+- **Quando cada um toca:** `abre` e `solta`, com a caixa (`unbox`); `assenta`, quando o disco chega (`enter`); `giro` e `laser`, na leitura (`F.seat`), e o giro dura o que falta para a primeira nota menos 0,2 s: se a cena atrasa num celular ocupado, ele é mais curto; `freia` e `laser`, no fim do CD (`finish`); `caixa`, ao passar os CDs (`follow`). Os da caixa contam do primeiro quadro da cena (`X.later`), que num celular ocupado demora.
+- **O volume de cada um** (pico, em dB): `abre` -12, `solta` -19, `assenta` -7, `giro` e `laser` -20, `tecla` -19, `freia` -23,5 e `caixa` -26. Para medir, dê meio segundo ao contexto: no primeiro instante dele, o limitador deixa tudo uns 7 dB mais baixo.
+
+**A chave vem desligada** porque o maior risco não se resolve daqui: num Android, a página passa a ter duas saídas de som, e a segunda pode pausar a música, mudar o volume dela ou tirá-la da notificação. A especificação da Audio Session dá a um `AudioContext` o tipo "ambient", que se mistura aos outros sons, mas há um relato de um WebView do Android que tomou o som para si (`docs/REFERENCIAS.md`). **Para provar, num celular de verdade,** com a Trilha no Chrome e depois no app para Android:
+
+1. ligue **Ajustes → Sons do aparelho**, ponha uma música para tocar e bloqueie a tela: anote o volume e o que a notificação mostra;
+2. no Modo CD, ponha outro CD para tocar, pelo alto-falante e com um fone Bluetooth. Os sons acabam antes da primeira nota, e a música sai no volume de sempre;
+3. pause e toque várias vezes, depressa e devagar. Ela volta sempre do mesmo ponto;
+4. durante os sons e depois deles, a notificação e a tela bloqueada continuam com a música e com os botões;
+5. repita com uma curva do equalizador em uso.
+
+Se algo disso falhar, os sons saem do app: o estudo de que a mudança veio já dizia para deixá-los de fora se atrapalhassem. Se tudo passar, quem decide se a chave passa a vir ligada é a pessoa.
 
 ## 16. Aparelhos conectados (`js/sync.js`, `js/nostr.js`, `js/qr.js`, `js/aparelhos.js`)
 
@@ -1559,6 +1610,8 @@ As medidas estão em `docs/HISTORICO.md`, "Versão 1.8".
 3. **`V.eq.swap()`**, junto com o arquivo: a curva da música nova. O evento `track` vem antes, com o nome dela na tela, e ali só muda o que se mostra: até o arquivo chegar, quem toca é a anterior.
 4. **Pausada por 4 s**, o contexto dorme (`suspend`), para não gastar bateria nem segurar a saída de som. O play acorda.
 5. **`watch()`** insiste quando o navegador para o contexto sozinho (uma ligação, a troca do fone), e **`guard()`** olha a cada 5 s se o relógio dele anda: com o `<audio>` passando por ali, uma parada deixaria a música muda sem pausar. Depois de uma falha na saída de som, é preciso um `suspend()` antes do `resume()` (`lift`, 1.9.12, seção 5.6).
+
+Os sons do aparelho (15.12) não passam por aqui: têm um contexto só deles.
 
 ### 19.7 Telas (`js/equalizador-tela.js`)
 

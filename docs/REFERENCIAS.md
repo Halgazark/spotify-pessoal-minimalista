@@ -340,3 +340,12 @@ Conferido em 25 de dezembro de 2026, depois de as músicas voltarem a não passa
 - **GitHub Pages para uma organização:** a [página do GitHub](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site) diz que o site na raiz do endereço sai de um repositório chamado `<organização>.github.io`, que ele precisa ser público no plano grátis e que uma mudança leva até 10 minutos para aparecer.
 - **O cartão do link no WhatsApp:** a [página da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/link-previews/) pede `og:title`, `og:description` e `og:url` no `<head>`, dentro dos primeiros 300 KB da página, e uma imagem de endereço completo, com menos de 600 KB, 300 px ou mais de largura e no máximo quatro vezes mais larga do que alta.
 - **As imagens do Deezer:** a mesma FAQ citada em "Fotos e capas (versão 1.4)" diz "No, images are not allowed to be stored for legal reasons". Num app que várias pessoas usam, a exceção pedida pelo dono não se aplica, e a edição dos amigos não guarda cópias.
+
+### Os sons do aparelho (versão 2.3)
+
+Conferido em 29 de dezembro de 2026, para saber se um segundo caminho de som na página pode atrapalhar a música:
+
+- **A especificação** [Audio Session](https://www.w3.org/TR/audio-session/) dá a um `AudioContext`, quando a página não diz nada, o tipo `ambient`, que se mistura aos outros sons do aparelho.
+- **O Chromium** tem, desde a versão 136, o estado `interrupted` para um `AudioContext` que o sistema calou, e as sessões de mídia dele conhecem players `ambient` ([aviso na lista blink-dev](https://groups.google.com/a/chromium.org/g/blink-dev/c/iNj-OIZ1T3Q/m/ubWU19EkBgAJ)).
+- **Um relato em contrário:** num projeto aberto de outras pessoas, um teste num aparelho anotou que o WebView do Android pediu o som para si por causa da música de um menu. Só o título foi lido: a página não abriu daqui.
+- **O que fica em aberto** só um celular de verdade responde. Por isso a chave vem desligada (`docs/ARQUITETURA.md`, 15.12).
