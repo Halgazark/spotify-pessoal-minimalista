@@ -446,7 +446,8 @@
     // Só o disco que parte ou freia e o arrasto pedem todos os quadros: girando, ele anda sozinho (cd.js).
     if (document.hidden) return;
     if (busy || dragging) pace.run();
-    else if (playing) pace.later(W.due(100));
+    // O traço do mini player é curto: ele só acorda a tela quando já andou um ponto. O verso continua a mudar na hora dele.
+    else if (playing) pace.later(W.due(mini() ? u.clamp(dur * 1000 / 360, 100, 500) : 100));
   });
   const kick = () => F.on && !UI.cdPage && pace.run();
 
