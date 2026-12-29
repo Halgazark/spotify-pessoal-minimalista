@@ -358,7 +358,7 @@
   function ripen(ms) {
     clearTimeout(calm);
     calm = setTimeout(async () => {
-      if (book.hidden || page >= 0 || moving() || !current) return;
+      if (book.hidden || UI.cdPage || page >= 0 || moving() || !current) return;
       const { a } = current;
       await print();
       if (current?.a !== a || moving()) return;
@@ -841,7 +841,7 @@
       const d = +b.dataset.offset;
       X.move(b, [{ translate: `${d * 18}% 0`, scale: .9 }, { translate: '0% 0', scale: 1 }], 480, { delay: 30 + 30 * Math.abs(d) });
     }
-    up($('#cd-caption', body), 340, 110);
+    up($('#cd-caption', body), 340, 180);
   }
 
   /* Pôr um CD: a caixa abre, com a tampa virando para a esquerda pela lombada. O disco solta do berço e vai para a bandeja num arco
