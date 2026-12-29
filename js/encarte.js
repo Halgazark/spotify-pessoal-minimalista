@@ -418,14 +418,17 @@
   }
   // Uma caixa a d CDs do meio: o lugar dela, o véu e a luz do plástico. O reflexo vai para o mesmo lado que a caixa, e bem mais
   // depressa: com ela a um quarto do caminho, a janela já saiu da tampa. Dali até o lado, só há o quarto escuro, e a conta encurta.
+  // lit: se a janela ainda aparece nela.
   function place(d) {
     const { deep, x1, r1, x2, r2 } = lens;
     const m = Math.abs(d), way = d < 0 ? -1 : 1;
     const n1 = Math.min(1, m), n2 = u.clamp(m - 1, 0, 1.3);
+    const slid = way * lens.slip * n1 / (1 + (lens.slip / REACH - 1) * n1);
     return {
+      lit: slid > -.6 && slid < 1.75,
       box: { transform: `perspective(${deep}px) translateX(${(way * (x1 * n1 + (x2 - x1) * n2)).toFixed(3)}%) rotateY(${(-way * (r1 * n1 + (r2 - r1) * n2)).toFixed(3)}deg) scale(${(1 - .22 * n1 - .19 * n2).toFixed(4)})` },
       shade: { opacity: (.45 * n1 + .29 * n2).toFixed(3) },
-      glare: { translate: (way * lens.slip * n1 / (1 + (lens.slip / REACH - 1) * n1) / (2 * REACH + 1) * 100).toFixed(3) + '%' }
+      glare: { translate: (slid / (2 * REACH + 1) * 100).toFixed(3) + '%' }
     };
   }
   // Entre dois CDs não há um nome só: o de um sai e o do outro entra.
@@ -454,7 +457,8 @@
   function pose() {
     for (const b of cases()) {
       const p = place(b.dataset.at - pos);
-      for (const part in p) for (const k in p[part]) if (b.was?.[part][k] !== p[part][k]) (part === 'box' ? b : b[part]).style[k] = p[part][k];
+      if (b.was?.lit !== p.lit) b.classList.toggle('lit', p.lit);
+      for (const part of ['box', 'shade', 'glare']) for (const k in p[part]) if (b.was?.[part][k] !== p[part][k]) (part === 'box' ? b : b[part]).style[k] = p[part][k];
       b.was = p;
     }
     pile();
@@ -480,8 +484,8 @@
         const edge = .05 - .404 * y + .012 * Math.sin(Math.PI * y), soft = .01 + .03 * y;
         for (let k = 0; k < w; k++, i += 4) {
           const x = ((k + .5) / w - .5) * (2 * REACH + 1), s = (edge - x) * .927; // o quanto para dentro da janela
-          const seen = step(-soft, soft, s) * (1 - step(.75, 1.35, s));
-          const light = .175 * low * seen * (.22 + .78 * Math.exp(-Math.max(s, 0) / .32)) + .04 * low * step(1.25, 1.9, Math.abs(x));
+          const seen = step(-soft, soft, s) * (1 - step(.7, 1.25, s));
+          const light = .175 * low * seen * (.22 + .78 * Math.exp(-Math.max(s, 0) / .32)) ;
           const dark = .036 * (1 - seen * (.4 + .6 * low)) * (1 - light), a = light + dark;
           room.data[i] = (244 * light + 10 * dark) / a;
           room.data[i + 1] = (249 * light + 16 * dark) / a;
@@ -498,6 +502,7 @@
     for (const b of cases()) {
       b.was = null;
       b.removeAttribute('style');
+      b.classList.remove('lit');
       b.shade.style.opacity = b.glare.style.translate = '';
     }
     $('.cd-name', body)?.removeAttribute('style');
@@ -525,8 +530,8 @@
     const named = (at, left = it.end - at) => Math.abs(left) < 1.5 ? it.end : within(Math.round(at) + Math.sign(left));
     follow();
     hue(it.at(1 / 60)[0]);
-    for (const box of cases()) cast(box);
     bare();
+    for (const box of cases()) cast(box);
     pile();
     const title = $('.cd-name', body);
     if (title) run(title, at => name(at, named(at)));
@@ -555,7 +560,10 @@
     const looks = trip.path.map(at => place(b.dataset.at - at));
     run(b, (at, i) => looks[i].box);
     run(b.shade, (at, i) => looks[i].shade);
-    run(b.glare, (at, i) => looks[i].glare);
+    // Nas que não veem a janela em nenhum ponto do caminho, a luz nem existe: são menos camadas para o navegador juntar.
+    const lit = looks.some(l => l.lit);
+    b.classList.toggle('lit', lit);
+    if (lit) run(b.glare, (at, i) => looks[i].glare);
   }
   // Onde a estante está neste instante do caminho.
   function here() {

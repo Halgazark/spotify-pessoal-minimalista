@@ -1694,13 +1694,13 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   box-shadow: inset 0 0 0 1px var(--glint), inset 0 0 4px var(--shade);
 }
 /* A luz no plástico. A tampa é um espelho fraco: o que brilha nela é uma janela do quarto, atrás e à esquerda de quem olha. Ela é
-   uma faixa bem maior que a tampa (o desenho e as contas estão em encarte.js, window), que passa por trás de um recorte do
-   tamanho dela, como o reflexo de verdade, que sai pela borda. Só anda com a caixa: parada uma, parada a outra (2.4.1). */
+   uma faixa bem maior que a tampa (o desenho e as contas estão em encarte.js, pane), que passa por trás de um recorte do
+   tamanho dela, como o reflexo de verdade, que sai pela borda. Só anda com a caixa: parada uma, parada a outra (2.4.1). Uma caixa
+   do lado não vê a janela, só o quarto escuro: fica sem a faixa, que custaria uma camada por caixa. */
 .cd-glare { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; overflow: hidden; pointer-events: none; }
-.cd-glare > canvas {
-  position: absolute; top: 0; left: -190%; width: 480%; height: 100%; will-change: transform;
-  translate: calc(var(--way, 1) * var(--n1, 0) * 39.583%); /* uma caixa do lado já não vê a janela */
-}
+.cd-glare > canvas { position: absolute; top: 0; left: -190%; width: 480%; height: 100%; will-change: transform; }
+.cd-case:not([data-offset="0"], .lit) .cd-glare { background: rgb(10 16 28 / 3.6%); }
+.cd-case:not([data-offset="0"], .lit) .cd-glare > canvas { visibility: hidden; }
 .cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }
 .cd-case .cd-face { display: none; } /* o disco está guardado: só a caixa aberta (.cd-scene) o mostra */
 .cd-case[data-offset="0"] { z-index: 3; }
