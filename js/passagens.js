@@ -132,6 +132,9 @@
       keys: KEYS.map((s) => rect($(s))), slab: rect(slab), deck: rect(deck)
     };
   }
+  // O quanto a luz vira no disco, em graus, com ele a (x, y) px da bandeja. Os leques de um CD apontam para o reflexo da lâmpada, que
+  // está acima e um pouco à esquerda.
+  const lean = (x, y) => (Math.atan2(-130 - x, 360 + y) - Math.atan2(-130, 360)) * 180 / Math.PI;
   const RINGS = ['::before', '::after']; // a bandeja (app.css, .fx-art)
   const RIDE = 500;
   // was: de onde (spots). O disco é o de verdade, sem parar de girar, e a tela nova já está pronta. false: ele não aparece numa das
@@ -142,7 +145,7 @@
     const down = now.mini;
     // Descendo, ele cai para dentro do cartão; subindo, é o mesmo caminho.
     move($('.fx-cd'), arc(was.cd, now.cd, { side: down ? -.2 : .2 }), RIDE, { curve: EVEN });
-    move($('.cd-light'), [{ rotate: down ? '-70deg' : '70deg' }, { rotate: '0deg' }], RIDE * 1.3, { curve: SOFT });
+    move($('.cd-light'), [{ rotate: '0deg' }, { rotate: '21deg' }], RIDE, { curve: EVEN, back: !down }); // (app.css, .cd-light)
     KEYS.forEach((s, i) => was.keys[i].width && now.keys[i].width && move($(s), [{ transform: onto(was.keys[i], now.keys[i]) }, { transform: 'none' }], RIDE, { curve: EVEN }));
     // O nome anda com a caixa dele, que é quem corta o que passa da linha.
     const type = $('.fx-type'), box = rect(type);
@@ -207,5 +210,5 @@
     navigator.vibrate(ms);
   }
 
-  V.passagens = { stage, begin, stop, busy, after, later, move, fade, end, rect, onto, prop, at, copy, disc, spots, ride, card, settle, tap, EVEN };
+  V.passagens = { stage, begin, stop, busy, after, later, move, fade, end, rect, onto, prop, at, copy, disc, spots, ride, lean, card, settle, tap, EVEN };
 })();

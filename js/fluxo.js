@@ -318,6 +318,7 @@
       if (done || wait.playState === 'idle') return;
       done = true;
       X.move(disc, [away, { opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }], 440, { curve: [.2, .8, .25, 1] });
+      X.move(light, Array.from({ length: 9 }, (_, i) => ({ rotate: X.lean(dir * far * (1 - i / 8), 0) + 'deg' })), 440, { curve: [.2, .8, .25, 1] });
       wait.cancel();
       X.end(() => {
         total();
@@ -346,7 +347,7 @@
     if (reduce.matches) return;
     const x = s.other ? dx : s.w * .16 * Math.tanh(s.dx / s.w * 2);
     disc.style.transform = `translateX(${x}px)`;
-    light.style.rotate = x * -.16 + 'deg'; // fora do lugar, o disco pega a luz por outro lado
+    light.style.rotate = X.lean(x, 0) + 'deg'; // fora do lugar, o disco pega a luz por outro lado
   }
   deck.addEventListener('pointerdown', (e) => {
     if ((slide && slide.on) || mini() || e.button !== 0 || !e.isPrimary || e.target.closest('.cd-display')) return;
@@ -385,9 +386,13 @@
       if (s.dir > 0) P.next();
       else P.prev(true);
     }
-    const from = disc.style.transform;
+    const from = disc.style.transform, lit = light.style.rotate;
     disc.style.transform = light.style.rotate = '';
-    if (from && !seating && !reduce.matches && disc.animate) disc.animate([{ transform: from }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    if (from && !seating && !reduce.matches && disc.animate) {
+      const o = { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' };
+      disc.animate([{ transform: from }, { transform: 'none' }], o);
+      light.animate([{ rotate: lit }, { rotate: '0deg' }], o);
+    }
     slide = null;
   }
   // No documento: sem ter arrastado, o mouse pode soltar o botão fora da capa.

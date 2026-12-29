@@ -11,7 +11,7 @@ const scene = () => js((s) => ({ moves: document.getAnimations().filter((a) => a
 const still = (what) => until((s) => !document.getAnimations().some((a) => a.id === 'passagem') && !document.querySelector(s), COPIES, 'nada sobrar depois de ' + what);
 // Olha a estante por um tempo, quadro a quadro. Devolve o que se mexeu nela, ou null.
 const moved = (ms) => js((ms) => new Promise((done) => {
-  const parts = () => [...document.querySelectorAll('#cd-body .cd-case')].flatMap((b) => [b, ...b.querySelectorAll('.cd-glare, .cd-shade, .cd-plastic, .cd-mirror')]);
+  const parts = () => [...document.querySelectorAll('#cd-body .cd-case')].flatMap((b) => [b, ...b.querySelectorAll('.cd-glare, .cd-glare canvas, .cd-shade, .cd-plastic, .cd-mirror')]);
   const look = () => parts().map((el) => {
     const s = getComputedStyle(el), r = el.getBoundingClientRect();
     return [el.className, s.transform, s.translate, s.rotate, s.opacity, r.x.toFixed(2), r.width.toFixed(2)].join(' ');
@@ -326,14 +326,14 @@ await step('a caixa anda o mesmo que o dedo, e solta para no CD mais perto', asy
   ok(Math.abs(from.x - rest.x) < 2, 'a caixa pulou ao começar o gesto: ' + (from.x - rest.x));
   ok(Math.abs((from.x + from.w / 2) - (at.x + at.w / 2) - 60) < 12, `o dedo andou 60 px, e a caixa, ${(from.x + from.w / 2) - (at.x + at.w / 2)}`);
   ok(at.name === rest.name && at.w < rest.w, 'ela gira conforme sai do meio');
-  // A luz corre no plástico, o véu acompanha cada caixa, e o fundo já tem um pouco da cor da próxima. Nada disso espera ela parar.
+  // A janela refletida no plástico vai para o lado da caixa, à frente dela, o véu acompanha cada caixa, e o fundo já tem um pouco da cor da próxima. Nada disso espera ela parar.
   const light = () => js(() => {
     const b = document.querySelector('#cd-body [data-offset="0"]');
     const veil = (el) => +getComputedStyle(el.querySelector('.cd-shade')).opacity;
-    return { glare: parseFloat(getComputedStyle(b.querySelector('.cd-glare')).translate) || 0, mid: veil(b), next: veil(document.querySelector('#cd-body [data-offset="1"]')), glow: [...document.querySelectorAll('.fx-glow i')].map((i) => +i.style.opacity), done: !!b.querySelector('.cd-face').dataset.done };
+    return { glare: parseFloat(getComputedStyle(b.querySelector('.cd-glare canvas')).translate) || 0, mid: veil(b), next: veil(document.querySelector('#cd-body [data-offset="1"]')), glow: [...document.querySelectorAll('.fx-glow i')].map((i) => +i.style.opacity), done: !!b.querySelector('.cd-face').dataset.done };
   });
   let s = await light();
-  ok(s.glare > 2 && s.mid > .04 && s.mid < .25 && s.next < .43, 'a luz e o véu no meio da passagem: ' + JSON.stringify(s));
+  ok(s.glare < -5 && s.mid > .04 && s.mid < .25 && s.next < .43, 'a luz e o véu no meio da passagem: ' + JSON.stringify(s));
   ok(s.glow.every((n) => n > .04 && n < .96) && Math.abs(s.glow[0] + s.glow[1] - 1) < .02, 'a cor do fundo passa de uma à outra com o dedo: ' + s.glow);
   await touch('touchMove', 60, 300);
   await wait(60);
@@ -346,7 +346,7 @@ await step('a caixa anda o mesmo que o dedo, e solta para no CD mais perto', asy
   await until(() => !document.querySelector('#cd-body.gliding'), null, 'a estante parar');
   const end = await middle();
   ok(Math.abs(end.x - rest.x) < 1 && end.name === 'Horta Dois', 'parada no lugar, no vizinho: ' + JSON.stringify(end));
-  ok(await js(() => ![...document.querySelectorAll('#cd-body .cd-case, #cd-body .cd-name, #cd-body .cd-glare')].some((el) => el.style.length)), 'parada, quem põe cada caixa no lugar é o CSS');
+  ok(await js(() => ![...document.querySelectorAll('#cd-body .cd-case, #cd-body .cd-name, #cd-body .cd-glare canvas')].some((el) => el.style.length)), 'parada, quem põe cada caixa no lugar é o CSS');
   await until(() => document.querySelector('#cd-body [data-offset="0"] .cd-face canvas'), null, 'parada, o rótulo ficar pronto');
   // Parada a caixa, a luz para com ela: nada na estante se mexe sozinho, nem com o tempo, nem com a música.
   const odd = await moved(1200);

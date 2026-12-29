@@ -2000,3 +2000,34 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 **Limites da verificação**
 
 - Nada foi conferido num celular de verdade.
+
+## Versão 2.5
+
+**Pedido**
+
+- “O efeito precisa ser muito bonito, realista e reagir de forma correta”.
+- “Ao mesmo tempo precisa ser sutil, nada extravagante”.
+
+**O que mudou**
+
+- **O brilho na caixa é o reflexo de uma janela.** Ele entra pela esquerda, tem uma borda nítida em diagonal e se desfaz para baixo. A capa e o título continuam legíveis.
+- **Ele reage como numa caixa de verdade.** Quando a caixa vira, o reflexo vai para o mesmo lado, à frente dela, e sai pela borda. No CD que chega, ele entra pela borda e para junto com a caixa. Vai com o dedo, sem atraso. Parada a estante, nada se mexe.
+- **Ao abrir a caixa,** o reflexo sai da tampa assim que ela começa a virar, e volta quando ela se fecha.
+- **O disco pega a mesma luz.** As cores apontam para uma lâmpada só, acima dele. Enquanto ele toca, balançam menos do que antes e todas juntas. Quando o disco sai do lugar, elas viram para continuar apontando para a lâmpada.
+
+**O que estava errado**
+
+- Na 2.4 e na 2.4.1, a luz da caixa corria para o lado contrário ao da caixa e devagar demais: andava um quinto de uma caixa por CD. Quando um espelho plano vira um ângulo, o que se vê nele vira o dobro: o reflexo vai para o mesmo lado da caixa, umas quatro caixas por CD. Uma estante desenhada raio a raio, com uma janela atrás de quem olha, serviu de modelo para o desenho e para o caminho.
+
+**Verificação**
+
+- **O peso**, na mesma máquina e uma versão depois da outra, seis vezes: passar um CD por vez ocupa a página o mesmo tempo que na 2.4.1, com os mesmos quadros perdidos. Num primeiro desenho, com a faixa de luz em todas as caixas, juntar as camadas custava o dobro: agora ela só existe nas caixas que veem a janela. O disco girando ficou um pouco mais leve.
+- `tests/passagens.mjs` confere o lado para onde a luz vai e que nada nas caixas se mexe com a estante parada, com e sem música. `tests/fluxo.mjs` confere a luz do disco.
+- A estante, a caixa que abre, o disco puxado, a troca de disco e a volta à Coleção foram filmadas e olhadas no celular e no computador, no claro e no escuro.
+- **A luz, medida em tempo real** num celular emulado: com a estante parada por 14 s, e por mais 20 s com a música tocando e mudando, ela não anda nada. Ao passar um CD, sai para o lado da caixa e entra na próxima sem nunca voltar atrás. Com o dedo tremendo sobre a caixa, a luz tremia quatro vezes mais do que ele: agora a estante tem uma folga de 1,5 px, e só um tremor maior do que isso aparece.
+- No WebKit, o motor do Safari, a estante, a caixa que abre e o disco aparecem iguais aos do Chromium, sem erros.
+- Os 27 grupos de tela rodaram, e 12 dos 13 testes sem navegador passaram. O das etiquetas (`tags`), que precisa de arquivos de áudio e não tem relação com a luz, não foi repetido. Continuam sem correr as três etapas que usam uma pasta vinculada, como nas versões anteriores. Uma etapa de `encarte`, uma de `amigos` e uma de `segundo-plano` falharam numa das vezes, por causa do computador dos testes, e passaram ao ser repetidas.
+
+**Limites da verificação**
+
+- A beleza do efeito foi julgada em telas simuladas, e não na mão, num celular.

@@ -324,7 +324,8 @@
         b.dataset.cd = cd;
         // O reflexo na mesa, a caixa com a capa, a luz que corre no plástico e o véu que escurece as vizinhas.
         b.innerHTML = '<span class="cd-face" aria-hidden="true"></span><span class="cd-mirror" aria-hidden="true"></span><span class="cd-plastic"></span><span class="cd-glare"></span><span class="cd-shade"></span>';
-        [b.face, b.mirror, b.plastic, b.glare, b.shade] = b.children;
+        [b.face, b.mirror, b.plastic, , b.shade] = b.children;
+        b.children[3].append(b.glare = pane());
         stack.append(b);
       }
       dress(b, a, Math.abs(d) < 2 && !rush);
@@ -409,18 +410,25 @@
   function lift() {
     const css = getComputedStyle(body);
     lens = Object.fromEntries(['deep', 'x1', 'r1', 'x2', 'r2'].map(k => [k, parseFloat(css.getPropertyValue('--' + k))]));
+    // O quanto a janela refletida anda ao começar a virar, em tampas por CD: duas vezes o giro da caixa, visto de --deep, menos o que
+    // a caixa mesma andou.
+    const lid = (center()?.offsetWidth || 300) * .89;
+    lens.slip = lens.r1 * Math.PI / 90 * lens.deep / lid - lens.x1 / 89;
     body.classList.add('gliding');
   }
-  // Uma caixa a d CDs do meio: o lugar dela, o véu e a luz do plástico. Quem gira em frente a uma luz parada a vê correr para o
-  // lado contrário, mais forte no meio do caminho.
+  // Uma caixa a d CDs do meio: o lugar dela, o véu e a luz do plástico. O reflexo vai para o mesmo lado que a caixa, e bem mais
+  // depressa: com ela a um quarto do caminho, a janela já saiu da tampa. Dali até o lado, só há o quarto escuro, e a conta encurta.
+  // lit: se a janela ainda aparece nela.
   function place(d) {
     const { deep, x1, r1, x2, r2 } = lens;
     const m = Math.abs(d), way = d < 0 ? -1 : 1;
     const n1 = Math.min(1, m), n2 = u.clamp(m - 1, 0, 1.3);
+    const slid = way * lens.slip * n1 / (1 + (lens.slip / REACH - 1) * n1);
     return {
+      lit: slid > -.6 && slid < 1.75,
       box: { transform: `perspective(${deep}px) translateX(${(way * (x1 * n1 + (x2 - x1) * n2)).toFixed(3)}%) rotateY(${(-way * (r1 * n1 + (r2 - r1) * n2)).toFixed(3)}deg) scale(${(1 - .22 * n1 - .19 * n2).toFixed(4)})` },
       shade: { opacity: (.45 * n1 + .29 * n2).toFixed(3) },
-      glare: { translate: (-way * n1 * 37).toFixed(2) + '%', opacity: (.7 + 1.2 * n1 * (1 - n1) - .3 * n1).toFixed(3) }
+      glare: { translate: (slid / (2 * REACH + 1) * 100).toFixed(3) + '%' }
     };
   }
   // Entre dois CDs não há um nome só: o de um sai e o do outro entra.
@@ -449,7 +457,8 @@
   function pose() {
     for (const b of cases()) {
       const p = place(b.dataset.at - pos);
-      for (const part in p) for (const k in p[part]) if (b.was?.[part][k] !== p[part][k]) (part === 'box' ? b : b[part]).style[k] = p[part][k];
+      if (b.was?.lit !== p.lit) b.classList.toggle('lit', p.lit);
+      for (const part of ['box', 'shade', 'glare']) for (const k in p[part]) if (b.was?.[part][k] !== p[part][k]) (part === 'box' ? b : b[part]).style[k] = p[part][k];
       b.was = p;
     }
     pile();
@@ -457,12 +466,44 @@
     if (it) Object.assign(it.style, name(pos, index));
     glow();
   }
+  // A janela refletida na tampa, desenhada uma vez, ponto a ponto. As medidas são em tampas: x de -REACH - .5 a REACH + .5, com a
+  // tampa de uma caixa parada no meio, de -.5 a .5. A borda dela é nítida, um pouco curva, porque plástico nenhum é bem plano, e se
+  // desfaz para baixo; para dentro, a luz cai depressa. Fora dela, o quarto escurece a capa um nada: é o que se vê numa capa branca.
+  const REACH = 1.9; // com a caixa de lado, a janela está a tantas tampas dali
+  let room;
+  function pane() {
+    const c = document.createElement('canvas');
+    c.width = 640;
+    c.height = 140;
+    const g = c.getContext('2d');
+    if (!room) {
+      const w = c.width, h = c.height, step = (a, b, x) => (x = u.clamp((x - a) / (b - a), 0, 1), x * x * (3 - 2 * x));
+      room = g.createImageData(w, h);
+      for (let j = 0, i = 0; j < h; j++) {
+        const y = (j + .5) / h, low = 1 - .8 * y ** 1.2;
+        const edge = .05 - .404 * y + .012 * Math.sin(Math.PI * y), soft = .01 + .03 * y;
+        for (let k = 0; k < w; k++, i += 4) {
+          const x = ((k + .5) / w - .5) * (2 * REACH + 1), s = (edge - x) * .927; // o quanto para dentro da janela
+          const seen = step(-soft, soft, s) * (1 - step(.7, 1.25, s));
+          const light = .175 * low * seen * (.22 + .78 * Math.exp(-Math.max(s, 0) / .32)) ;
+          const dark = .036 * (1 - seen * (.4 + .6 * low)) * (1 - light), a = light + dark;
+          room.data[i] = (244 * light + 10 * dark) / a;
+          room.data[i + 1] = (249 * light + 16 * dark) / a;
+          room.data[i + 2] = (255 * light + 28 * dark) / a;
+          room.data[i + 3] = a * 255 + .5;
+        }
+      }
+    }
+    g.putImageData(room, 0, 0);
+    return c;
+  }
   // Tira o que pose escreveu: vale o CSS.
   function bare() {
     for (const b of cases()) {
       b.was = null;
       b.removeAttribute('style');
-      b.shade.style.opacity = b.glare.style.translate = b.glare.style.opacity = '';
+      b.classList.remove('lit');
+      b.shade.style.opacity = b.glare.style.translate = '';
     }
     $('.cd-name', body)?.removeAttribute('style');
   }
@@ -489,8 +530,8 @@
     const named = (at, left = it.end - at) => Math.abs(left) < 1.5 ? it.end : within(Math.round(at) + Math.sign(left));
     follow();
     hue(it.at(1 / 60)[0]);
-    for (const box of cases()) cast(box);
     bare();
+    for (const box of cases()) cast(box);
     pile();
     const title = $('.cd-name', body);
     if (title) run(title, at => name(at, named(at)));
@@ -519,7 +560,10 @@
     const looks = trip.path.map(at => place(b.dataset.at - at));
     run(b, (at, i) => looks[i].box);
     run(b.shade, (at, i) => looks[i].shade);
-    run(b.glare, (at, i) => looks[i].glare);
+    // Nas que não veem a janela em nenhum ponto do caminho, a luz nem existe: são menos camadas para o navegador juntar.
+    const lit = looks.some(l => l.lit);
+    b.classList.toggle('lit', lit);
+    if (lit) run(b.glare, (at, i) => looks[i].glare);
   }
   // Onde a estante está neste instante do caminho.
   function here() {
@@ -956,7 +1000,7 @@
     const face = X.copy(box.face), front = X.copy(box.plastic);
     base.before(X.copy(box.mirror));
     base.after(face);
-    front.append(X.copy(box.glare));
+    front.append(X.copy(box.glare.parentNode));
     lid.prepend(front);
     // O rótulo ainda não estava pronto: entra assim que ficar.
     if (!$('canvas', face)) void V.rotulo.sleeve(face, current.a, !current.a.tracks);
@@ -979,7 +1023,10 @@
     const slide = (x, opacity = 1) => ({ transform: `translateX(${x}px)`, opacity });
     X.move(lid, [turn(0), turn(LID)], 440, { curve: [.35, 0, .25, 1] });
     X.move(lid, [turn(LID), turn(0)], 360, { curve: X.EVEN, delay: SHUT, fill: 'forwards' });
-    X.move($('.cd-glare', lid), [{ translate: '0%' }, { translate: '-60%' }], 440);
+    // A janela sai pela direita assim que a tampa vira 12 graus, e volta quando faltam 12 para fechar.
+    const gone = { translate: (REACH / (2 * REACH + 1) * 100).toFixed(3) + '%' }, here = { translate: '0%' };
+    X.move($('.cd-glare canvas', lid), [here, { ...gone, offset: .08 }, gone], 440, { curve: [.35, 0, .25, 1] });
+    X.move($('.cd-glare canvas', lid), [gone, { ...gone, offset: .92 }, here], 360, { curve: X.EVEN, delay: SHUT, fill: 'forwards' });
     X.move(mirror, [{ opacity: 1 }, { opacity: 0 }], 160);
     X.move(box, [slide(0), slide(side)], 440, { curve: [.35, 0, .25, 1] });
     X.move(box, [slide(side), { ...slide(-.8 * c.width), offset: .7 }, slide(-1.25 * c.width, 0)], SCENE - SHUT, { curve: [.5, 0, .6, .8], delay: SHUT, fill: 'forwards' });
@@ -992,15 +1039,17 @@
     const x = d.left + d.width / 2 + side - b.left - b.width / 2;
     const y = d.top + d.height / 2 - b.top - b.height / 2;
     const k = d.width / b.width, high = Math.min(y, 0) - .3 * c.height;
+    const turns = []; // a luz no disco, conforme o lugar dele
     const path = Array.from({ length: 25 }, (_, i) => {
       const t = i / 24, rest = 1 - t;
       const now = k ** rest * (1 + .07 * Math.sin(Math.PI * t)), half = now * b.width / 2 + 2;
       const at = i ? Math.min(rest * rest * x + t * rest * x, edge.right - b.left - b.width / 2 - half) : x;
       const up = i ? Math.max(rest * rest * y + 2 * t * rest * high, edge.top - b.top - b.height / 2 + half) : y;
+      turns.push({ rotate: X.lean(at, up) + 'deg' });
       return { transform: i < 24 ? `translate(${at}px,${up}px) scale(${now})` : 'none' };
     });
     X.move(disc, path, SCENE - LOOSE, { curve: [.45, 0, .25, 1], delay: LOOSE });
-    X.move($('.cd-light', disc), [{ rotate: '-80deg' }, { rotate: '0deg' }], SCENE - LOOSE, { curve: [.45, 0, .25, 1], delay: LOOSE });
+    X.move($('.cd-light', disc), turns, SCENE - LOOSE, { curve: [.45, 0, .25, 1], delay: LOOSE });
     return { left: c.left, right: c.right + side, top: c.top, bottom: c.bottom };
   }
   // from: onde a caixa e o mini player estavam na hora do toque. A primeira música da estante faz surgir o mini player e empurra a
@@ -1315,8 +1364,11 @@
     if (still.matches) return;
     if (page >= 0) body.style.setProperty('--pull', u.clamp(dx * .6, -160, 160) + 'px');
     else {
-      // A caixa anda o mesmo que o dedo. Depois da última, a estante resiste.
-      const to = drag.base - (dx - drag.skip) / drag.unit, end = items.length - 1;
+      // A caixa anda o mesmo que o dedo, com uma folga de 1,5 px: um dedo parado treme, e o reflexo andaria quatro vezes isso.
+      // Depois da última, a estante resiste.
+      const play = touched ? 1.5 : 0;
+      drag.held = u.clamp(drag.held, dx - play, dx + play);
+      const to = drag.base - (drag.held - drag.skip) / drag.unit, end = items.length - 1;
       pos = to < 0 ? to * .3 : to > end ? end + (to - end) * .3 : to;
       wake();
       follow();
@@ -1331,7 +1383,7 @@
     drop();
     speed = 0;
     touched = touch;
-    drag.skip = dx;
+    drag.skip = drag.held = dx;
     drag.base = pos;
     lift();
     pose();
