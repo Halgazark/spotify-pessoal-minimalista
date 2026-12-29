@@ -1315,7 +1315,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 /* A capa do álbum, do tamanho da linha: não a deixa mais alta. */
 .fx-stamp { display: inline-block; width: 1.36em; height: 1.36em; margin: -.3em .35em -.3em 0; vertical-align: -.02em; }
 .fx-stamp > .cover { display: block; width: 100%; height: 100%; border-radius: 3px; }
-.fx-stamp > .cover.ph { display: none; }
+.fx-stamp:has(> .ph) { display: none; } /* sem capa, não fica um vão antes do nome */
 .fx-sub a:hover { color: var(--ink); text-decoration: underline; }
 .fx-by { flex: none; color: var(--fx-soft); font-size: 14px; line-height: 1.3; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx:not(.folio, .open, .lyr-all) .fx-by { display: none; }
@@ -1647,8 +1647,12 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: color-mix(in srgb, var(--disc-tint, var(--accent)) 12%, var(--bg)); opacity: calc(.45 * var(--n1) + .29 * var(--n2)); transition: opacity .4s;
 }
+/* O reflexo na mesa fica de fora no motor do Safari, que é quem conhece hanging-punctuation: lá, ele perdia a transparência, e a
+   capa inteira aparecia de cabeça para baixo por cima do nome e dos botões. */
+@supports not (hanging-punctuation: first) {
+  .cd-plastic { -webkit-box-reflect: below 3px linear-gradient(transparent 82%, rgb(0 0 0 / 28%)); }
+}
 .cd-plastic {
-  -webkit-box-reflect: below 3px linear-gradient(transparent 82%, rgb(0 0 0 / 28%));
   position: absolute; inset: 0; border: 1px solid var(--edge-light); border-radius: inherit;
   background: linear-gradient(122deg, var(--steel), var(--steel-edge) 33%, var(--steel-glow) 72%, var(--steel-edge));
   box-shadow: 0 3px 2px var(--shade), 0 22px 32px -14px var(--shade), inset 0 0 0 2px var(--edge-light);

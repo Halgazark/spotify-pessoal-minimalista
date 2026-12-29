@@ -253,10 +253,13 @@
       say(on ? ' ' : 'Lendo'); // apagado, até haver o que ler
       if (!on) {
         saying = setTimeout(total, F.READ);
-        const left = (P.waiting - performance.now()) / 1000 - .2; // o motor some antes da primeira nota, mesmo se a cena atrasou
-        if (left > .3) R.play('giro', 0, Math.min(1, left));
-        R.play('laser', .12);
-        R.play('laser', .42, 3);
+        // O motor e a lente somem antes da primeira nota. Se a cena atrasou, soa o que ainda couber.
+        const left = (P.waiting - performance.now()) / 1000 - .2;
+        if (left > .3) {
+          R.play('giro', 0, Math.min(1, left));
+          R.play('laser', .12);
+        }
+        if (left > .54) R.play('laser', .42, 3);
       }
     }
     kick();

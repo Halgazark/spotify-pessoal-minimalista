@@ -198,6 +198,7 @@ await step('tocar no visor troca o tempo que passou pelo que falta, e a escolha 
   await p.locator('#fx-visor').tap();
   await until(() => /^\d\d:\d\d$/.test(document.querySelector('.cd-clock').textContent), null, 'de novo, o que passou');
   ok(await js(() => { const el = document.querySelector('#fx-sub a[data-go=album]'); const img = el.querySelector('.fx-stamp img'); return !!img && img.naturalWidth > 0 && el.textContent === 'Janela Aberta' && img.offsetWidth < 26; }), 'a capa ao lado do nome do álbum');
+  ok(await js(() => { const el = document.querySelector('.fx-stamp'); const old = el.innerHTML; el.innerHTML = V.ui.cover(null); const wide = el.offsetWidth; el.innerHTML = old; return el.offsetWidth > 15 && wide === 0; }), 'num álbum sem capa, um vão antes do nome');
 });
 
 await step('mudar a ordem em Procurar não mexe no encarte aberto', async () => {

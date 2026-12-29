@@ -80,21 +80,26 @@ await js(() => { V.ui.settings.visual = 'encarte'; V.fluxo.show(true); V.ui.play
 await plays('Tom 1', 'a primeira de todas');
 
 await step('outro CD: a música de antes cala no toque, o disco assenta, o visor lê e conta, e a música sai do começo', async () => {
-  await plays(await put(), 'depois da leitura');
-  await wait(300);
-  const log = await js(() => ((window.take = null), window.log));
-  const say = 'registro: ' + JSON.stringify(log.map((x) => [x.ms, x.visor, x.waiting, x.silent, x.scene, x.spin, x.button]));
-  const read = log.filter((x) => x.waiting);
-  const start = log.find((x) => !x.silent && x.song === 'Tom 4');
-  ok(read.length > 3 && read.every((x) => x.silent && x.button === 'Tocar' && x.pulse && x.song === 'Tom 4'), 'na espera, silêncio e o botão ▶ pulsando. ' + say);
-  const words = read.map((x) => x.visor).filter((x, i, a) => x !== a[i - 1]);
-  ok(words.join('|').endsWith(' |Lendo|03 faixas 0:24'), 'o visor, na ordem: ' + words.join('|') + '. ' + say);
-  ok(read.filter((x) => x.scene).every((x) => !x.spin) && read.some((x) => !x.scene && x.spin), 'o disco só gira depois de assentar, e antes da música. ' + say);
-  ok(start && start.ms > 2150 && start.ms < 4200 && start.time < .35, 'a hora e o ponto em que a música entrou. ' + say);
-  ok(log.at(-1).visor === 'Faixa 01 / 03' && log.at(-1).button === 'Pausar' && !log.at(-1).pulse, 'no fim, a faixa e o ⏸. ' + say);
-  ok(log.filter((x) => x.ms > start.ms).every((x) => x.spin), 'o disco não para entre a leitura e a música. ' + say);
+  for (let tries = 1; ; tries++) {
+    const title = await put();
+    await plays(title, 'depois da leitura');
+    await wait(300);
+    const log = await js(() => ((window.take = null), window.log));
+    const say = 'registro: ' + JSON.stringify(log.map((x) => [x.ms, x.visor, x.waiting, x.silent, x.scene, x.spin, x.button]));
+    const read = log.filter((x) => x.waiting);
+    const start = log.find((x) => !x.silent && x.song === title);
+    ok(read.length && read.every((x) => x.silent && x.button === 'Tocar' && x.pulse && x.song === title), 'na espera, silêncio e o botão ▶ pulsando. ' + say);
+    ok(start && start.ms > 2150 && start.ms < 4200 && start.time < .35, 'a hora e o ponto em que a música entrou. ' + say);
+    ok(log.at(-1).visor === 'Faixa 01 / 03' && log.at(-1).button === 'Pausar' && !log.at(-1).pulse, 'no fim, a faixa e o ⏸. ' + say);
+    ok(log.filter((x) => x.ms > start.ms).every((x) => x.spin), 'o disco não para entre a leitura e a música. ' + say);
+    // Com o computador ocupado, a cena, de 1 s, demora, e a leitura não chega ao fim antes da música. Vale um outro CD.
+    if (tries < 5 && !(read.find((x) => !x.scene)?.ms < 1400)) continue;
+    const words = read.map((x) => x.visor).filter((x, i, a) => x !== a[i - 1]);
+    ok(words.join('|').endsWith(' |Lendo|03 faixas 0:24'), 'o visor, na ordem: ' + words.join('|') + '. ' + say);
+    ok(read.filter((x) => x.scene).every((x) => !x.spin) && read.some((x) => !x.scene && x.spin), 'o disco só gira depois de assentar, e antes da música. ' + say);
+    return;
+  }
 });
-
 await step('um toque em qualquer lugar pula: a música na hora, a cena no fim, e mais nada acontece', async () => {
   await slow();
   for (const [at, what, sel] of [['scene', 'o nome da música', '#fx-title'], ['scene', 'o disco', '.fx-cd'], ['read', 'o disco assentado', '.fx-cd'], ['read', 'o visor', '#fx-visor'], ['read', 'o ▶', '#fx-play'], ['read', 'a barra', '#fx-seek']]) {
@@ -543,26 +548,32 @@ await step('vêm desligados, e assim nenhuma saída de som se abre. A chave fica
 await step('pôr um CD: a caixa, o disco e a leitura soam no silêncio, e a música entra depois do último', async () => {
   await js(() => V.ui.playCtx(cds.Um));
   await plays('Tom 1', 'a de antes');
-  // Na primeira vez, a saída ainda está sendo criada. Na última, o disco assenta 0,3 s atrasado, como num celular ocupado.
-  for (const [name, first, late = 0] of [['Dois', 'Tom 4'], ['Um', 'Tom 1'], ['Dois', 'Tom 4', 300]]) {
-    if (late) await js((late) => { const { seat } = V.fluxo; V.fluxo.seat = (on) => (on ? seat(on) : setTimeout(() => ((V.fluxo.seat = seat), seat(on)), late)); }, late);
+  let spun = 0;
+  // Na primeira vez, a saída ainda está sendo criada. Nas duas últimas, o disco assenta atrasado, como num celular ocupado.
+  for (const [name, first, late = 0] of [['Dois', 'Tom 4'], ['Um', 'Tom 1'], ['Dois', 'Tom 4', 300], ['Um', 'Tom 1', 900]]) {
+    // left: quanto falta para a música quando o disco assenta, em ms.
+    await js((late) => { const { seat } = V.fluxo; V.fluxo.seat = (on) => (on ? seat(on) : setTimeout(() => ((V.fluxo.seat = seat), (window.left = Math.round(V.player.waiting - performance.now())), seat(on)), late)); }, late);
     await load(name);
     await plays(first, name);
     await wait(500);
     const s = await takes();
     const m = await js(() => music.map((m) => m.type).join());
-    const say = name + (late && ', atrasado') + ': ' + JSON.stringify([s, m]);
+    const left = await js(() => window.left);
+    const say = name + ', faltando ' + left + ' ms: ' + JSON.stringify([s, m]);
     ok(m === 'pause,play', 'a música parou no toque e entrou uma vez. ' + say);
     ok(await over() === 0, 'um som por cima da música. ' + say);
     const gap = await js(() => Math.round((music.at(-1).at - heard.at(-1).at) * 1000));
-    ok(gap > 20 && gap < 400, 'entre o último som e a música, ms: ' + gap + '. ' + say);
+    ok(gap > 20, 'entre o último som e a música, ms: ' + gap + '. ' + say);
+    // O motor e a lente, se ainda couberem: um trecho só, que acaba perto da música.
     const [on, off] = s.at(-1);
-    ok(on > (name === 'Um' ? 950 : 0) && on < 2000 && off < 2300 && off - on > 150, 'o eixo e o motor. ' + say);
-    if (name === 'Dois') { await asleep(); continue; }
+    if (left > 550) ok(on > (name === 'Um' ? 950 : 0) && on < 2000 && off < 2300 && off - on > 150 && gap < 400, 'o eixo e o motor. ' + say), spun++;
+    if (left < 450) ok(off - on < 150, 'o motor sem ter tempo. ' + say);
+    if (name === 'Dois' || late) { await asleep(); continue; }
     const has = (a, b) => s.some(([x, y]) => x < b && y > a);
     ok(has(0, 100) && has(330, 560), 'a trava e o disco solto. ' + say);
     ok(Math.max(...s.map((x) => x[2])) < .8, 'alto demais. ' + say);
   }
+  ok(spun > 0, 'o motor nunca teve tempo');
   ok(await js(() => outs.length === 1 && outs[0].alone), 'uma saída só, aberta com a música parada');
 });
 

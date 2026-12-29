@@ -214,5 +214,5 @@ A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem el
 ### Onde o projeto está
 
 - **A versão atual** está em `js/util.js`, e o que ela trouxe, no fim de `docs/HISTORICO.md`.
-- **O que nunca foi testado:** um celular e um Windows de verdade (só emulados, no Chromium), iPhone, Firefox e Safari. A importação da 2.2.2 passou também no WebKitGTK, que usa o mesmo motor do Safari, no Linux. O resto está em "Limitações conhecidas", no `AGENTS.md`.
+- **O que nunca foi testado:** um celular e um Windows de verdade (só emulados, no Chromium), iPhone, Firefox e Safari. A importação da 2.2.2 e os movimentos da 2.3 passaram também no WebKitGTK, que usa o mesmo motor do Safari, no Linux. O resto está em "Limitações conhecidas", no `AGENTS.md`.
 - **Ideias guardadas:** o fim do `AGENTS.md`. Pergunte antes de começar uma.

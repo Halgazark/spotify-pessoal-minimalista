@@ -1904,5 +1904,20 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 - **Nada soa por cima da música.** Os sons só existem com ela parada, e o que ainda soar se cala em 8 ms quando ela começa.
 - **A viagem da capa é uma cópia por cima da tela.** Por baixo, a outra tela já está lá e já responde ao toque. Rolar, tocar ou sair acaba com ela na hora. Sem o cartão ou a capa à vista, a troca é a de sempre.
 - **No celular, a palavra “Álbum” em cima do nome saiu da vista** para dar lugar às músicas. Os leitores de tela continuam a dizê-la.
-- No caminho, um defeito antigo saiu: a prévia do Modo CD em Ajustes mostrava um círculo escuro no lugar do disco.
+- No caminho, três defeitos antigos saíram. A prévia do Modo CD em Ajustes mostrava um círculo escuro no lugar do disco. Em Tocando, um álbum sem capa deixava um vão antes do nome. E, no motor do Safari, o reflexo da caixa na mesa saía inteiro, de cabeça para baixo, por cima do nome e dos botões: lá, ela fica sem ele.
 - O banco, os backups, o protocolo de conexão e os projetos Android permanecem iguais aos da 2.2.3.
+
+**Verificação**
+
+- `tests/ouvir-cd.mjs` é novo, com 28 etapas: põe um CD, espera a leitura, vai até o fim dele e anota tudo o que sai das duas saídas de som, contra o relógio da música. Os outros testes ganharam mais 10 etapas: quantas músicas se veem ao abrir um álbum, a resposta ao dedo, a viagem da capa, parada no começo e no fim de cada caminho, a caixa quadro a quadro, e o CD que ainda ia ser lido com a janela escondida. Com o app da 2.2.3, elas falham, menos uma: a que confere que nada viaja com o movimento reduzido.
+- Passaram os 13 grupos sem navegador e os 27 de tela, com a conexão WebRTC de verdade entre os dois navegadores: entre eles, 108 etapas de ponta a ponta, 141 de situações de uso e 33 de aparelhos conectados. Três etapas de `playlists` e `verso`, em partes que não mudaram, falharam com o computador sobrecarregado e passaram ao ser repetidas.
+- Rodar tudo junto mostrou defeitos que não apareciam com o computador livre, como num celular ocupado, e todos saíram: o som do motor encostava na primeira nota; a vigia do player tomava o silêncio da leitura por uma falha do som; e, durante a viagem da capa, a tela que saía repetia os nomes internos da que entrava.
+- Com 606 álbuns na tela e o processador quatro vezes mais lento, um álbum leva 97 ms para começar a aparecer, e levava 78. A volta leva 406 ms, e levava 420.
+- As telas foram olhadas no claro e no escuro, em celulares em pé e deitados, em tablets e no computador. A caixa que abre foi olhada quadro a quadro, também com uma capa em mosaico, um nome enorme e um rótulo que ainda não estava pronto.
+- No WebKitGTK 2.52.6, que usa o motor do Safari, passaram a caixa que abre e fecha, a leitura (a música entrou 2,3 s depois do toque), o fim do CD, os sons ligados e a capa que viaja. Foi lá que apareceu o reflexo inteiro, e o brilho do disco que chegava atrasado na primeira caixa aberta.
+
+**Limites da verificação**
+
+- Nada foi conferido num celular de verdade: a vibração, a fluidez, a bateria e, sobretudo, os sons ao lado da música. O ambiente também não permitia baixar o emulador do Android.
+- Ninguém ouviu os sons. Eles foram medidos, no volume e no tempo.
+- O motor do Safari no Linux não é um iPhone.

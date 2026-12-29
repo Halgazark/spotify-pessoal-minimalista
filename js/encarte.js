@@ -205,6 +205,14 @@
     return true;
   };
 
+  // O brilho do disco (cd.webp) só se vê quando a caixa abre, e na primeira vez chegava atrasado: abre junto com o rótulo.
+  let shine = null;
+  function gloss() {
+    if (shine) return;
+    shine = new Image();
+    shine.src = getComputedStyle($('.cd-optic')).backgroundImage.slice(5, -2); // url("...")
+    shine.decode().catch(() => {});
+  }
   // quiet: a coleção mudou por fora (uma capa que chegou, músicas novas), e ninguém pediu para ver outra coisa.
   function draw(dir = 0, quiet = false) {
     watchBack();
@@ -310,7 +318,12 @@
     // O disco fica guardado na caixa fechada, já com o rótulo: é o que se vê quando ela abre (unbox).
     const face = $('[data-offset="0"] .cd-face', stack);
     clearTimeout(settle);
-    const print = () => face.isConnected && !face.dataset.done && ((face.dataset.done = 1), void V.rotulo.sleeve(face, now, !now.tracks));
+    const print = () => {
+      if (!face.isConnected || face.dataset.done) return;
+      face.dataset.done = 1;
+      gloss();
+      void V.rotulo.sleeve(face, now, !now.tracks);
+    };
     if (dir) settle = setTimeout(print, 110);
     else print();
     if (moving()) pose();
