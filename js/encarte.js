@@ -1364,8 +1364,11 @@
     if (still.matches) return;
     if (page >= 0) body.style.setProperty('--pull', u.clamp(dx * .6, -160, 160) + 'px');
     else {
-      // A caixa anda o mesmo que o dedo. Depois da última, a estante resiste.
-      const to = drag.base - (dx - drag.skip) / drag.unit, end = items.length - 1;
+      // A caixa anda o mesmo que o dedo, com uma folga de 1,5 px: um dedo parado treme, e o reflexo andaria quatro vezes isso.
+      // Depois da última, a estante resiste.
+      const play = touched ? 1.5 : 0;
+      drag.held = u.clamp(drag.held, dx - play, dx + play);
+      const to = drag.base - (drag.held - drag.skip) / drag.unit, end = items.length - 1;
       pos = to < 0 ? to * .3 : to > end ? end + (to - end) * .3 : to;
       wake();
       follow();
@@ -1380,7 +1383,7 @@
     drop();
     speed = 0;
     touched = touch;
-    drag.skip = dx;
+    drag.skip = drag.held = dx;
     drag.base = pos;
     lift();
     pose();

@@ -2000,3 +2000,32 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 **Limites da verificação**
 
 - Nada foi conferido num celular de verdade.
+
+## Versão 2.5
+
+**Pedido**
+
+- “O efeito precisa ser muito bonito, realista e reagir de forma correta”.
+- “Ao mesmo tempo precisa ser sutil, nada extravagante”.
+
+**O que mudou**
+
+- **O brilho na caixa é o reflexo de uma janela.** Ele entra pela esquerda, tem uma borda nítida em diagonal e se desfaz para baixo. A capa e o título continuam legíveis.
+- **Ele reage como numa caixa de verdade.** Quando a caixa vira, o reflexo vai para o mesmo lado, à frente dela, e sai pela borda. No CD que chega, ele entra pela borda e para junto com a caixa. Com o dedo, não há atraso. Parada a estante, nada se mexe.
+- **Ao abrir a caixa,** o reflexo sai da tampa assim que ela começa a virar, e volta quando ela se fecha.
+- **O disco pega a mesma luz.** As cores apontam para uma lâmpada só, acima dele. Enquanto ele toca, balançam menos do que antes e todas juntas. Quando o disco sai do lugar, elas viram para continuar apontando para a lâmpada.
+
+**O que estava errado**
+
+- Na 2.4 e na 2.4.1, a luz da caixa corria para o lado contrário ao da caixa e devagar demais: andava um quinto de uma caixa por CD. Num espelho plano, o reflexo vira o dobro do que ele vira: vai para o mesmo lado, umas quatro caixas por CD. Uma estante desenhada raio a raio, com uma janela atrás de quem olha, serviu de modelo para o desenho e para o caminho.
+
+**Verificação**
+
+- **O peso**, na mesma máquina e uma versão depois da outra, seis vezes: passar um CD por vez ocupa a página o mesmo tempo que na 2.4.1, com os mesmos quadros perdidos. Num primeiro desenho, com a faixa de luz em todas as caixas, juntar as camadas custava o dobro: agora ela só existe nas caixas que veem a janela. O disco girando ficou um pouco mais leve.
+- `tests/passagens.mjs` confere o lado para onde a luz vai e que nada nas caixas se mexe com a estante parada, com e sem música. `tests/fluxo.mjs` confere a luz do disco.
+- A estante, a caixa que abre, o disco puxado, a troca de disco e a volta à Coleção foram filmadas e olhadas no celular e no computador, no claro e no escuro.
+@@RESTO@@
+
+**Limites da verificação**
+
+- A beleza do efeito foi julgada em telas simuladas, e não na mão, num celular.
