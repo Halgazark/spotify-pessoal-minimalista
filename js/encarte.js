@@ -786,7 +786,7 @@
       X.later(() => X.tap(8), LOOSE * pace);
     }
     if (!back) {
-      R.play('abre');
+      X.later(() => R.play('abre'), 0);
       X.later(() => R.play('solta'), LOOSE * pace);
     }
     return { left: c.left, right: c.right + side, top: c.top, bottom: c.bottom };

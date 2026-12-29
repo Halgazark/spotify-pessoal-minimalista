@@ -40,7 +40,7 @@
   }
   // Tira da tela o que está à vista, cada parte presa no lugar dela, com as prateleiras onde a pessoa as deixou; de uma grade grande,
   // só as fileiras que se veem. Mudar de lugar a página inteira de uma coleção com centenas de álbuns atrasaria a tela nova. Primeiro
-  // lê tudo; só depois mexe.
+  // lê tudo; só depois mexe. E ela sai sem os ids: a tela nova pode ter uma parte com o mesmo nome (#tracklist).
   function lift(box, home) {
     const page = view.firstElementChild;
     const parts = [...page.children].map((el) => [el, X.rect(el)]).filter(([, r]) => r.width && r.bottom > box.top && r.top < box.bottom);
@@ -66,6 +66,7 @@
     for (const [el, r] of parts) Object.assign(el.style, { position: 'absolute', left: r.left - box.left + 'px', top: r.top - box.top + 'px', width: r.width + 'px', margin: 0 });
     const flat = page.cloneNode();
     flat.append(...parts.map(([el]) => el));
+    for (const el of [flat, ...flat.querySelectorAll('[id]')]) el.removeAttribute('id');
     home.append(flat);
     for (const [el, x] of shelves) el.scrollLeft = x;
   }

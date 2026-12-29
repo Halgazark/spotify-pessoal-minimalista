@@ -26,7 +26,7 @@
     rg: false,
     nap: null, // o timer: { at, min } (a hora de parar e quantos minutos foram pedidos) ou { end: true } (no fim da música)
     loading: false,
-    waiting: false, // abrindo, e esperando o aparelho do Modo CD ler o disco (o.wait, em load)
+    waiting: 0, // abrindo, e esperando o aparelho do Modo CD ler o disco (o.wait, em load): a hora em que ela entra (performance.now)
     over: false, // a lista acabou com a tela mostrando o fim dela: a última música continua aqui, até tocar de novo ou sair dali
     ending: null, // (src) => a tela mostra o fim desta lista? Quem responde é o Modo CD (fluxo.js)
     interrupted: false, // o iPhone avisou que vai devolver a saída de som (navigator.audioSession)
@@ -160,7 +160,7 @@
   function stay(ms) {
     if (loadedId) audio.pause();
     void V.emenda.hold(); // no Android, a notificação fica enquanto não há música
-    P.waiting = true;
+    P.waiting = performance.now() + ms;
     return new Promise((open) => (gate = { open, t: setTimeout(() => hurry() && V.emit('state'), ms) }));
   }
   function hurry() {
@@ -168,7 +168,7 @@
     clearTimeout(gate.t);
     gate.open();
     gate = null;
-    P.waiting = false;
+    P.waiting = 0;
     return true;
   }
 
@@ -444,7 +444,7 @@
   setInterval(() => {
     const now = audio.currentTime;
     const ctx = V.som.context();
-    const idle = !wants || !loadedId || loadedId !== P.current || now !== beat || (ctx && ctx.state === 'interrupted'); // uma ligação no iPhone
+    const idle = !wants || P.waiting || !loadedId || loadedId !== P.current || now !== beat || (ctx && ctx.state === 'interrupted'); // o CD ainda sendo lido, ou uma ligação no iPhone
     beat = now;
     if (idle) return void (still = 0);
     const fed = audio.readyState > 2; // há o que tocar: quem não anda é a saída de som

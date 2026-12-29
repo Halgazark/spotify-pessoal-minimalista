@@ -253,7 +253,8 @@
       say(on ? ' ' : 'Lendo'); // apagado, até haver o que ler
       if (!on) {
         saying = setTimeout(total, F.READ);
-        R.play('giro', 0, 1); // some um pouco antes da primeira nota
+        const left = (P.waiting - performance.now()) / 1000 - .2; // o motor some antes da primeira nota, mesmo se a cena atrasou
+        if (left > .3) R.play('giro', 0, Math.min(1, left));
         R.play('laser', .12);
         R.play('laser', .42, 3);
       }

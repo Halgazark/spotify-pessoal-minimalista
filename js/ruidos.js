@@ -98,27 +98,27 @@
       // As travas da caixa soltam, quase juntas, a dobradiça range de leve, e a tampa chega ao fim.
       abre(wait) {
         const t = at(wait);
-        hit(t, 0.9, CASE, 3600);
-        hit(t + 0.019, 0.55, CASE, 4300);
-        for (let i = 0; i < 9; i++) puff(t + 0.07 + i * 0.027 + Math.random() * 0.008, 0.016, 0.045 + 0.02 * Math.random(), { hz: 1500 + i * 90, q: 5 });
-        hit(t + 0.36, 0.3, CASE, 2400);
+        hit(t, 0.48, CASE, 3600);
+        hit(t + 0.019, 0.3, CASE, 4300);
+        for (let i = 0; i < 9; i++) puff(t + 0.07 + i * 0.027 + Math.random() * 0.008, 0.016, 0.03 + 0.014 * Math.random(), { hz: 1500 + i * 90, q: 5 });
+        hit(t + 0.36, 0.18, CASE, 2400);
         return wait + 0.43;
       },
       // Os dentes do meio soltam o disco, que balança um instante.
       solta(wait) {
         const t = at(wait);
-        hit(t, 0.75, HUB, 2700);
-        ring(t + 0.012, 232, 0.16, 0.085, 178);
-        ring(t + 0.012, 2360, 0.035, 0.11);
+        hit(t, 0.24, HUB, 2700);
+        ring(t + 0.012, 232, 0.06, 0.085, 178);
+        ring(t + 0.012, 2360, 0.013, 0.11);
         return wait + 0.14;
       },
       // O disco encaixa no eixo: dois cliques curtos e o peso dele.
       assenta(wait) {
         const t = at(wait);
-        hit(t, 0.6, HUB, 2500);
-        hit(t + 0.031, 0.9, HUB, 3100);
-        ring(t + 0.031, 152, 0.34, 0.075, 96);
-        ring(t + 0.035, 1420, 0.04, 0.13);
+        hit(t, 0.4, HUB, 2500);
+        hit(t + 0.031, 0.6, HUB, 3100);
+        ring(t + 0.031, 152, 0.24, 0.075, 96);
+        ring(t + 0.035, 1420, 0.028, 0.13);
         return wait + 0.18;
       },
       // O motor leva o disco à velocidade de leitura e some antes da primeira nota.
@@ -146,9 +146,9 @@
       // Desce e volta, tudo antes da música.
       tecla(wait) {
         const t = at(wait);
-        puff(t, 0.007, 0.42, { hz: 1900, q: 0.8 });
-        ring(t, 330, 0.22, 0.022);
-        puff(t + 0.045, 0.006, 0.16, { hz: 2900, q: 0.8 });
+        puff(t, 0.007, 0.18, { hz: 1900, q: 0.8 });
+        ring(t, 330, 0.09, 0.022);
+        puff(t + 0.045, 0.006, 0.07, { hz: 2900, q: 0.8 });
         return wait + 0.065;
       },
       freia(wait, secs = 0.7) {
@@ -163,7 +163,7 @@
       },
       // Uma caixa encosta na outra.
       caixa(wait) {
-        hit(at(wait), 0.24, CASE, 2600);
+        hit(at(wait), 0.1, CASE, 2600);
         return wait + 0.06;
       },
       // Cala o que soa e o que ainda ia soar, sem estalo. Os próximos saem por outro caminho.
@@ -186,7 +186,7 @@
   let end = 0; // quando o último som acaba, no relógio do contexto
   let restT = 0;
   let asleep = true;
-  let boxed = 0; // a última caixa que se encostou
+  let boxed = -1; // quando a última caixa se encostou, no mesmo relógio
 
   // Com a música tocando ou para começar, nunca. O volume é o dela: mudo é mudo aqui também.
   const loud = () => (audio.muted ? 0 : P.level(V.lib.tracks.get(P.current)));
@@ -211,6 +211,7 @@
         out.connect(ctx.destination);
         sounds = kit(ctx, out);
         end = 0;
+        boxed = -1;
       } catch {
         ctx = null;
         return Promise.resolve(false);
@@ -224,13 +225,12 @@
   // how: quanto dura (giro, freia) ou quantos passos (laser).
   function play(name, wait = 0, how) {
     if (!can()) return;
-    if (name === 'caixa') {
-      const now = performance.now();
-      if (now - boxed < 45) return;
-      boxed = now;
-    }
     void wake();
     if (!ctx) return;
+    if (name === 'caixa') {
+      if (ctx.currentTime - boxed < 0.045) return; // passando depressa, ou com a saída ainda abrindo, que as juntaria
+      boxed = ctx.currentTime;
+    }
     out.gain.value = loud();
     end = Math.max(end, ctx.currentTime + 0.012 + sounds[name](wait, how));
     sleep();

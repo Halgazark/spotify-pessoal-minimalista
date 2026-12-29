@@ -232,6 +232,21 @@ await step('a contagem de quanto se ouviu só começa com a música', async () =
   ok(c.s >= 4 && c.s < 6.5 && c.late > 1100, JSON.stringify(c));
 });
 await g.close();
+
+// A vigia do player procura, a cada 5 s, uma música que devia andar e não anda. Aqui ela olha mais depressa, e a leitura é longa.
+const w = await t.open('leitura longa', { ...t.devices[PHONE], viewport: { width: 390, height: 844 } }, (ctx) => ctx.addInitScript(() => {
+  const every = window.setInterval;
+  window.setInterval = (f, ms, ...a) => every(f, ms === 5000 ? 400 : ms, ...a);
+}));
+await w.js(songs);
+await w.step('o silêncio da leitura não é tomado por uma falha do som', async () => {
+  await w.js(() => { V.fluxo.READ = 1500; V.ui.settings.visual = 'encarte'; V.fluxo.show(true); V.fluxo.encarte.pick(cds.Dois, false); });
+  await w.p.waitForTimeout(350);
+  await w.p.locator('.cd-actions [data-book=load]').tap();
+  await w.until(() => (window.start = log.find((x, i) => !x.waiting && log[i - 1]?.waiting)), null, 'a leitura acabar');
+  ok(await w.js(() => start.ms > 3900 && V.player.isOn() && song() === 'Tom 4'), 'a música entrou antes da hora, em ms: ' + await w.js(() => start.ms));
+});
+await w.close();
 }
 
 async function fim() {
@@ -471,15 +486,23 @@ const over = () => js(() => heard.filter((h) => {
 const seat = () => js(() => { V.ui.settings.visual = 'encarte'; V.fluxo.show(true); });
 
 await step('cada som tem o volume e o tamanho dele, e todos juntos não estouram', async () => {
+  // O ruído de cada um é sorteado: vale o do meio, de nove. E com a saída já andando: no primeiro instante dela, o limitador
+  // deixa tudo uns 7 dB mais baixo.
   const r = await js(async () => {
-    const render = async (list) => {
-      const ctx = new OfflineAudioContext(1, 96000, 48000);
+    const once = async (list, from) => {
+      const ctx = new OfflineAudioContext(1, 48000 * 2.2, 48000);
       const kit = V.ruidos.kit(ctx, ctx.destination);
-      const ends = Math.max(...list.map(([name, how]) => kit[name](0, how)));
+      const ends = Math.max(...list.map(([name, how]) => kit[name](from, how)));
       const d = (await ctx.startRendering()).getChannelData(0);
       let [peak, last] = [0, 0];
       d.forEach((v, i) => { v = Math.abs(v); peak = Math.max(peak, v); if (v > 1e-4) last = i / 48000; });
-      return { db: +(20 * Math.log10(peak)).toFixed(1), last: +last.toFixed(3), ends: +(ends + .012).toFixed(3) };
+      return { peak, last: last - from, ends: ends + .012 - from };
+    };
+    const render = async (list) => {
+      const all = await Promise.all([...Array(9).keys()].map((i) => once(list, .5 + i * .00137)));
+      const peaks = all.map((x) => x.peak).sort((a, b) => a - b);
+      const db = (x) => +(20 * Math.log10(x)).toFixed(1);
+      return { db: db(peaks[4]), top: db(peaks[8]), last: +Math.max(...all.map((x) => x.last)).toFixed(3), ends: +all[0].ends.toFixed(3) };
     };
     const all = [['abre'], ['solta'], ['assenta'], ['giro', 1], ['laser', 5], ['tecla'], ['freia', .7], ['caixa']];
     const out = {};
@@ -487,9 +510,9 @@ await step('cada som tem o volume e o tamanho dele, e todos juntos não estouram
     out.todos = await render(all);
     return out;
   });
-  const want = { abre: -12, solta: -18, assenta: -7, giro: -20, laser: -20, tecla: -20, freia: -23.5, caixa: -26 }; // picos, em dB
-  for (const [name, db] of Object.entries(want)) ok(Math.abs(r[name].db - db) < 5 && r[name].last <= r[name].ends && r[name].last > .03, name + ': ' + JSON.stringify(r[name]));
-  ok(r.todos.db < -1, 'todos juntos: ' + JSON.stringify(r.todos));
+  const want = { abre: -12, solta: -19, assenta: -7, giro: -20, laser: -20, tecla: -19, freia: -23.5, caixa: -26 }; // picos, em dB
+  for (const [name, db] of Object.entries(want)) ok(Math.abs(r[name].db - db) < 4 && r[name].last <= r[name].ends && r[name].last > .03, name + ': ' + JSON.stringify(r[name]));
+  ok(r.todos.top < -1, 'todos juntos: ' + JSON.stringify(r.todos));
   ok(r.tecla.last <= .075, 'a tecla acaba antes de a música entrar: ' + r.tecla.last);
 });
 
@@ -520,26 +543,32 @@ await step('vêm desligados, e assim nenhuma saída de som se abre. A chave fica
 await step('pôr um CD: a caixa, o disco e a leitura soam no silêncio, e a música entra depois do último', async () => {
   await js(() => V.ui.playCtx(cds.Um));
   await plays('Tom 1', 'a de antes');
-  for (const [name, first] of [['Dois', 'Tom 4'], ['Um', 'Tom 1']]) { // na primeira vez, a saída ainda está sendo criada
+  // Na primeira vez, a saída ainda está sendo criada. Na última, o disco assenta 0,3 s atrasado, como num celular ocupado.
+  for (const [name, first, late = 0] of [['Dois', 'Tom 4'], ['Um', 'Tom 1'], ['Dois', 'Tom 4', 300]]) {
+    if (late) await js((late) => { const { seat } = V.fluxo; V.fluxo.seat = (on) => (on ? seat(on) : setTimeout(() => ((V.fluxo.seat = seat), seat(on)), late)); }, late);
     await load(name);
     await plays(first, name);
     await wait(500);
     const s = await takes();
     const m = await js(() => music.map((m) => m.type).join());
-    const say = name + ': ' + JSON.stringify([s, m]);
+    const say = name + (late && ', atrasado') + ': ' + JSON.stringify([s, m]);
     ok(m === 'pause,play', 'a música parou no toque e entrou uma vez. ' + say);
     ok(await over() === 0, 'um som por cima da música. ' + say);
     const gap = await js(() => Math.round((music.at(-1).at - heard.at(-1).at) * 1000));
     ok(gap > 20 && gap < 400, 'entre o último som e a música, ms: ' + gap + '. ' + say);
+    const [on, off] = s.at(-1);
+    ok(on > (name === 'Um' ? 950 : 0) && on < 2000 && off < 2300 && off - on > 150, 'o eixo e o motor. ' + say);
     if (name === 'Dois') { await asleep(); continue; }
     const has = (a, b) => s.some(([x, y]) => x < b && y > a);
-    ok(has(0, 100) && has(330, 560) && has(990, 1250) && has(1500, 2000) && s.at(-1)[1] < 2300, 'a trava, o disco solto, o eixo e o motor. ' + say);
+    ok(has(0, 100) && has(330, 560), 'a trava e o disco solto. ' + say);
     ok(Math.max(...s.map((x) => x[2])) < .8, 'alto demais. ' + say);
   }
   ok(await js(() => outs.length === 1 && outs[0].alone), 'uma saída só, aberta com a música parada');
 });
 
 await step('com a música tocando, nada soa, nem a saída abre: as teclas, a estante e o mesmo CD', async () => {
+  await js(() => V.ui.playCtx(cds.Um));
+  await plays('Tom 1', 'a de antes');
   await asleep();
   await clear();
   await p.locator('#fx-next').tap();

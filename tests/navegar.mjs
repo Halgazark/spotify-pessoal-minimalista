@@ -480,7 +480,9 @@ async function viagens() {
     const box = (el) => { const r = el && el.getBoundingClientRect(); return r && [r.x, r.y, r.width]; };
     const seen = (el) => (el ? +getComputedStyle(el).opacity : null);
     const r = document.querySelector('#main').getBoundingClientRect();
+    const ids = [...document.querySelectorAll('[id]')].map((x) => x.id);
     return { fly: box(document.querySelector('.fly')), was: seen(document.querySelector('.was')), np: seen(document.querySelector('#np')), air: document.querySelectorAll('.air').length,
+      twice: ids.filter((x, i) => ids.indexOf(x) !== i),
       dead: [...document.querySelectorAll('.air')].every((x) => x.inert && x.getAttribute('aria-hidden') === 'true' && getComputedStyle(x).pointerEvents === 'none'),
       // O que se vê da tela de antes, e onde.
       left: [...document.querySelectorAll('.was :is(h1, h2, .c-t, .nm)')].map((x) => [x.textContent, x.getBoundingClientRect()]).filter(([, b]) => b.width > 2 && b.bottom > r.top && b.top < r.bottom).map(([name, b]) => name + ' ' + Math.round(b.x) + ',' + Math.round(b.y)) };
@@ -496,7 +498,7 @@ async function viagens() {
   const shown = (sel, n = 0) => js(([sel, n]) => { const s = getComputedStyle([...document.querySelectorAll(sel)][n]); return s.visibility === 'visible' && +s.opacity === 1; }, [sel, n]);
 
   await step('a capa do cartão vai até o alto da tela dele e volta ao mesmo lugar; a tela nova já é a de agora desde o começo', async () => {
-    const id = await js(() => ({ mix: V.lib.createPlaylist('De tudo', [...V.lib.tracks.keys()].filter((_, i) => i % 2)).id }));
+    const id = await js(() => ({ mix: V.lib.createPlaylist('De tudo', [...V.lib.tracks.keys()].filter((_, i) => i % 2)).id, two: [...V.lib.artists.values()].find((a) => a.albums.length > 1).id }));
     await p.waitForTimeout(500); // a playlist nova redesenha a tela daqui a pouco
     // tela, cartão, quanto a página e a prateleira estão roladas
     const from = [
@@ -505,13 +507,14 @@ async function viagens() {
       ['playlists', `#view .grid [data-go="playlist"][data-id="${id.mix}"]`, 0, 0, 0],
       ['playlists', '#view .grid [data-go="curtidas"]', 0, 0, 0],
       ['artistas', '#view .grid [data-go="artista"]', 1, 0, 0],
+      [{ v: 'artista', id: id.two }, '#view .shelf [data-go="album"], #view .grid [data-go="album"]', 0, 400, 0], // as duas têm uma lista de músicas
       ['biblioteca', '#view .lib-item [data-go="playlist"]', 1, 0, 0],
     ];
     for (const [width, height] of [[390, 844], [1280, 720]]) {
       await p.setViewportSize({ width, height });
       for (const [v, link, n, roll, shelf] of from) {
         if (v === 'biblioteca' && width > 760) continue; // só no celular
-        const what = `${width} × ${height}, ${v} ${link}: `;
+        const what = `${width} × ${height}, ${v.v || v} ${link}: `;
         await js(([v, roll, shelf]) => { V.ui.go(v); document.querySelector('#main').scrollTop = roll; if (shelf) document.querySelector('#view .shelf').scrollLeft = shelf; }, [v, roll, shelf]);
         await p.waitForTimeout(150);
         const place = await js(() => [document.querySelector('#main').scrollTop, document.querySelector('#view .shelf')?.scrollLeft || 0]);
@@ -526,6 +529,7 @@ async function viagens() {
         const b = await spot(HERO);
         let s = await at(0);
         ok(near(s.fly, a) && s.was === 1 && s.air === 1 && s.dead, what + 'começa na capa do cartão, com a tela de antes inteira: ' + JSON.stringify([s, a]));
+        ok(!s.twice.length, what + 'dois elementos com o mesmo id: ' + s.twice);
         ok(JSON.stringify(s.left) === JSON.stringify(before), what + 'a tela de antes saiu do lugar: ' + JSON.stringify([before, s.left]));
         ok(await js((kind) => V.ui.route.v === kind && document.activeElement.matches('#view h1'), kind), what + 'a tela nova já é a de agora, com o foco no título');
         ok(!(await shown(HERO)), what + 'a capa de verdade espera a cópia chegar');
@@ -535,7 +539,7 @@ async function viagens() {
         ok(await shown(HERO), what + 'a capa de verdade aparece');
         await go('V.ui.goBack()');
         s = await at(0);
-        ok(near(s.fly, b, 3) && s.was === 1, what + 'na volta, começa na capa do alto: ' + JSON.stringify([s, b]));
+        ok(near(s.fly, b, 3) && s.was === 1 && !s.twice.length, what + 'na volta, começa na capa do alto: ' + JSON.stringify([s, b]));
         ok(JSON.stringify(await js(() => [document.querySelector('#main').scrollTop, document.querySelector('#view .shelf')?.scrollLeft || 0])) === JSON.stringify(place), what + 'a tela volta na rolagem em que estava');
         await mark();
         const c = await spot('#view ' + art);

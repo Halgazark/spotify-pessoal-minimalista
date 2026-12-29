@@ -58,10 +58,11 @@
     }
     const after = (fn) => (bye = fn);
     const busy = () => run.length > 0;
-    // Um instante no meio da passagem: se ela acabar antes, não acontece.
+    // Um instante no meio da passagem, contado do primeiro quadro dela: num celular ocupado, ele demora. Se ela acabar antes,
+    // não acontece.
     function later(fn, ms) {
       const my = turn;
-      setTimeout(() => my === turn && fn(), ms);
+      run[0]?.ready.then(() => setTimeout(() => my === turn && fn(), ms), () => {});
     }
     // Uma peça de cena: fora da leitura, do foco e do toque.
     function prop(el, home, before = null) {
