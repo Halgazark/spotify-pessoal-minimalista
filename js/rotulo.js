@@ -163,21 +163,35 @@
   }
   // Compare enquadramentos na área que de fato recebe tinta. O centro, a borda e a área
   // que vai receber as letras não dão pontos. Em empate, preserve mais da capa.
+  // Os pontos vêm de uma grade: a posição de cada coluna e de cada linha é calculada uma vez por enquadramento, e uma linha
+  // inteira fora da tinta é pulada. O resultado é o mesmo de percorrer ponto por ponto.
   function compose(points, width, height) {
     const best = defaults();
+    const area = field(1, true);
+    const turn = points.findIndex(pt => pt.v !== points[0].v);
+    const cols = turn < 0 ? points.length : turn, rows = points.length / cols;
+    const us = Array.from({ length: cols }, (_, i) => points[i].u), vs = Array.from({ length: rows }, (_, j) => points[j * cols].v);
+    const weights = Float64Array.from(points, pt => pt.weight);
+    const dx2 = new Float64Array(cols);
     let score = -Infinity;
     for (const zoom of [1, 1.08, 1.18, 1.3]) {
       for (const x of [.5, .25, .75, 0, 1]) {
         for (let k = 0; k <= 10; k++) {
           const y = k / 10;
-          const box = position(width, height, field(1, true), { zoom, x, y });
+          const box = position(width, height, area, { zoom, x, y });
+          for (let i = 0; i < cols; i++) dx2[i] = (box.x + us[i] * box.w - 500) ** 2;
           let total = 0;
-          for (const pt of points) {
-            const px = box.x + pt.u * box.w, py = box.y + pt.v * box.h;
-            const r = Math.sqrt((px - 500) ** 2 + (py - 500) ** 2);
-            const space = Math.min(443 - r, r - 191, 702 - py);
-            const safe = u.clamp(space / 42, 0, 1);
-            total += pt.weight * safe * (1 + .21 * Math.max(0, 1 - Math.abs(py - 256) / 248));
+          for (let j = 0, n = 0; j < rows; j++, n += cols) {
+            const py = box.y + vs[j] * box.h, room = 702 - py;
+            if (room <= 0) break;
+            const dy2 = (py - 500) ** 2;
+            const tilt = 1 + .21 * Math.max(0, 1 - Math.abs(py - 256) / 248);
+            for (let i = 0; i < cols; i++) {
+              const r2 = dx2[i] + dy2;
+              if (r2 <= 36481 || r2 >= 196249) continue; // dentro de 191 ou fora de 443: não recebe tinta
+              const r = Math.sqrt(r2);
+              total += weights[n + i] * u.clamp(Math.min(443 - r, r - 191, room) / 42, 0, 1) * tilt;
+            }
           }
           total *= 1 - .32 * (zoom - 1) - .06 * Math.abs(.5 - x) - .05 * Math.abs(.42 - y);
           if (total > score) {
@@ -323,6 +337,7 @@
         const c = canvas(side());
         c.textContent = data.title + ' — ' + data.artist;
         await document.fonts.ready;
+        await u.breathe();
         print(c, data, images, opt, info);
         return c;
       } finally {

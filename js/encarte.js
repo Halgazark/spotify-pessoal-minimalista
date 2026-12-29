@@ -34,6 +34,7 @@
   const artOf = (a, full = false) => a.tracks
     ? UI.cover(a.cover, { full, hue: u.hueOf(a.title), fb: a.cover0 })
     : UI.mosaic(L.playlistCovers(a), u.hueOf(a.name), full);
+  const tintOf = a => F.fieldColors(L.coverColor(a.tracks ? a.cover : L.playlistCovers(a)[0]), label(a))[0];
   const focus = act => fx.querySelector(`[data-book="${act}"]:not(:disabled, .cd-ghost *)`)?.focus({ preventScroll: true });
   const middle = sel => body.querySelector('[data-offset="0"] ' + sel); // uma peça da caixa em destaque
 
@@ -106,6 +107,7 @@
     halt();
     collect(id);
     pos = goal = index;
+    glow();
   }
   // Todos os CDs, sem o artista nem as playlists.
   function everything() {
@@ -182,13 +184,17 @@
     const item = type === 'album' ? L.album(rest.join(':')) : list ? UI.mixtape(type) : type === 'playlist' && L.playlists.get(rest.join(':'));
     if (!item || item.loose || (list && !item.ids.length)) return false;
     const playing = UI.settings.visual === 'tocando';
+    const go = () => {
+      clearReturn();
+      F.visual('encarte');
+      if (type === 'album' && only && !hasArtist(item)) only = '';
+      select(type === 'album' ? type : 'playlist', item.id);
+      from = inside && playing;
+      if (inside) turn(0, true);
+    };
     UI.closeDialogs();
-    clearReturn();
-    F.visual('encarte');
-    if (type === 'album' && only && !hasArtist(item)) only = '';
-    select(type === 'album' ? type : 'playlist', item.id);
-    from = inside && playing;
-    if (inside) turn(0, true);
+    if (playing) F.flip(go), arrive();
+    else go();
     return true;
   }
   // false abre a página compartilhada com histórico próprio.
@@ -242,48 +248,54 @@
     const ids = a.tracks || L.playlistTracks(a);
     const title = label(a);
     const sub = a.tracks ? [a.artist, a.year].filter(Boolean).join(' · ') : u.plural(ids.length, 'faixa', 'faixas');
-    const color = a.tracks ? a.cover : L.playlistCovers(a)[0];
-    fx.style.setProperty('--disc-tint', F.fieldColors(L.coverColor(color), title)[0]);
     current = { a, title, sub, ids, ctx: ctxOf(a) };
     if (page > ids.length) page = 0;
     F.reading(!book.hidden && page > 0);
     rail.hidden = page >= 0 || items.length < MANY;
     if (page === -1) shelf(dir);
     else booklet(dir, quiet);
+    if (!moving()) glow();
     mark();
     V.verso.awake();
   }
 
+  // As capas já abertas, prontas para entrar numa caixa sem a tela esperar por elas. A estante parada abre as dos próximos CDs.
+  const opened = new Map(); // o HTML da capa → { box, wait, done }
+  function open(art) {
+    let it = opened.get(art);
+    if (it) return it;
+    const box = document.createElement('div');
+    box.innerHTML = art;
+    const images = [...box.querySelectorAll('img')];
+    for (const img of images) (img.loading = 'eager'), (img.decoding = 'sync'); // fora da página, a preguiçosa nunca abriria
+    opened.set(art, it = { box, done: !images.length, wait: Promise.all(images.map(img => img.decode())).then(() => void (it.done = true)) });
+    it.wait.catch(() => opened.delete(art));
+    if (opened.size > 14) opened.delete(opened.keys().next().value);
+    return it;
+  }
   // A capa de uma caixa: a grande, perto do centro, e a pequena nas pontas. A que entra no lugar de outra já vem aberta,
   // sem piscar.
   function dress(b, a, near) {
-    const big = artOf(a, true);
-    const art = near || b.art === big ? big : artOf(a);
+    const small = artOf(a), big = artOf(a, true);
+    const put = (el, art) => el.replaceChildren(...open(art).box.cloneNode(true).childNodes);
+    if (b.small !== small) put(b.mirror, b.small = small);
+    const art = near || b.art === big ? big : small;
     if (b.art === art) return;
-    const box = b.lastElementChild;
     const was = b.art;
     b.art = art;
-    if (!was) {
-      // Uma caixa que acabou de chegar já entra com a capa pintada: a decodificação sem pressa a deixava preta por um instante.
-      box.innerHTML = art;
-      for (const img of box.querySelectorAll('img')) (img.loading = 'eager'), (img.decoding = 'sync');
-      return;
-    }
-    const next = document.createElement('div');
-    next.innerHTML = art;
-    const images = [...next.querySelectorAll('img')];
-    for (const img of images) img.loading = 'eager'; // fora da página, a preguiçosa nunca abriria
-    Promise.all(images.map(img => img.decode())).then(
-      () => b.art === art && box.replaceChildren(...next.childNodes),
-      () => b.art === art && (box.innerHTML = art) // na página, a que não abre dá lugar à outra (app.js)
+    const it = open(art);
+    // Uma caixa que acabou de chegar já entra com a capa: esperar por ela a deixava preta por um instante.
+    if (!was || it.done) return put(b.plastic, art);
+    it.wait.then(
+      () => b.art === art && put(b.plastic, art),
+      () => b.art === art && (b.plastic.innerHTML = art) // na página, a que não abre dá lugar à outra (app.js)
     );
   }
   // Só os cinco CDs mais próximos ficam montados. Os vizinhos passam ao centro sem piscar, e quando a coleção muda por fora
   // cada um continua onde está, até na mão de quem o puxa.
-  let settle = 0; // passando depressa por vários, só o último abre a imagem do rótulo
   function shelf(dir) {
     request++;
-    const { title, sub, ids, a: now } = current;
+    const { title, sub, ids } = current;
     if (!$('#cd-stack', body)) {
       body.innerHTML = `<div class="cd-space"><div id="cd-stack"></div></div>
         <div id="cd-caption"><div class="cd-name" aria-live="polite"><h2><span></span></h2><p></p></div>
@@ -303,11 +315,15 @@
         b.type = 'button';
         b.className = 'cd-case';
         b.dataset.cd = cd;
-        b.innerHTML = '<span class="cd-face" aria-hidden="true"></span><span class="cd-plastic"></span>';
+        // O reflexo na mesa, a caixa com a capa, a luz que corre no plástico e o véu que escurece as vizinhas.
+        b.innerHTML = '<span class="cd-face" aria-hidden="true"></span><span class="cd-mirror" aria-hidden="true"></span><span class="cd-plastic"></span><span class="cd-glare"></span><span class="cd-shade"></span>';
+        [b.face, b.mirror, b.plastic, b.glare, b.shade] = b.children;
         stack.append(b);
       }
       dress(b, a, Math.abs(d) < 2 && !rush);
-      if (!dir) delete b.firstElementChild.dataset.done; // o rótulo pode ser outro agora
+      const tint = tintOf(a);
+      if (b.tint !== tint) b.shade.style.setProperty('--tint', b.tint = tint);
+      if (!dir) delete b.face.dataset.done; // o rótulo pode ser outro agora
       b.dataset.at = k;
       b.dataset.book = d ? 'choose' : 'open';
       b.dataset.offset = d;
@@ -315,18 +331,8 @@
       b.setAttribute('aria-label', (d ? 'Ver ' : 'Abrir o encarte de ') + label(a));
     }
     for (const b of old.values()) b.remove();
-    // O disco fica guardado na caixa fechada, já com o rótulo: é o que se vê quando ela abre (unbox).
-    const face = $('[data-offset="0"] .cd-face', stack);
-    clearTimeout(settle);
-    const print = () => {
-      if (!face.isConnected || face.dataset.done) return;
-      face.dataset.done = 1;
-      gloss();
-      void V.rotulo.sleeve(face, now, !now.tracks);
-    };
-    if (dir) settle = setTimeout(print, 110);
-    else print();
     if (moving()) pose();
+    else ripen(dir ? 260 : 120);
     notch();
     const name = $('#cd-caption h2', body);
     const under = $('#cd-caption p', body);
@@ -338,6 +344,28 @@
     if (ids.length) return;
     main.innerHTML = icon('plus') + 'Adicionar músicas';
     delete main.dataset.on;
+  }
+  // Com a estante parada, o que vem depois já vai ficando pronto, sem disputar os quadros com o movimento: o rótulo do disco
+  // guardado, que só se vê quando a caixa abre (openable), o que ele precisa para girar e as capas dos próximos CDs.
+  let calm = 0;
+  function ripen(ms) {
+    clearTimeout(calm);
+    calm = setTimeout(async () => {
+      if (book.hidden || page >= 0 || moving() || !current) return;
+      const { a } = current;
+      await print();
+      if (current?.a !== a || moving()) return;
+      for (const [d, full] of [[2, true], [-2, true], [3, false], [-3, false]]) if (items[index + d]) open(artOf(items[index + d], full));
+    }, ms);
+  }
+  async function print() {
+    const face = center()?.face;
+    if (!face || face.dataset.done) return;
+    face.dataset.done = 1;
+    gloss();
+    const { a } = current;
+    await V.rotulo.sleeve(face, a, !a.tracks).catch(() => {});
+    if (!moving()) await V.cd.prepare(V.rotulo.edition(a, !a.tracks)).catch(() => {});
   }
   // O nome inteiro, no maior corpo com que ele cabe no lugar dele. A conta é do CSS, pela largura do nome; se uma palavra
   // comprida ainda o fizer passar da altura, ele diminui mais um pouco.
@@ -365,17 +393,45 @@
   let touched = false; // foi com o dedo: cada CD que passa pelo meio dá um toque leve no celular
   const moving = () => body.classList.contains('gliding');
   const within = n => u.clamp(n, 0, Math.max(0, items.length - 1));
+  // Os lugares da estante, do CSS (--deep, --x1 e os outros), lidos uma vez quando ela começa a andar. Dali em diante, cada quadro
+  // só muda transform e opacity, em peças que já são camadas: a tela não é pintada de novo.
+  let lens;
+  function lift() {
+    const css = getComputedStyle(body);
+    lens = Object.fromEntries(['deep', 'x1', 'r1', 'x2', 'r2'].map(k => [k, parseFloat(css.getPropertyValue('--' + k))]));
+    body.classList.add('gliding');
+  }
   function pose() {
+    const { deep, x1, r1, x2, r2 } = lens;
+    const top = Math.round(pos);
     for (const b of $('#cd-stack', body)?.children || []) {
-      const d = +b.dataset.at - pos, m = Math.abs(d);
-      b.style.setProperty('--n1', Math.min(1, m).toFixed(4));
-      b.style.setProperty('--n2', u.clamp(m - 1, 0, 1.3).toFixed(4));
-      b.style.setProperty('--way', d < 0 ? -1 : 1);
-      b.style.zIndex = 20 - Math.round(m * 4);
+      const d = +b.dataset.at - pos, m = Math.abs(d), way = d < 0 ? -1 : 1;
+      const n1 = Math.min(1, m), n2 = u.clamp(m - 1, 0, 1.3);
+      b.style.transform = `perspective(${deep}px) translateX(${way * (x1 * n1 + (x2 - x1) * n2)}%) rotateY(${-way * (r1 * n1 + (r2 - r1) * n2)}deg) scale(${1 - .22 * n1 - .19 * n2})`;
+      b.style.zIndex = 20 - 2 * Math.abs(b.dataset.at - top);
+      b.shade.style.opacity = .45 * n1 + .29 * n2;
+      // Quem gira em frente a uma luz parada a vê correr para o lado contrário, mais forte no meio do caminho.
+      b.glare.style.translate = -way * n1 * 37 + '%';
+      b.glare.style.opacity = .7 + 1.2 * n1 * (1 - n1) - .3 * n1;
     }
     // Entre dois CDs não há um nome só: o de um sai e o do outro entra.
     const name = $('.cd-name', body);
     if (name) name.style.opacity = u.clamp(1 - Math.abs(pos - index) * 2.3, 0, 1).toFixed(3);
+    glow();
+  }
+  // A cor do fundo é a do CD do meio e, entre dois, um pouco de cada um. São duas camadas, uma para os lugares pares da estante e
+  // outra para os ímpares: cada uma só troca de cor apagada.
+  const glows = [...$('.fx-glow').children];
+  function glow() {
+    const at = Math.floor(pos);
+    for (const k of [at, at + 1]) {
+      const el = glows[Math.abs(k) % 2], on = 1 - Math.abs(k - pos);
+      if (on > 0 && items[k]) {
+        const tint = tintOf(items[k]);
+        if (el.tint !== tint) el.style.setProperty('--tint', el.tint = tint);
+      }
+      el.style.opacity = items[k] ? on.toFixed(3) : 0;
+    }
   }
   // Para onde está: o CSS assume, com tudo no mesmo ponto.
   function halt() {
@@ -385,9 +441,14 @@
     touched = false;
     if (!moving()) return;
     body.classList.remove('gliding');
-    for (const b of $('#cd-stack', body)?.children || []) b.removeAttribute('style');
+    for (const b of $('#cd-stack', body)?.children || []) {
+      b.removeAttribute('style');
+      b.shade.style.opacity = b.glare.style.translate = b.glare.style.opacity = '';
+    }
     $('.cd-name', body)?.removeAttribute('style');
+    glow();
     if (rush) (rush = false), page < 0 && current && shelf(0);
+    else ripen(260);
   }
   // A lista mudou por fora: o mesmo CD, noutra posição dela.
   function shift(n) {
@@ -439,7 +500,7 @@
     if (Math.abs(goal - pos) > 7) pos = goal - 7 * Math.sign(goal - pos);
     rush = rush || Math.abs(goal - pos) > 3;
     speed = v;
-    body.classList.add('gliding');
+    if (!moving()) lift();
     wake();
     follow();
     if (!frame) (ticked = performance.now()), (frame = requestAnimationFrame(tick));
@@ -502,7 +563,7 @@
     lyrics.disabled = !ids.length;
     const name = track ? track.title : title;
     const by = track ? L.artistName(track) : sub;
-    body.innerHTML = `<div class="cd-spread">
+    body.innerHTML = `<div class="cd-spread" style="--disc-tint:${tintOf(a)}">
       <div class="cd-left" aria-hidden="true"><div class="cd-art">${artOf(a, true)}</div></div>
       <section class="cd-leaf" aria-label="Encarte de ${esc(title)}">
         <div class="cd-heading"><div class="cd-stamp">${artOf(a)}</div>
@@ -730,20 +791,62 @@
     openDeck();
   }, true);
 
-  // O CD em destaque é o do aparelho: o disco sai da caixa dele e volta para ela.
+  // O CD em destaque é o que está no aparelho.
   const mine = () => {
     const t = !book.hidden && page < 0 && current && L.tracks.get(P.current);
     return !!t && V.rotulo.keyOf(V.rotulo.playing(t)) === V.rotulo.keyOf(V.rotulo.edition(current.a, !current.a.tracks));
   };
-  /* A caixa abre: a tampa vira para a esquerda pela lombada, o disco solta do berço, sobe e vai para a bandeja por cima dela, e
-     a caixa fecha e sai. Voltar é o mesmo caminho, ao contrário. É tudo cena, por cima da tela que já é a outra. Os tempos são os
-     da ida, em ms. */
-  const SCENE = 1020;
-  const LOOSE = 400; // o disco solta. Até aqui, ele está entre a base e a tampa
-  const AWAY = 550; // e sai para a bandeja
+  const center = () => $('[data-offset="0"]', body);
+  // O disco é um só. Enquanto houver um no aparelho, tocando ou em pausa, é ele que aparece na bandeja ou, girando, no mini
+  // player, e ir de uma tela à outra só o leva de um lugar ao outro (F.flip). A caixa dele está vazia. Quem abre a caixa é o CD que
+  // entra no aparelho (insert).
+  function enter() {
+    halt();
+    const home = X.rect(body);
+    const old = !book.hidden && !still.matches && gone(true);
+    F.flip(() => F.visual('tocando'));
+    if (old && X.busy()) X.move(X.prop(X.at(old, home), fx, book), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)' }], 240);
+  }
+  function leave() {
+    const go = () => F.visual('encarte');
+    if (F.open || F.whole || !P.current || UI.settings.visual !== 'tocando') return go();
+    F.flip(go);
+    arrive();
+  }
+  // Uma cópia do que está na Coleção, para sair de cena. all: com a caixa do meio.
+  function gone(all) {
+    const old = document.createElement('div');
+    const box = center();
+    old.className = 'cd-ghost';
+    if (box) old.style.setProperty('--size', box.offsetHeight + 'px');
+    const top = $('#cd-print', body)?.scrollTop;
+    old.append(...[...body.children].map(X.copy));
+    if (top) requestAnimationFrame(() => { const p = $('#cd-print', old); if (p) p.scrollTop = top; });
+    if (!all) $('[data-offset="0"]', old).remove();
+    return old;
+  }
+  // A estante chega: a caixa do meio vem de trás, e as vizinhas, dos lados. Um encarte só sobe para o lugar dele.
+  function arrive() {
+    if (!X.busy()) return;
+    const stack = $('#cd-stack', body);
+    const up = (el, ms, delay) => X.move(el, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], ms, { delay });
+    if (!stack) return void up(body, 340, 60);
+    X.fade(stack, 220, { delay: 30 });
+    for (const b of stack.children) {
+      const d = +b.dataset.offset;
+      X.move(b, [{ translate: `${d * 18}% 0`, scale: .9 }, { translate: '0% 0', scale: 1 }], 480, { delay: 30 + 30 * Math.abs(d) });
+    }
+    up($('#cd-caption', body), 340, 110);
+  }
+
+  /* Pôr um CD: a caixa abre, com a tampa virando para a esquerda pela lombada. O disco solta do berço e vai para a bandeja num arco
+     só, enquanto a caixa fecha e sai por baixo dele. É tudo cena, por cima da tela que já é a outra. Os tempos, em ms: */
+  const SCENE = 980;
+  const LOOSE = 280; // o disco solta. Até aqui, ele está entre a base e a tampa
+  const SHUT = 500; // a tampa volta, e a caixa vai saindo
   const LID = -152; // graus
   // A caixa de verdade está fechada, e o disco dela não se vê. Esta tem as partes: a base com o berço, o disco deitado nele e a
-  // tampa, com a capa por fora e o encarte por dentro.
+  // tampa, com a capa e a luz por fora e o encarte por dentro.
   function openable(box) {
     const el = document.createElement('div');
     el.className = 'cd-scene';
@@ -751,17 +854,19 @@
     const rows = current.ids.slice(0, 16).map((id, i) => `${i + 1}. ${esc(L.tracks.get(id)?.title || '')}`);
     el.innerHTML = `<div class="cd-base"></div><div class="cd-lid"><div class="cd-inlay"><p><b>${esc(current.title)}</b>${rows.join('<br>')}</p></div></div>`;
     const [base, lid] = el.children;
-    const face = X.copy($('.cd-face', box));
+    const face = X.copy(box.face), front = X.copy(box.plastic);
+    base.before(X.copy(box.mirror));
     base.after(face);
-    lid.prepend(X.copy($('.cd-plastic', box)));
+    front.append(X.copy(box.glare));
+    lid.prepend(front);
     // O rótulo ainda não estava pronto: entra assim que ficar.
     if (!$('canvas', face)) void V.rotulo.sleeve(face, current.a, !current.a.tracks);
     return el;
   }
-  // box: a caixa aberta, já no lugar da fechada. disc: o disco que voa, já no lugar dele na bandeja. pace: 1 é o tempo inteiro.
-  // Devolve o lugar que a caixa ocupa enquanto se abre.
-  function unbox(box, disc, { back = false, pace = 1, feel = false }) {
-    const [, face, lid] = box.children;
+  // box: a caixa aberta, já no lugar da fechada. disc: o disco que voa, já no lugar dele na bandeja. Devolve o lugar que a caixa
+  // ocupa enquanto se abre.
+  function unbox(box, disc) {
+    const [mirror, , face, lid] = box.children;
     const c = X.rect(box), d = X.rect(face), b = X.rect(disc), edge = X.rect(fx);
     // Com a tampa para fora, a caixa vai um pouco para a direita, até onde a tela deixa.
     const side = Math.min(c.width * .16, Math.max(0, edge.right - c.right - 8));
@@ -771,116 +876,81 @@
     const room = tabs.right > c.left - c.width * .2 ? Math.max(4, c.top - tabs.bottom) : Infinity;
     box.style.setProperty('--far', Math.max(4.42, 1.08 * (1 + c.height / (2 * room))) * c.height + 'px');
 
-    const when = (from, ms) => (back ? SCENE - from - ms : from) * pace;
-    // Os trechos de uma peça, na ordem da ida: [quando, quanto, quadros, curva].
-    const act = (el, ...parts) => (back ? parts.reverse() : parts).forEach(([from, ms, frames, curve = X.EVEN], i) =>
-      X.move(el, frames, ms * pace, { back, curve, delay: when(from, ms), fill: i ? 'forwards' : 'both' }));
-    // O disco é um só: ou está deitado na caixa, ou é o que voa.
-    const hide = (el, from, to) => X.move(el, [{ opacity: 0 }, { opacity: 0 }], (to - from) * pace, { delay: when(from, to - from), fill: when(from, to - from) ? 'forwards' : 'backwards' });
-    const to = (x, y, k) => ({ transform: `translate(${x}px,${y}px) scale(${k})` });
-    const slide = (x) => ({ transform: `translateX(${x}px)`, opacity: 1 });
     const turn = (deg) => ({ transform: `rotateY(${deg}deg)` });
+    const slide = (x, opacity = 1) => ({ transform: `translateX(${x}px)`, opacity });
+    X.move(lid, [turn(0), turn(LID)], 440, { curve: [.35, 0, .25, 1] });
+    X.move(lid, [turn(LID), turn(0)], 360, { curve: X.EVEN, delay: SHUT, fill: 'forwards' });
+    X.move($('.cd-glare', lid), [{ translate: '0%' }, { translate: '-60%' }], 440);
+    X.move(mirror, [{ opacity: 1 }, { opacity: 0 }], 160);
+    X.move(box, [slide(0), slide(side)], 440, { curve: [.35, 0, .25, 1] });
+    X.move(box, [slide(side), { ...slide(-.8 * c.width), offset: .7 }, slide(-1.25 * c.width, 0)], SCENE - SHUT, { curve: [.5, 0, .6, .8], delay: SHUT, fill: 'forwards' });
+
+    // O disco é um só: ou está deitado na caixa, ou é o que voa. Sobe do berço, passa um pouco mais perto de quem olha, sem sair
+    // pelas bordas da tela, e pousa.
+    const hide = (el, from, ms) => X.move(el, [{ opacity: 0 }, { opacity: 0 }], ms, { delay: from, fill: from ? 'forwards' : 'backwards' });
+    hide(disc, 0, LOOSE);
+    hide(face, LOOSE, SCENE - LOOSE);
     const x = d.left + d.width / 2 + side - b.left - b.width / 2;
     const y = d.top + d.height / 2 - b.top - b.height / 2;
-    const k = d.width / b.width, rise = c.height * .05;
-    // No caminho, o disco passa um pouco mais alto e mais perto de quem olha, sem sair pelas bordas da tela.
-    const swell = 1.035, grown = b.width * (swell - 1) / 2 + 2;
-    const past = Math.min(.44 * x, Math.max(0, edge.right - b.right - grown));
-    const high = Math.max(.44 * (y - rise) - .064 * b.width, edge.top - b.top + grown);
-
-    act(lid, [0, 430, [turn(0), turn(LID)], [.35, 0, .25, 1]], [AWAY, 330, [turn(LID), turn(0)]]);
-    act(box, [0, 430, [slide(0), slide(side)]], [AWAY, SCENE - AWAY, [slide(side), { ...slide(-c.width), offset: .82 }, { ...slide(-1.32 * c.width), opacity: 0 }]]);
-    act(disc, [LOOSE, AWAY - LOOSE, [to(x, y, k), to(x, y - rise, k * 1.07)], [0, 0, .58, 1]],
-      [AWAY, SCENE - AWAY, [to(x, y - rise, k * 1.07), { ...to(past, high, swell), offset: .62 }, { transform: 'none' }]]);
-    hide(disc, 0, LOOSE);
-    hide(face, LOOSE, SCENE);
-    if (feel) {
-      X.tap(10);
-      X.later(() => X.tap(8), LOOSE * pace);
-    }
-    if (!back) {
-      X.later(() => R.play('abre'), 0);
-      X.later(() => R.play('solta'), LOOSE * pace);
-    }
+    const k = d.width / b.width, high = Math.min(y, 0) - .3 * c.height;
+    const path = Array.from({ length: 25 }, (_, i) => {
+      const t = i / 24, rest = 1 - t;
+      const now = k ** rest * (1 + .07 * Math.sin(Math.PI * t)), half = now * b.width / 2 + 2;
+      const at = i ? Math.min(rest * rest * x + t * rest * x, edge.right - b.left - b.width / 2 - half) : x;
+      const up = i ? Math.max(rest * rest * y + 2 * t * rest * high, edge.top - b.top - b.height / 2 + half) : y;
+      return { transform: i < 24 ? `translate(${at}px,${up}px) scale(${now})` : 'none' };
+    });
+    X.move(disc, path, SCENE - LOOSE, { curve: [.45, 0, .25, 1], delay: LOOSE });
+    X.move($('.cd-light', disc), [{ rotate: '-80deg' }, { rotate: '0deg' }], SCENE - LOOSE, { curve: [.45, 0, .25, 1], delay: LOOSE });
     return { left: c.left, right: c.right + side, top: c.top, bottom: c.bottom };
   }
-  const center = () => $('[data-offset="0"]', body);
-  const spot = () => ({ c: X.rect(center()), home: X.rect(body) });
-  // De uma tela para a outra, com o disco que já estava no aparelho, a cena anda um pouco mais depressa.
-  const BRISK = .8;
-  // Ir a Tocando. Com o disco de outro CD, ele cresce a partir do mini player (F.flip). from: onde a caixa estava na hora do
-  // toque, porque a primeira música da estante faz surgir o mini player e a empurra para cima.
-  function enter({ byHand = false, pace = BRISK, from = null } = {}) {
+  // from: onde a caixa e o mini player estavam na hora do toque. A primeira música da estante faz surgir o mini player e empurra a
+  // caixa para cima.
+  function put({ byHand, from: { c, home, was } }) {
     const go = () => F.visual('tocando');
-    if (!mine()) return F.flip(go);
-    halt();
     if (!X.begin()) return go();
-    const box = center();
-    const { c, home } = from || spot();
-    const scene = openable(box);
-    const old = document.createElement('div');
-    old.className = 'cd-ghost';
-    old.style.setProperty('--size', box.offsetHeight + 'px');
-    old.append(...[...body.children].map(X.copy));
-    $('[data-offset="0"]', old).remove();
+    const scene = openable(center());
+    const old = gone(false);
+    const cd = was.cd.width && X.disc(); // o CD que sai do aparelho
     go();
+    F.relabel(); // no mini player, ele ficaria à vista até a impressão do outro estar pronta
     const disc = $('.fx-cd');
     if (!c.width || !disc.offsetWidth) return;
     // Entre a bandeja e o disco dela: a caixa sai por cima de uma e por baixo do outro.
     const deck = disc.parentNode;
     X.prop(X.at(old, home, deck), deck, disc);
     X.prop(X.at(scene, c, deck), deck, disc);
+    if (cd) X.card(was, cd);
     F.seat(true);
     X.after(() => F.seat(false));
     // O rótulo já desenhado na caixa cobre o do aparelho enquanto o dele fica pronto.
     const print = $('.cd-face', scene).firstChild && X.copy($('.cd-face', scene));
     if (print) {
       print.className = 'cd-double';
-      X.prop(print, disc);
-      X.move(print, [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], SCENE * pace);
+      X.prop(print, disc, $('.cd-light', disc));
+      X.move(print, [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }], SCENE);
     }
-    const place = unbox(scene, disc, { pace, feel: byHand });
-    X.move(old, [{ opacity: 1 }, { opacity: 0 }], 170);
-    X.settle(260, AWAY * pace, place);
+    const place = unbox(scene, disc);
+    X.move(old, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], 240);
+    X.settle(280, SHUT + 60, place);
+    if (byHand) X.tap(10), X.later(() => X.tap(8), LOOSE);
+    X.later(() => R.play('abre'), 0);
+    X.later(() => R.play('solta'), LOOSE);
     X.end(() => {
       if (byHand) X.tap(20);
       R.play('assenta');
     });
   }
-  // E voltar à Coleção. O disco de outro CD (ou com um encarte aberto) encolhe até o mini player.
-  function leave() {
-    const go = () => F.visual('encarte');
-    if (F.open || F.whole || !P.current || UI.settings.visual !== 'tocando') return go();
-    if (!X.begin()) return go();
-    const a = X.rect($('.fx-cd'));
-    const disc = X.disc();
-    go();
-    if (!mine()) return X.shrink(a, disc);
-    const box = center();
-    const { c } = spot();
-    if (!a.width || !c.width) return;
-    const scene = X.prop(X.at(openable(box), c), fx);
-    // O disco como estava, no meio de uma volta, dá lugar ao rótulo parado.
-    disc.prepend(X.copy($('.cd-face', scene)));
-    X.prop(X.at(disc, a), fx);
-    unbox(scene, disc, { back: true, pace: BRISK });
-    X.move(disc.lastChild, [{ opacity: 1 }, { opacity: 0 }], 260);
-    X.move(box, [{ opacity: 0 }, { opacity: 0 }], SCENE * BRISK); // a de verdade aparece no lugar da cena, já fechada
-    X.fade($('#cd-caption', body), 200, { delay: 120 });
-    for (const el of body.querySelectorAll('.cd-case:not([data-offset="0"])')) X.fade(el, 240, { delay: (SCENE - 430) * BRISK });
-    for (const el of fx.querySelectorAll('.fx-stage, .fx-main, .fx-loud, #fx-verso, #fx-seek')) X.fade(el, 220, { delay: 160 });
-    X.fade(fx, 220, { delay: 160, pseudoElement: '::after' });
-    X.end();
-  }
-  // Tirar o CD da caixa leva ao aparelho. Se já está tocando, conserva a posição. A música de outro CD espera ele assentar e ser
-  // lido, a não ser pelo teclado ou sem animação.
+  // Ouvir. Se é o CD que já está no aparelho, conserva a posição e só vai até ele. O de outro sai da caixa, e a música espera ele
+  // assentar e ser lido, a não ser pelo teclado ou sem animação.
   function insert(e) {
     halt();
-    const same = loaded(), from = spot();
-    const wait = !e.detail || mine() || still.matches ? 0 : SCENE + 2 * F.READ;
-    if (!same) UI.playCtx(current.ctx, { wait });
+    const inside = mine();
+    const from = { c: X.rect(center()), home: X.rect(body), was: X.spots() };
+    if (!loaded()) UI.playCtx(current.ctx, { wait: !e.detail || inside || still.matches ? 0 : SCENE + 2 * F.READ });
     else if (!P.isOn()) P.play();
-    enter({ byHand: e.pointerType === 'touch', pace: same ? BRISK : 1, from });
+    if (inside) enter();
+    else put({ byHand: e.pointerType === 'touch', from });
     if (!$('.cd-scene', fx)) F.skip();
     offReturn = UI.onBack(back);
     $('#fx-play').focus({ preventScroll: true });
@@ -1126,6 +1196,7 @@
     if (!e.isPrimary || e.button !== 0) return;
     // Com o mouse, arrastar sobre a letra seleciona o texto. As setas e as teclas viram a página.
     if (e.pointerType === 'mouse' && e.target.closest('.cd-words')) return;
+    if (e.target.closest('[data-book="load"]')) void print(); // o dedo já está em Ouvir: o disco da caixa que vai abrir
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, hist: [], skip: 0, base: 0, unit: 1 };
   });
   body.addEventListener('pointermove', e => {
@@ -1154,7 +1225,7 @@
   });
   // O dedo segura a estante onde ela está, também no meio de um movimento.
   function grab(dx, touch) {
-    const box = middle('.cd-plastic');
+    const box = center();
     if (still.matches || !box) return;
     X.stop(); // a caixa que ainda se fechava é uma cópia, parada no meio da tela
     cancelAnimationFrame(frame);
@@ -1162,8 +1233,8 @@
     touched = touch;
     drag.skip = dx;
     drag.base = pos;
-    drag.unit = box.offsetWidth * parseFloat(getComputedStyle(body).getPropertyValue('--x1')) / 100;
-    body.classList.add('gliding');
+    lift();
+    drag.unit = box.offsetWidth * lens.x1 / 100;
   }
   function release(e) {
     // Ao capturar no corpo, o botão que estava debaixo do dedo perde sua captura implícita.
@@ -1217,5 +1288,5 @@
     refresh();
   });
   for (const name of ['track', 'state']) V.on(name, mark);
-  F.encarte = { show, back, pick, enter, leave, clearReturn, find, menu, get open() { return !book.hidden && !!current; }, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, !current.a.tracks) : null };
+  F.encarte = { show, back, pick, enter, leave, clearReturn, find, menu, tempos: { SCENE, LOOSE, SHUT }, get open() { return !book.hidden && !!current; }, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, !current.a.tracks) : null };
 })();

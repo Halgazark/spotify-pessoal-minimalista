@@ -36,6 +36,8 @@
     };
     return { run, later, stop, get on() { return !!(raf || nap); } };
   };
+  // Num trabalho comprido, devolve a vez à tela entre um pedaço e outro: a conta espera o navegador ficar livre.
+  const breathe = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 120 }) : setTimeout(r)));
   const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'); // o behavior de uma rolagem
 
   // Que aparelho é este. Num tablet Android, o Chrome, o Samsung Internet e o Firefox costumam abrir os sites no modo
@@ -322,7 +324,7 @@
   const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
   V.u = {
-    $, $$, esc, clamp, sleep, pacer, glide, ANDROID, kind, fmtTime, fmtLong, fmtBytes, num, plural, norm, cmp, hashId, hashBytes, debounce, throttle,
+    $, $$, esc, clamp, sleep, pacer, breathe, glide, ANDROID, kind, fmtTime, fmtLong, fmtBytes, num, plural, norm, cmp, hashId, hashBytes, debounce, throttle,
     rng, shuffle, daySeed, greeting, isTyping, rgbToHsl, hslToRgb, accentFrom, luminance, contrast, dominantColor, hueOf, icon, readText,
   };
 
@@ -332,7 +334,7 @@
   // aparelhos (listen, removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '2.3';
+  V.versao = '2.4';
   // O endereço do site desta edição, e se ela é a dos amigos. Os dois ficam no index.html, o único arquivo do app que
   // tools/empacotar.py --site muda na cópia que vai para o site deles. Nos testes sem página, ficam vazios.
   const head = (sel, attr) => (typeof document === 'undefined' ? null : document.querySelector?.(sel)?.getAttribute(attr)) || '';
