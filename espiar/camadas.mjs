@@ -44,7 +44,7 @@ async function look(label, ms) {
   const states = {}; let missing = 0, raster = 0;
   for (const e of events) {
     if (e.name === 'RasterTask') raster++;
-    const r = e.args?.chrome_frame_reporter; if (!r) continue;
+    const r = e.args?.frame_reporter; if (!r) continue;
     states[r.state] = (states[r.state] || 0) + 1; if (r.has_missing_content) missing++;
   }
   if (!look.done) { look.done = 1; const n = {}; for (const e of events) if (/Pipeline|Frame|Draw|Missing|heckerboard/i.test(e.name)) n[e.name + '|' + e.ph] = (n[e.name + '|' + e.ph] || 0) + 1; console.log('NOMES', JSON.stringify(n).slice(0, 3000)); const x = events.filter((e) => /PipelineReporter/.test(e.name)); console.log('AMOSTRA', JSON.stringify(x.slice(0, 6)).slice(0, 2500)); }
