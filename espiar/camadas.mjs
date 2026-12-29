@@ -47,6 +47,7 @@ async function look(label, ms) {
     const r = e.args?.chrome_frame_reporter; if (!r) continue;
     states[r.state] = (states[r.state] || 0) + 1; if (r.has_missing_content) missing++;
   }
+  if (!look.done) { look.done = 1; const n = {}; for (const e of events) if (/Pipeline|Frame|Draw|Missing|heckerboard/i.test(e.name)) n[e.name + '|' + e.ph] = (n[e.name + '|' + e.ph] || 0) + 1; console.log('NOMES', JSON.stringify(n).slice(0, 3000)); const x = events.filter((e) => /PipelineReporter/.test(e.name)); console.log('AMOSTRA', JSON.stringify(x.slice(0, 6)).slice(0, 2500)); }
   const own = tree.filter((l) => l.drawsContent);
   console.log('CENA', name, label, JSON.stringify({ estados: states, faltando: missing, raster, camadas: own.length, MB: Math.round(own.reduce((a, l) => a + l.width * l.height * 16, 0) / 1e5) / 10 }));
   for (const l of own) {
@@ -58,6 +59,10 @@ async function look(label, ms) {
 }
 await shelf('Maré Mansa');
 await look('estante parada', 1000);
+await shelf('Café Lunar');
+await p.evaluate(() => document.querySelector('.cd-case[data-offset="1"]').click());
+await look('passando um', 800);
+await shelf('Maré Mansa');
 await click('.cd-actions [data-book=load]'); await p.waitForTimeout(1500);
 await look('lendo', 900);
 await p.waitForTimeout(1800);

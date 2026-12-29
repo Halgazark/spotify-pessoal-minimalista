@@ -15,7 +15,7 @@ jobs:
       matrix:
         tela: [celular, computador]
         versao: [nova]
-        cenas: ['estante,ouvir', 'voltar,ir', 'luz-parada,girando', 'arrastar-disco,ouvir-outro', 'ir-outro,voltar-outro,encarte-abre,encarte-fecha', 'trocar-disco,classica-album,classica-voltar']
+        cenas: ['estante', 'ouvir', 'voltar,ir', 'luz-parada,girando', 'arrastar-disco,ouvir-outro', 'ir-outro,voltar-outro,encarte-abre,encarte-fecha']
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }

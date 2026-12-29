@@ -9,6 +9,7 @@ if (!s.includes(a)) throw new Error('mudou');
 s = s.replace(a, `  await js(() => { window.__log = []; const t0 = performance.now(); window.__t0 = t0; const id = (e) => (e.id ? '#' + e.id : e.tagName + '.' + (e.getAttribute && e.getAttribute('class')));
     for (const n of ['touchstart', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'click']) document.addEventListener(n, (e) => __log.push([n, Math.round(performance.now() - t0), id(e.target), e.defaultPrevented]), true);
     new PerformanceObserver((l) => l.getEntries().forEach((e) => __log.push(['longa', Math.round(e.startTime - t0), Math.round(e.duration)]))).observe({ entryTypes: ['longtask'] }); });
+  await wait(+(process.env.ESPERA || 0));
   await sw.tap();
   await js(() => __log.push(['tocou', Math.round(performance.now() - __t0)]));
   const visto = [];

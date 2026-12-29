@@ -26,6 +26,9 @@ const clock = () => {
   window.cancelAnimationFrame = (id) => { const x = C.rafs.get(id); if (x) { R.caf(x.real); C.rafs.delete(id); } };
   const take = (a) => { if (C.anims.has(a) || a.playState === 'idle' || a.playState === 'finished') return; C.anims.set(a, C.t - (+a.currentTime || 0)); a.pause(); };
   Element.prototype.animate = function (...x) { const a = R.animate.apply(this, x); if (C.on) take(a); return a; };
+  // Quem marca a hora de começar de uma animação a marca no relógio de mentira.
+  const at = Object.getOwnPropertyDescriptor(Animation.prototype, 'startTime');
+  Object.defineProperty(Animation.prototype, 'startTime', { get() { return C.on && C.anims.has(this) ? C.anims.get(this) : at.get.call(this); }, set(v) { if (!C.on || v == null) return at.set.call(this, v); C.anims.set(this, v); this.pause(); this.currentTime = Math.max(0, C.t - v); } });
   C.start = () => {
     C.t = C.t0 = R.now(); C.d0 = R.date(); C.on = true;
     for (const x of C.timers.values()) R.ct(x.real);
