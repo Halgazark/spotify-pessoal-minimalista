@@ -31,15 +31,19 @@ async function sing(g) {
   await g.js(() => V.player.seek(3.4));
 }
 // O Modo CD com a caixa aberta: a passagem da estante para o aparelho (unbox, em js/encarte.js), parada com a tampa virada e o
-// disco solto do berço. ms: antes de ele sair para a bandeja (AWAY, no ritmo BRISK).
-async function unbox(g, ms = 436) {
-  await g.js(() => V.fluxo.show(true));
+// disco já solto do berço. ms: antes de a tampa voltar (SHUT). A caixa só abre para um CD que não está no aparelho.
+async function unbox(g, ms = 440) {
+  await g.album('Maré Mansa', 0);
+  await g.playing('Ondas Lentas');
+  await g.js(() => (V.fluxo.show(true), V.fluxo.visual('encarte')));
+  await g.js(() => V.fluxo.encarte.pick('album:' + [...V.lib.albums.values()].find((a) => a.title === 'Janela Aberta').id, false));
   await calm(g, 1800);
   await g.js((at) => {
-    V.player.seek(3.4); // de novo no primeiro verso
-    document.querySelector('#fx [title="Ver o CD no aparelho"]').click();
+    document.querySelector('#fx [title="Ouvir este CD"]').click();
     for (const a of document.getAnimations()) if (a.id === 'passagem') (a.pause(), (a.currentTime = at));
   }, ms);
+  await g.playing('Manhã de Domingo');
+  await g.js(() => V.player.seek(3.4)); // no primeiro verso
   await calm(g, 700);
 }
 // WebP pelo próprio Chromium: as fotos do Playwright só saem em PNG ou JPEG.
