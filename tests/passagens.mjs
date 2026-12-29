@@ -5,7 +5,7 @@ const t = await start();
 const g = await t.open('celular', { ...t.devices[PHONE], viewport: { width: 390, height: 844 } });
 const { p, js, step, until, touch } = g;
 const wait = (ms) => p.waitForTimeout(ms);
-const COPIES = '.cd-ghost, .cd-double, .cd-flap, .cd-scene, .fx-flying';
+const COPIES = '.cd-ghost, .cd-double, .cd-flap, .cd-scene, .cd-tray, .fx-slab[inert], .fx-flying';
 // O que está em cena agora: quantas peças se movem e quantas cópias há.
 const scene = () => js((s) => ({ moves: document.getAnimations().filter((a) => a.id === 'passagem').length, copies: document.querySelectorAll(s).length }), COPIES);
 const still = (what) => until((s) => !document.getAnimations().some((a) => a.id === 'passagem') && !document.querySelector(s), COPIES, 'nada sobrar depois de ' + what);
@@ -38,8 +38,8 @@ await step('cada passagem anima na ida e na volta, a tela nova responde no meio 
   };
   await run('abrir o encarte', `document.querySelector('.cd-actions [data-book=open]').click()`, '#cd-body .cd-row');
   await run('fechar o encarte', `V.fluxo.back()`, '#cd-body .cd-actions .primary');
-  await run('tirar o disco da caixa', `document.querySelector('.cd-actions [data-book=load]').click()`, '#fx-play');
-  await run('devolver o disco à caixa', `V.fluxo.back()`, '#cd-body .cd-actions .primary');
+  await run('ir até o CD que toca', `document.querySelector('.cd-actions [data-book=load]').click()`, '#fx-play');
+  await run('voltar à estante', `V.fluxo.back()`, '#cd-body .cd-actions .primary');
   await js(() => V.fluxo.visual('tocando'));
   await run('abrir "A seguir"', `V.fluxo.ahead()`, '#fx-cards .fx-card');
   await until(() => V.fluxo.state().lyrics, null, 'a letra', 15000).catch(() => {});
@@ -55,71 +55,136 @@ await step('cada passagem anima na ida e na volta, a tela nova responde no meio 
   ok(await js(() => V.fluxo.state().visual === 'tocando' && !document.querySelector('#fx').matches('.inside, .folio') && getComputedStyle(document.querySelector('.fx-cd')).transform === 'none'), 'a tela pedida por último');
 });
 
-await step('a caixa abre: a tampa vira com as faixas por dentro, o disco solta do berço e vai para a bandeja, e a volta é igual', async () => {
-  // A cena parada num instante (ms, no tempo inteiro). Na volta, o relógio dela anda ao contrário.
-  const at = (ms, back) => js(([ms, back]) => {
-    const all = window.__cena;
-    const T = Math.max(...document.querySelector('.cd-scene').getAnimations().map((a) => a.effect.getComputedTiming().endTime));
-    for (const a of all) a.currentTime = back ? T * (1 - ms / 1020) : T * ms / 1020;
+await step('o CD que toca fica no aparelho: voltar à estante o leva girando até o mini player, sem abrir a caixa, e ir é o mesmo caminho', async () => {
+  // Onde estão o disco, o ▶ e o nome agora, e se o disco gira.
+  const at = () => js(() => {
+    const cd = document.querySelector('#fx-deck > .fx-cd');
+    const r = (el) => { const b = el.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width }; };
+    return { cd: r(cd), play: r(document.querySelector('#fx-play')), name: r(document.querySelector('#fx-title .w')), spin: cd.querySelector('.cd-rotor').getAnimations().find((a) => a.id === 'giro')?.playState === 'running',
+      scene: !!document.querySelector('.cd-scene'), slab: r(document.querySelector('.fx-slab:not([inert])')), shut: getComputedStyle(document.querySelector('[data-offset="0"] .cd-face')).display === 'none' };
+  });
+  const near = (a, b, d = 6) => Math.abs(a.x - b.x) < d && Math.abs(a.y - b.y) < d && Math.abs(a.w - b.w) < d;
+  const turning = () => until(() => document.querySelector('.cd-rotor').getAnimations().some((a) => a.id === 'giro'), null, 'o disco na velocidade de leitura');
+  await pick('Janela Aberta');
+  await js(() => V.fluxo.visual('tocando'));
+  if (!(await js(() => V.player.isPlaying()))) await js(() => V.player.play());
+  await turning();
+  for (const [width, height] of [[390, 844], [740, 360], [1280, 720]]) {
+    await p.setViewportSize({ width, height });
+    await wait(300);
+    const size = width + ' × ' + height + ': ';
+    const big = await at();
+    // A tela troca e, na mesma tarefa, cada peça ainda está onde estava.
+    const go = (act) => js((act) => { window.__spin = document.querySelector('.cd-rotor').getAnimations().find((a) => a.id === 'giro'); new Function(act)(); for (const a of document.getAnimations()) if (a.id === 'passagem') a.pause(), a.currentTime = 0; }, act);
+    const on = () => js(() => { for (const a of document.getAnimations()) if (a.id === 'passagem' && a.playState !== 'idle') a.play(); });
+    await go(`V.fluxo.encarte.leave()`);
+    let s = await at();
+    ok(!s.scene && s.shut, size + 'voltar abriu a caixa, com o CD ainda tocando');
+    ok(near(s.cd, big.cd) && near(s.play, big.play), size + 'o disco e o ▶ saem do lugar em que estavam: ' + JSON.stringify([big, s]));
+    if (height > 400) ok(Math.abs(s.name.x - big.name.x) < 8 && Math.abs(s.name.y - big.name.y) < 8, size + 'o nome também: ' + JSON.stringify([big.name, s.name]));
+    await on();
+    await still(size + 'voltar à estante');
+    const small = await at();
+    ok(small.cd.w > 40 && small.cd.w < 50 && small.cd.x > small.slab.x - small.slab.w / 2 && Math.abs(small.cd.y - small.slab.y) < 24, size + 'o disco pousa no mini player: ' + JSON.stringify(small));
+    ok(small.spin && await js(() => __spin.playState === 'running'), size + 'ele parou de girar no caminho');
+    ok(await js(() => { const [a, b] = ['#fx-deck > .fx-cd', '.cd-now'].map((x) => document.querySelector(x).getBoundingClientRect()); return document.elementFromPoint(a.x + a.width / 2, a.y + a.height / 2).className === 'cd-now' && b.width > 100; }), size + 'tocar no disco pequeno abre Tocando');
+    await go(`V.fluxo.encarte.enter()`);
+    s = await at();
+    ok(!s.scene && near(s.cd, small.cd, 3) && near(s.play, small.play), size + 'ir a Tocando começa de onde ele está: ' + JSON.stringify([small, s]));
+    await on();
+    await still(size + 'ir a Tocando');
+    s = await at();
+    ok(near(s.cd, big.cd, 2) && s.spin && await js(() => __spin.playState === 'running'), size + 'o disco volta à bandeja, girando');
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
+  // No meio do caminho, voltar atrás: o disco parte de onde está, sem pular.
+  await js(() => { V.fluxo.encarte.leave(); for (const a of document.getAnimations()) if (a.id === 'passagem') a.pause(), a.currentTime = 200; });
+  const half = await at();
+  await js(() => { V.fluxo.encarte.enter(); for (const a of document.getAnimations()) if (a.id === 'passagem') a.pause(), a.currentTime = 0; });
+  ok(near((await at()).cd, half.cd, 4), 'a volta no meio da ida pulou: ' + JSON.stringify([half.cd, (await at()).cd]));
+  await js(() => { for (const a of document.getAnimations()) if (a.id === 'passagem') a.play(); });
+  await still('a volta no meio da ida');
+  // Em pausa também: quem tira o CD do aparelho é outro CD.
+  await js(() => V.player.pause());
+  await until(() => !document.querySelector('.cd-rotor').style.transform, null, 'o disco parar');
+  await js(() => V.fluxo.encarte.leave());
+  ok(!(await at()).scene, 'em pausa, a caixa abriu');
+  await still('voltar em pausa');
+  const calm = await at();
+  ok(calm.cd.w > 40 && !calm.spin, 'em pausa, o disco continua no mini player, parado: ' + JSON.stringify(calm));
+  await js(() => V.player.play());
+  await turning();
+  await js(() => V.player.pause());
+  await until(() => !document.querySelector('.cd-rotor').style.transform, null, 'pausar pelo mini player freia o disco');
+  await js(() => V.player.play());
+});
+
+await step('pôr outro CD: a caixa abre com as faixas por dentro da tampa, o disco solta do berço e vai num arco só até a bandeja', async () => {
+  // A cena parada num instante, em ms.
+  const { SCENE, LOOSE, SHUT } = await js(() => V.fluxo.encarte.tempos);
+  const at = (ms) => js((ms) => {
+    for (const a of window.__cena) a.currentTime = ms;
     const el = (s) => document.querySelector(s);
-    const flying = back ? el('#fx > .cd-double') : el('#fx-deck > .fx-cd');
+    const flying = el('#fx-deck > .fx-cd');
     const seen = (x) => +getComputedStyle(x).opacity;
     const r = (x) => { const b = x.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, top: b.top, left: b.left, right: b.right }; };
     return { lid: new DOMMatrix(getComputedStyle(el('.cd-lid')).transform).m11, top: r(el('.cd-lid')).top, tabs: el('#fx-places').getBoundingClientRect(), box: r(el('.cd-base')), lying: r(el('.cd-scene > .cd-face')),
       disc: r(flying), inBox: seen(el('.cd-scene > .cd-face')), out: seen(flying), page: el('.cd-inlay').textContent, wide: innerWidth };
-  }, [ms, back]);
+  }, ms);
   const near = (a, b, d = 2) => Math.abs(a - b) < d;
   // Guarda as animações: parada fora do tempo dela, uma sai da lista do navegador, e a cena nunca acabaria.
-  const go = (back) => js((back) => {
-    if (back) V.fluxo.back();
-    else document.querySelector('.cd-actions [data-book=load]').click();
+  const go = () => js(() => {
+    document.querySelector('.cd-actions [data-book=load]').click();
     window.__cena = document.getAnimations().filter((a) => a.id === 'passagem');
     for (const a of __cena) a.pause();
-  }, back);
+  });
   const end = () => js(() => { for (const a of window.__cena || []) if (a.playState !== 'idle') a.finish(); });
+  const play = (title) => js((t) => V.ui.playCtx('album:' + [...V.lib.albums.values()].find((a) => a.title === t).id, { index: 0 }), title);
   try {
     for (const [width, height] of [[390, 844], [320, 568], [740, 360], [1280, 720]]) {
       const size = width + ' × ' + height + ': ';
       await p.setViewportSize({ width, height });
       await js(() => V.fluxo.visual('encarte'));
+      await play('Café Lunar');
       await pick('Janela Aberta');
       await wait(700);
       const rest = await js(() => { const b = document.querySelector('#cd-body [data-offset="0"]').getBoundingClientRect(); return { x: b.x + b.width / 2, w: b.width }; });
-      for (const back of [false, true]) {
-        const way = size + (back ? 'na volta, ' : '');
-        await go(back);
-        let s = await at(0, back);
-        ok(near(s.lid, 1, .01) && near(s.box.x, rest.x) && near(s.box.w, rest.w), way + 'a caixa começa fechada, no lugar dela: ' + JSON.stringify(s));
-        ok(s.inBox === 1 && s.out === 0, way + 'fechada, o disco está dentro dela');
-        ok(/^Janela Aberta1\. Manhã de Domingo2\. /.test(s.page), way + 'as faixas por dentro da tampa: ' + s.page);
-        // Em pé, no meio da volta, a tampa cresce na direção de quem olha. Ela não chega às abas que estiverem em cima dela.
-        for (const ms of [60, 100, 130, 160, 200, 260]) {
-          s = await at(ms, back);
-          if (s.tabs.right > s.box.left && s.tabs.left < s.box.right) ok(s.top >= s.tabs.bottom - 1, `${way}aos ${ms} ms a tampa passou por baixo das abas: ${s.top} e ${s.tabs.bottom}`);
-        }
-        s = await at(395, back);
-        ok(s.lid < -.8 && s.box.right <= s.wide - 7 && s.box.x > rest.x, way + 'aberta, com a base inteira na tela: ' + JSON.stringify(s));
-        s = await at(402, back);
-        ok(s.inBox === 0 && s.out === 1 && near(s.disc.x, s.lying.x, 4) && near(s.disc.w, s.lying.w, 4), way + 'o disco que solta é o que estava deitado, no mesmo lugar: ' + JSON.stringify([s.disc, s.lying]));
-        s = await at(548, back);
-        ok(s.disc.y < s.lying.y - 4 && s.disc.w > s.lying.w * 1.04, way + 'ele sobe e chega mais perto');
-        for (const ms of [700, 760, 820]) {
-          s = await at(ms, back);
-          ok(s.disc.top > -1 && s.disc.right < s.wide + 1, `${way}aos ${ms} ms o disco sai da tela: ` + JSON.stringify(s.disc));
-        }
-        s = await at(1019, back);
-        const tray = await js(() => { const b = document.querySelector('#fx-deck').getBoundingClientRect(); return { x: b.left + b.width / 2, w: b.width }; });
-        ok(s.lid > .99 && (back || (near(s.disc.x, tray.x) && near(s.disc.w, tray.w, 3))), way + 'o disco na bandeja, e a caixa já fechada: ' + JSON.stringify([s.disc, tray, s.lid]));
-        await end();
-        await still(way + 'a cena da caixa');
+      await go();
+      let s = await at(0);
+      ok(near(s.lid, 1, .01) && near(s.box.x, rest.x) && near(s.box.w, rest.w), size + 'a caixa começa fechada, no lugar dela: ' + JSON.stringify(s));
+      ok(s.inBox === 1 && s.out === 0, size + 'fechada, o disco está dentro dela');
+      ok(/^Janela Aberta1\. Manhã de Domingo2\. /.test(s.page), size + 'as faixas por dentro da tampa: ' + s.page);
+      // Em pé, no meio da volta, a tampa cresce na direção de quem olha. Ela não chega às abas que estiverem em cima dela.
+      for (const ms of [60, 100, 130, 160, 200, 260]) {
+        s = await at(ms);
+        if (s.tabs.right > s.box.left && s.tabs.left < s.box.right) ok(s.top >= s.tabs.bottom - 1, `${size}aos ${ms} ms a tampa passou por baixo das abas: ${s.top} e ${s.tabs.bottom}`);
       }
+      s = await at(LOOSE + 2);
+      ok(s.lid < -.4, size + 'o disco só solta com a tampa aberta: ' + s.lid);
+      ok(s.inBox === 0 && s.out === 1 && near(s.disc.x, s.lying.x, 6) && near(s.disc.w, s.lying.w, 4), size + 'o disco que solta é o que estava deitado, no mesmo lugar: ' + JSON.stringify([s.disc, s.lying]));
+      const lying = s.lying;
+      s = await at(440);
+      ok(s.lid < -.8 && s.box.right <= s.wide - 7 && s.box.x > rest.x, size + 'aberta, com a base inteira na tela: ' + JSON.stringify(s));
+      ok(s.disc.y < lying.y, size + 'ele sobe');
+      // Um movimento só: do berço à bandeja, em nenhum momento ele para no meio, nem sai da tela.
+      let was = null;
+      const steps = [];
+      for (let ms = LOOSE + 60; ms < SCENE - 60; ms += 40) {
+        s = await at(ms);
+        ok(s.disc.top > -1 && s.disc.right < s.wide + 1, `${size}aos ${ms} ms o disco sai da tela: ` + JSON.stringify(s.disc));
+        if (was) steps.push(Math.hypot(s.disc.x - was.x, s.disc.y - was.y) + Math.abs(s.disc.w - was.w));
+        was = s.disc;
+      }
+      const top = Math.max(...steps), from = steps.findIndex((x) => x > top * .5);
+      ok(!steps.slice(from, steps.findLastIndex((x) => x > top * .5)).some((x) => x < top * .12), size + 'ele parou no meio do caminho: ' + steps.map((x) => x.toFixed(1)));
+      s = await at(SCENE - 1);
+      const tray = await js(() => { const b = document.querySelector('#fx-deck').getBoundingClientRect(); return { x: b.left + b.width / 2, w: b.width }; });
+      ok(s.lid > .97 && near(s.disc.x, tray.x) && near(s.disc.w, tray.w, 3), size + 'o disco na bandeja, e a caixa já fechada: ' + JSON.stringify([s.disc, tray, s.lid]));
+      ok(await js(() => document.querySelector('.fx-cd .cd-ink').textContent.includes('Janela Aberta')), size + 'o disco novo, já impresso');
+      await end();
+      await still(size + 'a cena da caixa');
     }
-    // Mexer na estante no meio da volta acaba com a cena: a caixa que se fechava é uma cópia, que ficaria parada na frente.
-    await p.setViewportSize({ width: 390, height: 844 });
-    await js(() => V.fluxo.encarte.enter());
-    await still('ir a Tocando');
-    ok(await js(() => { V.fluxo.encarte.leave(); const on = !!document.querySelector('.cd-scene'); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })); return on && !document.querySelector('.cd-scene'); }), 'a estante andou com a cena por cima dela');
-    await until(() => !document.querySelector('#cd-body.gliding'), null, 'a estante parar');
+    ok(SHUT > LOOSE && SCENE < 1021, 'a caixa não demora mais que na 2.3');
   } finally {
     await end();
     await p.setViewportSize({ width: 390, height: 844 });
@@ -240,15 +305,33 @@ await step('a caixa anda o mesmo que o dedo, e solta para no CD mais perto', asy
   ok(Math.abs(from.x - rest.x) < 2, 'a caixa pulou ao começar o gesto: ' + (from.x - rest.x));
   ok(Math.abs((from.x + from.w / 2) - (at.x + at.w / 2) - 60) < 12, `o dedo andou 60 px, e a caixa, ${(from.x + from.w / 2) - (at.x + at.w / 2)}`);
   ok(at.name === rest.name && at.w < rest.w, 'ela gira conforme sai do meio');
+  // A luz corre no plástico, o véu acompanha cada caixa, e o fundo já tem um pouco da cor da próxima. Nada disso espera ela parar.
+  const light = () => js(() => {
+    const b = document.querySelector('#cd-body [data-offset="0"]');
+    const veil = (el) => +getComputedStyle(el.querySelector('.cd-shade')).opacity;
+    return { glare: parseFloat(getComputedStyle(b.querySelector('.cd-glare')).translate) || 0, mid: veil(b), next: veil(document.querySelector('#cd-body [data-offset="1"]')), glow: [...document.querySelectorAll('.fx-glow i')].map((i) => +i.style.opacity), done: !!b.querySelector('.cd-face').dataset.done };
+  });
+  let s = await light();
+  ok(s.glare > 2 && s.mid > .04 && s.mid < .25 && s.next < .43, 'a luz e o véu no meio da passagem: ' + JSON.stringify(s));
+  ok(s.glow.every((n) => n > .04 && n < .96) && Math.abs(s.glow[0] + s.glow[1] - 1) < .02, 'a cor do fundo passa de uma à outra com o dedo: ' + s.glow);
   await touch('touchMove', 60, 300);
   await wait(60);
   ok((await middle()).name !== rest.name, 'passando da metade, o CD do meio já é o outro');
+  await wait(500);
+  s = await light();
+  ok(!s.done, 'com a estante na mão, o rótulo do disco guardado não é desenhado');
   await wait(120);
   await touch('touchEnd');
   await until(() => !document.querySelector('#cd-body.gliding'), null, 'a estante parar');
   const end = await middle();
   ok(Math.abs(end.x - rest.x) < 1 && end.name === 'Horta Dois', 'parada no lugar, no vizinho: ' + JSON.stringify(end));
-  ok(await js(() => ![...document.querySelectorAll('#cd-body .cd-case, #cd-body .cd-name')].some((el) => el.style.length)), 'parada, quem põe cada caixa no lugar é o CSS');
+  ok(await js(() => ![...document.querySelectorAll('#cd-body .cd-case, #cd-body .cd-name, #cd-body .cd-glare')].some((el) => el.style.length)), 'parada, quem põe cada caixa no lugar é o CSS');
+  await until(() => document.querySelector('#cd-body [data-offset="0"] .cd-face canvas'), null, 'parada, o rótulo ficar pronto');
+  // Parada, a luz ainda vai e volta na caixa do meio, e só nela.
+  const where = () => js(() => getComputedStyle(document.querySelector('#cd-body [data-offset="0"] .cd-glare')).transform);
+  const gleam = await where();
+  await until((was) => getComputedStyle(document.querySelector('#cd-body [data-offset="0"] .cd-glare')).transform !== was, gleam, 'a luz andar na caixa parada');
+  ok(await js(() => [...document.querySelectorAll('#cd-body .cd-glare')].filter((el) => el.getAnimations().length).length === 1), 'só a luz da caixa do meio anda sozinha');
   ok((await js(() => __buzz.join())) === '8', 'um toque leve por CD que passa: ' + (await js(() => __buzz.join())));
   // Um gesto que o sistema toma devolve a estante para onde estava.
   await touch('touchStart', 250, 300);

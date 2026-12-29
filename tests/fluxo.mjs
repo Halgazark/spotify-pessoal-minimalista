@@ -233,7 +233,7 @@ async function computador() {
     ok(!(await state(g)).whole && (await p.locator('#fx-book').isVisible()), 'e a seta devolve a Coleção');
     await p.locator('.cd-now').click();
     await calm(g);
-    ok((await state(g)).visual === 'tocando' && (await p.locator('.fx-cd').isVisible()), 'o mini player abre Tocando');
+    ok((await state(g)).visual === 'tocando' && (await p.locator('#fx-deck > .fx-cd').isVisible()), 'o mini player abre Tocando');
   });
 
   const box = async () => { const c = await p.locator('#fx-deck').boundingBox(); return { x: c.x + c.width / 2, y: c.y + c.height / 2, w: c.width, c }; };
@@ -1037,28 +1037,43 @@ async function disco() {
   await js(() => V.fluxo.show(true, { instant: true }));
   await step('o CD acompanha a reprodução e a barra controla a posição', async () => {
     await p.locator('#fx-visual').tap();
-    ok(await p.locator('.fx-cd').isVisible(), 'botão ativa o CD');
+    ok(await p.locator('#fx-deck > .fx-cd').isVisible(), 'botão ativa o CD');
     await until(() => document.querySelector('#fx-deck.playing'), null, 'visor de reprodução');
     const checkDisc = async on => {
       await until(playing => {
         const disc = document.querySelector('.fx-cd.exposed');
         const opacity = sel => +getComputedStyle(document.querySelector(sel)).opacity;
-        return disc && !disc.getAnimations({ subtree: true }).length
+        return disc && disc.getAnimations({ subtree: true }).every(a => a.id === 'giro' || a.animationName === 'cd-sway')
           && opacity('.cd-ink') === (playing ? 0 : 1)
           && (playing ? opacity('.cd-arc') > .5 && opacity('.cd-trace') > .4
             : opacity('.cd-arc') === 0 && opacity('.cd-trace') === 0);
       }, on, 'partida ou frenagem do disco');
       ok(await js(playing => {
         const axis = getComputedStyle(document.querySelector('.cd-optic'), '::after');
-        const parts = document.querySelectorAll('.fx-cd, .cd-optic, .cd-trace, .fx-field, .fx-field i');
+        const parts = document.querySelectorAll('.fx-cd, .cd-trace, .fx-field, .fx-field i');
+        const light = [...document.querySelectorAll('#fx-deck > .fx-cd .cd-optic, #fx-deck > .fx-cd .cd-light i')].flatMap(el => el.getAnimations());
         const rotor = document.querySelector('.cd-rotor');
         return !!rotor.style.transform === playing && axis.opacity === (playing ? '1' : '0')
-          && [...parts].every(el => getComputedStyle(el).transform === 'none' && !el.getAnimations().length);
-      }, on), 'só o rótulo gira, reflexos e fundo ficam no lugar');
+          && [...parts].every(el => getComputedStyle(el).transform === 'none' && !el.getAnimations().length)
+          && light.length === 3 && light.every(a => a.playState === (playing ? 'running' : 'paused'));
+      }, on), 'só o rótulo gira, a luz balança enquanto ele toca, e o fundo fica no lugar');
     };
     await checkDisc(true);
-    const angle = await js(() => document.querySelector('.cd-rotor').style.transform);
-    await until(a => document.querySelector('.cd-rotor').style.transform !== a, angle, 'rotação visível');
+    const angle = () => js(() => getComputedStyle(document.querySelector('.cd-rotor')).transform);
+    await until(a => getComputedStyle(document.querySelector('.cd-rotor')).transform !== a, await angle(), 'rotação visível');
+    const light = await js(() => getComputedStyle(document.querySelector('.cd-light i')).transform);
+    await until(a => getComputedStyle(document.querySelector('.cd-light i')).transform !== a, light, 'a luz andar no disco');
+    // Na velocidade de leitura quem gira é o navegador: a página não acorda a cada quadro.
+    await until(() => document.querySelector('.cd-rotor').getAnimations().some(a => a.id === 'giro'), null, 'a volta constante');
+    const woke = await js(async () => {
+      const raf = window.requestAnimationFrame;
+      let n = 0;
+      window.requestAnimationFrame = fn => (n++, raf(fn));
+      await new Promise(r => setTimeout(r, 1000));
+      window.requestAnimationFrame = raf;
+      return n;
+    });
+    ok(woke < 16, 'com o disco girando, a página pediu ' + woke + ' quadros em um segundo');
     const time = await js(() => V.player.time());
     const pixels = () => js(() => {
       const c = document.querySelector('.cd-trace');
@@ -1104,7 +1119,7 @@ async function disco() {
   await step('entrar e sair do descanso mantém o CD sozinho e os controles acessíveis', async () => {
     await p.locator('#fx-deck').tap();
     await until(() => V.fluxo.state().idle, null, 'entrar em descanso');
-    ok(await p.locator('.fx-cd').isVisible(), 'o disco continua visível');
+    ok(await p.locator('#fx-deck > .fx-cd').isVisible(), 'o disco continua visível');
     await p.locator('#fx-deck').tap();
     await until(() => !V.fluxo.state().idle, null, 'sair do descanso');
     ok(!await p.locator('#fx-deck button:visible:not(.cd-display), #fx-deck .cover:visible').count(), 'nenhuma prévia volta ao sair do descanso');
@@ -1148,7 +1163,9 @@ async function disco() {
     await p.emulateMedia({ reducedMotion: 'no-preference' });
     await until(() => !!document.querySelector('.cd-rotor').style.transform, null, 'reativar movimento');
     await p.locator('#fx-books').tap();
-    await until(() => !document.querySelector('.cd-rotor').style.transform, null, 'desligar motor na coleção');
+    await until(() => { const cd = document.querySelector('#fx-deck > .fx-cd'); return cd.offsetWidth > 40 && cd.offsetWidth < 50 && cd.querySelector('.cd-rotor').getAnimations().some(a => a.id === 'giro' && a.playState === 'running'); }, null, 'na Coleção, o disco continua girando no mini player');
+    await p.locator('#fx-play').tap();
+    await until(() => !document.querySelector('.cd-rotor').style.transform, null, 'pausado no mini player, ele para');
   });
   await g.close();
 }

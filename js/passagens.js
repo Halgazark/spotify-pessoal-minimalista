@@ -172,7 +172,7 @@
   function card(was, old) {
     const away = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(14px)' }];
     if (was.slab.width) move(prop(at(slab.cloneNode(), was.slab), fx, $('#fx-book')), away, 240);
-    if (old) move(prop(at(old, was.cd), fx), away, 240);
+    if (old) move(prop(at(old, was.cd), fx), away, 240).finished.then(() => old.remove(), () => {});
   }
   const parts = (...sels) => sels.flatMap((s) => [...fx.querySelectorAll(s)]);
   // A bandeja e o visor, em volta do disco.

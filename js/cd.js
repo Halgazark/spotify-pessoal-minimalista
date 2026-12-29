@@ -235,15 +235,15 @@
         if (img) ink.replaceChildren(img);
       }
     }
-    function still() {
+    function still(proof = '') {
       freeze();
       disc.classList.remove('exposed');
-      ink.textContent = '';
+      ink.innerHTML = proof;
     }
     // O disco desta música é o que já está na bandeja?
     const same = t => JSON.stringify(t && V.rotulo.playing(t)) === currentKey;
-    // Devolve, quando o disco é outro, a promessa de que a impressão dele está pronta.
-    function label(t, { changed = false, keep = false } = {}) {
+    // Devolve, quando o disco é outro, a promessa de que a impressão dele está pronta. proof: o que mostrar até lá.
+    function label(t, { changed = false, keep = false, proof = '' } = {}) {
       start = t ? startOf(t) : 0;
       const data = t && V.rotulo.playing(t);
       const key = JSON.stringify(data);
@@ -251,7 +251,7 @@
       currentKey = key;
       id = {};
       keep = keep && !!data && disc.classList.contains('exposed');
-      if (!keep) still();
+      if (!keep) still(proof);
       return data ? develop(data, id, keep) : null;
     }
     V.on('cd-print', key => {

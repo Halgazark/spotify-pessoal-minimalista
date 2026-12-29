@@ -127,9 +127,10 @@
     const changed = id !== was;
     painted = id;
     const c = P.ctx;
-    // Em Tocando, o disco de outro CD entra no lugar do que sai. No mini player, só muda a impressão, quando ela está pronta.
+    // Em Tocando, o disco de outro CD entra no lugar do que sai. No mini player, só muda a impressão, quando ela está pronta; ao abrir
+    // o app, a capa pequena faz as vezes dela por um instante.
     if (!opening && changed && was && t && seen() && !mini() && !whole && !cd.same(t) && X.begin()) exchange(t);
-    else cd.label(t, { keep: !opening && mini() });
+    else cd.label(t, { keep: !opening && mini(), proof: t && mini() ? UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }).replace('loading="lazy" decoding="async"', 'decoding="sync"') : '' });
     deck.classList.toggle('loaded', !!t);
     number();
     const title = t ? t.title : L.tracks.size ? 'Nada tocando' : 'Sua biblioteca está vazia';
