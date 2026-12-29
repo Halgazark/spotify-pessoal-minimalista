@@ -1,6 +1,9 @@
 /* Trilha · cd.js
- * Em velocidade, cada ponto de tinta deixa um traço circular. A luz da sala continua no mesmo lugar.
- * A média da volta e o desfoque em arco são preparados uma vez por impressão.
+ * O disco do aparelho, um só: o mesmo na bandeja de Tocando e no mini player (passagens.js o leva de um lugar ao outro).
+ * Em velocidade, cada ponto de tinta deixa um traço circular. A média da volta e o desfoque em arco são preparados uma vez por
+ * impressão, em pedaços, para não segurar a tela.
+ * A partida e a parada são desenhadas quadro a quadro. Na velocidade de leitura, quem gira é o navegador, sem a página: a volta
+ * não engasga quando ela está ocupada. A luz do disco (.cd-light) é do CSS.
  */
 (() => {
   const V = window.V;
@@ -78,6 +81,13 @@
       last = brake = null;
       phase = speed = 0;
     }
+    // Retoma daqui: o ângulo e a velocidade em que o disco estava.
+    function from(now, at, turns) {
+      reset();
+      last = now;
+      phase = at;
+      speed = turns;
+    }
     function step(now, playing, seconds) {
       const dt = last == null ? 0 : u.clamp((now - last) / 1000, 0, .1);
       last = now;
@@ -104,7 +114,47 @@
       } else last = null;
       return { phase, speed };
     }
-    return { step, reset };
+    return { step, reset, from };
+  }
+
+  // As duas exposições de uma impressão: o traço de cada anel e um arco de 116°, que preserva a passagem das cores, sem letras
+  // piscando a cada volta. Partem de uma cópia do tamanho delas: a impressão inteira pesaria no celular. Ficam guardadas enquanto
+  // a impressão existir: o CD que a estante já preparou começa a girar sem conta nenhuma.
+  const SIZE = 384;
+  const shots = new WeakMap();
+  function expose(img) {
+    if (!shots.has(img)) shots.set(img, (async () => {
+      const [small, trace, arc] = Array.from({ length: 3 }, () => {
+        const c = document.createElement('canvas');
+        c.width = c.height = SIZE;
+        return c.getContext('2d', { willReadFrequently: true });
+      });
+      const half = SIZE / 2;
+      await u.breathe();
+      small.imageSmoothingQuality = 'high';
+      small.drawImage(img, 0, 0, SIZE, SIZE);
+      const pixels = small.getImageData(0, 0, SIZE, SIZE).data;
+      await u.breathe();
+      const rings = exposure(pixels, SIZE);
+      const light = trace.createRadialGradient(half, half, 0, half, half, half);
+      rings.forEach(([r, g, b, a], i) => light.addColorStop((i + .5) / half, 'rgba(' + [r, g, b, a].join(',') + ')'));
+      trace.fillStyle = light;
+      trace.fillRect(0, 0, SIZE, SIZE);
+      arc.globalCompositeOperation = 'lighter';
+      arc.globalAlpha = 1 / 51;
+      for (let i = -25; i <= 25; i++) {
+        if (i % 5 === 0) await u.breathe();
+        const a = i * 58 * Math.PI / (25 * 180);
+        arc.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), half, half);
+        arc.drawImage(small.canvas, -half, -half);
+      }
+      await u.breathe();
+      const moving = arc.getImageData(0, 0, SIZE, SIZE);
+      balance(moving.data, rings, SIZE);
+      arc.putImageData(moving, 0, 0);
+      return [trace.canvas, arc.canvas];
+    })());
+    return shots.get(img);
   }
 
   V.cd = disc => {
@@ -114,91 +164,104 @@
     const rotor = disc.querySelector('.cd-rotor');
     const drive = motor();
     let start = 0;
+    let spin = null; // a volta constante, que o navegador desenha sozinho: { it, at, turns, now }
     function freeze() {
       drive.reset();
+      spin?.it.cancel();
+      spin = null;
       if (!rotor.style.transform) return;
       rotor.style.transform = ink.style.opacity = arc.style.opacity = trace.style.opacity = '';
     }
-    function frame(now, playing, time) {
-      if (!disc.classList.contains('exposed')) return false;
-      const { phase, speed } = drive.step(now, playing, start + time);
-      if (!speed) {
-        if (!playing) freeze();
-        return false;
-      }
-      // Só as tintas mudam de ângulo. Os reflexos no policarbonato ficam na direção da luz.
-      rotor.style.transform = 'rotate(' + phase + 'turn)';
+    function smear(speed) {
       const blur = Math.min(1, speed / 3);
       const blend = Math.round(Math.min(1, speed / 7.8) * 100) / 100;
       ink.style.opacity = 1 - blur;
       arc.style.opacity = blur * (.96 - .32 * blend);
       trace.style.opacity = blur * (.42 + .28 * blend);
-      return true;
+    }
+    // true: precisa do próximo quadro. Na velocidade de leitura, não precisa.
+    function frame(now, playing, time) {
+      if (!disc.classList.contains('exposed')) return false;
+      const turns = rate(start + time);
+      if (spin) {
+        if (playing) {
+          // A leitura vai do centro para a borda, e o disco gira cada vez mais devagar.
+          if (Math.abs(turns / spin.now - 1) > .01) {
+            spin.it.updatePlaybackRate((spin.now = turns) / spin.turns);
+            smear(turns);
+          }
+          return false;
+        }
+        drive.from(now, (spin.at + spin.it.currentTime * spin.turns / 1000) % 1, spin.now);
+        spin.it.cancel();
+        spin = null;
+      }
+      const { phase, speed } = drive.step(now, playing, start + time);
+      if (!speed) {
+        if (!playing) freeze();
+        return false;
+      }
+      // Só as tintas mudam de ângulo. Os reflexos no policarbonato são da luz.
+      rotor.style.transform = 'rotate(' + phase + 'turn)';
+      smear(speed);
+      if (!playing || Math.abs(speed - turns) > .001 || !rotor.animate) return true;
+      const it = rotor.animate([{ transform: `rotate(${phase}turn)` }, { transform: `rotate(${phase + 1}turn)` }], { id: 'giro', duration: 1000 / turns, iterations: Infinity });
+      it.startTime = document.timeline.currentTime; // já, e não quando o navegador puder: o disco pararia por um instante
+      spin = { it, at: phase, turns, now: turns };
+      return false;
     }
     let id, currentKey;
-    // A mesma impressão em alta resolução fica visível na pausa e dá origem às duas exposições.
-    async function develop(data, request) {
+    // A mesma impressão em alta resolução fica visível na pausa e dá origem às duas exposições. keep: o disco de antes fica à
+    // vista até a impressão nova estar pronta, e a troca é de um quadro para o outro.
+    async function develop(data, request, keep) {
+      let img;
       try {
-        const img = await V.rotulo.render(data);
+        img = await V.rotulo.render(data);
         if (id !== request) return;
-        ink.replaceChildren(img);
-        const size = trace.width;
-        const half = size / 2;
-        const ctx = trace.getContext('2d', { willReadFrequently: true });
-        // As duas exposições partem de uma cópia do tamanho delas: a impressão inteira pesaria no celular.
-        const small = document.createElement('canvas');
-        small.width = small.height = size;
-        const copy = small.getContext('2d', { willReadFrequently: true });
-        copy.imageSmoothingQuality = 'high';
-        copy.drawImage(img, 0, 0, size, size);
-        const rings = exposure(copy.getImageData(0, 0, size, size).data, size);
-        const light = ctx.createRadialGradient(half, half, 0, half, half, half);
-        rings.forEach(([r, g, b, a], i) => light.addColorStop((i + .5) / half, 'rgba(' + [r, g, b, a].join(',') + ')'));
-        ctx.clearRect(0, 0, size, size);
-        ctx.fillStyle = light;
-        ctx.fillRect(0, 0, size, size);
-        // Uma exposição de 116° preserva a passagem das cores, sem letras piscando a cada volta.
-        const mid = arc.getContext('2d', { willReadFrequently: true });
-        const center = arc.width / 2;
-        mid.clearRect(0, 0, arc.width, arc.height);
-        mid.save();
-        mid.globalCompositeOperation = 'lighter';
-        mid.globalAlpha = 1 / 51;
-        for (let i = -25; i <= 25; i++) {
-          const a = i * 58 * Math.PI / (25 * 180);
-          mid.setTransform(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), center, center);
-          mid.drawImage(small, -center, -center, arc.width, arc.height);
-        }
-        mid.restore();
-        const moving = mid.getImageData(0, 0, size, size);
-        balance(moving.data, rings, size);
-        mid.putImageData(moving, 0, 0);
+        if (!keep) ink.replaceChildren(img);
+        const shot = await expose(img);
+        if (id !== request) return;
+        if (keep) ink.replaceChildren(img);
+        [trace, arc].forEach((c, i) => {
+          const g = c.getContext('2d');
+          g.clearRect(0, 0, SIZE, SIZE);
+          g.drawImage(shot[i], 0, 0);
+        });
         disc.classList.add('exposed');
       } catch {
         // Se o navegador recusar a leitura do canvas, permanece a impressão nítida e imóvel.
+        if (id !== request || !keep) return;
+        still();
+        if (img) ink.replaceChildren(img);
       }
+    }
+    function still(proof = '') {
+      freeze();
+      disc.classList.remove('exposed');
+      ink.innerHTML = proof;
     }
     // O disco desta música é o que já está na bandeja?
     const same = t => JSON.stringify(t && V.rotulo.playing(t)) === currentKey;
-    // Devolve, quando o disco é outro, a promessa de que a impressão dele está pronta.
-    function label(t, changed) {
+    // Devolve, quando o disco é outro, a promessa de que a impressão dele está pronta. proof: o que mostrar até lá.
+    function label(t, { changed = false, keep = false, proof = '' } = {}) {
       start = t ? startOf(t) : 0;
       const data = t && V.rotulo.playing(t);
       const key = JSON.stringify(data);
       if (key === currentKey && !changed) return null;
       currentKey = key;
       id = {};
-      freeze();
-      disc.classList.remove('exposed');
-      ink.textContent = '';
-      return data ? develop(data, id) : null;
+      keep = keep && !!data && disc.classList.contains('exposed');
+      if (!keep) still(proof);
+      return data ? develop(data, id, keep) : null;
     }
     V.on('cd-print', key => {
       const t = L.tracks.get(P.current);
-      if (t && (!key || key === V.rotulo.keyOf(V.rotulo.playing(t)))) label(t, true);
+      if (t && (!key || key === V.rotulo.keyOf(V.rotulo.playing(t)))) label(t, { changed: true, keep: true });
     });
     return { frame, freeze, label, same };
   };
+  // O rótulo e as exposições de um disco que ainda vai tocar.
+  V.cd.prepare = async data => void await expose(await V.rotulo.render(data));
   V.cd.exposure = exposure;
   V.cd.motor = motor;
   V.cd.rate = rate;

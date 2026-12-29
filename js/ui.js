@@ -469,19 +469,24 @@
       this.ro.disconnect();
       UI.lists.delete(this);
     }
-    range() {
-      // Linhas perto da área visível (10 de folga de cada lado), sempre dentro da lista: 0 ≤ a ≤ b ≤ n.
+    range(spare) {
+      // Linhas perto da área visível (spare de folga de cada lado), sempre dentro da lista: 0 ≤ a ≤ b ≤ n.
       // Com a lista inteira bem acima da tela (busca ou artista rolados até o fim), o intervalo fica vazio.
       const r = this.body.getBoundingClientRect();
       const s = main.getBoundingClientRect();
       const n = this.items.length;
-      const a = u.clamp(Math.floor((s.top - r.top) / ROW) - 10, 0, n);
-      const b = u.clamp(Math.ceil((s.bottom - r.top) / ROW) + 10, a, n);
+      const a = u.clamp(Math.floor((s.top - r.top) / ROW) - spare, 0, n);
+      const b = u.clamp(Math.ceil((s.bottom - r.top) / ROW) + spare, a, n);
       return [a, b];
     }
     draw(force) {
       if (!this.body.isConnected) return;
-      const [a, b] = this.range();
+      // Rolando, as linhas entram em grupos: enquanto há 4 prontas depois da borda da tela, não há o que montar.
+      if (force !== true && this.drawn) {
+        const [a, b] = this.range(4);
+        if (a >= this.drawn[0] && b <= this.drawn[1]) return;
+      }
+      const [a, b] = (this.drawn = this.range(12));
       const focusedK = this.body.contains(document.activeElement) ? +document.activeElement.closest('[data-k]')?.dataset.k : null;
       for (const [k, el] of this.rows)
         if (force === true || k < a || k >= b) {

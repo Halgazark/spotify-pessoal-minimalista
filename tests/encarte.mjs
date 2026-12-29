@@ -47,7 +47,7 @@ await step('sem nada tocando: a caixa já está do tamanho certo, e a bandeja va
   empty = await place('.cd-case[data-offset="0"]');
   ok(!(await seen()).includes('Abrir Tocando'), 'um mini player sem música: ' + await seen());
   await p.locator('#fx-visual').tap();
-  ok(await p.locator('.fx-cd').isHidden() && await p.locator('.fx-ctl').isHidden() && await p.locator('#fx-title').textContent() === 'Nada tocando', 'a bandeja devia estar vazia');
+  ok(await p.locator('#fx-deck > .fx-cd').isHidden() && await p.locator('.fx-ctl').isHidden() && await p.locator('#fx-title').textContent() === 'Nada tocando', 'a bandeja devia estar vazia');
   await p.locator('#fx-none').tap();
   ok(await p.locator('#fx-book').isVisible() && await p.locator('#fx-none').textContent() === 'Escolher um CD', 'o convite não levou à Coleção');
   await js(() => V.fluxo.show(false));
@@ -313,7 +313,7 @@ await step('Ver CD mantém a posição, pousa na bandeja e volta à coleção de
   ok(await js(id => V.player.current === id && V.player.time() > 5 && V.player.isPlaying(), playing), 'reiniciou');
   await until(() => {
     const disc = document.querySelector('.fx-cd');
-    return disc.offsetWidth && !disc.getAnimations({ subtree: true }).length && getComputedStyle(disc).transform === 'none';
+    return disc.offsetWidth && !document.getAnimations().some(a => a.id === 'passagem') && getComputedStyle(disc).transform === 'none';
   }, null, 'CD assentado na bandeja');
   const timer = await p.locator('.cd-clock').textContent();
   await until(t => document.querySelector('.cd-clock').textContent !== t, timer, 'visor avançar');
@@ -339,7 +339,7 @@ await step('dois lugares, sem telas extras, e a caixa fechada, que devolve o dis
   await tabs.nth(1).tap();
   await tabs.nth(1).tap();
   ok(await tabs.nth(1).getAttribute('aria-pressed') === 'true', 'segundo toque ainda no CD');
-  ok(await p.locator('#fx-art').isHidden() && (await p.locator('.cd-ink').textContent()).includes(album), 'rótulo no disco, foto na caixa');
+  ok(await p.locator('#fx-deck .cover').count() === 0 && (await p.locator('.cd-ink').textContent()).includes(album), 'rótulo no disco, foto na caixa');
   ok(await js(at => !V.player.isPlaying() && V.player.time() === at, position), 'alternar abas alterou o áudio');
   await tabs.first().tap();
   // A caixa está no meio e fechada, sem a ponta do disco ao lado. Tocar em qualquer parte dela abre o encarte.
@@ -351,7 +351,7 @@ await step('dois lugares, sem telas extras, e a caixa fechada, que devolve o dis
   await shut();
   await tap('load');
   await g.playing('Manhã de Domingo');
-  ok(await p.locator('.fx-cd').isVisible() && await js(at => V.player.time() >= at, position), 'Ouvir continua de onde a faixa parou');
+  ok(await p.locator('#fx-deck > .fx-cd').isVisible() && await js(at => V.player.time() >= at, position), 'Ouvir continua de onde a faixa parou');
   ok(await js(() => Math.abs(V.player.time() - +document.querySelector('.cd-clock').textContent.split(':')[1]) < 1.1), 'relógio do visor');
   await g.back();
 });
@@ -539,7 +539,7 @@ await step('um artista na estante, acesso às letras, troca de música e volta a
   await tap('tracks');
   ok(await p.locator('.cd-row').count() === 2, 'aba Faixas');
   await p.locator('.cd-now').tap();
-  await p.waitForSelector('.fx-cd');
+  await p.waitForSelector('#fx-deck > .fx-cd');
   const id = await js(() => V.player.current);
   await p.locator('#fx-next').tap();
   await until(prev => V.player.current !== prev, id, 'avançar uma música');

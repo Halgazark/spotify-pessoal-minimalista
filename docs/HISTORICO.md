@@ -1922,3 +1922,55 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 - Nada foi conferido num celular de verdade: a vibração, a fluidez, a bateria e, sobretudo, os sons ao lado da música. O ambiente também não permitia baixar o emulador do Android.
 - Ninguém ouviu os sons. Eles foram medidos, no volume e no tempo.
 - O motor do Safari no Linux não é um iPhone.
+
+## Versão 2.4
+
+**Pedido**
+
+- “Agora trabalhe em otimizar o app, além disso o reflexo dos CDs está estático altere isso”. O app dava travadas, e mais na estante, ao mudar de CD.
+- “as animações precisam ser muito bonitas, fluidas e otimizadas”. A passagem entre Coleção e Tocando estava “meio dura”.
+- “quando eu volto de tocando para a coleção, ele guarda o cd de volta, mesmo o cd ainda tocando”.
+
+**O que mudou**
+
+- **A estante anda sozinha.** Quando o dedo solta, o caminho das caixas já está calculado, e quem as move é o navegador. Montar o próximo CD, trocar o nome e desenhar o rótulo não seguram mais o movimento. O que pode esperar (o rótulo do disco guardado e as capas dos próximos) só é feito com ela parada, em pedaços curtos.
+- **A cor do fundo passa com o dedo**, de um CD para o outro, sem a tela inteira ser pintada de novo a cada quadro.
+- **O reflexo se move.** No plástico da caixa, a luz corre para o lado contrário quando ela gira e passeia devagar na do meio. No disco, dois pares de leques de cor balançam por cima da tinta enquanto ele toca, e mudam de lugar quando o dedo o puxa e quando ele viaja.
+- **O CD que toca fica no aparelho.** De volta à Coleção, o disco desce girando até o player pequeno e continua ali, com a luz. **Tocando** faz o caminho ao contrário: o disco, o nome e os botões vão de um lugar ao outro, sem parar. Só outro CD o tira do aparelho.
+- **Ao ouvir um CD,** o disco sai da caixa numa curva só, e o do CD de antes se apaga com o player pequeno.
+- **As listas de músicas** são montadas em grupos, com uma folga maior: rolar pede menos trabalho.
+
+**Decisões**
+
+- **O giro do disco é do navegador.** Em velocidade constante, a página não faz nada por quadro: o disco gira igual com ela ocupada. O arranque e o freio continuam calculados, porque mudam de velocidade a cada instante.
+- **Nada do que muda a cada quadro é uma variável do CSS.** Era o que fazia o navegador recalcular o estilo de tudo e pintar a tela inteira.
+- **A luz da caixa para depois de um minuto** com a estante parada, para não gastar bateria. A do disco para com a música.
+- **Com o movimento reduzido,** a luz fica parada, e as telas trocam na hora, como antes.
+- O banco, os backups, o protocolo de conexão e os projetos Android permanecem iguais aos da 2.3.
+
+**Verificação**
+
+- **As medidas,** contra a 2.3, na mesma máquina, com o processador quatro vezes mais lento, a tela de um celular, 60 álbuns com capa e a mediana de quatro rodadas:
+
+| | 2.3 | 2.4 |
+|---|---|---|
+| Passar 12 CDs, um por vez: trabalho da página | 7,5 s | 3,8 s |
+| … vezes em que ela travou por mais de 50 ms | 10 | 0 |
+| … quadros mostrados sem a parte que dependia da página | 526 | 27 |
+| Pôr um CD para tocar: trabalho da página | 3,0 s | 1,3 s |
+| … a travada maior | 332 ms | 150 ms |
+| O disco girando por 5 s: trabalho da página | 2,3 s | 0,6 s |
+| De Coleção para Tocando: trabalho da página | 0,80 s | 0,45 s |
+| De Tocando para Coleção: a travada maior | 76 ms | 56 ms |
+| Rolar a lista de músicas: trabalho da página | 3,7 s | 2,1 s |
+
+- Abrir o app, rolar os álbuns e o Início e a memória do JavaScript ficaram iguais (0,43 s para abrir, contra 0,44 s).
+- **Quadro a quadro:** cada passagem foi filmada a 60 quadros por segundo, no celular e no computador, e olhada em velocidade normal: a estante, a caixa que abre, a ida e a volta entre Coleção e Tocando, o encarte, o disco puxado e trocado, e a capa que viaja na Clássica.
+- **`tests/passagens.mjs` tem 12 etapas.** São novas a do disco que vai ao mini player, a da caixa que abre para outro CD e a da estante que anda sem a página e para na mão. Com o app da 2.3, cinco das doze falham. O giro sem trabalho por quadro e a luz que balança são conferidos em `tests/fluxo.mjs`.
+- Passaram os grupos sem navegador e os de tela. Três etapas que usam uma pasta vinculada (uma de `e2e` e duas de `repetidas`) não puderam correr: naquele computador, o Chromium fecha sozinho nelas, e também com a 2.3. Uma etapa de `playlists` falha às vezes nas duas versões, em partes que não mudaram.
+- No motor do Safari (WebKit) e no Firefox, a estante anda, a caixa abre, e o disco vai e volta, sem erros.
+
+**Limites da verificação**
+
+- Nada foi conferido num celular de verdade: a fluidez em 120 quadros por segundo, a bateria e a memória.
+- As medidas são de um computador com o processador quatro vezes mais lento e a tela de um celular. Servem para comparar a 2.4 com a 2.3, e não para dizer quantos quadros um celular mostra.

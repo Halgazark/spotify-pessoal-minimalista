@@ -63,6 +63,9 @@
   const visual = $('#fx-visual');
   const books = $('#fx-books');
   const disc = $('.fx-cd');
+  const light = $('.cd-light', disc);
+  const fields = [...fx.querySelectorAll('.fx-field > b')];
+  const slab = $('.fx-slab');
   const cd = V.cd(disc);
   const clock = $('.cd-clock');
   const visor = $('#fx-visor');
@@ -80,7 +83,7 @@
   F.visual = (style) => {
     if (style === UI.settings.visual && !whole && !F.open) return;
     if (style === 'encarte') F.skip();
-    if (seating && style === 'encarte') X.stop(); // o disco que sai não pode passar por cima da Coleção
+    X.stop(); // o que corria ia para a tela de antes: o disco pararia fora do lugar
     F.encarte?.clearReturn();
     if (whole) setWhole(false);
     if (F.open) F.rio.rise(false);
@@ -104,9 +107,19 @@
 
   let opener = null; // quem tinha o foco antes de abrir
   let painted; // id da música desenhada no palco (undefined: nada desenhado ainda)
-  let artHTML = '';
   let fresh = 0; // o nome acabou de mudar
-  /* ---------- palco: capa, título, artistas, cores ---------- */
+  // As cores da capa entram numa camada do fundo por cima da de antes, que se apaga: só a opacidade anda, e a tela não é pintada
+  // de novo a cada quadro.
+  let hues = '';
+  function tint(colors) {
+    if (hues === (hues = colors.join())) return;
+    const [now, next] = fields[0].classList.contains('on') ? fields : [...fields].reverse();
+    colors.forEach((c, i) => next.style.setProperty('--c' + (i + 1), c));
+    next.classList.add('on');
+    now.classList.remove('on');
+    slab.style.setProperty('--c1', colors[0]);
+  }
+  /* ---------- palco: disco, título, artistas, cores ---------- */
   function paint({ opening = false } = {}) {
     const t = current();
     const id = t ? t.id : null;
@@ -114,14 +127,10 @@
     const changed = id !== was;
     painted = id;
     const c = P.ctx;
-    const art = t ? UI.cover(L.coverOf(t), { full: true, hue: u.hueOf(t.album), alt: t.album ? `Capa de ${t.album}` : '', fb: t.cover }) : UI.cover(null);
-    if (art !== artHTML) {
-      artHTML = art;
-      $('#fx-art').outerHTML = art.replace('class="cover', 'id="fx-art" class="cover').replace('loading="lazy" decoding="async"', 'decoding="sync"');
-    }
-    // Em Tocando, o disco de outro CD entra no lugar do que sai. Fora dela, só muda a impressão.
+    // Em Tocando, o disco de outro CD entra no lugar do que sai. No mini player, só muda a impressão, quando ela está pronta; ao abrir
+    // o app, a capa pequena faz as vezes dela por um instante.
     if (!opening && changed && was && t && seen() && !mini() && !whole && !cd.same(t) && X.begin()) exchange(t);
-    else cd.label(t);
+    else cd.label(t, { keep: !opening && mini(), proof: t && mini() ? UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }).replace('loading="lazy" decoding="async"', 'decoding="sync"') : '' });
     deck.classList.toggle('loaded', !!t);
     number();
     const title = t ? t.title : L.tracks.size ? 'Nada tocando' : 'Sua biblioteca está vazia';
@@ -152,10 +161,7 @@
     const link = page && UI.resolve(src.type + ':' + src.id); // a playlist pode já não existir
     const name = src && src.name ? esc(src.name) : '';
     $('#fx-from').innerHTML = !name ? '' : 'de ' + (link ? `<a data-go="${page}" data-id="${esc(src.id)}" tabindex="0" role="link">${name}</a>` : `<b>${name}</b>`);
-    const [c1, c2, c3] = fieldColors(t ? L.coverColor(L.coverOf(t)) : [242, 85, 90], t ? t.album : '');
-    fx.style.setProperty('--c1', c1);
-    fx.style.setProperty('--c2', c2);
-    fx.style.setProperty('--c3', c3);
+    tint(fieldColors(t ? L.coverColor(L.coverOf(t)) : [242, 85, 90], t ? t.album : ''));
     for (const s of ['#fx-like', '#fx-add']) $(s).disabled = !t;
     fx.classList.toggle('quiet', !t);
     seek.setAttribute('aria-disabled', String(!t));
@@ -264,6 +270,8 @@
     }
     kick();
   };
+  // A impressão da música de agora, do começo, sem deixar à vista a do disco de antes.
+  F.relabel = () => cd.label(current(), { changed: true });
   // Sem esperar mais. Um toque em qualquer lugar pula a leitura, e sair de Tocando também. Um botão faz o que ele faz, e a
   // música entra junto.
   // Sair com o CD no fim é tirar o fim da tela.
@@ -283,7 +291,7 @@
   // A impressão do próximo disco já vai ficando pronta.
   const prime = u.debounce(() => {
     const next = L.tracks.get(P.peek(1));
-    if (next && seen() && !mini() && !reduce.matches && !cd.same(next)) V.rotulo.render(V.rotulo.playing(next)).catch(() => {});
+    if (next && seen() && !reduce.matches && !cd.same(next)) V.cd.prepare(V.rotulo.playing(next)).catch(() => {});
   }, 2500);
   function exchange(t) {
     const c = P.ctx;
@@ -335,7 +343,10 @@
     // No limite da fila, o disco oferece resistência. Se o próximo é outro disco, este sai com o dedo; se é uma faixa do mesmo
     // CD, ele só cede um pouco e volta.
     s.dx = s.canMove ? dx : dx * .25;
-    if (!reduce.matches) disc.style.transform = 'translateX(' + (s.other ? dx : s.w * .16 * Math.tanh(s.dx / s.w * 2)) + 'px)';
+    if (reduce.matches) return;
+    const x = s.other ? dx : s.w * .16 * Math.tanh(s.dx / s.w * 2);
+    disc.style.transform = `translateX(${x}px)`;
+    light.style.rotate = x * -.16 + 'deg'; // fora do lugar, o disco pega a luz por outro lado
   }
   deck.addEventListener('pointerdown', (e) => {
     if ((slide && slide.on) || mini() || e.button !== 0 || !e.isPrimary || e.target.closest('.cd-display')) return;
@@ -375,7 +386,7 @@
       else P.prev(true);
     }
     const from = disc.style.transform;
-    disc.style.transform = '';
+    disc.style.transform = light.style.rotate = '';
     if (from && !seating && !reduce.matches && disc.animate) disc.animate([{ transform: from }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
     slide = null;
   }
@@ -427,14 +438,16 @@
     }
     const playing = P.isPlaying() || (reading && !seating);
     deck.classList.toggle('playing', playing);
-    if (painted && !document.hidden && UI.settings.visual === 'tocando' && !F.open && !whole && !reduce.matches) {
+    // O disco gira onde estiver, na bandeja ou no mini player. Na letra inteira, ele não aparece.
+    if (painted && !document.hidden && !whole && !reduce.matches) {
       if (cd.frame(now, playing && !seating, elapsedTime)) busy = true;
     } else cd.freeze();
     W.tick(cur); // no meio de um arrasto, a letra mostra o verso daquele ponto
-    // Só o disco girando e o arrasto pedem todos os quadros.
+    // Só o disco que parte ou freia e o arrasto pedem todos os quadros: girando, ele anda sozinho (cd.js).
     if (document.hidden) return;
     if (busy || dragging) pace.run();
-    else if (playing) pace.later(W.due(100));
+    // O traço do mini player é curto: ele só acorda a tela quando já andou um ponto. O verso continua a mudar na hora dele.
+    else if (playing) pace.later(W.due(mini() ? u.clamp(dur * 1000 / 360, 100, 500) : 100));
   });
   const kick = () => F.on && !UI.cdPage && pace.run();
 
@@ -623,8 +636,8 @@
       it.style.color = getComputedStyle(fx).color;
       X.prop(X.at(it, { left: b.left, top: b.top, width: Math.ceil(b.width) + 1, height: b.height }), fx);
       const k = size / parseFloat(css.fontSize);
-      X.move(it, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: 'none' }], 420, { curve: X.EVEN });
-      X.move(to, [{ opacity: 0 }, { opacity: 0 }], 420);
+      X.move(it, [{ transform: `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${k})` }, { transform: 'none' }], 420, { curve: X.EVEN }).finished.then(() => it.remove(), () => {}); // chegou: o verso de verdade aparece
+      X.move(to, [{ opacity: 0 }, { opacity: 0 }], 420, { fill: 'backwards' });
     } else if (to) X.fade(to, 240, { delay: 120 });
     X.end();
   }
@@ -697,19 +710,15 @@
   /* ---------- mudanças grandes de disposição ---------- */
   // A lista que abre, a letra inteira, o mini player que vira o aparelho: cada parte desliza de onde estava para onde
   // ficou. Mede antes, muda, mede depois e anima só a diferença, com transform (nada se rearranja a cada quadro).
-  // Entre o mini player e Tocando, quem anda é o disco (passagens.js).
+  // Entre o mini player e Tocando, quem anda é o próprio disco, com o nome e os botões (passagens.js).
   function flip(change, parts = [deck, $('.fx-type', fx), seek, ctl, cards]) {
     const small = mini();
     const was = parts.map((el) => el.getBoundingClientRect());
-    const scene = parts[0] === deck && !!painted && F.on && X.begin();
-    const cdAt = scene && disc.getBoundingClientRect();
-    const old = scene && !small && !whole && X.disc();
+    const spots = parts[0] === deck && !!painted && F.on && X.spots(); // antes de encerrar a passagem de antes: o disco pode estar no caminho
+    const scene = spots && X.begin();
     change();
     if (!F.on || reduce.matches || !fx.animate) return;
-    if (scene && small !== mini()) {
-      if (small && !whole) return X.grow(was[0]);
-      if (old && cdAt.width) return X.shrink(cdAt, old);
-    }
+    if (scene && small !== mini() && X.ride(spots)) return X.end();
     // Um movimento ainda no meio (abrir e fechar rápido) falsearia a medida do lugar novo.
     for (const el of parts) for (const a of el.getAnimations()) if (a.id === 'flip') a.cancel();
     parts.forEach((el, i) => {
@@ -832,7 +841,7 @@
       clearTimeout(restT);
       fx.classList.remove('idle');
       slide = null;
-      disc.style.transform = '';
+      disc.style.transform = light.style.rotate = '';
       cd.freeze();
       fx.hidden = true;
       if ($('#np').hidden) $('#app').inert = false;

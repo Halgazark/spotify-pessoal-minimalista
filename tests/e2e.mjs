@@ -1813,7 +1813,7 @@ await step('Modo CD: Procurar acha um CD, Ouvir o toca, com a barra segmentada e
   await page.keyboard.press('Enter');
   await playingTitle('Manhã de Domingo');
   await until(() => V.fluxo.state().visual === 'tocando' && document.querySelector('#fx-seek').getAttribute('aria-valuemax') > 0, null, 15000);
-  const s = await js(() => ({ title: document.querySelector('#fx-title').dataset.text, words: document.querySelectorAll('#fx-title .w').length, sub: document.querySelector('#fx-sub').textContent, c1: document.querySelector('#fx').style.getPropertyValue('--c1') }));
+  const s = await js(() => ({ title: document.querySelector('#fx-title').dataset.text, words: document.querySelectorAll('#fx-title .w').length, sub: document.querySelector('#fx-sub').textContent, c1: document.querySelector('.fx-field .on').style.getPropertyValue('--c1') }));
   ok(s.title === 'Manhã de Domingo' && s.words === 3, 'título: ' + JSON.stringify(s));
   ok(s.sub.includes('Ana Lume') && s.sub.includes('Janela Aberta'), 'artista e álbum: ' + s.sub);
   ok(/^hsl\(/.test(s.c1), 'o fundo devia ganhar a cor da capa: ' + s.c1);
