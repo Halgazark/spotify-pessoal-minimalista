@@ -627,15 +627,25 @@
     const letter = u.norm(by || '').charAt(0).toUpperCase();
     rail.lastElementChild.textContent = key === 'year' ? a.year || '' : /[A-Z]/.test(letter) ? letter : by ? '#' : '';
   }
-  range.addEventListener('input', () => {
-    const far = +range.value;
-    // Atrás do dedo no trilho, a estante nunca fica a mais de três CDs dele.
+  // O dedo no trilho muda de lugar a cada quadro, e cada lugar novo é um caminho novo. Um a cada 60 ms basta: a estante já vai na
+  // velocidade do anterior.
+  let far = -1, rest = 0;
+  function reach() {
+    rest = 0;
+    if (far < 0) return;
+    // Atrás do dedo, a estante nunca fica a mais de três CDs dele.
     here();
     drop();
     pos = u.clamp(pos, far - 3, far + 3);
     touched = !UI.FINE;
     rush = true;
     glide(far, speed);
+    far = -1;
+    rest = setTimeout(reach, 60);
+  }
+  range.addEventListener('input', () => {
+    far = +range.value;
+    if (!rest) reach();
   });
   range.addEventListener('focus', wake);
 
