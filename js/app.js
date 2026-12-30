@@ -24,9 +24,10 @@
   // webArt, webCD e webLyr: a busca de fotos, rótulos e letras, ligada (true), recusada (false) ou ainda sem
   // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js). repeated: a pessoa já
   // soube que há músicas repetidas escondidas. left: o visor do Modo CD mostra o tempo que falta. ruidos: os sons do aparelho.
+  // backupAt: quando saiu o último backup (ms).
   const saveSettings = () => {
-    const { dynColor, webArt, webCD, webLyr, layout, visual, verso, repeated, left, ruidos } = UI.settings;
-    return V.store.setKv('settings', { dynColor, webArt, webCD, webLyr, layout, visual: 'cd:' + visual, verso, repeated, left, ruidos });
+    const { dynColor, webArt, webCD, webLyr, layout, visual, verso, repeated, left, ruidos, backupAt } = UI.settings;
+    return V.store.setKv('settings', { dynColor, webArt, webCD, webLyr, layout, visual: 'cd:' + visual, verso, repeated, left, ruidos, backupAt });
   };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
@@ -301,6 +302,7 @@
     if (el.dataset.go) {
       e.preventDefault();
       UI.touched = true;
+      if (el.closest('.set-list') && el.dataset.id && UI.setPart(el.dataset.id)) return;
       return UI.go({ v: el.dataset.go, id: el.dataset.id }, { from: el });
     }
     const fn = ACT[el.dataset.act];
@@ -486,6 +488,7 @@
     UI.settings.repeated = settings.repeated === true;
     UI.settings.left = settings.left === true;
     UI.settings.ruidos = settings.ruidos === true;
+    UI.settings.backupAt = settings.backupAt > 0 ? settings.backupAt : undefined;
     UI.settings.sorts = (await V.store.kv('sorts', {}, true)) || {};
     await L.load();
     V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada

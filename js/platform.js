@@ -51,7 +51,12 @@
     } catch {
       return UI.toast('Não consegui criar o backup completo. Abra a Trilha de novo e tente outra vez.', { ms: 8000 });
     }
-    if (r === 'saved') return UI.toast('Backup salvo');
+    if (r === 'saved') {
+      UI.settings.backupAt = Date.now();
+      UI.saveSettings();
+      if (UI.route?.v === 'ajustes') UI.refresh();
+      return UI.toast('Backup salvo');
+    }
     if (r === 'declined') return UI.toast('Download cancelado');
     if (r === 'rate_limited') return UI.toast('Já há um download esperando confirmação');
     // Sem downloads neste lugar: oferece copiar o texto.

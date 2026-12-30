@@ -89,11 +89,13 @@
   <footer class="bar" id="bar" aria-label="Player">
     <div class="bar-line" aria-hidden="true"><i id="bar-line"></i></div>
     <div class="bar-now">
-      <button class="bar-art" data-act="open-np" aria-label="Abrir tocando agora" title="Tocando agora (F)"><span class="cover ph" id="bar-art"></span><i data-ic="expand"></i></button>
-      <div class="bar-meta">
-        <button class="bar-title" data-act="open-np" id="bar-title">Nada tocando</button>
-        <div class="bar-sub" id="bar-sub">Escolha uma música</div>
-      </div>
+      <div class="bar-lane"><div class="bar-song" id="bar-song">
+        <button class="bar-art" data-act="open-np" aria-label="Abrir tocando agora" title="Tocando agora (F)"><span class="cover ph" id="bar-art"></span><i data-ic="expand"></i></button>
+        <div class="bar-meta">
+          <button class="bar-title" data-act="open-np" id="bar-title">Nada tocando</button>
+          <div class="bar-sub" id="bar-sub">Escolha uma música</div>
+        </div>
+      </div></div>
       <button class="ib like" id="bar-like" data-act="like-current" aria-label="Curtir" aria-pressed="false" hidden><i data-ic="heart"></i></button>
       <button class="ib" id="bar-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu" title="Adicionar à playlist (A)" hidden><i data-ic="plus"></i></button>
     </div>

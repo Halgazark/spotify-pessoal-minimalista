@@ -348,7 +348,7 @@
   }
   V.on('sync', repaint);
   // Ajustes está na tela, e nada por cima dele: é onde aparece o botão "Permitir o microfone".
-  const rowSeen = () => !!UI.route && UI.route.v === 'ajustes' && !!document.querySelector('#sync-set > details[open]') && !document.getElementById('app').inert;
+  const rowSeen = () => !!UI.route && UI.route.v === 'ajustes' && !!document.getElementById('sync-set') && !document.getElementById('app').inert;
   setInterval(() => {
     repaint(); // "visto há 5 min"
     if (looked && !gear.camera && !gear.microphone && rowSeen()) look(); // um fone ligado sem o navegador avisar
@@ -906,15 +906,8 @@
       joining = false;
     }
   }
-  // Depois de conectar: Ajustes, com a seção à vista (é onde aparece o andamento).
-  function showSection() {
-    if ((V.fluxo?.on && !UI.cdPage) || UI.route?.v !== 'ajustes') UI.go('ajustes');
-    requestAnimationFrame(() => {
-      UI.openSetting('sync');
-      const el = document.getElementById('sync-set');
-      if (el) el.scrollIntoView({ block: 'start', behavior: u.glide() });
-    });
-  }
+  // Depois de conectar: Seus aparelhos à vista (é onde aparece o andamento).
+  const showSection = () => UI.openSetting('sync');
 
   /* ---------- ações (app.js liga os botões) ---------- */
   async function syncNow(id) {
