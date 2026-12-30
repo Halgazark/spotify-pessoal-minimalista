@@ -102,7 +102,7 @@ else {
   // O player pequeno e os Ajustes, na Clássica.
   if (/mini|ajustes/.test(only)) {
     await p.evaluate(async () => { V.fluxo.show(false); await V.ui.playCtx('album:' + [...V.lib.albums.values()].find((a) => a.title === 'Domingo sem Fim').id, { index: 1 }); V.ui.go('inicio'); }); await sleep(2500);
-    const finger = (type, x, y) => p.evaluate(([type, x, y]) => { const el = (window.__on = type === 'touchstart' ? document.elementFromPoint(x, y) : window.__on); const one = new Touch({ identifier: 1, target: el, clientX: x, clientY: y }); const now = type === 'touchend' ? [] : [one]; const e = new TouchEvent(type, { bubbles: true, cancelable: true, touches: now, targetTouches: now, changedTouches: [one] }); Object.defineProperty(e, 'timeStamp', { value: performance.now() }); el.dispatchEvent(e); }, [type, x, y]);
+    const cdp = await p.context().newCDPSession(p); const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type: { touchstart: 'touchStart', touchmove: 'touchMove', touchend: 'touchEnd' }[type], touchPoints: type === 'touchend' ? [] : [{ x, y, id: 1 }] });
     const box = await p.evaluate(() => { const b = document.querySelector('#bar-title').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
     await film('mini', 1900, async (frame) => {
       const drag = async (from, to, n) => { await finger('touchstart', from, box[1]); for (let k = 1; k <= n; k++) { const e = k / n; await finger('touchmove', from + (to - from) * e * (2 - e), box[1]); if (frame) await frame(); } await finger('touchend', to, box[1]); };

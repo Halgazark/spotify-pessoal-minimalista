@@ -1,10 +1,11 @@
 // Um comando anda uma música só (2.8): cada jeito de avançar e de voltar, um de cada vez e vários seguidos, com a música aberta, ainda
 // abrindo, esperando o CD ser lido e no instante em que a de antes acaba. Três toques andam três; uma tecla segurada, uma.
 //
-//   node tests/avancar.mjs                  tudo (um minuto e meio)
-//   node tests/avancar.mjs computador       ou celular
+//   node tests/avancar.mjs                  tudo (dois minutos)
+//   node tests/avancar.mjs computador       ou celular, ouvir (pôr um CD começa da primeira) ou seguir (Próxima segue o CD)
 import { start, ok, PC, PHONE } from './navegador.mjs';
-const t = await start();
+// O arquivo que não abre é de propósito.
+const t = await start({ expected: /ERR_FILE_NOT_FOUND/ });
 
 // Doze músicas de 6 segundos que abrem na hora, em quatro CDs de três. moves: as músicas que entraram desde o último zero().
 const songs = async () => {
@@ -208,7 +209,171 @@ async function celular() {
   await g.close();
 }
 
-const groups = { computador, celular };
+// Pôr um CD para tocar: sempre pela primeira música, também com o aleatório ligado. E as músicas que este navegador não toca.
+async function ouvir() {
+  const g = await t.open('ouvir', PHONE, (c) => c.addInitScript(media));
+  const { js, p } = g;
+  await js(songs);
+  await js(async () => {
+    for (const [name, from] of [['Um', 0], ['Dois', 4], ['Três', 8]]) await V.lib.createPlaylist('Disco ' + name, ids.slice(from, from + 4));
+    V.fluxo.show(true, { instant: true });
+    window.shelf = (name) => { const pl = [...V.lib.playlists.values()].find((x) => x.name === 'Disco ' + name); V.fluxo.visual('encarte'); V.fluxo.encarte.pick('playlist:' + pl.id, false); };
+    window.order = () => V.player.upcoming(Infinity).next.map((id) => ids.indexOf(id) + 1);
+  });
+  const put = async (name, wait = 3600) => {
+    await js((name) => shelf(name), name);
+    await p.waitForTimeout(900);
+    ok((await p.textContent('.cd-name')).includes('Disco ' + name), 'a caixa na frente: ' + (await p.textContent('.cd-name')));
+    await js(() => (moves.length = 0));
+    await p.tap('#cd-caption [data-book="load"]');
+    await p.waitForTimeout(wait);
+  };
+  const now = () => js(() => ({ at: at(), on: V.player.isPlaying(), moves: [...moves], order: order(), shuffle: V.player.shuffle, visor: document.querySelector('#fx-track-number').textContent }));
+  await g.step('Ouvir põe o CD da primeira música, com o aleatório desligado e ligado; ligado, só as outras vêm sorteadas', async () => {
+    await js(() => V.player.setShuffle(false));
+    await put('Um');
+    let s = await now();
+    ok(s.at === 1 && s.on && s.moves.join() === '1' && s.order.join() === '2,3,4', 'desligado: ' + JSON.stringify(s));
+    await js(() => V.player.setShuffle(true));
+    const seen = new Set();
+    for (const [name, first] of [['Dois', 5], ['Três', 9], ['Um', 1], ['Dois', 5], ['Três', 9]]) {
+      await put(name);
+      s = await now();
+      ok(s.at === first && s.on && s.shuffle && s.moves.join() === String(first) && [...s.order].sort((a, b) => a - b).join() === [1, 2, 3].map((k) => first + k).join() && /01 \/ 04/.test(s.visor), name + ': ' + JSON.stringify(s));
+      seen.add(s.order.map((x) => x - first).join());
+    }
+    ok(seen.size > 1, 'as outras não foram sorteadas: ' + [...seen]);
+  });
+  await g.step('“Tocar no aleatório” continua começando por qualquer uma', async () => {
+    const first = new Set();
+    for (let i = 0; i < 12; i++) first.add(await js(() => (V.player.playContext(ids, null, { type: 'songs', id: 'songs', name: 'Músicas' }, { shuffle: true }), at())));
+    ok(first.size > 2, 'começou sempre por ' + [...first]);
+  });
+  await g.step('a música que este navegador não toca fica para trás com um aviso, e o encarte diz qual é', async () => {
+    await js(() => {
+      V.player.setShuffle(false);
+      V.player.pause();
+      for (const n of [5, 7]) V.lib.tracks.get(ids[n - 1]).codec = 'XYZ';
+      const real = V.lib.playable;
+      V.lib.playable = (t) => t.codec !== 'XYZ' && real(t);
+    });
+    await put('Dois');
+    let s = await now();
+    ok(s.at === 6 && s.on && s.moves.join() === '6', 'a primeira que toca: ' + JSON.stringify(s));
+    await g.toast('“Tom 05” foi pulada: este navegador não toca esse formato');
+    await p.tap('#fx-next');
+    await p.waitForTimeout(500);
+    s = await now();
+    ok(s.at === 8 && s.on, 'por cima da outra: ' + JSON.stringify(s));
+    await g.toast('2 músicas foram puladas: este navegador não toca esses formatos');
+    await js(() => shelf('Dois'));
+    await p.waitForTimeout(700);
+    await p.tap('#cd-caption [data-book="open"]');
+    await p.waitForSelector('.cd-row');
+    const rows = await js(() => [...document.querySelectorAll('.cd-row')].map((r) => (r.matches('.off') ? r.querySelector('p').textContent : '')));
+    ok(rows.join('|') === 'XYZ não toca aqui||XYZ não toca aqui|', 'o encarte: ' + rows.join('|'));
+    await g.shot('encarte com faixas que não tocam');
+  });
+  await g.close();
+}
+
+// Desligar o aleatório e tocar em Próxima: ela segue o CD que está no aparelho. Foi assim que a pessoa viu "pular de CD" (2.8).
+async function seguir() {
+  const g = await t.open('seguir', PHONE, (c) => c.addInitScript(media));
+  const { js, p } = g;
+  // Quatro CDs de três faixas, com o álbum, o artista e o número nas etiquetas. Nem o nome nem o artista das faixas segue o CD.
+  await js(async () => {
+    const enc = new TextEncoder();
+    const wav = (hz, tags) => {
+      const [rate, len] = [8000, 48000];
+      const parts = Object.entries(tags).map(([k, v]) => { const b = enc.encode(v + '\0'); const n = b.length + (b.length & 1); const o = new Uint8Array(8 + n); o.set(enc.encode(k)); new DataView(o.buffer).setUint32(4, b.length, true); o.set(b, 8); return o; });
+      const info = parts.reduce((n, x) => n + x.length, 4);
+      const out = new Uint8Array(44 + 8 + info + len * 2), d = new DataView(out.buffer);
+      const w = (o, x) => out.set(enc.encode(x), o);
+      w(0, 'RIFF'); d.setUint32(4, out.length - 8, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+      d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true);
+      w(36, 'LIST'); d.setUint32(40, info, true); w(44, 'INFO');
+      let at = 48; for (const x of parts) { out.set(x, at); at += x.length; }
+      w(at, 'data'); d.setUint32(at + 4, len * 2, true); at += 8;
+      for (let i = 0; i < len; i++) d.setInt16(at + i * 2, Math.sin((i / rate) * hz * 6.2832) * 6000, true);
+      return out;
+    };
+    await V.lib.removeDemo();
+    const dt = new DataTransfer();
+    const name = 'KDAGLBJEHCIF';
+    for (let i = 0; i < 12; i++) dt.items.add(new File([wav(200 + i * 30, { INAM: name[i] + ' canção', IART: 'Banda ' + name[11 - i], IPRD: 'CD ' + 'WZXY'[(i / 3) | 0], ITRK: String((i % 3) + 1) })], `x${name[i]}.wav`, { type: 'audio/wav' }));
+    await V.lib.importEntries(V.lib.fromFileList(dt.files));
+    window.where = (id = V.player.current) => { const a = V.lib.albums.get(V.lib.albumOf.get(id)); return a.title + ' ' + (a.tracks.indexOf(id) + 1) + '/' + a.tracks.length; };
+    V.fluxo.show(true, { instant: true });
+    V.fluxo.visual('tocando');
+    V.player.setVolume(0);
+  });
+  const own = await js(() => [...V.lib.tracks.values()].filter((x) => x.src !== 'demo').map((x) => where(x.id)).sort().join());
+  ok(own === 'CD W 1/3,CD W 2/3,CD W 3/3,CD X 1/3,CD X 2/3,CD X 3/3,CD Y 1/3,CD Y 2/3,CD Y 3/3,CD Z 1/3,CD Z 2/3,CD Z 3/3', 'os CDs do teste: ' + own);
+  const ready = () => g.until(() => V.player.isPlaying() && V.player.isLoaded(), null, 'a música tocar');
+  // De "CD X 2/3", Próxima leva a "CD X 3/3"; da última, à primeira de outro CD.
+  const right = (from, to) => { const [, cd, n, of] = /^(.+) (\d+)\/(\d+)$/.exec(from); return +n < +of ? to === `${cd} ${+n + 1}/${of}` : / 1\/\d+$/.test(to) && !to.startsWith(cd); };
+  const press = async (how, dir = 1) => {
+    if (how === 'botão') await p.tap(dir > 0 ? '#fx-next' : '#fx-prev');
+    else await js((d) => window.keys[d > 0 ? 'nexttrack' : 'previoustrack']({}), dir);
+    await p.waitForTimeout(160);
+  };
+  for (const sort of ['artist', 'title', 'added'])
+    for (const how of ['botão', 'tela bloqueada'])
+      await g.step(`aleatório desligado no Modo CD, ${how}, Músicas por ${sort}: Próxima e Anterior seguem o CD`, async () => {
+        const bad = [];
+        for (let k = 0; k < 4; k++) {
+          await js((sort) => { V.ui.settings.sorts.musicas = sort; V.ui.playCtx('songs', { shuffle: true }); }, sort);
+          await ready();
+          await js(async (k) => { for (let i = 0; i < k; i++) await V.player.next(); }, k);
+          await ready();
+          await p.tap('#fx-shuffle');
+          ok(!await js(() => V.player.shuffle), 'o botão não desligou o aleatório');
+          const path = [await js(() => where())];
+          for (let i = 0; i < 4; i++) { await press(how); path.push(await js(() => where())); if (!right(path.at(-2), path.at(-1))) bad.push(path.slice(-2).join(' → ')); }
+          if (!(await js(() => V.player.ctx.pos))) continue; // a lista deu a volta: não há anterior
+          await press(how, -1);
+          const back = await js(() => where());
+          if (back !== path.at(-2)) bad.push('Anterior: ' + path.at(-1) + ' → ' + back);
+        }
+        ok(!bad.length, bad.join(' | '));
+      });
+  await g.step('desligado na Clássica, ou numa versão antiga: ao abrir o Modo CD, Próxima segue o CD; ao voltar, a lista é a de antes', async () => {
+    const list = () => js(() => V.player.upcoming(Infinity).next.map((id) => where(id)).join());
+    await js(() => { V.fluxo.show(false); V.ui.settings.sorts.musicas = 'title'; V.ui.playCtx('songs', { index: 3 }); V.player.setShuffle(true); V.player.setShuffle(false); });
+    await ready();
+    const before = await list();
+    await js(() => { V.fluxo.show(true, { instant: true }); V.fluxo.visual('tocando'); });
+    const from = await js(() => where());
+    ok(await list() !== before, 'a lista não mudou');
+    await js(() => V.fluxo.show(false));
+    ok(await list() === before, 'a lista da Clássica mudou: ' + before + ' / ' + await list());
+    await js(() => { V.fluxo.show(true, { instant: true }); V.fluxo.visual('tocando'); });
+    await press('botão');
+    const to = await js(() => where());
+    ok(right(from, to), from + ' → ' + to);
+    // O que a pessoa arrumou em "A seguir" não muda.
+    await js(() => { V.fluxo.show(false); V.ui.playCtx('songs', { index: 0 }); V.player.moveAhead(5, 0); });
+    const own = await list();
+    await js(() => V.fluxo.show(true, { instant: true }));
+    ok(await list() === own, 'a fila arrumada mudou');
+  });
+  await g.step('uma playlist e um CD continuam na ordem deles, e o CD para no fim', async () => {
+    await js(async () => { const ids = [...V.lib.tracks.values()].filter((x) => x.src !== 'demo').map((x) => x.id).sort((a, b) => (V.lib.tracks.get(a).title < V.lib.tracks.get(b).title ? -1 : 1)); await V.lib.createPlaylist('Fita', ids); window.tape = 'playlist:' + [...V.lib.playlists.values()].find((x) => x.name === 'Fita').id; V.fluxo.visual('tocando'); V.ui.playCtx(tape, { shuffle: true }); });
+    await ready();
+    await p.tap('#fx-shuffle');
+    ok(await js(() => { const c = V.player.ctx; return c.order.every((x, i) => x === i); }), 'a playlist mudou de ordem');
+    await js(() => { V.ui.playCtx('album:' + [...V.lib.albums.values()].find((a) => a.title === 'CD X').id, { index: 1 }); });
+    await ready();
+    await press('botão');
+    ok(await js(() => where()) === 'CD X 3/3', 'a última do CD');
+    await press('botão');
+    ok(await js(() => where() === 'CD X 3/3' && V.player.over && !V.player.isOn()), 'depois da última, o CD devia parar no fim');
+  });
+  await g.close();
+}
+
+const groups = { computador, celular, ouvir, seguir };
 const want = process.argv.slice(2).filter((x) => groups[x]);
 for (const k of want.length ? want : Object.keys(groups)) await groups[k]();
 await t.done();
