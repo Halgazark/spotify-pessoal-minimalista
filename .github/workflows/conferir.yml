@@ -36,7 +36,10 @@ jobs:
           npx --prefix /tmp/pw playwright install --with-deps chromium
           sudo apt-get install -y -q ffmpeg >/dev/null
           pip install -q mutagen pillow
-      - if: matrix.item == 'e2e'
+      # O Chromium sem janela fecha sozinho ao ler do banco o vínculo de uma pasta; o completo ("cheio") pode não fechar.
+      - if: endsWith(matrix.nome, 'cheio')
+        run: sed -i "s/chromium\.launch({ env/chromium.launch({ channel: 'chromium', env/" tests/navegador.mjs tests/e2e.mjs && grep -c "channel: 'chromium'" tests/navegador.mjs tests/e2e.mjs
+      - if: matrix.item == 'e2e' && !endsWith(matrix.nome, 'cheio')
         run: sed -i "s/^  await step('pasta vinculada/  if (0) await step('pasta vinculada/" tests/e2e.mjs
       - continue-on-error: true
         run: |
