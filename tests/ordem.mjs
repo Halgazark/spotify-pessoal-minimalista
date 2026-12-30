@@ -288,6 +288,7 @@ async function rio() {
     await js(() => { V.ui.settings.visual = 'tocando'; V.fluxo.show(true); V.fluxo.ahead(); });
     await p.waitForTimeout(500);
     ok(await p.locator(C(3)).isVisible(), 'a lista devia estar à vista');
+    list = await ahead(g); // no Modo CD, a coleção inteira toca CD por CD (2.8)
     const now = await js(() => V.player.current);
     await pull(g, C(3), C(1));
     eq(await ahead(g), (list = moved(list, 3, 1)), 'subir duas');
@@ -336,6 +337,7 @@ async function celular() {
       list = await set(g, 2);
       await show();
       await p.waitForTimeout(700);
+      list = await ahead(g); // no Modo CD, a coleção inteira toca CD por CD (2.8)
       await drag(R(2), R(1));
       eq(plain(await ahead(g)), plain(moved(list, 2, 1)), 'subir uma');
       list = await ahead(g);
