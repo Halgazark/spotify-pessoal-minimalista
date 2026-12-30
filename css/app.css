@@ -1520,6 +1520,8 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
    Aqui, os leques e o metal balançam 7 graus para cada lado, juntos, porque a luz é uma só. Quando o disco sai do lugar, a lâmpada fica
    para o outro lado, e o conjunto vira com ele (passagens.js, lean). No mini player, mais longe dela, ele já está virado. */
 .fx:is(.folio, .open) .cd-light { rotate: 21deg; }
+/* Parado, a cor vem do metal, por baixo da tinta, que a segura: o título continua escuro. Girando, os dois se misturam. */
+.cd-light { opacity: .72; transition: opacity .4s; }
 .cd-light i {
   opacity: .7;
   mask-image: radial-gradient(circle closest-side, transparent 17%, #000 40% 93%, transparent 96%);
@@ -1536,6 +1538,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx-art.playing .fx-cd.exposed .cd-rotor { will-change: transform; }
   .fx-cd :is(.cd-optic, .cd-light) { animation: cd-sway 9s infinite paused; }
   .fx-art.playing .fx-cd :is(.cd-optic, .cd-light) { animation-play-state: running; }
+  .fx-art.playing .cd-light { opacity: 1; } /* sem movimento, o título fica à vista também tocando */
 }
 /* Um pêndulo: só para nas duas pontas, e não ao passar pelo meio. */
 @keyframes cd-sway {

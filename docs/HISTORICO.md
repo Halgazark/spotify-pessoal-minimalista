@@ -2044,7 +2044,7 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 - **O reflexo da caixa ficou quase duas vezes mais forte.** Junto da borda, a luz foi de 17% para 30%. Numa capa clara, em que ela quase não aparece, é o resto da tampa que ficou um pouco mais escuro.
 - **Ele atravessa a caixa inteira, também a lombada.** Na 2.5, a luz parava onde a capa começa e parecia impressa nela.
 - **Por dentro, a luz é quase igual,** como o céu numa janela. Antes, ela só brilhava junto da borda, como num botão de vidro desenhado.
-- **As cores do disco também estão mais fortes:** de 50% para 70%.
+- **As cores do disco também estão mais fortes** enquanto ele toca: de 50% para 70%. Parado, ficam nos 50%: num disco de verdade, elas vêm do metal, por baixo da tinta, e não clareiam o título.
 - O caminho do reflexo e o balanço do disco são os da 2.5.
 
 **Como o realismo foi verificado**
