@@ -2,3 +2,4 @@ testes bcf323c892ac6050481eb5cc376e11aef1245e48 v26-cheio situacoes:android
 testes bcf323c892ac6050481eb5cc376e11aef1245e48 v26-cheio e2e
 testes a9ca4ad3aaf3e74a6581e5550118f982009cdcff v251-cheio e2e
 testes bcf323c892ac6050481eb5cc376e11aef1245e48 v26-de-novo situacoes:android
+
