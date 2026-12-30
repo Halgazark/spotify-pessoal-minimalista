@@ -296,6 +296,8 @@
     'sync-stop': (el) => V.devices.stop(el.dataset.id),
   };
 
+  // Enter segurado num botão clica nele sem parar: Próxima e Anterior andam uma música só.
+  document.addEventListener('keydown', (e) => e.repeat && e.key === 'Enter' && e.target.closest?.('[data-act="next"], [data-act="prev"]') && e.preventDefault(), true);
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act],[data-go]');
     if (!el || el.disabled) return;
@@ -409,7 +411,7 @@
       case 'ArrowLeft':
       case 'ArrowRight':
         e.preventDefault();
-        if (e.shiftKey) k === 'ArrowLeft' ? P.prev() : P.next();
+        if (e.shiftKey) e.repeat || (k === 'ArrowLeft' ? P.prev() : P.next()); // segurada, anda uma só
         else P.seek(P.time() + (k === 'ArrowLeft' ? -5 : 5));
         break;
       case 'ArrowUp':

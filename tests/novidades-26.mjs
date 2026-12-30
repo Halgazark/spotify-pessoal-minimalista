@@ -87,27 +87,65 @@ await step('mini player troca nos dois sentidos, ignora um arrasto curto e mant�
   await seek();
   await slide(100);
   ok(await pos() === 0 && !await p.locator('#np').isVisible(), 'não voltou ou abriu Tocando agora');
+  // A música vai com o dedo, e a vizinha vem colada nela.
+  const look = () => js(() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(); const [a, b] = [r('#bar-song'), r('.bar-ghost')]; return { x: Math.round(new DOMMatrix(getComputedStyle(document.querySelector('#bar-song')).transform).e + (parseFloat(getComputedStyle(document.querySelector('#bar-song')).translate) || 0)), gap: a && b ? Math.round(b.left > a.left ? b.left - a.right : a.left - b.right) : null, name: document.querySelector('.bar-ghost .bar-title')?.textContent, n: document.querySelectorAll('.bar-ghost').length }; });
+  const box = await p.locator('#bar-title').boundingBox();
+  const y = box.y + box.height / 2;
+  let seen;
+  await g.swipe(260, y, 160, y, { hold: 60, during: async () => (seen = await look()) });
+  ok(seen.x < -80 && seen.x > -100 && seen.gap === 20 && seen.name === 'Café na Varanda', 'com o dedo: ' + JSON.stringify(seen));
+  await g.playing('Café na Varanda');
+  await p.waitForTimeout(500);
+  ok((seen = await look()).x === 0 && seen.n === 0, 'depois de trocar, sobrou: ' + JSON.stringify(seen));
+  await g.album('Janela Aberta', 0);
+  await g.playing('Manhã de Domingo');
+  await g.swipe(160, y, 300, y, { hold: 60, during: async () => (seen = await look()) });
+  ok(seen.x > 4 && seen.x < 50 && seen.n === 0, 'no começo da fila, devia só ceder: ' + JSON.stringify(seen));
+  await p.waitForTimeout(400);
+  ok(await pos() === 0 && (await look()).x === 0, 'e voltar para o lugar');
   await tap('#bar-title');
   await p.waitForSelector('#np-add');
   await js(() => V.ui.closeNp());
 });
-await step('Ajustes começa compacto, atualiza o resumo e preserva os painéis ao redesenhar', async () => {
+await step('Ajustes é uma lista de nove partes: cada uma abre numa página, e Voltar traz de volta à mesma linha', async () => {
   await js(() => V.ui.go('ajustes'));
-  await p.waitForSelector('#library-set summary');
+  await p.waitForSelector('.set-list');
   await p.waitForTimeout(400);
-  const entries = p.locator('.set-index summary:visible');
-  ok(await entries.count() >= 9 && !await p.locator('.set-index details[open]').count(), 'índice ausente ou já aberto');
-  ok(await entries.evaluateAll(list => list.every(el => el.clientWidth >= el.scrollWidth && el.querySelector('small').textContent)), 'resumo cortado ou vazio');
+  const rows = p.locator('.set-list .lib-item:visible');
+  const names = await rows.locator('.nm').allInnerTexts();
+  ok(names.join() === 'Sua biblioteca,Seus aparelhos,Equalizador,Interface e Modo CD,Reprodução,Letras,Fotos e rótulos de CD,Backup e dados,Aplicativo e sobre', 'as linhas: ' + names);
+  ok(!await p.locator('.set-part').count(), 'uma parte já aberta');
+  ok(await rows.evaluateAll(list => list.every(el => el.clientWidth >= el.scrollWidth && el.offsetHeight >= 56 && el.querySelector('.sb').textContent)), 'linha cortada, baixa ou sem o estado');
   await g.shot('ajustes');
-  await tap('#lyr-set summary');
-  const label = p.locator('#lyr-set small');
-  const old = await label.innerText();
-  await tap('#lyr-set [data-act=toggle-verso]');
-  ok(await label.innerText() !== old, 'resumo sem atualização');
-  await js(() => V.ui.render());
-  ok(await p.locator('#lyr-set [data-act=toggle-verso]').isVisible(), 'a seção fechou sozinha');
-  await tap('#lyr-set summary');
-  ok(!await p.locator('#lyr-set [data-act=toggle-verso]').isVisible(), 'não fechou');
+  const state = () => js(() => document.querySelector('.set-list [data-id=lyr] .sb').textContent);
+  const old = await state();
+  for (const id of ['library', 'sync', 'ui', 'play', 'lyr', 'art', 'backup', 'about']) {
+    await tap(`.set-list [data-id=${id}]`);
+    await p.waitForTimeout(450);
+    const s = await js(() => ({ part: document.querySelector('.set-part')?.dataset.part, list: !!document.querySelector('.set-list'), title: document.querySelector('#top-title').textContent, h1: document.querySelector('#view h1').textContent, back: document.querySelector('#back').checkVisibility() && !document.querySelector('#back').disabled, tab: document.querySelector('.tabs [aria-current]').textContent.trim(), top: document.querySelector('#main').scrollTop, wide: document.querySelector('#main').scrollWidth - innerWidth }));
+    ok(s.part === id && !s.list && s.title === s.h1 && s.back && s.tab === 'Ajustes' && !s.top && s.wide <= 0, id + ': ' + JSON.stringify(s));
+    if (id === 'lyr') {
+      await g.shot('ajustes letras');
+      await tap('#lyr-set [data-act=toggle-lyr]');
+      await js(() => V.ui.render());
+      ok(await p.locator('#lyr-set [data-act=toggle-lyr]').isVisible(), 'a parte fechou ao redesenhar');
+    }
+    if (id === 'about') await tap('#back');
+    else await g.back();
+    await p.waitForTimeout(150);
+    ok(await js((id) => document.activeElement.dataset.id === id && !document.querySelector('.set-part'), id), 'Voltar devia trazer a lista, na linha de ' + id);
+  }
+  ok(await state() !== old, 'o estado na lista não acompanhou a chave');
+});
+await step('quem é levado a uma parte de Ajustes chega à página certa, e ao pedaço certo dela', async () => {
+  for (const [id, part] of [['cd', 'art'], ['erase', 'backup'], ['sync', 'sync'], ['about', 'about']]) {
+    await js((id) => (V.ui.go('inicio'), V.ui.openSetting(id)), id);
+    await p.waitForTimeout(150);
+    const s = await js((id) => ({ part: document.querySelector('.set-part').dataset.part, y: document.getElementById(id + '-set').getBoundingClientRect().top, top: document.querySelector('.top').getBoundingClientRect().bottom, end: document.querySelector('#main').scrollHeight - document.querySelector('#main').clientHeight - document.querySelector('#main').scrollTop }), id);
+    ok(s.part === part && s.y >= s.top - 2 && (s.y < s.top + 90 || s.end < 2), id + ': ' + JSON.stringify(s));
+  }
+  await g.back();
+  ok(await js(() => V.ui.route.v === 'inicio'), 'e Voltar devia trazer a tela de onde veio');
 });
 await g.close();
 
@@ -123,6 +161,37 @@ await pc.step('a Clássica conserva o + e reinicia depois dos 3 s, o atalho no C
   await pc.p.waitForTimeout(500);
   await pc.p.keyboard.press('Shift+ArrowLeft');
   ok(await pc.js(() => V.player.ctx.pos === 0), 'atalho não voltou uma faixa');
+});
+await pc.step('no computador, as partes de Ajustes ficam ao lado da lista, sem encher o Voltar', async () => {
+  const { p, js } = pc;
+  await js(() => { V.fluxo.show(false, { instant: true }); V.ui.go('albuns'); V.ui.go('ajustes'); });
+  await p.waitForTimeout(500);
+  const see = () => js(() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(); const [a, b] = [r('.set-list'), r('.set-part')]; return { part: document.querySelector('.set-part')?.dataset.part, on: [...document.querySelectorAll('.set-list [aria-current]')].map((x) => x.dataset.id).join(), beside: !!a && !!b && a.right < b.left && Math.abs(a.top - b.top) < 12, focus: document.activeElement.dataset.id, wide: document.querySelector('#main').scrollWidth - document.querySelector('#main').clientWidth }; });
+  let s = await see();
+  ok(s.part === 'library' && s.on === 'library' && s.beside && s.wide <= 0, 'ao abrir: ' + JSON.stringify(s));
+  await pc.shot('ajustes no computador');
+  for (const id of ['sync', 'ui', 'lyr', 'about']) {
+    await p.click(`.set-list [data-id=${id}]`);
+    s = await see();
+    ok(s.part === id && s.on === id && s.beside && s.focus === id && s.wide <= 0, id + ': ' + JSON.stringify(s));
+  }
+  await p.click('.set-list [data-id=lyr]');
+  const state = () => js(() => document.querySelector('.set-list [data-id=lyr] .sb').textContent);
+  const old = await state();
+  await p.click('#lyr-set [data-act=toggle-lyr]');
+  await p.waitForTimeout(200);
+  ok(await state() !== old, 'o estado na lista não acompanhou a chave');
+  // Com a janela estreita, uma de cada vez; larga de novo, lado a lado.
+  await p.setViewportSize({ width: 820, height: 820 });
+  await p.waitForTimeout(400);
+  s = await see();
+  ok(s.part === 'lyr' && !s.on && s.wide <= 0, 'estreita: ' + JSON.stringify(s));
+  await p.setViewportSize({ width: 1360, height: 820 });
+  await p.waitForTimeout(400);
+  s = await see();
+  ok(s.part === 'lyr' && s.on === 'lyr' && s.beside, 'larga de novo: ' + JSON.stringify(s));
+  await p.keyboard.press('Alt+ArrowLeft');
+  ok(await js(() => V.ui.route.v === 'albuns'), 'Voltar devia sair de Ajustes de uma vez');
 });
 await pc.close();
 await t.done();

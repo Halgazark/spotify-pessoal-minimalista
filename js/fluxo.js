@@ -491,7 +491,7 @@
   }
   deck.addEventListener('pointerdown', (e) => {
     if ((slide && slide.on) || mini() || e.button !== 0 || !e.isPrimary || e.target.closest('.cd-display')) return;
-    slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, on: false, dx: 0, dir: 0, hist: [], calm: wasIdle, touch: e.pointerType !== 'mouse' };
+    slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, track: P.current, on: false, dx: 0, dir: 0, hist: [], calm: wasIdle, touch: e.pointerType !== 'mouse' };
   });
   deck.addEventListener('pointermove', (e) => {
     const s = slide;
@@ -522,7 +522,8 @@
     const [t1, d1] = s.hist[s.hist.length - 1];
     const speed = t1 > t0 && e.timeStamp - t1 < 90 ? (d1 - d0) / (t1 - t0) : 0; // px por ms, no fim do gesto
     const enough = Math.abs(s.dx) > s.w * 0.28 || (Math.abs(speed) > 0.45 && Math.abs(s.dx) > 20 && Math.sign(speed) === Math.sign(s.dx));
-    if (ok && enough && s.canMove && P.peek(s.dir)) {
+    // A música acabou com o dedo no disco: a troca que ele pedia já aconteceu.
+    if (ok && enough && s.canMove && s.track === P.current && P.peek(s.dir)) {
       if (s.dir > 0) P.next();
       else P.prev(true);
     }

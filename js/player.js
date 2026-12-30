@@ -407,14 +407,13 @@
   }
 
   // A música parou no meio. A saída de som falha quando um fone desliga ou o Windows troca de saída, e costuma voltar em
-  // instantes: tenta de novo, do mesmo ponto, esperando cada vez um pouco mais. Um arquivo ganha uma nova tentativa só (ele
-  // pode ter mudado desde que foi aberto).
+  // instantes: tenta de novo, do mesmo ponto, esperando cada vez um pouco mais. Um arquivo ganha uma nova tentativa só, também
+  // quando falha ao abrir: ele pode ter mudado, ou o celular estava sem fôlego, e pular a música seria andar duas.
   const WAITS = [300, 1000, 2000, 4000, 8000, 10000];
   function broke(why, at) {
     hurry();
     const id = P.current;
     const t = L.tracks.get(id);
-    const again = placed || why === 'sound'; // sem nem ter aberto, não adianta insistir
     loadedId = null;
     loadedFile = null;
     placed = false;
@@ -424,7 +423,7 @@
     redo.at = at;
     const wait = why === 'sound' ? WAITS[redo.n] : redo.n ? undefined : 0;
     redo.n++;
-    if (!again || wait === undefined) return void (why === 'sound' ? stop(t, why) : failed(t, why));
+    if (wait === undefined) return void (why === 'sound' ? stop(t, why) : failed(t, why));
     failedToken = token; // o play() que ainda esperava é da mesma falha
     const my = token;
     P.loading = true;
@@ -475,9 +474,14 @@
   const here = (c) => c.ids[c.order[c.pos]];
   // A música acabou, pelo evento ended ou pela vigia (o <audio> que empaca no fim): a próxima, e o timer "no fim da música".
   function finished() {
+    alone = performance.now();
     next(false);
     if (P.nap && P.nap.end) rest(); // a próxima já fica na tela, pausada
   }
+  // Um comando, uma música (2.8). Quem pede a próxima no instante em que a de agora acaba queria sair dela, e ela já saiu: em menos
+  // de 400 ms, ninguém viu a seguinte entrar para não a querer.
+  let alone = -Infinity; // quando a música trocou sem ninguém pedir
+  const passed = () => performance.now() - alone < 400;
   const note = (c, id) => (c.past = [...c.past.filter((x) => x !== id), id]);
   function go(pos, autoplay = true, o) {
     const c = P.ctx;
@@ -615,8 +619,10 @@
     listened = 0;
   }
 
+  const jumped = new Set();
   // quiet: a lista acabou porque a última música saiu da biblioteca, e não porque tocou até o fim. Não há o que anunciar.
   async function next(manual = true, quiet = false) {
+    if (manual && passed()) return;
     if (P.over && !P.queue.some(ok)) return manual ? play() : undefined; // depois do fim, a próxima é a primeira
     if (manual) fresh();
     const o = { ask: manual };
@@ -634,7 +640,16 @@
     }
     const c = P.ctx;
     const pos = c ? findFrom(c.pos + 1, 1) : -1;
-    if (pos >= 0) return go(pos, true, o);
+    if (pos >= 0) {
+      // As que este navegador não toca ficam no caminho: a pessoa fica sabendo, uma vez de cada, por que ele andou mais de uma.
+      for (let p = c.pos + 1; p < pos; p++) {
+        const t = L.tracks.get(c.ids[c.order[p]]);
+        if (!t || bad.has(t.id) || shut.has(t.rootId) || jumped.has(t.id)) continue;
+        jumped.add(t.id);
+        news.push({ track: t, code: L.available(t) ? 'codec' : 'session' });
+      }
+      return go(pos, true, o);
+    }
     const lives = !!c && c.ids.some(ok);
     const again = lives && P.repeat === 'all';
     // A lista não acabou: as que faltam é que não abrem. Fica na primeira delas, que ganha a última chance (search para nela).
@@ -1047,14 +1062,22 @@
         navigator.mediaSession.setPositionState({ duration: d, playbackRate: audio.playbackRate || 1, position: Math.min(audio.currentTime, d) });
     } catch {}
   }, 1000);
+  // Há fone e carro que mandam o mesmo comando duas vezes, e uma tecla de mídia segurada repete sozinha. Dois toques de verdade
+  // ficam a mais de 110 ms um do outro.
+  let press = { at: -Infinity };
+  function pressed(what) {
+    const was = press;
+    press = { what, at: performance.now() };
+    return was.what !== what || press.at - was.at > 110;
+  }
   try {
     const ms = navigator.mediaSession;
     const H = {
       play: () => play(),
       pause: () => pause(),
       stop: () => pause(),
-      previoustrack: () => prev(),
-      nexttrack: () => next(),
+      previoustrack: () => pressed('prev') && prev(),
+      nexttrack: () => pressed('next') && next(),
       seekto: (d) => seek(d.seekTime),
       seekbackward: (d) => seek(time() - ((d && d.seekOffset) || 10)),
       seekforward: (d) => seek(time() + ((d && d.seekOffset) || 10)),

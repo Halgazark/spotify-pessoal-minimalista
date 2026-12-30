@@ -192,15 +192,17 @@ async function celular() {
   const tap = (g, s) => () => g.p.tap(s);
   const swipe = (g, sel, dir, o) => async () => {
     const b = await g.p.locator(sel).boundingBox();
-    const [x, y] = [b.x + b.width * (dir < 0 ? .85 : .15), b.y + b.height * .35];
-    await g.swipe(x, y, x + dir * b.width * .6, y, o);
+    const [from, far] = o.from ? [o.from[dir < 0 ? 0 : 1], 130] : [b.width * (dir < 0 ? .85 : .15), b.width * .6];
+    await g.swipe(b.x + from, b.y + b.height * .35, b.x + from + dir * far, b.y + b.height * .35, o);
   };
+  const [slow, fast] = [{ steps: 8, pace: 8 }, { steps: 3 }];
+  const mini = { from: [150, 20] }; // da capa ao nome: os botões da barra têm os gestos deles
   const { g } = await group('celular', PHONE, (g) => ({
     'os botões do Modo CD': { show: () => { V.ui.settings.visual = 'tocando'; V.fluxo.show(true, { instant: true }); V.fluxo.visual('tocando'); }, next: tap(g, '#fx-next'), prev: tap(g, '#fx-prev') },
-    'arrastar o disco': { show: () => {}, next: swipe(g, '#fx-deck', -1, { steps: 8, pace: 8 }), prev: swipe(g, '#fx-deck', 1, { steps: 8, pace: 8 }) },
-    'um arrasto rápido no disco': { show: () => {}, next: swipe(g, '#fx-deck', -1, { steps: 3 }), prev: swipe(g, '#fx-deck', 1, { steps: 3 }) },
-    'arrastar o mini player': { show: () => { V.fluxo.show(false, { instant: true }); V.ui.go('inicio'); }, next: swipe(g, '#bar .bar-now', -1, { steps: 8, pace: 8 }), prev: swipe(g, '#bar .bar-now', 1, { steps: 8, pace: 8 }) },
-    'um arrasto rápido no mini player': { show: () => {}, next: swipe(g, '#bar .bar-now', -1, { steps: 3 }), prev: swipe(g, '#bar .bar-now', 1, { steps: 3 }) },
+    'arrastar o disco': { show: () => {}, next: swipe(g, '#fx-deck', -1, slow), prev: swipe(g, '#fx-deck', 1, slow) },
+    'um arrasto rápido no disco': { show: () => {}, next: swipe(g, '#fx-deck', -1, fast), prev: swipe(g, '#fx-deck', 1, fast) },
+    'arrastar o mini player': { show: () => { V.fluxo.show(false, { instant: true }); V.ui.go('inicio'); }, next: swipe(g, '#bar', -1, { ...slow, ...mini }), prev: swipe(g, '#bar', 1, { ...slow, ...mini }) },
+    'um arrasto rápido no mini player': { show: () => {}, next: swipe(g, '#bar', -1, { ...fast, ...mini }), prev: swipe(g, '#bar', 1, { ...fast, ...mini }) },
     'os botões de Tocando agora': { show: () => V.ui.openNp('cover'), next: tap(g, '#np [data-act="next"]'), prev: tap(g, '#np [data-act="prev"]') },
   }));
   await g.close();
