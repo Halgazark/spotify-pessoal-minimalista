@@ -494,6 +494,43 @@
   // A música da lista já começou? Não, quando a lista acabou e está parada no começo da volta seguinte.
   const begun = () => P.fromQueue || isOn() || time() > 0;
 
+  // A ordem da lista, sem sorteio. No Modo CD, uma que mistura CDs toca um de cada vez, na ordem em que eles aparecem nela: Próxima
+  // segue o CD que está no aparelho (2.8). As músicas sem álbum ficam na ordem da lista.
+  function row(c, byDisc) {
+    if (!byDisc) return [...c.ids.keys()];
+    const cds = new Map(), at = new Map();
+    c.ids.forEach((id, i) => {
+      const cd = L.albumOf.get(id);
+      if (!cds.has(cd)) {
+        cds.set(cd, []);
+        const a = L.albums.get(cd);
+        if (a && !a.loose) a.tracks.forEach((x, k) => at.set(x, k));
+      }
+      cds.get(cd).push(i);
+    });
+    const nth = (i) => at.get(c.ids[i]) ?? 0;
+    return [...cds.values()].flatMap((cd) => cd.sort((a, b) => nth(a) - nth(b)));
+  }
+  // Põe a lista nessa ordem, sem trocar a música em que ela está.
+  function lineUp(c, byDisc) {
+    const cur = c.order[c.pos] ?? -1;
+    c.order = row(c, byDisc);
+    c.pos = cur < 0 ? cur : c.order.indexOf(cur);
+  }
+  const discs = () => !!V.fluxo?.on;
+  const library = (src) => src?.type === 'songs'; // a coleção inteira, que ninguém escolheu música por música
+  // O Modo CD abriu ou fechou: a coleção inteira passa a tocar como ele pede. Uma lista arrumada em "A seguir" fica como está.
+  function arrange() {
+    const c = P.ctx;
+    if (P.shuffle || !c || !library(c.src)) return;
+    const was = row(c, !discs());
+    if (was.some((i, p) => i !== c.order[p])) return;
+    lineUp(c, discs());
+    if (!was.some((i, p) => i !== c.order[p])) return;
+    V.emit('queue');
+    persist();
+  }
+
   // A ordem do aleatório, um sorteio puro: antes de pos, o que já tocou nesta volta; em pos, a música cur (a posição dela na
   // lista; sem ela, a primeira sorteada); depois, as que faltam. Cada uma entra uma vez só, mesmo que a lista a tenha duas.
   // rest: ids que já esperavam a vez, e continuam na mesma ordem entre eles (a pessoa pode ter arrumado).
@@ -565,6 +602,9 @@
       const was = before.shuffle && before.ctx;
       if (picked && was && src && was.src && was.src.type === src.type && was.src.id === src.id) choose(c, index, was);
       else deal(c, index);
+    } else if (discs() && library(src)) {
+      lineUp(c, true);
+      if (!picked) c.pos = 0;
     }
     P.ctx = c;
     let pos = c.pos;
@@ -956,10 +996,7 @@
         deal(c, cur);
         if (cur < 0) c.pos--;
       }
-      else {
-        c.order = [...c.ids.keys()];
-        c.pos = cur;
-      }
+      else lineUp(c, discs() && !['album', 'playlist', 'liked', 'mix'].includes(c.src?.type));
     }
     V.emit('mode');
     V.emit('queue');
@@ -1318,7 +1355,7 @@
 
   Object.assign(P, {
     unlock, playContext, next, prev, peek, rewind, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
-    playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, sleepIn, level, restore, isPlaying, isOn, time, duration, retry, flush,
+    playAhead, removeAhead, moveAhead, upcoming, setShuffle, arrange, cycleRepeat, setVolume, toggleMute, setRG, sleepIn, level, restore, isPlaying, isOn, time, duration, retry, flush,
     isBusy: () => wants || P.interrupted, // também no instante entre uma música e outra
     isLoaded,
     currentFile: () => loadedId === P.current ? loadedFile : null,

@@ -88,12 +88,14 @@ await step('mini player troca nos dois sentidos, ignora um arrasto curto e mant�
   await slide(100);
   ok(await pos() === 0 && !await p.locator('#np').isVisible(), 'não voltou ou abriu Tocando agora');
   // A música vai com o dedo, e a vizinha vem colada nela.
-  const look = () => js(() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(); const [a, b] = [r('#bar-song'), r('.bar-ghost')]; return { x: Math.round(new DOMMatrix(getComputedStyle(document.querySelector('#bar-song')).transform).e + (parseFloat(getComputedStyle(document.querySelector('#bar-song')).translate) || 0)), gap: a && b ? Math.round(b.left > a.left ? b.left - a.right : a.left - b.right) : null, name: document.querySelector('.bar-ghost .bar-title')?.textContent, n: document.querySelectorAll('.bar-ghost').length }; });
+  const look = () => js(() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(); const [a, b] = [r('#bar-song'), r('.bar-ghost')]; return { x: Math.round(new DOMMatrix(getComputedStyle(document.querySelector('#bar-song')).transform).e + (parseFloat(getComputedStyle(document.querySelector('#bar-song')).translate) || 0)), gap: a && b ? Math.round(b.left > a.left ? b.left - a.right : a.left - b.right) : null, name: document.querySelector('.bar-ghost .bar-title')?.textContent, n: document.querySelectorAll('.bar-ghost').length, like: Math.round(r('#bar-like').left), lane: Math.round(r('.bar-lane').right), step: b ? Math.round(10 * Math.abs(r('.bar-ghost .bar-title').top - r('#bar-title').top) + 10 * Math.abs(r('.bar-ghost .bar-title').height - r('#bar-title').height)) / 10 : 0 }; });
+  const still = await look();
   const box = await p.locator('#bar-title').boundingBox();
   const y = box.y + box.height / 2;
   let seen;
   await g.swipe(260, y, 160, y, { hold: 60, during: async () => (seen = await look()) });
   ok(seen.x < -80 && seen.x > -100 && seen.gap === 20 && seen.name === 'Café na Varanda', 'com o dedo: ' + JSON.stringify(seen));
+  ok(seen.like === still.like && seen.lane <= seen.like && still.lane > still.like - 8 && seen.step < .5, 'os botões ficam no lugar, e a vizinha entra na mesma altura, antes deles: ' + JSON.stringify([still, seen]));
   await g.playing('Café na Varanda');
   await p.waitForTimeout(500);
   ok((seen = await look()).x === 0 && seen.n === 0, 'depois de trocar, sobrou: ' + JSON.stringify(seen));
@@ -133,7 +135,8 @@ await step('Ajustes é uma lista de nove partes: cada uma abre numa página, e V
     if (id === 'about') await tap('#back');
     else await g.back();
     await p.waitForTimeout(150);
-    ok(await js((id) => document.activeElement.dataset.id === id && !document.querySelector('.set-part'), id), 'Voltar devia trazer a lista, na linha de ' + id);
+    // Pela seta, o foco fica nela, como nas outras telas.
+    ok(await js((id) => (id === 'about' || document.activeElement.dataset.id === id) && !!document.querySelector('.set-list') && !document.querySelector('.set-part'), id), 'Voltar devia trazer a lista, na linha de ' + id);
   }
   ok(await state() !== old, 'o estado na lista não acompanhou a chave');
 });
@@ -181,8 +184,8 @@ await pc.step('no computador, as partes de Ajustes ficam ao lado da lista, sem e
   await p.click('#lyr-set [data-act=toggle-lyr]');
   await p.waitForTimeout(200);
   ok(await state() !== old, 'o estado na lista não acompanhou a chave');
-  // Com a fila aberta numa janela média, uma de cada vez; sem ela, lado a lado de novo.
-  await p.setViewportSize({ width: 1000, height: 820 });
+  // Com a fila aberta ao lado numa janela média, uma de cada vez; sem ela, lado a lado de novo.
+  await p.setViewportSize({ width: 1200, height: 820 });
   await js(() => V.ui.toggleQueue(true));
   await p.waitForTimeout(400);
   s = await see();

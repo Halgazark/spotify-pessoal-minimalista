@@ -2681,14 +2681,14 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
   .cd-page .hist { display: flex; }
   .cd-page #fwd { display: none; }
   .cd-page .top-act { gap: 0; }
-  .bar-title { min-height: 24px; }
+  .bar-title { min-height: 24px; line-height: 24px; }
   .bar-sub { line-height: 24px; }
   .bar-sub a { padding-block: 4px; }
 }
 @media (max-width: 759px) {
   #bar-add { display: none; }
   .bar { touch-action: pan-y pinch-zoom; }
-  .bar-lane { flex: 1; min-width: 0; }
+  .bar-lane { display: block; flex: 1; min-width: 0; }
   .bar-song, .bar-ghost { display: flex; align-items: center; }
   .bar-meta { flex: 1; min-width: 0; }
   /* No gesto, a música que sai passa pela borda da tela, e a que entra aparece antes dos botões (ui.js). */

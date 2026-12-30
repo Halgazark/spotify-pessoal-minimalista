@@ -2149,7 +2149,7 @@ Incorporar as propostas de atualização do player, exceto a 8 e a 11, preservan
 
 ## Versão 2.8
 
-**Pedido.** Refazer também o player pequeno e os Ajustes da 2.6, como no estudo (ideias 15 e 16). Depois, usando a 2.7: “quando eu avançava faixa, às vezes avança várias”, no Modo CD; e “quando eu clicasse para ouvir um CD ele começasse da primeira música”, porque alguns CDs nunca ouvidos abriam em outra.
+**Pedido.** Refazer também o player pequeno e os Ajustes da 2.6, como no estudo (ideias 15 e 16). Depois, usando a 2.7: “quando eu avançava faixa, às vezes avança várias”, no Modo CD; e “quando eu clicasse para ouvir um CD ele começasse da primeira música”, porque alguns CDs nunca ouvidos abriam em outra. O aleatório estava ligado; ao desligá-lo, “fui pular de faixa e pulou de CD”.
 
 **Por que avançava várias**
 
@@ -2162,17 +2162,22 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 - **Shift + seta**, ou **Enter** num botão de avançar, ficava segurado: até doze músicas;
 - um arquivo falhava uma vez ao abrir: era saltado sem outra tentativa.
 
+**Por que pulava de CD**
+
+**Tocar tudo no aleatório** põe a coleção inteira na lista. Desligar o aleatório mantinha essa lista e devolvia a ordem dela, a da tela **Músicas**: por nome, por data ou pelo artista de cada faixa. A música seguinte podia ser de outro CD, com o visor mostrando a faixa 2 de 12.
+
 **O que mudou**
 
 - **Um comando anda uma música.** Os quatro últimos casos têm conserto na causa. Três toques rápidos continuam andando três.
 - **Ouvir começa da primeira música**, na ordem do disco e da faixa. Com o aleatório ligado, só as outras vêm sorteadas. O CD que já está no aparelho continua de onde estava, e tocar numa faixa do encarte continua tocando essa faixa.
+- **Próxima segue o CD do aparelho.** No Modo CD, sem o aleatório, a coleção inteira toca um CD de cada vez, faixa por faixa. Depois da última, vem o CD seguinte da lista. Num CD posto com **Ouvir**, ele para no fim, como antes. Vale para o botão, o disco, o fone e a tela bloqueada. Quem já estava com o aleatório desligado pela 2.7 também passa a seguir o CD ao abrir a 2.8. Na Clássica, a lista continua na ordem dela.
 - **A música que não toca neste navegador diz isso**: um aviso, uma vez de cada, quando fica para trás, e uma linha apagada no encarte, com o motivo.
-- **Mini player (15).** A capa e o nome acompanham o dedo inteiros, e a música seguinte entra ao lado, com a capa e o nome dela, pelo mesmo gesto. Solto no meio, volta. Na ponta da lista, resiste. Só anda uma por gesto, e só se a música ainda for a do começo dele.
+- **Mini player (15).** A capa e o nome acompanham o dedo, e a música seguinte entra ao lado, com a capa e o nome dela, pelo mesmo gesto. Solto no meio, volta. Na ponta da lista, resiste. Só anda uma por gesto, e só se a música ainda for a do começo dele.
 - **Ajustes (16).** Uma lista curta de nove linhas, cada uma com o estado do momento, e cada parte numa página própria, com Voltar para a mesma linha. No computador, a lista fica à esquerda e a parte, à direita. A sanfona da 2.6 saiu.
 
 **Verificação**
 
-- `avancar` (nova, 18 etapas) falha na 2.7 nos casos acima e passa aqui. `novidades-26` confere o mini player com o dedo e as nove partes de Ajustes, no celular e no computador.
+- `avancar` (nova, 26 etapas) falha na 2.7 nos casos acima e passa aqui. `novidades-26` confere o mini player com o dedo e as nove partes de Ajustes, no celular e no computador.
 - A bateria geral, no Chromium.
 
 **Limites**

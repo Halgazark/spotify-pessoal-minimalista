@@ -963,6 +963,7 @@
     if (on === F.on) return;
     UI.closeMenu();
     F.on = on;
+    P.arrange();
     if (on) {
       if (!$('#np').hidden) UI.closeNp(true);
       opener = document.activeElement;
