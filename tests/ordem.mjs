@@ -364,7 +364,8 @@ async function celular() {
       await touch('touchEnd');
       await p.waitForTimeout(260);
       const now = plain(await ahead(g));
-      const to = now.indexOf(plain(list)[1]);
+      const it = plain(list)[1]; // a mesma música pode estar também mais adiante, na lista
+      const to = [now.lastIndexOf(it), now.indexOf(it)].find((k) => String(plain(moved(list, 1, k))) === String(now)) ?? now.indexOf(it);
       ok(to > 5, `a música devia ter descido bastante: ficou em ${to}`);
       eq(now, plain(moved(list, 1, to)), 'só ela muda de lugar');
     });
