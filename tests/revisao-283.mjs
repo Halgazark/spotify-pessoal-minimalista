@@ -92,7 +92,7 @@ for (const [label, opts] of [['computador', PC], ['celular', PHONE]]) {
     await g.js(async () => {
       V.ui.settings.sorts.musicas = 'title';
       V.fluxo.show(true, { instant: true });
-      V.fluxo.goTo({ v: 'musicas' });
+      V.ui.go({ v: 'musicas' }, { page: true });
       await V.u.sleep(700);
     });
     for (const n of ['Cinco', 'Dois', 'Quatro']) await g.p.locator(`#view .tr[data-id="${await g.js((n) => id(n), n)}"]`).first().click({ modifiers: ['Control'], position: { x: 8, y: 8 } });

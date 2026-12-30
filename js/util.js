@@ -334,7 +334,7 @@
   // aparelhos (listen, removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela completa no AGENTS.md.
   const bus = new EventTarget();
   // A versão da Trilha: Ajustes → Aplicativo e sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
-  V.versao = '2.8.2';
+  V.versao = '2.8.3';
   // O endereço do site desta edição, e se ela é a dos amigos. Os dois ficam no index.html, o único arquivo do app que
   // tools/empacotar.py --site muda na cópia que vai para o site deles. Nos testes sem página, ficam vazios.
   const head = (sel, attr) => (typeof document === 'undefined' ? null : document.querySelector?.(sel)?.getAttribute(attr)) || '';

@@ -2210,3 +2210,37 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 **Verificação.** `tests/ouvir-cd.mjs` mede cada som com o peso que o ouvido dá a cada frequência, inteiro e só com o que sai do alto-falante de um celular, e passa os CDs no dedo, num arremesso e pelo teclado sem ouvir nada. O que já conferia segue valendo: com a música tocando, nada soa.
 
 **O que não foi.** O volume num celular de verdade: quem o julga é a pessoa.
+
+## Versão 2.8.3
+
+**O pedido.** "Faça uma busca ampla por bugs e problemas no app", com a 2.8.2 no ar.
+
+**Como foi procurado.** O código de tocar, da biblioteca, da sincronização, do uso sem internet e das telas foi lido inteiro. Um teste que toca ao acaso (`tests/estresse.mjs`) ganhou, numa cópia de trabalho, o Modo CD em cinco formatos de tela e a biblioteca vazia, e deu mais de 18 mil toques. Cada erro foi repetido na 2.8.2 antes de ser corrigido.
+
+**O que estava errado, e como ficou**
+
+- **Uma música corrigida no computador virava duas no celular** (desde a 2.5.2). Com o conteúdo diferente, a cópia do celular era tomada por outra música: a versão corrigida chegava ao lado da antiga. Pior: até os dois se conectarem direto, uma playlist mudada no celular **perdia essa música no computador**, e a curtida e a escuta feitas ali não chegavam. Agora a corrigida entra no lugar da antiga, com a curtida, a contagem, o lugar nas playlists e a letra escolhida no celular. Quem já tinha as duas fica com uma só na próxima conexão direta. Vale com a 2.8.3 nos dois aparelhos; com ela num só, nada piora.
+- **Com nada tocado ainda, Tocar ignorava a fila.** Quem punha músicas na fila e apertava **Tocar** ouvia outra, da biblioteca, antes delas. Agora começa pela fila.
+- **Ouvir num CD que este navegador não toca** (só com ALAC, por exemplo) fazia a cena toda, e a tela ia para **Tocando** com o CD de antes. Agora só aparece o aviso com o motivo, e nada sai do lugar.
+- **"Abrir com" e uma seleção de Músicas, no Modo CD,** seguiam a ordem dos CDs, e não a escolhida. Abrindo três arquivos, um podia não tocar. Desde a 2.8, só a coleção inteira devia tocar assim.
+- **Ver músicas de exemplo** demora um instante, e trazia de volta para o Início quem já tinha ido para outra tela.
+
+**Nos testes**
+
+- `segundo-plano` conferia se a página estava escondida sem esperar o navegador avisar: falhava em 7 de 8 voltas na máquina de testes. Agora espera. `navegar` também espera a barra do alto acabar de trocar de nome.
+- A etapa de pasta vinculada fecha o Chromium de teste, também numa página em branco. No Chrome 159 e no Edge 159 de verdade, a mesma leitura funciona, e as 108 etapas de `e2e` passam.
+- A Trilha foi exercitada no **Firefox** pela primeira vez: importar, todas as telas, tocar, Modo CD, equalizador e recarregar, no computador e no celular.
+
+**Ficou como estava, de propósito**
+
+| O que | Por quê |
+| --- | --- |
+| Os botões de tocar da Clássica começam por uma sorteada com o aleatório ligado | O pedido da 2.8 foi sobre pôr um CD. É escolha da pessoa |
+| A primeira leitura de uma pasta grande lê cada arquivo inteiro | É a conferência da 2.5.2. Em 12 arquivos de 30 MB, 363 MB lidos, contra 3 MB na 2.5.1 |
+| Música que entrou antes da 2.5.2 não tem essa conferência | Uma correção feita nela no computador não chega ao celular |
+| Adicionar outra pasta interrompe a que está entrando | Um aviso diz isso. A regra é antiga (`docs/ARQUITETURA.md`, 3) |
+| Um nome de 300 letras sem nenhum espaço passa por cima do visor | Só acontece com um nome inventado |
+
+**Verificação.** `tests/sync.test.mjs` ganhou 11 conferências, e `tests/revisao-283.mjs` é nova; as duas falham na 2.8.2. A bateria inteira, e `aparelhos` com a 2.8.2 em cada um dos lados.
+
+**O que não foi.** Um celular de verdade, com fone sem fio e tela bloqueada, e o iPhone.
