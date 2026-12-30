@@ -99,5 +99,21 @@ else {
   await p.evaluate(() => { const ids = [...V.lib.albums.values()].flatMap((a) => a.tracks.slice(0, 1)); return V.player.playContext(ids, 0, { type: 'songs', id: 'songs', name: 'Músicas' }); }); await sleep(2600);
   const x0 = size === 'celular' ? 230 : 720, x1 = size === 'celular' ? 90 : 520, y = 260;
   await film('arrastar', 2200, async (frame) => { await send('pointerdown', x0, y); for (let k = 1; k <= 16; k++) { await send('pointermove', x0 + (x1 - x0) * k / 16, y); if (frame) await frame(); } await send('pointerup', x1, y); }, 3);
+  // O player pequeno e os Ajustes, na Clássica.
+  if (/mini|ajustes/.test(only)) {
+    await p.evaluate(async () => { V.fluxo.show(false); await V.ui.playCtx('album:' + [...V.lib.albums.values()].find((a) => a.title === 'Domingo sem Fim').id, { index: 1 }); V.ui.go('inicio'); }); await sleep(2500);
+    const finger = (type, x, y) => p.evaluate(([type, x, y]) => { const el = (window.__on = type === 'touchstart' ? document.elementFromPoint(x, y) : window.__on); const one = new Touch({ identifier: 1, target: el, clientX: x, clientY: y }); const now = type === 'touchend' ? [] : [one]; const e = new TouchEvent(type, { bubbles: true, cancelable: true, touches: now, targetTouches: now, changedTouches: [one] }); Object.defineProperty(e, 'timeStamp', { value: performance.now() }); el.dispatchEvent(e); }, [type, x, y]);
+    const box = await p.evaluate(() => { const b = document.querySelector('#bar-title').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+    await film('mini', 1900, async (frame) => {
+      const drag = async (from, to, n) => { await finger('touchstart', from, box[1]); for (let k = 1; k <= n; k++) { const e = k / n; await finger('touchmove', from + (to - from) * e * (2 - e), box[1]); if (frame) await frame(); } await finger('touchend', to, box[1]); };
+      await drag(230, 70, 26); for (let k = 0; k < 42; k++) if (frame) await frame(); await drag(110, 250, 22);
+    }, 3);
+    if (size === 'computador') await p.evaluate(() => V.ui.go('ajustes')); else await p.tap('.tabs [data-nav=ajustes]').catch(() => p.evaluate(() => V.ui.go('ajustes'))); await sleep(900);
+    await film('ajustes', 2600, async (frame) => {
+      const go = (s) => p.evaluate((s) => document.querySelector(s).click(), s);
+      await go('.set-list [data-id=lyr]'); for (let k = 0; k < 62; k++) if (frame) await frame();
+      await (size === 'celular' ? go('#back') : go('.set-list [data-id=ui]'));
+    }, 4);
+  }
 }
 await end(); process.exit(0);
