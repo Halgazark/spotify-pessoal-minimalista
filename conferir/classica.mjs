@@ -13,8 +13,7 @@ for (const [label, opts] of [['cel390', PHONE(390, 844)], ['cel360', PHONE(360, 
     await p.evaluate(() => { V.player.pause(); V.ui.go('inicio'); }); await p.waitForTimeout(900); await shot('inicio');
     await p.evaluate(() => V.ui.go('ajustes')); await p.waitForTimeout(1100); await shot('ajustes');
     const h = await p.evaluate(() => { const m = document.querySelector('#main'); return [m.scrollHeight, m.clientHeight, document.querySelectorAll('.set-index summary').length]; }); console.log('AJUSTES', k, JSON.stringify(h));
-    const sum = p.locator('#ui-set summary'); if (await sum.count()) { await sum.click(); await p.waitForTimeout(400); await shot('ajustes-aberto'); await p.locator('#sync-set summary').click(); await p.waitForTimeout(400); await shot('ajustes-aberto2'); }
-    else { await p.evaluate(() => document.querySelector('#ui-set').scrollIntoView()); await p.waitForTimeout(300); await shot('ajustes-aberto'); }
+    if (await p.locator('.set-list').count()) for (const id of ['library', 'ui', 'lyr', 'art', 'backup', 'about']) { await p.evaluate((id) => (V.ui.go('ajustes'), V.ui.openSetting(id)), id); await p.waitForTimeout(500); await shot('aj-' + id); }
     await p.evaluate(() => V.ui.go('album', { id: [...V.lib.albums.values()].find((a) => a.title === 'Domingo sem Fim').id })).catch(() => {}); await p.waitForTimeout(900); await shot('album');
     const bar = await p.evaluate(() => { const r = (s) => { const e = document.querySelector(s); if (!e || !e.offsetParent) return null; const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }; return { bar: r('#bar'), arte: r('.bar-art'), nome: r('#bar-title'), meta: r('.bar-meta'), curtir: r('#bar-like'), mais: r('#bar-add'), cd: r('.cd-mobile') }; }); console.log('BARRA', k, JSON.stringify(bar));
     if (label === 'cel390' && tema === 'dark') {
