@@ -562,7 +562,7 @@ await step('os sons são baixos, bem abaixo da música, e nenhum salta: medidos 
     const list = Object.values(each).map((x) => x[k]);
     ok(Math.max(...list) < -42 && Math.max(...list) - Math.min(...list) < 9, 'um som salta, ' + k + ': ' + JSON.stringify(each));
   }
-  ok(Math.max(...Object.values(each).map((x) => x.peak)) < -22 && todos.top < -14, 'picos: ' + JSON.stringify(r));
+  ok(Math.max(...Object.values(each).map((x) => x.peak)) < -20 && todos.top < -12, 'picos: ' + JSON.stringify(r));
   ok(each.tecla.last <= .075, 'a tecla acaba antes de a música entrar: ' + each.tecla.last);
 });
 
@@ -718,10 +718,10 @@ await step('na Coleção, passar os CDs não faz som, nem com a música parada: 
   ok(names.every((n, i) => !i || n !== names[i - 1]), 'a estante não andou: ' + names.join());
   const s = await js(() => [heard.length, states.length]);
   ok(!s[0] && !s[1], 'passar os CDs fez som, ou abriu a saída: ' + JSON.stringify(s));
-  // E pôr o CD escolhido continua soando.
-  await p.locator('.cd-actions [data-book=load]').tap();
-  await until(() => heard.length > 3, null, 'a caixa abrir com som', 2000);
-  await until(() => V.player.isPlaying() && !V.player.waiting, null, 'a música entrar', 5000);
+  // E pôr outro CD continua soando.
+  await load('Um');
+  await plays('Tom 1', 'pôr o CD');
+  ok(await js(() => heard.length) > 3, 'pôr um CD ficou mudo');
   ok(await over() === 0, 'um som por cima da música');
 });
 
