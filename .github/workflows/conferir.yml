@@ -45,6 +45,8 @@ jobs:
       - continue-on-error: true
         run: |
           set +e
+          # +nome: um teste novo, de conferir/extra, corrido também nas versões que não o têm.
+          i="${{ matrix.item }}"; if [ "${i#+}" != "$i" ]; then git fetch -q origin claude/trilha-medidas && git checkout -q FETCH_HEAD -- conferir && cp conferir/extra/*.mjs tests/; set -- ${i#+}; n=$1; shift; timeout 900 node tests/$n.mjs "$@" > /tmp/s.txt 2>&1; echo "RESULTADO $n $* codigo $?"; grep -v pid= /tmp/s.txt | cut -c1-1500 | tail -80; exit 0; fi
           if [ "${{ matrix.item }}" = vinculo ]; then git fetch -q origin claude/trilha-medidas && git checkout -q FETCH_HEAD -- conferir && node conferir/vinculo.mjs; exit 0; fi
           for t in ${{ matrix.item }}; do
             if [ -f tests/$t.mjs ] && ! node -e "process.exit(require('fs').readFileSync('tests/todos.mjs','utf8').includes(\"'$t'\") ? 0 : 1)"; then timeout 900 node tests/$t.mjs > /tmp/s.txt 2>&1; c=$?; tail -n 25 /tmp/s.txt; echo "RESULTADO $t codigo $c";
