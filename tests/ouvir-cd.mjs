@@ -34,7 +34,10 @@ const songs = async () => {
   const [P, F] = [V.player, V.fluxo];
   const $ = (s) => document.querySelector(s);
   window.song = () => /Tom \d/.exec(V.lib.tracks.get(P.current)?.title)?.[0];
-  window.visor = () => ($('#fx-visor').classList.contains('saying') ? $('#fx-say').textContent : $('#fx-track-number').textContent);
+  const seg = (s) => $(s).dataset.value;
+  window.visor = () => ({ off: ' ', le: 'Lendo', total: `${seg('#cd-digits')} ${$('#cd-what').textContent.toLowerCase()} ${seg('#cd-dial')}` })[$('#fx-visor').dataset.say] ?? $('#fx-track-number').textContent;
+  // Em pé, a tampa mostra menos de um décimo da altura dela.
+  window.tampa = () => { const m = getComputedStyle($('.cd-glass')).transform; return m === 'none' ? 0 : Math.round(Math.acos(Math.min(1, new DOMMatrix(m).m22)) * 180 / Math.PI); };
   // Do toque em Ouvir em diante, um registro por quadro em que algo mudou.
   window.film = () => {
     window.log = [];
@@ -42,7 +45,7 @@ const songs = async () => {
     const my = (window.take = {});
     (function look() {
       if (take !== my) return;
-      const now = { lid: $('.cd-glass').getAnimations().some(a => a.id === 'fechar-tampa'), waiting: P.waiting, silent: P.audio.paused, scene: !!$('.cd-scene'), spin: !!$('#fx-deck > .fx-cd .cd-rotor').style.transform, visor: visor(), button: $('#fx-play').getAttribute('aria-label'), pulse: $('#fx').classList.contains('loading'), song: song() };
+      const now = { lid: tampa() > 60 ? 'em pé' : tampa() > 4 ? 'descendo' : 'fechada', waiting: P.waiting, silent: P.audio.paused, scene: !!$('.cd-scene'), spin: !!$('#fx-deck > .fx-cd .cd-rotor').style.transform, visor: visor(), button: $('#fx-play').getAttribute('aria-label'), pulse: $('#fx').classList.contains('loading'), song: song() };
       const last = log.at(-1);
       if (!last || JSON.stringify({ ...last, ms: 0, time: 0 }) !== JSON.stringify({ ...now, ms: 0, time: 0 })) log.push({ ...now, ms: Math.round(performance.now() - at), time: +P.time().toFixed(2) });
       requestAnimationFrame(look);
@@ -85,18 +88,19 @@ await step('outro CD: a música de antes cala no toque, o disco assenta, o visor
     await plays(title, 'depois da leitura');
     await wait(300);
     const log = await js(() => ((window.take = null), window.log));
-    const say = 'registro: ' + JSON.stringify(log.map((x) => [x.ms, x.visor, x.waiting, x.silent, x.scene, x.spin, x.button]));
+    const say = 'registro: ' + JSON.stringify(log.map((x) => [x.ms, x.visor, x.lid, x.waiting, x.silent, x.scene, x.spin, x.button]));
     const read = log.filter((x) => x.waiting);
     const start = log.find((x) => !x.silent && x.song === title);
     ok(read.length && read.every((x) => x.silent && x.button === 'Tocar' && x.pulse && x.song === title), 'na espera, silêncio e o botão ▶ pulsando. ' + say);
-    ok(start && start.ms > 2150 && start.ms < 4200 && start.time < .35, 'a hora e o ponto em que a música entrou. ' + say);
+    ok(start && start.ms > 2480 && start.ms < 4600 && start.time < .35, 'a hora e o ponto em que a música entrou. ' + say);
     ok(log.at(-1).visor === 'Faixa 01 / 03' && log.at(-1).button === 'Pausar' && !log.at(-1).pulse, 'no fim, a faixa e o ⏸. ' + say);
     ok(log.filter((x) => x.ms > start.ms).every((x) => x.spin), 'o disco não para entre a leitura e a música. ' + say);
     // Com o computador ocupado, a cena, de 1 s, demora, e a leitura não chega ao fim antes da música. Vale um outro CD.
     if (tries < 5 && !(read.find((x) => !x.scene)?.ms < 1400)) continue;
-    ok(read.some(x => x.lid && !x.scene) && !start.lid, 'a tampa fecha na leitura, antes do som');
+    ok(read.some((x) => x.scene && x.lid === 'em pé') && read.some((x) => !x.scene && x.lid === 'descendo'), 'a tampa espera o disco em pé e desce depois que ele assenta. ' + say);
+    ok(log.every((x) => !x.spin || x.lid === 'fechada') && start.lid === 'fechada', 'o disco só gira com a tampa fechada. ' + say);
     const words = read.map((x) => x.visor).filter((x, i, a) => x !== a[i - 1]);
-    ok(words.join('|').endsWith(' |Lendo|03 faixas 0:24'), 'o visor, na ordem: ' + words.join('|') + '. ' + say);
+    ok(words.join('|').endsWith(' |Lendo|03 faixas 00:24'), 'o visor, na ordem: ' + words.join('|') + '. ' + say);
     ok(read.filter((x) => x.scene).every((x) => !x.spin) && read.some((x) => !x.scene && x.spin), 'o disco só gira depois de assentar, e antes da música. ' + say);
     return;
   }

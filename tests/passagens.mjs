@@ -235,14 +235,16 @@ await step('o disco muda quando a próxima é de outro CD, e o visor diz o que e
   });
   await g.playing('Manhã de Domingo');
   await wait(400);
-  await js(() => { window.__said = []; new MutationObserver(() => __said.push(document.querySelector('#fx-say').textContent)).observe(document.querySelector('#fx-say'), { childList: true, characterData: true, subtree: true }); });
+  await js(() => { window.__said = []; const v = document.querySelector('#fx-visor'), at = (s) => v.querySelector(s).dataset.value; new MutationObserver(() => __said.push(v.dataset.say && [v.dataset.say, at('#cd-digits'), at('#cd-dial')].join(' '))).observe(v, { attributes: true, attributeFilter: ['data-say', 'data-value'], subtree: true }); });
   const now = await js(() => (void V.player.next(), { old: document.querySelectorAll('#fx-deck > .cd-double').length, say: document.querySelector('#fx-visor').classList.contains('saying'), wide: document.querySelector('#fx-visor').offsetWidth }));
   ok(now.old === 1 && now.say, 'o disco de antes devia sair enquanto o outro entra: ' + JSON.stringify(now));
+  const up = () => js(() => { const m = getComputedStyle(document.querySelector('#fx-deck .cd-glass')).transform; return m === 'none' ? 1 : new DOMMatrix(m).m22; });
+  await until(() => new DOMMatrix(getComputedStyle(document.querySelector('#fx-deck .cd-glass')).transform).m22 < .2, null, 'a tampa abrir para a troca');
   await still('a troca do disco');
   ok(await js(() => document.querySelector('.fx-cd .cd-ink').textContent.includes('Café Lunar')), 'o disco novo na bandeja, já impresso');
   await until(() => !document.querySelector('#fx-visor.saying'), null, 'o visor voltar à faixa');
   const said = await js(() => __said.filter(Boolean));
-  ok(said[0] === 'Lendo' && /^03 faixas \d:\d\d$/.test(said.at(-1)), 'o visor: ' + said.join(' | '));
+  ok(/^le /.test(said[0]) && /^total 03 \d\d:\d\d$/.test(said.at(-1)), 'o visor: ' + said.join(' | '));
   ok(await js(() => (void V.player.next(), !document.querySelector('.cd-double') && !document.querySelector('#fx-visor.saying'))), 'entre faixas do mesmo CD, o disco fica');
   await g.playing('Xícara Azul');
   // Arrastar: o disco que vai embora acompanha o dedo.
@@ -253,6 +255,7 @@ await step('o disco muda quando a próxima é de outro CD, e o visor diz o que e
   await touch('touchMove', c.x + c.width / 2 - 90, y);
   await wait(60);
   ok(Math.abs(await js(() => new DOMMatrix(getComputedStyle(document.querySelector('.fx-cd')).transform).e)) < 70, 'sem outro disco daquele lado, ele só cede um pouco');
+  ok((await up()) === 1 && await js(() => parseFloat(document.querySelector('#fx-deck .cd-glass').style.translate) === new DOMMatrix(getComputedStyle(document.querySelector('.fx-cd')).transform).e), 'a tampa vai junto, fechada');
   await touch('touchCancel');
   await js(() => V.player.prev(true));
   await g.playing('Fase Crescente');
@@ -263,11 +266,13 @@ await step('o disco muda quando a próxima é de outro CD, e o visor diz o que e
   await wait(60);
   const e = await js(() => new DOMMatrix(getComputedStyle(document.querySelector('.fx-cd')).transform).e);
   ok(Math.abs(e - 90) < 3, 'com outro disco daquele lado, ele sai com o dedo: ' + e);
+  ok((await up()) < .2, 'a tampa abre para o disco sair');
   await touch('touchMove', c.x + c.width / 2 + 150, y);
   await touch('touchEnd');
   await g.playing('Manhã de Domingo');
   await still('a troca pelo dedo');
   ok(await js(() => !document.querySelector('.fx-cd').style.transform), 'o disco no lugar');
+  await until(() => { const l = document.querySelector('#fx-deck .cd-glass'); return getComputedStyle(l).transform === 'none' && !l.getAttribute('style') && !l.getAnimations({ subtree: true }).length; }, null, 'a tampa fechada e parada');
 });
 
 await step('tocar no visor troca o tempo que passou pelo que falta, e a escolha fica guardada', async () => {

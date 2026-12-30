@@ -37,7 +37,7 @@ await step('os números acompanham a faixa, o tempo e a pausa, com e sem movimen
   await tap('#fx-play');
   await until(() => document.querySelector('#fx-visor').dataset.mode === 'Pausa', null, 'indicar pausa');
   const digits = p.locator('#cd-digits');
-  ok(await digits.getAttribute('data-value') === '02' && await digits.locator('svg path').count() === 2, 'dois dígitos');
+  ok(await digits.getAttribute('data-value') === '02' && await digits.locator('svg').count() === 2 && await digits.locator('path.on').count() === 11 && await digits.locator('path').count() === 14, 'dois dígitos, com os segmentos apagados à vista');
   ok(await p.locator('#cd-matrix .off').textContent() === '1' && await p.locator('#cd-matrix .now').textContent() === '2', 'fileira das faixas');
   const dial = p.locator('#cd-dial');
   ok(await dial.evaluate(el => getComputedStyle(el).animationName) === 'cd-pausa', 'tempo parado sem piscar');

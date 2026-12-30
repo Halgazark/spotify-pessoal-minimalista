@@ -216,7 +216,7 @@
   function calendar(tracks, pos, ordered) {
     const n = tracks.length;
     reads = { n, pos };
-    const limit = n <= 15 ? 15 : n <= 99 ? 13 : n <= 999 ? 9 : 7;
+    const limit = n <= 15 ? 15 : n <= 99 ? 11 : n <= 999 ? 8 : 6;
     const start = u.clamp(pos - (limit >> 1), 0, Math.max(0, n - limit));
     const past = ordered && P.shuffle ? new Set(P.ctx.past) : null;
     let items = '';
@@ -224,7 +224,9 @@
       const state = k === pos ? 'now' : (past ? past.has(tracks[k]) : k < pos) ? 'off' : '';
       items += `<i class="${state}">${k + 1}</i>`;
     }
-    if (row !== items) matrix.innerHTML = row = items;
+    if (row === items) return;
+    matrix.innerHTML = row = items;
+    matrix.classList.toggle('many', matrix.childElementCount > 11);
   }
   // O tempo que passou ou, com um toque, o que falta, como a tecla TIME de um aparelho. A escolha fica guardada.
   const left = () => !!UI.settings.left;
@@ -298,15 +300,15 @@
   /* A tampa transparente, com a dobradiça no alto da bandeja (2.7). Fica em pé enquanto o disco chega ou sai, desce depois que ele
      assenta, e só então ele gira. Em pé, vem na direção de quem olha. Parada, não tem animação nem estilo nenhum.
      A janela refletida nela (o i de dentro) é a mesma das caixas da Coleção, no mesmo lugar: só aparece com a tampa quase
-     deitada, e por isso entra no fim da descida. */
+     deitada, e por isso escorrega para o lugar no fim da descida. */
   const lid = (() => {
     const glass = $('.cd-glass', deck), pane = glass.firstElementChild;
     const UP = 82, FALL = 250, REST = 130; // graus; ms até encostar e, depois, até parar de balançar
-    let far = 1000; // de onde se olha: 2,9 tampas, para ela não crescer demais em pé
+    let far = 1700; // de onde se olha: 5 tampas, para ela não crescer demais em pé
     let now = null; // o que corre: { runs, at (a hora de cada ângulo), then, t }
     let deg = 0;
     const tilt = (d) => (d ? { transform: `perspective(${far}px) rotateX(${d.toFixed(2)}deg)` } : { transform: 'none' });
-    const shine = (d) => ({ translate: `0 ${(-78 * Math.min(1, Math.abs(d) / 34)).toFixed(2)}%` });
+    const shine = (d) => ({ translate: `0 ${(-46 * Math.min(1, Math.abs(d) / 40)).toFixed(2)}%` });
     // Encerra o que corre, e diz em que ângulo a tampa estava. O que esperava por ela acontece já, a não ser que drop.
     function halt(drop) {
       const it = now;
@@ -333,7 +335,7 @@
       it.runs[0].finished.then(() => now === it && ((now = null), it.then && (clearTimeout(it.t), then())), () => {});
     }
     const can = () => seen() && !mini() && !reduce.matches && !!glass.animate;
-    const see = () => (far = Math.round((glass.offsetWidth || 345) * 2.9));
+    const see = () => (far = Math.round((glass.offsetWidth || 345) * 5));
     return {
       FALL,
       // Já em pé, sem movimento: ela chega à tela junto com a bandeja.

@@ -798,6 +798,16 @@ const measure = () => {
   const deck = !mini && parts.find(([n]) => n === '#fx-deck');
   if (deck && Math.abs(deck[1].width - deck[1].height) > 2) bad.push('o disco não está redondo');
   if (deck && deck[1].height < 90) bad.push(`disco pequeno demais (${Math.round(deck[1].height)}px)`);
+  // O visor passa da borda de baixo do disco: não encosta no texto, não sai da tela, e o que está escrito nele cabe.
+  const [vis] = deck ? seen([$('#fx-visor')]) : [];
+  if (vis) {
+    const r = vis[2].getBoundingClientRect(), label = deck[1].top + deck[1].height * .865;
+    if (out(r)) bad.push('visor fora da tela');
+    for (const [n, q] of parts) if (n !== '#fx-deck' && cross(r, q)) bad.push('visor × ' + n);
+    if (r.top < label) bad.push(`o visor cobre o nome do artista no disco (${Math.round(label - r.top)}px)`);
+    if (r.height < 44) bad.push(`visor baixo demais para o dedo (${Math.round(r.height)}px)`);
+    for (const el of vis[2].querySelectorAll('.cd-readout, #cd-matrix')) if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) bad.push(`não coube no visor: ${el.id || el.className} (${el.scrollWidth}×${el.scrollHeight} em ${el.clientWidth}×${el.clientHeight})`);
+  }
   const name = fx.querySelector('.cd-name h2');
   if (name?.offsetParent && name.firstChild.offsetHeight > name.clientHeight + 1) bad.push('o nome do CD não coube');
   // A fileira do alto é uma só.

@@ -1266,7 +1266,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   --rest: 180px;
   /* O visor: --v é um ponto do desenho dele, que tem 226 de largura; --vl e --vc, a altura dos rótulos e dos números das faixas.
      Ele cobre --tuck da borda de baixo do disco, onde não há nada escrito, e o resto (--hang) fica entre o disco e o título. */
-  --v: clamp(.8px, min(100vw / 350, 100dvh / 800), 1.6px);
+  --v: clamp(.8px, min(100vw / 350, 100dvh / 760), 1.6px);
   --vl: max(10px, var(--v) * 10.5);
   --vc: max(13px, var(--v) * 14);
   --vw: max(206px, var(--v) * 226);
@@ -1614,11 +1614,14 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   background: conic-gradient(from -46deg, rgb(255 255 255 / .62), transparent 15% 44%, rgb(255 255 255 / .34) 51%, transparent 59% 84%, rgb(255 255 255 / .62));
   mask-image: radial-gradient(circle closest-side, transparent 92%, #000 93.4% 96%, transparent 97%);
 }
-/* A janela refletida: a borda, a inclinação e a força das que passam pelas caixas da Coleção (encarte.js, pane). */
+/* O que se reflete nela, em duas metades, uma embaixo da outra. A de cima, que se vê com ela fechada, é a janela: a borda, a
+   inclinação e a força das que passam pelas caixas da Coleção (encarte.js, pane). A de baixo é o clarão do acrílico visto quase de
+   lado, com ela em pé. */
 .cd-glass i {
-  position: absolute; inset: 0;
-  background: linear-gradient(112deg, rgb(244 249 255 / .19) 0, rgb(244 249 255 / .22) 14%, rgb(244 249 255 / .26) 28%, rgb(244 249 255 / .31) 38.2%, rgb(10 16 28 / .06) 40.6%);
-  mask-image: linear-gradient(#000, rgb(0 0 0 / .86) 25%, rgb(0 0 0 / .68) 50%, rgb(0 0 0 / .48) 75%, rgb(0 0 0 / .28));
+  position: absolute; inset: 0 0 -100%;
+  background: linear-gradient(112deg, rgb(244 249 255 / .19) 0, rgb(244 249 255 / .22) 14%, rgb(244 249 255 / .26) 28%, rgb(244 249 255 / .31) 38.2%, rgb(10 16 28 / .06) 40.6%) 0 0 / 100% 50% no-repeat,
+    linear-gradient(rgb(236 243 255 / .03) 50%, rgb(236 243 255 / .2) 72%, rgb(236 243 255 / .1));
+  mask-image: linear-gradient(#000, rgb(0 0 0 / .86) 12%, rgb(0 0 0 / .68) 25%, rgb(0 0 0 / .48) 37%, rgb(0 0 0 / .28) 50%, #000 58%);
 }
 /* O visor (2.7): sete segmentos, os rótulos e a fileira das faixas. A medida dele é --v (.fx), e nunca muda com o que ele diz. */
 .cd-display { display: none; }
@@ -1645,6 +1648,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   flex: none; display: flex; align-items: center; justify-content: space-between; height: calc(1px + var(--v) * 4 + var(--vc)); padding-top: calc(var(--v) * 4);
   border-top: 1px solid rgb(156 245 227 / .16); font-size: calc(var(--vc) * .79); font-variant-numeric: tabular-nums; letter-spacing: -.02em;
 }
+#cd-matrix.many { font-size: calc(var(--vc) * .7); }
 #cd-matrix i { min-width: 1.14em; padding-block: .13em; border-radius: 3px; font-style: normal; text-align: center; }
 #cd-matrix .now { color: var(--screen); background: var(--screen-ink); }
 #cd-matrix .off, [data-say="le"] > #cd-matrix i, [data-say="off"] > #cd-matrix i { color: inherit; background: none; opacity: .13; }
