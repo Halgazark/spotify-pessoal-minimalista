@@ -343,7 +343,7 @@ claude-share { --claude-radius: 999px; --claude-height: 44px; --claude-font-fami
 .hero .h-art { width: clamp(150px, 20vw, 232px); flex: none; }
 .hero .h-art .cover, .hero .h-art .mosaic { box-shadow: 0 16px 48px rgb(0 0 0 / 32%); }
 .hero .kind { font-size: 14px; font-weight: 600; }
-.hero h1 { font-size: clamp(32px, 5.2vw, 52px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 800; margin: 6px 0 12px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hero h1 { font-size: clamp(32px, 5.2vw, 52px); line-height: 1.05; letter-spacing: -0.03em; font-weight: 800; padding: .14em .05em .07em 0; margin: calc(6px - .14em) -.05em calc(12px - .07em) 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hero .meta { font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; overflow-wrap: anywhere; }
 .hero .meta > * + *::before { content: "·"; margin: 0 8px; color: var(--mute); font-weight: 400; }
 .hero .meta .muted::before { color: var(--mute); }
@@ -756,7 +756,7 @@ button.r-ar:hover { background: var(--hover); }
 .np-none { font-size: 15px; font-weight: 600; color: var(--mute); }
 .np-none:hover { color: var(--ink); }
 .np.panel .np-none { display: none; }
-.np-head h2 { font-size: var(--ts); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-head h2 { font-size: var(--ts); font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; padding-block: .09em .03em; margin-block: -.09em -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-head p { color: var(--mute); font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-head p a:hover { color: var(--ink); text-decoration: underline; }
 .np-prog { grid-area: prog; flex-direction: column; gap: 2px; }
@@ -1323,7 +1323,10 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx-art { position: relative; flex: none; width: var(--art); height: var(--art); margin-block: auto; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 @media (hover: hover) { .fx:not(.open, .folio, .quiet) .fx-art { cursor: grab; } .fx:not(.open, .folio, .quiet) .fx-art:active { cursor: grabbing; } }
 .fx-type { flex: 1 1 0; max-height: var(--text); width: min(100%, 960px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 0; overflow: hidden; text-align: center; }
-.fx-title { flex: none; font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; padding-bottom: .06em; overflow-wrap: anywhere; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* Uma linha é mais baixa que as letras dela: o acento de uma maiúscula sobe .1em além, e a última letra passa .035em para o
+   lado. A folga (padding) deixa a tinta inteira aparecer, e a margem a desconta: nada sai do lugar (2.8.1). O mesmo em todo título
+   que corta o que passa (tests/acentos.mjs). */
+.fx-title { flex: none; font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; padding: .16em .05em .09em; margin: -.16em -.05em -.03em; overflow-wrap: anywhere; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 /* --one: o corpo com que o título cabe numa linha (--w, de fluxo.js, é a largura dele em em). --tall: a altura dele, sem
    letra. Curto, numa linha; médio, em até duas; comprido, em até três. */
 .fx-title { --one: calc(min(100vw - 2 * var(--fx-gut), 960px) / var(--w, 10)); --tall: calc(var(--text) - 46px); }
@@ -1427,7 +1430,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx.lyr-all .fx-art { display: none; }
 .fx.lyr-all .fx-stage { padding: 0 var(--fx-gut) 8px; }
 .fx.lyr-all .fx-type { gap: 0; max-height: none; justify-content: flex-start; }
-.fx.lyr-all :is(.fx-title, .fx-by) { width: 100%; padding: 0 112px; }
+.fx.lyr-all :is(.fx-title, .fx-by) { width: 100%; padding: 0 112px; margin: 0; }
 .fx.lyr-all .fx-title { flex: none; height: calc(var(--top) / 2 + 4px); padding-top: calc(var(--top) / 2 - 20px); font-size: 18px; line-height: 24px; letter-spacing: -.015em; -webkit-line-clamp: 1; }
 .fx.lyr-all .fx-by { height: calc(var(--top) / 2 - 4px); }
 .fx.lyr-all:has(#fx-nap:not([hidden])) :is(.fx-title, .fx-by) { padding-inline: 230px; } /* o timer também está ali */
@@ -1453,7 +1456,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx:is(.folio, .open) .fx-stage { grid-area: stage; position: relative; z-index: 1; flex-direction: row; gap: 12px; padding: 0 0 0 11px; }
 .fx:is(.folio, .open) .fx-art { position: static; width: 46px; height: 46px; margin: 0; touch-action: auto; }
 .fx:is(.folio, .open) .fx-type { flex: 1; width: auto; max-height: none; gap: 1px; align-items: stretch; text-align: left; }
-.fx:is(.folio, .open) .fx-title { font-size: 16px; line-height: 1.3; letter-spacing: -.01em; padding: 0; font-weight: 700; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
+.fx:is(.folio, .open) .fx-title { font-size: 16px; line-height: 1.3; letter-spacing: -.01em; padding: 0; margin: 0; font-weight: 700; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
 .fx:is(.folio, .open) .fx-title .w { animation: none; }
 .fx:is(.folio, .open) :is(.fx-sub, .fx-none, .fx-times, .fx-save, #fx-shuffle, #fx-repeat, #fx-queue, .fx-segments) { display: none; }
 .cd-now { display: none; }
@@ -1838,7 +1841,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .cd-name h2 {
   --tall: 84px; --big: 42px; --calm: 30px;
   --one: calc(min(100cqw, 760px) / var(--w, 10));
-  height: var(--tall); display: flex; flex-direction: column; justify-content: safe flex-end; max-width: 760px; margin: 0 auto;
+  height: calc(var(--tall) + .17em); padding: .12em 0 .05em; display: flex; flex-direction: column; justify-content: safe flex-end; max-width: 760px; margin: -.12em auto -.05em;
   font-weight: 800; letter-spacing: -.035em; line-height: 1.1; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance;
   font-size: calc(var(--fit, 1) * max(min(var(--one), var(--big)), min(max(
     min(1.72 * var(--one), var(--tall) / 2.24), min(2.5 * var(--one), var(--tall) / 3.36), min(3.3 * var(--one), var(--tall) / 4.48)
@@ -1882,7 +1885,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .cd-heading, .cd-leaf footer { display: flex; align-items: center; gap: 12px; flex: none; }
 .cd-heading { padding-block: clamp(14px, 2.5dvh, 28px); border-bottom: 1px solid var(--print); }
 .cd-heading > div:not(.cd-stamp) { flex: 1; }
-.cd-heading h2 { font-size: clamp(20px, 2.2vw, 30px); line-height: 1.12; letter-spacing: -.03em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cd-heading h2 { font-size: clamp(20px, 2.2vw, 30px); line-height: 1.12; letter-spacing: -.03em; padding: .12em .04em .05em 0; margin: -.12em -.04em -.05em 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .cd-heading h2.long { font-size: clamp(17px, 1.8vw, 23px); -webkit-line-clamp: 3; }
 .cd-heading p { margin-top: 3px; }
 .cd-heading p, .cd-row p { font-size: 14px; color: var(--pencil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2063,7 +2066,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx:not(.open, .folio, .lyr-all) .fx-art { grid-area: art; margin: 14px 14px calc(var(--hang) + 4px) calc(var(--fx-gut) + 8px); }
   #cd-matrix { display: none; } /* aqui o visor só tem lugar para os dois relógios */
   /* Do mesmo tamanho com ou sem letra: os botões logo abaixo não saem do lugar de uma música para outra. */
-  .fx:not(.open, .folio, .lyr-all) .fx-title { grid-area: title; align-self: end; margin: 0 var(--fx-gut); font-size: clamp(18px, 6vh, 26px); line-height: 1.12; text-align: left; -webkit-line-clamp: 1; }
+  .fx:not(.open, .folio, .lyr-all) .fx-title { grid-area: title; align-self: end; margin: 0 var(--fx-gut); padding-inline: 0; padding-bottom: .06em; font-size: clamp(18px, 6vh, 26px); line-height: 1.12; text-align: left; -webkit-line-clamp: 1; }
   .fx:not(.open, .folio, .lyr-all) .fx-sub { grid-area: sub; margin-inline: var(--fx-gut); font-size: 15px; text-align: left; }
   .fx:not(.open, .folio, .lyr-all) .fx-none { grid-area: lyr; justify-self: start; margin: 0 calc(var(--fx-gut) - 12px); }
   #fx-lyr { grid-area: lyr; width: auto; margin: 4px var(--fx-gut); text-align: left; font-size: clamp(18px, 5.6vh, 26px); }
@@ -2088,7 +2091,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   :is(#cd-body, .cd-ghost):has(#cd-stack) { flex-direction: row; align-items: center; gap: 0; }
   .cd-space { flex: 1.25; height: 100%; mask-image: linear-gradient(90deg, var(--case) 88%, transparent); }
   #cd-caption { flex: 1; min-width: 0; padding: 0 var(--fx-gut) 0 12px; text-align: left; }
-  .cd-name h2 { --tall: 64px; --big: 28px; --calm: 20px; margin: 0; }
+  .cd-name h2 { --tall: 64px; --big: 28px; --calm: 20px; margin-inline: 0; }
   .cd-actions { justify-content: flex-start; margin-top: 12px; }
   .cd-actions .btn { min-height: 44px; }
   .cd-spread { max-width: none; padding-block: 0 8px; }
@@ -2395,7 +2398,7 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
   .hero .meta { justify-content: center; }
   .hero .meta .q { flex-basis: 100%; }
   .hero .meta .q::before { content: none; }
-  .hero h1 { margin: 0 0 6px; }
+  .hero h1 { margin: -.14em -.05em calc(6px - .07em) 0; }
   .hero + * { margin-top: 4px; }
   .hero + .actions + * { margin-top: 10px; }
   .tl-h, .tl .al { display: none; }
