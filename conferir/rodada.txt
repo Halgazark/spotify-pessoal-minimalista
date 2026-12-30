@@ -1,3 +1,3 @@
-testes bcf323c892ac6050481eb5cc376e11aef1245e48 v26 repetidas
-testes 2e05448451e99c0dfc8340c17d47d8b4090b0573 v27 repetidas
+testes bcf323c892ac6050481eb5cc376e11aef1245e48 v26 repetidas:pasta
+testes 2e05448451e99c0dfc8340c17d47d8b4090b0573 v27 repetidas:computador,celular
 filmes 2e05448451e99c0dfc8340c17d47d8b4090b0573 v27 celular ouvir,arrastar
