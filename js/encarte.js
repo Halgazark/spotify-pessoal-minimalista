@@ -616,7 +616,6 @@
       index = to;
       draw(dir);
       if (touched) X.tap(8);
-      R.play('caixa');
     }
     if (!trip) return pose();
     pile();

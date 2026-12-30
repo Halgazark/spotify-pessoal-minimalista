@@ -451,7 +451,7 @@ await g.close();
 const ear = (ctx) => ctx.addInitScript(() => {
   const AC = window.AudioContext;
   const code = URL.createObjectURL(new Blob([`registerProcessor('ouvido', class extends AudioWorkletProcessor {
-    process([[d]]) { if (d) { let p = 0; for (const v of d) p = Math.max(p, Math.abs(v)); if (p > 5e-4) this.port.postMessage([currentTime, p]); } return true; }
+    process([[d]]) { if (d) { let p = 0; for (const v of d) p = Math.max(p, Math.abs(v)); if (p > 1.2e-4) this.port.postMessage([currentTime, p]); } return true; }
   })`], { type: 'text/javascript' }));
   Object.assign(window, { outs: [], heard: [], music: [], states: [] });
   window.AudioContext = class extends AC {
@@ -514,35 +514,56 @@ const over = () => js(() => heard.filter((h) => {
 }).length);
 const seat = () => js(() => { V.ui.settings.visual = 'encarte'; V.fluxo.show(true); });
 
-await step('cada som tem o volume e o tamanho dele, e todos juntos não estouram', async () => {
-  // O ruído de cada um é sorteado: vale o do meio, de nove. E com a saída já andando: no primeiro instante dela, o limitador
-  // deixa tudo uns 7 dB mais baixo.
+await step('os sons são baixos, bem abaixo da música, e nenhum salta: medidos com o peso que o ouvido dá', async () => {
+  // O ruído de cada um é sorteado: vale o do meio, de nove, logo no primeiro instante da saída, que é quando a primeira tecla soa.
+  // pico, em dB; ouvido e celular: os 100 ms mais fortes, com o peso K (ITU-R BS.1770), e só acima de 500 Hz, que é o que sai do
+  // alto-falante de um celular. Uma música sai a uns -12 nessa régua.
   const r = await js(async () => {
+    const R = 48000;
     const once = async (list, from) => {
-      const ctx = new OfflineAudioContext(1, 48000 * 2.2, 48000);
-      const kit = V.ruidos.kit(ctx, ctx.destination);
+      const ctx = new OfflineAudioContext(3, R * 2.2, R);
+      const src = ctx.createGain(), three = ctx.createChannelMerger(3);
+      const filter = (type, hz, q, gain = 0) => {
+        const f = ctx.createBiquadFilter();
+        f.type = type;
+        [f.frequency.value, f.Q.value, f.gain.value] = [hz, q, gain];
+        return f;
+      };
+      three.connect(ctx.destination);
+      src.connect(three, 0, 0);
+      const k = src.connect(filter('highshelf', 1500, 0, 4)).connect(filter('highpass', 38, -6));
+      k.connect(three, 0, 1);
+      k.connect(filter('highpass', 500, -5.3)).connect(filter('highpass', 500, 2.3)).connect(three, 0, 2);
+      const kit = V.ruidos.kit(ctx, src);
       const ends = Math.max(...list.map(([name, how]) => kit[name](from, how)));
-      const d = (await ctx.startRendering()).getChannelData(0);
+      const b = await ctx.startRendering();
+      const [d, ear, phone] = [0, 1, 2].map((i) => b.getChannelData(i));
       let [peak, last] = [0, 0];
-      d.forEach((v, i) => { v = Math.abs(v); peak = Math.max(peak, v); if (v > 1e-4) last = i / 48000; });
-      return { peak, last: last - from, ends: ends + .012 - from };
+      d.forEach((v, i) => { v = Math.abs(v); peak = Math.max(peak, v); if (v > 2e-5) last = i / R; });
+      const loud = (x) => { const n = R / 10; let [sum, top] = [0, 0]; for (let i = 0; i < x.length; i++) { sum += x[i] ** 2 - (i < n ? 0 : x[i - n] ** 2); top = Math.max(top, sum / n); } return 10 * Math.log10(top) - .7; };
+      return { peak: 20 * Math.log10(peak), ear: loud(ear), phone: loud(phone), last: last - from, ends: ends + .012 - from };
     };
     const render = async (list) => {
-      const all = await Promise.all([...Array(9).keys()].map((i) => once(list, .5 + i * .00137)));
-      const peaks = all.map((x) => x.peak).sort((a, b) => a - b);
-      const db = (x) => +(20 * Math.log10(x)).toFixed(1);
-      return { db: db(peaks[4]), top: db(peaks[8]), last: +Math.max(...all.map((x) => x.last)).toFixed(3), ends: +all[0].ends.toFixed(3) };
+      const all = await Promise.all([...Array(9).keys()].map((i) => once(list, i * .00137)));
+      const mid = (k) => +all.map((x) => x[k]).sort((a, b) => a - b)[4].toFixed(1);
+      return { peak: mid('peak'), ear: mid('ear'), phone: mid('phone'), top: +Math.max(...all.map((x) => x.peak)).toFixed(1), last: +Math.max(...all.map((x) => x.last)).toFixed(3), ends: +all[0].ends.toFixed(3) };
     };
-    const all = [['abre'], ['solta'], ['assenta'], ['tampa'], ['giro', 1], ['laser', 5], ['tecla'], ['freia', .7], ['caixa']];
+    const all = [['abre'], ['solta'], ['assenta'], ['tampa'], ['giro', 1], ['laser', 5], ['tecla'], ['freia', .7]];
     const out = {};
     for (const one of all) out[one[0]] = await render([one]);
     out.todos = await render(all);
     return out;
   });
-  const want = { abre: -12, solta: -19, assenta: -7, tampa: -16, giro: -20, laser: -20, tecla: -19, freia: -23.5, caixa: -26 }; // picos, em dB
-  for (const [name, db] of Object.entries(want)) ok(Math.abs(r[name].db - db) < 4 && r[name].last <= r[name].ends && r[name].last > .03, name + ': ' + JSON.stringify(r[name]));
-  ok(r.todos.top < -1, 'todos juntos: ' + JSON.stringify(r.todos));
-  ok(r.tecla.last <= .075, 'a tecla acaba antes de a música entrar: ' + r.tecla.last);
+  const { todos, ...each } = r;
+  if (process.env.MEDIR) console.log(JSON.stringify(r, null, 1));
+  const want = { abre: -45.4, solta: -47.3, assenta: -43.1, tampa: -46, giro: -44.5, laser: -47, tecla: -50.4, freia: -44.8 };
+  for (const [name, ear] of Object.entries(want)) ok(Math.abs(each[name].ear - ear) < 2 && each[name].last <= each[name].ends && each[name].last > .03, name + ': ' + JSON.stringify(each[name]));
+  for (const k of ['ear', 'phone']) {
+    const list = Object.values(each).map((x) => x[k]).sort((a, b) => b - a);
+    ok(list[0] < -42 && list[0] - list[4] < 6, 'um som salta sobre os outros, ' + k + ': ' + JSON.stringify(each)); // na 2.8.1, 9 e 7
+  }
+  ok(Math.max(...Object.values(each).map((x) => x.peak)) < -20 && todos.top < -12, 'picos: ' + JSON.stringify(r));
+  ok(each.tecla.last <= .075, 'a tecla acaba antes de a música entrar: ' + each.tecla.last);
 });
 
 await step('vêm desligados, e assim nenhuma saída de som se abre. A chave fica em Ajustes, e a escolha, guardada', async () => {
@@ -598,7 +619,7 @@ await step('pôr um CD: a caixa, o disco e a leitura soam no silêncio, e a mús
     if (name === 'Dois' || late) { await asleep(); continue; }
     const has = (a, b) => s.some(([x, y]) => x < b && y > a);
     ok(has(0, 100) && has(330, 560), 'a trava e o disco solto. ' + say);
-    ok(Math.max(...s.map((x) => x[2])) < .8, 'alto demais. ' + say);
+    ok(Math.max(...s.map((x) => x[2])) < .1, 'alto demais. ' + say);
   }
   ok(spun > 0, 'o motor nunca teve tempo');
   ok(await js(() => outs.length === 1 && outs[0].alone), 'uma saída só, aberta com a música parada');
@@ -681,15 +702,27 @@ await step('no fim do CD, o freio e a lente. A saída dorme 1 s depois do últim
   ok(await js(() => outs.length) === 1, 'saídas abertas: ' + await js(() => outs.length));
 });
 
-await step('na estante, com a música parada, as caixas se encostam', async () => {
+await step('na Coleção, passar os CDs não faz som, nem com a música parada: no dedo, num arremesso e pelo teclado', async () => {
+  await js(() => V.player.pause());
   await cd('Dois');
   await wait(400);
   await asleep();
   await clear();
-  await g.swipe(290, 245, 65, 245, { steps: 12, hold: 40 });
-  await wait(600);
-  const s = await takes();
-  ok(s.length && s.every((x) => x[2] < .12), JSON.stringify(s));
+  const name = () => js(() => document.querySelector('.cd-name h2').textContent);
+  const names = [await name()];
+  for (const go of [() => g.swipe(290, 245, 65, 245, { steps: 12, hold: 40 }), () => g.swipe(100, 245, 340, 245, { steps: 4 }), () => p.keyboard.press('ArrowRight')]) {
+    await go();
+    await wait(700);
+    names.push(await name());
+  }
+  ok(names.every((n, i) => !i || n !== names[i - 1]), 'a estante não andou: ' + names.join());
+  const s = await js(() => [heard.length, states.length]);
+  ok(!s[0] && !s[1], 'passar os CDs fez som, ou abriu a saída: ' + JSON.stringify(s));
+  // E pôr outro CD continua soando.
+  await load('Um');
+  await plays('Tom 1', 'pôr o CD');
+  ok(await js(() => heard.length) > 3, 'pôr um CD ficou mudo');
+  ok(await over() === 0, 'um som por cima da música');
 });
 
 await step('fora do Modo CD, com uma tela por cima, o app escondido ou o movimento reduzido, silêncio', async () => {
@@ -698,7 +731,7 @@ await step('fora do Modo CD, com uma tela por cima, o app escondido ou o movimen
     await asleep();
     await before();
     await clear();
-    await js(() => { V.ruidos.play('assenta'); V.ruidos.play('caixa'); });
+    await js(() => { V.ruidos.play('assenta'); V.ruidos.play('tecla'); });
     await wait(200);
     ok(await js(() => !heard.length && !states.length), what + ' fez som');
     await after();
@@ -752,7 +785,7 @@ await pc.step('o volume é o da Trilha, mudo é mudo, e o teclado: Espaço não 
   await js(() => V.player.toggleMute());
   const mute = await peak('assenta');
   await js(() => (V.player.toggleMute(), V.player.setVolume(1)));
-  ok(full > .3 && half / full > .15 && half / full < .4 && mute === 0, JSON.stringify([full, half, mute]));
+  ok(full > .02 && full < .1 && half / full > .15 && half / full < .4 && mute === 0, JSON.stringify([full, half, mute]));
   await js(() => { heard.length = 0; document.activeElement.blur(); });
   await p.keyboard.press('Space');
   await until(() => V.player.isPlaying(), null, 'Espaço tocar');

@@ -1,7 +1,7 @@
 /* Trilha · ruidos.js
  * Os sons do aparelho, no Modo CD (versão 2.3): a trava da caixa, o disco que solta e assenta, o motor e a lente enquanto ele é
- * lido, as teclas, o freio, e as caixas que se encostam quando a estante anda. São feitos na hora, com Web Audio, sem nenhum
- * arquivo de som: cada batida é a soma de poucos modos de vibração (o plástico) com um estalo de ruído (o contato).
+ * lido, as teclas e o freio. São feitos na hora, com Web Audio, sem nenhum arquivo de som: cada batida é a soma de poucos modos
+ * de vibração (o plástico) com um estalo de ruído (o contato). Na Coleção, passar os CDs não faz som (2.8.2).
  *
  * Quem manda é a música. Só há som com ela parada: pausada, no fim do CD, ou à espera da leitura do disco. Se ela começa, o que
  * ainda soava se cala. O AudioContext é um só e não é o do equalizador (som.js): abre com a música já parada, num toque, e
@@ -16,24 +16,23 @@
   const LEAD = 70; // ms entre a tecla e a música
   const OPEN = 120; // ms que a tecla espera a saída de som abrir. Mais que isso, a música começa sem ela
 
+  // O volume, em dB (2.8.2). ALL vale para todos: para deixá-los mais altos ou mais baixos, mude só ele. MIX segura os que
+  // saltavam sobre os outros. Quem os mede é tests/ouvir-cd.mjs, com o peso que o ouvido dá a cada frequência.
+  const ALL = -10;
+  const MIX = { abre: -4, solta: 0, assenta: -6, tampa: 0, giro: -5, laser: 0, tecla: 0, freia: -3 };
+
   /* ---------- como cada um soa ---------- */
   // out: por onde sai. Serve também num OfflineAudioContext (os testes). Cada som começa daqui a wait segundos e devolve em
   // quantos segundos, a contar de agora, ele acaba.
   function kit(ctx, out) {
-    const hold = ctx.createDynamicsCompressor(); // segura a soma de vários
-    hold.threshold.value = -14;
-    hold.ratio.value = 6;
-    hold.attack.value = 0.002;
-    hold.release.value = 0.08;
-    hold.connect(out);
     const hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = hiss.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    let bus = null; // o caminho dos sons de agora
+    let all = null; // o caminho dos sons de agora
+    let bus = null; // e o do som que está sendo feito, no volume dele
     const fresh = () => {
-      bus = ctx.createGain();
-      bus.gain.value = 0.9;
-      bus.connect(hold);
+      all = ctx.createGain();
+      all.connect(out);
     };
     fresh();
     const at = (wait) => ctx.currentTime + 0.012 + wait;
@@ -94,7 +93,7 @@
       for (const [f, peak, fall] of modes) ring(t, f, peak * k, fall);
     };
 
-    return {
+    const kit = {
       // As travas da caixa soltam, quase juntas, a dobradiça range de leve, e a tampa chega ao fim.
       abre(wait) {
         const t = at(wait);
@@ -169,17 +168,23 @@
         puff(t, secs * 0.8, 0.035, { hz: 1500, to: 420, q: 0.9, rise: 0.05 });
         return wait + secs + 0.02;
       },
-      // Uma caixa encosta na outra.
-      caixa(wait) {
-        hit(at(wait), 0.1, CASE, 2600);
-        return wait + 0.06;
-      },
+    };
+    for (const [name, make] of Object.entries(kit)) {
+      kit[name] = (...how) => {
+        bus = ctx.createGain();
+        bus.gain.value = 10 ** ((MIX[name] + ALL) / 20);
+        bus.connect(all);
+        return make(...how);
+      };
+    }
+    return {
+      ...kit,
       // Cala o que soa e o que ainda ia soar, sem estalo. Os próximos saem por outro caminho.
       cut() {
-        const old = bus;
+        const old = all;
         const t = ctx.currentTime;
         fresh();
-        old.gain.setValueAtTime(0.9, t);
+        old.gain.setValueAtTime(1, t);
         old.gain.linearRampToValueAtTime(0, t + 0.008);
         setTimeout(() => old.disconnect(), 40);
       },
@@ -194,7 +199,6 @@
   let end = 0; // quando o último som acaba, no relógio do contexto
   let restT = 0;
   let asleep = true;
-  let boxed = -1; // quando a última caixa se encostou, no mesmo relógio
 
   // Com a música tocando ou para começar, nunca. O volume é o dela: mudo é mudo aqui também.
   const loud = () => (audio.muted ? 0 : P.level(V.lib.tracks.get(P.current)));
@@ -219,7 +223,6 @@
         out.connect(ctx.destination);
         sounds = kit(ctx, out);
         end = 0;
-        boxed = -1;
       } catch {
         ctx = null;
         return Promise.resolve(false);
@@ -235,10 +238,6 @@
     if (!can()) return;
     void wake();
     if (!ctx) return;
-    if (name === 'caixa') {
-      if (ctx.currentTime - boxed < 0.045) return; // passando depressa, ou com a saída ainda abrindo, que as juntaria
-      boxed = ctx.currentTime;
-    }
     out.gain.value = loud();
     end = Math.max(end, ctx.currentTime + 0.012 + sounds[name](wait, how));
     sleep();
@@ -272,7 +271,7 @@
   }
   // Abrir a saída leva alguns centésimos de segundo: começa quando o dedo encosta, para o som sair quando ele solta.
   document.getElementById('fx').addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.fx-ctl, #cd-stack, [data-book="load"], [data-book="listen"]') && can()) void wake();
+    if (e.target.closest('.fx-ctl, [data-book="load"], [data-book="listen"]') && can()) void wake();
   }, { passive: true });
 
   // A chave, em Ajustes. Desligar fecha a saída de vez.

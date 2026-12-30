@@ -2193,3 +2193,20 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 **O que mudou.** O título ganhou uma folga por dentro, descontada na margem: a tinta aparece inteira, e nada sai do lugar. O mesmo no nome do CD na Coleção e no encarte, no nome da página de um álbum e em **Tocando agora**.
 
 **Verificação.** `tests/acentos.mjs` (nova) mede cada letra pela fonte, contra a caixa do título e tudo em volta que corta: seis nomes com Á, À, Â, Ã, É, Ê, Í, Ó, Ô, Õ, Ú, Ü, Ç e as letras que descem, curtos e de três linhas, em cinco formas de tela.
+
+## Versão 2.8.2
+
+**O pedido.** "Os sons de troca de disco na coleção não são necessários, e os outros estão muitos altos", depois de ouvir os sons do aparelho no celular.
+
+**O que mudou.**
+
+- **Passar os CDs na Coleção não faz som.** Saiu o das caixas que se encostavam (`caixa`). O movimento e o toque leve da vibração são os mesmos. Encostar o dedo na estante também já não abre a saída de som.
+- **Os outros ficaram de 10 a 16 dB mais baixos**, o que o ouvido percebe como metade a um terço do volume. Desceram mais os que saltavam: o disco que assenta (16), o motor (15), a caixa que abre (14) e o freio (13). A trava, a lente, o disco que solta e a tampa do aparelho desceram 10.
+- **Ficaram parelhos.** Entre o mais forte e o mais fraco havia 13 dB, e agora há 7; sem as teclas, que são o som mais comum e o mais baixo de todos, 4.
+- **Saiu o limitador**, que não tem mais o que segurar e deixava o primeiro som mais fraco que os seguintes.
+
+**Decisões que não devem mudar sem motivo.** A pessoa não deu um número. Se pedir mais ou menos, mude só `ALL`, em `js/ruidos.js`. O volume da música, a chave em Ajustes e a escolha que a pessoa fez nela não mudaram.
+
+**Verificação.** `tests/ouvir-cd.mjs` mede cada som com o peso que o ouvido dá a cada frequência, inteiro e só com o que sai do alto-falante de um celular, e passa os CDs no dedo, num arremesso e pelo teclado sem ouvir nada. O que já conferia segue valendo: com a música tocando, nada soa.
+
+**O que não foi.** O volume num celular de verdade: quem o julga é a pessoa.
