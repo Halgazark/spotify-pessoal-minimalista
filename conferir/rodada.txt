@@ -1,15 +1,15 @@
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-casos2 laco2,leitura,abrir2
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-casos2 titulos
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-vinculo
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-chrome e2e repetidas situacoes:android
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-ano
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-importar
-testes a9ca4ad3aaf3e74a6581e5550118f982009cdcff rev +rev-importar
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-outros firefox
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-outros webkit
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-acesso
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 201 vazio,vazio-celular,cd-vazio
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 202 cd-celular,cd-computador
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 203 cd-estranho,cd-deitado
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 204 cd-tablet,celular
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 105 celular-estranho
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 revisao-283
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +revisao-283b
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 aparelhos envio duas-copias
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 e2e situacoes
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 fluxo ordem encarte modo-cd ouvir-cd passagens
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 estresse:300,41 playlists imagens equalizador letras
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 navegar verso repetidas timer interrupcao inicio nativo conexao
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 atualizacao amigos novidades-26 avancar acentos segundo-plano
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 node
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 +rev-repetir segundo-plano 8
+testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 +rev-repetir navegar 9
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +rev-repetir navegar 9
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +rev-repetir navegar 10
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +rev-chrome e2e
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +rev-outros firefox

@@ -3,13 +3,28 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 const which = process.argv[2] || 'firefox';
 console.log(spawnSync('npx', ['--prefix', '/tmp/pw', 'playwright', 'install', '--with-deps', which], { encoding: 'utf8' }).status);
+// Sem placa de som, o Firefox não toca nada: uma saída de mentira, do PulseAudio.
+if (which !== 'webkit') { console.log(spawnSync('sudo apt-get install -y -q pulseaudio pulseaudio-utils >/dev/null 2>&1; pulseaudio --start --exit-idle-time=-1; sleep 1; pactl load-module module-null-sink sink_name=nulo; pactl set-default-sink nulo; pactl info | grep -i sink', { shell: true, encoding: 'utf8' }).stdout); }
 const src = fs.readFileSync(new URL('./navegador.mjs', import.meta.url), 'utf8');
 fs.writeFileSync(new URL('./rev-nav2.mjs', import.meta.url), src.replace('pw.chromium.launch({', `pw.${which}.launch({`).replace("args: ['--autoplay-policy=no-user-gesture-required', ...args]", which === 'firefox' ? "firefoxUserPrefs: { 'media.autoplay.default': 0, 'media.autoplay.blocking_policy': 0 }" : '').replace("serviceWorkers: 'block', ", ''));
 const { start, PC } = await import('./rev-nav2.mjs');
 const casos = fs.readFileSync(new URL('./rev-casos.mjs', import.meta.url), 'utf8');
 const load = new Function('return ' + casos.slice(casos.indexOf('const load = ') + 13, casos.indexOf('const LIB = ')).trim().replace(/;$/, ''))();
 const LIB = ['Zeca/Alfa (2001)/01 Um.wav', 'Zeca/Alfa (2001)/02 Dois.wav', 'Zeca/Alfa (2001)/03 Três.wav', 'Ana/Beta (1999)/01 Quatro.wav', 'Ana/Beta (1999)/02 Cinco.wav', 'Ana/Beta (1999)/03 Seis.wav'];
-const t = await start();
+const t = await start({ expected: /./ });
+{ // O controle: uma página em branco, sem a Trilha.
+  const g = await t.open('controle', PC);
+  await g.p.goto('about:blank');
+  for (const web of [false, true]) console.log('controle', web ? 'com AudioContext' : 'só <audio>', await g.js(async (web) => {
+    const len = 32000, d = new DataView(new ArrayBuffer(44 + len * 2)); const w = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); d.setUint32(4, 36 + len * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, len * 2, true);
+    const a = new Audio(URL.createObjectURL(new Blob([d.buffer], { type: 'audio/wav' })));
+    if (web) { const c = new AudioContext(); c.createMediaElementSource(a).connect(c.destination); c.resume(); }
+    const r = await Promise.race([a.play().then(() => 'tocou', (e) => e.name + ' ' + e.message), new Promise((f) => setTimeout(f, 4000, 'play() não respondeu'))]);
+    await new Promise((f) => setTimeout(f, 1200)); return r + ', em ' + a.currentTime.toFixed(2) + ' s';
+  }, web).catch((e) => e.message.split('\n')[0]));
+  await g.close();
+}
 for (const [nome, opts] of [['computador', PC], ['celular', { viewport: { width: 390, height: 844 }, hasTouch: true }]]) {
   const g = await t.open(which + ' ' + nome, opts);
   const S = async (n, fn) => g.step(n, fn);

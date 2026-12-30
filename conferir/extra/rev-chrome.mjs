@@ -7,5 +7,5 @@ for (const x of tests) {
   const r = spawnSync('node', ['tests/todos.mjs', x], { encoding: 'utf8', env: { ...process.env, JUNTOS: '1' }, timeout: 800000 });
   console.log(`RESULTADO chrome ${x}: ${r.status}`);
   const dir = '/tmp/trilha-testes/';
-  for (const n of fs.readdirSync(dir)) { const s = fs.readFileSync(dir + n, 'utf8').split('\n'); console.log(n, s.flatMap((l, i) => (/✗/.test(l) ? [l, s[i + 1]] : /vinculad|pasta/.test(l) ? [l] : [])).join('\n').slice(0, 5000)); fs.unlinkSync(dir + n); }
+  for (const n of fs.readdirSync(dir)) { const s = fs.readFileSync(dir + n, 'utf8').split('\n'); console.log(n, s.flatMap((l, i) => (/✗/.test(l) ? [l, s[i + 1]] : /vinculad|pasta/.test(l) ? [l] : [])).join('\n').slice(0, 5000)); console.log(s.slice(-14).join('\n').slice(0, 3000)); fs.unlinkSync(dir + n); }
 }
