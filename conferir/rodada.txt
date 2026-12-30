@@ -1,5 +1,5 @@
-testes be783fa0764eeea90d817724064f111a24f86145 v282 ouvir-cd
-testes be783fa0764eeea90d817724064f111a24f86145 v282 ouvir-cd:sons
-testes be783fa0764eeea90d817724064f111a24f86145 v282 ouvir-cd:sons ouvir-cd:sons
-testes be783fa0764eeea90d817724064f111a24f86145 v282 segundo-plano
-testes be783fa0764eeea90d817724064f111a24f86145 v282 segundo-plano segundo-plano
+testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 ouvir-cd
+testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 ouvir-cd:sons
+testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 ouvir-cd:sons ouvir-cd:leitura,sons
+testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 node segundo-plano
+testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 ouvir-cd:sons estante
