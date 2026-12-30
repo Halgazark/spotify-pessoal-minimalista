@@ -1,12 +1,15 @@
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-casos laco,abrir,fila,naotoca,selecao
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-casos visor
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 101 cd-celular,cd-computador
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 102 cd-estranho,cd-deitado
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 103 cd-tablet,cd-celular
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 104 computador,celular,media
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 105 estranho,celular-estranho
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-repetir navegar 8
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-repetir segundo-plano 8
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev vinculo
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 revcheio e2e
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 revcheio repetidas
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-casos2 laco2,leitura,abrir2
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-casos2 titulos
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-vinculo
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-chrome e2e repetidas situacoes:android
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-ano
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-importar
+testes a9ca4ad3aaf3e74a6581e5550118f982009cdcff rev +rev-importar
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-outros firefox
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-outros webkit
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-acesso
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 201 vazio,vazio-celular,cd-vazio
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 202 cd-celular,cd-computador
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 203 cd-estranho,cd-deitado
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 204 cd-tablet,celular
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 105 celular-estranho

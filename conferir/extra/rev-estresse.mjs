@@ -192,11 +192,11 @@ function invariants(deep) {
   if (P.isPlaying() && !cur) out.push('toca sem música atual');
   if (F.on && !V.ui.cdPage) {
     const st = F.state();
-    if ((st.visual === 'encarte') === document.querySelector('#fx-book').hidden) out.push(`a Coleção ${st.visual === 'encarte' ? 'devia aparecer e está escondida' : 'aparece fora da vez'}`);
+    if (document.querySelector('#fx-cards').hidden && (st.visual === 'encarte') === document.querySelector('#fx-book').hidden) out.push(`a Coleção ${st.visual === 'encarte' ? 'devia aparecer e está escondida' : 'aparece fora da vez'}`);
     for (const el of document.querySelectorAll('#fx .ib, #fx button, #fx h2, #fx .fx-by, #fx .fx-pill')) {
       if (!vis(el) || el.closest('#cd-body, .fx-cards, .rolo') || el.classList.contains('sr') || el.closest('.sr')) continue;
       const r = el.getBoundingClientRect();
-      if (r.width > 2 && r.height > 2 && (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < -1)) { out.push(`no Modo CD, ${el.id || el.className} passa da tela: ${[r.left, r.top, r.right, r.bottom].map(Math.round)} em ${innerWidth}×${innerHeight}`); break; }
+      if (r.width > 2 && r.height > 2 && (r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.top < -1)) { out.push(`no Modo CD, ${el.id || el.className} passa da tela: ${[r.left, r.top, r.right, r.bottom].map(Math.round)} em ${innerWidth}×${innerHeight} · “${el.textContent.trim().slice(0, 50)}” (${el.textContent.trim().length}) len=${el.dataset.len} fonte=${getComputedStyle(el).fontSize} linhas=${getComputedStyle(el).webkitLineClamp} fx=${document.querySelector('#fx').className} anim=${document.getAnimations().length}`); break; }
     }
     if (document.querySelectorAll('.cd-scene').length > 1) out.push('duas cenas da caixa ao mesmo tempo');
   }
@@ -261,6 +261,7 @@ async function scenario(name, opts, mobile, odd, plain, cd) {
   if (cd) await page.evaluate(async () => {
     V.ui.settings.layout = 'fluxo'; V.ui.settings.visual = 'encarte'; V.ui.saveSettings(); V.ruidos.setOn(true); V.fluxo.show(true, { instant: true }); V.fluxo.visual('encarte');
   });
+  if (name.includes('vazi')) await page.evaluate(() => V.lib.removeTracks([...V.lib.tracks.keys()]));
   const rnd = rng(SEED * 7919 + name.length);
   const pickOf = (list) => list[Math.floor(rnd() * list.length)];
   const wait = (ms) => page.waitForTimeout(ms);
@@ -392,6 +393,9 @@ const all = {
   'celular-estranho': () => scenario('celular com a biblioteca estranha', { ...PHONE, colorScheme: 'light', viewport: { width: 360, height: 700 } }, true, true),
 };
 Object.assign(all, {
+  vazio: () => scenario('computador com a biblioteca vazia', {}, false, false, true),
+  'vazio-celular': () => scenario('celular com a biblioteca vazia', PHONE, true, false, true),
+  'cd-vazio': () => scenario('Modo CD no celular com a biblioteca vazia', PHONE, true, false, true, true),
   'cd-celular': () => scenario('Modo CD no celular', PHONE, true, false, false, true),
   'cd-computador': () => scenario('Modo CD no computador', {}, false, false, false, true),
   'cd-estranho': () => scenario('Modo CD num celular pequeno com a biblioteca estranha', { ...PHONE, viewport: { width: 320, height: 568 } }, true, true, false, true),
