@@ -43,7 +43,7 @@ jobs:
           set +e
           for t in ${{ matrix.item }}; do
             if [ -f tests/$t.mjs ] && ! node -e "process.exit(require('fs').readFileSync('tests/todos.mjs','utf8').includes(\"'$t'\") ? 0 : 1)"; then timeout 900 node tests/$t.mjs > /tmp/s.txt 2>&1; c=$?; tail -n 25 /tmp/s.txt; echo "RESULTADO $t codigo $c";
-            else JUNTOS=1 timeout 1500 node tests/todos.mjs $t > /tmp/s.txt 2>&1; c=$?; tail -n 12 /tmp/s.txt; echo "RESULTADO $t codigo $c"; [ $c != 0 ] && grep -hn '✗\|FALH\|falhou\|Error' /tmp/trilha-testes/*.txt | head -40; tail -n 45 /tmp/trilha-testes/*.txt; fi
+            else JUNTOS=1 timeout 1500 node tests/todos.mjs $t > /tmp/s.txt 2>&1; c=$?; tail -n 12 /tmp/s.txt; echo "RESULTADO $t codigo $c"; [ $c != 0 ] && grep -hn '✗\|FALH\|falhou\|Error' /tmp/trilha-testes/*.txt | head -60; grep -hA2 '✗' /tmp/trilha-testes/*.txt | grep -v pid= | cut -c1-600 | head -60; fi
           done; true
         env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, CAPTURAS: /tmp/capturas, LANG: C.UTF-8 }
   medir:
