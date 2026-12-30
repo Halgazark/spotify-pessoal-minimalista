@@ -31,7 +31,7 @@ for (const [label, opts] of sizes) for (const tema of ['dark', 'light']) {
       await shot(p, `${k}-2pausa`);
       await toca(p, 'Domingo sem Fim', 14, 65);
       await shot(p, `${k}-3cd24`);
-      await toca(p, 'Quase Verão', 1, 30); await p.evaluate(() => V.player.pause()); await p.waitForTimeout(1500); await shot(p, `${k}-4verde`);
+      await toca(p, 'Doze Janelas', 9, 40); await shot(p, `${k}-3cd14`); await toca(p, 'Quase Verão', 1, 30); await p.evaluate(() => V.player.pause()); await p.waitForTimeout(1500); await shot(p, `${k}-4verde`);
       await toca(p, 'Quase Verão', 5, 262); await p.waitForFunction(() => V.player.over, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1600); await shot(p, `${k}-5fim`);
       await p.evaluate(() => { V.ui.settings.visual = 'encarte'; }); await p.locator('#fx-books').click(); await p.waitForTimeout(1500); await shot(p, `${k}-6colecao`);
     }
