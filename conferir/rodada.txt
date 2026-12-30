@@ -1,13 +1,1 @@
-testes 4934c7057bda32b3238883c13e8e3c90bbeea5f6 v28 +acentos
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 acentos
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 fluxo:telas
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 fluxo:uso,barra,disco
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 encarte
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 verso
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 passagens
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 ouvir-cd
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 situacoes:telas
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 modo-cd inicio node
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 navegar
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 e2e
-testes 0545027ae4f403c64f0455bc0d54c2bd1cd1aa6d v281 novidades-26 avancar
+testes 83bec56fed749a0da35379d1be2ff85d66d12c31 v281 acentos
