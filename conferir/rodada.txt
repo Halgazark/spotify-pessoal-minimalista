@@ -1,5 +1,12 @@
-testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 ouvir-cd
-testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 ouvir-cd:sons
-testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 ouvir-cd:sons ouvir-cd:leitura,sons
-testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 node segundo-plano
-testes 9ee5870aa1327fd5cb9a0a210f49c5c3f297d713 v282 ouvir-cd:sons estante
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-casos laco,abrir,fila,naotoca,selecao
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-casos visor
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 101 cd-celular,cd-computador
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 102 cd-estranho,cd-deitado
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 103 cd-tablet,cd-celular
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 104 computador,celular,media
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-estresse 900 105 estranho,celular-estranho
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-repetir navegar 8
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev +rev-repetir segundo-plano 8
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 rev vinculo
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 revcheio e2e
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 revcheio repetidas
