@@ -387,7 +387,9 @@
     if (!name) return;
     F.wide(name, name.textContent);
     name.style.setProperty('--fit', 1);
-    for (let k = .92; k > .6 && name.firstChild.offsetHeight > name.clientHeight + 1; k -= .08) name.style.setProperty('--fit', k);
+    const s = getComputedStyle(name);
+    const room = () => name.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom); // sem a folga dos acentos
+    for (let k = .92; k > .6 && name.firstChild.offsetHeight > room() + 1; k -= .08) name.style.setProperty('--fit', k);
     if (rail.hidden) return;
     book.classList.remove('tight');
     const r = X.rect(rail);
