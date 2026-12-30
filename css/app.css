@@ -2034,6 +2034,11 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .cd-leaf { padding-inline: 16px; }
   .cd-heading { padding-block: 12px; }
 }
+/* Um celular muito baixo: o visor fica só com os dois relógios, e o disco com o que ele devolve. */
+@media (max-width: 759px) and (max-height: 640px) and (orientation: portrait) {
+  .fx { --vw: 176px; --vh: calc(8px + var(--v) * 35 + var(--vl)); --tuck: calc(var(--v) * 17); }
+  #cd-matrix { display: none; }
+}
 /* Na estante, o alto tem a ordem a mais. Com o timer contando num celular estreito, as abas cedem um pouco para a fileira caber
    inteira; se nem assim der, a ordem fica só em Procurar. */
 @media (max-width: 399px) {
@@ -2053,7 +2058,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 @media (max-height: 560px) and (orientation: landscape) {
   .fx {
     --fx-gut: clamp(16px, 3vw, 32px); --top: 46px; --lyr: clamp(34px, 18dvh, 90px);
-    --v: .8px; --vw: 152px; --vh: calc(8px + var(--v) * 35 + var(--vl)); --tuck: calc(var(--v) * 26);
+    --v: .8px; --vw: 152px; --vh: calc(8px + var(--v) * 35 + var(--vl)); --tuck: calc(var(--v) * 23);
     --art: max(96px, min(34vw, 100dvh - 66px - var(--hang) - var(--seek) - var(--lyr) - var(--edge)));
   }
   .fx-ctl { padding-bottom: 8px; }
