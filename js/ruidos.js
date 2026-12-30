@@ -16,10 +16,10 @@
   const LEAD = 70; // ms entre a tecla e a música
   const OPEN = 120; // ms que a tecla espera a saída de som abrir. Mais que isso, a música começa sem ela
 
-  // O volume de cada um, em dB (2.8.2): baixos, bem abaixo da música, e parelhos, para nenhum saltar. Para mudar todos de uma
-  // vez, só ALL. Quem os mede é tests/ouvir-cd.mjs, com o peso que o ouvido dá a cada frequência.
-  const ALL = 0;
-  const MIX = { abre: -7, solta: -3, assenta: -7, tampa: -3, giro: -8, laser: -3, tecla: -3, freia: -6 };
+  // O volume, em dB (2.8.2). ALL vale para todos: para deixá-los mais altos ou mais baixos, mude só ele. MIX segura os que
+  // saltavam sobre os outros. Quem os mede é tests/ouvir-cd.mjs, com o peso que o ouvido dá a cada frequência.
+  const ALL = -10;
+  const MIX = { abre: -4, solta: 0, assenta: -6, tampa: 0, giro: -5, laser: 0, tecla: 0, freia: -3 };
 
   /* ---------- como cada um soa ---------- */
   // out: por onde sai. Serve também num OfflineAudioContext (os testes). Cada som começa daqui a wait segundos e devolve em

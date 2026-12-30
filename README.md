@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.1](docs/HISTORICO.md#versão-281)**
+**Atualização para a [2.8.2](docs/HISTORICO.md#versão-282)**
+
+Os sons do aparelho ficaram bem mais baixos, e passar os CDs na Coleção não faz mais som.
+
+**Na [2.8.1](docs/HISTORICO.md#versão-281)**
 
 Os títulos mostram inteiro o acento das maiúsculas, como em “Último” e “Órbita”.
 
