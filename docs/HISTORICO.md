@@ -2133,7 +2133,7 @@ Incorporar as propostas de atualização do player, exceto a 8 e a 11, preservan
 **O que mudou**
 
 - **O visor** desceu para fora do disco: cobre só a borda, abaixo do que está escrito. Os segmentos são polígonos cheios, com os apagados quase invisíveis. **Lendo**, com traços, e **Faixas** e **Tempo total** usam os mesmos segmentos. A fileira vai até 15 faixas. O tempo pisca uma vez por segundo, só com a música em pausa.
-- **O espaço dele** sai do vão embaixo do disco. Em celulares em pé, o disco e o título ficaram do mesmo tamanho e o disco subiu uns 20 px. No computador e com o celular deitado, o disco diminuiu cerca de 9%. Deitado, a fileira das faixas não aparece.
+- **O espaço dele** sai do vão embaixo do disco. Em celulares em pé, o disco e o título ficaram do mesmo tamanho e o disco subiu uns 20 px. No computador e com o celular deitado, o disco diminuiu cerca de 9%. Deitado, ou em pé com até 640 px de altura, a fileira das faixas não aparece.
 - **A tampa** tem 9% a mais que o disco e o aro à vista. Fica em pé enquanto o disco vem da caixa, espera 90 ms, desce em 250 ms com um quique curto, e só então o disco gira e o aparelho lê. A música passou a entrar 0,34 s mais tarde, uns 2,6 s depois do toque, como na prévia. Um toque continua pulando a espera.
 - **No arrasto**, a tampa abre com o dedo quando o próximo é outro CD. Entre faixas do mesmo CD, ela vai junto com o disco, que só cede um pouco. Pelos botões, ela abre, os discos se trocam, e ela fecha.
 - **O reflexo** da tampa é a mesma janela das caixas da Coleção, com a mesma inclinação e a mesma força. Só se mexe enquanto a tampa se mexe.
@@ -2145,4 +2145,4 @@ Incorporar as propostas de atualização do player, exceto a 8 e a 11, preservan
 
 **Limites**
 
-- Faltou um telefone de verdade. As etapas de pasta vinculada não correm na máquina de testes: o Chromium dela fecha sozinho ao ler do banco o vínculo de um arquivo, também numa página em branco. O site dos amigos ficou fora desta publicação.
+- Faltou um telefone de verdade. As etapas de pasta vinculada não correm na máquina de testes: o Chromium dela fecha sozinho ao ler do banco o vínculo de um arquivo, também numa página em branco. O site dos amigos passa da 2.5.1 direto para esta.
