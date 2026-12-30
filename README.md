@@ -26,7 +26,7 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 **Atualização para a [2.8](docs/HISTORICO.md#versão-28)**
 
-Cada toque em **Próxima** ou **Anterior** anda uma música só. Antes, uma tecla segurada, um fone que manda o comando duas vezes, um toque bem na hora em que a música acabava ou um arquivo que falhava ao abrir podiam andar várias. No celular, a capa e o nome do player pequeno acompanham o dedo, e a próxima música entra junto. **Ajustes** virou uma lista de nove partes, e cada uma abre numa página própria (no computador, ao lado da lista).
+No **Modo CD**, **Ouvir** começa o CD da primeira música, também com o aleatório ligado, e **Próxima** segue o CD que está no aparelho depois que você desliga o aleatório. Uma música que este navegador não toca avisa quando fica para trás. Cada toque em **Próxima** ou **Anterior** anda uma música só. Antes, uma tecla segurada, um fone que manda o comando duas vezes, um toque bem na hora em que a música acabava ou um arquivo que falhava ao abrir podiam andar várias. No celular, a capa e o nome do player pequeno acompanham o dedo, e a próxima música entra junto. **Ajustes** virou uma lista de nove partes, e cada uma abre numa página própria (no computador, ao lado da lista).
 
 **Na [2.7](docs/HISTORICO.md#versão-27)**
 

@@ -299,10 +299,10 @@ async function seguir() {
       return out;
     };
     await V.lib.removeDemo();
-    const dt = new DataTransfer();
     const name = 'KDAGLBJEHCIF';
-    for (let i = 0; i < 12; i++) dt.items.add(new File([wav(200 + i * 30, { INAM: name[i] + ' canção', IART: 'Banda ' + name[11 - i], IPRD: 'CD ' + 'WZXY'[(i / 3) | 0], ITRK: String((i % 3) + 1) })], `x${name[i]}.wav`, { type: 'audio/wav' }));
-    await V.lib.importEntries(V.lib.fromFileList(dt.files));
+    const files = [];
+    for (let i = 0; i < 12; i++) files.push({ path: `Coleção/CD ${'WZXY'[(i / 3) | 0]}/x${name[i]}.wav`, file: new File([wav(200 + i * 30, { INAM: name[i] + ' canção', IART: 'Banda ' + name[11 - i], IPRD: 'CD ' + 'WZXY'[(i / 3) | 0], ITRK: String((i % 3) + 1) })], `x${name[i]}.wav`, { type: 'audio/wav' }) });
+    await V.lib.importEntries(files);
     window.where = (id = V.player.current) => { const a = V.lib.albums.get(V.lib.albumOf.get(id)); return a.title + ' ' + (a.tracks.indexOf(id) + 1) + '/' + a.tracks.length; };
     V.fluxo.show(true, { instant: true });
     V.fluxo.visual('tocando');
