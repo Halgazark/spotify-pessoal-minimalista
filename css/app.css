@@ -1913,6 +1913,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .cd-row :is(span, time) { font: 13px ui-monospace, monospace; color: var(--pencil); }
 .cd-row > span { flex: none; min-width: 2.2ch; text-align: right; }
 .cd-row[aria-current] { background: var(--rule); }
+.cd-row.off :is(b, span, time) { opacity: .5; }
 @media (hover: hover) { .cd-row:hover { background: var(--rule); } }
 .cd-row[aria-current] > span { font-weight: 800; color: var(--print); }
 .cd-leaf footer { justify-content: space-between; height: 52px; border-top: 1px solid var(--rule); }

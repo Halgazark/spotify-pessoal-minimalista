@@ -256,7 +256,7 @@
   function playCtx(ctx, opts = {}) {
     const r = resolve(ctx);
     if (!r || !r.ids.length) return toast('Nada para tocar aqui.');
-    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle, wait: opts.wait });
+    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle, first: opts.first, wait: opts.wait });
   }
 
   /* ---------- seleção de várias músicas ---------- */

@@ -2146,3 +2146,35 @@ Incorporar as propostas de atualização do player, exceto a 8 e a 11, preservan
 **Limites**
 
 - Faltou um telefone de verdade. As etapas de pasta vinculada não correm na máquina de testes: o Chromium dela fecha sozinho ao ler do banco o vínculo de um arquivo, também numa página em branco. O site dos amigos passa da 2.5.1 direto para esta.
+
+## Versão 2.8
+
+**Pedido.** Refazer também o player pequeno e os Ajustes da 2.6, como no estudo (ideias 15 e 16). Depois, usando a 2.7: “quando eu avançava faixa, às vezes avança várias”, no Modo CD; e “quando eu clicasse para ouvir um CD ele começasse da primeira música”, porque alguns CDs nunca ouvidos abriam em outra.
+
+**Por que avançava várias**
+
+Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze músicas (`tests/avancar.mjs`). As três se comportam igual. Um toque simples anda uma em todos: botões da Clássica, de **Tocando agora** e do Modo CD, setas, disco arrastado, mini player, música ainda abrindo, celular seis vezes mais lento. Andava mais de uma quando:
+
+- o aleatório tinha ficado ligado. Ele continua ligado depois de fechar a Trilha, e o número no visor salta de uma faixa para outra. Pôr um CD também começava por uma sorteada. É o que melhor explica as duas queixas;
+- havia no caminho uma música que o navegador não toca (ALAC num Android, por exemplo). Ela era saltada sem nenhum aviso, também quando era a primeira do CD;
+- a música acabava no instante do toque: entrava a seguinte, e o toque ainda andava mais uma;
+- o fone ou o teclado de mídia mandava o mesmo comando duas vezes;
+- **Shift + seta**, ou **Enter** num botão de avançar, ficava segurado: até doze músicas;
+- um arquivo falhava uma vez ao abrir: era saltado sem outra tentativa.
+
+**O que mudou**
+
+- **Um comando anda uma música.** Os quatro últimos casos têm conserto na causa. Três toques rápidos continuam andando três.
+- **Ouvir começa da primeira música**, na ordem do disco e da faixa. Com o aleatório ligado, só as outras vêm sorteadas. O CD que já está no aparelho continua de onde estava, e tocar numa faixa do encarte continua tocando essa faixa.
+- **A música que não toca neste navegador diz isso**: um aviso, uma vez de cada, quando fica para trás, e uma linha apagada no encarte, com o motivo.
+- **Mini player (15).** A capa e o nome acompanham o dedo inteiros, e a música seguinte entra ao lado, com a capa e o nome dela, pelo mesmo gesto. Solto no meio, volta. Na ponta da lista, resiste. Só anda uma por gesto, e só se a música ainda for a do começo dele.
+- **Ajustes (16).** Uma lista curta de nove linhas, cada uma com o estado do momento, e cada parte numa página própria, com Voltar para a mesma linha. No computador, a lista fica à esquerda e a parte, à direita. A sanfona da 2.6 saiu.
+
+**Verificação**
+
+- `avancar` (nova, 18 etapas) falha na 2.7 nos casos acima e passa aqui. `novidades-26` confere o mini player com o dedo e as nove partes de Ajustes, no celular e no computador.
+- A bateria geral, no Chromium.
+
+**Limites**
+
+- Faltou um telefone de verdade, com fone sem fio e tela bloqueada: os comandos de mídia foram simulados. O aleatório continua ligado depois de fechar a Trilha, como antes.

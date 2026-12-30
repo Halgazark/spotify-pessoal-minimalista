@@ -292,11 +292,11 @@ Em "Tocando agora", a aba **Letra** (1.9) nunca é um beco sem saída. Sem letra
 
 No Modo CD, o convite fica no lugar do verso e leva à mesma busca. Com uma música instrumental ou sem o que fazer, o lugar fica vazio, e nada muda de posição.
 
-## Mini player e Ajustes (2.6)
+## Mini player e Ajustes (2.8)
 
-Na Clássica, o mini player do celular dá ao título o espaço antes reservado ao **+**. Deslizar sobre a música muda de faixa. Toque na capa para abrir **Tocando agora**, onde **+** continua disponível. Curtir, trocar de interface e tocar mantêm alvos próprios.
+**O mini player**, na Clássica do celular, dá ao título o espaço antes reservado ao **+**. Arrastar de lado troca a música: a capa e o nome vão com o dedo, e a próxima vem colada neles, na mesma linha, até tomar o lugar. Onde a fila acaba, eles cedem um pouco e voltam. Nada anda sem o dedo, e os botões não saem do lugar. Um toque na capa ou no nome abre **Tocando agora**, onde **+** continua disponível.
 
-Ajustes mostra as seções em linhas compactas. Cada linha traz ícone, nome, informação curta e seta. No celular, o resumo fica sob o nome. A seta gira ao abrir a seção. Apenas expandir **Apagar dados** não executa nenhuma ação.
+**Ajustes** é uma lista de nove partes. Cada linha traz o ícone num quadrado de 46 px na cor de destaque, o nome, o estado de agora ("Nenhum conectado", "Abre no Modo CD") e a seta, com 62 px de altura: num celular de 780 px, a lista cabe sem rolar. Cada parte abre numa página só dela, com o nome no alto e a seta de voltar. No computador, a parte fica ao lado da lista, sem as setas, e a linha dela tem o fundo `--panel`. O que apaga dados fica no fim de **Backup e dados**, com a pergunta de sempre.
 
 ## Modo CD
 

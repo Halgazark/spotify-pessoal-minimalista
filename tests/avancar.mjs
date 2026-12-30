@@ -1,10 +1,11 @@
 // Um comando anda uma música só (2.8): cada jeito de avançar e de voltar, um de cada vez e vários seguidos, com a música aberta, ainda
 // abrindo, esperando o CD ser lido e no instante em que a de antes acaba. Três toques andam três; uma tecla segurada, uma.
 //
-//   node tests/avancar.mjs                  tudo (um minuto e meio)
-//   node tests/avancar.mjs computador       ou celular
+//   node tests/avancar.mjs                  tudo (dois minutos)
+//   node tests/avancar.mjs computador       ou celular, ou ouvir (pôr um CD começa da primeira música)
 import { start, ok, PC, PHONE } from './navegador.mjs';
-const t = await start();
+// O arquivo que não abre é de propósito.
+const t = await start({ expected: /ERR_FILE_NOT_FOUND/ });
 
 // Doze músicas de 6 segundos que abrem na hora, em quatro CDs de três. moves: as músicas que entraram desde o último zero().
 const songs = async () => {
@@ -208,7 +209,75 @@ async function celular() {
   await g.close();
 }
 
-const groups = { computador, celular };
+// Pôr um CD para tocar: sempre pela primeira música, também com o aleatório ligado. E as músicas que este navegador não toca.
+async function ouvir() {
+  const g = await t.open('ouvir', PHONE, (c) => c.addInitScript(media));
+  const { js, p } = g;
+  await js(songs);
+  await js(async () => {
+    for (const [name, from] of [['Um', 0], ['Dois', 4], ['Três', 8]]) await V.lib.createPlaylist('Disco ' + name, ids.slice(from, from + 4));
+    V.fluxo.show(true, { instant: true });
+    window.shelf = (name) => { const pl = [...V.lib.playlists.values()].find((x) => x.name === 'Disco ' + name); V.fluxo.visual('encarte'); V.fluxo.encarte.pick('playlist:' + pl.id, false); };
+    window.order = () => V.player.upcoming(Infinity).next.map((id) => ids.indexOf(id) + 1);
+  });
+  const put = async (name, wait = 3600) => {
+    await js((name) => shelf(name), name);
+    await p.waitForTimeout(900);
+    ok((await p.textContent('.cd-name')).includes('Disco ' + name), 'a caixa na frente: ' + (await p.textContent('.cd-name')));
+    await js(() => (moves.length = 0));
+    await p.tap('#cd-caption [data-book="load"]');
+    await p.waitForTimeout(wait);
+  };
+  const now = () => js(() => ({ at: at(), on: V.player.isPlaying(), moves: [...moves], order: order(), shuffle: V.player.shuffle, visor: document.querySelector('#fx-track-number').textContent }));
+  await g.step('Ouvir põe o CD da primeira música, com o aleatório desligado e ligado; ligado, só as outras vêm sorteadas', async () => {
+    await js(() => V.player.setShuffle(false));
+    await put('Um');
+    let s = await now();
+    ok(s.at === 1 && s.on && s.moves.join() === '1' && s.order.join() === '2,3,4', 'desligado: ' + JSON.stringify(s));
+    await js(() => V.player.setShuffle(true));
+    const seen = new Set();
+    for (const [name, first] of [['Dois', 5], ['Três', 9], ['Um', 1], ['Dois', 5], ['Três', 9]]) {
+      await put(name);
+      s = await now();
+      ok(s.at === first && s.on && s.shuffle && s.moves.join() === String(first) && [...s.order].sort((a, b) => a - b).join() === [1, 2, 3].map((k) => first + k).join() && /01 \/ 04/.test(s.visor), name + ': ' + JSON.stringify(s));
+      seen.add(s.order.map((x) => x - first).join());
+    }
+    ok(seen.size > 1, 'as outras não foram sorteadas: ' + [...seen]);
+  });
+  await g.step('“Tocar no aleatório” continua começando por qualquer uma', async () => {
+    const first = new Set();
+    for (let i = 0; i < 12; i++) first.add(await js(() => (V.player.playContext(ids, null, { type: 'songs', id: 'songs', name: 'Músicas' }, { shuffle: true }), at())));
+    ok(first.size > 2, 'começou sempre por ' + [...first]);
+  });
+  await g.step('a música que este navegador não toca fica para trás com um aviso, e o encarte diz qual é', async () => {
+    await js(() => {
+      V.player.setShuffle(false);
+      V.player.pause();
+      for (const n of [5, 7]) V.lib.tracks.get(ids[n - 1]).codec = 'XYZ';
+      const real = V.lib.playable;
+      V.lib.playable = (t) => t.codec !== 'XYZ' && real(t);
+    });
+    await put('Dois');
+    let s = await now();
+    ok(s.at === 6 && s.on && s.moves.join() === '6', 'a primeira que toca: ' + JSON.stringify(s));
+    await g.toast('“Tom 05” foi pulada: este navegador não toca esse formato');
+    await p.tap('#fx-next');
+    await p.waitForTimeout(500);
+    s = await now();
+    ok(s.at === 8 && s.on, 'por cima da outra: ' + JSON.stringify(s));
+    await g.toast('2 músicas foram puladas: este navegador não toca esses formatos');
+    await js(() => shelf('Dois'));
+    await p.waitForTimeout(700);
+    await p.tap('#cd-caption [data-book="open"]');
+    await p.waitForSelector('.cd-row');
+    const rows = await js(() => [...document.querySelectorAll('.cd-row')].map((r) => (r.matches('.off') ? r.querySelector('p').textContent : '')));
+    ok(rows.join('|') === 'XYZ não toca aqui||XYZ não toca aqui|', 'o encarte: ' + rows.join('|'));
+    await g.shot('encarte com faixas que não tocam');
+  });
+  await g.close();
+}
+
+const groups = { computador, celular, ouvir };
 const want = process.argv.slice(2).filter((x) => groups[x]);
 for (const k of want.length ? want : Object.keys(groups)) await groups[k]();
 await t.done();

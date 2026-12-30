@@ -474,14 +474,14 @@
   const here = (c) => c.ids[c.order[c.pos]];
   // A música acabou, pelo evento ended ou pela vigia (o <audio> que empaca no fim): a próxima, e o timer "no fim da música".
   function finished() {
-    alone = performance.now();
     next(false);
+    alone = { at: performance.now(), id: P.current, ctx: P.ctx };
     if (P.nap && P.nap.end) rest(); // a próxima já fica na tela, pausada
   }
   // Um comando, uma música (2.8). Quem pede a próxima no instante em que a de agora acaba queria sair dela, e ela já saiu: em menos
   // de 400 ms, ninguém viu a seguinte entrar para não a querer.
-  let alone = -Infinity; // quando a música trocou sem ninguém pedir
-  const passed = () => performance.now() - alone < 400;
+  let alone = null; // a última que entrou sem ninguém pedir, e quando
+  const passed = () => !!alone && performance.now() - alone.at < 400 && alone.id === P.current && alone.ctx === P.ctx && isOn();
   const note = (c, id) => (c.past = [...c.past.filter((x) => x !== id), id]);
   function go(pos, autoplay = true, o) {
     const c = P.ctx;
@@ -526,8 +526,21 @@
     deal(c, i, rest);
   }
 
+  // As que este navegador não toca, do lugar from até antes de to, na ordem: a pessoa fica sabendo, uma vez de cada, por que a
+  // lista andou mais de uma, ou não começou pela primeira (told).
+  const jumped = new Set();
+  function over(c, from, to) {
+    for (let p = from; p < to; p++) {
+      const t = L.tracks.get(c.ids[c.order[p]]);
+      if (!t || ok(t.id) || bad.has(t.id) || shut.has(t.rootId) || jumped.has(t.id)) continue;
+      jumped.add(t.id);
+      news.push({ track: t, code: L.available(t) ? 'codec' : 'session' });
+    }
+  }
+
   // index: a música escolhida na lista. Sem uma (null: o botão de tocar de um álbum, por exemplo), começa
-  // pela primeira ou, com o aleatório ligado, por qualquer uma.
+  // pela primeira ou, com o aleatório ligado, por qualquer uma. first: pela primeira também com ele ligado, e as outras vêm
+  // sorteadas. É como a pessoa põe um CD para tocar (2.8).
   function playContext(ids, index = null, src = null, opts = {}) {
     unlock();
     fresh();
@@ -541,11 +554,16 @@
     if (index >= ids.length) index = ids.length - 1; // a clicada era a última e saiu
     const before = { ctx: P.ctx, shuffle: P.shuffle };
     if (opts.shuffle !== undefined) P.shuffle = opts.shuffle;
-    if (index == null) index = P.shuffle ? -1 : 0;
+    if (index == null) index = P.shuffle && !opts.first ? -1 : 0;
     const c = { ids, order: [...ids.keys()], pos: Math.max(0, index), src, past: [] };
+    if (P.shuffle && opts.first) {
+      // Sorteia com a primeira que toca já no lugar: a ordem do CD diz qual é.
+      const one = ids.findIndex(ok);
+      if (one > 0) over(c, 0, (index = one));
+    }
     if (P.shuffle) {
       const was = before.shuffle && before.ctx;
-      if (index >= 0 && was && src && was.src && was.src.type === src.type && was.src.id === src.id) choose(c, index, was);
+      if (picked && was && src && was.src && was.src.type === src.type && was.src.id === src.id) choose(c, index, was);
       else deal(c, index);
     }
     P.ctx = c;
@@ -560,6 +578,7 @@
         P.shuffle = before.shuffle;
         return V.emit('play-error', { track: L.tracks.get(ids[start]), code: L.available(L.tracks.get(ids[start])) ? 'codec' : 'session' });
       }
+      over(c, pos, alt);
       c.pos = pos = alt;
     }
     inList = listIds();
@@ -619,7 +638,6 @@
     listened = 0;
   }
 
-  const jumped = new Set();
   // quiet: a lista acabou porque a última música saiu da biblioteca, e não porque tocou até o fim. Não há o que anunciar.
   async function next(manual = true, quiet = false) {
     if (manual && passed()) return;
@@ -641,13 +659,7 @@
     const c = P.ctx;
     const pos = c ? findFrom(c.pos + 1, 1) : -1;
     if (pos >= 0) {
-      // As que este navegador não toca ficam no caminho: a pessoa fica sabendo, uma vez de cada, por que ele andou mais de uma.
-      for (let p = c.pos + 1; p < pos; p++) {
-        const t = L.tracks.get(c.ids[c.order[p]]);
-        if (!t || bad.has(t.id) || shut.has(t.rootId) || jumped.has(t.id)) continue;
-        jumped.add(t.id);
-        news.push({ track: t, code: L.available(t) ? 'codec' : 'session' });
-      }
+      over(c, c.pos + 1, pos);
       return go(pos, true, o);
     }
     const lives = !!c && c.ids.some(ok);

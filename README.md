@@ -24,9 +24,13 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.7](docs/HISTORICO.md#versão-27)**
+**Atualização para a [2.8](docs/HISTORICO.md#versão-28)**
 
-No **Modo CD**, o visor e a tampa do aparelho foram refeitos. O visor fica embaixo do disco, sem cobrir o nome do artista, com números maiores e até 15 faixas. A tampa espera o disco em pé, desce quando ele assenta e abre quando você o arrasta para trocar de CD. **Anterior** volta uma faixa com um toque, mesmo com a música já adiantada. No celular, deslize sobre a capa ou o título do mini player da Clássica para mudar de música. Em **Ajustes**, cada linha mostra um resumo. Toque para abrir ou fechar a seção.
+Cada toque em **Próxima** ou **Anterior** anda uma música só. Antes, uma tecla segurada, um fone que manda o comando duas vezes, um toque bem na hora em que a música acabava ou um arquivo que falhava ao abrir podiam andar várias. No celular, a capa e o nome do player pequeno acompanham o dedo, e a próxima música entra junto. **Ajustes** virou uma lista de nove partes, e cada uma abre numa página própria (no computador, ao lado da lista).
+
+**Na [2.7](docs/HISTORICO.md#versão-27)**
+
+No **Modo CD**, o visor e a tampa do aparelho foram refeitos. O visor fica embaixo do disco, sem cobrir o nome do artista, com números maiores e até 15 faixas. A tampa espera o disco em pé, desce quando ele assenta e abre quando você o arrasta para trocar de CD. **Anterior** volta uma faixa com um toque, mesmo com a música já adiantada.
 
 Abra a Trilha com internet no mesmo endereço e navegador em que guarda suas músicas. Se a atualização for interrompida, você pode continuar na versão anterior ou ver um aviso para recarregar. Nesse caso, recarregue quando a conexão voltar. Apagar os dados do site apaga também a biblioteca local.
 
@@ -296,11 +300,11 @@ Se outro aplicativo tomar o som de vez, use **Tocar** para voltar. Quem escolhe 
 A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
 
 - **Clássica:** a barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.
-  - No celular, deslize sobre o título ou a capa do mini player para a esquerda para avançar e para a direita para voltar. Um toque continua abrindo **Tocando agora**.
+  - No celular, arraste o título ou a capa do mini player para a esquerda para avançar e para a direita para voltar. A próxima música vem junto com o dedo. Para desistir, volte antes de soltar. Um toque continua abrindo **Tocando agora**.
   - Em **Tocando agora → Capa**, toque na imagem para ver só a capa, o título, o artista, o verso atual, a barra de progresso e os botões **Anterior**, **Tocar/Pausar** e **Próxima**. A barra continua funcionando e você pode tocar no verso para abrir a letra inteira.
   - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
 - **Modo CD**. Abra pelo botão de CD no player, inclusive no celular. No alto, **Coleção** e **Tocando** alternam entre as caixas e o disco. A lupa abre **Procurar**. O botão de ordenar aparece na Coleção.
-  - **⋯ → Navegar** abre Início, Gêneros e décadas, Biblioteca, Retrospectiva, Equalizador, Ajustes e as listas de músicas, curtidas, álbuns, artistas e playlists. Em **Ajustes**, você também encontra **Seus aparelhos** e **Backup**.
+  - **⋯ → Navegar** abre Início, Gêneros e décadas, Biblioteca, Retrospectiva, Equalizador, Ajustes e as listas de músicas, curtidas, álbuns, artistas e playlists. Em **Ajustes**, você também encontra **Seus aparelhos** e **Backup e dados**.
   - **Voltar** recua uma tela. Para voltar direto ao disco, use **Voltar ao CD** no alto da página (no celular, o ícone de CD). A música continua tocando. Tocar no título no player dessa página abre **Tocando**.
   - **⋯ → Adicionar músicas** permite escolher uma pasta ou arquivos, mesmo com a coleção cheia.
   - **Coleção:** deslize as caixas, que andam junto com o dedo (um peteleco passa várias), use a roda do mouse ou as teclas ← →. Com 24 CDs ou mais, aparece enquanto você passa por eles um trilho com a letra (ou o ano): arraste-o para ir direto até lá. **Ouvir** põe o CD para tocar. **Encarte**, ou um toque na caixa, abre as páginas dele. Passar os CDs não interrompe a música.
@@ -328,7 +332,7 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
 
 Para voltar à **Clássica**, toque no ícone de painel quando estiver visível ou escolha **⋯ → Interface Clássica**. No computador, **V** alterna nos dois sentidos. A música, a fila e o volume continuam os mesmos. Ao alternar na mesma sessão, a Clássica conserva o histórico e a busca, e a Coleção lembra o disco e o encarte que você consultava.
 
-Os botões de troca e a tecla **V** também definem a **Interface ao abrir** em **Ajustes**. **Esc** e **Voltar** no Android fecham uma camada por vez e preservam essa preferência.
+Os botões de troca e a tecla **V** também definem a interface que abre com a Trilha, em **Ajustes → Interface e Modo CD**. **Esc** e **Voltar** no Android fecham uma camada por vez e preservam essa preferência.
 
 ### Equalizador
 

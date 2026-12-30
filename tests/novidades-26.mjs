@@ -127,7 +127,7 @@ await step('Ajustes é uma lista de nove partes: cada uma abre numa página, e V
     if (id === 'lyr') {
       await g.shot('ajustes letras');
       await tap('#lyr-set [data-act=toggle-lyr]');
-      await js(() => V.ui.render());
+      await js(() => V.ui.refresh());
       ok(await p.locator('#lyr-set [data-act=toggle-lyr]').isVisible(), 'a parte fechou ao redesenhar');
     }
     if (id === 'about') await tap('#back');
@@ -181,11 +181,13 @@ await pc.step('no computador, as partes de Ajustes ficam ao lado da lista, sem e
   await p.click('#lyr-set [data-act=toggle-lyr]');
   await p.waitForTimeout(200);
   ok(await state() !== old, 'o estado na lista não acompanhou a chave');
-  // Com a janela estreita, uma de cada vez; larga de novo, lado a lado.
-  await p.setViewportSize({ width: 820, height: 820 });
+  // Com a fila aberta numa janela média, uma de cada vez; sem ela, lado a lado de novo.
+  await p.setViewportSize({ width: 1000, height: 820 });
+  await js(() => V.ui.toggleQueue(true));
   await p.waitForTimeout(400);
   s = await see();
   ok(s.part === 'lyr' && !s.on && s.wide <= 0, 'estreita: ' + JSON.stringify(s));
+  await js(() => V.ui.toggleQueue(false));
   await p.setViewportSize({ width: 1360, height: 820 });
   await p.waitForTimeout(400);
   s = await see();
