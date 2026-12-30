@@ -12,7 +12,9 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-A [versão **2.6**](docs/HISTORICO.md#versão-26) traz um visor de sete segmentos e uma tampa transparente ao Modo CD. **Anterior** volta uma faixa com um toque. No celular, passe o dedo na capa ou no título do mini player da Clássica para trocar de música. **Ajustes** mostra um resumo por seção. Abra o mesmo endereço com internet e confira o número em **Ajustes → Sobre**.
+A [versão **2.7**](docs/HISTORICO.md#versão-27) refaz o visor e a tampa do **Modo CD**: números maiores, até 15 faixas à vista, e uma tampa que espera o disco em pé, desce sobre ele e abre quando você o arrasta. Abra o mesmo endereço com internet e confira o número em **Ajustes → Sobre**.
+
+A [versão **2.6**](docs/HISTORICO.md#versão-26) traz um visor de sete segmentos e uma tampa transparente ao Modo CD. **Anterior** volta uma faixa com um toque. No celular, passe o dedo na capa ou no título do mini player da Clássica para trocar de música. **Ajustes** mostra um resumo por seção.
 
 A [versão **2.5.2**](docs/HISTORICO.md#versão-252) protege as músicas na importação e na restauração, corrige a fila no aleatório e mantém o que você digitou na busca do Modo CD. Abra a Trilha com internet para atualizar. Se aparecer um aviso de atualização incompleta, volte à internet e toque em **Recarregar**. Mantenha os dados do site para preservar a biblioteca.
 

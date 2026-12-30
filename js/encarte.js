@@ -1097,12 +1097,12 @@
     });
   }
   // Ouvir. Se é o CD que já está no aparelho, conserva a posição e só vai até ele. O de outro sai da caixa, e a música espera ele
-  // assentar e ser lido, a não ser pelo teclado ou sem animação.
+  // assentar, a tampa fechar e o aparelho o ler, a não ser pelo teclado ou sem animação.
   function insert(e) {
     halt();
     const inside = mine();
     const from = { c: X.rect(center()), home: X.rect(body), was: X.spots() };
-    if (!loaded()) UI.playCtx(current.ctx, { wait: !e.detail || inside || still.matches ? 0 : SCENE + 2 * F.READ });
+    if (!loaded()) UI.playCtx(current.ctx, { wait: !e.detail || inside || still.matches ? 0 : SCENE + F.LID + 2 * F.READ });
     else if (!P.isOn()) P.play();
     if (inside) enter();
     else put({ byHand: e.pointerType === 'touch', from });
