@@ -271,7 +271,7 @@ async function computador() {
 
   await step('“Ver atalhos”, em Ajustes, abre a lista, e o foco volta para o botão', async () => {
     await p.click('.side [data-nav="ajustes"]');
-    await p.click('#keys-set summary');
+    await p.click('.set-list [data-id=about]');
     await p.click('[data-act="keys"]');
     await p.waitForSelector('.dlg h2:text-is("Atalhos de teclado")');
     await p.keyboard.press('Escape');
@@ -671,7 +671,8 @@ async function viagens() {
       ok(all >= 120 && kept < 45 && s.fly, `${width} × ${height}: ${kept} cartões de ${all}`);
       await land('sair da grade');
       await js(() => V.ui.goBack());
-      ok(await js(() => document.querySelectorAll('#view .card').length >= 120 && Math.abs(document.querySelector('#main').scrollTop - 2150) < 2), 'a grade volta inteira, na mesma rolagem');
+      // A rolagem suave que a segunda volta interrompe ainda anda uns 2 px, às vezes (igual na 2.7).
+      ok(await js(() => document.querySelectorAll('#view .card').length >= 120 && Math.abs(document.querySelector('#main').scrollTop - 2150) < 4), 'a grade volta inteira, na mesma rolagem');
     }
   });
   await g.close();

@@ -559,7 +559,7 @@ await step('vêm desligados, e assim nenhuma saída de som se abre. A chave fica
   await until(() => /Disco Três/.test(document.querySelector('.cd-name').textContent), null, 'a estante andar');
   ok(await js(() => outs.length) === 0, 'uma saída de som se abriu');
   await js(() => V.ui.go('ajustes', { page: true }));
-  await p.click('#ui-set summary');
+  await p.click('.set-list [data-id=ui]');
   const sw = p.locator('#view [data-act="toggle-ruidos"]');
   await wait(600); // um toque logo depois de um arrasto, o Chrome às vezes entrega sem o clique
   ok(await sw.getAttribute('role') === 'switch' && await sw.getAttribute('aria-checked') === 'false' && await sw.getAttribute('aria-label') === 'Sons do aparelho', 'a chave não veio desligada');

@@ -541,7 +541,7 @@ async function computador() {
     const est = await g.js(async () => (({ quota, usage }) => (quota - usage) / 2 ** 30)(await navigator.storage.estimate()));
     ok(Number.isInteger(est) ? free === null : free > 0, `o navegador disse ${est} GB livres, a Trilha entendeu ${free}`);
     if (free !== null) return; // um Chromium que ainda conta de verdade
-    await g.js(() => V.ui.go('ajustes'));
+    await g.js(() => V.ui.openSetting('library'));
     await g.until(() => /usados pela Trilha neste aparelho/.test(document.querySelector('#view').textContent), null, 'o texto do armazenamento em Ajustes');
     ok(!(await g.js(() => /disponíveis para a Trilha/.test(document.querySelector('#view').textContent))), 'Ajustes ainda promete espaço');
   });
@@ -668,7 +668,7 @@ async function android() {
   const g = await t.open('pasta no Android', PHONE);
   const add = async (dir, screen) => {
     await g.js((v) => V.ui.go(v, { force: true }), screen);
-    if (screen === 'ajustes') await g.p.tap('#library-set summary');
+    if (screen === 'ajustes') await g.p.tap('.set-list [data-id=library]');
     const [chooser] = await Promise.all([g.p.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null), g.p.tap('#view [data-act="add-folder"]')]);
     ok(chooser && (await chooser.element().evaluate((e) => e.webkitdirectory)), 'devia abrir a escolha de uma pasta para copiar');
     if (!dir) return;
@@ -698,7 +698,7 @@ async function android() {
     await g.js(() => V.ui.playCtx('songs', { index: 0 }));
     await g.playing();
     eq(await g.js(() => document.querySelector('#perm-note').hidden), true, 'o pedido de acesso');
-    await g.js(() => V.ui.go('ajustes'));
+    await g.js(() => V.ui.openSetting('library'));
     ok(await g.js(() => /As músicas são copiadas para a Trilha/.test(document.querySelector('#view').textContent)), 'o texto de Ajustes');
   });
   await g.step('uma pasta que a 2.2.1 vinculou continua lá; o que a pessoa adiciona de novo vira cópia, e fica cópia', async () => {
@@ -717,7 +717,7 @@ async function android() {
     const half = 'blob,blob,blob,handle,handle,handle';
     eq([await kept(), await g.js(() => V.lib.roots.size)], [half, 1], 'três copiadas, e a pasta das outras três');
     await g.js(() => V.ui.go('ajustes', { force: true }));
-    await g.p.click('#roots-set summary');
+    await g.p.click('.set-list [data-id=library]');
     await g.p.tap('[data-act="rescan"]');
     await g.toast('lida de novo: 0 novas');
     eq(await kept(), half, 'depois de “Ler de novo”');
@@ -790,7 +790,7 @@ async function iphone() {
     await g.toast('2 músicas adicionadas');
     await reload(g);
     await go(g, 'ajustes');
-    await g.p.click('#library-set summary');
+    await g.p.click('.set-list [data-id=library]');
     for (const act of ['add-folder', 'add-files']) {
       const r = await tap(g, `#view [data-act="${act}"]`);
       eq([!!r.chooser, r.text], [true, ''], `${act}, com músicas na aba`);
@@ -809,7 +809,7 @@ async function iphone() {
   });
   await app.step('nele, “Ler código” manda colar o link: pela câmera do iPhone, o link abriria no Safari, com a outra biblioteca', async () => {
     await go(app, 'ajustes');
-    await app.p.tap('#sync-set summary');
+    await app.p.tap('.set-list [data-id=sync]');
     await app.p.tap('[data-act="sync-scan"]');
     await app.p.waitForSelector('#layer .scan-paste:not([hidden])');
     const text = await app.js(() => document.querySelector('#layer .dlg').innerText);
@@ -851,7 +851,7 @@ async function disco() {
     await g.js(() => localStorage.setItem('teste:protegido', '1'));
     await reload(g);
     eq(await asked(), 0, 'pedidos com os dados já protegidos');
-    await g.js(() => V.ui.go('ajustes'));
+    await g.js(() => V.ui.openSetting('library'));
     await g.until(() => /Armazenamento protegido: o navegador não apaga/.test(document.querySelector('#storage').textContent), null, 'Ajustes dizer que está protegido');
   });
 
@@ -1943,6 +1943,7 @@ async function pintado() {
     'Músicas': () => V.ui.go('musicas'),
     'um álbum': () => V.ui.go({ v: 'album', id: [...V.lib.albums.keys()][0] }),
     'Ajustes': () => V.ui.go('ajustes'),
+    'uma parte de Ajustes': () => V.ui.openSetting('ui'),
     'a fila': () => V.ui.toggleQueue(true),
     'Tocando agora': () => (V.ui.toggleQueue(false), V.ui.openNp('cover')),
     'o disco do Modo CD': () => (V.ui.closeNp(), V.fluxo.show(true, { instant: true }), V.fluxo.visual('tocando')),
@@ -2118,7 +2119,7 @@ async function contraste() {
   });
   await g.step('os botões de ligar aparecem, e ligado é diferente de desligado', async () => {
     await g.js(() => V.ui.go('ajustes'));
-    await g.p.click('#ui-set summary');
+    await g.p.click('.set-list [data-id=ui]');
     await g.p.waitForSelector('#view .sw');
     const [on, off] = await g.js(() => ['true', 'false'].map((v) => [...document.querySelectorAll('#view .sw')].findIndex((s) => s.getAttribute('aria-checked') === v)));
     ok(on >= 0 && off >= 0, `devia haver um ligado e um desligado: ${on} e ${off}`);
@@ -2314,14 +2315,14 @@ async function tablet() {
     await g.album('Janela Aberta', 0);
     await g.playing('Manhã de Domingo');
     await g.js(() => (V.player.pause(), V.ui.go('ajustes'), V.ui.openNp('cover')));
-    await g.until(() => !document.querySelector('#np').hidden && document.querySelector('#sync-set'), null, '“Tocando agora” por cima de Ajustes');
+    await g.until(() => !document.querySelector('#np').hidden && document.querySelector('.set-list'), null, '“Tocando agora” por cima de Ajustes');
     await g.back();
     await g.until(() => document.querySelector('#np').hidden, null, 'o Voltar fechar “Tocando agora”');
-    ok(await g.js(() => !!document.querySelector('#sync-set')), 'o primeiro Voltar devia fechar só “Tocando agora”');
+    ok(await g.js(() => !!document.querySelector('.set-list')), 'o primeiro Voltar devia fechar só “Tocando agora”');
     await g.back();
-    await g.until(() => !document.querySelector('#sync-set'), null, 'o segundo Voltar trazer a tela anterior');
+    await g.until(() => !document.querySelector('.set-list'), null, 'o segundo Voltar trazer a tela anterior');
     await g.js(() => V.ui.go('ajustes'));
-  await g.p.click('#sync-set summary');
+    await g.p.click('.set-list [data-id=sync]');
   });
 
   await g.step('Seus aparelhos fala do tablet, e dá ao botão do computador o nome que ele tem lá', async () => {

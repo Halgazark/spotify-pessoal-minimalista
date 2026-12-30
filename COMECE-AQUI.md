@@ -12,7 +12,9 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-A [versão **2.7**](docs/HISTORICO.md#versão-27) refaz o visor e a tampa do **Modo CD**: números maiores, até 15 faixas à vista, e uma tampa que espera o disco em pé, desce sobre ele e abre quando você o arrasta. Abra o mesmo endereço com internet e confira o número em **Ajustes → Sobre**.
+A [versão **2.8**](docs/HISTORICO.md#versão-28) faz cada toque andar uma música só, começa cada CD pela primeira música, faz **Próxima** seguir o CD que está no aparelho, traz a próxima junto com o dedo no player pequeno do celular e põe cada parte de **Ajustes** numa página própria. Abra o mesmo endereço com internet e confira o número em **Ajustes → Aplicativo e sobre**.
+
+A [versão **2.7**](docs/HISTORICO.md#versão-27) refaz o visor e a tampa do **Modo CD**: números maiores, até 15 faixas à vista, e uma tampa que espera o disco em pé, desce sobre ele e abre quando você o arrasta.
 
 A [versão **2.6**](docs/HISTORICO.md#versão-26) traz um visor de sete segmentos e uma tampa transparente ao Modo CD. **Anterior** volta uma faixa com um toque. No celular, passe o dedo na capa ou no título do mini player da Clássica para trocar de música. **Ajustes** mostra um resumo por seção.
 
@@ -26,7 +28,7 @@ A [versão **2.4.1**](docs/HISTORICO.md#versão-241) acalma o reflexo das caixas
 
 A [versão **2.4**](docs/HISTORICO.md#versão-24) deixa a Trilha mais leve, principalmente ao passar os CDs na estante. O reflexo agora se move: a luz corre no plástico das caixas e balança no disco que toca. E o CD que está tocando fica no aparelho: de volta à **Coleção**, ele desce girando até o player pequeno, em vez de voltar para a caixa.
 
-A [versão **2.3**](docs/HISTORICO.md#versão-23) traz oito mudanças de um estudo. No **Modo CD**, a caixa abre e o disco sai dela; o aparelho lê o disco por uns 2 segundos antes de tocar, e um toque em qualquer lugar pula; no fim de um CD, o disco freia e **Tocar de novo** aparece no lugar do verso; o miolo do disco é transparente. Na **Clássica**, a capa viaja do cartão até o álbum e do player até **Tocando agora**, os cartões e as músicas respondem ao dedo na hora, e um álbum aberto no celular mostra mais músicas. Os **sons do aparelho** têm uma chave em **Ajustes → Interface ao abrir**, desligada até você ouvir, no seu celular, que eles não mexem na música.
+A [versão **2.3**](docs/HISTORICO.md#versão-23) traz oito mudanças de um estudo. No **Modo CD**, a caixa abre e o disco sai dela; o aparelho lê o disco por uns 2 segundos antes de tocar, e um toque em qualquer lugar pula; no fim de um CD, o disco freia e **Tocar de novo** aparece no lugar do verso; o miolo do disco é transparente. Na **Clássica**, a capa viaja do cartão até o álbum e do player até **Tocando agora**, os cartões e as músicas respondem ao dedo na hora, e um álbum aberto no celular mostra mais músicas. Os **sons do aparelho** têm uma chave em **Ajustes → Interface e Modo CD**, desligada até você ouvir, no seu celular, que eles não mexem na música.
 
 A [versão **2.2.3**](docs/HISTORICO.md#versão-223) dá aos amigos um endereço só deles, **ouvir-trilha.github.io**, com uma página que explica o que a Trilha é e como instalar. O seu endereço continua o mesmo, com a sua biblioteca. Lá, as fotos e capas do Deezer aparecem sem ficar guardadas no aparelho. E, nas duas, a Trilha avisa, antes de conectar, que as bibliotecas de dois aparelhos se misturam.
 
@@ -34,7 +36,7 @@ A [versão **2.2.2**](docs/HISTORICO.md#versão-222) prepara a Trilha para celul
 
 Na [versão 2.2.1](docs/HISTORICO.md#versão-221), **Letras** usa o espaço do verso do mini player para mostrar mais do encarte. O botão de compartilhar mostra só o ícone nas duas interfaces. Durante uma transferência de músicas, toque na porcentagem no alto ou abra o **⋯** com o anel de progresso para consultar os detalhes e parar o envio.
 
-A [versão **2.2**](docs/HISTORICO.md#versão-22) permite usar a Trilha inteira pelo **Modo CD**. Abra pelo botão de CD do player ou em **Ajustes → Interface ao abrir**. A tecla **V** alterna as interfaces no computador.
+A [versão **2.2**](docs/HISTORICO.md#versão-22) permite usar a Trilha inteira pelo **Modo CD**. Abra pelo botão de CD do player ou em **Ajustes → Interface e Modo CD**. A tecla **V** alterna as interfaces no computador.
 
 - **Coleção:** deslize as caixas. **Ouvir** põe o CD para tocar, e **Encarte** abre as faixas e as letras. O botão da seta com linhas, no alto, muda a ordem dos CDs.
 - **🔍 Procurar** abre a coleção. A aba **Músicas** inclui as faixas sem álbum mesmo com o campo vazio.
@@ -49,7 +51,7 @@ A [versão 2.1.2](docs/HISTORICO.md#versão-212) protege a fila durante a abertu
 
 Na [versão 2.1.1](docs/HISTORICO.md#versão-211), a barra do **Modo CD** tem segmentos na cor do visor. Toque ou arraste para escolher um trecho. O visor alterna entre o tempo que passou e o que falta. Ao abrir a letra inteira, os dois lados da barra mostram o tempo decorrido e a duração.
 
-As fotos dos discos de verdade são opcionais, em **Ajustes → Rótulos de CD**. O [README](README.md#clássica-ou-modo-cd) explica tudo, e o [histórico](docs/HISTORICO.md#versão-20) mostra para onde foi cada botão da versão anterior.
+As fotos dos discos de verdade são opcionais, em **Ajustes → Fotos e rótulos de CD**. O [README](README.md#clássica-ou-modo-cd) explica tudo, e o [histórico](docs/HISTORICO.md#versão-20) mostra para onde foi cada botão da versão anterior.
 
 O instalador do Android é entregue à parte: `trilha-2.0-android.apk`, também com o número 2.0. Ele entra por cima do app 2.0 ou 2.1 de dezembro, sem perder nada. Quem usa a edição independente (2.2 ou 2.3) ou o app que abre o Chrome fica com os dois, um ao lado do outro: veja [App para Android](README.md#app-para-android-apk). A independente 2.3 tem um defeito que pode parar a música logo depois de começar: passe para este. Não desinstale a Trilha antiga antes de a nova ter tudo.
 
@@ -83,11 +85,11 @@ Extraia o `.zip` do projeto inteiro e dê dois cliques no `index.html`. A Trilha
 
 Se a IA gravou a mudança na parte principal do GitHub (`main`), ela já está no ar: vá para o passo 5 da lista. Se ela entregou o `.zip`:
 
-1. Na Trilha, faça uma cópia do que é seu: **Ajustes → Exportar backup**.
+1. Na Trilha, faça uma cópia do que é seu: **Ajustes → Backup e dados → Exportar backup**.
 2. Extraia o `trilha-<versão>-mudou.zip` numa pasta.
 3. Abra a [página de envio do projeto](https://github.com/Halgazark/spotify-pessoal-minimalista/upload/main), com a sua conta do GitHub, e arraste para lá **tudo o que está dentro da pasta** (as pastas `js`, `css` e as outras, e os arquivos soltos). Na lista que aparece, os nomes têm de vir com a pasta na frente, como `js/player.js`.
 4. Clique em **Commit changes**.
-5. Espere uns 2 minutos, feche a Trilha e abra de novo com internet, no computador e no celular. Não precisa reinstalar nada. O número da versão aparece em **Ajustes → Sobre**.
+5. Espere uns 2 minutos, feche a Trilha e abra de novo com internet, no computador e no celular. Não precisa reinstalar nada. O número da versão aparece em **Ajustes → Aplicativo e sobre**.
 
 Isso atualiza o seu endereço. **O dos amigos é outro repositório,** e só muda quando você pede: *“Aprovei a versão tal. Ponha no site dos amigos.”* O caminho está no `AGENTS.md`, em "Entregar uma versão".
 

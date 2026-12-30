@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trilha</title>
-<meta name="versao" content="2.7">
+<meta name="versao" content="2.8">
 <link rel="canonical" href="https://halgazark.github.io/spotify-pessoal-minimalista/">
 <meta name="claude:search" content="Trilha é um player de música pessoal que roda no navegador: você adiciona seus próprios arquivos MP3, FLAC, M4A, OGG ou WAV e ouve por álbuns, artistas, playlists e busca, com uma retrospectiva do que mais ouviu. Visual limpo e minimalista, com capas grandes, fila, letras sincronizadas e tela de tocando agora que ganha a cor da capa. Funciona como um app de streaming de música, só que com a sua coleção, sem servidor e sem conta, e pode ser instalado no celular e no computador.">
 <meta name="color-scheme" content="light dark">
@@ -89,11 +89,13 @@
   <footer class="bar" id="bar" aria-label="Player">
     <div class="bar-line" aria-hidden="true"><i id="bar-line"></i></div>
     <div class="bar-now">
-      <button class="bar-art" data-act="open-np" aria-label="Abrir tocando agora" title="Tocando agora (F)"><span class="cover ph" id="bar-art"></span><i data-ic="expand"></i></button>
-      <div class="bar-meta">
-        <button class="bar-title" data-act="open-np" id="bar-title">Nada tocando</button>
-        <div class="bar-sub" id="bar-sub">Escolha uma música</div>
-      </div>
+      <div class="bar-lane"><div class="bar-song" id="bar-song">
+        <button class="bar-art" data-act="open-np" aria-label="Abrir tocando agora" title="Tocando agora (F)"><span class="cover ph" id="bar-art"></span><i data-ic="expand"></i></button>
+        <div class="bar-meta">
+          <button class="bar-title" data-act="open-np" id="bar-title">Nada tocando</button>
+          <div class="bar-sub" id="bar-sub">Escolha uma música</div>
+        </div>
+      </div></div>
       <button class="ib like" id="bar-like" data-act="like-current" aria-label="Curtir" aria-pressed="false" hidden><i data-ic="heart"></i></button>
       <button class="ib" id="bar-add" data-act="add-current" aria-label="Adicionar à playlist" aria-haspopup="menu" title="Adicionar à playlist (A)" hidden><i data-ic="plus"></i></button>
     </div>

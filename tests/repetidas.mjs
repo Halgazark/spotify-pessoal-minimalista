@@ -106,7 +106,7 @@ async function computador() {
 
   await g.step('Ajustes mostra quantas são, e “Separar” e “Juntar de novo” valem na hora', async () => {
     await g.js(() => V.ui.go('ajustes'));
-    await g.p.click('#library-set summary');
+    await g.p.click('.set-list [data-id=library]');
     const row = g.p.locator('.set-row', { hasText: 'Músicas repetidas' });
     ok(/11\s+músicas\s+estão em mais de um arquivo/.test(await row.textContent()), await row.textContent());
     await row.getByRole('button', { name: 'Ver' }).click();

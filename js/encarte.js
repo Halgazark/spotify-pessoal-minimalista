@@ -734,8 +734,10 @@
           const i = n++;
           const t = L.tracks.get(ids[i]);
           if (!t) continue;
-          html += `<button type="button" data-book="row" data-pos="${i}" class="cd-row"><span>${i + 1}</span>
-            <div><b>${esc(t.title)}</b>${!a.tracks || L.artistName(t) !== a.artist ? '<p>' + esc(L.artistName(t)) + '</p>' : ''}</div>
+          // A que este navegador não toca diz isso no lugar do artista: a lista passa por cima dela (2.8).
+          const no = !L.playable(t) ? `${t.codec} não toca aqui` : !L.available(t) ? 'indisponível' : '';
+          html += `<button type="button" data-book="row" data-pos="${i}" class="cd-row${no ? ' off' : ''}"><span>${i + 1}</span>
+            <div><b>${esc(t.title)}</b>${no || !a.tracks || L.artistName(t) !== a.artist ? '<p>' + esc(no || L.artistName(t)) + '</p>' : ''}</div>
             <time>${t.duration ? u.fmtTime(t.duration) : ''}</time></button>`;
         }
         box.insertAdjacentHTML('beforeend', html);
@@ -1102,7 +1104,7 @@
     halt();
     const inside = mine();
     const from = { c: X.rect(center()), home: X.rect(body), was: X.spots() };
-    if (!loaded()) UI.playCtx(current.ctx, { wait: !e.detail || inside || still.matches ? 0 : SCENE + F.LID + 2 * F.READ });
+    if (!loaded()) UI.playCtx(current.ctx, { first: true, wait: !e.detail || inside || still.matches ? 0 : SCENE + F.LID + 2 * F.READ });
     else if (!P.isOn()) P.play();
     if (inside) enter();
     else put({ byHand: e.pointerType === 'touch', from });
@@ -1312,7 +1314,7 @@
       case 'lyrics': if (page > 0) return; return turn(Math.max(0, current.ids.indexOf(P.current)) + 1);
       case 'earlier': case 'later': return turn(page + (b.dataset.book === 'earlier' ? -1 : 1));
       case 'load': return insert(e);
-      case 'listen': return void R.key(b, () => UI.ctxOn(current.ctx) ? P.toggle() : UI.playCtx(current.ctx));
+      case 'listen': return void R.key(b, () => UI.ctxOn(current.ctx) ? P.toggle() : UI.playCtx(current.ctx, { first: true }));
       case 'row': return play(+b.dataset.pos);
       case 'song': return play(page - 1);
       case 'verse': return singFrom(+b.dataset.at);

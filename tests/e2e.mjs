@@ -434,13 +434,13 @@ await step('abas do tocando agora', async () => {
 
 await step('ajustes: números, espaço usado e chaves', async () => {
   await page.click('.side [data-nav="ajustes"]');
-  await page.click('#library-set summary');
+  await page.click('.set-list [data-id=library]');
   await page.waitForSelector('.lib-sum');
   const st = await page.textContent('.lib-sum');
   ok(/15\s*músicas/.test(st) && /6\s*álbuns/.test(st) && /5\s*artistas/.test(st), 'estatísticas: ' + st);
   // Sem o medidor "de X disponíveis": desde a versão 133, o Chromium responde sempre "o que já usa + 10 GB".
   await until(() => /\d.* usados pela Trilha neste aparelho/.test(document.querySelector('#storage').textContent) && !document.querySelector('#storage .meter'));
-  await page.click('#ui-set summary');
+  await page.click('.set-list [data-id=ui]');
   const sw = page.locator('[data-act="toggle-dyn"]');
   await sw.click();
   ok((await sw.getAttribute('aria-checked')) === 'false' && !(await js(() => document.documentElement.classList.contains('dyn'))), 'a cor da capa não desligou');
@@ -466,7 +466,7 @@ await step('Alt+← e Alt+→ navegam entre telas', async () => {
 
 const backupFile = path.join(TMP, 'backup.json');
 await step('exporta o backup em JSON', async () => {
-  await page.click('#backup-set summary');
+  await page.click('.set-list [data-id=backup]');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-btn')]);
   await dl.saveAs(backupFile);
   const b = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
@@ -624,7 +624,7 @@ if (FIX) {
       await (await root.getDirectoryHandle('Capas Grandes')).removeEntry('Ruído', { recursive: true });
     });
     await page.click('.side [data-nav="ajustes"]');
-    await page.click('#roots-set summary');
+    await page.click('.set-list [data-id=library]');
     await page.click('[data-act="rescan"]');
     await until(() => V.lib.tracks.size === 18, null, 30000);
     await toastHas('3 removidas');
@@ -781,7 +781,7 @@ await step('toca as mais ouvidas e salva como playlist', async () => {
 const retroBackup = path.join(TMP, 'backup-retro.json');
 await step('o backup leva o histórico de escuta', async () => {
   await page.click('.side [data-nav="ajustes"]');
-  await page.click('#backup-set summary');
+  await page.click('.set-list [data-id=backup]');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-btn')]);
   await dl.saveAs(retroBackup);
   const b = JSON.parse(fs.readFileSync(retroBackup, 'utf8'));
@@ -797,7 +797,7 @@ await step('o backup leva o histórico de escuta', async () => {
 });
 
 await step('apaga o histórico de escuta pelos ajustes', async () => {
-  await page.click('#erase-set summary');
+  await page.click('.set-list [data-id=backup]');
   await page.click('[data-act="clear-listening"]');
   await page.click('.scrim .btn.danger');
   await toastHas('Histórico de escuta apagado');
@@ -1273,7 +1273,7 @@ await step('numa subpasta de um servidor que troca /index.html por /, o app abre
 
 await step('convite de instalação: Ajustes mostra o botão, que chama o navegador', async () => {
   // O Chrome só manda o convite de verdade depois de algum uso da página; aqui ele é simulado.
-  await js(() => V.ui.go('ajustes'));
+  await js(() => V.ui.openSetting('desk'));
   await page.waitForSelector('#pwa-body', { state: 'attached' });
   await js(() => {
     const e = new Event('beforeinstallprompt', { cancelable: true });
@@ -1281,7 +1281,7 @@ await step('convite de instalação: Ajustes mostra o botão, que chama o navega
     e.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
     dispatchEvent(e);
   });
-  await page.click('#desk-set summary');
+  await page.click('.set-list [data-id=about]');
   await page.click('#desk-set [data-act="pwa-install"]');
   await until(() => window.__pediu === true, null, 3000);
   await js(() => dispatchEvent(new Event('appinstalled')));
@@ -1324,7 +1324,7 @@ if (pctx) await pctx.close();
 await step('no iPhone, Ajustes explica como pôr na Tela de Início', async () => {
   await open({ ...pw.devices['iPhone 13'], colorScheme: 'light' });
   await js(() => V.ui.go('ajustes'));
-  await page.click('#desk-set summary');
+  await page.click('.set-list [data-id=about]');
   await page.waitForSelector('#desk-set:not([hidden]) #pwa-body');
   const t = await page.locator('#pwa-body').innerText();
   ok(t.includes('Adicionar à Tela de Início') && t.includes('tela bloqueia') && t.includes('não vê as músicas adicionadas nesta aba'), t);
@@ -1343,13 +1343,13 @@ await step('no app instalado, Ajustes diz que você está nele; a tela cheia com
   });
   await open({}, modo('standalone'));
   await js(() => V.ui.go('ajustes'));
-  await page.click('#desk-set summary');
+  await page.click('.set-list [data-id=about]');
   await page.waitForSelector('#desk-set:not([hidden]) #pwa-body');
   const t = await page.locator('#pwa-body').innerText();
   ok(t.includes('Você está no app instalado') && t.includes('Abrir com'), t);
   await page.context().close();
   await open({}, modo('fullscreen'));
-  await js(() => V.ui.go('ajustes'));
+  await js(() => V.ui.openSetting('desk'));
   await page.waitForSelector('#pwa-body', { state: 'attached' });
   await page.waitForTimeout(300);
   ok(!(await page.locator('#pwa-body').innerText()).includes('Você está no app'), 'tela cheia numa aba comum foi tratada como app instalado');
@@ -1658,7 +1658,7 @@ await step('fotos e capas: "Trocar foto…" busca, escolhe, e a escolha fica mes
   const escolhida = await js(() => V.lib.art.r.get('carpinteiro').cover);
   // Desligar a busca tira a foto achada sozinha (Yelva) e deixa a escolhida (Carpinteiro).
   await page.click('.side [data-nav="ajustes"]');
-  await page.click('#art-set summary');
+  await page.click('.set-list [data-id=art]');
   await page.waitForSelector('#art-set [data-act="toggle-art"][aria-checked="true"]');
   await page.click('#art-set [data-act="toggle-art"]');
   await page.waitForSelector('#art-set [data-act="toggle-art"][aria-checked="false"]');
@@ -1679,7 +1679,7 @@ await step('fotos e capas: "Trocar foto…" busca, escolhe, e a escolha fica mes
   const sobrou = await js(async (id) => !!(await V.store.get('covers', id)) || V.lib.covers.has(id), escolhida);
   ok(!sobrou, 'a cópia da foto que saiu devia ser apagada do aparelho');
   await page.click('.side [data-nav="ajustes"]');
-  await page.click('#art-set summary');
+  await page.click('.set-list [data-id=art]');
   await page.click('#art-set [data-act="toggle-art"]');
   await page.waitForSelector('#art-set [data-act="toggle-art"][aria-checked="true"]');
 });
@@ -1713,7 +1713,7 @@ await step('fotos e capas: guardadas no aparelho, aparecem sem internet, mesmo d
   await page.waitForSelector('#view .card');
   await showsCopy('Jade', 'a', null, 3000);
   await page.click('.side [data-nav="ajustes"]');
-  await page.click('#art-set summary');
+  await page.click('.set-list [data-id=art]');
   const st = await page.locator('#art-status').innerText();
   ok(st.includes('Todas guardadas no aparelho: aparecem mesmo sem internet.'), 'status: ' + st);
   await page.context().setOffline(false);
@@ -1759,6 +1759,7 @@ await step('fotos e capas: dentro de outra página (como no Claude), a busca som
   const frame = await (await page.waitForSelector('iframe')).contentFrame();
   await frame.waitForSelector('html.ready', { timeout: 20000 });
   await frame.click('.side [data-nav="ajustes"]');
+  await frame.click('.set-list [data-id=art]');
   await frame.waitForSelector('#art-set');
   const r = await frame.evaluate(() => ({ available: V.art.available, sw: !!document.querySelector('[data-act="toggle-art"]'), text: document.querySelector('#art-status').textContent }));
   ok(!r.available && !r.sw && r.text.includes('outra página'), 'Ajustes: ' + JSON.stringify(r));
@@ -1795,8 +1796,8 @@ const savedLayout = () => js(async () => (await V.store.kv('settings', {})).layo
 
 await step('Modo CD: escolhido em Ajustes, abre na frente e continua aberto ao recarregar a página', async () => {
   await page.click('.side [data-nav="ajustes"]');
+  await page.click('.set-list [data-id=ui]');
   await page.waitForSelector('#ui-set');
-  await page.click('#ui-set summary');
   ok((await page.getAttribute('#ui-set [data-val="classica"]', 'aria-pressed')) === 'true', 'a Clássica devia vir marcada');
   await page.click('#ui-set [data-val="fluxo"]');
   await page.waitForSelector('#fx:not([hidden])');

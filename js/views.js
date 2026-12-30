@@ -721,7 +721,7 @@
         </div>
       </div>
       ${albumsHTML}${when}${timeline}
-      <p class="r-foot">Uma música conta como ouvida depois de 30 segundos tocando, ou da metade, se ela tiver menos de um minuto. Para apagar este histórico, vá em <button class="link" data-go="ajustes">Ajustes</button>.</p>`;
+      <p class="r-foot">Uma música conta como ouvida depois de 30 segundos tocando, ou da metade, se ela tiver menos de um minuto. Para apagar este histórico, vá em <button class="link" data-go="ajustes" data-id="backup">Ajustes</button>.</p>`;
   }
   function paintPeriod(box) {
     const main = box.querySelector('#retro-main');
@@ -843,117 +843,129 @@
     ['Auxio', 'https://github.com/OxygenCobalt/Auxio'],
     ['Diffuse', 'https://github.com/icidasset/diffuse'],
   ];
-  // Os painéis abertos pertencem à visita a Ajustes. Redesenhar a página
-  // (por exemplo, ao trocar uma opção de capas) preserva a leitura e o foco.
-  UI.openSetting = id => {
-    const panel = document.getElementById(id + '-set')?.querySelector('details');
-    if (panel) {
-      panel.open = true;
-      UI.route.parts?.add(id);
-    }
+  /* Um índice, e cada parte numa página dela (2.8). No celular, a lista ocupa a tela, um toque leva à parte, e Voltar traz de volta à
+     mesma linha. Numa janela larga, as duas ficam lado a lado, e a primeira parte já vem aberta.
+     A rota é { v: 'ajustes', id: a página }. As seções têm o id de sempre (#lyr-set), e PAGE diz em que página cada uma mora:
+     para levar alguém a uma delas, UI.openSetting('lyr'). */
+  const PAGE = { library: 'library', roots: 'library', sync: 'sync', ui: 'ui', play: 'play', lyr: 'lyr', art: 'art', cd: 'art', backup: 'backup', erase: 'backup', desk: 'about', keys: 'about', about: 'about' };
+  UI.openSetting = (id) => {
+    const under = V.fluxo?.on && !UI.cdPage; // no Modo CD, a tela da Clássica que está por baixo não conta
+    const here = !under && UI.route?.v === 'ajustes';
+    if (!PAGE[id]) return;
+    if (!here || partOf(UI.route) !== PAGE[id]) UI.go({ v: 'ajustes', id: PAGE[id] }, { replace: here && sideBySide() });
+    const el = document.getElementById(id + '-set');
+    if (el?.previousElementSibling?.matches('section:not([hidden])')) el.scrollIntoView({ block: 'start' });
+    else $('#main').scrollTop = 0;
   };
+  // As duas lado a lado só onde cabem: com a fila aberta numa janela média, uma de cada vez, como no celular.
+  const sideBySide = () => !UI.mobile.matches && $('#main').clientWidth >= 640;
+  // A parte à vista: a da rota ou, ao lado do índice, a primeira.
+  const partOf = (r) => (Object.values(PAGE).includes(r.id) ? r.id : sideBySide() ? 'library' : '');
+  // Ao lado do índice, um toque nele só troca a parte, sem encher o Voltar de telas. Diz se foi o caso.
+  UI.setPart = (id) => {
+    if (UI.route?.v !== 'ajustes' || !sideBySide()) return false;
+    if (partOf(UI.route) !== id) UI.go({ v: 'ajustes', id }, { replace: true, silent: true });
+    $(`.set-list [data-id="${id}"]`)?.focus({ preventScroll: true });
+    return true;
+  };
+  const ligada = (on) => (on ? 'ligada' : 'desligada');
+  // Cada linha do índice: o ícone, o nome e o estado de agora.
+  const PARTS = {
+    library: ['library', 'Sua biblioteca', () => { const st = L.stats(); return st.tracks ? u.plural(st.tracks, 'música', 'músicas') + (st.bytes ? ', ' + u.fmtBytes(st.bytes) : '') : 'Nenhuma música ainda'; }],
+    sync: ['phone', 'Seus aparelhos', () => (V.devices.paired() ? u.plural(V.devices.paired(), 'conectado', 'conectados') : 'Nenhum conectado')],
+    ui: ['cd', 'Interface e Modo CD', () => (UI.settings.layout === 'fluxo' ? 'Abre no Modo CD' : 'Abre na Clássica')],
+    play: ['play', 'Reprodução', () => (P.rg ? 'Volume normalizado' : 'Volume original')],
+    lyr: ['mic', 'Letras', () => (V.letras.available ? 'Busca na internet ' + ligada(V.letras.on) : UI.settings.verso ? 'O verso aparece no player' : 'Só na tela da letra')],
+    art: ['image', 'Fotos e rótulos de CD', () => {
+      if (!V.art.available) return 'Só o que vem nos arquivos';
+      const [a, b] = [V.art.on, V.rotulo.web.on];
+      return a === b ? 'Buscas ' + ligada(a) + 's' : a ? 'Só a busca de fotos ligada' : 'Só a busca de rótulos ligada';
+    }],
+    backup: ['download', 'Backup e dados', () => { const at = UI.settings.backupAt; return at ? 'Último backup em ' + new Date(at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '') : 'Exportar, restaurar ou apagar'; }],
+    about: ['info', 'Aplicativo e sobre', () => 'Trilha ' + V.versao],
+  };
+  const partRow = (id, on) => {
+    const [glyph, title, state] = PARTS[id];
+    return `<a class="lib-item set-go" href="#ajustes" data-go="ajustes" data-id="${id}"${on ? ' aria-current="page"' : ''}><span class="art acc">${icon(glyph)}</span><div><div class="nm">${title}</div><div class="sb">${esc(state())}</div></div>${icon('right')}</a>`;
+  };
+  // Os estados do índice acompanham as chaves e os aparelhos, sem redesenhar a tela.
+  function paintParts() {
+    for (const a of document.querySelectorAll('.set-list .set-go')) {
+      const sb = $('.sb', a), text = PARTS[a.dataset.id][2]();
+      if (sb.textContent !== text) sb.textContent = text;
+    }
+  }
+  V.on('sync', paintParts);
   views.ajustes = (route = {}) => {
     const st = L.stats();
     const demo = [...L.tracks.values()].some((t) => t.src === 'demo');
     const roots = [...L.roots.values()];
-    const paired = V.devices ? V.devices.paired() : 0;
     const linkText = L.canLink()
       ? '“Adicionar pasta” não copia nada: os arquivos continuam onde estão, e a Trilha só lê. O navegador confirma o acesso cada vez que ela abre.'
       : 'As músicas são copiadas para a Trilha e continuam aqui mesmo sem os arquivos originais.';
+    const paired = V.devices ? V.devices.paired() : 0;
     const whole = (s) => s.replace(/ /g, '\u00a0'); // "31 h 17 min" não se divide entre duas linhas
     const row = (title, text, side) => `<div class="set-row"><div><b>${title}</b><p class="d">${text}</p></div>${side}</div>`;
     const twice = L.copies().size;
-    const parts = route.parts ||= new Set();
-    const searchState = on => on ? 'Busca ligada' : 'Busca desligada';
-    const states = {
-      library: () => u.plural(st.tracks, 'música', 'músicas'),
-      roots: () => u.plural(roots.length, 'pasta', 'pastas'),
-      sync: () => V.devices.paired() ? u.plural(V.devices.paired(), 'conectado', 'conectados') : 'Conectar aparelho',
-      ui: () => UI.settings.layout === 'fluxo' ? 'Modo CD' : 'Clássica',
-      play: () => P.rg ? 'Volume normalizado' : 'Volume original',
-      lyr: () => UI.settings.verso ? 'Visíveis no player' : 'Ocultas no player',
-      art: () => V.art.available ? searchState(V.art.on) : 'Arquivos locais',
-      cd: () => searchState(V.rotulo.web.on),
-      desk: () => V.nativo.on ? 'Android' : matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'Instalado' : 'Instalação',
-      backup: () => 'Exportar ou restaurar',
-      keys: () => 'Atalhos',
-      erase: () => 'Histórico e biblioteca',
-      about: () => 'Trilha ' + V.versao,
-    };
-    const panel = (id, glyph, title, attrs = '') => `<section id="${id}-set"${attrs}><details data-part="${id}"${parts.has(id) ? ' open' : ''}>
-      <summary><h2>${icon(glyph)}<span>${title}</span><small>${esc(states[id]())}</small>${icon('right')}</h2></summary><div class="set-content">`;
-    const end = '</div></details></section>';
-    return {
-      title: 'Ajustes',
-      html: `<div class="view set set-index">${pageH('Ajustes', '')}
-      ${V.eqTela.link()}
-      ${panel('library', 'library', 'Sua biblioteca')}
+    const part = partOf(route), wide = sideBySide();
+    const section = (id, title, body, attrs = '') => `<section id="${id}-set"${attrs}>${title ? `<h3>${title}</h3>` : ''}${body}</section>`;
+    const pages = {
+      library: () => section('library', '', `
         <p class="lib-sum">${st.tracks ? `${whole(u.plural(st.tracks, 'música', 'músicas'))} em ${whole(u.plural(st.albums, 'álbum', 'álbuns'))} de ${whole(u.plural(st.artists, 'artista', 'artistas'))}, ${whole(u.fmtLong(st.duration))} ao todo.` : 'Nenhuma música ainda.'}</p>
         <div id="storage"><p class="muted">Calculando o espaço usado…</p></div>
         <p class="hint" style="margin:6px 0 16px">${linkText}</p>
         <div class="row"><button class="btn" data-act="add-folder">${icon('folder')}Adicionar pasta</button><button class="btn" data-act="add-files">${icon('file')}Escolher arquivos</button><button class="btn" data-act="my-videos">${icon('folder')}Meus vídeos</button></div>
-        ${twice || apart().length ? row('Músicas repetidas', `${twice ? `${whole(u.plural(twice, 'música está', 'músicas estão'))} em mais de um arquivo. Aparece uma de cada, a de melhor qualidade${st.spare ? `; as outras cópias ocupam ${whole(u.fmtBytes(st.spare))}` : ''}.` : 'Nenhuma escondida: você separou as que havia.'}`, '<button class="btn" data-act="repeated" aria-label="Ver as músicas repetidas">Ver</button>') : ''}
-      ${end}
-      ${roots.length ? `${panel('roots', 'folder', 'Pastas vinculadas')}<div class="roots">${roots.map((r) => `<div class="root">${icon('folder')}<div><b>${esc(r.name)}</b><p class="muted" data-perm="${esc(r.id)}">${u.plural([...L.tracks.values()].filter((t) => t.rootId === r.id).length, 'música', 'músicas')}</p></div><button class="btn sm" data-act="rescan" data-id="${esc(r.id)}">${icon('refresh')}Ler de novo</button><button class="btn sm ghost danger" data-act="unlink" data-id="${esc(r.id)}">Desvincular</button></div>`).join('')}</div>${end}` : ''}
-      ${V.devices ? panel('sync', 'phone', 'Seus aparelhos') + V.devices.section() + end : ''}
-      ${panel('ui', 'layout', 'Interface ao abrir')}
+        ${twice || apart().length ? row('Músicas repetidas', `${twice ? `${whole(u.plural(twice, 'música está', 'músicas estão'))} em mais de um arquivo. Aparece uma de cada, a de melhor qualidade${st.spare ? `; as outras cópias ocupam ${whole(u.fmtBytes(st.spare))}` : ''}.` : 'Nenhuma escondida: você separou as que havia.'}`, '<button class="btn" data-act="repeated" aria-label="Ver as músicas repetidas">Ver</button>') : ''}`)
+        + (roots.length ? section('roots', 'Pastas vinculadas', `<div class="roots">${roots.map((r) => `<div class="root">${icon('folder')}<div><b>${esc(r.name)}</b><p class="muted" data-perm="${esc(r.id)}">${u.plural([...L.tracks.values()].filter((t) => t.rootId === r.id).length, 'música', 'músicas')}</p></div><button class="btn sm" data-act="rescan" data-id="${esc(r.id)}">${icon('refresh')}Ler de novo</button><button class="btn sm ghost danger" data-act="unlink" data-id="${esc(r.id)}">Desvincular</button></div>`).join('')}</div>`) : ''),
+      sync: () => (V.devices ? section('sync', '', V.devices.section()) : ''),
+      ui: () => section('ui', '', `
         ${layoutsHTML()}
         <p class="hint lay-hint">${UI.mobile.matches ? 'O botão de CD no player e a opção “Interface Clássica” no menu ⋯ salvam sua escolha. Voltar só fecha a tela atual.' : 'A tecla V e os botões de troca salvam sua escolha. Esc só fecha a tela atual.'}</p>
         ${row('Cor da capa no destaque', 'Botões e barra de progresso ganham a cor do álbum que está tocando.', sw('toggle-dyn', UI.settings.dynColor, 'Cor da capa no destaque'))}
-        ${row('Sons do aparelho', 'No Modo CD, a caixa, o disco e as teclas fazem o som deles, sempre com a música parada.', sw('toggle-ruidos', UI.settings.ruidos, 'Sons do aparelho'))}
-      ${end}
-      ${panel('play', 'vol', 'Reprodução')}
-        ${row('Normalizar volume', 'Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.', sw('toggle-rg', P.rg, 'Normalizar volume'))}
-      ${end}
-      ${panel('lyr', 'mic', 'Letras')}
+        ${row('Sons do aparelho', 'No Modo CD, a caixa, o disco e as teclas fazem o som deles, sempre com a música parada.', sw('toggle-ruidos', UI.settings.ruidos, 'Sons do aparelho'))}`),
+      play: () => section('play', '', `
+        ${row('Normalizar volume', 'Usa o ReplayGain gravado nos arquivos para as músicas tocarem num volume parecido.', sw('toggle-rg', P.rg, 'Normalizar volume'))}`),
+      lyr: () => section('lyr', '', `
         ${row('Letra no player', 'O verso que está sendo cantado aparece no player, embaixo da capa e do nome da música, em todas as telas.', sw('toggle-verso', UI.settings.verso, 'Letra no player'))}
         ${V.letras.available ? `<div class="set-row"><div><b>Buscar letras na internet</b><p class="d">Procura no LRCLIB, um acervo aberto, as letras que faltam e guarda no aparelho: elas acompanham a música mesmo sem internet. ${V.letras.SENT}</p></div>${sw('toggle-lyr', V.letras.on, 'Buscar letras na internet')}</div>` : ''}
-        <p class="muted lyr-state"><span id="lyr-status" aria-live="polite">${esc(V.letras.statusText())}</span> <button class="link" id="lyr-again" data-act="lyr-again"${V.letras.lacking() ? '' : ' hidden'}>Procurar de novo</button></p>
-      ${end}
-      ${panel('art', 'image', 'Fotos e capas')}
+        <p class="muted lyr-state"><span id="lyr-status" aria-live="polite">${esc(V.letras.statusText())}</span> <button class="link" id="lyr-again" data-act="lyr-again"${V.letras.lacking() ? '' : ' hidden'}>Procurar de novo</button></p>`),
+      art: () => section('art', 'Fotos e capas', `
         ${V.art.available ? row('Buscar fotos e capas na internet', `Procura no Deezer fotos dos artistas e as capas que faltam${V.art.keeps ? ', e guarda no aparelho: elas aparecem mesmo sem internet' : '. Elas só aparecem com internet'}. Vão para a internet só os nomes de artistas, álbuns e músicas.`, sw('toggle-art', V.art.on, 'Buscar fotos e capas na internet')) : ''}
         <p class="muted lyr-state"><span id="art-status" aria-live="polite">${esc(V.art.statusText())}</span>${V.art.available && V.art.on ? ' <button class="link" data-act="art-again">Procurar de novo</button>' : ''}</p>
-        <p class="hint">Para trocar uma imagem, abra o menu do artista ou do álbum: “Trocar foto…” ou “Trocar capa…”.</p>
-      ${end}
-      ${V.art.available ? `${panel('cd', 'cd', 'Rótulos de CD')}
+        <p class="hint">Para trocar uma imagem, abra o menu do artista ou do álbum: “Trocar foto…” ou “Trocar capa…”.</p>`)
+        + (V.art.available ? section('cd', 'Rótulos de CD', `
         ${row('Buscar rótulos de CD na internet', 'Procura fotos dos discos no Cover Art Archive e guarda neste aparelho. Só os nomes do álbum e do artista vão para o MusicBrainz. As suas escolhas e os rótulos dos arquivos têm prioridade.', sw('toggle-cd-art', V.rotulo.web.on, 'Buscar rótulos de CD na internet'))}
         <p class="muted lyr-state"><span id="cd-status" aria-live="polite">${esc(V.rotulo.web.statusText())}</span>
-        <button class="link" id="cd-again" data-act="cd-again"${!V.rotulo.web.on || V.rotulo.web.running ? ' hidden' : ''}>${V.rotulo.web.againText()}</button></p>
-      ${end}` : ''}
-      ${panel('desk', 'computer', 'Aplicativo', ' hidden')}<div id="desk-body"></div><div id="pwa-body"></div>${end}
-      ${panel('backup', 'download', 'Backup')}
+        <button class="link" id="cd-again" data-act="cd-again"${!V.rotulo.web.on || V.rotulo.web.running ? ' hidden' : ''}>${V.rotulo.web.againText()}</button></p>`) : ''),
+      backup: () => section('backup', 'Backup', `
         <p class="muted" style="margin-bottom:14px">Guarda num arquivo as curtidas, as playlists, as curvas do equalizador e o histórico de escuta. O áudio fica de fora. No outro aparelho, adicione as músicas antes de restaurar o backup.</p>
-        <div class="row"><button class="btn" data-act="export" id="export-btn">${icon('download')}Exportar backup</button><button class="btn" data-act="import-backup">${icon('upload')}Restaurar backup</button></div>
-      ${end}
-      ${panel('keys', 'list', 'Teclado', ' class="keys-sec"')}
-        ${row('Atalhos de teclado', 'Tocar, buscar, mudar o volume e mais. A tecla ? mostra a lista em qualquer tela.', '<button class="btn" data-act="keys">Ver atalhos</button>')}
-      ${end}
-      ${panel('erase', 'trash', 'Apagar dados')}
+        <div class="row"><button class="btn" data-act="export" id="export-btn">${icon('download')}Exportar backup</button><button class="btn" data-act="import-backup">${icon('upload')}Restaurar backup</button></div>`)
+        + section('erase', 'Apagar dados', `
         ${demo ? row('Músicas de exemplo', 'Seis álbuns fictícios, compostos no próprio aparelho para testar o app.', '<button class="btn" data-act="remove-demo">Remover exemplos</button>') : ''}
         ${row('Histórico de escuta', `Sai a retrospectiva, as contagens de plays e as tocadas recentemente${paired ? ', aqui e nos aparelhos conectados' : ''}. Músicas, curtidas e playlists continuam.`, `<button class="btn danger" data-act="clear-listening">${icon('trash')}Apagar histórico</button>`)}
-        ${row('Biblioteca', 'Saem músicas, capas, playlists, curtidas e histórico deste aparelho. Os arquivos originais, os vídeos guardados e as curvas do equalizador continuam.', `<button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button>`)}
-      ${end}
-      ${panel('about', 'info', 'Sobre', ' class="credits"')}
+        ${row('Biblioteca', 'Saem músicas, capas, playlists, curtidas e histórico deste aparelho. Os arquivos originais, os vídeos guardados e as curvas do equalizador continuam.', `<button class="btn danger" data-act="clear-all">${icon('trash')}Limpar biblioteca</button>`)}`),
+      about: () => section('desk', 'Aplicativo', '<div id="desk-body"></div><div id="pwa-body"></div>', ' hidden')
+        + section('keys', 'Teclado', `
+        ${row('Atalhos de teclado', 'Tocar, buscar, mudar o volume e mais. A tecla ? mostra a lista em qualquer tela.', '<button class="btn" data-act="keys">Ver atalhos</button>')}`, ' class="keys-sec"')
+        + section('about', 'Sobre', `
         <p class="muted">Trilha ${V.versao}. Toca a sua coleção direto do aparelho, sem servidor e sem conta. Só usam a internet as buscas de letras, fotos e capas, se você ligar, e a conexão entre os seus aparelhos.</p>
         ${V.amigos ? `<p class="muted" style="margin-top:10px">Como instalar, o que ainda está em teste e o que fazer se algo der errado: <a href="${esc(new URL('../', V.site).href)}" target="_blank" rel="noopener">${esc(new URL(V.site).host)}</a>.</p>` : ''}
-        <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>
-      ${end}</div>`,
+        <p class="muted" style="margin-top:10px">Inspirado em projetos abertos: ${CREDITS.map(([n, href]) => `<a href="${href}" target="_blank" rel="noopener">${esc(n)}</a>`).join(', ')}.</p>`, ' class="credits"'),
+    };
+    const title = part && PARTS[part][1];
+    // Só um dos dois no celular. O equalizador tem uma página que não é daqui: na janela larga, ele já está na barra lateral.
+    const list = part && !wide ? '' : `<nav class="set-list" aria-label="Partes de Ajustes">${Object.keys(PARTS).filter((id) => id !== 'sync' || V.devices).map((id) => partRow(id, id === part) + (id === 'sync' ? V.eqTela.link() : '')).join('')}</nav>`;
+    return {
+      title: part && !wide ? title : 'Ajustes',
+      html: `<div class="view set">${pageH(part && !wide ? title : 'Ajustes', '')}
+      <div class="set-two">${list}${part ? `<div class="set-part" data-part="${part}">${wide ? `<h2>${title}</h2>` : ''}${pages[part]()}</div>` : ''}</div></div>`,
       async mount(el) {
-        const index = el.querySelector('.set-index');
-        const panels = [...index.querySelectorAll('details[data-part]')];
-        for (const d of panels) d.addEventListener('toggle', () => {
-          if (!d.isConnected) return;
-          if (d.open) parts.add(d.dataset.part);
-          else parts.delete(d.dataset.part);
-        });
-        // Os botões e o pareamento também podem mudar sem redesenhar Ajustes.
-        new MutationObserver(() => {
-          for (const d of panels) {
-            const status = d.querySelector('summary small');
-            const next = states[d.dataset.part]();
-            if (status.textContent !== next) status.textContent = next;
-          }
-        }).observe(index, { subtree: true, attributes: true, attributeFilter: ['aria-checked', 'aria-pressed', 'data-sig'] });
+        // A janela mudou de largura, ou a fila abriu: as duas passam a caber, ou deixam de caber.
+        const size = new ResizeObserver(() => (!size.at.isConnected ? size.disconnect() : sideBySide() !== wide && UI.refresh()));
+        size.observe((size.at = $('.set-two', el)));
+        if (wide) new MutationObserver(paintParts).observe($('.set-part', el), { subtree: true, attributes: true, attributeFilter: ['aria-checked', 'aria-pressed'] });
+        V.emit('settings-mounted', el);
+        if (part !== 'library') return;
         const est = await V.store.estimate();
         const free = await V.store.free(); // null: o navegador não diz quanto cabe (store.js)
         const persisted = await V.store.persisted();
@@ -968,7 +980,6 @@
           const state = await L.rootPermission(p.dataset.perm, false);
           if (state !== 'granted' && p.isConnected) p.insertAdjacentHTML('beforeend', ' · <button class="link" data-act="grant">permitir acesso</button>');
         }
-        V.emit('settings-mounted', el);
       },
     };
   };

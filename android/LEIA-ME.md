@@ -389,7 +389,7 @@ $ANDROID_HOME/build-tools/37.0.0/aapt2 dump badging app/build/outputs/apk/releas
 
 `versionName` e `versionCode` ficam no `build.gradle.kts` de cada app (no `player/`, também a `PONTE`: veja "O nome e os
 números do app"). O nome é o do instalador: depois dele, o site continua se atualizando, e a versão que está no ar aparece
-em Ajustes → Sobre. A cada APK novo, some 1 em `versionCode`: o Android recusa instalar por cima um número menor.
+em Ajustes → Aplicativo e sobre. A cada APK novo, some 1 em `versionCode`: o Android recusa instalar por cima um número menor.
 
 | App | Versão | O que mudou |
 | --- | --- | --- |

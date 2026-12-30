@@ -24,9 +24,13 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.7](docs/HISTORICO.md#versão-27)**
+**Atualização para a [2.8](docs/HISTORICO.md#versão-28)**
 
-No **Modo CD**, o visor e a tampa do aparelho foram refeitos. O visor fica embaixo do disco, sem cobrir o nome do artista, com números maiores e até 15 faixas. A tampa espera o disco em pé, desce quando ele assenta e abre quando você o arrasta para trocar de CD. **Anterior** volta uma faixa com um toque, mesmo com a música já adiantada. No celular, deslize sobre a capa ou o título do mini player da Clássica para mudar de música. Em **Ajustes**, cada linha mostra um resumo. Toque para abrir ou fechar a seção.
+No **Modo CD**, **Ouvir** começa o CD da primeira música, também com o aleatório ligado, e **Próxima** segue o CD que está no aparelho depois que você desliga o aleatório. Uma música que este navegador não toca avisa quando fica para trás. Cada toque em **Próxima** ou **Anterior** anda uma música só. Antes, uma tecla segurada, um fone que manda o comando duas vezes, um toque bem na hora em que a música acabava ou um arquivo que falhava ao abrir podiam andar várias. No celular, a capa e o nome do player pequeno acompanham o dedo, e a próxima música entra junto. **Ajustes** virou uma lista de nove partes, e cada uma abre numa página própria (no computador, ao lado da lista).
+
+**Na [2.7](docs/HISTORICO.md#versão-27)**
+
+No **Modo CD**, o visor e a tampa do aparelho foram refeitos. O visor fica embaixo do disco, sem cobrir o nome do artista, com números maiores e até 15 faixas. A tampa espera o disco em pé, desce quando ele assenta e abre quando você o arrasta para trocar de CD. **Anterior** volta uma faixa com um toque, mesmo com a música já adiantada.
 
 Abra a Trilha com internet no mesmo endereço e navegador em que guarda suas músicas. Se a atualização for interrompida, você pode continuar na versão anterior ou ver um aviso para recarregar. Nesse caso, recarregue quando a conexão voltar. Apagar os dados do site apaga também a biblioteca local.
 
@@ -94,9 +98,9 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 | Aparelho | Navegador | Como instalar |
 | --- | --- | --- |
-| **Android** | Chrome | Abra o endereço e toque em **⋮ → Instalar app** (ou em **Ajustes → Aplicativo → Instalar**, dentro da Trilha). O ícone aparece na tela inicial. |
+| **Android** | Chrome | Abra o endereço e toque em **⋮ → Instalar app** (ou em **Ajustes → Aplicativo e sobre → Instalar**, dentro da Trilha). O ícone aparece na tela inicial. |
 | **iPhone e iPad** | Safari | Toque em **Compartilhar → Adicionar à Tela de Início** antes de adicionar músicas: o app instalado tem uma biblioteca só dele, separada da aba do Safari. Se o botão Compartilhar não estiver à vista, ele fica no menu ao lado do endereço. |
-| **Windows** | Edge ou Chrome | Clique no ícone de instalar na barra de endereço (ou em **Ajustes → Aplicativo → Instalar**). No Edge, também em **… → Aplicativos → Instalar este site como um aplicativo**. A Trilha entra no menu Iniciar e pode ser fixada na barra de tarefas. |
+| **Windows** | Edge ou Chrome | Clique no ícone de instalar na barra de endereço (ou em **Ajustes → Aplicativo e sobre → Instalar**). No Edge, também em **… → Aplicativos → Instalar este site como um aplicativo**. A Trilha entra no menu Iniciar e pode ser fixada na barra de tarefas. |
 | macOS e Linux | Chrome ou Edge (no Mac, também Safari: **Arquivo → Adicionar ao Dock**) | Igual ao Windows. |
 
 **3. Usar no dia a dia**
@@ -109,17 +113,17 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 - **Atalhos do ícone:** com o botão direito no ícone da barra de tarefas (ou tocando e segurando no Android), há atalhos para Retrospectiva, Buscar e Curtidas.
 - **Voltar, no Android** (1.7): o botão ou o gesto de voltar fecha o que está aberto por cima (um menu, a letra, o Modo CD) e, sem nada aberto, volta uma tela. Só sai da Trilha quando não há mais para onde voltar.
 - **Sem internet:** depois da primeira abertura, o app abre e toca sem internet.
-- **Atualizar:** quando sai uma versão nova, o app a pega na próxima vez que abrir com internet. Não precisa reinstalar. A versão aparece em **Ajustes → Sobre**. Vindo da 1.7 ou de antes, é na segunda vez: abra, feche e abra de novo (e o GitHub Pages pode levar uns 10 minutos para entregar os arquivos novos).
+- **Atualizar:** quando sai uma versão nova, o app a pega na próxima vez que abrir com internet. Não precisa reinstalar. A versão aparece em **Ajustes → Aplicativo e sobre**. Vindo da 1.7 ou de antes, é na segunda vez: abra, feche e abra de novo (e o GitHub Pages pode levar uns 10 minutos para entregar os arquivos novos).
 - **Nome e ícone novos no Windows** (como na troca de Vitrola para Trilha): o navegador pede a sua confirmação. A janela da Trilha mostra **Atualização de aplicativo disponível** no canto de cima; clique, confira o nome e o ícone novos e aceite. Até lá, o menu Iniciar e a barra de tarefas mostram os antigos. Não desinstale para trocar o nome: a desinstalação pode apagar a biblioteca e o histórico.
 - **Desinstalar:** no Windows, clique com o botão direito na Trilha do menu Iniciar → **Desinstalar**; no Android, toque e segure o ícone → **Desinstalar**. O navegador pode perguntar se apaga também os dados (biblioteca e histórico).
 
 **Cuidados**
 
 - **iPhone e iPad:** escolha entre o app da Tela de Início e a aba do Safari antes de adicionar músicas, porque um não vê a biblioteca do outro. A Trilha explica isso na primeira vez (2.2.2). Aberto pela Tela de Início, o iOS pode pausar a música quando a tela bloqueia ou quando você muda de app: o defeito antigo foi corrigido no iOS 15.4 ([WebKit, bug 198277](https://bugs.webkit.org/show_bug.cgi?id=198277)), mas há quem conte que, no iOS 26, a música seguinte não começa com a tela bloqueada ([MacRumors](https://forums.macrumors.com/threads/ios-26-audio-issues-in-web-apps.2466839)). Se acontecer com você, use a Trilha numa aba do Safari: lá a música continua, com os controles na tela de bloqueio. Só que o Safari pode apagar os dados de um site que fica 7 dias de uso do Safari sem ser aberto ([Apple Developer Forums](https://developer.apple.com/forums/thread/710157)); o app da Tela de Início conta os dias à parte. Se for usar pelo Safari, abra a Trilha por lá pelo menos uma vez por semana e mantenha um backup.
-- **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para conectar o celular ao computador, use a Trilha pelo site nos dois. Para levar curtidas, playlists e histórico, use **Ajustes → Exportar backup** no antigo. No novo, **primeiro adicione as músicas** e só então use **Restaurar backup**. Confira o total de faixas reconhecidas. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
+- **Cada endereço tem a própria biblioteca.** As cópias da Trilha abertas como arquivo, como artefato do Claude e no seu endereço `https` não enxergam as músicas umas das outras. Para conectar o celular ao computador, use a Trilha pelo site nos dois. Para levar curtidas, playlists e histórico, use **Ajustes → Backup e dados → Exportar backup** no antigo. No novo, **primeiro adicione as músicas** e só então use **Restaurar backup**. Confira o total de faixas reconhecidas. No computador e no Android, o app instalado e a aba do navegador no mesmo endereço dividem a biblioteca; no iPhone, o app da Tela de Início tem a dele.
 - **Firefox no computador** não instala apps da web: use o Chrome ou o Edge.
 - **No Android, o `trilha.apk`** (seção seguinte) divide a biblioteca com o Chrome: ele, o app instalado pelo Chrome e a aba do Chrome no endereço do site têm as mesmas músicas. O `trilha-2.0-android.apk` tem a própria biblioteca.
-- **Alternativa no computador:** aberta como artefato no app do Claude para computador, a Trilha também oferece **Ajustes → Aplicativo → Instalar como app** (com controles na barra de menus). Esse app tem a biblioteca separada da do navegador.
+- **Alternativa no computador:** aberta como artefato no app do Claude para computador, a Trilha também oferece **Ajustes → Aplicativo e sobre → Instalar como app** (com controles na barra de menus). Esse app tem a biblioteca separada da do navegador.
 
 ### App para Android (APK)
 
@@ -161,7 +165,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 2. Instale o `trilha-2.0-android.apk` (abaixo). O antigo continua funcionando. O ícone diz qual é qual: no novo, a onda é coral num fundo escuro; no `trilha.apk`, branca no coral. O da edição independente é igual ao do novo, e o que muda é o nome, com o número.
 3. No computador, **Ajustes → Seus aparelhos → Conectar outro aparelho** mostra o código. No app novo, **Ajustes → Seus aparelhos → Ler código**. Leia por dentro do app novo: pela câmera do celular, o link pode abrir a Trilha antiga.
 4. Deixe os dois abertos, no mesmo Wi-Fi, até as músicas passarem. Curtidas, playlists, contagens, as curvas do equalizador e a Retrospectiva vêm junto.
-5. Com tudo no app novo, abra a Trilha **antiga** uma última vez, com a do computador aberta, por um minuto: as últimas curtidas e escutas dela passam. Depois libere o espaço das músicas repetidas: nela mesma, **Ajustes → Limpar biblioteca**. Isso apaga só a cópia dela e a desconecta; o computador e o app novo não perdem nada. Depois, pode desinstalar a antiga: é a que ficou sem as suas músicas. Abra antes para ter certeza.
+5. Com tudo no app novo, abra a Trilha **antiga** uma última vez, com a do computador aberta, por um minuto: as últimas curtidas e escutas dela passam. Depois libere o espaço das músicas repetidas: nela mesma, **Ajustes → Backup e dados → Limpar biblioteca**. Isso apaga só a cópia dela e a desconecta; o computador e o app novo não perdem nada. Depois, pode desinstalar a antiga: é a que ficou sem as suas músicas. Abra antes para ter certeza.
 
 **Sobre o `trilha.apk`**
 
@@ -296,11 +300,11 @@ Se outro aplicativo tomar o som de vez, use **Tocar** para voltar. Quem escolhe 
 A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
 
 - **Clássica:** a barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.
-  - No celular, deslize sobre o título ou a capa do mini player para a esquerda para avançar e para a direita para voltar. Um toque continua abrindo **Tocando agora**.
+  - No celular, arraste o título ou a capa do mini player para a esquerda para avançar e para a direita para voltar. A próxima música vem junto com o dedo. Para desistir, volte antes de soltar. Um toque continua abrindo **Tocando agora**.
   - Em **Tocando agora → Capa**, toque na imagem para ver só a capa, o título, o artista, o verso atual, a barra de progresso e os botões **Anterior**, **Tocar/Pausar** e **Próxima**. A barra continua funcionando e você pode tocar no verso para abrir a letra inteira.
   - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
 - **Modo CD**. Abra pelo botão de CD no player, inclusive no celular. No alto, **Coleção** e **Tocando** alternam entre as caixas e o disco. A lupa abre **Procurar**. O botão de ordenar aparece na Coleção.
-  - **⋯ → Navegar** abre Início, Gêneros e décadas, Biblioteca, Retrospectiva, Equalizador, Ajustes e as listas de músicas, curtidas, álbuns, artistas e playlists. Em **Ajustes**, você também encontra **Seus aparelhos** e **Backup**.
+  - **⋯ → Navegar** abre Início, Gêneros e décadas, Biblioteca, Retrospectiva, Equalizador, Ajustes e as listas de músicas, curtidas, álbuns, artistas e playlists. Em **Ajustes**, você também encontra **Seus aparelhos** e **Backup e dados**.
   - **Voltar** recua uma tela. Para voltar direto ao disco, use **Voltar ao CD** no alto da página (no celular, o ícone de CD). A música continua tocando. Tocar no título no player dessa página abre **Tocando**.
   - **⋯ → Adicionar músicas** permite escolher uma pasta ou arquivos, mesmo com a coleção cheia.
   - **Coleção:** deslize as caixas, que andam junto com o dedo (um peteleco passa várias), use a roda do mouse ou as teclas ← →. Com 24 CDs ou mais, aparece enquanto você passa por eles um trilho com a letra (ou o ano): arraste-o para ir direto até lá. **Ouvir** põe o CD para tocar. **Encarte**, ou um toque na caixa, abre as páginas dele. Passar os CDs não interrompe a música.
@@ -315,7 +319,7 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
   - **O visor e a tampa** (2.7). A tampa transparente fica em pé enquanto o disco chega, fecha quando ele assenta e abre quando você o arrasta para trocar de CD. O visor mostra a faixa, o tempo e os números do disco: os das faixas que passaram se apagam, e o da atual fica aceso. Na pausa, o tempo pisca, exceto com movimento reduzido. Toque no visor para alternar entre o tempo decorrido e o restante.
   - Deslize o CD para a esquerda para avançar ou para a direita para voltar. A faixa muda quando você solta o disco. Para desistir, volte ao centro antes de soltar. **Anterior** e **Próxima** fazem o mesmo. Um toque em **Anterior** volta uma faixa mesmo depois de três segundos. Na primeira, volta ao início. Para reiniciar qualquer faixa, toque no começo da barra. Quando a próxima música é de outro CD, um disco sai e o outro entra, e o visor mostra **LENDO** e o total de faixas dele.
   - **Quando o CD acaba** (2.3), o disco freia, e **Tocar de novo** aparece no lugar do verso. Tocar e **Próxima** recomeçam o CD, **Anterior** volta à última faixa, e sair de Tocando o deixa pronto, no começo.
-  - **Os sons do aparelho** (2.3): em **Ajustes → Interface ao abrir → Sons do aparelho**, a caixa, o disco, as teclas e o freio ganham som, no volume da música e só quando ela está parada. Vêm desligados. Num celular, confira se a música continua igual com eles: se ela pausar ou mudar de volume, desligue a chave.
+  - **Os sons do aparelho** (2.3): em **Ajustes → Interface e Modo CD → Sons do aparelho**, a caixa, o disco, as teclas e o freio ganham som, no volume da música e só quando ela está parada. Vêm desligados. Num celular, confira se a música continua igual com eles: se ela pausar ou mudar de volume, desligue a chave.
   - **O visor** mostra a faixa e o tempo que passou. Toque nele para ver o tempo que falta.
   - Embaixo do disco ficam o título, o artista (toque para ver os CDs dele), o álbum (toque para abrir o encarte) e o verso de agora. Toque no verso para abrir a letra inteira. Ali, clicar num verso leva a música até ele, e a tela não apaga enquanto você lê. **Esconder a letra** fica no **⋯**.
   - **A barra de progresso** tem segmentos na cor do visor. Toque ou arraste até o trecho que deseja ouvir. O ponto escolhido pode ficar entre dois segmentos. No computador, passe o mouse para ver o tempo e, se houver letra sincronizada, o verso daquele ponto. A duração fica à direita. Ao abrir a letra inteira, o tempo decorrido aparece à esquerda.
@@ -323,12 +327,12 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
   - Fora de Tocando, um player pequeno fica embaixo, com o verso que está sendo cantado. Toque na capa ou no nome da música para voltar ao disco.
   - Em **Tocando**, toque no centro para ocultar os detalhes ou para trazê-los de volta. O descanso também começa sozinho após alguns segundos de reprodução. Enquanto você folheia a coleção, os controles continuam à vista.
   - **A impressão do CD** usa a foto do rótulo gravada no arquivo, quando disponível. Se não houver foto, a Trilha ajusta a arte da capa ao disco, deixando o centro livre. Para playlists, combina até quatro capas. Sem imagens, imprime os dados da coleção.
-  - Para procurar fotos de CDs físicos, ative **Ajustes → Rótulos de CD → Buscar rótulos de CD na internet**, abaixo de **Fotos e capas**. A busca é automática e começa pelo disco que está à vista ou tocando. A foto entra encaixada, com a borda e o furo no lugar. O serviço de busca, gratuito, anda cheio e recusa muitos pedidos: a Trilha insiste até conseguir, mostra quantos álbuns já viu e, se precisar parar, continua sozinha de onde estava. Uma coleção grande leva alguns minutos, e você pode ouvir música enquanto isso. **Procurar de novo** repete a busca dos que faltam. Se não houver uma foto compatível, a arte feita com a capa continua no lugar. Um álbum pode ter várias edições com impressões diferentes.
+  - Para procurar fotos de CDs físicos, ative **Ajustes → Fotos e rótulos de CD → Buscar rótulos de CD na internet**, abaixo de **Fotos e capas**. A busca é automática e começa pelo disco que está à vista ou tocando. A foto entra encaixada, com a borda e o furo no lugar. O serviço de busca, gratuito, anda cheio e recusa muitos pedidos: a Trilha insiste até conseguir, mostra quantos álbuns já viu e, se precisar parar, continua sozinha de onde estava. Uma coleção grande leva alguns minutos, e você pode ouvir música enquanto isso. **Procurar de novo** repete a busca dos que faltam. Se não houver uma foto compatível, a arte feita com a capa continua no lugar. Um álbum pode ter várias edições com impressões diferentes.
   - Para mudar só um disco, use **⋯ → Personalizar CD**. Arraste a imagem ou use as setas do teclado, ajuste o zoom e marque se quer o título e o artista. **Escolher imagem** aceita uma foto do seu CD, já encaixa o disco no lugar e começa com o texto desligado. **Usar a capa** troca a foto do disco pela arte feita com a capa do álbum. **Salvar** mantém a escolha neste aparelho. **Restaurar → Salvar** devolve o ajuste automático. A capa do álbum permanece intacta.
 
 Para voltar à **Clássica**, toque no ícone de painel quando estiver visível ou escolha **⋯ → Interface Clássica**. No computador, **V** alterna nos dois sentidos. A música, a fila e o volume continuam os mesmos. Ao alternar na mesma sessão, a Clássica conserva o histórico e a busca, e a Coleção lembra o disco e o encarte que você consultava.
 
-Os botões de troca e a tecla **V** também definem a **Interface ao abrir** em **Ajustes**. **Esc** e **Voltar** no Android fecham uma camada por vez e preservam essa preferência.
+Os botões de troca e a tecla **V** também definem a interface que abre com a Trilha, em **Ajustes → Interface e Modo CD**. **Esc** e **Voltar** no Android fecham uma camada por vez e preservam essa preferência.
 
 ### Equalizador
 
@@ -427,7 +431,7 @@ O cartão e o vídeo incluem título, artista e a capa disponível no aparelho. 
 
 Para salvar sem enviar, toque em **Baixar vídeo**. Use esse botão também se o navegador bloquear o download ou se não aparecer **Compartilhar**. Confira a pasta **Downloads** ou o local que você escolheu. O navegador define o formato, MP4 ou WebM, e pode pedir confirmação.
 
-**Para ver o vídeo depois**, abra **⋯ → Meus vídeos** na música atual ou **Ajustes → Meus vídeos**. Toque num trecho para assistir, baixar outra vez ou compartilhar. A Trilha guarda uma cópia local ao compartilhar ou baixar, se houver espaço. A lixeira remove só a cópia da Trilha. O arquivo baixado e a música original continuam no aparelho.
+**Para ver o vídeo depois**, abra **⋯ → Meus vídeos** na música atual ou **Ajustes → Sua biblioteca → Meus vídeos**. Toque num trecho para assistir, baixar outra vez ou compartilhar. A Trilha guarda uma cópia local ao compartilhar ou baixar, se houver espaço. A lixeira remove só a cópia da Trilha. O arquivo baixado e a música original continuam no aparelho.
 
 Se o navegador não conseguir gravar, tente outro navegador atualizado. No app do Android, toque em **Salvar página**, abra o HTML salvo no navegador e use o botão de baixar. Também é possível enviar o texto do cartão.
 
@@ -435,7 +439,7 @@ Se o navegador não conseguir gravar, tente outro navegador atualizado. No app d
 
 Sem foto, cada artista aparece com a capa de um álbum dele. A Trilha pode buscar no Deezer fotos para os artistas e capas para os álbuns que não têm capa nos arquivos:
 
-- **Ligar:** pelo aviso da tela Artistas ("Buscar fotos") ou em **Ajustes → Fotos e capas**. Começa desligado.
+- **Ligar:** pelo aviso da tela Artistas ("Buscar fotos") ou em **Ajustes → Fotos e rótulos de CD**. Começa desligado.
 - **O que sai do aparelho:** só os nomes de artistas, álbuns e músicas usados na busca. Nenhum arquivo, nenhum áudio, nenhuma conta.
 - **Como confere:** para cada artista, a Trilha procura no Deezer uma música ou um álbum dele com o mesmo nome de artista. O nome sozinho só vale quando há um único artista com ele, de pelo menos 4 letras. Para um álbum, título e artista têm de bater; se vários álbuns do artista tiverem título parecido, vale o que tem uma música sua. O que não achou é procurado de novo depois de 30 dias, ou na hora em **Procurar de novo**.
 - **Trocar:** no menu de um artista ou de um álbum (botão ⋯ ou botão direito), **Trocar foto…** ou **Trocar capa…** mostra outras opções da busca, aceita uma imagem do aparelho e tem a volta ao padrão. A sua escolha vale mais que a busca automática e continua valendo com a busca desligada.
@@ -506,7 +510,7 @@ Se ela não abrir de jeito nenhum (num Wi-Fi que separa os aparelhos, por exempl
 
 1. Copie as músicas do computador para o celular, pelo cabo USB ou pelo Google Drive.
 2. No celular, abra a Trilha em **Biblioteca → Adicionar → Escolher arquivos…** e escolha as músicas. Para marcar todas, segure o dedo numa delas e procure **Selecionar tudo** no menu **⋮**. A Trilha guarda uma cópia.
-3. Para levar também as curtidas, playlists, contagens e a Retrospectiva que já existem: no computador, **Ajustes → Exportar backup**; mande o arquivo para o celular e, nele, **Ajustes → Restaurar backup**.
+3. Para levar também as curtidas, playlists, contagens e a Retrospectiva que já existem: no computador, **Ajustes → Backup e dados → Exportar backup**; mande o arquivo para o celular e, nele, **Ajustes → Backup e dados → Restaurar backup**.
 
 A Trilha reconhece os arquivos iguais pelo nome e pelo tamanho: não troque o nome deles no caminho. Daí em diante, com os aparelhos conectados, curtidas, playlists e escutas novas passam sozinhas. Se a conexão direta abrir um dia, nada vem em dobro.
 

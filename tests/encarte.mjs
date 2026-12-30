@@ -740,8 +740,8 @@ await step('uma preferência antiga de Pulso abre em Tocando', async () => {
 });
 await step('personalizar e restaurar mantém a capa e não abre a rede no editor', async () => {
   await js(() => { V.fluxo.show(false); V.ui.go('ajustes'); });
+  await p.click('.set-list [data-id=art]');
   await p.waitForSelector('#cd-set');
-  await p.click('#cd-set summary');
   const initial = await js(async () => {
     const a = [...V.lib.albums.values()].find(a => a.title === 'Janela Aberta');
     const data = V.rotulo.edition(a, false);

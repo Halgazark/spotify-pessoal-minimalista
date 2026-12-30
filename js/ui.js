@@ -256,7 +256,7 @@
   function playCtx(ctx, opts = {}) {
     const r = resolve(ctx);
     if (!r || !r.ids.length) return toast('Nada para tocar aqui.');
-    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle, wait: opts.wait });
+    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle, first: opts.first, wait: opts.wait });
   }
 
   /* ---------- seleção de várias músicas ---------- */
@@ -830,7 +830,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   // Aberta direto (pelo endereço, ou ao reabrir o app), uma tela do celular não tem anterior: Voltar leva à aba dela.
   // Antes da primeira tela (UI.route ainda null, ou a biblioteca que não abriu), não há aba: o Voltar fecha o que estiver aberto.
-  const upper = () => (UI.mobile.matches && UI.route && !ROOT.includes(UI.route.v) ? TAB[UI.route.v] || 'inicio' : '');
+  // Uma parte de Ajustes é uma tela dentro dela mesma.
+  const inner = (r) => !ROOT.includes(r.v) || (r.v === 'ajustes' && !!r.id);
+  const upper = () => (UI.mobile.matches && UI.route && inner(UI.route) ? TAB[UI.route.v] || (UI.route.v === 'ajustes' ? 'ajustes' : 'inicio') : '');
   function step(d) {
     const i = UI.hi + d;
     if (i < 0 && UI.cdPage) return closeCdPage();
@@ -878,7 +880,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     view.innerHTML = out.html || '';
     $('#top-title').textContent = out.bar || out.title || '';
     const top = $('.top');
-    top.classList.toggle('sub', !ROOT.includes(r.v));
+    top.classList.toggle('sub', inner(r));
     top.dataset.v = r.v;
     if (out.mount) out.mount(view);
     if (o.keep) main.scrollTop = o.keep;
@@ -1706,49 +1708,95 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   for (const el of [$('#vol'), $('#np-vol'), $('#fx-vol')]) if (el) el.addEventListener('input', () => P.setVolume(el.value / 100));
 
-  // Na barra do celular, um arrasto horizontal muda a música. Um toque curto
-  // continua abrindo a capa ou a letra. Os controles têm os próprios gestos.
-  const miniBar = $('#bar');
-  let swipe = null, suppress = 0;
+  /* ---------- o gesto no mini player (celular) ---------- */
+  // A música vai com o dedo, e a vizinha vem colada nela, do outro lado. Solta depois de 28% do caminho, ou num gesto rápido, como o
+  // disco do Modo CD, ela troca; antes disso, volta. Onde a fila acaba, ela resiste. Um toque curto continua abrindo a capa ou a
+  // letra, e os botões têm os próprios gestos.
+  // Só a peça #bar-song anda. As vizinhas são cópias dentro dela, uma de cada lado, que ninguém lê nem toca. Na troca, quem passa a
+  // ser a música é a peça de verdade, no lugar onde a vizinha estava: a que saiu vira a cópia.
+  const miniBar = $('#bar'), song = $('#bar-song');
+  const GAP = 20; // px entre uma e outra
+  let swipe = null, landing = null, suppress = 0;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const pieces = [$('.bar-art', miniBar), $('.bar-meta', miniBar)];
+  const slideTo = x => (song.style.translate = x ? x.toFixed(1) + 'px' : '');
+  // side: 1, a próxima, à direita; -1, a anterior.
+  function ghost(t, side) {
+    const el = document.createElement('div');
+    el.className = 'bar-ghost';
+    el.inert = true;
+    el.setAttribute('aria-hidden', 'true');
+    el.style[side > 0 ? 'left' : 'right'] = `calc(100% + ${GAP}px)`;
+    const art = cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }).replace('loading="lazy" decoding="async"', 'decoding="sync"');
+    el.innerHTML = `<span class="bar-art">${art}</span><span class="bar-meta"><span class="bar-title">${esc(t.title)}</span><span class="bar-sub">${esc(L.artistName(t))}</span></span>`;
+    song.append(el);
+  }
+  function rest() {
+    const it = landing;
+    landing = null;
+    it?.cancel();
+    for (const el of song.querySelectorAll('.bar-ghost')) el.remove();
+    slideTo(0);
+    miniBar.classList.remove('swiping');
+  }
+  // De x até o lugar, com a pressa que o dedo tinha (px por ms).
+  function land(x, speed) {
+    slideTo(0);
+    if (!x || motion.matches || !song.animate) return rest();
+    const ms = u.clamp(Math.abs(x) / Math.max(.55, Math.abs(speed)) * 1.5, 190, 340);
+    const it = landing = song.animate([{ translate: x + 'px' }, { translate: '0px' }], { duration: ms, easing: 'cubic-bezier(.22,.8,.24,1)', id: 'mini-player' });
+    it.finished.then(() => landing === it && rest(), () => {});
+  }
   function endSwipe(e, cancel = false) {
     if (!swipe || (e && e.pointerId !== swipe.id)) return;
     const s = swipe;
     swipe = null;
-    miniBar.classList.remove('swiping');
     if (!s.drag) return;
     suppress = performance.now() + 450;
-    const dx = e ? e.clientX - s.x : 0;
-    const go = !cancel && s.track === P.current && UI.mobile.matches && Math.abs(dx) >= Math.min(64, innerWidth * .14);
-    const direction = Math.sign(dx);
-    for (const piece of pieces) {
-      piece.style.translate = '';
-      if (!motion.matches && piece.animate) piece.animate([
-        { translate: (go ? -direction * 32 : s.offset) + 'px', opacity: go ? .3 : 1 },
-        { translate: '0px', opacity: 1 }
-      ], { duration: 180, easing: 'ease-out' });
-    }
-    if (go) direction < 0 ? P.next() : P.prev(true);
+    const [t0, x0] = s.path[0], [t1, x1] = s.path.at(-1);
+    const speed = e && t1 > t0 && e.timeStamp - t1 < 90 ? (x1 - x0) / (t1 - t0) : 0;
+    const far = Math.abs(s.x) > s.w * .28 || (Math.abs(speed) > .45 && Math.abs(s.x) > 34 && Math.sign(speed) === Math.sign(s.x));
+    const was = L.tracks.get(s.track);
+    if (cancel || !far || !s.next || !was || s.track !== P.current || !UI.mobile.matches || P.peek(s.dir) !== s.next) return land(s.shown, speed);
+    if (s.dir > 0) P.next();
+    else P.prev(true);
+    for (const el of song.querySelectorAll('.bar-ghost')) el.remove();
+    if (P.current === s.track || motion.matches) return land(s.shown, speed);
+    ghost(was, -s.dir);
+    land(s.shown + s.dir * (s.w + GAP), speed);
   }
   miniBar.addEventListener('pointerdown', e => {
     suppress = 0;
     if (!e.isPrimary) return endSwipe(null, true);
     if (!UI.mobile.matches || e.pointerType === 'mouse' || !P.current || e.target.closest('.ib, .play, .cd-mobile, input')) return;
-    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, track: P.current, offset: 0 };
+    swipe = { id: e.pointerId, from: e.clientX, y: e.clientY, track: P.current, x: 0, shown: 0, dir: 0, path: [] };
   });
   miniBar.addEventListener('pointermove', e => {
-    if (!swipe || e.pointerId !== swipe.id) return;
-    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
-    if (!swipe.drag) {
+    const s = swipe;
+    if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.from, dy = e.clientY - s.y;
+    if (!s.drag) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return;
       if (Math.abs(dx) < 1.3 * Math.abs(dy)) return void (swipe = null);
-      swipe.drag = true;
+      if (landing) rest();
+      s.drag = true;
+      s.from += Math.sign(dx) * 9; // ela parte de onde está, sem o salto do que o dedo já andou
+      s.w = song.clientWidth;
       miniBar.setPointerCapture(e.pointerId);
       miniBar.classList.add('swiping');
     }
-    swipe.offset = u.clamp(dx * .44, -55, 55);
-    if (!motion.matches) for (const piece of pieces) piece.style.translate = swipe.offset + 'px';
+    s.x = e.clientX - s.from;
+    s.path.push([e.timeStamp, s.x]);
+    if (s.path.length > 5) s.path.shift();
+    const dir = s.x < 0 ? 1 : -1;
+    if (dir !== s.dir) {
+      s.dir = dir;
+      s.next = P.peek(dir);
+      const t = s.next && L.tracks.get(s.next);
+      if (!t) s.next = null;
+      else if (!motion.matches && !s['seen' + dir]) (s['seen' + dir] = true), ghost(t, dir);
+    }
+    s.shown = s.next ? u.clamp(s.x, -s.w - GAP, s.w + GAP) : s.w * .14 * Math.tanh(s.x / s.w * 2);
+    if (!motion.matches) slideTo(s.shown);
   });
   miniBar.addEventListener('pointerup', e => endSwipe(e));
   miniBar.addEventListener('pointercancel', e => endSwipe(e, true));

@@ -358,6 +358,7 @@ await step('dentro de uma moldura (como no artefato do Claude), a seção explic
   watch(p, 'moldura');
   await p.goto(`http://127.0.0.1:${PORT}/__iframe.html`);
   const f = p.frameLocator('iframe');
+  await f.locator('.set-list [data-id=sync]').click({ timeout: 20000 });
   await f.locator('#sync-set').waitFor({ timeout: 20000 });
   const text = await f.locator('#sync-set').textContent();
   ok(/Dentro do Claude/.test(text) && (await f.locator('#sync-set [data-act="sync-invite"]').count()) === 0, text);

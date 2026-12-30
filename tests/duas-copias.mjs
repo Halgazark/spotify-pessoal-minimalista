@@ -197,7 +197,7 @@ await step('conecta o computador e o celular, e a primeira sincronização termi
   pc = await openPage(pcCtx, 'computador');
   await forceOrder(pc, 'computador');
   await js(pc, () => V.ui.go('ajustes'));
-  await pc.click('#sync-set summary');
+  await pc.click('.set-list [data-id=sync]');
   await pc.click('#sync-set [data-act="sync-invite"]');
   await pc.waitForSelector('.dlg .pair-qr svg', { timeout: 10000 });
   await pc.click('.dlg [data-copy]');

@@ -1,6 +1,6 @@
 /* Trilha · artwork.js
  * Fotos de artistas e capas de álbuns pela internet. Opcional: fica desligado até a pessoa ligar
- * (aviso na tela Artistas ou Ajustes → Fotos e capas) ou pedir uma busca no menu de um artista ou
+ * (aviso na tela Artistas ou Ajustes → Fotos e rótulos de CD) ou pedir uma busca no menu de um artista ou
  * álbum ("Trocar foto…", "Trocar capa…").
  *
  * Fonte: a API pública do Deezer, sem conta nem chave. Saem do aparelho só os nomes usados na busca

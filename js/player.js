@@ -407,14 +407,13 @@
   }
 
   // A música parou no meio. A saída de som falha quando um fone desliga ou o Windows troca de saída, e costuma voltar em
-  // instantes: tenta de novo, do mesmo ponto, esperando cada vez um pouco mais. Um arquivo ganha uma nova tentativa só (ele
-  // pode ter mudado desde que foi aberto).
+  // instantes: tenta de novo, do mesmo ponto, esperando cada vez um pouco mais. Um arquivo ganha uma nova tentativa só, também
+  // quando falha ao abrir: ele pode ter mudado, ou o celular estava sem fôlego, e pular a música seria andar duas.
   const WAITS = [300, 1000, 2000, 4000, 8000, 10000];
   function broke(why, at) {
     hurry();
     const id = P.current;
     const t = L.tracks.get(id);
-    const again = placed || why === 'sound'; // sem nem ter aberto, não adianta insistir
     loadedId = null;
     loadedFile = null;
     placed = false;
@@ -424,7 +423,7 @@
     redo.at = at;
     const wait = why === 'sound' ? WAITS[redo.n] : redo.n ? undefined : 0;
     redo.n++;
-    if (!again || wait === undefined) return void (why === 'sound' ? stop(t, why) : failed(t, why));
+    if (wait === undefined) return void (why === 'sound' ? stop(t, why) : failed(t, why));
     failedToken = token; // o play() que ainda esperava é da mesma falha
     const my = token;
     P.loading = true;
@@ -476,8 +475,13 @@
   // A música acabou, pelo evento ended ou pela vigia (o <audio> que empaca no fim): a próxima, e o timer "no fim da música".
   function finished() {
     next(false);
+    alone = { at: performance.now(), id: P.current, ctx: P.ctx };
     if (P.nap && P.nap.end) rest(); // a próxima já fica na tela, pausada
   }
+  // Um comando, uma música (2.8). Quem pede a próxima no instante em que a de agora acaba queria sair dela, e ela já saiu: em menos
+  // de 400 ms, ninguém viu a seguinte entrar para não a querer.
+  let alone = null; // a última que entrou sem ninguém pedir, e quando
+  const passed = () => !!alone && performance.now() - alone.at < 400 && alone.id === P.current && alone.ctx === P.ctx && isOn();
   const note = (c, id) => (c.past = [...c.past.filter((x) => x !== id), id]);
   function go(pos, autoplay = true, o) {
     const c = P.ctx;
@@ -489,6 +493,43 @@
   }
   // A música da lista já começou? Não, quando a lista acabou e está parada no começo da volta seguinte.
   const begun = () => P.fromQueue || isOn() || time() > 0;
+
+  // A ordem da lista, sem sorteio. No Modo CD, uma que mistura CDs toca um de cada vez, na ordem em que eles aparecem nela: Próxima
+  // segue o CD que está no aparelho (2.8). As músicas sem álbum ficam na ordem da lista.
+  function row(c, byDisc) {
+    if (!byDisc) return [...c.ids.keys()];
+    const cds = new Map(), at = new Map();
+    c.ids.forEach((id, i) => {
+      const cd = L.albumOf.get(id);
+      if (!cds.has(cd)) {
+        cds.set(cd, []);
+        const a = L.albums.get(cd);
+        if (a && !a.loose) a.tracks.forEach((x, k) => at.set(x, k));
+      }
+      cds.get(cd).push(i);
+    });
+    const nth = (i) => at.get(c.ids[i]) ?? 0;
+    return [...cds.values()].flatMap((cd) => cd.sort((a, b) => nth(a) - nth(b)));
+  }
+  // Põe a lista nessa ordem, sem trocar a música em que ela está.
+  function lineUp(c, byDisc) {
+    const cur = c.order[c.pos] ?? -1;
+    c.order = row(c, byDisc);
+    c.pos = cur < 0 ? cur : c.order.indexOf(cur);
+  }
+  const discs = () => !!V.fluxo?.on;
+  const library = (src) => src?.type === 'songs'; // a coleção inteira, que ninguém escolheu música por música
+  // O Modo CD abriu ou fechou: a coleção inteira passa a tocar como ele pede. Uma lista arrumada em "A seguir" fica como está.
+  function arrange() {
+    const c = P.ctx;
+    if (P.shuffle || !c || !library(c.src)) return;
+    const was = row(c, !discs());
+    if (was.some((i, p) => i !== c.order[p])) return;
+    lineUp(c, discs());
+    if (!was.some((i, p) => i !== c.order[p])) return;
+    V.emit('queue');
+    persist();
+  }
 
   // A ordem do aleatório, um sorteio puro: antes de pos, o que já tocou nesta volta; em pos, a música cur (a posição dela na
   // lista; sem ela, a primeira sorteada); depois, as que faltam. Cada uma entra uma vez só, mesmo que a lista a tenha duas.
@@ -522,8 +563,21 @@
     deal(c, i, rest);
   }
 
+  // As que este navegador não toca, do lugar from até antes de to, na ordem: a pessoa fica sabendo, uma vez de cada, por que a
+  // lista andou mais de uma, ou não começou pela primeira (told).
+  const jumped = new Set();
+  function over(c, from, to) {
+    for (let p = from; p < to; p++) {
+      const t = L.tracks.get(c.ids[c.order[p]]);
+      if (!t || ok(t.id) || bad.has(t.id) || shut.has(t.rootId) || jumped.has(t.id)) continue;
+      jumped.add(t.id);
+      news.push({ track: t, code: L.available(t) ? 'codec' : 'session' });
+    }
+  }
+
   // index: a música escolhida na lista. Sem uma (null: o botão de tocar de um álbum, por exemplo), começa
-  // pela primeira ou, com o aleatório ligado, por qualquer uma.
+  // pela primeira ou, com o aleatório ligado, por qualquer uma. first: pela primeira também com ele ligado, e as outras vêm
+  // sorteadas. É como a pessoa põe um CD para tocar (2.8).
   function playContext(ids, index = null, src = null, opts = {}) {
     unlock();
     fresh();
@@ -537,12 +591,20 @@
     if (index >= ids.length) index = ids.length - 1; // a clicada era a última e saiu
     const before = { ctx: P.ctx, shuffle: P.shuffle };
     if (opts.shuffle !== undefined) P.shuffle = opts.shuffle;
-    if (index == null) index = P.shuffle ? -1 : 0;
+    if (index == null) index = P.shuffle && !opts.first ? -1 : 0;
     const c = { ids, order: [...ids.keys()], pos: Math.max(0, index), src, past: [] };
+    if (P.shuffle && opts.first) {
+      // Sorteia com a primeira que toca já no lugar: a ordem do CD diz qual é.
+      const one = ids.findIndex(ok);
+      if (one > 0) over(c, 0, (index = one));
+    }
     if (P.shuffle) {
       const was = before.shuffle && before.ctx;
-      if (index >= 0 && was && src && was.src && was.src.type === src.type && was.src.id === src.id) choose(c, index, was);
+      if (picked && was && src && was.src && was.src.type === src.type && was.src.id === src.id) choose(c, index, was);
       else deal(c, index);
+    } else if (discs() && library(src)) {
+      lineUp(c, true);
+      if (!picked) c.pos = 0;
     }
     P.ctx = c;
     let pos = c.pos;
@@ -556,6 +618,7 @@
         P.shuffle = before.shuffle;
         return V.emit('play-error', { track: L.tracks.get(ids[start]), code: L.available(L.tracks.get(ids[start])) ? 'codec' : 'session' });
       }
+      over(c, pos, alt);
       c.pos = pos = alt;
     }
     inList = listIds();
@@ -617,6 +680,7 @@
 
   // quiet: a lista acabou porque a última música saiu da biblioteca, e não porque tocou até o fim. Não há o que anunciar.
   async function next(manual = true, quiet = false) {
+    if (manual && passed()) return;
     if (P.over && !P.queue.some(ok)) return manual ? play() : undefined; // depois do fim, a próxima é a primeira
     if (manual) fresh();
     const o = { ask: manual };
@@ -634,7 +698,10 @@
     }
     const c = P.ctx;
     const pos = c ? findFrom(c.pos + 1, 1) : -1;
-    if (pos >= 0) return go(pos, true, o);
+    if (pos >= 0) {
+      over(c, c.pos + 1, pos);
+      return go(pos, true, o);
+    }
     const lives = !!c && c.ids.some(ok);
     const again = lives && P.repeat === 'all';
     // A lista não acabou: as que faltam é que não abrem. Fica na primeira delas, que ganha a última chance (search para nela).
@@ -929,10 +996,7 @@
         deal(c, cur);
         if (cur < 0) c.pos--;
       }
-      else {
-        c.order = [...c.ids.keys()];
-        c.pos = cur;
-      }
+      else lineUp(c, discs() && !['album', 'playlist', 'liked', 'mix'].includes(c.src?.type));
     }
     V.emit('mode');
     V.emit('queue');
@@ -1047,14 +1111,22 @@
         navigator.mediaSession.setPositionState({ duration: d, playbackRate: audio.playbackRate || 1, position: Math.min(audio.currentTime, d) });
     } catch {}
   }, 1000);
+  // Há fone e carro que mandam o mesmo comando duas vezes, e uma tecla de mídia segurada repete sozinha. Dois toques de verdade
+  // ficam a mais de 110 ms um do outro.
+  let press = { at: -Infinity };
+  function pressed(what) {
+    const was = press;
+    press = { what, at: performance.now() };
+    return was.what !== what || press.at - was.at > 110;
+  }
   try {
     const ms = navigator.mediaSession;
     const H = {
       play: () => play(),
       pause: () => pause(),
       stop: () => pause(),
-      previoustrack: () => prev(),
-      nexttrack: () => next(),
+      previoustrack: () => pressed('prev') && prev(),
+      nexttrack: () => pressed('next') && next(),
       seekto: (d) => seek(d.seekTime),
       seekbackward: (d) => seek(time() - ((d && d.seekOffset) || 10)),
       seekforward: (d) => seek(time() + ((d && d.seekOffset) || 10)),
@@ -1283,7 +1355,7 @@
 
   Object.assign(P, {
     unlock, playContext, next, prev, peek, rewind, play, pause, toggle, seek, addToQueue, playNext, clearQueue,
-    playAhead, removeAhead, moveAhead, upcoming, setShuffle, cycleRepeat, setVolume, toggleMute, setRG, sleepIn, level, restore, isPlaying, isOn, time, duration, retry, flush,
+    playAhead, removeAhead, moveAhead, upcoming, setShuffle, arrange, cycleRepeat, setVolume, toggleMute, setRG, sleepIn, level, restore, isPlaying, isOn, time, duration, retry, flush,
     isBusy: () => wants || P.interrupted, // também no instante entre uma música e outra
     isLoaded,
     currentFile: () => loadedId === P.current ? loadedFile : null,

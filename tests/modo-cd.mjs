@@ -67,8 +67,12 @@ async function check(name, device) {
         ok(await js(() => !V.ui.q), 'a pesquisa anterior não esconde as décadas');
       }
     }
-    await hit('#backup-set summary');
-    ok(await p.locator('#export-btn').isVisible() && await p.locator('#sync-set').isVisible(), 'backup e aparelhos');
+    await hit('.set-list [data-id=backup]');
+    ok(await p.locator('#export-btn').isVisible(), 'backup');
+    if (touches) await back();
+    await hit('.set-list [data-id=sync]');
+    ok(await p.locator('#sync-set').isVisible(), 'aparelhos');
+    if (touches) await back();
     await hit('.cd-return');
     ok(await cd() && await selected() === 'Maré Mansa' && await p.locator('#cd-print').isVisible(), 'encarte original');
     ok(await js(id => V.player.isPlaying() && V.player.current === id, track), 'a mesma faixa continua tocando');
@@ -134,7 +138,7 @@ async function check(name, device) {
     await hit('#cd-pages [data-book=lyrics]');
     const title = await p.locator('.cd-leaf h2').textContent();
     await page('Ajustes');
-    if (touches) await hit('#ui-set summary');
+    if (touches) await hit('.set-list [data-id=ui]');
     if (touches) await hit('#ui-set [data-val=classica]');
     else await p.keyboard.press('v');
     ok(await js(() => !V.fluxo.on && !V.ui.cdPage), 'a troca sai também da página');
