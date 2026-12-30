@@ -1,2 +1,17 @@
-testes 441de402cb305f5c4affe7cee9e8c8d723d7460c v282 +nivel
-testes 441de402cb305f5c4affe7cee9e8c8d723d7460c v282 Sons do aparelho mais baixos, e nenhum ao passar os CDs (em prova)
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 +nivel
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 +ouvir-cd sons
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 ouvir-cd
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 passagens
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 encarte
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 fluxo:disco
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 fluxo:uso,barra
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 fluxo:telas
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 modo-cd
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 segundo-plano
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 node inicio
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 avancar
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 novidades-26
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 e2e
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 situacoes:telas
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 interrupcao atualizacao
+testes 3eb0e631d5890698f4adcbb27e1d9da9d6c78103 v282 navegar
