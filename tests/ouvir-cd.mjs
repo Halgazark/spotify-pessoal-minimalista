@@ -310,10 +310,10 @@ await step('no fim, o disco freia, o visor conta o que ele tem e fica assim, e t
   let s = await now();
   ok(s.over && s.song === 'Tom 3' && s.title === 'Tom 3' && s.line === LINE && s.said === 'O CD terminou.' && !s.toast, 'na hora: ' + JSON.stringify(s));
   ok(s.visor === 'Faixa 03 / 03' && s.clock === '00:08' && s.bar === 1, 'o visor e a barra no fim da faixa, enquanto ele freia: ' + JSON.stringify(s));
-  await until(() => visor() === '03 faixas 0:24' && !document.querySelector('#fx-deck > .fx-cd .cd-rotor').style.transform, null, 'o visor contar, com o disco parado', 1800);
+  await until(() => visor() === '03 faixas 00:24' && !document.querySelector('#fx-deck > .fx-cd .cd-rotor').style.transform, null, 'o visor contar, com o disco parado', 1800);
   await wait(2200);
   s = await now();
-  ok(s.visor === '03 faixas 0:24' && s.title === 'Tom 3' && s.line === LINE && !s.toast && !s.on, 'e fica assim: ' + JSON.stringify(s));
+  ok(s.visor === '03 faixas 00:24' && s.title === 'Tom 3' && s.line === LINE && !s.toast && !s.on, 'e fica assim: ' + JSON.stringify(s));
   // O que está à vista vale para o que está na tela: Curtir é da última.
   await p.locator('#fx-like').tap();
   ok(await js(() => [...V.lib.tracks.values()].filter((t) => t.liked && /Tom/.test(t.title)).map((t) => /Tom \d/.exec(t.title)[0]).join()) === 'Tom 3', 'curtiu outra música');
@@ -592,8 +592,9 @@ await step('pôr um CD: a caixa, o disco e a leitura soam no silêncio, e a mús
     ok(gap > 20, 'entre o último som e a música, ms: ' + gap + '. ' + say);
     // O motor e a lente, se ainda couberem: um trecho só, que acaba perto da música.
     const [on, off] = s.at(-1);
-    if (left > 550) ok(on > (name === 'Um' ? 950 : 0) && on < 2000 && off < 2300 && off - on > 150 && gap < 400, 'o eixo e o motor. ' + say), spun++;
-    if (left < 450) ok(off - on < 150, 'o motor sem ter tempo. ' + say);
+    // Ele só gira com a tampa fechada, 0,34 s depois de assentar (2.7).
+    if (left > 890) ok(on > (name === 'Um' ? 950 : 0) && on < 2340 && off < 2640 && off - on > 150 && gap < 400, 'o eixo e o motor. ' + say), spun++;
+    if (left < 790) ok(off - on < 150, 'o motor sem ter tempo. ' + say);
     if (name === 'Dois' || late) { await asleep(); continue; }
     const has = (a, b) => s.some(([x, y]) => x < b && y > a);
     ok(has(0, 100) && has(330, 560), 'a trava e o disco solto. ' + say);
