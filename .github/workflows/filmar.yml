@@ -15,7 +15,7 @@ jobs:
       matrix:
         tela: [celular, computador]
         versao: [nova]
-        cenas: ['estante,girando', 'voltar']
+        cenas: ['estante,girando', 'ouvir']
         tema: [dark, light]
     steps:
       - uses: actions/checkout@v4
