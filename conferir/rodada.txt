@@ -1,15 +1,11 @@
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 revisao-283
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +revisao-283b
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 aparelhos envio duas-copias
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 e2e situacoes
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 fluxo ordem encarte modo-cd ouvir-cd passagens
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 estresse:300,41 playlists imagens equalizador letras
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 navegar verso repetidas timer interrupcao inicio nativo conexao
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 atualizacao amigos novidades-26 avancar acentos segundo-plano
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 node
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 +rev-repetir segundo-plano 8
-testes 3d5101619d5ba8d590765d236f95a4f925c6eab1 r3 +rev-repetir navegar 9
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +rev-repetir navegar 9
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +rev-repetir navegar 10
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +rev-chrome e2e
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r3 +rev-outros firefox
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 revisao-283
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r4 +revisao-283b
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 +rev-misto 1b719557f73181d9f6e5532ceef3daa424a8cb17 CELULAR aparelhos
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 +rev-misto 1b719557f73181d9f6e5532ceef3daa424a8cb17 COMPUTADOR aparelhos
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 +rev-misto 1b719557f73181d9f6e5532ceef3daa424a8cb17 CELULAR duas-copias envio imagens
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 situacoes:telas
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4cheio situacoes:pasta
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4cheio situacoes:android
+testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 +rev-chrome situacoes:pasta e2e
