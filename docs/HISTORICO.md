@@ -2031,3 +2031,19 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 **Limites da verificação**
 
 - A beleza do efeito foi julgada em telas simuladas, e não na mão, num celular.
+
+## Versão 2.5.1
+
+**Pedido**
+
+- “Quero mais forte”, sobre a luz dos CDs, depois de ver a 2.5 no celular.
+
+**O que mudou**
+
+- **O reflexo da caixa ficou quase duas vezes mais forte.** Junto da borda, a luz foi de 17% para 33%, e desce mais pela tampa. Numa capa clara, em que a luz quase não aparece, é o resto da tampa que ficou um pouco mais escuro.
+- **As cores do disco também:** a força delas foi de 50% para 70%.
+- O caminho do reflexo, o balanço do disco e a leveza são os da 2.5.
+
+**Verificação**
+
+@@V@@

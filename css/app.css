@@ -1521,7 +1521,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
    para o outro lado, e o conjunto vira com ele (passagens.js, lean). No mini player, mais longe dela, ele já está virado. */
 .fx:is(.folio, .open) .cd-light { rotate: 21deg; }
 .cd-light i {
-  opacity: .5;
+  opacity: .7;
   mask-image: radial-gradient(circle closest-side, transparent 17%, #000 40% 93%, transparent 96%);
 }
 .cd-light i:first-child {
@@ -1699,7 +1699,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
    do lado não vê a janela, só o quarto escuro: fica sem a faixa, que custaria uma camada por caixa. */
 .cd-glare { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; overflow: hidden; pointer-events: none; }
 .cd-glare > canvas { position: absolute; top: 0; left: -190%; width: 480%; height: 100%; will-change: transform; }
-.cd-case:not([data-offset="0"], .lit) .cd-glare { background: rgb(10 16 28 / 3.6%); }
+.cd-case:not([data-offset="0"], .lit) .cd-glare { background: rgb(10 16 28 / 7.5%); }
 .cd-case:not([data-offset="0"], .lit) .cd-glare > canvas { visibility: hidden; }
 .cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }
 .cd-case .cd-face { display: none; } /* o disco está guardado: só a caixa aberta (.cd-scene) o mostra */
