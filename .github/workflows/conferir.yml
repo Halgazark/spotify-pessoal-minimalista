@@ -95,7 +95,7 @@ jobs:
         run: |
           git worktree add -f /tmp/v ${{ matrix.ref }}; mkdir -p saida
           set -- ${{ matrix.item }}
-          if [ "$1" = fotos ]; then node conferir/fotos.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida"; else TEMA=${3:-dark} node conferir/filmes.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $1 "$2"; fi
+          if [ "$1" = fotos ] || [ "$1" = classica ]; then node conferir/$1.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida"; else TEMA=${3:-dark} node conferir/filmes.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $1 "$2"; fi
           ls -la saida
         env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, LANG: C.UTF-8 }
       - if: always()
