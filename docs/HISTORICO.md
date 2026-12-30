@@ -2183,3 +2183,13 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 **Limites**
 
 - Faltou um telefone de verdade, com fone sem fio e tela bloqueada: os comandos de mídia foram simulados. O aleatório continua ligado depois de fechar a Trilha, como antes.
+
+## Versão 2.8.1
+
+**O problema.** No título grande do Modo CD, o acento das maiúsculas saía cortado em cima: o Ú de “Último”, o Ô de “Ônibus”. Já era assim na 2.5.1.
+
+**Por quê.** Na fonte, o acento de uma maiúscula sobe até 0,96 do corpo, e a linha do título tem 1,02: faltava até um décimo do corpo em cima, e o título corta o que passa da caixa dele. A última letra também perdia um fio do lado direito, porque o espaço entre as letras é negativo.
+
+**O que mudou.** O título ganhou uma folga por dentro, descontada na margem: a tinta aparece inteira, e nada sai do lugar. O mesmo no nome do CD na Coleção e no encarte, no nome da página de um álbum e em **Tocando agora**.
+
+**Verificação.** `tests/acentos.mjs` (nova) mede cada letra pela fonte, contra a caixa do título e tudo em volta que corta: seis nomes com Á, À, Â, Ã, É, Ê, Í, Ó, Ô, Õ, Ú, Ü, Ç e as letras que descem, curtos e de três linhas, em cinco formas de tela.

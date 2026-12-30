@@ -47,7 +47,7 @@ await Promise.all(Object.entries(SIZES).map(async ([size, opts]) => {
     const lyr = (a) => a.tracks.some((id) => L.tracks.get(id).lyrics || L.tracks.get(id).hasLyrics || L.tracks.get(id).lrc);
     window.discs = { com: all.find((a) => a.title === 'Janela Aberta'), sem: all.find((a) => a.title === 'Noite na Cidade') };
     for (const k in discs) discs[k] = { ids: [...discs[k].tracks] };
-    window.name = async (k, name) => {
+    window.dub = async (k, name) => {
       const d = discs[k];
       for (const id of d.ids) { const x = L.tracks.get(id); x.album = name; }
       L.tracks.get(d.ids[0]).title = name;
@@ -68,7 +68,7 @@ await Promise.all(Object.entries(SIZES).map(async ([size, opts]) => {
       if (c && Object.keys(c.worst).length) bad.push(`${where} ${c.fs}px ${Object.entries(c.worst).map(([k, v]) => `${k} ${v[1]} ${v[2]} (${v[0]})`).join(', ')}`);
     };
     for (const k of ['sem', 'com']) {
-      const id = await js(([k, name]) => window.name(k, name), [k, name]);
+      const id = await js(([k, name]) => window.dub(k, name), [k, name]);
       await js(() => { V.fluxo.show(true, { instant: true }); V.fluxo.visual('tocando'); });
       await p.waitForTimeout(260);
       await see(`Tocando ${k} letra`, '#fx-title');

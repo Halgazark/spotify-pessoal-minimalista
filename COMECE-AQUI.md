@@ -12,7 +12,7 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-A [versão **2.8**](docs/HISTORICO.md#versão-28) faz cada toque andar uma música só, começa cada CD pela primeira música, faz **Próxima** seguir o CD que está no aparelho, traz a próxima junto com o dedo no player pequeno do celular e põe cada parte de **Ajustes** numa página própria. Abra o mesmo endereço com internet e confira o número em **Ajustes → Aplicativo e sobre**.
+A versão publicada é a **2.8.1**, que mostra inteiro o acento das maiúsculas nos títulos. A [versão **2.8**](docs/HISTORICO.md#versão-28) faz cada toque andar uma música só, começa cada CD pela primeira música, faz **Próxima** seguir o CD que está no aparelho, traz a próxima junto com o dedo no player pequeno do celular e põe cada parte de **Ajustes** numa página própria. Abra o mesmo endereço com internet e confira o número em **Ajustes → Aplicativo e sobre**.
 
 A [versão **2.7**](docs/HISTORICO.md#versão-27) refaz o visor e a tampa do **Modo CD**: números maiores, até 15 faixas à vista, e uma tampa que espera o disco em pé, desce sobre ele e abre quando você o arrasta.
 
