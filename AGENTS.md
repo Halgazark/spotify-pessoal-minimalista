@@ -75,7 +75,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
    - **Luz nenhuma se mexe do nada (2.4.1).** Na 2.4, a da caixa do meio ia e voltava com a estante parada, e a pessoa reclamou: "O brilho do cd agora ta mexendo sozinho loucamente". Antes de publicar um movimento que se repete, olhe a tela parada por um minuto, e não só um vídeo curto.
    - Ao mexer nisso, rode `passagens`, `encarte`, `fluxo:disco`, `ouvir-cd` e `modo-cd`, e olhe a animação em velocidade normal, não só os quadros.
 49. **Versão 2.5.2**. Ao alterar a biblioteca, mantenha juntos o áudio, a ficha e a atualização da letra durante a importação. Uma coincidência de nome ou de tamanho não confirma o conteúdo. A restauração e a sincronização devem respeitar as diferenças de gravação, inclusive em playlists e no diário.
-50. **Idioma**. Toda a interface, os comentários e os documentos estão em português do Brasil.
+50. **Versão 2.6**. Preserve a diferença entre olhar outra caixa na Coleção e pôr outro CD no aparelho. No Modo CD, **Anterior** volta uma faixa com um toque. A regra dos três segundos continua para o botão da Clássica. A tampa fica fora do rotor e o visor continua sendo um botão. Para alcançar um controle de Ajustes, abra o `summary` correspondente ou use `V.ui.openSetting(id)` quando a seção puder já estar aberta. Confira `tests/novidades-26.mjs` e `tests/ouvir-cd.mjs`.
+51. **Idioma**. Toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 

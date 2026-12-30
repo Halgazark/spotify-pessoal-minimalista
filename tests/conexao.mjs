@@ -41,6 +41,7 @@ const fail = (g, peer, net = {}, more = {}) =>
     const base = { mine: ['mdns', 'stun'], peer: ['ip', 'stun'], up: false, gotPeer: true, same: true, ice: 'disconnected', myNet: '', peerNet: 'wifi', peerVer: '1.9.9', tries: { out: 241, back: 0, seen: 0, lan: 1 }, sought: 0, apart: null, held: false, lan: '', peerLan: '', site: 'granted' };
     S.list = () => window.__lista().map((p) => ({ ...p, online: true, relays: 3, seen: Date.now(), front: true, show: '', ...more, fail: { at: Date.now(), why: 'sem conexão direta', net: { ...base, ...net } } }));
     V.ui.go('ajustes', { force: true });
+    V.ui.openSetting('sync');
     await new Promise((r) => setTimeout(r, 150));
   }, { peer, net, more });
 const row = (g) =>
@@ -167,6 +168,7 @@ const calado = async () => {
     await h.js(() => V.ui.go('inicio', { force: true }));
     ok(!(await more()), 'no Início, não há botão para mostrar');
     await h.js(() => (V.fluxo.show(true, { instant: true }), V.ui.go('ajustes')));
+    await h.js(() => V.ui.openSetting('sync'));
     await h.until(() => V.ui.cdPage && document.querySelector('.dev'), null, 'Ajustes dentro do Modo CD');
     ok(await more(), 'com Ajustes aberto pelo Modo CD, devia conferir');
   });

@@ -100,7 +100,7 @@ await caso('03','Limpeza parcial não pode anunciar sucesso',async g=>{
     await base();
     const clear=S.clear;
     S.clear=async k=>{if(k==='tracks')throw new DOMException('Teste','AbortError');return clear(k)};
-    U.go('ajustes'); el('[data-act=clear-all]').click();
+    U.go('ajustes'); U.openSetting?.('erase'); el('[data-act=clear-all]').click();
     const confirma=()=>[...document.querySelectorAll('.dlg button')].find(b=>b.textContent.includes('Limpar tudo'));
     await aguarda(confirma); confirma().click(); await espera(900); S.clear=clear;
     return {aviso:el('#toasts').innerText,faixas:(await S.all('tracks')).length,audios:(await S.all('media')).length};

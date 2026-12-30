@@ -184,6 +184,7 @@
   function around(ms, delay) {
     for (const pseudoElement of RINGS) move(deck, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], ms, { delay, pseudoElement });
     fade($('.cd-display', deck), ms, { delay });
+    fade($('.cd-glass', deck), ms, { delay });
   }
   // O que está em volta do disco que sai da caixa. Com ela aberta na frente (box, o lugar dela), a bandeja e o visor esperam; o texto
   // e os controles já aparecem, se não ficarem embaixo dela.

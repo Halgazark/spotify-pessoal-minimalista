@@ -42,7 +42,7 @@ const songs = async () => {
     const my = (window.take = {});
     (function look() {
       if (take !== my) return;
-      const now = { waiting: P.waiting, silent: P.audio.paused, scene: !!$('.cd-scene'), spin: !!$('#fx-deck > .fx-cd .cd-rotor').style.transform, visor: visor(), button: $('#fx-play').getAttribute('aria-label'), pulse: $('#fx').classList.contains('loading'), song: song() };
+      const now = { lid: $('.cd-glass').getAnimations().some(a => a.id === 'fechar-tampa'), waiting: P.waiting, silent: P.audio.paused, scene: !!$('.cd-scene'), spin: !!$('#fx-deck > .fx-cd .cd-rotor').style.transform, visor: visor(), button: $('#fx-play').getAttribute('aria-label'), pulse: $('#fx').classList.contains('loading'), song: song() };
       const last = log.at(-1);
       if (!last || JSON.stringify({ ...last, ms: 0, time: 0 }) !== JSON.stringify({ ...now, ms: 0, time: 0 })) log.push({ ...now, ms: Math.round(performance.now() - at), time: +P.time().toFixed(2) });
       requestAnimationFrame(look);
@@ -94,10 +94,30 @@ await step('outro CD: a música de antes cala no toque, o disco assenta, o visor
     ok(log.filter((x) => x.ms > start.ms).every((x) => x.spin), 'o disco não para entre a leitura e a música. ' + say);
     // Com o computador ocupado, a cena, de 1 s, demora, e a leitura não chega ao fim antes da música. Vale um outro CD.
     if (tries < 5 && !(read.find((x) => !x.scene)?.ms < 1400)) continue;
+    ok(read.some(x => x.lid && !x.scene) && !start.lid, 'a tampa fecha na leitura, antes do som');
     const words = read.map((x) => x.visor).filter((x, i, a) => x !== a[i - 1]);
     ok(words.join('|').endsWith(' |Lendo|03 faixas 0:24'), 'o visor, na ordem: ' + words.join('|') + '. ' + say);
     ok(read.filter((x) => x.scene).every((x) => !x.spin) && read.some((x) => !x.scene && x.spin), 'o disco só gira depois de assentar, e antes da música. ' + say);
     return;
+  }
+});
+await step('olhar outro CD conserva o ponto atual e tocar outro CD reinicia a escolha anterior', async () => {
+  await js(() => V.ui.playCtx(cds.Um, { index: 1 }));
+  await plays('Tom 2', 'segunda do primeiro CD');
+  await js(() => { V.player.pause(); V.player.seek(4); });
+  await cd('Dois');
+  await wait(350);
+  ok(await js(() => song() === 'Tom 2' && V.player.time() === 4), 'navegar pela estante mudou a faixa');
+  await cd('Um');
+  await wait(350);
+  await p.locator('.cd-actions [data-book=load]').tap();
+  await until(() => V.player.isPlaying() && song() === 'Tom 2' && V.player.time() >= 4, null, 'continuar o CD no aparelho');
+  await still();
+  for (const name of ['Dois', 'Um']) {
+    const first = await put('read', name);
+    await p.locator('#fx-title').tap();
+    await plays(first, 'recomeçar ao pôr ' + name);
+    await still();
   }
 });
 await step('um toque em qualquer lugar pula: a música na hora, a cena no fim, e mais nada acontece', async () => {
@@ -509,13 +529,13 @@ await step('cada som tem o volume e o tamanho dele, e todos juntos não estouram
       const db = (x) => +(20 * Math.log10(x)).toFixed(1);
       return { db: db(peaks[4]), top: db(peaks[8]), last: +Math.max(...all.map((x) => x.last)).toFixed(3), ends: +all[0].ends.toFixed(3) };
     };
-    const all = [['abre'], ['solta'], ['assenta'], ['giro', 1], ['laser', 5], ['tecla'], ['freia', .7], ['caixa']];
+    const all = [['abre'], ['solta'], ['assenta'], ['tampa'], ['giro', 1], ['laser', 5], ['tecla'], ['freia', .7], ['caixa']];
     const out = {};
     for (const one of all) out[one[0]] = await render([one]);
     out.todos = await render(all);
     return out;
   });
-  const want = { abre: -12, solta: -19, assenta: -7, giro: -20, laser: -20, tecla: -19, freia: -23.5, caixa: -26 }; // picos, em dB
+  const want = { abre: -12, solta: -19, assenta: -7, tampa: -16, giro: -20, laser: -20, tecla: -19, freia: -23.5, caixa: -26 }; // picos, em dB
   for (const [name, db] of Object.entries(want)) ok(Math.abs(r[name].db - db) < 4 && r[name].last <= r[name].ends && r[name].last > .03, name + ': ' + JSON.stringify(r[name]));
   ok(r.todos.top < -1, 'todos juntos: ' + JSON.stringify(r.todos));
   ok(r.tecla.last <= .075, 'a tecla acaba antes de a música entrar: ' + r.tecla.last);
@@ -535,6 +555,7 @@ await step('vêm desligados, e assim nenhuma saída de som se abre. A chave fica
   await until(() => /Disco Três/.test(document.querySelector('.cd-name').textContent), null, 'a estante andar');
   ok(await js(() => outs.length) === 0, 'uma saída de som se abriu');
   await js(() => V.ui.go('ajustes', { page: true }));
+  await p.click('#ui-set summary');
   const sw = p.locator('#view [data-act="toggle-ruidos"]');
   await wait(600); // um toque logo depois de um arrasto, o Chrome às vezes entrega sem o clique
   ok(await sw.getAttribute('role') === 'switch' && await sw.getAttribute('aria-checked') === 'false' && await sw.getAttribute('aria-label') === 'Sons do aparelho', 'a chave não veio desligada');

@@ -400,7 +400,7 @@ const WAITING = /Esperando o (outro aparelho|celular)/;
 const waiting = () => /Esperando o (outro aparelho|celular)/.test(document.querySelector('.dlg .pair-st').textContent);
 
 await step('computador: Ajustes → Seus aparelhos → “Conectar outro aparelho” mostra o QR code do link', async () => {
-  await js(pc, () => V.ui.go('ajustes'));
+  await js(pc, () => (V.ui.go('ajustes'), V.ui.openSetting('sync')));
   const sec = await pc.textContent('#sync-set');
   ok(/Tenha no celular( e no tablet)? as mesmas músicas daqui/.test(sec), sec);
   await pc.click('#sync-set [data-act="sync-invite"]');
@@ -535,7 +535,7 @@ await step('andamento na linha do aparelho em Ajustes e no cabeçalho das outras
     await cel.click('.tabs [data-go="biblioteca"]');
     await indicator(cel, 'Recebendo do Computador Linux');
   }
-  await js(pc, () => V.ui.go('ajustes'));
+  await js(pc, () => (V.ui.go('ajustes'), V.ui.openSetting('sync')));
   await line(pc, 'Enviando');
 });
 
@@ -547,7 +547,7 @@ await step('“Parar” no celular interrompe o envio, e ele não recomeça sozi
     ok(await cel.locator('#sync-progress').isHidden(), 'o indicador ficou após parar');
   } else await cel.click('#task [data-act="sync-stop"]'); // outra versão
   await toastHas(cel, 'Envio parado');
-  await js(cel, () => V.ui.go('ajustes'));
+  await js(cel, () => (V.ui.go('ajustes'), V.ui.openSetting('sync')));
   const n = await copies(cel);
   ok(n >= 3 && n < 21, 'recebidas: ' + n);
   await until(pc, () => !V.sync.list()[0].session && document.querySelector('#task').hidden && !document.querySelector('#sync-progress')?.offsetWidth, null, 10000);
@@ -647,7 +647,7 @@ await step('celular: capas que faltam em músicas que já estão lá voltam sozi
   await until(cel, () => !V.sync.list()[0].session && !V.sync.pairs[0].need, null, 10000);
   await js(cel, () => V.ui.go('albuns'));
   await until(cel, () => document.querySelectorAll('#view img.cover[src^="blob:"]').length > 0, null, 5000);
-  await js(cel, () => V.ui.go('ajustes'));
+  await js(cel, () => (V.ui.go('ajustes'), V.ui.openSetting('sync')));
 });
 
 await step('celular: toca uma música recebida', async () => {
@@ -663,7 +663,7 @@ await step('a Trilha sai da tela no celular: o computador diz “Aberto em segun
     document.dispatchEvent(new Event('visibilitychange'));
   }, v);
   const says = (re) => until(pc, (re) => new RegExp(re).test(document.querySelector('.dev [data-dev-st]').textContent), re, 10000);
-  await js(pc, () => V.ui.go('ajustes'));
+  await js(pc, () => (V.ui.go('ajustes'), V.ui.openSetting('sync')));
   await says('^Aberto agora');
   await screen('hidden');
   await says('^Aberto em segundo plano');
@@ -769,7 +769,7 @@ await step('música apagada no computador sai do celular', async () => {
 
 await step('cópia apagada no celular continua no computador e não volta; “Receber de novo” traz, mesmo no meio de um envio', async () => {
   await js(cel, (id) => V.lib.removeTracks([id]), ids.abertura);
-  await js(cel, () => V.ui.go('ajustes'));
+  await js(cel, () => (V.ui.go('ajustes'), V.ui.openSetting('sync')));
   await until(cel, () => /1 música apagada aqui/.test(document.querySelector('#sync-set').textContent), null, 5000);
   const t1 = Date.now();
   await js(cel, () => V.sync.syncNow(V.sync.pairs[0].id)); // uma comparação completa não traz de volta

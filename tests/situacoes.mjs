@@ -589,6 +589,7 @@ async function pasta() {
   const root = () => g.js(() => [...V.lib.roots.keys()][0]);
   const rescan = async () => {
     await g.js(() => V.ui.go('ajustes'));
+    await g.js(() => V.ui.openSetting('roots'));
     await g.p.click(`[data-act="rescan"]`);
   };
   const ask = '#layer .dlg:has(h2:text("Tirar as músicas que sumiram?"))';
@@ -667,6 +668,7 @@ async function android() {
   const g = await t.open('pasta no Android', PHONE);
   const add = async (dir, screen) => {
     await g.js((v) => V.ui.go(v, { force: true }), screen);
+    if (screen === 'ajustes') await g.p.tap('#library-set summary');
     const [chooser] = await Promise.all([g.p.waitForEvent('filechooser', { timeout: 4000 }).catch(() => null), g.p.tap('#view [data-act="add-folder"]')]);
     ok(chooser && (await chooser.element().evaluate((e) => e.webkitdirectory)), 'devia abrir a escolha de uma pasta para copiar');
     if (!dir) return;
@@ -715,6 +717,7 @@ async function android() {
     const half = 'blob,blob,blob,handle,handle,handle';
     eq([await kept(), await g.js(() => V.lib.roots.size)], [half, 1], 'três copiadas, e a pasta das outras três');
     await g.js(() => V.ui.go('ajustes', { force: true }));
+    await g.p.click('#roots-set summary');
     await g.p.tap('[data-act="rescan"]');
     await g.toast('lida de novo: 0 novas');
     eq(await kept(), half, 'depois de “Ler de novo”');
@@ -787,6 +790,7 @@ async function iphone() {
     await g.toast('2 músicas adicionadas');
     await reload(g);
     await go(g, 'ajustes');
+    await g.p.click('#library-set summary');
     for (const act of ['add-folder', 'add-files']) {
       const r = await tap(g, `#view [data-act="${act}"]`);
       eq([!!r.chooser, r.text], [true, ''], `${act}, com músicas na aba`);
@@ -805,6 +809,7 @@ async function iphone() {
   });
   await app.step('nele, “Ler código” manda colar o link: pela câmera do iPhone, o link abriria no Safari, com a outra biblioteca', async () => {
     await go(app, 'ajustes');
+    await app.p.tap('#sync-set summary');
     await app.p.tap('[data-act="sync-scan"]');
     await app.p.waitForSelector('#layer .scan-paste:not([hidden])');
     const text = await app.js(() => document.querySelector('#layer .dlg').innerText);
@@ -2113,6 +2118,7 @@ async function contraste() {
   });
   await g.step('os botões de ligar aparecem, e ligado é diferente de desligado', async () => {
     await g.js(() => V.ui.go('ajustes'));
+    await g.p.click('#ui-set summary');
     await g.p.waitForSelector('#view .sw');
     const [on, off] = await g.js(() => ['true', 'false'].map((v) => [...document.querySelectorAll('#view .sw')].findIndex((s) => s.getAttribute('aria-checked') === v)));
     ok(on >= 0 && off >= 0, `devia haver um ligado e um desligado: ${on} e ${off}`);
@@ -2315,6 +2321,7 @@ async function tablet() {
     await g.back();
     await g.until(() => !document.querySelector('#sync-set'), null, 'o segundo Voltar trazer a tela anterior');
     await g.js(() => V.ui.go('ajustes'));
+  await g.p.click('#sync-set summary');
   });
 
   await g.step('Seus aparelhos fala do tablet, e dá ao botão do computador o nome que ele tem lá', async () => {

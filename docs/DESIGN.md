@@ -292,6 +292,12 @@ Em "Tocando agora", a aba **Letra** (1.9) nunca é um beco sem saída. Sem letra
 
 No Modo CD, o convite fica no lugar do verso e leva à mesma busca. Com uma música instrumental ou sem o que fazer, o lugar fica vazio, e nada muda de posição.
 
+## Mini player e Ajustes (2.6)
+
+Na Clássica, o mini player do celular dá ao título o espaço antes reservado ao **+**. Deslizar sobre a música muda de faixa. Toque na capa para abrir **Tocando agora**, onde **+** continua disponível. Curtir, trocar de interface e tocar mantêm alvos próprios.
+
+Ajustes mostra as seções em linhas compactas. Cada linha traz ícone, nome, informação curta e seta. No celular, o resumo fica sob o nome. A seta gira ao abrir a seção. Apenas expandir **Apagar dados** não executa nenhuma ação.
+
 ## Modo CD
 
 **Direção permanente.** A referência é o gesto de ouvir um CD físico. A caixa guarda a foto e a lombada, o papel traz faixas e letras, o disco tem serigrafia sobre metal e o aparelho tem teclas e visor. Preserve essas diferenças em toda evolução deste modo. A pessoa quer se aproximar da experiência analógica, sem vinil. Folhear as caixas deixa a música atual continuar.
@@ -335,6 +341,7 @@ No Modo CD, o convite fica no lugar do verso e leva à mesma busca. Com uma mús
 - **O disco** (`--art`) tem sempre o mesmo tamanho e o mesmo lugar: é o que sobra da altura, tirando a barra, o texto e os botões. Perto de 300 px num celular de 360 × 727 e de 500 px numa janela de 1250 × 903.
 - **Embaixo dele:** o título, "artista · álbum" (o artista leva aos CDs dele; o álbum, com a capa em miniatura ao lado (2.1), ao encarte) e o verso de agora. Tocar no verso abre a letra inteira. Sem letra, no lugar do verso fica o que dá para fazer ("Procurar letra", ou "Escolher um CD" quando nada toca).
 - **A barra segmentada (2.1.1)** tem 5 px de luz no fundo de 9 px do visor e 44 px para o dedo, também com o celular deitado. Os segmentos têm passo de aproximadamente 11 px, com 2 px de intervalo. O trecho tocado usa `--screen-ink` e o restante mistura 19% dessa cor com `--screen`. A curva do equalizador tem seus próprios 44 px logo abaixo, sem interceptar os toques na barra. A marca só aparece durante a interação. Ao apontar, aparecem o tempo e o verso daquele ponto. Ao arrastar, a letra na tela acompanha a posição.
+- **Tampa e visor (2.6).** O reflexo da tampa fica sobre o disco em movimento. O clique só soa com os sons do aparelho ligados e antes da música entrar. No visor de sete segmentos, a faixa atual tem fundo aceso e as que passaram perdem a luz. Só os dígitos do tempo piscam na pausa. Com movimento reduzido, a tampa está no lugar e os números ficam acesos.
 - **Os tempos.** O visor alterna entre o tempo decorrido e o restante. A duração fica à direita da barra. Na letra inteira, o visor sai de cena e o tempo decorrido aparece à esquerda. A coluna mantém o lugar dela para que o nome da curva do equalizador continue no centro. Durante o descanso, o controle do equalizador some junto com as teclas secundárias.
 - **Os botões.** No celular, duas fileiras: aleatório, anterior, tocar, próxima e repetir; embaixo, curtir, **Compartilhar trecho** e "A seguir". No computador, uma só: à esquerda, curtir, + e **Compartilhar trecho**; no meio, os cinco; à direita, **A seguir** e o volume. As três teclas do meio têm curso curto, como as de um aparelho.
 - **Faixa atual.** As laterais do CD ficam livres, sem miniaturas, títulos ou setas, também durante o arrasto. Só o disco passa por elas, por menos de meio segundo, quando a próxima música é de outro CD.

@@ -220,6 +220,7 @@ async function computador() {
 
   await g.step('Ajustes: o resumo, “Procurar de novo”, desligar e ligar', async () => {
     await g.js(() => (V.ui.closeNp(), V.ui.go('ajustes')));
+    await g.p.click('#lyr-set summary');
     await g.p.waitForSelector('#lyr-set');
     const status = () => g.js(() => document.querySelector('#lyr-status').textContent);
     ok(/3 músicas com letra que acompanha, 2 só com o texto, 1 sem letra\./.test(await status()), 'resumo: ' + (await status()));

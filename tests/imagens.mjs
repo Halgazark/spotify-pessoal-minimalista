@@ -103,6 +103,7 @@ const idle = (g) =>
 // Liga a busca pela chave de Ajustes, como a pessoa faz, e espera achar tudo.
 async function search(g) {
   await g.js(() => V.ui.go('ajustes'));
+  await g.p.click('#art-set summary');
   await g.p.click('#art-set [data-act="toggle-art"]');
   await g.until(() => V.art.on && !V.art.running && !V.art.saving && !V.art.todo().rs.length && !V.art.todo().as.length, null, 'a busca passar por todos', 30000);
 }
@@ -195,6 +196,7 @@ async function caso(cheio) {
 
   await cel.step('conectados, os dois mostram a mesma imagem em tudo', async () => {
     await pc.js(() => V.ui.go('ajustes'));
+    await pc.p.click('#sync-set summary');
     await pc.p.click('#sync-set [data-act="sync-invite"]');
     await pc.p.waitForSelector('.dlg .pair-qr svg');
     await pc.p.click('.dlg [data-copy]');
@@ -214,6 +216,7 @@ async function caso(cheio) {
   await cel.step('“Procurar de novo”, nos dois, não troca nenhuma imagem', async () => {
     for (const g of [cel, pc]) {
       await g.js(() => V.ui.go('ajustes'));
+      await g.js(() => V.ui.openSetting('art'));
       ok(await g.js(() => V.art.on), 'a busca devia estar ligada nos dois (o computador já tinha respondido que sim)');
       await g.p.click('#art-set [data-act="art-again"]');
       await idle(g);

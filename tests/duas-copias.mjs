@@ -197,6 +197,7 @@ await step('conecta o computador e o celular, e a primeira sincronização termi
   pc = await openPage(pcCtx, 'computador');
   await forceOrder(pc, 'computador');
   await js(pc, () => V.ui.go('ajustes'));
+  await pc.click('#sync-set summary');
   await pc.click('#sync-set [data-act="sync-invite"]');
   await pc.waitForSelector('.dlg .pair-qr svg', { timeout: 10000 });
   await pc.click('.dlg [data-copy]');
@@ -332,11 +333,13 @@ await step('“Copiar detalhes”: o relatório de 21 de dezembro continua “is
       try {
         await V.devices.copyDetails(V.sync.pairs[0].id);
         V.ui.go('ajustes', { force: true }); // desenha de novo, mesmo já em Ajustes
+        V.ui.openSetting('sync');
         await new Promise((r) => setTimeout(r, 300));
         return { copied: await navigator.clipboard.readText(), screen: document.querySelector('#sync-set').textContent };
       } finally {
         V.sync.list = orig;
         V.ui.go('ajustes', { force: true });
+      V.ui.openSetting('sync');
       }
     }, [extra, par]);
   const old = await report({}); // como veio da 1.6: sem "up" nem versão do outro

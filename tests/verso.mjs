@@ -310,7 +310,7 @@ async function telas() {
         const over = await js(() => {
           const m = document.querySelector('#main');
           m.scrollTop = 1e9;
-          const last = Math.max(...[...document.querySelectorAll('#view button, #view a, #view p')].filter((x) => x.offsetHeight).map((x) => x.getBoundingClientRect().bottom));
+          const last = Math.max(...[...document.querySelectorAll('#view button, #view a, #view p, #view summary')].filter((x) => x.offsetHeight).map((x) => x.getBoundingClientRect().bottom));
           return Math.round(last - document.querySelector('#bar').getBoundingClientRect().top);
         });
         if (over > 0) bad.push(`${r.v}: o fim da tela fica ${over} px atrás do player`);
@@ -335,6 +335,7 @@ async function telas() {
 
     await step('“Letra no player”, em Ajustes, tira o verso do player, e a escolha fica', async () => {
       await js(() => V.ui.go('ajustes'));
+      await p.click('#lyr-set summary');
       const sw = p.locator('#view [data-act="toggle-verso"]');
       await sw[g.touches ? 'tap' : 'click']();
       await until(() => document.querySelector('#bar-verso').hidden, null, 'o verso sair');
@@ -345,6 +346,7 @@ async function telas() {
       await until(() => V.verso.id === 'mista' && V.verso.lines, null, 'a letra voltar');
       ok(!(await p.locator('#bar-verso').isVisible()) && (await barH()) === off, 'depois de recarregar, a escolha se perdeu');
       await js(() => V.ui.go('ajustes'));
+      await p.click('#lyr-set summary');
       await sw[g.touches ? 'tap' : 'click']();
       await until(() => !document.querySelector('#bar-verso').hidden, null, 'o verso voltar');
     });
@@ -1224,6 +1226,7 @@ async function trechos() {
       await V.lib.clearAll();
       V.ui.go('ajustes');
     });
+    await p.click('#library-set summary');
     ok(await p.locator('[data-act="my-videos"]').count() === 1, 'faltou Meus vídeos em Ajustes');
     const before = downloads.length;
     await p.click('[data-act="my-videos"]');

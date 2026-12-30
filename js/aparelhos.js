@@ -309,7 +309,7 @@
   }
   // O que muda a estrutura da seção (o resto se atualiza no lugar, sem tirar o foco de ninguém).
   const sig = () => [S.available, S.ready, coarse.matches, S.ready ? S.excluded() : 0, ...S.pairs.map((p) => p.id + ':' + p.peer.name)].join('|');
-  const section = () => `<section id="sync-set"><h2>Seus aparelhos</h2><div id="sync-body" data-sig="${esc(sig())}">${body()}</div></section>`;
+  const section = () => `<div id="sync-body" data-sig="${esc(sig())}">${body()}</div>`;
   const setText = (el, text) => el && el.textContent !== text && (el.textContent = text);
   function repaint() {
     const el = document.getElementById('sync-body');
@@ -348,7 +348,7 @@
   }
   V.on('sync', repaint);
   // Ajustes está na tela, e nada por cima dele: é onde aparece o botão "Permitir o microfone".
-  const rowSeen = () => !!UI.route && UI.route.v === 'ajustes' && !document.getElementById('app').inert;
+  const rowSeen = () => !!UI.route && UI.route.v === 'ajustes' && !!document.querySelector('#sync-set > details[open]') && !document.getElementById('app').inert;
   setInterval(() => {
     repaint(); // "visto há 5 min"
     if (looked && !gear.camera && !gear.microphone && rowSeen()) look(); // um fone ligado sem o navegador avisar
@@ -722,7 +722,7 @@
     const p = S.list().find((x) => x.online && whyNow(x) === 'android');
     if (!p) return;
     offered = true;
-    if (UI.route && UI.route.v === 'ajustes') return; // o botão já está na tela
+    if (rowSeen()) return; // o botão já está na tela
     UI.toast(`Para trocar músicas com o ${p.name}, falta uma permissão do Android.`, { action: 'Permitir', ms: 20000, run: () => allowLan(p.id) });
   }
   V.on('rede', ({ was, now }) => {
@@ -910,6 +910,7 @@
   function showSection() {
     if ((V.fluxo?.on && !UI.cdPage) || UI.route?.v !== 'ajustes') UI.go('ajustes');
     requestAnimationFrame(() => {
+      UI.openSetting('sync');
       const el = document.getElementById('sync-set');
       if (el) el.scrollIntoView({ block: 'start', behavior: u.glide() });
     });

@@ -2093,3 +2093,30 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 
 - O Chromium de teste não expôs a página interna de diagnóstico de mídia. Passaram as 15 etapas de segundo plano no computador. As cinco de sessão de mídia com a tela apagada ficaram sem confirmação. O transporte WebRTC em rede real e o Android físico também ficaram sem verificação.
 - O site pessoal recebeu as mudanças de código. Os projetos Android e a edição pública dos amigos ficaram fora desta publicação.
+
+## Versão 2.6
+
+**Pedido**
+
+Incorporar as propostas de atualização do player, exceto a 8 e a 11, preservando o que já funcionava. Resolver também a dificuldade de voltar uma faixa no Modo CD e conferir o que acontece ao escolher novamente um CD.
+
+**O que mudou**
+
+- **Anterior** reiniciava a música depois de três segundos, apesar de o gesto sobre o disco voltar uma faixa. Na faixa 2 aos 12 segundos, o botão deixava a mesma faixa no início. No Modo CD, botão, atalho e comando de mídia agora voltam uma faixa com um comando. Na primeira faixa sem anterior, a música recomeça. Depois do fim do disco, a última fica pronta no início. A Clássica conserva o reinício no botão.
+- Olhar outra caixa na estante preserva a música. Ao tocar outro CD e depois recolocar o anterior com **Ouvir**, ele começa pela primeira faixa em ordem normal. Escolher uma faixa no encarte continua levando direto a ela. A Trilha não guarda uma posição de retomada por álbum.
+- **Visor (6)**. Números de sete segmentos mostram a faixa e o tempo. A fileira realça a faixa atual e apaga as anteriores. No aleatório, a fileira acompanha o que já tocou. O tempo pisca na pausa, exceto com movimento reduzido.
+- **Tampa (10)**. Uma tampa transparente fecha sobre o disco durante a leitura. O reflexo dela fica parado enquanto o disco gira. O clique segue a preferência dos sons do aparelho, termina antes da música e cabe no tempo que a leitura já usava.
+- **Mini player (15)**. Na Clássica do celular, arrastar para a esquerda avança e para a direita volta uma faixa. A capa e o título ainda abrem **Tocando agora** com um toque. O título ganhou o espaço do **+**, que continua em **Tocando agora**. Adicionar também está no menu.
+- **Ajustes (16)**. Cada linha contém um estado ou um resumo. Toque para abrir os controles da seção. O redesenho conserva as seções abertas nessa visita. Após conectar um aparelho, a seção dele abre sozinha. O equalizador mantém a página própria.
+- As propostas 1 a 5, 7, 9 e 12 a 14 já tinham correspondentes na 2.5.2. As propostas 8 e 11 ficaram de fora.
+
+**Verificação**
+
+- Comparação do botão **Anterior** com a 2.5.2, usando a segunda faixa aos 12 segundos. Os seis casos de `tests/novidades-26.mjs` conferem reprodução, pausa, gestos nos dois sentidos, movimento reduzido, visor, tampa, Ajustes e a diferença entre Clássica e Modo CD.
+- As 29 etapas de `tests/ouvir-cd.mjs` incluem a volta ao CD que ainda estava no aparelho e a volta a um CD que foi substituído. A medição conjunta dos efeitos apontou um pico alto durante o teste. O novo clique recebeu uma batida mais leve e espaçada. As medições foram repetidas.
+- A bateria geral foi executada antes e depois. Os testes que operam controles de Ajustes agora abrem a respectiva seção. Os casos de download foram repetidos no diretório temporário padrão do navegador. Passaram as 108 etapas de ponta a ponta, as 64 de versos e telas, as 33 de aparelhos e as duas baterias adicionais da 2.5.2, de 17 e 52 casos.
+
+**Limites**
+
+- O Chromium de teste não oferece o painel interno usado para observar a sessão de mídia no celular. As cinco verificações dependentes dele ficaram sem confirmação, como na 2.5.2. As 15 de segundo plano no computador passaram.
+- Houve emulação de telas e toque e uso de um canal de dados simulado entre aparelhos. Faltou testar em telefone físico, ouvir o clique no Android e verificar o transporte WebRTC real. Os projetos Android e o site dos amigos ficaram fora desta publicação.

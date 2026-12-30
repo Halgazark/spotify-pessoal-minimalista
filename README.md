@@ -24,11 +24,13 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.5.2](docs/HISTORICO.md#versão-252)**
+**Atualização para a [2.6](docs/HISTORICO.md#versão-26)**
+
+No Modo CD, **Anterior** volta uma faixa com um toque, mesmo com a música já adiantada. O visor de sete segmentos mostra a faixa, o tempo e a sequência do disco. No celular, deslize sobre a capa ou o título do mini player da Clássica para mudar de música. Em **Ajustes**, cada linha mostra um resumo. Toque para abrir ou fechar a seção.
 
 Abra a Trilha com internet no mesmo endereço e navegador em que guarda suas músicas. Se a atualização for interrompida, você pode continuar na versão anterior ou ver um aviso para recarregar. Nesse caso, recarregue quando a conexão voltar. Apagar os dados do site apaga também a biblioteca local.
 
-Ao importar, a Trilha confere o conteúdo dos arquivos para distinguir gravações com o mesmo nome e tamanho. A primeira leitura de uma pasta grande pode demorar mais. Para que os dois aparelhos usem essa conferência, atualize ambos. Os arquivos antigos continuam na biblioteca. A nova verificação também ajuda na restauração de backups feitos a partir desta versão.
+Desde a 2.5.2, ao importar, a Trilha confere o conteúdo dos arquivos para distinguir gravações com o mesmo nome e tamanho. A primeira leitura de uma pasta grande pode demorar mais. Para que os dois aparelhos usem essa conferência, atualize ambos. Os arquivos antigos continuam na biblioteca. A verificação também ajuda na restauração de backups feitos a partir da 2.5.2.
 
 ## O que ele faz
 
@@ -253,7 +255,7 @@ Outros jeitos de pôr músicas numa playlist:
 
 - **Várias de uma vez:** no computador, Ctrl ou Shift + clique; no celular, **Selecionar**, no menu **⋯** de uma música. A barra que aparece tem **Adicionar à playlist**.
 - **Arrastar** (computador): leve uma música, as selecionadas, um álbum ou um artista até uma playlist da barra lateral, até **Nova playlist** ou até a fila.
-- **A música que está tocando:** o **+** ao lado do coração, no player e no Modo CD, ou a tecla **A**.
+- **A música que está tocando:** use **+** em **Tocando agora**, a opção do menu **⋯** ou a tecla **A**. O **+** também fica na barra quando há espaço no computador.
 - **A fila:** com ela aberta, **Salvar como playlist**.
 
 Pôr ou tirar músicas de uma playlist enquanto ela toca muda também o que vem a seguir (1.9.11).
@@ -294,6 +296,7 @@ Se outro aplicativo tomar o som de vez, use **Tocar** para voltar. Quem escolhe 
 A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
 
 - **Clássica:** a barra lateral com a sua coleção, as telas da biblioteca e o player embaixo.
+  - No celular, deslize sobre o título ou a capa do mini player para a esquerda para avançar e para a direita para voltar. Um toque continua abrindo **Tocando agora**.
   - Em **Tocando agora → Capa**, toque na imagem para ver só a capa, o título, o artista, o verso atual, a barra de progresso e os botões **Anterior**, **Tocar/Pausar** e **Próxima**. A barra continua funcionando e você pode tocar no verso para abrir a letra inteira.
   - A visualização simples continua ao trocar de música. Para ver os detalhes de novo, toque na capa ou use **Voltar** ou **Esc**. Ao fechar e abrir **Tocando agora**, a tela começa completa.
 - **Modo CD**. Abra pelo botão de CD no player, inclusive no celular. No alto, **Coleção** e **Tocando** alternam entre as caixas e o disco. A lupa abre **Procurar**. O botão de ordenar aparece na Coleção.
@@ -302,13 +305,15 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
   - **⋯ → Adicionar músicas** permite escolher uma pasta ou arquivos, mesmo com a coleção cheia.
   - **Coleção:** deslize as caixas, que andam junto com o dedo (um peteleco passa várias), use a roda do mouse ou as teclas ← →. Com 24 CDs ou mais, aparece enquanto você passa por eles um trilho com a letra (ou o ano): arraste-o para ir direto até lá. **Ouvir** põe o CD para tocar. **Encarte**, ou um toque na caixa, abre as páginas dele. Passar os CDs não interrompe a música.
   - **Pôr um CD para tocar** (2.3): a caixa abre, o disco solta do berço e vai para o aparelho, que o lê antes da primeira nota: o visor mostra **LENDO** e quantas faixas e minutos ele tem. Leva uns 2 segundos. **Um toque em qualquer lugar pula a espera.** O CD que já estava no aparelho continua na hora, e uma faixa escolhida no encarte também toca na hora.
+  - Se você só passar por outras caixas na coleção, o CD atual continua no mesmo ponto da reprodução. Depois de pôr outro CD no aparelho, escolher o primeiro de novo com **Ouvir** começa pela faixa 1, com o aleatório desligado. Para entrar direto em outra faixa, toque nela no encarte.
   - **O CD que toca fica no aparelho** (2.4). De volta à Coleção, ele continua girando no player pequeno, embaixo. Toque nele para voltar a **Tocando**. Só outro CD o tira dali.
   - **A ordem dos CDs** muda no botão da seta com linhas, ao lado da lupa: por título, por artista e ano, pelo ano (o mais novo primeiro), os ouvidos por último, os mais tocados ou os adicionados recentemente. A estante vai para o primeiro CD da ordem nova. **Artista e ano** junta os CDs de cada artista, do mais antigo ao mais novo. As playlists têm a própria ordem. A escolha fica guardada, e as faixas de cada CD continuam na ordem delas.
   - **Procurar** aceita buscas sem acentos. Com o campo vazio, escolha **Álbuns**, **Artistas**, **Playlists** ou **Músicas**. A última aba mostra todas as faixas em ordem de título, inclusive as que não têm álbum. Em Álbuns e Playlists, use o botão de ordenar para mudar a ordem da estante.
   - Escolher um CD em Procurar leva até ele, sem trocar a música. Escolher um artista deixa só os CDs dele na estante. Uma playlist abre a estante das playlists, que começa com **Curtidas** e **Mix do dia**. A etiqueta embaixo do alto diz o que a estante mostra, e o **×** dela traz todos os CDs de volta.
   - **Encarte:** em **Faixas**, escolha uma música para ouvir. Uma lista comprida já abre na faixa que está tocando. Em **Letras**, deslize para folhear. O mini player fica compacto e deixa mais espaço para a leitura. Na página da música que toca, o verso cantado fica marcado e a página anda com ele. O verso volta ao mini player em **Faixas**, na estante e em **A seguir**. Role para ler outro trecho e ela espera por você. Toque num verso para ir até ele. A seta do alto, **Voltar** ou **Esc** devolvem à estante, ou a **Tocando**, se foi de lá que você abriu.
   - **Tocando:** o CD acelera e a tinta se mistura durante o giro. A luz passeia devagar por cima dele (2.4). Ao pausar, o disco freia até o título ficar de pé. Para deixar o rótulo e a luz parados também durante a música, ative a opção de reduzir movimento do aparelho.
-  - Deslize o CD para a esquerda para avançar ou para a direita para voltar. A faixa muda quando você solta o disco. Para desistir, volte ao centro antes de soltar. **Anterior** e **Próxima** fazem o mesmo. Quando a próxima música é de outro CD, um disco sai e o outro entra, e o visor mostra **LENDO** e o total de faixas dele.
+  - **O visor e a tampa** (2.6). A tampa transparente fecha quando o disco assenta. O reflexo da tampa fica parado. Os números das faixas já passadas perdem a luz e a atual fica em destaque. Na pausa, o tempo pisca, exceto com movimento reduzido. Toque no visor para alternar entre o tempo decorrido e o restante.
+  - Deslize o CD para a esquerda para avançar ou para a direita para voltar. A faixa muda quando você solta o disco. Para desistir, volte ao centro antes de soltar. **Anterior** e **Próxima** fazem o mesmo. Um toque em **Anterior** volta uma faixa mesmo depois de três segundos. Na primeira, volta ao início. Para reiniciar qualquer faixa, toque no começo da barra. Quando a próxima música é de outro CD, um disco sai e o outro entra, e o visor mostra **LENDO** e o total de faixas dele.
   - **Quando o CD acaba** (2.3), o disco freia, e **Tocar de novo** aparece no lugar do verso. Tocar e **Próxima** recomeçam o CD, **Anterior** volta à última faixa, e sair de Tocando o deixa pronto, no começo.
   - **Os sons do aparelho** (2.3): em **Ajustes → Interface ao abrir → Sons do aparelho**, a caixa, o disco, as teclas e o freio ganham som, no volume da música e só quando ela está parada. Vêm desligados. Num celular, confira se a música continua igual com eles: se ela pausar ou mudar de volume, desligue a chave.
   - **O visor** mostra a faixa e o tempo que passou. Toque nele para ver o tempo que falta.

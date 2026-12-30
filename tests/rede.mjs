@@ -488,6 +488,7 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
     await page.evaluate((c) => V.sync.join(c), url.split('#parear=')[1]);
   }
   await page.evaluate((v) => V.ui.go(v), opts.includes('inicio') ? 'inicio' : 'ajustes');
+  if (!opts.includes('inicio')) await page.click('#sync-set summary');
   // O que a tela diz: a linha do outro aparelho em Ajustes ou, fora de lá, um aviso com botão.
   const screen = () =>
     page.evaluate(() => {

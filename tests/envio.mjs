@@ -50,6 +50,7 @@ const arrive = (g, n, ms = 40000) => g.until((n) => [...V.lib.tracks.values()].f
 const toasts = (g) => g.js(() => [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent));
 const status = async (g) => {
   await g.js(() => V.ui.go('ajustes'));
+  await g.js(() => V.ui.openSetting('sync'));
   await g.p.waitForSelector('.dev-t');
   await g.p.waitForTimeout(300);
   return g.js(() => document.querySelector('.dev-t').textContent.replace(/\s+/g, ' '));
@@ -110,6 +111,7 @@ async function qualidade() {
     await cel.until(() => [...V.lib.playlists.values()].some((p) => p.name === 'Do computador' && p.ids.length === 5) && [...V.lib.tracks.values()].filter((x) => x.liked).length === 3, null, 'o celular receber as curtidas e a playlist', 20000);
     const antes = await tem(pc);
     await cel.js(() => void V.ui.go('ajustes'));
+    await cel.p.click('#erase-set summary');
     await cel.p.locator('[data-act="clear-all"]').click();
     await cel.p.locator('#layer .dlg button', { hasText: 'Limpar tudo' }).click();
     await cel.toast('Biblioteca limpa');
@@ -261,6 +263,7 @@ async function noMeio() {
     await cel.until(() => [...V.lib.tracks.values()].filter((x) => x.from).length >= 4, null, 'as músicas começarem a chegar', 40000);
   };
   const press = async (act, name) => {
+    await cel.js(id => V.ui.openSetting(id), act === 'clear-all' ? 'erase' : 'sync');
     await cel.p.locator(`[data-act="${act}"]`).click();
     await cel.p.locator('#layer .dlg button', { hasText: name }).click();
   };

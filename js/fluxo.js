@@ -186,17 +186,54 @@
     const pos = ordered ? i : tracks.indexOf(P.current);
     badge.hidden = pos < 0;
     if (!badge.hidden) badge.textContent = 'Faixa ' + two(pos + 1) + ' / ' + two(tracks.length);
+    calendar(tracks, pos, ordered);
     face();
     return badge.hidden ? [] : tracks;
   }
   const two = (n) => String(n).padStart(2, '0');
 
   /* ---------- o visor ---------- */
+  // Sete segmentos por algarismo. Só muda o desenho das duas leituras, nunca o tamanho do visor.
+  const bars = ['M2 1h6', 'M9 2v6', 'M9 10v6', 'M2 17h6', 'M1 10v6', 'M1 2v6', 'M2 9h6'];
+  const masks = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+  function digits(el, value) {
+    if (el.dataset.value === value) return;
+    el.dataset.value = value;
+    let x = 0, paths = '';
+    for (const ch of value) {
+      if (ch === ':') {
+        paths += `<path d="M${x + 2} 5v.45m0 7v.45"/>`;
+        x += 6;
+      } else {
+        const mask = ch === '-' ? 64 : masks[Number(ch)] || 0;
+        paths += `<path transform="translate(${x} 0)" d="${bars.filter((_, i) => mask & (1 << i)).join('')}"/>`;
+        x += 13;
+      }
+    }
+    el.innerHTML = `<svg viewBox="0 0 ${x - 3} 18" width="${x - 3}" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">${paths}</svg>`;
+  }
+  function calendar(tracks, pos, ordered) {
+    const row = $('#cd-matrix');
+    const n = tracks.length;
+    digits($('#cd-digits'), pos < 0 ? '--' : two(pos + 1));
+    $('#cd-count').textContent = pos < 0 ? '' : '/ ' + two(n);
+    // Em discos grandes, mostre uma janela ao redor da música atual. Sem criar um elemento por música da biblioteca.
+    const limit = n > 999 ? 6 : n > 99 ? 8 : 10;
+    const start = u.clamp(pos - Math.floor(limit / 2), 0, Math.max(0, n - limit));
+    const past = ordered && P.shuffle ? new Set(P.ctx.past) : null;
+    let items = '';
+    for (let k = start; pos >= 0 && k < Math.min(n, start + limit); k++) {
+      const state = k === pos ? 'now' : (past ? past.has(tracks[k]) : k < pos) ? 'off' : '';
+      items += `<i class="${state}">${k + 1}</i>`;
+    }
+    if (row.innerHTML !== items) row.innerHTML = items;
+  }
   // O tempo que passou ou, com um toque, o que falta, como a tecla TIME de um aparelho. A escolha fica guardada.
   const left = () => !!UI.settings.left;
   function face() {
     const name = left() ? 'Mostrar o tempo que passou' : 'Mostrar o tempo que falta';
     visor.title = name;
+    digits($('#cd-dial'), clock.textContent);
     const badge = $('#fx-track-number');
     visor.setAttribute('aria-label', (badge.hidden ? '' : badge.textContent + ' ') + clock.textContent + '. ' + name);
   }
@@ -220,7 +257,7 @@
   function count() {
     const tracks = number();
     const sum = tracks.reduce((n, id) => n + (L.tracks.get(id)?.duration || 0), 0);
-    say(tracks.length < 2 ? '' : two(tracks.length) + ' faixas' + (sum ? ' ' + u.fmtTime(sum) : ''));
+    say(!tracks.length ? '' : two(tracks.length) + (tracks.length === 1 ? ' faixa' : ' faixas') + (sum ? ' ' + u.fmtTime(sum) : ''));
   }
   function total() {
     count();
@@ -251,9 +288,24 @@
   let seating = false; // ainda entrando: só gira depois de assentar
   let reading = false; // a música espera o aparelho ler o disco (P.waiting): ele já gira, e o visor diz o que achou
   F.READ = 620; // ms: LENDO e, depois, as faixas e os minutos
+  // A tampa tem dobradiça no alto da bandeja. A luz dela não gira com a impressão.
+  const glass = $('.cd-glass', deck);
+  function closeLid() {
+    if (!seen() || mini() || reduce.matches || !glass.animate) return;
+    glass.animate([
+      { transform: 'perspective(1050px) rotateX(76deg)', opacity: 0 },
+      { transform: 'perspective(1050px) rotateX(48deg)', opacity: .72, offset: .38 },
+      { transform: 'perspective(1050px) rotateX(0deg)', opacity: 1 }
+    ], { duration: 255, easing: 'cubic-bezier(.35,.06,.6,1)', id: 'fechar-tampa' });
+  }
   // O disco que a pessoa tirou da caixa (encarte.js) está a caminho da bandeja, ou assentou nela.
   F.seat = (on) => {
     seating = on;
+    glass.hidden = on;
+    if (!on && P.waiting) {
+      closeLid();
+      if (P.waiting - performance.now() > 420) R.play('tampa', .23);
+    }
     if (P.waiting) {
       reading = true;
       say(on ? ' ' : 'Lendo'); // apagado, até haver o que ler
@@ -306,10 +358,12 @@
     const at = performance.now();
     const ready = cd.label(t);
     seating = true;
+    glass.hidden = true;
     reading = false;
     say('Lendo');
     X.after(() => {
       seating = false;
+      glass.hidden = false;
       hush();
       kick();
     });
@@ -321,6 +375,7 @@
       X.move(light, Array.from({ length: 9 }, (_, i) => ({ rotate: X.lean(dir * far * (1 - i / 8), 0) + 'deg' })), 440, { curve: [.2, .8, .25, 1] });
       wait.cancel();
       X.end(() => {
+        closeLid();
         total();
         if (byHand) X.tap(20);
       });
@@ -443,6 +498,11 @@
     }
     const playing = P.isPlaying() || (reading && !seating);
     deck.classList.toggle('playing', playing);
+    const mode = P.over ? 'Fim' : playing ? 'Tocando' : 'Pausa';
+    if (visor.dataset.mode !== mode) {
+      visor.dataset.mode = mode;
+      $('#cd-mode').textContent = mode;
+    }
     // O disco gira onde estiver, na bandeja ou no mini player. Na letra inteira, ele não aparece.
     if (painted && !document.hidden && !whole && !reduce.matches) {
       if (cd.frame(now, playing && !seating, elapsedTime)) busy = true;

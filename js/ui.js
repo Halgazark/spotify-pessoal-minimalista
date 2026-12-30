@@ -1706,6 +1706,65 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   for (const el of [$('#vol'), $('#np-vol'), $('#fx-vol')]) if (el) el.addEventListener('input', () => P.setVolume(el.value / 100));
 
+  // Na barra do celular, um arrasto horizontal muda a música. Um toque curto
+  // continua abrindo a capa ou a letra. Os controles têm os próprios gestos.
+  const miniBar = $('#bar');
+  let swipe = null, suppress = 0;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const pieces = [$('.bar-art', miniBar), $('.bar-meta', miniBar)];
+  function endSwipe(e, cancel = false) {
+    if (!swipe || (e && e.pointerId !== swipe.id)) return;
+    const s = swipe;
+    swipe = null;
+    miniBar.classList.remove('swiping');
+    if (!s.drag) return;
+    suppress = performance.now() + 450;
+    const dx = e ? e.clientX - s.x : 0;
+    const go = !cancel && s.track === P.current && UI.mobile.matches && Math.abs(dx) >= Math.min(64, innerWidth * .14);
+    const direction = Math.sign(dx);
+    for (const piece of pieces) {
+      piece.style.translate = '';
+      if (!motion.matches && piece.animate) piece.animate([
+        { translate: (go ? -direction * 32 : s.offset) + 'px', opacity: go ? .3 : 1 },
+        { translate: '0px', opacity: 1 }
+      ], { duration: 180, easing: 'ease-out' });
+    }
+    if (go) direction < 0 ? P.next() : P.prev(true);
+  }
+  miniBar.addEventListener('pointerdown', e => {
+    suppress = 0;
+    if (!e.isPrimary) return endSwipe(null, true);
+    if (!UI.mobile.matches || e.pointerType === 'mouse' || !P.current || e.target.closest('.ib, .play, .cd-mobile, input')) return;
+    swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, track: P.current, offset: 0 };
+  });
+  miniBar.addEventListener('pointermove', e => {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+    if (!swipe.drag) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return;
+      if (Math.abs(dx) < 1.3 * Math.abs(dy)) return void (swipe = null);
+      swipe.drag = true;
+      miniBar.setPointerCapture(e.pointerId);
+      miniBar.classList.add('swiping');
+    }
+    swipe.offset = u.clamp(dx * .44, -55, 55);
+    if (!motion.matches) for (const piece of pieces) piece.style.translate = swipe.offset + 'px';
+  });
+  miniBar.addEventListener('pointerup', e => endSwipe(e));
+  miniBar.addEventListener('pointercancel', e => endSwipe(e, true));
+  miniBar.addEventListener('lostpointercapture', e => {
+    // A captura inicial de um toque passa da capa ou do título para a barra.
+    if (e.target === miniBar) endSwipe(e, true);
+  });
+  window.addEventListener('blur', () => endSwipe(null, true));
+  miniBar.addEventListener('click', e => {
+    if (e.detail && performance.now() < suppress) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppress = 0;
+    }
+  }, true);
+
   let painted = null; // a música desenhada na barra
   function paintTrack(t) {
     painted = t;

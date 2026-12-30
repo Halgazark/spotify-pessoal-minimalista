@@ -550,6 +550,7 @@ await caso('N13', 'Uma falha ao apagar o diário deve ser informada e permitir n
       return apagar(k, l, h);
     };
     U.go('ajustes');
+    U.openSetting?.('erase');
     await aguarda(() => el('[data-act=clear-listening]'));
     el('[data-act=clear-listening]').click();
     const botao = () =>

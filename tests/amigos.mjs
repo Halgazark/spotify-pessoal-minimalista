@@ -224,6 +224,7 @@ async function app() {
     const v = await g.js(() => ({ path: location.pathname, amigos: V.amigos, site: V.site }));
     ok(v.path === '/app/' && v.amigos === true && v.site === ADDRESS + 'app/', JSON.stringify(v));
     await settings(g);
+    await g.p.click('#about-set summary');
     const link = await g.js(() => [...document.querySelectorAll('.credits a')].map((a) => [a.textContent, a.href])[0]);
     ok(link.join(' ') === `ouvir-trilha.github.io ${ADDRESS}`, 'ajuda: ' + link);
     await g.p.locator('.credits').scrollIntoViewIfNeeded();
@@ -231,6 +232,7 @@ async function app() {
   });
   await g.step('o convite leva ao site dos amigos e avisa para conectar só aparelhos seus', async () => {
     await g.js(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (x) => void (window.__copiado = x) } }));
+    await g.p.click('#sync-set summary');
     await g.p.click('[data-act="sync-invite"]');
     await g.p.click('.dlg [data-copy]:not([disabled])');
     await g.until(() => window.__copiado, null, 'o link copiado');
@@ -267,6 +269,7 @@ async function app() {
     await addSong(w);
     const before = await w.js(async () => (await V.store.all('covers')).length);
     await settings(w);
+    await w.p.click('#art-set summary');
     ok(/Elas só aparecem com internet\./.test(await text(w, '#art-set')) && !/guarda/.test(await text(w, '#art-set')), await text(w, '#art-set'));
     await w.p.click('[data-act="toggle-art"]');
     await w.until(() => !V.art.running && V.lib.art.r.size && V.lib.art.a.size, null, 'a busca terminar', 15000);
@@ -300,6 +303,7 @@ async function dono() {
   const inFrame = async (src) => {
     await g.js((src) => document.body.replaceChildren(Object.assign(document.createElement('iframe'), { src, width: 1000, height: 700 })), src);
     const f = await (await g.p.waitForSelector('iframe')).contentFrame();
+    await f.click('#sync-set summary');
     await f.waitForSelector('#sync-body a');
     return f.evaluate(() => [...document.querySelectorAll('#sync-body a')].map((a) => a.href + ' ' + a.textContent).join());
   };
@@ -315,6 +319,7 @@ async function dono() {
     await g.p.goto(`http://127.0.0.1:${mine.port}/index.html`);
     await g.p.waitForSelector('html.ready');
     await settings(g);
+    await g.p.click('#art-set summary');
     const v = await g.js(() => [V.amigos, V.site, V.art.keeps]);
     ok(v.join() === `false,${OWNER},true`, v.join());
     ok(/e guarda no aparelho: elas aparecem mesmo sem internet\./.test(await text(g, '#art-set')) && !/ouvir-trilha/.test(await text(g, '.credits')), await text(g, '.credits'));

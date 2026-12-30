@@ -121,6 +121,14 @@
         ring(t + 0.035, 1420, 0.028, 0.13);
         return wait + 0.18;
       },
+      // O fecho da tampa do aparelho. O ressalto da trava vem logo depois do contato.
+      tampa(wait) {
+        const t = at(wait);
+        ring(t, 270, .048, .048, 186);
+        hit(t + .008, .19, CASE, 1900);
+        hit(t + .024, .30, HUB, 3650);
+        return wait + .11;
+      },
       // O motor leva o disco à velocidade de leitura e some antes da primeira nota.
       giro(wait, secs = 1) {
         const t = at(wait);

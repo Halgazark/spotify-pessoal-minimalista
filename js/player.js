@@ -705,10 +705,11 @@
     return p;
   }
 
-  // force: vai para a anterior mesmo com a música andando (arrastar a capa no Fluxo).
+  // No Modo CD, a tecla, o fone e o gesto voltam uma faixa com um só comando.
+  // Na Clássica, só o gesto (force) pula a regra dos três segundos.
   function prev(force) {
     unlock();
-    if ((time() > 3 && force !== true) || !P.ctx) return seek(0);
+    if (!P.ctx || P.over || (force !== true && !V.fluxo?.on && time() > 3)) return seek(0);
     fresh();
     const o = { ask: true, picked: true, back: true };
     if (P.fromQueue) {
