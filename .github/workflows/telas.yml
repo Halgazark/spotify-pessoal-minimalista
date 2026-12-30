@@ -19,9 +19,8 @@ jobs:
           npm install --prefix /tmp/pw playwright@1.63.0
           npx --prefix /tmp/pw playwright install --with-deps webkit
       - run: |
-          git worktree add -f /tmp/v $(cat telas/versao.txt); git worktree add -f /tmp/v23 7e24f8f
+          git worktree add -f /tmp/v $(cat telas/versao.txt)
           NOME=nova node telas/motores2.mjs /tmp/v webkit /tmp/saida || true
-          NOME=v23 node telas/motores2.mjs /tmp/v23 webkit /tmp/saida || true
         env:
           PLAYWRIGHT: /tmp/pw/node_modules/playwright
           LANG: C.UTF-8
