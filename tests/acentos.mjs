@@ -66,7 +66,8 @@ await Promise.all(Object.entries(SIZES).map(async ([size, opts]) => {
     const see = async (where, sel) => {
       const c = await js(cuts, sel);
       if (process.env.MEDIR) console.log('MEDIDA', size, kind, where, JSON.stringify(c));
-      if (c && Object.keys(c.worst).length) bad.push(`${where} ${c.fs}px ${Object.entries(c.worst).map(([k, v]) => `${k} ${v[1]} ${v[2]} (${v[0]})`).join(', ')}`);
+      if (!c) bad.push(where + ': o título não está na tela');
+      else if (Object.keys(c.worst).length) bad.push(`${where} ${c.fs}px ${Object.entries(c.worst).map(([k, v]) => `${k} ${v[1]} ${v[2]} (${v[0]})`).join(', ')}`);
     };
     for (const k of ['sem', 'com']) {
       const id = await js(([k, name]) => window.dub(k, name), [k, name]);
