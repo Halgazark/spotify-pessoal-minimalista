@@ -1322,7 +1322,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 .fx-stage { grid-area: top-start / 1 / stage-end / 2; display: flex; flex-direction: column; align-items: center; gap: calc(var(--hang) + 12px); min-height: 0; padding: calc(20px + var(--drop)) var(--fx-gut) 8px; }
 .fx-art { position: relative; flex: none; width: var(--art); height: var(--art); margin-block: auto; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 @media (hover: hover) { .fx:not(.open, .folio, .quiet) .fx-art { cursor: grab; } .fx:not(.open, .folio, .quiet) .fx-art:active { cursor: grabbing; } }
-.fx-type { flex: 1 1 0; max-height: var(--text); width: min(100%, 960px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 0; overflow: hidden; text-align: center; }
+.fx-type { flex: 1 1 0; max-height: calc(var(--text) + 6px); padding-top: 6px; margin-top: -6px; /* o acento do título, no alto dela */ width: min(100%, 960px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 0; overflow: hidden; text-align: center; }
 /* Uma linha é mais baixa que as letras dela: o acento de uma maiúscula sobe .1em além, e a última letra passa .035em para o
    lado. A folga (padding) deixa a tinta inteira aparecer, e a margem a desconta: nada sai do lugar (2.8.1). O mesmo em todo título
    que corta o que passa (tests/acentos.mjs). */

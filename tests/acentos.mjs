@@ -13,11 +13,12 @@ const cuts = (sel) => {
   const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length && getComputedStyle(e).visibility === 'visible');
   if (!el) return null;
   const cs = getComputedStyle(el), pen = document.createElement('canvas').getContext('2d');
-  pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-  const base = pen.measureText('H').fontBoundingBoxDescent;
+  // A fonte é medida grande, e reduzida: no tamanho do título, a conta sairia em pontos inteiros.
+  pen.font = `${cs.fontWeight} 1000px ${cs.fontFamily}`;
+  const k = parseFloat(cs.fontSize) / 1000, base = Math.round(pen.measureText('H').fontBoundingBoxDescent * k);
   const own = el.getBoundingClientRect(), pad = parseFloat(cs.paddingBottom), fs = parseFloat(cs.fontSize);
   const boxes = [];
-  for (let e = el; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).overflowY !== 'visible' && !/scroll|auto/.test(getComputedStyle(e).overflowY)) {
+  for (let e = el; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).display !== 'contents' && getComputedStyle(e).overflowY !== 'visible' && !/scroll|auto/.test(getComputedStyle(e).overflowY)) {
     const b = e.getBoundingClientRect(), m = getComputedStyle(e).overflowY === 'clip' ? parseFloat(getComputedStyle(e).overflowClipMargin) || 0 : 0;
     boxes.push([(e.id || String(e.className).split(' ')[0]), b.top - m, b.bottom + m, b.left - m, b.right + m]);
   }
@@ -32,8 +33,8 @@ const cuts = (sel) => {
     if (!b.width || b.bottom - base > own.bottom - pad + 1 || b.left > own.right - 1 || (cs.whiteSpace === 'nowrap' && b.right > own.right)) continue;
     const m = pen.measureText(c), y = b.bottom - base;
     for (const [name, top, bottom, left, right] of boxes) {
-      const over = { cima: top - (y - m.actualBoundingBoxAscent), baixo: y + m.actualBoundingBoxDescent - bottom, esquerda: left - (b.left - m.actualBoundingBoxLeft), direita: b.left + m.actualBoundingBoxRight - right };
-      for (const side in over) if (over[side] > .6 && over[side] > (worst[side]?.[2] ?? 0)) worst[side] = [name, c, +over[side].toFixed(1)];
+      const over = { cima: top - (y - m.actualBoundingBoxAscent * k), baixo: y + m.actualBoundingBoxDescent * k - bottom, esquerda: left - (b.left - m.actualBoundingBoxLeft * k), direita: b.left + m.actualBoundingBoxRight * k - right };
+      for (const side in over) if (over[side] > .5 && over[side] > (worst[side]?.[2] ?? 0)) worst[side] = [name, c, +over[side].toFixed(1)];
     }
   }
   return { fs: +fs.toFixed(1), h: Math.round(own.height), worst };
