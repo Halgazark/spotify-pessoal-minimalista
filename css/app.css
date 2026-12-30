@@ -1697,8 +1697,9 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
    uma faixa bem maior que a tampa (o desenho e as contas estão em encarte.js, pane), que passa por trás de um recorte do
    tamanho dela, como o reflexo de verdade, que sai pela borda. Só anda com a caixa: parada uma, parada a outra (2.4.1). Uma caixa
    do lado não vê a janela, só o quarto escuro: fica sem a faixa, que custaria uma camada por caixa. */
-.cd-glare { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; overflow: hidden; pointer-events: none; }
-.cd-glare > canvas { position: absolute; top: 0; left: -190%; width: 480%; height: 100%; will-change: transform; }
+/* A tampa cobre a caixa toda, também a lombada, e a luz atravessa as duas. A folga evita os cantos redondos. */
+.cd-glare { position: absolute; inset: .6%; overflow: hidden; pointer-events: none; }
+.cd-glare > canvas { position: absolute; top: 0; left: -162.05%; width: 432.4%; height: 100%; will-change: transform; } /* 4,8 capas, com a da caixa no meio */
 .cd-case:not([data-offset="0"], .lit) .cd-glare { background: rgb(10 16 28 / 7.5%); }
 .cd-case:not([data-offset="0"], .lit) .cd-glare > canvas { visibility: hidden; }
 .cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }

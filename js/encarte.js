@@ -425,7 +425,7 @@
     const n1 = Math.min(1, m), n2 = u.clamp(m - 1, 0, 1.3);
     const slid = way * lens.slip * n1 / (1 + (lens.slip / REACH - 1) * n1);
     return {
-      lit: slid > -.6 && slid < REACH,
+      lit: slid > -.68 && slid < REACH,
       box: { transform: `perspective(${deep}px) translateX(${(way * (x1 * n1 + (x2 - x1) * n2)).toFixed(3)}%) rotateY(${(-way * (r1 * n1 + (r2 - r1) * n2)).toFixed(3)}deg) scale(${(1 - .22 * n1 - .19 * n2).toFixed(4)})` },
       shade: { opacity: (.45 * n1 + .29 * n2).toFixed(3) },
       glare: { translate: (slid / (2 * REACH + 1) * 100).toFixed(3) + '%' }
@@ -466,9 +466,10 @@
     if (it) Object.assign(it.style, name(pos, index));
     glow();
   }
-  // A janela refletida na tampa, desenhada uma vez, ponto a ponto. As medidas são em tampas: x de -REACH - .5 a REACH + .5, com a
-  // tampa de uma caixa parada no meio, de -.5 a .5. A borda dela é nítida, um pouco curva, porque plástico nenhum é bem plano, e se
-  // desfaz para baixo; para dentro, a luz cai depressa. Fora dela, o quarto escurece um pouco a capa: é o que se vê numa capa branca.
+  // A janela refletida na tampa, desenhada uma vez, ponto a ponto. As medidas são em capas: x de -REACH - .5 a REACH + .5, com a
+  // capa de uma caixa parada no meio, de -.5 a .5, e a lombada antes dela. A borda é um pouco curva, porque plástico nenhum é bem
+  // plano, e um pouco suave, porque quem olha a caixa vê a janela, que está longe, fora de foco. Para dentro, a luz é quase igual, como
+  // o céu numa janela; para baixo, ela cai. Fora dela, o quarto escurece um pouco a capa: é o que se vê numa capa branca.
   const REACH = 1.9; // com a caixa de lado, a janela está a tantas tampas dali
   let room;
   function pane() {
@@ -480,12 +481,12 @@
       const w = c.width, h = c.height, step = (a, b, x) => (x = u.clamp((x - a) / (b - a), 0, 1), x * x * (3 - 2 * x));
       room = g.createImageData(w, h);
       for (let j = 0, i = 0; j < h; j++) {
-        const y = (j + .5) / h, low = 1 - .66 * y ** 1.2;
-        const edge = .05 - .404 * y + .012 * Math.sin(Math.PI * y), soft = .01 + .03 * y;
+        const y = (j + .5) / h, low = 1 - .7 * y ** 1.2;
+        const edge = .05 - .404 * y + .012 * Math.sin(Math.PI * y), soft = .012 + .01 * y;
         for (let k = 0; k < w; k++, i += 4) {
           const x = ((k + .5) / w - .5) * (2 * REACH + 1), s = (edge - x) * .927; // o quanto para dentro da janela
           const seen = step(-soft, soft, s) * (1 - step(.6, .95, s));
-          const light = .33 * low * seen * (.28 + .72 * Math.exp(-Math.max(s, 0) / .32));
+          const light = .3 * low * seen * (.5 + .5 * Math.exp(-Math.max(s, 0) / .5));
           const dark = .075 * (1 - seen * (.4 + .6 * low)) * (1 - light), a = light + dark;
           room.data[i] = (244 * light + 10 * dark) / a;
           room.data[i + 1] = (249 * light + 16 * dark) / a;
