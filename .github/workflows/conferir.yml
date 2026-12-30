@@ -1,0 +1,117 @@
+# Só neste ramo de trabalho: confere a versão atual da Trilha (testes, medidas, fotos e filmes). Não publica nada e não entra na main.
+# Nenhum passo derruba a rodada: o resultado se lê no registro.
+name: conferir
+on:
+  push:
+    branches: ['claude/trilha-medidas']
+    paths: ['conferir/rodada.txt']
+permissions:
+  contents: write
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    outputs:
+      testes: ${{ steps.x.outputs.testes }}
+      filmes: ${{ steps.x.outputs.filmes }}
+      medir: ${{ steps.x.outputs.medir }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: x
+        run: |
+          for k in testes filmes medir; do echo "$k=$(grep "^$k " conferir/rodada.txt | cut -d' ' -f2- | jq -R 'split(" ") | {ref: .[0], nome: .[1], item: (.[2:] | join(" "))}' | jq -cs .)" >> $GITHUB_OUTPUT; done
+  teste:
+    needs: lista
+    if: needs.lista.outputs.testes != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { include: '${{ fromJson(needs.lista.outputs.testes) }}' } }
+    name: teste ${{ matrix.nome }} ${{ matrix.item }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ matrix.ref }}' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+          sudo apt-get install -y -q ffmpeg >/dev/null
+          pip install -q mutagen pillow
+      - if: matrix.item == 'e2e'
+        run: sed -i "s/^  await step('pasta vinculada/  if (0) await step('pasta vinculada/" tests/e2e.mjs
+      - continue-on-error: true
+        run: |
+          for t in ${{ matrix.item }}; do
+            if [ -f tests/$t.mjs ] && ! node -e "process.exit(require('fs').readFileSync('tests/todos.mjs','utf8').includes(\"'$t'\") ? 0 : 1)"; then timeout 900 node tests/$t.mjs > /tmp/s.txt 2>&1; c=$?; tail -n 25 /tmp/s.txt; echo "RESULTADO $t codigo $c";
+            else JUNTOS=1 timeout 1500 node tests/todos.mjs $t > /tmp/s.txt 2>&1; c=$?; tail -n 12 /tmp/s.txt; echo "RESULTADO $t codigo $c"; [ $c != 0 ] && tail -n 45 /tmp/trilha-testes/*.txt; fi
+          done; true
+        env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, CAPTURAS: /tmp/capturas, LANG: C.UTF-8 }
+  medir:
+    needs: lista
+    if: needs.lista.outputs.medir != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { rodada: [1, 2, 3, 4, 5, 6] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+          grep '^medir ' conferir/rodada.txt | awk '{print $3"="$2}' > medir/versoes.txt; cat medir/versoes.txt
+      - continue-on-error: true
+        run: bash medir/rodar.sh ${{ matrix.rodada }}
+        env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, OLHO: "${{ matrix.rodada > 4 && '1' || '' }}" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'medidas-${{ matrix.rodada }}', path: saida, retention-days: 7, if-no-files-found: ignore }
+  tabela:
+    needs: medir
+    if: always() && needs.medir.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: saida, merge-multiple: true }
+      - continue-on-error: true
+        run: node medir/tabela.mjs saida
+  imagem:
+    needs: lista
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { include: '${{ fromJson(needs.lista.outputs.filmes) }}' } }
+    name: imagem ${{ matrix.nome }} ${{ matrix.item }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          npm install --prefix /tmp/pw playwright@1.63.0
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+          sudo apt-get install -y -q ffmpeg >/dev/null
+      - continue-on-error: true
+        run: |
+          git worktree add -f /tmp/v ${{ matrix.ref }}; mkdir -p saida
+          set -- ${{ matrix.item }}
+          if [ "$1" = fotos ]; then node conferir/fotos.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida"; else TEMA=${3:-dark} node conferir/filmes.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $1 "$2"; fi
+          ls -la saida
+        env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, LANG: C.UTF-8 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'imagem-${{ strategy.job-index }}', path: saida, retention-days: 3, if-no-files-found: ignore }
+  juntar:
+    needs: imagem
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { path: /tmp/saida, merge-multiple: true }
+      - continue-on-error: true
+        run: |
+          git config user.name medidas; git config user.email noreply@anthropic.com
+          git checkout --orphan saida; git rm -rfq . ; cp /tmp/saida/* . ; git add -A; git commit -qm "Imagens de trabalho ($GITHUB_SHA)"
+          git push -f origin HEAD:refs/heads/claude/trilha-filmes

@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="pt-BR" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="estilo.css"><style>body{margin:0;background:#0b0b0c}figure{margin:0}</style></head>
+<body><input type="checkbox" id="lento" hidden><figure><div id="casa"></div></figure>
+<script>
+const IMG = {}; for (let i = 0; i < 5; i++) { IMG['capa' + i] = 'capa' + i + '.webp'; IMG['disco' + i] = 'disco' + i + '.webp'; }
+const comSom = () => false;
+</script><script src="palco.js"></script><script>
+const s = new Palco(document.querySelector('#casa'), { f: NOVO, cd: 0 }); s.forca = true; window.palco = s;
+(function anda(n) { s.quadro(n); requestAnimationFrame(anda); })(performance.now());
+document.documentElement.classList.add('ready');
+</script></body></html>
