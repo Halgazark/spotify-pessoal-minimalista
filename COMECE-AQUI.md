@@ -12,6 +12,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+A [versão **2.5.1**](docs/HISTORICO.md#versão-251) deixa a luz dos CDs mais forte, na caixa e no disco.
+
 A [versão **2.5**](docs/HISTORICO.md#versão-25) refaz a luz dos CDs. O brilho na caixa agora é o reflexo de uma janela: vai junto com a caixa quando você passa um CD, sai pela borda e para com ela. No disco que toca, as cores apontam para uma luz só e se movem menos.
 
 A [versão **2.4.1**](docs/HISTORICO.md#versão-241) acalma o reflexo das caixas na estante: ele só anda quando a caixa anda, com o dedo ou girando até o lugar dela.

@@ -2031,3 +2031,35 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 **Limites da verificação**
 
 - A beleza do efeito foi julgada em telas simuladas, e não na mão, num celular.
+
+## Versão 2.5.1
+
+**Pedido**
+
+- “Quero mais forte”, sobre a luz dos CDs, depois de ver a 2.5 no celular.
+- “Verifique também o realismo”.
+
+**O que mudou**
+
+- **O reflexo da caixa ficou quase duas vezes mais forte.** Junto da borda, a luz foi de 17% para 30%. Numa capa clara, em que ela quase não aparece, é o resto da tampa que ficou um pouco mais escuro.
+- **Ele atravessa a caixa inteira, também a lombada.** Na 2.5, a luz parava onde a capa começa e parecia impressa nela.
+- **Por dentro, a luz é quase igual,** como o céu numa janela. Antes, ela só brilhava junto da borda, como num botão de vidro desenhado.
+- **As cores do disco também estão mais fortes** enquanto ele toca: de 50% para 70%. Parado, ficam nos 50%: num disco de verdade, elas vêm do metal, por baixo da tinta, e não clareiam o título.
+- O caminho do reflexo e o balanço do disco são os da 2.5.
+
+**Como o realismo foi verificado**
+
+- **Com fotos** de caixas e discos de verdade. Nelas, a luz passa da lombada para a capa sem parar, as bordas brilham sempre, e as cores do disco saem do centro em leques. As bordas e os leques já estavam certos.
+- **Com a física do poliestireno.** Cada face reflete uns 5%, e a tampa tem duas. Somar 10% de uma janela clara a uma capa escura dá, na tela, o mesmo tom dos 30% usados aqui. Uma janela a 3 m, vista por quem olha a caixa a meio metro, tem a borda borrada em uns 2% da caixa: é a medida da borda.
+- **Uma barra no meio da janela** foi testada e ficou de fora: competia com a capa.
+
+**Verificação**
+
+- Rodaram os grupos que passam pela luz: `passagens`, `encarte`, `fluxo`, `ouvir-cd`, `modo-cd`, `verso` e `atualizacao`. Todos passaram. Uma etapa de som de `ouvir-cd` falhou uma vez, por causa do computador dos testes, e passou nas três repetições. O resto do app é o da 2.5.
+- **O peso** foi medido de novo, seis vezes, ao lado da 2.5: passar os CDs, voltar por eles e deixar o disco girando custam o mesmo.
+- A luz some inteira antes de a caixa chegar ao lado: nenhuma caixa muda de tom quando a estante para.
+- A estante, a caixa que abre e o disco foram filmados e olhados no celular e no computador, no claro e no escuro, e fotografados no WebKit, o motor do Safari.
+
+**Limites da verificação**
+
+- A força foi escolhida em telas simuladas. Quem decide se ficou boa é a pessoa, no celular dela.
