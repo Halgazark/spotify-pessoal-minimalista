@@ -84,6 +84,7 @@ jobs:
         run: node medir/tabela.mjs saida
   imagem:
     needs: lista
+    if: needs.lista.outputs.filmes != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy: { fail-fast: false, matrix: { include: '${{ fromJson(needs.lista.outputs.filmes) }}' } }
@@ -109,7 +110,7 @@ jobs:
         with: { name: 'imagem-${{ strategy.job-index }}', path: saida, retention-days: 3, if-no-files-found: ignore }
   juntar:
     needs: imagem
-    if: always()
+    if: always() && needs.imagem.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
