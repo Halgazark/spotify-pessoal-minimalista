@@ -344,7 +344,7 @@
       [
         ...(n
           ? [
-              { label: 'Tocar', icon: 'play', run: end(() => P.playContext(ids, null, l.o.src)) },
+              { label: 'Tocar', icon: 'play', run: end(() => P.playContext(ids, null, n < all.length && l.o.src?.type === 'songs' ? null : l.o.src)) }, // algumas não são a coleção inteira (player.js, lineUp)
               { label: 'Tocar a seguir', icon: 'queue', run: end(() => (P.playNext(ids), toast('Vão tocar a seguir', { key: 'fila' }))) },
               { label: 'Adicionar à fila', icon: 'list', run: end(() => queueMany(ids)) },
               { label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub(ids, selClear) },

@@ -51,7 +51,8 @@ const spoken = (x) => `${x.name}, ${x.n} ${x.n === 1 ? 'música' : 'músicas'}`;
 const names = (g, r) =>
   g.js(async (r) => {
     V.ui.go(r);
-    await new Promise((f) => setTimeout(f, 320)); // a barra do alto troca de nome em 0,2 s
+    await new Promise((f) => setTimeout(f, 320)); // a barra do alto troca de nome em 0,2 s, e numa máquina ocupada em mais
+    await Promise.all(document.querySelector('.top').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
     const seen = (el) => {
       const b = el.getBoundingClientRect();
       const s = getComputedStyle(el);

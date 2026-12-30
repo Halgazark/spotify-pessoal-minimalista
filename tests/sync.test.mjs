@@ -850,6 +850,84 @@ for (const lost of [false, true]) {
   eq([d.see(d.pc)[0][2], d.see(d.cel)[0][2]], [1, 1], 'curtida em um dos arquivos: igual nos dois aparelhos');
 }
 
+/* ---------- o arquivo de lá foi corrigido ou trocado (2.8.3) ---------- */
+// Da 2.5.2 à 2.8.2, corrigir as etiquetas de uma música no computador punha uma segunda no celular. E, até os dois se conectarem
+// direto, a do celular não era reconhecida: sumia da playlist no computador, e a escuta e a curtida se perdiam.
+{
+  const sign = (c) => c.repeat(64);
+  const start = async () => {
+    const d = await duo();
+    T(d.pc, { id: 'tcerta1', title: 'Nome erado', artists: ['Vento'], album: 'Dia', track: 1, path: 'Dia/01.mp3', size: 1000, added: 7, signature: sign('a') });
+    T(d.pc, { id: 'tcerta2', title: 'Outra', artists: ['Vento'], album: 'Dia', track: 2, path: 'Dia/02.mp3', size: 1200, signature: sign('c') });
+    d.pc.lib.rebuild();
+    await d.meet();
+    const list = d.cel.lib.createPlaylist('Minha', ['tcerta1']);
+    await d.back();
+    d.fix = () => (d.pc.lib.tracks.set('tcerta1', { ...d.pc.lib.tracks.get('tcerta1'), title: 'Nome certo', signature: sign('b') }), d.pc.lib.changed());
+    d.names = (V) => [...V.lib.playlists.values()][0].ids.map((id) => V.lib.tracks.get(id)?.title);
+    return Object.assign(d, { list });
+  };
+  {
+    const d = await start();
+    await hear(d.cel, 'tcerta1');
+    await d.back();
+    d.fix();
+    eq([await d.meet(), d.see(d.cel), d.names(d.cel)], [['tcerta1'], [['Nome certo', 1, 0], ['Outra', 0, 0]], ['Nome certo']], 'a corrigida entra no lugar, com a contagem e o lugar na playlist');
+    const t = d.cel.lib.tracks.get('tcerta1');
+    eq([t.from, t.signature, (await d.cel.store.get('tracks', 'tcerta1')).title, (await d.cel.store.get('media', 'tcerta1')).blob.size], ['par1', sign('b'), 'Nome certo', 1000], 'e fica guardada');
+    eq([await d.meet(), d.see(d.pc)], [[], [['Nome certo', 1, 0], ['Outra', 0, 0]]], 'não vem de novo');
+  }
+  {
+    // Entre a correção e a próxima conexão direta, o celular ainda tem a versão de antes.
+    const d = await start();
+    d.fix();
+    await hear(d.cel, 'tcerta1');
+    d.cel.lib.toggleLike('tcerta1');
+    await flush();
+    d.cel.lib.addToPlaylist(d.list.id, ['tcerta2']);
+    await d.back();
+    eq([d.names(d.pc), d.see(d.pc)], [['Nome certo', 'Outra'], [['Nome certo', 1, 1], ['Outra', 0, 0]]], 'a playlist, a escuta e a curtida do celular chegam à mesma música');
+    d.pc.lib.toggleLike('tcerta1');
+    await d.tell();
+    eq(d.cel.lib.tracks.get('tcerta1').liked, 0, 'e a mudança do computador, à do celular');
+    await d.meet();
+    eq([d.see(d.cel), d.see(d.pc)], [[['Nome certo', 1, 0], ['Outra', 0, 0]], [['Nome certo', 1, 0], ['Outra', 0, 0]]], 'depois da conexão direta, os dois iguais');
+  }
+  {
+    // A letra que a pessoa escolheu no celular continua; uma sem espaço deixa a versão de antes inteira.
+    const d = await start();
+    const mine = '[00:01.00]minha\n[00:05.00]letra\n[00:09.00]daqui';
+    await d.cel.lib.setLyrics('tcerta1', 'mine', mine, 5);
+    d.fix();
+    const put = d.cel.store.put;
+    d.cel.store.put = (st, ...x) => (st === 'media' ? Promise.reject(new Error('cheio')) : put(st, ...x));
+    const err = await d.meet().catch((e) => e.message);
+    d.cel.store.put = put;
+    eq([err, d.see(d.cel), (await d.cel.store.get('tracks', 'tcerta1')).title], ['cheio', [['Nome erado', 0, 0], ['Outra', 0, 0]], 'Nome erado'], 'sem gravar, nada muda');
+    await d.meet();
+    const t = d.cel.lib.tracks.get('tcerta1');
+    eq([t.title, t.lyr, t.lyrWeb.k, (await d.cel.store.get('lyrics', 'tcerta1')).text], ['Nome certo', 2, 'mine', mine], 'a letra escolhida no celular fica');
+  }
+  {
+    // Quem já ficou com as duas: a de antes é trocada, as duas passam a ser iguais, e a limpeza das repetidas deixa uma.
+    const d = await start();
+    d.fix();
+    T(d.cel, { ...d.pc.lib.tracks.get('tcerta1'), id: 'tdobro', as: 'tcerta1', from: 'par1' });
+    d.cel.lib.rebuild();
+    eq(d.see(d.cel).length, 3, 'antes: a música em dobro');
+    await d.meet();
+    eq([d.see(d.cel), d.names(d.cel)], [[['Nome certo', 0, 0], ['Outra', 0, 0]], ['Nome certo']], 'depois: uma só, na mesma playlist');
+  }
+  {
+    // A que a pessoa também pôs no celular por conta própria não é trocada por causa do computador.
+    const d = await start();
+    d.cel.lib.tracks.get('tcerta1').own = 1;
+    d.fix();
+    await d.meet();
+    eq(d.see(d.cel).map((x) => x[0]), ['Nome certo', 'Nome erado', 'Outra'], 'a própria fica, ao lado da do computador');
+  }
+}
+
 /* ---------- as curvas do equalizador ---------- */
 {
   // O que vale num aparelho: cada curva e regra com o valor dela, sem depender da ordem no texto.

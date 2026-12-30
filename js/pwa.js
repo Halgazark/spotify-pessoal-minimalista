@@ -135,7 +135,7 @@
     if (!job || job.cancel) return;
     // Dois arquivos na mesma abertura podem ter o mesmo nome e tamanho.
     const ids = [...new Set(audio.map((e) => job.accepted.get(e)).filter(Boolean).map((id) => L.shown(id)))].filter((id) => L.tracks.has(id));
-    if (ids.length) P.playContext(ids, 0, { type: 'songs', id: 'songs', name: 'Músicas' });
+    if (ids.length) P.playContext(ids, 0, null); // não é a coleção inteira, que o Modo CD toca um CD de cada vez
   }
   async function onLaunch(params) {
     if (params.files && params.files.length) {
