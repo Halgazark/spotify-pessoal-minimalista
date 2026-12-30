@@ -244,13 +244,29 @@
   }
   // Dois avulsos de mesmo nome e tamanho podem ter o mesmo id inicial em aparelhos diferentes.
   // Guarde o nome que o par conhece em 'as', como nas demais cópias que mudam de id.
-  function localId(id, key) {
+  // Isso não vale entre a cópia e o arquivo de onde ela veio (2.8.3): se os bytes não são mais os mesmos, o arquivo foi
+  // trocado ou corrigido, e a música continua uma só. from: o par de quem o outro lado recebeu a dele.
+  function localId(id, key, pair, from) {
+    if (copyOf(pair, id) || (pair && from === pair.id)) return id;
     const here = L.any(id);
     if (!here?.signature || !/^bytes:[a-f0-9]{64}$/.test(key) || tkey(here) === key) return id;
     return byKey().get(key)?.id || 't' + u.hashId(id + '|' + key);
   }
-  function mapId(id, key) {
-    id = localId(id, key);
+  // A cópia daqui que faz as vezes da música id do par (as: o arquivo de lá mudou de nome), ou null. A que a pessoa também
+  // tinha posto aqui por conta própria (own) não é só dele.
+  function copyOf(pair, id) {
+    const t = L.any(id) || L.find(id);
+    return pair && t && t.from === pair.id && !t.own && (t.as || t.id) === id ? t : null;
+  }
+  // Essa cópia, quando o arquivo de lá não é mais o mesmo: a versão nova entra no lugar dela (takeTrack).
+  function stale(pair, id, key) {
+    const t = copyOf(pair, id);
+    return t && t.signature && /^bytes:/.test(key) && tkey(t) !== key ? t : null;
+  }
+  // De qual par esta música veio, para ele a reconhecer pelo id mesmo depois de trocar o arquivo.
+  const gotFrom = (t) => (t && t.from && !t.own ? t.from : undefined);
+  function mapId(id, key, pair, from) {
+    id = localId(id, key, pair, from);
     const x = L.shown(id);
     if (L.tracks.has(x)) return x;
     const t = key && byKey().get(key);
@@ -312,7 +328,10 @@
 
   const text = (x, max) => (typeof x === 'string' ? x.slice(0, max) : '');
   const cleanSrc = (s) => (s && typeof s === 'object' && typeof s.type === 'string' ? { type: s.type.slice(0, 20), id: typeof s.id === 'number' ? s.id : text(s.id, 300), name: text(s.name, 300) } : null);
-  const plOut = (p) => ({ id: p.id, name: p.name, created: p.created, updated: p.updated, items: p.ids.map((id) => [id, tkey(L.tracks.get(id)) || null]) });
+  const plOut = (p) => ({ id: p.id, name: p.name, created: p.created, updated: p.updated, items: p.ids.map((id) => {
+    const t = L.tracks.get(id);
+    return gotFrom(t) ? [id, tkey(t) || null, t.from] : [id, tkey(t) || null];
+  }) });
   const artOut = (v) => {
     if (!v) return null;
     if (v.s) {
@@ -326,12 +345,12 @@
     const t = L.tracks.get(e.id);
     if (!t || !real(t)) return;
     const h = L.history.find((x) => x.at === e.at && x.id === e.id);
-    note({ k: 'l', id: e.id, key: tkey(t), at: e.at, s: e.s, ti: e.ti, ar: e.ar, al: e.al, src: h ? cleanSrc(h.src) : null });
+    note({ k: 'l', id: e.id, key: tkey(t), f: gotFrom(t), at: e.at, s: e.s, ti: e.ti, ar: e.ar, al: e.al, src: h ? cleanSrc(h.src) : null });
   });
   V.on('like', (id) => {
     const t = L.tracks.get(id);
     if (!real(t)) return;
-    note({ k: 'lk', id, key: tkey(t), v: t.liked || 0, t: t.likedAt || Date.now() });
+    note({ k: 'lk', id, key: tkey(t), f: gotFrom(t), v: t.liked || 0, t: t.likedAt || Date.now() });
   });
   V.on('playlists', (d) => {
     if (!d || typeof d.id !== 'string') return;
@@ -520,13 +539,13 @@
     switch (op.k) {
       case 'l': {
         if (!(op.at > zera)) return false;
-        fx.listens.push({ rec: { id: mapId(op.id, op.key), at: op.at, s: op.s, ti: op.ti, ar: op.ar, al: op.al }, src: cleanSrc(op.src), op });
+        fx.listens.push({ rec: { id: mapId(op.id, op.key, pair, op.f), at: op.at, s: op.s, ti: op.ti, ar: op.ar, al: op.al }, src: cleanSrc(op.src), op });
         return false; // repassada depois, se entrou ou cresceu (applyListens)
       }
       case 'lk':
-        return applyLike(pair, mapId(op.id, op.key), op.v, op.t, fx);
+        return applyLike(pair, mapId(op.id, op.key, pair, op.f), op.v, op.t, fx);
       case 'pl':
-        return applyPl(cleanPl(op.p), fx);
+        return applyPl(pair, cleanPl(op.p), fx);
       case 'pd':
         return applyPd(op.id, op.t, fx);
       case 'art':
@@ -727,14 +746,14 @@
     fx.likes.push(id);
     return true;
   }
-  function applyPl(p, fx) {
+  function applyPl(pair, p, fx) {
     if ((pd[p.id] || 0) >= p.updated) return false;
     const cur = L.playlists.get(p.id);
     if (cur && cur.updated >= p.updated) return false;
     const q = { id: p.id, name: p.name, ids: [], created: p.created, updated: p.updated };
     const seen = new Set();
-    for (const [id, key] of p.items) {
-      const x = mapId(id, key);
+    for (const [id, key, from] of p.items) {
+      const x = mapId(id, key, pair, from);
       if (!seen.has(x)) seen.add(x), q.ids.push(x);
     }
     L.playlists.set(q.id, q);
@@ -881,7 +900,7 @@
     catchUpEq();
     const diary = await R.load();
     const lk = [];
-    for (const t of L.tracks.values()) if (real(t) && (t.liked || t.likedAt)) lk.push([t.id, tkey(t), t.liked || 0, t.likedAt || t.liked || 0]);
+    for (const t of L.tracks.values()) if (real(t) && (t.liked || t.likedAt)) lk.push([t.id, tkey(t), t.liked || 0, t.likedAt || t.liked || 0, gotFrom(t)]);
     const art = [];
     for (const kind of ['r', 'a']) for (const [key, v] of L.art[kind]) art.push([kind, key, artOut(v)]);
     const who = (id) => [L.shown(id), tkey(L.find(id)) || null];
@@ -891,8 +910,8 @@
       seq,
       ops: log.filter((e) => e.seq > pair.ack && e.skip !== pair.id).map((e) => [e.seq, e.op]),
       files: await filesOut(pair),
-      listens: diary.filter((e) => !/^demo-/.test(e.id) && e.at > zera).map((e) => [...who(e.id), e.at, e.s, e.ti, e.ar, e.al]),
-      hist: L.history.filter((h) => !/^demo-/.test(h.id)).map((h) => [...who(h.id), h.at, h.src || null]),
+      listens: diary.filter((e) => !/^demo-/.test(e.id) && e.at > zera).map((e) => [...who(e.id), e.at, e.s, e.ti, e.ar, e.al, gotFrom(L.find(e.id))]),
+      hist: L.history.filter((h) => !/^demo-/.test(h.id)).map((h) => [...who(h.id), h.at, h.src || null, gotFrom(L.find(h.id))]),
       likes: lk,
       pls: [...L.playlists.values()].map(plOut),
       pd,
@@ -918,7 +937,7 @@
     const have = new Set(L.history.map((h) => h.at + '|' + h.id));
     for (const x of Array.isArray(st.hist) ? st.hist : []) {
       if (!Array.isArray(x) || typeof x[0] !== 'string' || !(x[2] > zera)) continue;
-      const id = mapId(x[0], x[1]);
+      const id = mapId(x[0], x[1], pair, x[4]);
       if (have.has(x[2] + '|' + id)) continue;
       have.add(x[2] + '|' + id);
       L.history.push({ id, at: +x[2], src: cleanSrc(x[3]) });
@@ -926,12 +945,12 @@
     }
     for (const x of Array.isArray(st.listens) ? st.listens : []) {
       if (!Array.isArray(x) || typeof x[0] !== 'string' || !(x[2] > zera)) continue;
-      fx.listens.push({ rec: { id: mapId(x[0], x[1]), at: x[2], s: x[3], ti: x[4], ar: x[5], al: x[6] }, src: null, op: null });
+      fx.listens.push({ rec: { id: mapId(x[0], x[1], pair, x[7]), at: x[2], s: x[3], ti: x[4], ar: x[5], al: x[6] }, src: null, op: null });
     }
     await applyListens(fx);
-    for (const x of Array.isArray(st.likes) ? st.likes : []) if (Array.isArray(x) && typeof x[0] === 'string') applyLike(pair, mapId(x[0], x[1]), x[2], x[3], fx);
+    for (const x of Array.isArray(st.likes) ? st.likes : []) if (Array.isArray(x) && typeof x[0] === 'string') applyLike(pair, mapId(x[0], x[1], pair, x[4]), x[2], x[3], fx);
     if (st.pd && typeof st.pd === 'object') for (const [id, t] of Object.entries(st.pd)) if (t > 0) applyPd(id, +t, fx);
-    for (const p of Array.isArray(st.pls) ? st.pls : []) if (p && typeof p.id === 'string' && Array.isArray(p.items) && p.updated > 0) applyPl(cleanPl(p), fx);
+    for (const p of Array.isArray(st.pls) ? st.pls : []) if (p && typeof p.id === 'string' && Array.isArray(p.items) && p.updated > 0) applyPl(pair, cleanPl(p), fx);
     for (const x of Array.isArray(st.art) ? st.art : []) {
       if (!Array.isArray(x) || (x[0] !== 'r' && x[0] !== 'a') || typeof x[1] !== 'string' || !x[2]) continue;
       if (x[2].at > 0) await applyArt(x[0], x[1], x[2], +x[2].at, fx);
@@ -2065,10 +2084,12 @@
       if (!Array.isArray(x) || !okId(x[0])) continue;
       const [id, key, size, cover] = x;
       // O mesmo nome e tamanho também podem pertencer à versão que está sendo substituída.
-      const target = localId(id, key);
-      if (L.any(target) || (!s.up.has(id) && (L.find(target) || keys.get(key))) || dropped(id) || (target !== id && dropped(target))) continue;
+      const target = localId(id, key, s.pair);
+      const old = stale(s.pair, id, key);
+      if (!old && (L.any(target) || (!s.up.has(id) && (L.find(target) || keys.get(key))))) continue;
+      if (dropped(id) || (target !== id && dropped(target))) continue;
       const item = { id, size: +size || 0, cover: typeof cover === 'string' ? cover : null, key };
-      (s.peerLikes.has(id) || inPl.has(target) ? fav : rest).push(item);
+      (old || s.peerLikes.has(id) || inPl.has(target) ? fav : rest).push(item);
     }
     const all = { n: fav.length + rest.length, bytes: [...fav, ...rest].reduce((a, x) => a + x.size, 0) };
     const favs = { n: fav.length, bytes: fav.reduce((a, x) => a + x.size, 0) };
@@ -2216,11 +2237,34 @@
   const STR = ['path', 'name', 'title', 'albumArtist', 'album', 'genre', 'codec'];
   const NUM = ['size', 'mtime', 'added', 'year', 'track', 'trackTotal', 'disc', 'discTotal', 'duration', 'sampleRate', 'bits', 'channels', 'bitrate', 'liked', 'likedAt', 'lastPlayed'];
   let rebuiltAt = 0;
+  // O arquivo desta cópia foi trocado ou corrigido lá (2.8.3): entra no lugar, com a mesma curtida, contagem e lugar nas
+  // playlists. O áudio, a ficha e a letra vão juntos: se não couberem, fica a versão de antes, inteira.
+  async function swap(s, old, t, blob, lyr, lyrWeb) {
+    const ficha = {
+      valid: () => L.any(t.id) === old,
+      prepare() {
+        for (const k of ['added', 'plays', 'lastPlayed', 'liked', 'likedAt', 'solo', 'as']) if (k in old) t[k] = old[k]; else delete t[k];
+        return t;
+      },
+    };
+    await L.fileLyrics(t, lyr.trim() ? lyr : '', old, ficha); // continua a que a pessoa escolheu ou tirou aqui
+    const web = L.cleanLyrWeb(lyrWeb);
+    if (!(t.lyrWeb && ['mine', 'off', 'own'].includes(t.lyrWeb.k)) && web && (web.k === 'none' || (t.lyr > 0) === ['auto', 'mine', 'own'].includes(web.k))) t.lyrWeb = web;
+    t.artists = L.creditsOf(t.artists, t.title);
+    if ((await store.put('media', { id: t.id, blob }, false, ficha)) === false || !ficha.valid()) return;
+    ficha.prepare(); // o que mudou enquanto gravava, inclusive uma descurtida
+    (L.spare.has(t.id) ? L.spare : L.tracks).set(t.id, t);
+    L.saveTrack(t);
+    s.recv.n++;
+    if (Date.now() - rebuiltAt > 2500) (rebuiltAt = Date.now()), L.changed();
+    progress(s);
+  }
   async function takeTrack(s, meta, parts, size) {
     const r = meta && meta.rec;
     if (!r || !okId(r.id)) return;
-    const id = localId(r.id, tkey(r));
-    if (L.any(id)) return;
+    const old = stale(s.pair, r.id, tkey(r));
+    const id = old ? old.id : localId(r.id, tkey(r), s.pair);
+    if (!old && L.any(id)) return;
     if (size !== +meta.bytes) return void s.recv.miss++; // chegou incompleta
     const t = { id };
     if (id !== r.id) t.as = r.id;
@@ -2239,6 +2283,7 @@
     t.src = 'blob';
     t.from = s.pair.id;
     const mime = typeof meta.mime === 'string' && /^(audio|video)\/[\w.+-]+$/.test(meta.mime) ? meta.mime : '';
+    if (old) return swap(s, old, t, new Blob(parts, mime ? { type: mime } : {}), typeof meta.lyr === 'string' ? meta.lyr.slice(0, 500000) : '', r.lyrWeb);
     await store.put('media', { id: t.id, blob: new Blob(parts, mime ? { type: mime } : {}) });
     try {
       if (typeof meta.lyr === 'string' && meta.lyr.trim()) {

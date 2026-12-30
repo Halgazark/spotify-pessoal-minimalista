@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.2](docs/HISTORICO.md#versão-282)**
+**Atualização para a [2.8.3](docs/HISTORICO.md#versão-283)**
+
+Corrige o que uma revisão do app inteiro encontrou. O principal: uma música corrigida no computador aparecia duas vezes no celular e podia sumir de uma playlist. Agora a versão corrigida entra no lugar da antiga. Atualize os dois aparelhos.
+
+**Na [2.8.2](docs/HISTORICO.md#versão-282)**
 
 Os sons do aparelho ficaram bem mais baixos, e passar os CDs na Coleção não faz mais som.
 

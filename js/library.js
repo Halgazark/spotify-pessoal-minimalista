@@ -2420,7 +2420,7 @@
     rebuild, changed, sorted, playable, available, getFile, rootOpens, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     any, shown, find, copies, twinsOf, alias, repoint, dropCopies, setApart, dirKey, album,
-    saveTrack, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
+    saveTrack, fileLyrics, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
     createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, undoPlaylist, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,
     suggest, search, recentSources, dailyMix, rediscover, exportBackup, importBackup, load, stats, trackId,
   });

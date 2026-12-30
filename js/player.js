@@ -833,6 +833,7 @@
     if (P.over && P.ctx && P.ctx.ids.some(ok)) return void round(true, { ask: true });
     P.over = false;
     if (!P.current) {
+      if (P.queue.some(ok)) return void next(); // nada tocou ainda, mas a pessoa já escolheu por onde começar
       const all = L.sorted([...L.tracks.keys()], 'artist');
       if (all.length) playContext(all, null, { type: 'songs', id: 'songs', name: 'Músicas' });
       return;

@@ -167,7 +167,7 @@ async function app({ phone = false, n = 6, secs = 3, early = null } = {}) {
     await g.until((k) => heard.includes(k), k, 'a música começar');
     if (!hide) return;
     await g.window('minimized');
-    ok(await g.js(() => document.hidden), 'a página devia estar escondida');
+    await hidden(g);
   };
   return Object.assign(g, { b });
 }
@@ -397,6 +397,11 @@ pc('a música que trava sem erro nenhum não fica muda para sempre: a tela diz o
   ok(s.n === 1 && !s.playing && s.at > 0.9, JSON.stringify(s));
 });
 
+// Escondida de verdade. Numa máquina lenta, o Chromium avisa a página um instante depois de trocar de aba.
+function hidden(g) {
+  return g.until(() => document.hidden, null, 'a página ficar escondida', 5000);
+}
+
 // Celular: o que o Chromium conta da sessão de mídia, com a Trilha atrás de outra aba.
 async function session(g) {
   const q = await g.b.page();
@@ -419,7 +424,7 @@ async function session(g) {
       await g.js((k) => play(k), k);
       await g.until((k) => heard.includes(k), k, 'a música começar');
       await q.front();
-      ok(await g.js(() => document.hidden), 'a página devia estar escondida');
+      await hidden(g);
     },
     hide: () => q.front(),
     states: () => q.js(() => log.join(' → ')),

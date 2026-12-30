@@ -1107,6 +1107,7 @@
     const from = { c: X.rect(center()), home: X.rect(body), was: X.spots() };
     if (!loaded()) UI.playCtx(current.ctx, { first: true, wait: !e.detail || inside || still.matches ? 0 : SCENE + F.LID + 2 * F.READ });
     else if (!P.isOn()) P.play();
+    if (!loaded()) return; // nada neste CD toca aqui: o aviso diz por quê, e o disco que está no aparelho continua
     if (inside) enter();
     else put({ byHand: e.pointerType === 'touch', from });
     if (!$('.cd-scene', fx)) F.skip();

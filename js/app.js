@@ -244,9 +244,10 @@
       UI.toast(u.plural(n, 'exemplo removido', 'exemplos removidos'));
     },
     'restore-demo': async () => {
+      const at = UI.route?.v;
       await V.demo.install();
       UI.toast('Músicas de exemplo de volta');
-      UI.go('inicio');
+      if (UI.route?.v === at) UI.go('inicio'); // demora um pouco: quem já foi para outra tela fica nela
     },
     'retro-period': (el) => UI.retroPeriod(el.dataset.id),
     'retro-save': () => UI.retroSave(),
