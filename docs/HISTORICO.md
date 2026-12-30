@@ -2046,4 +2046,11 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 
 **Verificação**
 
-@@V@@
+- Quatro forças foram comparadas em quatro capas: escura, clara, de cores fortes e preta com texto. A escolhida aparece em todas e deixa a capa e o título legíveis.
+- A luz some inteira antes de a caixa chegar ao lado: nenhuma caixa muda de tom quando a estante para.
+- Rodaram só os grupos que passam pela luz: `passagens`, `encarte`, `fluxo`, `ouvir-cd`, `modo-cd`, `verso` e `atualizacao`. Todos passaram. O resto do app é o da 2.5.
+- A estante, a caixa que abre e o disco foram filmados e olhados no celular e no computador, no claro e no escuro.
+
+**Limites da verificação**
+
+- A força foi escolhida em telas simuladas. Quem decide se ficou boa é a pessoa, no celular dela.
