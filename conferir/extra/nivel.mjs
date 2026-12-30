@@ -31,9 +31,9 @@ const r = await g.js(async () => {
   }
   const songs = [];
   for (const s of [...V.lib.tracks.values()].slice(0, 5)) {
-    const url = await V.lib.urlFor?.(s.id).catch(() => null);
-    if (!url) continue;
-    const bytes = await (await fetch(url)).arrayBuffer();
+    const f = await V.lib.getFile(s).catch(() => null) || await V.lib.getFile(s.id).catch(() => null);
+    if (!f) continue;
+    const bytes = await (f.file || f).arrayBuffer();
     const buf = await new OfflineAudioContext(1, 1, R).decodeAudioData(bytes);
     const [x, k, ph] = await render(Math.min(40, buf.duration), (c, o) => { const b = c.createBufferSource(); b.buffer = buf; b.connect(o); b.start(); });
     let e = 0, p = 0; for (const v of k) e += v * v; for (const v of x) p = Math.max(p, Math.abs(v));

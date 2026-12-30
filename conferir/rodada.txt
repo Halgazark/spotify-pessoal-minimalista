@@ -1,1 +1,2 @@
-testes f5cc37238f9c51f7d8b9d418ce4ff87a7cf7b149 v281 +nivel
+testes 441de402cb305f5c4affe7cee9e8c8d723d7460c v282 +nivel
+testes 441de402cb305f5c4affe7cee9e8c8d723d7460c v282 Sons do aparelho mais baixos, e nenhum ao passar os CDs (em prova)
