@@ -1224,6 +1224,7 @@
       // O que faltava lá chegou: a falha de antes já não explica nada (a não ser que o endereço de lá já aparecesse nela).
       if (rt.peerShow && show === '' && rt.lastFail && !(rt.lastFail.net && rt.lastFail.net.peer.includes('ip'))) rt.lastFail = null;
       rt.peerShow = show;
+      if (rt.peerOn === false && m.on === 1) allowResume(rt.session);
       rt.peerOn = m.on === 1 ? true : m.on === 0 ? false : null; // null: antes da 1.9.9
       if (m.want && after) {
         rt.wantAt = Math.max(rt.wantAt || 0, m.at);
@@ -1696,6 +1697,26 @@
       });
     });
   }
+  const downloading = (s) => !!s && !s.closed && s.recv.total > 0 && !s.myDone;
+  // A página pode ficar sem executar tarefas enquanto o celular grava o lote.
+  // O remetente também espera, inclusive depois de mandar o último bloco, até o “done”.
+  function idleLimit(s) {
+    if (s.ch?.readyState !== 'open') return 30000;
+    const background = (downloading(s) && document.hidden) ||
+      (s.sent.total > 0 && !s.peerDone && s.rt.peerOn === false);
+    return background ? 180000 : 60000;
+  }
+  // O relógio pode voltar antes de o navegador entregar os dados que ficaram
+  // na fila. Dê até 15 s para chegarem, sem renovar a espera a cada aviso.
+  function allowResume(s) {
+    if (!s || s.ch?.readyState !== 'open' || s.resuming === s.last) return;
+    if (!downloading(s) && !(s.sent.total > 0 && !s.peerDone)) return;
+    const now = Date.now();
+    if (now - s.last > 45000) {
+      s.resuming = s.last;
+      s.resumeUntil = now + 15000;
+    }
+  }
   function newSession(rt, initiator, sid) {
     const pc = new RTCPeerConnection({ iceServers: CFG.ice });
     const s = {
@@ -1755,7 +1776,8 @@
     s.timer = setInterval(() => {
       if (s.asking) return sendCtl(s, { t: 'wait' });
       if (!s.net.up) count(s);
-      if (Date.now() - s.last > (s.ch && s.ch.readyState === 'open' ? 60000 : 30000)) endSession(s, false, lost());
+      const now = Date.now();
+      if (now - s.last > idleLimit(s) && !(now < s.resumeUntil)) endSession(s, false, lost());
     }, 5000);
     tell();
     return s;
@@ -1827,6 +1849,7 @@
     });
     ch.addEventListener('close', () => endSession(s, s.myDone && s.peerDone, 'canal fechado'));
     ch.addEventListener('message', (e) => {
+      if (s.closed) return;
       s.last = Date.now();
       if (typeof e.data === 'string') {
         let m;
@@ -1848,9 +1871,11 @@
         if (!b) return;
         b.parts.push(e.data);
         b.got += e.data.byteLength;
+        // Uma coleção com muitas capas pode levar mais de dois minutos até a primeira faixa.
+        if ((b.kind === 'track' || b.kind === 'cover') && downloading(s) && V.nativo?.receiving && s.last - lastSignal >= 20000)
+          updateReceiving(true);
         if (b.kind === 'track') {
           s.recv.bytes += e.data.byteLength;
-          if (V.nativo?.receiving && Date.now() - lastSignal >= 20000) updateReceiving(true);
           progress(s);
         }
         if (b.got >= b.size) bigDone(s);
@@ -2188,14 +2213,17 @@
       flushPendArt();
       if (s.fix && !s.wantCovers.length) (s.fix = 0), L.changed(); // as telas mostram as capas que faltavam
     }
+    // Fora da tela, o Android pode demorar a gravar no IndexedDB. Evita acumular
+    // três áudios inteiros ou dezenas de capas na memória enquanto espera pelo disco.
+    const light = u.ANDROID && document.hidden;
     if (s.wantCovers.length) {
-      const ids = s.wantCovers.splice(0, 40);
+      const ids = s.wantCovers.splice(0, light ? 4 : 40);
       s.coverReq = new Set(ids);
       return sendCtl(s, { t: 'covers', ids });
     }
     if (s.inflight.size) return;
     if (s.want.length) {
-      const ids = s.want.splice(0, BATCH).map((x) => x.id);
+      const ids = s.want.splice(0, light ? 1 : BATCH).map((x) => x.id);
       for (const id of ids) s.inflight.add(id);
       return sendCtl(s, { t: 'get', ids });
     }
@@ -2314,6 +2342,8 @@
     progress(s);
   }
   function progress(s) {
+    // A gravação e o pedido do lote seguinte não dependem do desenho do progresso.
+    if (window.document?.hidden) return;
     if (S.ui.progress) S.ui.progress(s.pair, view(s));
     tell();
   }
@@ -2335,6 +2365,8 @@
     if (s.closed) return;
     s.closed = true;
     clearInterval(s.timer);
+    s.inBig = null; // só os arquivos inteiros já na fila de gravação ainda servem
+    s.outQ.length = 0;
     L.held.delete(s.held);
     try {
       if (s.ch) s.ch.close();
@@ -2476,6 +2508,11 @@
           if (away) return;
           updateReceiving(true);
           for (const rt of live.values()) {
+            const s = rt.session;
+            if (s && !document.hidden) {
+              allowResume(s);
+              progress(s);
+            }
             rt.pool.wake();
             if (rt.relays) hi(rt, false, renew(rt));
           }
@@ -2539,7 +2576,7 @@
     });
   // Recebendo músicas agora (as telas se redesenham com calma, como numa importação).
   Object.defineProperty(S, 'receiving', {
-    get: () => [...live.values()].some((rt) => rt.session && rt.session.recv.total > 0 && !rt.session.myDone && !rt.session.closed),
+    get: () => [...live.values()].some((rt) => downloading(rt.session)),
   });
   // fresh: larga uma tentativa que ainda não abriu e começa outra. A permissão que faltava chegou no
   // meio: o navegador já fechou o caminho daquela, e ela só terminaria em falha.

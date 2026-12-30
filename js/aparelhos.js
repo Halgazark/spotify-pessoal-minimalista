@@ -305,6 +305,15 @@
     const ex = S.ready ? S.excluded() : 0;
     if (ex) h += `<div class="set-row"><div><b>${u.plural(ex, 'música apagada aqui', 'músicas apagadas aqui')}</b><p class="d">Vieram de outro aparelho e você apagou daqui, então não voltam sozinhas.</p></div><button class="btn" data-act="sync-forget">Receber de novo</button></div>`;
     h += `<p class="muted sync-how">As músicas vão direto de um aparelho para o outro, com os dois abertos, de preferência no mesmo Wi-Fi. Curtidas, playlists, curvas do equalizador e escutas passam cifradas por servidores públicos da rede Nostr, que não conseguem ler nada: assim chegam mesmo que o outro aparelho esteja desligado.</p>`;
+    if (list.length && u.ANDROID && !V.nativo?.receiving && !V.amigos) {
+      h += `<details class="sync-how ez-how"><summary>Mudar para o APK Android${icon('right')}</summary>
+        <p>O app com a onda coral no fundo escuro pode receber músicas em segundo plano. Ele usa uma biblioteca separada. Mantenha a Trilha do navegador e confira se há espaço para outra cópia.</p>
+        <ol><li>Em Backup e dados, exporte o backup. Ele guarda playlists e histórico, sem o áudio.</li>
+        <li>Sincronize com o computador e confira nele as músicas que só estavam aqui. Espere essa etapa terminar com a Trilha na tela.</li>
+        <li>Instale o APK original <b>trilha-2.0-android.apk</b>. No computador, vá a Seus aparelhos e toque em Conectar outro aparelho.</li>
+        <li>No app novo, abra Seus aparelhos, toque em Ler código e escolha todas as músicas. Depois de começar a receber, você pode mudar de app.</li></ol>
+        <p>Confira as playlists e teste as músicas sem internet no app novo. Preserve os dados do navegador até ter certeza de que está tudo lá.</p></details>`;
+    }
     return h;
   }
   // O que muda a estrutura da seção (o resto se atualiza no lugar, sem tirar o foco de ninguém).
@@ -410,7 +419,9 @@
     const { id } = transfer;
     const result = await UI.dialog({
       title: 'Transferência de músicas', cls: 'sync-detail',
-      body: '<p></p><div class="meter" role="progressbar" aria-label="Progresso"><i></i></div><p class="pair-note">Deixe a Trilha aberta nos dois aparelhos.</p>',
+      body: `<p></p><div class="meter" role="progressbar" aria-label="Progresso"><i></i></div><p class="pair-note">${receiving(transfer.session) && u.ANDROID
+        ? V.nativo?.receiving ? 'Você pode mudar de app. Mantenha a Trilha aberta nos dois aparelhos.' : 'O navegador pode pausar a transferência em segundo plano. Se isso acontecer, volte à Trilha para continuar.'
+        : 'Deixe a Trilha aberta nos dois aparelhos.'}</p>`,
       actions: [{ label: 'Parar', value: 'stop' }, { label: 'Fechar', primary: true }],
       onOpen(box, close) {
         detail = { id, box, close };

@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.3](docs/HISTORICO.md#versão-283)**
+**Atualização para a [2.8.4](docs/HISTORICO.md#versão-284)**
+
+Com o celular Android em segundo plano, a Trilha pede uma música por vez e dá mais tempo para o celular responder. Se o Chrome suspender a página, volte à Trilha para continuar. Em **Ajustes → Seus aparelhos**, veja como mudar para o APK mantendo a biblioteca do navegador.
+
+**Na [2.8.3](docs/HISTORICO.md#versão-283)**
 
 Corrige o que uma revisão do app inteiro encontrou. O principal: uma música corrigida no computador aparecia duas vezes no celular e podia sumir de uma playlist. Agora a versão corrigida entra no lugar da antiga. Atualize os dois aparelhos.
 
@@ -171,13 +175,15 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 **Por que o símbolo do Chrome aparece no primeiro:** o Android mostra o símbolo do app que toca o som, e quem toca é o Chrome, com o símbolo dele escrito no próprio código. Nem o site nem o APK conseguem trocar. O Google começou a mudar isso em dezembro de 2026 ([o código](https://github.com/chromium/chromium/commit/15798ff4119e138f5a36b3420c310d136ab5b0ce)), sem data para chegar aos celulares. Quem preferir esperar pode ficar com o primeiro.
 
-**Para trocar de um app que fica ao lado** (o `trilha.apk` ou a edição independente)
+**Para passar do Chrome, do app instalado pelo navegador ou de outra edição para o APK**
+
+No celular atual, use **Ajustes → Backup e dados → Exportar backup**. O JSON guarda playlists, curtidas, histórico e curvas. O áudio fica fora do arquivo. Antes de mudar, deixe a Trilha na tela, sincronize com o computador e confira se as músicas exclusivas do celular chegaram lá. No computador, em **Ajustes → Seus aparelhos**, escolha trazer todas as músicas do celular. Se faltar alguma, mantenha a cópia original até resolver.
 
 1. Confira se o celular tem espaço para uma segunda cópia das músicas: até o passo 5, elas ficam nos dois apps.
 2. Instale o `trilha-2.0-android.apk` (abaixo). O antigo continua funcionando. O ícone diz qual é qual: no novo, a onda é coral num fundo escuro; no `trilha.apk`, branca no coral. O da edição independente é igual ao do novo, e o que muda é o nome, com o número.
 3. No computador, **Ajustes → Seus aparelhos → Conectar outro aparelho** mostra o código. No app novo, **Ajustes → Seus aparelhos → Ler código**. Leia por dentro do app novo: pela câmera do celular, o link pode abrir a Trilha antiga.
 4. Deixe os dois abertos, no mesmo Wi-Fi, até as músicas passarem. Curtidas, playlists, contagens, as curvas do equalizador e a Retrospectiva vêm junto.
-5. Com tudo no app novo, abra a Trilha **antiga** uma última vez, com a do computador aberta, por um minuto: as últimas curtidas e escutas dela passam. Depois libere o espaço das músicas repetidas: nela mesma, **Ajustes → Backup e dados → Limpar biblioteca**. Isso apaga só a cópia dela e a desconecta; o computador e o app novo não perdem nada. Depois, pode desinstalar a antiga: é a que ficou sem as suas músicas. Abra antes para ter certeza.
+5. Confira o total de músicas, as curtidas e as playlists. Desligue a internet e toque no app novo algumas faixas, incluindo as que antes só existiam no celular. Mantenha o app antigo e os dados do Chrome até confirmar que está tudo lá. Você pode usar o novo sem apagar o antigo.
 
 **Sobre o `trilha.apk`**
 

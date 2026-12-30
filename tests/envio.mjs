@@ -3,7 +3,7 @@
 //
 //   python3 tests/make_fixtures.py /tmp/trilha-fixtures    (uma vez; precisa do ffmpeg)
 //   FIXTURES=/tmp/trilha-fixtures node tests/envio.mjs
-//   FIXTURES=/tmp/trilha-fixtures node tests/envio.mjs segundo-plano   (só a queda induzida, sem UDP)
+//   FIXTURES=/tmp/trilha-fixtures node tests/envio.mjs segundo-plano   (segundo plano no Chrome e no APK, sem UDP)
 //   CAPTURAS=pasta …   guarda fotos das telas
 //
 // A sincronização inteira (curtidas, playlists, escutas, "Parar", relays que caem) fica em aparelhos.mjs.
@@ -375,6 +375,66 @@ if (!process.argv.includes('segundo-plano')) {
   await Promise.all([qualidade(), ilegivel(), cheio('cota')]);
   await Promise.all([cheio('disco'), cheio('letra'), noMeio()]);
 }
+// No Android pelo navegador não há ponte com o serviço do APK. Segura a gravação de
+// uma faixa e adianta só a verificação de inatividade, sem esperar 75 s de verdade.
+async function navegadorOculto() {
+  const observe = () => {
+    const interval = window.setInterval;
+    window.__checks = [];
+    window.setInterval = (fn, ms, ...args) => {
+      if (ms === 5000) window.__checks.push(fn);
+      return interval(fn, ms, ...args);
+    };
+  };
+  const { pc, cel, join, close } = await pair('Chrome em segundo plano', { canal: canalSimulado(), onPc: observe, onPhone: observe });
+  await cel.step('os dois fora da tela, gravação lenta no celular e a mesma conexão até a última música', async () => {
+    await cel.js(() => {
+      const put = V.store.put;
+      V.store.put = async (...args) => {
+        if (args[0] === 'media' && !window.__continue) await new Promise(r => window.__continue = r);
+        return put(...args);
+      };
+    });
+    await join();
+    await cel.until(() => !!window.__continue && V.sync.receiving, null, 'começar a gravar', 15000);
+    ok(await cel.js(() => V.u.ANDROID && !V.nativo.on), 'precisa ser o Android pelo navegador');
+    await cel.js(() => {
+      window.__lots = [];
+      for (const c of window.__canais.values()) {
+        const send = c.canal.send;
+        c.canal.send = (d) => {
+          const m = typeof d === 'string' && JSON.parse(d);
+          if (m.t === 'get') window.__lots.push(m.ids.length);
+          send(d);
+        };
+      }
+    });
+    for (const g of [cel, pc]) await g.js(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
+      Object.defineProperty(document, 'hidden', { value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await pc.until(() => V.sync.list()[0].front === false, null, 'computador saber que o celular saiu da tela');
+    for (const g of [pc, cel]) {
+      const alive = await g.js(() => {
+        const now = Date.now;
+        try {
+          Date.now = () => now() + 75000;
+          for (const check of window.__checks) check();
+        } finally { Date.now = now; }
+        return !!window.__checks.length && !!V.sync.list()[0].session;
+      });
+      ok(alive, 'desistiu enquanto o celular gravava');
+    }
+    await cel.js(() => window.__continue());
+    await arrive(cel, N);
+    const r = await cel.js(async () => [document.hidden, window.__lots.length, Math.max(...window.__lots), (await V.store.all('media')).length]);
+    eq(r, [true, N - 3, 1, N], 'um arquivo por vez após o primeiro lote, sem repetir ou perder músicas');
+    ok(await pc.js(() => document.hidden && !V.sync.list()[0].fail), 'falha no computador');
+  });
+  await close();
+}
+await navegadorOculto();
 await segundoPlano(false);
 await segundoPlano(true);
 await t.done();

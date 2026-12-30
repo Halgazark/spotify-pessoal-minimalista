@@ -2244,3 +2244,15 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 **Verificação.** `tests/sync.test.mjs` ganhou 11 conferências, e `tests/revisao-283.mjs` é nova; as duas falham na 2.8.2. A bateria inteira, e `aparelhos` com a 2.8.2 em cada um dos lados.
 
 **O que não foi.** Um celular de verdade, com fone sem fio e tela bloqueada, um iPhone e o Safari.
+
+## Versão 2.8.4
+
+**Receber com a Trilha fora da tela.** O recebimento no celular instalado pelo Chrome podia parar ao trocar de app. O computador desistia depois de um minuto sem resposta mesmo quando sabia que o celular estava em segundo plano. Agora, durante a transferência, os dois toleram até três minutos de silêncio com o destinatário fora da tela. Quando a página volta, a Trilha dá até 15 segundos para o navegador entregar os blocos pendentes. Se o canal realmente fechar, a reconexão segue como antes.
+
+- O Android fora da tela pede uma música ou quatro capas por lote para reduzir a memória ocupada enquanto aguarda a gravação. A transferência continua sem redesenhar o progresso a cada bloco. No APK com a ponte 2.2, os dados das capas também renovam a proteção enquanto há faixas para receber.
+- No navegador do Android, a janela de progresso explica a pausa do navegador. Na edição pessoal, em Seus aparelhos, um guia mostra como passar para o APK usando o computador e preservando a biblioteca antiga. O JSON de backup não inclui áudio.
+- O Chrome ainda pode congelar ou descartar a página. A Trilha não consegue executar a transferência durante um congelamento. Uma faixa incompleta pode recomeçar quando os aparelhos se reencontram. Nenhuma mensagem nova no protocolo ou na ponte do Android.
+
+**Conferência.** Passaram as 13 suítes de lógica. No Chromium, passaram aparelhos, envio, duas cópias, ponte nativa, atualização, conexão e os grupos de avisos e telas de situações. O novo caso de envio simula os dois documentos ocultos, uma gravação pendente e 75 segundos de inatividade. Verifica a mesma sessão e 21 arquivos gravados. Em outra conferência, os 21 áudios, uma curtida e uma playlist passaram do perfil do navegador para o computador e dele para um terceiro perfil com a ponte do APK simulada. As somas SHA-256 dos áudios coincidiram e a biblioteca de origem permaneceu intacta.
+
+**Limites do teste.** O ambiente não abriu o WebRTC direto. Os testes de transferência usaram o canal local simulado e o IndexedDB do Chromium. A suspensão real do Chrome no Android, o Wi-Fi entre aparelhos físicos e o comportamento com a tela bloqueada ainda precisam de verificação.
