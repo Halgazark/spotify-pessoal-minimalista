@@ -2691,8 +2691,8 @@ body:has(#layer > .scrim) .toasts { bottom: auto; top: calc(env(safe-area-inset-
   .bar-lane { display: block; flex: 1; min-width: 0; }
   .bar-song, .bar-ghost { display: flex; align-items: center; }
   .bar-meta { flex: 1; min-width: 0; }
-  /* No gesto, a música que sai passa pela borda da tela, e a que entra aparece antes dos botões (ui.js). */
-  .bar.swiping .bar-lane { clip-path: inset(-12px 0 -12px -8px); }
+  /* No gesto, a música que sai passa pela borda da tela, e a que entra surge antes dos botões, sem um corte seco (ui.js). */
+  .bar.swiping .bar-lane { margin-left: -8px; padding-left: 8px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 14px), #0000); mask-image: linear-gradient(90deg, #000 calc(100% - 14px), #0000); }
   .bar.swiping .bar-song { position: relative; will-change: translate; }
   .bar.swiping .bar-song > * { pointer-events: none; }
   .bar-ghost { position: absolute; top: 0; bottom: 0; width: 100%; }
