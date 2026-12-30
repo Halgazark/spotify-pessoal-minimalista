@@ -1,3 +1,5 @@
 filmes bcf323c892ac6050481eb5cc376e11aef1245e48 v26 classica
 filmes a9ca4ad3aaf3e74a6581e5550118f982009cdcff v251 classica
 testes bcf323c892ac6050481eb5cc376e11aef1245e48 v26 situacoes
+testes a9ca4ad3aaf3e74a6581e5550118f982009cdcff v251 situacoes
+testes bcf323c892ac6050481eb5cc376e11aef1245e48 v26b situacoes
