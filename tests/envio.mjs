@@ -111,7 +111,7 @@ async function qualidade() {
     await cel.until(() => [...V.lib.playlists.values()].some((p) => p.name === 'Do computador' && p.ids.length === 5) && [...V.lib.tracks.values()].filter((x) => x.liked).length === 3, null, 'o celular receber as curtidas e a playlist', 20000);
     const antes = await tem(pc);
     await cel.js(() => void V.ui.go('ajustes'));
-    await cel.p.click('#erase-set summary');
+    await cel.p.click('.set-list [data-id=backup]');
     await cel.p.locator('[data-act="clear-all"]').click();
     await cel.p.locator('#layer .dlg button', { hasText: 'Limpar tudo' }).click();
     await cel.toast('Biblioteca limpa');

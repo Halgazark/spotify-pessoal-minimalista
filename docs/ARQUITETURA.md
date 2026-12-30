@@ -677,7 +677,7 @@ Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macO
 - **Abrir arquivos** (`file_handlers`): `.mp3`, `.flac`, `.m4a`, `.m4b`, `.aac`, `.ogg`, `.oga`, `.opus`, `.wav`, `.wave` e `.weba`. Ficam de fora `.mp4` e `.webm`, que costumam ser vídeo.
 - `launch_handler: { client_mode: 'focus-existing' }`: com o app aberto, abrir uma música ou um atalho reaproveita a janela (senão haveria dois players tocando juntos). O que chega vai para o `launchQueue`.
 
-### 13.4 Instalar (Ajustes → Aplicativo)
+### 13.4 Instalar (Ajustes → Aplicativo e sobre)
 
 A seção `#desk-set` tem dois corpos: `#desk-body` (app do Claude, `platform.js`) e `#pwa-body` (`pwa.js`). Ela só aparece se um dos dois tiver conteúdo. `pwa.js` pinta `#pwa-body` no `settings-mounted` e de novo quando o estado muda:
 
@@ -732,7 +732,7 @@ O mesmo app fica em dois endereços, cada um com a própria biblioteca (13.6):
 - **Só o `index.html` é diferente.** `site_dos_amigos()`, em `tools/empacotar.py`, troca o `<link rel="canonical">` pelo endereço de lá e põe, na mesma altura, `<meta name="edicao" content="amigos">` e as metas do cartão do link, copiadas da página de entrada. Os outros arquivos vão iguais, byte por byte, e o grupo `pacote` de `tests/amigos.mjs` confere.
 - **`js/util.js` lê os dois:** `V.site` (o endereço, com a barra no fim) e `V.amigos`. Não escreva o endereço em outro arquivo, nem o tire de `location`: por `file://`, dentro do artefato e num servidor local, a página não está no site, e os textos mandam justamente para ele.
 - **Quem usa `V.site`:** os textos de `js/aparelhos.js` que mandam abrir pelo site, o link do convite de quem não está num endereço `https` (`CFG.site`, em `js/sync.js`) e a linha de ajuda do Sobre.
-- **Quem usa `V.amigos`:** `V.art.keeps` (14.4) e a linha de ajuda em Ajustes → Sobre, que leva à página de entrada.
+- **Quem usa `V.amigos`:** `V.art.keeps` (14.4) e a linha de ajuda em Ajustes → Aplicativo e sobre, que leva à página de entrada.
 - **A página de entrada** (`amigos/index.html`) é um arquivo só, com o CSS e o script dentro, e não carrega nada do app além da fonte, dos ícones e do manifesto, que ela busca em `app/`. Com o manifesto, quem instala a partir dela ganha o ícone que abre em `/app/`.
 - **O service worker só cuida de `/app/`.** Sem internet, o app instalado abre, e a página de entrada não.
 - **As telas da página saem do próprio app,** com os álbuns de exemplo: `node tools/telas.mjs` refaz `amigos/img/`. Mudou o visual do app? Rode de novo.
@@ -942,7 +942,7 @@ A trava da caixa, o disco que solta e assenta, o motor, a lente, as teclas, o fr
 
 **A chave vem desligada** porque o maior risco não se resolve daqui: num Android, a página passa a ter duas saídas de som, e a segunda pode pausar a música, mudar o volume dela ou tirá-la da notificação. A especificação da Audio Session dá a um `AudioContext` o tipo "ambient", que se mistura aos outros sons, mas há um relato de um WebView do Android que tomou o som para si (`docs/REFERENCIAS.md`). **Para provar, num celular de verdade,** com a Trilha no Chrome e depois no app para Android:
 
-1. ligue **Ajustes → Sons do aparelho**, ponha uma música para tocar e bloqueie a tela: anote o volume e o que a notificação mostra;
+1. ligue **Ajustes → Interface e Modo CD → Sons do aparelho**, ponha uma música para tocar e bloqueie a tela: anote o volume e o que a notificação mostra;
 2. no Modo CD, ponha outro CD para tocar, pelo alto-falante e com um fone Bluetooth. Os sons acabam antes da primeira nota, e a música sai no volume de sempre;
 3. pause e toque várias vezes, depressa e devagar. Ela volta sempre do mesmo ponto;
 4. durante os sons e depois deles, a notificação e a tela bloqueada continuam com a música e com os botões;

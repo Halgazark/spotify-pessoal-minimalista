@@ -209,7 +209,7 @@
       UI.settings.webArt = false;
       saveSettings();
       artAnswered();
-      UI.toast('Tudo bem. Dá para ligar depois em Ajustes, em “Fotos e capas”.', { ms: 5000 });
+      UI.toast('Tudo bem. Dá para ligar depois em Ajustes, em “Fotos e rótulos de CD”.', { ms: 5000 });
     },
     'art-again': () => {
       if (V.art.running) return UI.toast('A busca já está em andamento.');

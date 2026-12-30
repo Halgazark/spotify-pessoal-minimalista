@@ -333,7 +333,7 @@
   // play-error, play-skip, play-stop, play-end, play-nap, permission, view, settings-mounted, e os da sincronização entre
   // aparelhos (listen, removed, art-set, listening-cleared, backup-restored, sync, synced, rede). Tabela completa no AGENTS.md.
   const bus = new EventTarget();
-  // A versão da Trilha: Ajustes → Sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
+  // A versão da Trilha: Ajustes → Aplicativo e sobre, o "estou aqui" aos aparelhos conectados e "Copiar detalhes".
   V.versao = '2.7';
   // O endereço do site desta edição, e se ela é a dos amigos. Os dois ficam no index.html, o único arquivo do app que
   // tools/empacotar.py --site muda na cópia que vai para o site deles. Nos testes sem página, ficam vazios.

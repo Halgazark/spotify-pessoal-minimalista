@@ -271,7 +271,7 @@ async function computador() {
 
   await step('“Ver atalhos”, em Ajustes, abre a lista, e o foco volta para o botão', async () => {
     await p.click('.side [data-nav="ajustes"]');
-    await p.click('#keys-set summary');
+    await p.click('.set-list [data-id=about]');
     await p.click('[data-act="keys"]');
     await p.waitForSelector('.dlg h2:text-is("Atalhos de teclado")');
     await p.keyboard.press('Escape');

@@ -874,7 +874,7 @@
     try {
       const go = direct || await UI.dialog({
         title: 'Conectar aparelhos?',
-        body: `<p>Este link conecta este aparelho ao que mostrou o código, como o seu computador. Conectados, os dois passam a ter as mesmas curtidas, playlists, curvas do equalizador e estatísticas, e você escolhe quais músicas trazer de lá.</p><p>Se o outro aparelho for de outra pessoa, cancele: ${MIX}</p>${V.pwa.homeFirst() ? '<p>Por este link, as músicas vão ficar só nesta aba do navegador. Para usar a Trilha pela Tela de Início, instale antes (veja como em Ajustes → Aplicativo) e conecte por lá.</p>' : ''}`,
+        body: `<p>Este link conecta este aparelho ao que mostrou o código, como o seu computador. Conectados, os dois passam a ter as mesmas curtidas, playlists, curvas do equalizador e estatísticas, e você escolhe quais músicas trazer de lá.</p><p>Se o outro aparelho for de outra pessoa, cancele: ${MIX}</p>${V.pwa.homeFirst() ? '<p>Por este link, as músicas vão ficar só nesta aba do navegador. Para usar a Trilha pela Tela de Início, instale antes (veja como em Ajustes → Aplicativo e sobre) e conecte por lá.</p>' : ''}`,
         actions: [
           { label: 'Cancelar', value: false },
           { label: 'Conectar', primary: true, value: true },

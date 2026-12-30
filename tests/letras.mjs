@@ -220,7 +220,7 @@ async function computador() {
 
   await g.step('Ajustes: o resumo, “Procurar de novo”, desligar e ligar', async () => {
     await g.js(() => (V.ui.closeNp(), V.ui.go('ajustes')));
-    await g.p.click('#lyr-set summary');
+    await g.p.click('.set-list [data-id=lyr]');
     await g.p.waitForSelector('#lyr-set');
     const status = () => g.js(() => document.querySelector('#lyr-status').textContent);
     ok(/3 músicas com letra que acompanha, 2 só com o texto, 1 sem letra\./.test(await status()), 'resumo: ' + (await status()));
@@ -478,6 +478,7 @@ async function dentro() {
     await g.p.goto(`http://127.0.0.1:${t.port}/__iframe.html`);
     const f = await (await g.p.waitForSelector('iframe')).contentFrame();
     await f.waitForSelector('html.ready', { timeout: 30000 });
+    await f.click('.set-list [data-id=lyr]');
     await f.waitForSelector('#lyr-set');
     const s = await f.evaluate(() => [V.letras.available, !!document.querySelector('#lyr-set [data-act="toggle-lyr"]'), document.querySelector('#lyr-set').textContent]);
     ok(!s[0] && !s[1] && /use o site ou o app instalado/.test(s[2]), 'Ajustes: ' + JSON.stringify(s));

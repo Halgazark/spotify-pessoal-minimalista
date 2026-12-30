@@ -2,7 +2,7 @@
  * App instalável (PWA), quando a Trilha é servida por https: celular (Android e iPhone) e
  * computador (Windows, macOS, Linux).
  *   - registra o service worker (sw.js), que guarda os arquivos do app para abrir sem internet;
- *   - mostra em Ajustes → Aplicativo como instalar: botão "Instalar" (Chrome e Edge) ou o
+ *   - mostra em Ajustes → Aplicativo e sobre como instalar: botão "Instalar" (Chrome e Edge) ou o
  *     caminho no Safari do iPhone, com os avisos sobre a biblioteca à parte e a tela bloqueada;
  *   - no iPhone, ensina a instalar antes de adicionar as primeiras músicas (askHome);
  *   - recebe as músicas abertas pelo sistema ("Abrir com → Trilha" no Windows e no macOS) e os

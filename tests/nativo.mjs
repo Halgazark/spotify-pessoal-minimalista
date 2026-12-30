@@ -172,7 +172,7 @@ await g.step('o Voltar fecha um menu, um diálogo e a tela cheia do player, uma 
   ok(!(await back()), 'pediu para sair com o player aberto');
   const c = await vis();
   ok(!c.np && c.v === 'ajustes', JSON.stringify(c));
-  await g.js(() => V.ui.menu(document.querySelector('#view button'), [{ label: 'Um', run() {} }, { label: 'Dois', run() {} }], 'Menu'));
+  await g.js(() => V.ui.menu(document.querySelector('#view .set-go'), [{ label: 'Um', run() {} }, { label: 'Dois', run() {} }], 'Menu'));
   await g.p.waitForTimeout(250);
   ok(await g.js(() => !!document.querySelector('#layer .menu')), 'o menu não abriu');
   ok(!(await back()) && !(await g.js(() => !!document.querySelector('#layer .menu'))), 'o menu não fechou');
