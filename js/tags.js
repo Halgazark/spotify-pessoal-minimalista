@@ -237,7 +237,7 @@
     setNum(meta, 'track', text('TRCK', 'TRK'));
     setNum(meta, 'disc', text('TPOS', 'TPA'));
     const g = texts('TCON', 'TCO').map(genreName).filter(Boolean);
-    if (g.length) meta.genre = g[0];
+    if (g.length) meta.genre = [...new Set(g)].join('; ');
     if (text('TCMP', 'TCP') === '1') meta.compilation = true;
 
     for (const f of fr.TXXX || fr.TXX || []) {
@@ -433,7 +433,7 @@
     setNum(meta, 'track', one('TRACKNUMBER', 'TRACK'), one('TRACKTOTAL', 'TOTALTRACKS'));
     setNum(meta, 'disc', one('DISCNUMBER', 'DISC'), one('DISCTOTAL', 'TOTALDISCS'));
     const g = all('GENRE').map(genreName).filter(Boolean);
-    if (g.length) meta.genre = g[0];
+    if (g.length) meta.genre = [...new Set(g)].join('; ');
     if (one('COMPILATION') === '1') meta.compilation = true;
     meta.lyrics = one('LYRICS', 'UNSYNCEDLYRICS', 'UNSYNCED LYRICS', 'UNSYNCED_LYRICS') || meta.lyrics;
     const rt = one('REPLAYGAIN_TRACK_GAIN');
@@ -574,15 +574,16 @@
       p += size;
     }
     if (!datas.length) return;
+    const values = () => datas.map(({ type, d }) => (type === 2 ? D.be.decode(d) : D.utf8.decode(d)).replace(/\0+$/, '').trim()).filter(Boolean);
     const d0 = datas[0].d;
     const txt = () => (datas[0].type === 2 ? D.be.decode(d0) : D.utf8.decode(d0)).replace(/\0+$/, '').trim();
     switch (key) {
       case '\u00a9nam': meta.title = txt(); break;
-      case '\u00a9ART': if (txt()) meta.artists = [txt()]; break;
+      case '\u00a9ART': meta.artists = values(); break;
       case 'aART': meta.albumArtist = txt(); break;
       case '\u00a9alb': meta.album = txt(); break;
       case '\u00a9day': meta.year = yearOf(txt()); break;
-      case '\u00a9gen': meta.genre = txt(); break;
+      case '\u00a9gen': meta.genre = values().join('; '); break;
       case 'gnre': if (d0.length >= 2 && !meta.genre) meta.genre = GENRES[u16be(d0, 0) - 1] || ''; break;
       case 'trkn':
         if (d0.length >= 6) { meta.track = u16be(d0, 2); if (u16be(d0, 4)) meta.trackTotal = u16be(d0, 4); }

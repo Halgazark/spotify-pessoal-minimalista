@@ -194,6 +194,7 @@
     C.active = false;
     if (C.dormant) return void queue(); // já estava parada (segurava a vez por um instante): volta para a fila
     C.dormant = true;
+    V.montar?.hearStop(true);
     const P = V.player;
     try {
       if (P && P.isOn && P.isOn()) P.pause(); // vale também para a que ainda está abrindo

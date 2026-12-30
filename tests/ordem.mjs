@@ -81,7 +81,11 @@ async function contas() {
       const sorted = (l) => [...l].sort().join();
       for (let i = 0; i < 4000; i++) {
         const n = m.queue.length;
-        const total = n + m.rest.length;
+        // A ordem completa preserva o lugar de quem foi posto na fila. Se sair da fila
+        // antes de tocar, volta a aparecer ali. Só a projeção visível recebe comandos.
+        const visible = () => m.rest.map((id, j) => j).filter((j) => !P.shuffle || !m.queue.includes(m.rest[j]));
+        const indices = visible();
+        const total = n + indices.length;
         const op = rnd(12);
         let what = '';
         if (op === 0 && !rnd(4)) (m = fresh()), (what = 'outra lista');
@@ -96,35 +100,35 @@ async function contas() {
           // O aleatório refaz o resto: uma vez cada música do contexto, menos a atual e as tiradas à mão.
           const want = [...new Set(P.ctx.ids)].filter((id) => id !== m.now && !m.out.has(id));
           P.setShuffle(!P.shuffle);
-          const rest = P.upcoming(Infinity).next;
+          const rest = P.ctx.order.slice(P.ctx.pos + 1).map((j) => P.ctx.ids[j]);
           if (P.shuffle && sorted(rest) !== sorted(want)) return `${i}: o aleatório perdeu ou repetiu alguma`;
           m.rest = rest;
           what = 'aleatório';
         } else if (op <= 6 && total) {
           const k = rnd(total);
           P.removeAhead(k);
-          k < n ? m.queue.splice(k, 1) : m.out.add(m.rest.splice(k - n, 1)[0]);
+          k < n ? m.queue.splice(k, 1) : m.out.add(m.rest.splice(indices[k - n], 1)[0]);
           what = `tirar ${k} de ${total}`;
         } else {
           const [a, b] = [rnd(total + 2) - 1, rnd(total + 2) - 1]; // também fora da lista: não pode fazer nada
           P.moveAhead(a, b);
           what = `mover ${a} para ${b} (fila ${n}, total ${total})`;
-          if (P.shuffle && a >= 0 && a < n && b >= n && b < total) {
-            // Da fila para o resto, no aleatório: a que já esperava a vez é que muda de lugar.
-            const [id] = m.queue.splice(a, 1);
-            const p = m.rest.indexOf(id);
-            if (p >= 0) m.rest.splice(p, 1);
-            m.rest.splice(b - (n - 1) - (p >= 0 && p < b - (n - 1)), 0, id);
-          } else if (a !== b && a >= 0 && b >= 0 && a < total && b < total) {
-            const l = [...m.queue, ...m.rest];
-            l.splice(b, 0, l.splice(a, 1)[0]);
-            const q = n - (a < n) + (b < n); // quantas ficam na fila
-            (m.queue = l.slice(0, q)), (m.rest = l.slice(q));
+          if (a !== b && a >= 0 && b >= 0 && a < total && b < total) {
+            if (a < n && b < n) m.queue.splice(b, 0, m.queue.splice(a, 1)[0]);
+            else if (a >= n && b >= n) m.rest.splice(indices[b - n], 0, m.rest.splice(indices[a - n], 1)[0]);
+            else if (a >= n) m.queue.splice(b, 0, m.rest.splice(indices[a - n], 1)[0]);
+            else {
+              const id = m.queue.splice(a, 1)[0];
+              const at = indices[b - n] + 1;
+              const old = P.shuffle ? m.rest.indexOf(id) : -1;
+              if (old >= 0) m.rest.splice(old, 1);
+              m.rest.splice(at - (old >= 0 && old < at), 0, id);
+            }
           }
         }
         const up = P.upcoming(Infinity);
         const c = P.ctx;
-        if (up.queue.join() !== m.queue.join() || up.next.join() !== m.rest.join()) return `${i}, ${what}: a lista saiu diferente`;
+        if (up.queue.join() !== m.queue.join() || up.next.join() !== visible().map((j) => m.rest[j]).join()) return `${i}, ${what}: a lista saiu diferente`;
         if (c.ids.length !== c.order.length || sorted(c.order) !== sorted([...c.ids.keys()]) || c.ids[c.order[c.pos]] !== m.now) return `${i}, ${what}: o contexto ficou torto`;
       }
       return '';
@@ -748,7 +752,9 @@ async function aleatorio() {
         const extra = now.filter((id) => played.has(id) && !redo.includes(id));
         if (extra.length) return `${i}, ${what}: ${extra} já tocou e está em "A seguir"`;
         if (new Set(now).size !== now.length) return `${i}, ${what}: repetida em "A seguir"`;
-        const lost = ids.filter((id) => !played.has(id) && !out.has(id) && !now.includes(id));
+        const manual = P.upcoming(Infinity).queue;
+        if (now.some((id) => manual.includes(id))) return i + ': duplicada na fila e no contexto';
+        const lost = ids.filter((id) => !played.has(id) && !out.has(id) && !now.includes(id) && !manual.includes(id));
         if (lost.length) return `${i}, ${what}: ${lost} se perdeu`;
       }
       return turns > 20 ? '' : `só ${turns} voltas`;

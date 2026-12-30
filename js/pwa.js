@@ -133,8 +133,8 @@
     const { audio } = L.classify(entries);
     const job = await UI.importFlow(entries);
     if (!job || job.cancel) return;
-    const at = (id) => L.shown(job.same.get(id) || id); // um arquivo idêntico a outro daqui não entra: toca o que já estava
-    const ids = [...new Set(audio.map((e) => at(L.trackId(e.path, e.file.size, e.path.includes('/')))))].filter((id) => L.tracks.has(id));
+    // Dois arquivos na mesma abertura podem ter o mesmo nome e tamanho.
+    const ids = [...new Set(audio.map((e) => job.accepted.get(e)).filter(Boolean).map((id) => L.shown(id)))].filter((id) => L.tracks.has(id));
     if (ids.length) P.playContext(ids, 0, { type: 'songs', id: 'songs', name: 'Músicas' });
   }
   async function onLaunch(params) {
@@ -145,6 +145,8 @@
           if (h.kind === 'file') files.push(await h.getFile());
         } catch {}
       }
+      const missing = params.files.length - files.length;
+      if (missing) UI.toast(files.length ? 'Alguns arquivos não abriram. Selecione de novo os que faltaram.' : 'Não consegui abrir os arquivos. Selecione as músicas de novo.');
       if (!files.length) return;
       // Esta janela estava parada (outra cópia da Trilha tinha a vez, copias.js): toma a vez e abre as
       // músicas depois de recarregar, guardadas até lá.
@@ -161,7 +163,10 @@
         return;
       }
       const v = hash.slice(1);
-      if (UI.TOP.includes(v) && (!UI.route || UI.route.v !== v)) UI.go(v);
+      if (UI.TOP.includes(v)) {
+        UI.closeNp();
+        UI.go(v, { page: true });
+      }
     }
   }
   // Chamado pelo app.js depois de abrir a biblioteca: o que chegou antes espera na fila do navegador.

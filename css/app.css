@@ -1702,7 +1702,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
    do lado não vê a janela, só o quarto escuro: fica sem a faixa, que custaria uma camada por caixa. */
 /* A tampa cobre a caixa toda, também a lombada, e a luz atravessa as duas. A folga evita os cantos redondos. */
 .cd-glare { position: absolute; inset: .6%; overflow: hidden; pointer-events: none; }
-.cd-glare > canvas { position: absolute; top: 0; left: -162.05%; width: 432.4%; height: 100%; will-change: transform; } /* 4,8 capas, com a da caixa no meio */
+.cd-glare > canvas { position: absolute; top: 0; left: -172.86%; width: 454.02%; height: 100%; will-change: transform; } /* 5,04 capas, com a da caixa no meio */
 .cd-case:not([data-offset="0"], .lit) .cd-glare { background: rgb(10 16 28 / 7.5%); }
 .cd-case:not([data-offset="0"], .lit) .cd-glare > canvas { visibility: hidden; }
 .cd-plastic > :is(.cover, .mosaic) { position: absolute; left: 9.6%; top: 1.1%; width: 89%; height: 97.8%; border-radius: 0; object-fit: cover; }

@@ -227,7 +227,7 @@
       case 'liked':
         return { ids: likedIds(), src: { type, id: 'liked', name: 'Curtidas' } };
       case 'mix':
-        return { ids: L.dailyMix(), src: { type, id: 'mix', name: 'Mix do dia' } };
+        return { ids: (UI.route?.v === 'mix' && [...UI.lists].find((l) => l.o.src?.type === 'mix')?.ids) || L.dailyMix(), src: { type, id: 'mix', name: 'Mix do dia' } };
       case 'genre': {
         const g = L.genres.get(id);
         return g && { ids: L.sorted(g.tracks, 'artist'), src: { type, id, name: g.name } };
@@ -1216,21 +1216,18 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     return p;
   }
   // Devolve à playlist o que saiu, no lugar de antes, sem perder o que mudou nela desde então.
-  function putBack(pid, before, gone) {
-    const p = L.playlists.get(pid);
-    if (!p) return;
-    const now = new Set(p.ids);
-    const was = new Set(before);
-    L.setPlaylistIds(pid, [...before.filter((id) => now.has(id) || gone.has(id)), ...p.ids.filter((id) => !was.has(id))]);
+  function undoList(pid, before, after) {
+    if (!L.undoPlaylist(pid, before, after)) toast('A playlist mudou. Mantive a ordem atual.');
   }
   function removeMany(pid, ids) {
     const p = L.playlists.get(pid);
     if (!p) return;
     const before = p.ids.slice();
     const gone = new Set(ids);
-    L.setPlaylistIds(pid, before.filter((id) => !gone.has(id)));
+    const after = before.filter((id) => !gone.has(id));
+    L.setPlaylistIds(pid, after, true);
     const n = before.length - p.ids.length;
-    toast(`${n > 1 ? u.plural(n, 'música removida', 'músicas removidas') : 'Removida'} de “${p.name}”`, { key: 'playlist', action: 'Desfazer', run: () => putBack(pid, before, gone) });
+    toast(`${n > 1 ? u.plural(n, 'música removida', 'músicas removidas') : 'Removida'} de “${p.name}”`, { key: 'playlist', action: 'Desfazer', run: () => undoList(pid, before, after) });
   }
   const removeFromPlaylist = (pid, it) => removeMany(pid, [it.id]);
   // Arruma a playlist de uma vez (não é um filtro de exibição): a ordem nova fica guardada, e dá para
@@ -1242,9 +1239,10 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const before = p.ids.slice();
     const here = L.playlistTracks(p);
     const next = key === 'shuffle' ? u.shuffle(here.slice()) : L.sorted(here, key);
-    L.setPlaylistIds(pid, [...next, ...before.filter((id) => !L.tracks.has(id))]);
+    const after = [...next, ...before.filter((id) => !L.tracks.has(id))];
+    L.setPlaylistIds(pid, after, true);
     const o = ORDERS.find((x) => x[0] === key);
-    toast(o ? `“${p.name}” em ordem ${o[2]}` : `“${p.name}” embaralhada`, { key: 'playlist', action: 'Desfazer', run: () => putBack(pid, before, new Set()) });
+    toast(o ? `“${p.name}” em ordem ${o[2]}` : `“${p.name}” embaralhada`, { key: 'playlist', action: 'Desfazer', run: () => undoList(pid, before, after) });
   }
   function duplicatePlaylist(pid) {
     const p = L.playlists.get(pid);
@@ -2313,10 +2311,12 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   V.on('like', (id) => {
     if (id === P.current) paintLike();
     if (UI.route && UI.route.v === 'curtidas') return refreshSoon();
+    if (UI.route?.v === 'inicio' && !!$('.starts [data-go="curtidas"]') !== [...L.tracks.values()].some((t) => t.liked)) return refreshSoon();
     for (const l of UI.lists) if ([...l.rows.values()].some((r) => r.dataset.id === id)) l.refresh();
   });
   V.on('playlists', () => {
     paintSidePlaylists();
+    if (UI.route?.v === 'busca') return results();
     if (UI.route && ['playlists', 'playlist', 'inicio', 'biblioteca'].includes(UI.route.v)) refreshSoon();
   });
   V.on('library', () => {

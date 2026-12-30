@@ -85,6 +85,7 @@ eq(lrc && lrc.map((l) => [+l.t.toFixed(2), l.s]), [[0.5, 'um'], [3, 'dois'], [4.
 eq(L.parseLRC('só texto\nsem marcas'), null, 'texto simples não é LRC');
 const linhas = (x) => x && x.map((l) => [+l.t.toFixed(2), l.s]);
 eq(linhas(L.parseLRC('[00:01.00]<00:01.00>Pa<00:01.40>la<00:01.80>vra <00:02.00>por palavra\n[00:04.00]dois\n[00:06.00]três')), [[1, 'Palavra por palavra'], [4, 'dois'], [6, 'três']], 'LRC com o tempo de cada palavra: sem as marcas no verso');
+eq(linhas(L.parseLRC('[00:01]um\r[00:03]dois\r[00:05]três')), [[1, 'um'], [3, 'dois'], [5, 'três']], 'LRC com quebras de linha só por CR');
 eq(linhas(L.parseLRC('[00:01:50]um\n[00:03:00]dois\n[00:05:25]três')), [[1.5, 'um'], [3, 'dois'], [5.25, 'três']], 'LRC com dois-pontos antes dos centésimos');
 eq(linhas(L.parseLRC('[00:01.00]um\n[00:01.00]one\n[00:03.00]dois\n[00:03.00]two\n[00:05.00]três')), [[1, 'um\none'], [3, 'dois\ntwo'], [5, 'três']], 'LRC com a tradução no mesmo tempo: um verso só, em duas linhas');
 eq(L.parseLRC('[00:00.00]um\n[00:00.00]dois\n[00:00.00]três\n[00:00.00]quatro'), null, 'LRC com todos os tempos iguais: não dá para acompanhar');

@@ -56,7 +56,7 @@
   // e end quando ela acaba ou troca. at é o mesmo momento gravado por L.countPlay.
   function start(id, secs, at) {
     const t = L.tracks.get(id);
-    if (!t) return null;
+    if (!t || R.clearing) return null;
     end();
     const e = { id, at: at || Date.now(), s: Math.round(secs || 0), ...snap(t) };
     current = e;
@@ -78,7 +78,7 @@
   function flush() {
     clearTimeout(timer);
     timer = 0;
-    if (!dirty.size) return;
+    if (!dirty.size || R.clearing) return;
     const list = [...dirty.values()];
     dirty.clear();
     write(list);
@@ -153,15 +153,30 @@
   }
 
   /* ---------- apagar ---------- */
-  async function clear() {
+  // As chamadas podem vir do backup e de vários aparelhos ao mesmo tempo.
+  let lastWrite = Promise.resolve();
+  function serial(fn) {
+    const next = lastWrite.then(fn);
+    lastWrite = next.catch(() => {});
+    return next;
+  }
+  async function clear(erase = () => store.delRange('kv', LO, HI)) {
     if (loading) await loading.catch(() => {});
+    R.clearing = true;
+    try {
+      await erase();
+    } catch (e) {
+      if (dirty.size && !timer) timer = setTimeout(flush, 15000);
+      throw e;
+    } finally {
+      R.clearing = false;
+    }
     clearTimeout(timer);
     timer = 0;
     dirty.clear();
     current = null;
     fresh.length = 0;
     if (R.log) R.log = [];
-    await store.delRange('kv', LO, HI).catch(() => {});
     V.emit('listens-cleared'); // o player esquece a audição que retomaria depois de recarregar
   }
   // Tira do diário as músicas dadas (os exemplos, quando saem da biblioteca).
@@ -197,6 +212,8 @@
     for (const raw of Array.isArray(list) ? list : []) {
       const e = clean(raw);
       if (!e) continue;
+      // Um backup antigo pode ainda apontar para a pasta de antes da mudança.
+      if (have.has(keyOf(e))) continue;
       e.id = (map && map.get(e.id)) || e.id;
       const t = L.tracks.get(e.id);
       if (t && !e.ti) Object.assign(e, snap(t));
@@ -225,23 +242,25 @@
       byAt.set(e.at + '|' + u.norm(e.ti), e);
     }
     const added = [];
-    const grown = [];
+    const updates = new Map();
     for (const raw of Array.isArray(list) ? list : []) {
       const e = clean(raw);
       if (!e || !e.ti) continue;
       const old = byKey.get(keyOf(e)) || byAt.get(e.at + '|' + u.norm(e.ti));
       if (old) {
-        if (e.s > old.s) {
-          old.s = e.s;
-          grown.push(old);
-        }
+        if (e.s > (updates.get(old)?.s ?? old.s)) updates.set(old, { ...old, s: e.s });
         continue;
       }
       byKey.set(keyOf(e), e);
       byAt.set(e.at + '|' + u.norm(e.ti), e);
       added.push(e);
     }
-    await write(added.concat(grown));
+    const grown = [...updates.values()];
+    await save(added.concat(grown));
+    for (const e of grown) {
+      const old = byKey.get(keyOf(e));
+      old.s = Math.max(old.s, e.s);
+    }
     if (added.length) R.log = (R.log || log).concat(added).sort(byTime);
     return { added, grown };
   }
@@ -391,8 +410,11 @@
       else if (!t && album) bump(albums, 'x|' + u.norm(album) + '|' + u.norm(main), () => ({ id: null, title: album, artist: main || 'Artista desconhecido', cover: null, fb: null }), e);
       if (t && t.genre) {
         withGenre++;
+        const seenGenres = new Set();
         for (const g of new Set(String(t.genre).split(/\s*;\s*/).filter(Boolean).map((x) => x.trim()))) {
           const k = u.norm(g);
+          if (!k || seenGenres.has(k)) continue;
+          seenGenres.add(k);
           const G = genres.get(k) || genres.set(k, { name: g, n: 0 }).get(k);
           G.n++;
         }
@@ -473,7 +495,11 @@
   }
 
   Object.assign(R, {
-    start, progress, end, flush, live, resume, load, clear, forget, exportData, importData, upsert, dropUpTo,
+    start, progress, end, flush, live, resume, load, forget, exportData,
+    clear: (erase) => serial(() => clear(erase)),
+    importData: (list, map) => serial(() => importData(list, map)),
+    upsert: (list) => serial(() => upsert(list)),
+    dropUpTo: (t) => serial(() => dropUpTo(t)),
     periods, defaultPeriod, bounds, topName, summarize, dayNum, keyOf, clean, MONTHS,
     // Só para os testes: esquece o que está em memória, como se a página tivesse recarregado.
     _reset: () => {

@@ -270,8 +270,10 @@ def main():
     sh("ffmpeg", "-y", "-i", str(TMP / "t4.wav"), "-c:a", "alac", "-map_metadata", "-1", str(f))
     m = MP4(f)
     m["\xa9nam"], m["\xa9ART"], m["\xa9alb"], m["trkn"] = ["Sem Perdas"], ["Trio Garoa"], ["Café Duplo"], [(3, 10)]
+    m["\xa9gen"] = ["Jazz", "Instrumental"]
+    m["\xa9ART"], m["aART"] = ["Trio Garoa", "Brisa"], ["Trio Garoa"]
     m.save()
-    expect(str(f.relative_to(LIB)), title="Sem Perdas", artists=["Trio Garoa"], album="Café Duplo", track=3, codec="ALAC", lossless=True,
+    expect(str(f.relative_to(LIB)), title="Sem Perdas", artists=["Trio Garoa", "Brisa"], genre="Jazz; Instrumental", album="Café Duplo", track=3, codec="ALAC", lossless=True,
            duration=length(f), tol=0.05, picture=None)
 
     # 15) WAV com LIST INFO e 16) WAV com chunk ID3 + capa

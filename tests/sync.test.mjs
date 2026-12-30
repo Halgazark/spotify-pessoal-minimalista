@@ -163,7 +163,7 @@ const pl = Lp.createPlaylist('Para correr', ['t1', 't3']);
 eq(PC.log.map((e) => e.op.k), ['pl'], 'criar playlist vira operação');
 Lp.toggleLike('t2');
 const lk = PC.log[PC.log.length - 1].op;
-eq([lk.k, lk.id, lk.key, lk.v > 0, lk.t > 0], ['lk', 't2', '2002:02 farol.flac', true, true], 'curtir vira operação com a chave do arquivo');
+eq([lk.k, lk.id, lk.key, lk.v > 0, lk.t > 0], ['lk', 't2', PC.tkey(Lp.any('t2')), true, true], 'curtir vira operação com a chave do arquivo');
 Lp.toggleLike('demo-1');
 eq(PC.log.length, 2, 'curtir um exemplo não vai para o outro aparelho');
 Lp.toggleLike('demo-1');
@@ -283,6 +283,25 @@ cel.retro.start('tx2', 30, atX);
 await deliver(cel, pc, pPC, pCEL);
 eq([Lp.tracks.get('tx1').plays, pc.retro.log.some((e) => e.at === atX && e.id === 'tx1')], [1, true], 'escuta de arquivo igual conta na música daqui');
 eq(CEL.wanted({ man: PC.manifest(pPC), peerLikes: new Set(), files: [], up: new Set() }, 'tudo').list.some((x) => x.id === 'tx1'), false, 'arquivo que o celular já tem não é pedido');
+// Mesmo nome e tamanho não bastam para arquivos e metadados diferentes.
+eq(CEL.mapId('tx3', '999:igual.mp3'), 'tx3', 'uma chave antiga ambígua não confunde arquivos');
+eq(CEL.mapId('tx3', PC.tkey({ ...Lp.any('tx1'), title: 'Outra' })), 'tx3', 'outro título não recebe as curtidas da primeira faixa');
+eq(CEL.wanted({ man: [['tx3', '999:igual.mp3', 999, null]], peerLikes: new Set(), files: [], up: new Set() }, 'tudo').list.length, 1, 'pedir os bytes quando há apenas coincidência de nome e tamanho');
+{
+  const other = await device('outro');
+  const X = other.sync._t;
+  const local = T(other, { id: 'tx4', size: 4, path: 'Tema.mp3', title: 'Primeira', signature: 'a'.repeat(64) });
+  const remote = { ...local, title: 'Segunda', signature: 'b'.repeat(64), liked: 123 };
+  other.lib.rebuild();
+  const key = PC.tkey(remote);
+  const id = X.mapId(local.id, key);
+  eq([key, id === local.id], ['bytes:' + 'b'.repeat(64), false], 'o mesmo id com bytes diferentes não herda a curtida');
+  const offer = { man: [[remote.id, key, 4]], files: [], up: new Set(), peerLikes: new Set([remote.id]) };
+  eq(X.wanted(offer, 'curtidas').list.map(x => x.id), [remote.id], 'pede o arquivo pelo id do outro aparelho');
+  await X.takeTrack({ ...fakeS, recv: { n: 0, miss: 0, bytes: 0 }, counts: null }, { rec: remote, bytes: 4 }, [new Uint8Array(4).buffer], 4);
+  eq([other.lib.any(id)?.title, local.liked, X.mapId(local.id, key), X.wanted(offer, 'tudo').all.n],
+    ['Segunda', 0, id, 0], 'a cópia fica separada, é encontrada na próxima vez e não é pedida de novo');
+}
 // Apagar histórico: vale nos dois.
 await Lc.clearListening();
 eq(CEL.log[CEL.log.length - 1].op.k, 'z', 'apagar histórico vira operação');

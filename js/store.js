@@ -104,20 +104,30 @@
         return void reopen().then((ok) => (ok ? run(store, mode, fn, force, true).then(resolve, reject) : reject(e)));
       }
       let out;
-      const req = fn(t.objectStore(store));
+      let req;
+      try {
+        req = fn(Array.isArray(store) ? t : t.objectStore(store));
+      } catch (e) {
+        // Uma exceção síncrona (por exemplo, ao copiar um objeto) também desfaz os pedidos anteriores.
+        t.abort();
+        return reject(e);
+      }
       if (req) req.onsuccess = () => (out = req.result);
       t.oncomplete = () => resolve(out);
       // O erro vem no pedido: o da transação só é preenchido depois, quando ela é cancelada.
-      t.onerror = (e) => reject((e.target && e.target.error) || t.error);
-      t.onabort = () => reject(t.error || new Error('Transação cancelada'));
+      // O AbortError dos demais pedidos não pode esconder a causa original (por exemplo, disco cheio).
+      let cause;
+      t.onerror = (e) => { cause ||= e.target?.error; };
+      t.onabort = () => reject(t.error || cause || new Error('Transação cancelada'));
     });
     // Quem grava uma curtida ou uma playlist não espera a resposta: sem este aviso, um aparelho cheio perderia tudo calado.
     // O áudio que não coube tem o aviso dele, no fim da importação.
-    if (mode === 'readwrite' && store !== 'media') done.catch((e) => S.isFull(e) && V.emit('store-full'));
+    if (mode === 'readwrite' && (Array.isArray(store) ? !store.includes('media') : store !== 'media')) done.catch((e) => S.isFull(e) && V.emit('store-full'));
     return done;
   }
 
   const S = {
+    atomicMedia: true,
     persistent: false,
     // Abrir em memória, mesmo com uma biblioteca guardada que não respondeu: vale até fechar a aba.
     skip() {
@@ -138,7 +148,26 @@
       if (!db) return Promise.resolve(mem[store].get(key));
       return run(store, 'readonly', (s) => s.get(key));
     },
-    put(store, value, force) {
+    put(store, value, force, ficha) {
+      // Não deixe um áudio atualizado com os dados antigos se a segunda escrita falhar.
+      if (store === 'media' && ficha) {
+        if (muted() || !ficha.valid()) return Promise.resolve(false);
+        const t = ficha.prepare();
+        if (!db) {
+          mem.media.set(t.id, value);
+          mem.tracks.set(t.id, t);
+          if (ficha.lyric) mem.lyrics.set(t.id, ficha.lyric);
+          else if (ficha.lyric === null) mem.lyrics.delete(t.id);
+          return Promise.resolve(true);
+        }
+        return run(['media', 'tracks', 'lyrics'], 'readwrite', (tx) => {
+          if (!ficha.valid()) throw new Error('Leitura substituída');
+          tx.objectStore('media').put(value);
+          tx.objectStore('tracks').put(ficha.prepare());
+          if (ficha.lyric) tx.objectStore('lyrics').put(ficha.lyric);
+          else if (ficha.lyric === null) tx.objectStore('lyrics').delete(t.id);
+        }).then(() => true);
+      }
       if (!db) return Promise.resolve(void mem[store].set(keyOf(store, value), value));
       return run(store, 'readwrite', (s) => s.put(value), force);
     },
@@ -164,7 +193,24 @@
         return last;
       });
     },
-    clear(store) {
+    clear(store, others, prefixes) {
+      if (others) {
+        const names = [store, ...others];
+        const prefs = [{ k: 'history', v: [] }, { k: 'repetidas', v: {} }, { k: 'demoDone', v: true }];
+        if (muted()) return Promise.reject(new Error('Janela inativa'));
+        if (!db) {
+          for (const name of names) mem[name].clear();
+          for (const key of mem.kv.keys()) if (prefixes.some((k) => key.startsWith(k))) mem.kv.delete(key);
+          for (const row of prefs) mem.kv.set(row.k, row);
+          return Promise.resolve();
+        }
+        return run([...names, 'kv'], 'readwrite', (tx) => {
+          for (const name of names) tx.objectStore(name).clear();
+          const kv = tx.objectStore('kv');
+          for (const k of prefixes) kv.delete(IDBKeyRange.bound(k, k + '\uffff'));
+          for (const row of prefs) kv.put(row);
+        });
+      }
       if (!db) return Promise.resolve(void mem[store].clear());
       return run(store, 'readwrite', (s) => s.clear());
     },
@@ -176,7 +222,21 @@
       }
       return run(store, 'readonly', (s) => s.getAll(IDBKeyRange.bound(lo, hi)));
     },
-    delRange(store, lo, hi) {
+    delRange(store, lo, hi, tracks) {
+      // O diário, o histórico recente e as contagens formam uma única alteração.
+      if (tracks) {
+        if (muted()) return Promise.reject(new Error('Janela inativa'));
+        if (!db) {
+          for (const t of tracks) mem.tracks.set(t.id, t);
+          mem.kv.set('history', { k: 'history', v: [] });
+        } else return run(['tracks', 'kv'], 'readwrite', (tx) => {
+          const songs = tx.objectStore('tracks');
+          for (const t of tracks) songs.put(t);
+          const kv = tx.objectStore('kv');
+          kv.put({ k: 'history', v: [] });
+          kv.delete(IDBKeyRange.bound(lo, hi));
+        });
+      }
       if (!db) {
         for (const k of [...mem[store].keys()]) if (k >= lo && k <= hi) mem[store].delete(k);
         return Promise.resolve();

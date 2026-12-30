@@ -217,9 +217,16 @@
   }
 
   /* ---------- identidade das músicas ---------- */
-  // A mesma música nos dois aparelhos: cópia recebida mantém o id de lá; arquivos iguais importados
-  // nos dois (ids diferentes) se acham pelo tamanho + nome do arquivo.
-  const tkey = (t) => (t ? (t.size || 0) + ':' + String(t.name || String(t.path || '').split('/').pop()).toLowerCase() : '');
+  // Só o conteúdo confirmado permite casar ids diferentes. A versão antiga continua
+  // reconhecendo o id original e ignora uma chave que ainda não conhece.
+  function tkey(t) {
+    if (!t) return '';
+    if (t.signature) return 'bytes:' + t.signature;
+    // Bibliotecas antigas ainda não têm o resumo do conteúdo. Exija também os dados
+    // musicais completos disponíveis nos dois aparelhos, nunca só nome e tamanho.
+    if (!t.title || !t.duration || !t.size) return '';
+    return 'faixa:' + u.hashId(JSON.stringify([t.size, t.name, t.title, t.artists, t.album, t.duration]));
+  }
   // Uma música que está em mais de um arquivo (repetidas.js) vale pelo que aparece, seja qual for o arquivo de que se fala.
   let keyIdx = null;
   let keyVer = -1;
@@ -227,12 +234,23 @@
     const n = L.tracks.size + L.spare.size;
     if (keyIdx && keyVer === L.ver && keyIdx.n === n) return keyIdx.map;
     const map = new Map();
-    for (const m of [L.spare, L.tracks]) for (const t of m.values()) if (t.src !== 'demo') map.set(tkey(t), t);
+    for (const m of [L.spare, L.tracks]) for (const t of m.values()) if (t.src !== 'demo') {
+      const key = tkey(t);
+      if (key) map.set(key, map.has(key) ? null : t);
+    }
     keyIdx = { map, n };
     keyVer = L.ver;
     return map;
   }
+  // Dois avulsos de mesmo nome e tamanho podem ter o mesmo id inicial em aparelhos diferentes.
+  // Guarde o nome que o par conhece em 'as', como nas demais cópias que mudam de id.
+  function localId(id, key) {
+    const here = L.any(id);
+    if (!here?.signature || !/^bytes:[a-f0-9]{64}$/.test(key) || tkey(here) === key) return id;
+    return byKey().get(key)?.id || 't' + u.hashId(id + '|' + key);
+  }
   function mapId(id, key) {
+    id = localId(id, key);
     const x = L.shown(id);
     if (L.tracks.has(x)) return x;
     const t = key && byKey().get(key);
@@ -244,7 +262,7 @@
   const offered = (t, pair) => !!t && (t.src === 'blob' || t.src === 'handle') && t.from !== pair.id;
   function libHash(pair) {
     const ids = [];
-    for (const t of L.tracks.values()) if (offered(t, pair)) ids.push(t.id);
+    for (const t of L.tracks.values()) if (offered(t, pair)) ids.push(t.signature ? t.id + ':' + t.signature : t.id);
     ids.sort();
     return ids.length + ':' + u.hashId(ids.join(','));
   }
@@ -488,6 +506,7 @@
     return { lib: false, likes: [], pl: false, hist: false, listens: [], fwd: [], covers: new Set(), eq: [], eqAll: false };
   }
   async function applyOps(pair, ops, fx) {
+    fx.before ??= pair.got;
     for (const item of ops) {
       if (!Array.isArray(item)) continue;
       const [n, raw] = item;
@@ -797,7 +816,12 @@
     const list = fx.listens.filter((x) => x.rec.at > zera); // um "apagar histórico" pode ter vindo na mesma leva
     fx.listens = [];
     if (!list.length) return;
-    const { added, grown } = await R.upsert(list.map((x) => x.rec));
+    const result = await R.upsert(list.map((x) => x.rec)).catch(() => null);
+    if (!result) {
+      fx.retryListens = true;
+      return;
+    }
+    const { added, grown } = result;
     if (!added.length && !grown.length) return;
     const key = (e) => e.at + '|' + e.id;
     const addedK = new Set(added.map(key));
@@ -831,6 +855,12 @@
   // Fim de uma leva: grava, avisa as telas e repassa aos outros pares o que mudou aqui.
   async function finish(pair, fx) {
     await applyListens(fx);
+    if (fx.retryListens) {
+      pair.got = fx.before ?? pair.got;
+      pair.need = true;
+      pair.retryListens = true;
+      if (V.ui?.toast) V.ui.toast('Não consegui guardar as audições. Vou tentar na próxima conexão.');
+    }
     if (fx.eq.length && V.eq) await mergeEq(pair, fx.eq, fx.eqAll);
     if (fx.covers.size) pair.need = true; // a imagem ainda vem: se a Trilha fechar antes, a próxima conexão pede de novo
     if (fx.hist) {
@@ -915,6 +945,7 @@
       if (V.art && V.art.setOn) V.art.setOn(true);
     }
     if (st.webLyr === true && V.letras && V.letras.available && V.ui && V.ui.settings && V.ui.settings.webLyr === undefined) V.letras.setOn(true); // as letras, do mesmo jeito
+    if (!fx.retryListens) delete pair.retryListens;
     await finish(pair, fx);
     if (V.art && V.art.keepAll) V.art.keepAll(); // cópias das imagens da internet escolhidas lá
     return fx;
@@ -2034,9 +2065,10 @@
       if (!Array.isArray(x) || !okId(x[0])) continue;
       const [id, key, size, cover] = x;
       // O mesmo nome e tamanho também podem pertencer à versão que está sendo substituída.
-      if (L.any(id) || (!s.up.has(id) && (L.find(id) || keys.has(key))) || dropped(id)) continue;
+      const target = localId(id, key);
+      if (L.any(target) || (!s.up.has(id) && (L.find(target) || keys.get(key))) || dropped(id) || (target !== id && dropped(target))) continue;
       const item = { id, size: +size || 0, cover: typeof cover === 'string' ? cover : null, key };
-      (s.peerLikes.has(id) || inPl.has(id) ? fav : rest).push(item);
+      (s.peerLikes.has(id) || inPl.has(target) ? fav : rest).push(item);
     }
     const all = { n: fav.length + rest.length, bytes: [...fav, ...rest].reduce((a, x) => a + x.size, 0) };
     const favs = { n: fav.length, bytes: fav.reduce((a, x) => a + x.size, 0) };
@@ -2186,9 +2218,13 @@
   let rebuiltAt = 0;
   async function takeTrack(s, meta, parts, size) {
     const r = meta && meta.rec;
-    if (!r || !okId(r.id) || L.any(r.id)) return;
+    if (!r || !okId(r.id)) return;
+    const id = localId(r.id, tkey(r));
+    if (L.any(id)) return;
     if (size !== +meta.bytes) return void s.recv.miss++; // chegou incompleta
-    const t = { id: r.id };
+    const t = { id };
+    if (id !== r.id) t.as = r.id;
+    if (/^[a-f0-9]{64}$/.test(r.signature)) t.signature = r.signature;
     for (const k of STR) t[k] = text(r[k], 1000);
     for (const k of NUM) t[k] = Number.isFinite(+r[k]) ? +r[k] : 0;
     t.artists = Array.isArray(r.artists) ? r.artists.filter((a) => typeof a === 'string' && a).slice(0, 30).map((a) => a.slice(0, 300)) : [];
@@ -2281,7 +2317,7 @@
     if (ok && s.myDone) {
       renew(rt);
       pair.synced = Date.now();
-      pair.need = false;
+      pair.need = !!pair.retryListens;
       pair.bare = bare(pair);
       pair.peerNeed = false;
       if (complete && s.hello) {

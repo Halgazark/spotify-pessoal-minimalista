@@ -295,7 +295,7 @@
   function parseLRC(text) {
     const lines = [];
     let offset = 0;
-    for (const raw of String(text || '').split(/\r?\n/)) {
+    for (const raw of String(text || '').split(/\r\n?|\n/)) {
       const off = raw.match(/^\[offset:\s*([+-]?\d+)\]/i);
       if (off) offset = +off[1] / 1000;
       const stamps = [...raw.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.,:](\d{1,3}))?\]/g)];
@@ -651,6 +651,7 @@
         const k = u.norm(g);
         let G = genres.get(k);
         if (!G) genres.set(k, (G = { id: k, names: [], tracks: [] }));
+        if (G.tracks[G.tracks.length - 1] === t.id) continue;
         G.names.push(g);
         G.tracks.push(t.id);
       }
@@ -1071,19 +1072,23 @@
   }
   // A letra que veio no arquivo t, lido agora (text pode ser vazio). Quando é uma releitura (old), continuam a que a
   // pessoa escolheu ou tirou e a que a busca achou, esta só se a música é a mesma e o arquivo não traz os tempos.
-  async function fileLyrics(t, text, old) {
+  async function fileLyrics(t, text, old, pending) {
+    const put = (row) => pending ? (pending.lyric = row) : store.put('lyrics', row);
     const w = old && old.lyrWeb;
     const same = w && u.norm(old.title) === u.norm(t.title) && u.norm(old.artists[0]) === u.norm(t.artists[0]) && Math.abs((old.duration || 0) - t.duration) <= 3;
     try {
       if (w && (w.k === 'mine' || w.k === 'off' || (w.k === 'auto' && same && lyrOf(text) < 2))) {
         const r = (await store.get('lyrics', t.id)) || { text: '' };
-        await store.put('lyrics', text ? { id: t.id, text: r.text, own: text } : { id: t.id, text: r.text });
+        await put(text ? { id: t.id, text: r.text, own: text } : { id: t.id, text: r.text });
         t.lyr = lyrOf(r.text);
         t.lyrWeb = w;
         return;
       }
-      if (text) await store.put('lyrics', { id: t.id, text });
-      else if (old && (old.lyr || w)) await store.del('lyrics', t.id); // a da leitura anterior passaria por "a do arquivo"
+      if (text) await put({ id: t.id, text });
+      else if (old && (old.lyr || w)) {
+        if (pending) pending.lyric = null;
+        else await store.del('lyrics', t.id);
+      } // a da leitura anterior passaria por "a do arquivo"
       t.lyr = lyrOf(text);
       if (same && !LYR_OURS.includes(w.k)) t.lyrWeb = w; // já se sabe que a internet não tem, ou que a pessoa prefere a do arquivo
     } catch {} // sem lugar no disco: a música entra sem a letra
@@ -1091,6 +1096,19 @@
 
   /* ---------- importação ---------- */
   const trackId = (path, size, inDir) => 't' + u.hashId(inDir ? 'p:' + path.toLowerCase() : 'f:' + path.toLowerCase() + '|' + size);
+  // A chave antiga continua válida. Para comparar cópias em caminhos diferentes, leia todo o
+  // conteúdo em blocos limitados, sem manter uma segunda cópia do arquivo inteiro em memória.
+  async function fileKeyOf(file) {
+    if (!globalThis.crypto?.subtle) return '';
+    const block = 4 * 1024 * 1024;
+    const hashes = new Uint8Array(32 * Math.ceil(file.size / block));
+    for (let i = 0; i < file.size; i += block) {
+      const bytes = await file.slice(i, i + block).arrayBuffer();
+      hashes.set(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), 32 * (i / block));
+    }
+    const key = await crypto.subtle.digest('SHA-256', hashes);
+    return Array.from(new Uint8Array(key), (v) => v.toString(16).padStart(2, '0')).join('');
+  }
   const dirOf = (p) => p.slice(0, Math.max(0, p.lastIndexOf('/')));
   const baseDir = (p) => dirOf(p).split('/').pop();
   const baseOf = (p) => p.slice(p.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '').toLowerCase();
@@ -1140,6 +1158,7 @@
   // um álbum enquanto entra outra cópia dele apagaria a capa que a cópia nova vai usar.
   const claimed = new Set();
   function importEntries(entries, opts = {}) {
+    if (clearing) return clearing.then(() => importEntries(entries, opts));
     const p = runImport(entries, opts);
     running.add(p);
     const done = () => {
@@ -1159,7 +1178,7 @@
     // same: arquivo que não entrou porque um idêntico já está aqui (id → id dele). twins: entraram, mas a música já estava
     // aqui em outro arquivo; better: e este é melhor. quota: faltou espaço para alguma. unsaved: quantas o navegador não
     // guardou por outro motivo, e só tocam até a Trilha fechar.
-    const job = { total: audio.length, done: 0, added: 0, updated: 0, twins: 0, better: 0, same: new Map(), failed: 0, cancel: false, quota: false, unsaved: 0, mode: opts.mode || 'copy', rootId: opts.rootId || null };
+    const job = { total: audio.length, done: 0, added: 0, updated: 0, twins: 0, better: 0, same: new Map(), accepted: new Map(), failed: 0, cancel: false, quota: false, unsaved: 0, mode: opts.mode || 'copy', rootId: opts.rootId || null };
     if (!audio.length) return job;
     if (L.importing) L.importing.cancel = true;
     L.importing = job;
@@ -1218,22 +1237,83 @@
 
     // Dois do mesmo tamanho na mesma leva podem ser o mesmo arquivo: o segundo espera o primeiro entrar.
     const lined = new Map();
+    const paths = new Map();
+    const origin = (path, root) => (root || '') + '/' + path;
+    for (const m of [L.tracks, L.spare]) for (const t of m.values())
+      if (t.path?.includes('/')) paths.set(origin(t.path, t.rootId), t.id);
     async function one(e) {
       const file = await fileOf(e);
       if (!file.size) throw new Error('arquivo vazio ou ilegível');
-      const before = lined.get(file.size);
-      const mine = Promise.resolve(before).then(() => take(e, file));
-      lined.set(file.size, mine.catch(() => {}));
+      const pathKey = trackId(e.path, file.size, e.path.includes('/'));
+      const mine = Promise.all([lined.get(file.size), lined.get(pathKey)]).then(() => take(e, file));
+      const done = mine.catch(() => {});
+      lined.set(file.size, done);
+      lined.set(pathKey, done);
       await mine;
     }
     async function take(e, file) {
       const inDir = e.path.includes('/');
-      const id = trackId(e.path, file.size, inDir);
-      const old = any(id);
-      const same = old && old.mtime === file.lastModified && old.size === file.size && old.src !== 'demo';
-      let t = old;
+      const path = origin(e.path, opts.rootId);
+      const base = trackId(e.path, file.size, inDir);
+      let id = (inDir && paths.get(path)) || base;
+      let old = any(id);
+      const stillHere = () => !job.cancel && any(id) === old && (job.mode !== 'link' || L.roots.has(opts.rootId));
+      const separate = () => {
+        id = 't' + u.hashId(path + '|' + (inDir && job.mode !== 'session' ? '' : signature || file.lastModified));
+        old = any(id);
+      };
+      // O caminho de uma pasta vinculada pertence àquela raiz. Um avulso ou uma sessão
+      // não pode assumir a ficha de outro arquivo só por coincidir o nome.
+      const sameStat = old && old.mtime === file.lastModified && old.size === file.size;
+      const signature = sameStat && old.rootId === opts.rootId && old.src === 'handle' && old.path === e.path
+        ? old.signature : await fileKeyOf(file);
+      if (!stillHere()) return;
+      if (old && old.src !== 'demo') {
+        const persistent = old.src === 'blob' || old.src === 'handle';
+        const linked = job.mode === 'link';
+        // No Android, reler o vínculo antigo depois de copiar parte da pasta não
+        // deve recriar vínculos para os arquivos que já são cópias locais.
+        if (linked && !canLink() && old.src === 'blob' && old.path === e.path && old.size === file.size) {
+          const equal = (signature && signature === old.signature) || await V.repetidas.equal(file, await getFile(old).catch(() => null));
+          if (!stillHere()) return;
+          if (equal) {
+            job.accepted.set(e, id);
+            job.updated++;
+            return;
+          }
+        }
+        if (linked && (old.rootId !== opts.rootId || old.path !== e.path)) separate();
+        else if (!inDir || old.path !== e.path || (persistent && job.mode === 'session') || (!linked && old.src === 'handle')) {
+          const kept = old.size === file.size && await getFile(old).catch(() => null);
+          const equal = (signature && old.signature === signature) || (kept && await V.repetidas.equal(file, kept));
+          if (!stillHere()) return;
+          if (equal && job.mode === 'session' && persistent) {
+            if (old.src === 'handle') L.session.set(id, file);
+            job.accepted.set(e, id);
+            job.updated++;
+            return;
+          }
+          if (equal && old.src === 'handle' && job.mode === 'copy' && canLink() && sameStat) {
+            job.accepted.set(e, id);
+            job.updated++;
+            return;
+          }
+          if (!equal && (persistent || old.src !== 'session' || L.session.has(id))) separate();
+        }
+      }
+      if (old && id !== base && (old.path !== e.path || (old.rootId || '') !== (opts.rootId || '') ||
+          ((!inDir || job.mode === 'session') && (!signature || old.signature !== signature)))) {
+        job.failed++;
+        return;
+      }
+      const same = old && old.mtime === file.lastModified && old.size === file.size && old.src !== 'demo' &&
+        (!signature || old.signature === signature);
+      const dir = dirOf(e.path);
+      const extras = lrcs.has(dir + '/' + baseOf(e.path)) || images.has(dir) || (DISC_DIR.test(baseDir(e.path)) && images.has(dirOf(dir)));
+      const read = !same || extras;
+      let t = old && { ...old };
       let lyrics;
-      if (!same) {
+      if (read) {
         const meta = await V.tags.parse(file);
         const tagArtists = splitNames(meta.artists);
         const pi = fromPath(e.path, tagArtists);
@@ -1288,7 +1368,9 @@
         if (old && old.solo) t.solo = 1;
         if (old && old.likedAt) t.likedAt = old.likedAt;
         const twin = !old && job.mode !== 'link' && (await twinOf(t, file));
+        if (!stillHere()) return;
         if (twin) {
+          job.accepted.set(e, twin.id);
           if (job.mode === 'copy' && twin.from) {
             twin.own = 1;
             delete twin.old;
@@ -1303,57 +1385,59 @@
           return;
         }
       }
-      // A pasta foi desvinculada (ou a biblioteca limpa) durante a leitura: para sem pôr a música.
-      if (job.mode === 'link' && !L.roots.has(opts.rootId)) {
-        job.cancel = true;
-        return;
-      }
-      // Onde o áudio fica guardado. No Android, uma pasta vinculada até a 2.2.1 ainda é lida, mas o que já virou cópia fica cópia.
+      if (!stillHere()) return;
       const kept = job.mode === 'link' && !canLink() && old && old.src === 'blob';
       let src = kept ? 'blob' : job.mode === 'link' ? 'handle' : job.mode === 'session' ? 'session' : 'blob';
-      let refused = false; // sem ser por falta de espaço: as abas privadas do Safari não guardam arquivos (WebKit, bug 156347)
-      if (src === 'blob' && !(same && old.src === 'blob')) {
+      if (signature) t.signature = signature;
+      const prepared = () => {
+        if (old && old.src !== 'demo') {
+          for (const k of ['plays', 'lastPlayed', 'liked', 'likedAt', 'solo', 'from', 'own', 'as', 'old']) {
+            if (k in old) t[k] = old[k];
+            else delete t[k];
+          }
+        }
+        if (job.mode === 'copy' && src === 'blob' && t.from) {
+          t.own = 1;
+          delete t.old;
+        }
+        t.src = src;
+        if (src === 'handle') t.rootId = opts.rootId;
+        else delete t.rootId;
+        return t;
+      };
+      const ficha = { valid: stillHere, prepare: prepared };
+      if (read) await fileLyrics(t, lyrics && lyrics.trim() ? lyrics : '', old, ficha);
+      if (!stillHere()) return;
+      const reuse = same && !read && old.src === src && src === 'blob';
+      if (src !== 'session' && !reuse) {
+        const media = src === 'blob' ? { id, blob: file } : { id, handle: e.handle };
         try {
-          await store.put('media', { id, blob: file });
+          if ((await store.put('media', media, false, ficha)) === false) return;
         } catch (err) {
-          if (store.isFull(err)) job.quota = true;
-          else refused = true;
+          const full = store.isFull(err);
+          if (full) job.quota = true;
+          if (src === 'handle' || (old && (old.src === 'blob' || old.src === 'handle'))) {
+            job.failed++;
+            return;
+          }
+          if (!full) lost.add(id);
           src = 'session';
         }
-      } else if (src === 'handle') {
-        // Se não gravou o vínculo, o arquivo não abriria na próxima visita.
-        // Preserve o registro anterior, inclusive a letra, e conte o erro no resumo.
-        try {
-          await store.put('media', { id, handle: e.handle });
-        } catch (e) {
-          if (store.isFull(e)) V.emit('store-full');
-          job.failed++;
-          return;
-        }
       }
-      if (!same) await fileLyrics(t, lyrics && lyrics.trim() ? lyrics : '', old);
-      // Reabrir o mesmo arquivo só por agora não deve desfazer o vínculo com a pasta
-      // nem deixar outra cópia na memória quando já existe uma no banco.
-      if (src === 'session' && same && (old.src === 'blob' || old.src === 'handle')) {
-        // A pessoa já escolheu o arquivo. Ele pode tocar agora mesmo sem a permissão da pasta.
-        if (old.src === 'handle') L.session.set(id, file);
-        job.updated++;
-        return;
-      }
-      if (refused) lost.add(id);
-      if (src === 'session') L.session.set(id, file);
-      else L.session.delete(id);
-      // Reutilizar a cópia que veio do par também conta como uma importação permanente.
-      if (job.mode === 'copy' && src === 'blob' && t.from) {
-        t.own = 1;
-        delete t.old;
-      }
+      if (!stillHere()) return;
+      if (src === 'session') {
+        if (ficha.lyric) await store.put('lyrics', ficha.lyric).catch(() => {});
+        else if (ficha.lyric === null) await store.del('lyrics', id).catch(() => {});
+        if (!stillHere()) return;
+        L.session.set(id, file);
+      } else L.session.delete(id);
       if (src === 'blob' && old && old.rootId) freed.add(old.rootId);
-      t.src = src;
-      if (src === 'handle') t.rootId = opts.rootId;
-      else delete t.rootId;
+      // Releia as edições feitas durante a espera pelo banco, inclusive uma descurtida.
+      prepared();
       (L.spare.has(id) ? L.spare : L.tracks).set(id, t);
-      batch.push(t);
+      if (inDir) paths.set(path, id);
+      job.accepted.set(e, id);
+      if (old || src === 'session' || !store.persistent) batch.push(t);
       if (old && old.src !== 'demo') job.updated++; // já era da biblioteca, mesmo que o arquivo tenha mudado
       else {
         job.added++;
@@ -1411,7 +1495,7 @@
       if (name.startsWith('.')) continue;
       const path = prefix + '/' + name;
       if (h.kind === 'directory') {
-        await walk(h, path, out, failed).catch(() => failed.push(path.toLowerCase() + '/'));
+        await walk(h, path, out, failed).catch(() => failed.push(path + '/'));
       } else if (AUDIO.test(name) || IMAGE.test(name) || LRC.test(name)) out.push({ path, handle: h });
     }
     return out;
@@ -1470,9 +1554,9 @@
     if (stale()) job.cancel = true;
     if (!job.cancel) {
       const seen = new Set();
-      for (const e of entries) if (AUDIO.test(e.path)) seen.add(e.path.toLowerCase());
+      for (const e of entries) if (AUDIO.test(e.path)) seen.add(e.path);
       const away = (p) => !seen.has(p) && !failed.some((f) => p.startsWith(f));
-      const missing = () => previous.filter((t) => any(t.id) === t && t.rootId === root.id && away(t.path.toLowerCase())).map((t) => t.id);
+      const missing = () => previous.filter((t) => any(t.id) === t && t.rootId === root.id && away(t.path)).map((t) => t.id);
       const songs = (ids) => new Set(ids.map(shown)).size;
       // Um arquivo que só mudou de nome ou de pasta acabou de entrar com o endereço novo: a música dele não sumiu.
       const lost = (ids) => {
@@ -1543,7 +1627,16 @@
   }
 
   /* ---------- edição ---------- */
-  const saveTrack = (t) => store.put('tracks', t).catch(() => {});
+  // Uma curtida durante a limpeza não deve gravar de novo uma ficha sem o arquivo,
+  // nem restaurar contagens antigas. Se a limpeza falhar, a edição ainda vale.
+  let clearing = null, clearingPlays = null;
+  async function saveTrack(t) {
+    if (V.retro?.clearing && (clearing || clearingPlays)) {
+      await Promise.allSettled([clearing, clearingPlays]);
+      if (any(t.id) !== t) return;
+    }
+    return store.put('tracks', t).catch(() => {});
+  }
 
   // Tira músicas da biblioteca, com as cópias delas. files: só estes arquivos saem, e quem decidiu não foi a pessoa (eles
   // sumiram da pasta, ela foi desvinculada, o outro aparelho os tirou). Aí a música que tem outro arquivo aqui continua, com
@@ -1626,11 +1719,15 @@
     await store.setKv('demoDone', true);
     return ids.length;
   }
-  async function clearAll() {
+  function clearAll() {
+    return clearing ||= eraseAll().finally(() => { clearing = null; });
+  }
+  async function eraseAll() {
     // Senão a importação, ou o envio de outro aparelho, continua e põe músicas de volta depois de limpar.
     await stopImports();
     if (V.sync && V.sync.reset) await V.sync.reset();
-    // A memória antes do banco: uma curtida ou um play enquanto ele apaga gravaria a música de novo.
+    await V.retro.clear(() => store.clear('tracks', ['media', 'covers', 'lyrics', 'playlists', 'roots'],
+      [ART_KV, 'onda:', 'cd-print:', 'cd-web:', 'play:']));
     dropUrls([...coverUrls.values()]);
     coverUrls.clear();
     for (const m of [L.tracks, L.spare, L.twin, L.was, L.homes]) m.clear();
@@ -1643,28 +1740,25 @@
     L.history = [];
     changed();
     V.emit('playlists');
-    for (const s of ['tracks', 'media', 'covers', 'lyrics', 'playlists', 'roots']) await store.clear(s).catch(() => {});
-    for (const k of [ART_KV, 'onda:', 'cd-print:', 'cd-web:']) await store.delRange('kv', k, k + '\uffff').catch(() => {}); // imagens escolhidas, ondas e impressões dos CDs
-    await store.setKv('history', []);
-    await store.setKv('repetidas', {});
-    await V.retro.clear();
-    await store.setKv('demoDone', true);
   }
   // Apaga o histórico de escuta: diário da retrospectiva, tocadas recentemente e contagens de plays.
-  async function clearListening() {
-    V.emit('listening-cleared', Date.now());
+  function clearListening() {
+    return clearingPlays ||= eraseListening().finally(() => { clearingPlays = null; });
+  }
+  async function eraseListening() {
+    const at = Date.now();
+    await V.retro.clear(() => {
+      const touched = [];
+      for (const t of L.tracks.values())
+        if (t.plays || t.lastPlayed) touched.push({ ...t, plays: 0, lastPlayed: 0 });
+      return store.delRange('kv', 'play:', 'play:\uffff', touched);
+    });
+    for (const t of L.tracks.values()) t.plays = t.lastPlayed = 0;
     L.history = [];
-    await store.setKv('history', []);
-    const touched = [];
-    for (const t of L.tracks.values()) {
-      if (!t.plays && !t.lastPlayed) continue;
-      t.plays = 0;
-      t.lastPlayed = 0;
-      touched.push(t);
-    }
-    await store.putMany('tracks', touched).catch(() => {});
-    await V.retro.clear();
+    V.emit('listening-cleared', at);
     changed();
+    // As novas audições já podem começar. Não faça outra limpeza depois desta gravação.
+    await saveHistory();
   }
 
   // liked: quando foi curtida (0 = não curtida). likedAt: quando a curtida mudou pela última vez, para
@@ -1686,9 +1780,15 @@
   // Soma um play e devolve o momento gravado (o diário da retrospectiva usa o mesmo).
   function countPlay(id, src) {
     const t = find(id);
-    if (!t) return 0;
+    if (!t || V.retro?.clearing) return 0;
     t.plays = (t.plays || 0) + 1;
     t.lastPlayed = Date.now();
+    const album = L.albums.get(L.albumOf.get(t.id));
+    if (album) album.plays++, album.lastPlayed = t.lastPlayed;
+    for (const name of splitArtists(t)) {
+      const artist = L.artists.get('r' + u.hashId(u.norm(name)));
+      if (artist) artist.plays++;
+    }
     saveTrack(t);
     L.history.unshift({ id: t.id, at: t.lastPlayed, src: src || null });
     if (L.history.length > 300) L.history.length = 300;
@@ -1697,7 +1797,14 @@
   }
 
   /* ---------- playlists ---------- */
-  const savePl = (p) => store.put('playlists', p).catch(() => {});
+  const warnPlaylist = () => V.ui && V.ui.toast('Não consegui guardar a mudança na playlist. Confira o espaço livre e tente de novo.');
+  async function savePl(p) {
+    if (clearing) {
+      await clearing.catch(() => {});
+      if (L.playlists.get(p.id) !== p) return;
+    }
+    return store.put('playlists', p).catch(warnPlaylist);
+  }
   // Data da última mudança: sempre cresce, mesmo com duas mudanças no mesmo milissegundo (a
   // sincronização entre aparelhos fica com a mudança de data maior).
   const bump = (p) => (p.updated = Math.max(Date.now(), (p.updated || 0) + 1));
@@ -1752,13 +1859,48 @@
     setPlaylistIds(pid, next);
   }
   // Troca a lista inteira de uma vez: ordenar, tirar várias, desfazer. Uma mudança só, uma gravação só.
-  function setPlaylistIds(pid, ids) {
+  function setPlaylistIds(pid, ids, preserve = false) {
     const p = L.playlists.get(pid);
     if (!p) return;
-    p.ids = once(ids);
+    p.ids = preserve ? ids.map(shown) : once(ids);
     bump(p);
     savePl(p);
     V.emit('playlists', { id: p.id });
+  }
+  // Desfaz só a edição indicada. Se houve outra mudança, respeita a ordem atual e
+  // recoloca as faixas retiradas ao lado da vizinha que ainda estiver na lista.
+  function undoPlaylist(pid, before, after) {
+    const p = L.playlists.get(pid);
+    if (!p) return false;
+    if (p.ids.length === after.length && after.every((id, i) => p.ids[i] === id)) {
+      setPlaylistIds(pid, before, true);
+      return true;
+    }
+    const was = new Set(before), now = new Set(after);
+    const added = new Set(after.filter((id) => !was.has(id)));
+    const removed = new Set(before.filter((id) => !now.has(id)));
+    if (!removed.size && !added.size) return false;
+    const current = p.ids.filter((id) => !added.has(id));
+    const have = new Set(current);
+    const groups = new Map();
+    let anchor = null;
+    for (const id of before) {
+      if (have.has(id)) anchor = id;
+      else if (removed.has(id)) {
+        if (!groups.has(anchor)) groups.set(anchor, []);
+        groups.get(anchor).push(id);
+      }
+    }
+    const out = groups.get(null) || [];
+    for (const id of current) {
+      out.push(id);
+      if (groups.has(id)) {
+        for (const x of groups.get(id)) out.push(x);
+        groups.delete(id);
+      }
+    }
+    setPlaylistIds(pid, out, true);
+    return true;
   }
   function insertIntoPlaylist(pid, index, id) {
     const p = L.playlists.get(pid);
@@ -1778,7 +1920,7 @@
   }
   function deletePlaylist(pid) {
     if (!L.playlists.delete(pid)) return;
-    store.del('playlists', pid).catch(() => {});
+    store.del('playlists', pid).catch(warnPlaylist);
     store.del('kv', 'cd-print:playlist:' + pid).catch(() => {});
     V.emit('playlists', { id: pid, del: true });
   }
@@ -2024,7 +2166,7 @@
         app: 'trilha',
         version: 2,
         exported: new Date().toISOString(),
-        tracks: [...L.tracks.values()].map((t) => ({ id: t.id, path: t.path, size: t.size, title: t.title, artist: artistName(t), album: t.album, plays: t.plays || 0, lastPlayed: t.lastPlayed || 0, liked: t.liked || 0 })),
+        tracks: [...L.tracks.values()].map((t) => ({ id: t.id, path: t.path, size: t.size, signature: t.signature, duration: t.duration, title: t.title, artist: artistName(t), album: t.album, plays: t.plays || 0, lastPlayed: t.lastPlayed || 0, liked: t.liked || 0 })),
         playlists: [...L.playlists.values()],
         history: L.history.slice(0, 300),
         listens: await V.retro.exportData(),
@@ -2055,7 +2197,12 @@
     // nome e tamanho iguais, quando só uma música daqui os tem.
     const fileKey = (x) => String(x.path || '').split('/').pop().toLowerCase() + '|' + x.size;
     const byFile = new Map();
+    const bySignature = new Map();
     for (const t of all) {
+      if (t.signature) {
+        const seen = bySignature.get(t.signature);
+        bySignature.set(t.signature, seen === undefined || (seen && shown(seen.id) === shown(t.id)) ? t : null);
+      }
       if (!t.size) continue;
       const was = byFile.get(fileKey(t));
       byFile.set(fileKey(t), byFile.has(fileKey(t)) && !(was && shown(was.id) === shown(t.id)) ? null : t);
@@ -2069,7 +2216,22 @@
     for (const b of data.tracks) {
       if (!b || typeof b.id !== 'string' || !b.id || map.has(b.id)) continue; // uma linha estragada não derruba a restauração inteira
       const file = byPath.get(String(b.path || '').toLowerCase() + '|' + b.size) || byFile.get(fileKey(b));
-      const t = find(b.id) || (file && find(file.id));
+      const direct = any(b.id);
+      const candidate = bySignature.get(b.signature) || direct || file || find(b.id);
+      const signed = b.signature && candidate?.signature;
+      if (candidate && (signed ? b.signature !== candidate.signature :
+          (b.size && candidate.size && b.size !== candidate.size && direct) ||
+          (b.duration && candidate.duration && Math.abs(b.duration - candidate.duration) > 3) ||
+          (b.title && candidate.title && u.norm(b.title) !== u.norm(candidate.title) && !L.was.has(b.id)))) {
+        // Um id em conflito também não pode apontar a playlist e o diário para o arquivo errado.
+        // Guarde um id pendente, como quando a faixa ainda não chegou do outro aparelho.
+        if (find(b.id)) {
+          const key = b.signature ? 'bytes:' + b.signature : JSON.stringify([b.path, b.size, b.title, b.duration]);
+          map.set(b.id, 't' + u.hashId(b.id + '|' + key));
+        }
+        continue;
+      }
+      const t = candidate && find(candidate.id);
       if (!t) continue;
       map.set(b.id, t.id);
       matched++;
@@ -2259,7 +2421,7 @@
     importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     any, shown, find, copies, twinsOf, alias, repoint, dropCopies, setApart, dirKey, album,
     saveTrack, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
-    createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,
+    createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, undoPlaylist, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,
     suggest, search, recentSources, dailyMix, rediscover, exportBackup, importBackup, load, stats, trackId,
   });
   V.lib = L;

@@ -297,6 +297,10 @@ await store.init();
   const gone = [a, b].find((t) => !L.any(t.id));
   eq([!!(await store.get('media', gone.id)), !!(await store.get('media', left[0].id)), L.shown(gone.id)], [false, true, d.id], 'limpeza: o áudio dela sai do aparelho, e o id continua sendo da música');
   eq(await R.clean(), { n: 0, bytes: 0 }, 'limpeza: na segunda vez não há o que apagar');
+  await store.put('media', { id: c.id, blob: bytes(5000, 1) });
+  L.spare.set(c.id, { ...c });
+  L.rebuild();
+  eq(await R.clean(), { n: 1, bytes: 5000 }, 'reimportar no mesmo caminho e tamanho desfaz a comparação antiga');
   // A que toca não é apagada enquanto as duas não foram lidas; se uma sai no meio, nada acontece.
   clear();
   const x = await add('Dia Claro/x.mp3', bytes(3000, 4), { from: 'par1' });
@@ -368,8 +372,8 @@ await store.init();
   eq(await add(disc('Baixados', (t) => t)), [0, 2, 0, 0, 0, 2, 0], 'adicionar os mesmos arquivos de outra pasta: idem');
   eq((await store.all('media')).length, 2, 'adicionar: dois áudios guardados, e só dois');
   eq(await add(disc('Dia Claro', (t) => 'x ' + t, { rate: 4000 })), [0, 0, 2, 0, 0, 2, 2], 'adicionar uma versão pior: já estavam');
-  const before = [...L.tracks.keys()];
-  L.toggleLike(before[0]);
+  // Duas leituras de arquivo podem terminar em qualquer ordem.
+  L.toggleLike([...L.tracks.values()].find(t => t.name.includes('Aurora')).id);
   eq(await add(disc('Dia Claro', (t) => 'y ' + t, { rate: 16000 })), [0, 0, 0, 2, 0, 2, 4], 'adicionar uma versão melhor: ela toma o lugar');
   eq([[...L.tracks.values()].map((t) => [t.name, !!t.liked]).sort()], [[['y Aurora.wav', true], ['y Meio-dia.wav', false]]], 'adicionar uma versão melhor: com a curtida');
   // Duas vezes na mesma leva.

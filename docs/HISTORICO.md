@@ -2063,3 +2063,33 @@ Preparar a Trilha para os amigos num endereço só deles, com uma página de ent
 **Limites da verificação**
 
 - A força foi escolhida em telas simuladas. Quem decide se ficou boa é a pessoa, no celular dela.
+
+## Versão 2.5.2
+
+**Pedido.** “Realize as alterações no código e publique”, depois da comparação das auditorias com a 2.5.1.
+
+**Biblioteca e dados**
+
+- A importação distingue avulsos com o mesmo nome e tamanho, caminhos que diferem por maiúsculas, arquivos temporários e pastas vinculadas. Usa um resumo do conteúdo quando disponível. Ao reler uma pasta, procura também letras e capas novas.
+- A cópia do áudio, sua ficha e a mudança da letra entram na mesma transação. Uma leitura cancelada não deve repor o que a pessoa removeu. A substituição que falha preserva a cópia anterior. O app avisa sobre erros ao gravar playlists, apagar dados e abrir arquivos enviados pelo sistema.
+- Backups e aparelhos conectados conferem a identidade das músicas antes de aplicar curtidas, contagens e playlists. O diário processa as escritas em sequência para evitar contar a mesma audição duas vezes. A limpeza do histórico inclui os registros, as contagens e as tocadas recentemente.
+- A leitura preserva vários artistas de um M4A, vários gêneros das tags e as linhas de arquivos LRC separados por CR. Uma troca de arquivo invalida a comparação de cópias anterior.
+
+**Reprodução e telas**
+
+- A fila exibida e os comandos por posição consideram as mesmas músicas no aleatório. Foram revistos a remoção da origem da fila, o salto em ordem normal, o áudio depois de trocar o arquivo e o fim de um CD de faixa única.
+- O editor de playlists preserva edições concorrentes ao desfazer. As prévias acompanham volume, pausa, temporizador e troca de aba. A busca, a tela inicial, o nome na fila e o Mix do dia acompanham o que está em exibição. O equalizador grava as mudanças em sequência.
+- O Modo CD trata a estante vazia, cancela movimentos pendentes ao trocar de coleção, mantém a busca e o foco ao digitar depressa e estende o reflexo até o fim do movimento da tampa. O mini player pode usar a capa já na abertura da coleção.
+- O serviço de atualização espera o pacote completo antes de trocar a versão. Se um arquivo faltar, pode abrir a cópia anterior. A inicialização detecta módulos incompatíveis entregues pelo serviço antigo e oferece recarregar antes de abrir a biblioteca.
+
+**Verificação**
+
+- Passaram 17 casos da primeira auditoria, 52 casos e controles da segunda, sete cenários da estante e dois do reflexo. Incluem a interrupção de uma gravação no IndexedDB e uma edição durante a limpeza da biblioteca.
+- A bateria geral passou por 40 grupos. Nas repetições dirigidas passaram as 108 etapas de ponta a ponta, os 13 grupos sem navegador, as 39 etapas de ordem, as 27 de navegação, os cenários de pasta no Android, disco cheio e desenho das capas, além de Fluxo, encarte e atualização. As medições de desempenho usaram 20 mil músicas sintéticas.
+- A atualização a partir da 2.3 e da 2.5.1 foi exercitada no mesmo endereço local, com e sem falhas de rede. Nos 14 cenários, depois da recuperação, as duas músicas, a curtida e a playlist de teste continuaram disponíveis e a reprodução offline funcionou. Na primeira abertura com o serviço antigo e rede interrompida pode ser necessário recarregar.
+- A comunicação com a 2.5.1 passou nas 33 etapas em cada sentido, com canal de dados simulado e relay local.
+
+**Limites da verificação**
+
+- O Chromium de teste não expôs a página interna de diagnóstico de mídia. Passaram as 15 etapas de segundo plano no computador. As cinco de sessão de mídia com a tela apagada ficaram sem confirmação. O transporte WebRTC em rede real e o Android físico também ficaram sem verificação.
+- O site pessoal recebeu as mudanças de código. Os projetos Android e a edição pública dos amigos ficaram fora desta publicação.

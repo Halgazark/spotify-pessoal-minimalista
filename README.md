@@ -24,6 +24,12 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
+**Atualização para a [2.5.2](docs/HISTORICO.md#versão-252)**
+
+Abra a Trilha com internet no mesmo endereço e navegador em que guarda suas músicas. Se a atualização for interrompida, você pode continuar na versão anterior ou ver um aviso para recarregar. Nesse caso, recarregue quando a conexão voltar. Apagar os dados do site apaga também a biblioteca local.
+
+Ao importar, a Trilha confere o conteúdo dos arquivos para distinguir gravações com o mesmo nome e tamanho. A primeira leitura de uma pasta grande pode demorar mais. Para que os dois aparelhos usem essa conferência, atualize ambos. Os arquivos antigos continuam na biblioteca. A nova verificação também ajuda na restauração de backups feitos a partir desta versão.
+
 ## O que ele faz
 
 | Área | Recursos |

@@ -12,6 +12,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+A [versão **2.5.2**](docs/HISTORICO.md#versão-252) protege as músicas na importação e na restauração, corrige a fila no aleatório e mantém o que você digitou na busca do Modo CD. Abra a Trilha com internet para atualizar. Se aparecer um aviso de atualização incompleta, volte à internet e toque em **Recarregar**. Mantenha os dados do site para preservar a biblioteca.
+
 A [versão **2.5.1**](docs/HISTORICO.md#versão-251) deixa a luz dos CDs mais forte, na caixa e no disco.
 
 A [versão **2.5**](docs/HISTORICO.md#versão-25) refaz a luz dos CDs. O brilho na caixa agora é o reflexo de uma janela: vai junto com a caixa quando você passa um CD, sai pela borda e para com ela. No disco que toca, as cores apontam para uma luz só e se movem menos.

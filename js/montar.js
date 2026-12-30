@@ -42,7 +42,7 @@
     hear.audio.removeAttribute('src');
     if (hear.url) URL.revokeObjectURL(hear.url);
     hear.url = null;
-    const back = hear.was && hear.live && !quiet;
+    const back = hear.was && hear.live && !quiet && !V.copia?.dormant && !V.copia?.mute;
     hear.was = hear.live = false;
     if (back && !P.isPlaying()) P.play();
     paintHear();
@@ -52,7 +52,9 @@
     if (!t) return;
     if (!L.available(t)) return V.emit('play-error', { track: t, code: 'session' });
     if (!L.playable(t)) return V.emit('play-error', { track: t, code: 'codec' });
-    const was = hear.live ? hear.was : P.isPlaying();
+    if (V.copia?.dormant) return;
+    const continuing = hear.live;
+    const was = continuing ? hear.was : P.isPlaying();
     hearStop(true);
     if (!hear.audio) {
       hear.audio = document.createElement('audio');
@@ -72,7 +74,8 @@
       a.volume = P.level(t);
       // Do meio para a frente: o começo costuma dizer pouco sobre a música.
       a.addEventListener('loadedmetadata', () => my === hear.n && isFinite(a.duration) && (a.currentTime = a.duration * 0.3), { once: true });
-      if (P.isPlaying()) P.pause();
+      if (P.isPlaying()) P.pause(true);
+      else if (!continuing) hear.was = false;
       hear.live = true;
       paintHear();
       await a.play();
@@ -93,6 +96,11 @@
     }
   }
   // Tocar qualquer coisa no player (tecla de mídia, barra) encerra o trecho.
+  V.on('preview-volume', (dim) => {
+    if (!hear.live) return;
+    hear.audio.muted = P.audio.muted;
+    hear.audio.volume = P.level(L.tracks.get(hear.id)) * dim;
+  });
   V.on('state', () => hear.live && P.isPlaying() && hearStop(true));
 
   /* ---------- linhas ---------- */
@@ -322,7 +330,10 @@
     S.seed++;
     S.sug = suggest({ skip: S.seen });
     // Acabaram as novas: volta a mostrar as do começo.
-    if (S.sug.length < 8) (S.seen.clear(), (S.sug = suggest()));
+    if (S.sug.length < 8) {
+      S.seen.clear();
+      S.sug.push(...suggest({ skip: S.sug, limit: 30 - S.sug.length }));
+    }
     paintPick(true);
     S.a.focusRow(0);
   }
@@ -387,10 +398,12 @@
       S.pid = p.id;
       S.made = true;
     }
-    S.undo.push(ids().slice());
+    const entry = { before: ids().slice() };
+    S.undo.push(entry);
     if (S.undo.length > 100) S.undo.shift();
     S.own = true; // as mudanças feitas aqui já redesenham; o aviso 'playlists' não precisa repetir
     fn(S.pid);
+    entry.after = ids().slice();
     S.own = false;
   }
   function toggle(list) {
@@ -421,18 +434,20 @@
     if (!S.undo.length) return;
     const was = S.undo.pop();
     S.own = true;
-    L.setPlaylistIds(S.pid, was);
+    const restored = L.undoPlaylist(S.pid, was.before, was.after);
     S.own = false;
     paintHave();
     paintPick();
     tuneSoon();
-    say('Desfeito');
+    say(restored ? 'Desfeito' : 'A playlist mudou. Mantive a ordem atual.');
   }
   // Para leitores de tela: o que acabou de mudar.
   const say = (msg) => ($('#mt-say').textContent = msg);
   const saveName = () => {
     const p = list();
     const name = S.name.trim();
+    if (!S.typedName) return;
+    S.typedName = false;
     if (p && name && name !== p.name) {
       S.own = true;
       L.renamePlaylist(p.id, name);
@@ -477,7 +492,12 @@
     paintPick(true);
   }
   // Espera a digitação parar. Quem abriu um álbum nesse meio-tempo continua nele.
-  const typed = u.debounce(() => S && !S.into && paintPick(true), 120);
+  const updatePick = () => {
+    if (!S || !S.pendingSearch || S.into) return;
+    S.pendingSearch = false;
+    paintPick(true);
+  };
+  const typed = u.debounce(updatePick, 120);
 
   /* ---------- abrir e fechar ---------- */
   const body = (o) => `
@@ -564,6 +584,7 @@
 
   function bind(box) {
     $('#mt-name').addEventListener('input', (e) => {
+      S.typedName = true;
       S.name = e.target.value;
       saveNameSoon();
       renamed();
@@ -578,15 +599,17 @@
       if (e.target.value === S.q) return; // o teclado do celular pode repetir o aviso quando o campo perde o foco
       S.q = e.target.value;
       S.into = null;
+      S.pendingSearch = true;
       typed();
     });
     $('#mt-q').addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown') (e.preventDefault(), S.a.focusRow(0));
+      if (e.isComposing) return;
+      if (e.key === 'ArrowDown') (e.preventDefault(), updatePick(), S.a.focusRow(0));
       else if (e.key === 'Enter' && !e.isComposing) {
         // Enter põe o primeiro resultado que é música; outro Enter tira.
         e.preventDefault();
         if (UI.mobile.matches) return e.target.blur();
-        if (S.q.trim()) paintPick(true);
+        updatePick();
         const first = S.items.find((it) => it.type === 'track');
         if (S.q.trim() && first) toggle([first.id]);
       }
@@ -661,8 +684,9 @@
 
   // Outra parte do app (ou outro aparelho, pela sincronização) mudou alguma coisa com a tela aberta.
   V.on('playlists', (d) => {
-    if (!S || S.own || !d || d.id !== S.pid) return;
-    if (d.del) return S.done(null);
+    if (!S || S.own || (d && d.id !== S.pid)) return;
+    if (d?.del || pidGone(S)) return S.done(null);
+    if (list() && !S.typedName) $('#mt-name').value = S.name = list().name;
     paintHave();
     paintPick();
   });
@@ -689,7 +713,10 @@
       const seen = route.sugSeen || (route.sugSeen = new Set());
       const o = { name: p.name, pid: p.id, seed: u.daySeed() + (route.sugN || 0) };
       let more = L.suggest(p.ids, { ...o, limit: N - now.length, skip: [...now, ...seen] });
-      if (!now.length && more.length < N && seen.size) (seen.clear(), (more = L.suggest(p.ids, { ...o, limit: N })));
+      if (!now.length && more.length < N && seen.size) {
+        seen.clear();
+        more.push(...L.suggest(p.ids, { ...o, limit: N - more.length, skip: more }));
+      }
       now.push(...more);
     }
     return (route.sug = now);

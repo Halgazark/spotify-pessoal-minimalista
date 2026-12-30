@@ -147,7 +147,7 @@ await Promise.all([
   }),
   scenario('a rede cai no meio da versão nova: sem internet, continua abrindo a anterior, inteira', async ({ s, load, is }) => {
     s.cut = (f) => /\/(views|rio)\.js$/.test(f);
-    await load().catch(() => {}); // aqui não há como abrir a nova inteira
+    is(await load(), 'A', 'já na primeira tentativa, com dois scripts indisponíveis');
     is(await load({ offline: true }), 'A', 'sem internet');
     s.cut = () => false;
     is(await load(), 'B', 'com a rede de volta');
@@ -158,6 +158,8 @@ await Promise.all([
       s.fail = () => code;
       is(await load(), 'A', `com o erro ${code}`);
     }
+    s.fail = (f) => f === '/js/fluxo.js' ? 503 : 0;
+    is(await load(), 'A', 'falhou um script essencial durante a atualização');
     s.version = 'A';
     s.fail = (f) => (/\/(ui|views)\.js$/.test(f) ? 503 : 0);
     is(await load(), 'A', 'com erro só em dois scripts');
@@ -172,11 +174,11 @@ await Promise.all([
     is(await load({ offline: true }), 'B', 'sem internet');
   }),
   scenario('no mesmo endereço há outro site: a cópia dele fica, e a da Trilha, se alguém a apagar, volta sozinha', async ({ s, load, is, js }) => {
-    await js(async () => (await caches.open('outro-site'), await caches.open('trilha-de-antes'), 0));
+    await js(async () => (await caches.open('outro-site'), await caches.open('trilha-v1.0'), 0));
     s.sw = true;
     is(await load(), 'B', 'recarregou');
     let names = [];
-    for (let i = 0; i < 100 && (!names.length || names.includes('trilha-de-antes')); i++) await new Promise((k) => setTimeout(k, 100)), (names = await js(() => caches.keys()));
+    for (let i = 0; i < 100 && (!names.length || names.includes('trilha-v1.0')); i++) await new Promise((k) => setTimeout(k, 100)), (names = await js(() => caches.keys()));
     if (names.sort().join() !== 'outro-site,vitrola') throw new Error('as cópias que ficaram: ' + names);
     await js(() => caches.delete('vitrola'));
     is(await load(), 'B', 'sem a cópia');
@@ -185,7 +187,7 @@ await Promise.all([
   }),
   scenario('o navegador encerra o service worker no meio da troca: um pedido avulso não mistura versões na cópia', async ({ s, load, is, js, stopWorker }) => {
     s.cut = (f) => f === '/icons/maskable-512.png'; // só a cópia pede este: ela não consegue ser trocada, e a página abre
-    is(await load(), 'B', 'recarregou');
+    is(await load(), 'A', 'uma instalação incompleta preserva a versão inteira');
     await new Promise((k) => setTimeout(k, 1000));
     await stopWorker();
     await js(() => Promise.all(['js/util.js', 'js/ui.js', 'js/views.js'].map((f) => fetch(f).then((r) => r.text()))));

@@ -74,7 +74,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
    - **A luz é de verdade e discreta (2.5).** A pessoa pediu: "O efeito precisa ser muito bonito, realista e reagir de forma correta" e "precisa ser sutil, nada extravagante". A força da 2.5 ficou fraca no celular ("Quero mais forte"), e a 2.5.1 quase a dobrou. Ela pediu para verificar também o realismo: a tampa é uma peça só, então a luz atravessa a lombada e a capa, e a tinta do disco parado segura a cor do metal. Na caixa, é o reflexo de uma janela, com o caminho que ele faria num plástico plano: vai para o mesmo lado da caixa, à frente dela, e sai pela borda. No disco, os leques apontam para a mesma luz. Antes de mudar um reflexo, pense em onde está a luz e em como a peça vira.
    - **Luz nenhuma se mexe do nada (2.4.1).** Na 2.4, a da caixa do meio ia e voltava com a estante parada, e a pessoa reclamou: "O brilho do cd agora ta mexendo sozinho loucamente". Antes de publicar um movimento que se repete, olhe a tela parada por um minuto, e não só um vídeo curto.
    - Ao mexer nisso, rode `passagens`, `encarte`, `fluxo:disco`, `ouvir-cd` e `modo-cd`, e olhe a animação em velocidade normal, não só os quadros.
-49. **Idioma**. Toda a interface, os comentários e os documentos estão em português do Brasil.
+49. **Versão 2.5.2**. Ao alterar a biblioteca, mantenha juntos o áudio, a ficha e a atualização da letra durante a importação. Uma coincidência de nome ou de tamanho não confirma o conteúdo. A restauração e a sincronização devem respeitar as diferenças de gravação, inclusive em playlists e no diário.
+50. **Idioma**. Toda a interface, os comentários e os documentos estão em português do Brasil.
 
 ## Regras de ouro
 
@@ -113,7 +114,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
     - `u.norm` guarda os textos curtos já convertidos. Use-o à vontade.
     - Durante uma importação, os índices são refeitos no máximo a cada 2 s, e a tela só se redesenha quando a pessoa para de rolar ou digitar.
 14. **Contagem de plays e diário de escuta andam juntos.** Uma música conta uma vez por audição (regra em `player.js`). Recarregar a página no meio dela continua a mesma audição; voltar ao começo ou repetir abre uma audição nova. Detalhes em `docs/ARQUITETURA.md`, seção 5.5.
-15. **App instalável: rede primeiro, e uma página nunca mistura versões.** O `sw.js` responde com a rede e usa a cópia guardada só sem internet ou com o servidor mudo por 4 s.
+15. **App instalável: rede primeiro, e uma página nunca mistura versões.** O `sw.js` responde com a rede e usa a cópia guardada se a rede falhar, o servidor levar mais de 4 s para responder ou a atualização não chegar inteira.
     - Não troque por "cache primeiro": a versão nova deixaria de aparecer sozinha.
     - **Uma página, uma versão** (1.7.1). O GitHub Pages deixa o navegador guardar cada arquivo por 10 minutos, e até a 1.7 a página logo depois de uma versão nova misturava o `index.html` novo com scripts antigos. Agora os pedidos vão com `cache: 'no-cache'` (`ask`); quando o texto do `index.html` muda, o `sw.js` baixa o app inteiro, tudo ou nada (`renew`), e a página fica marcada como `'nova'` ou `'copia'` (`pages`), para todos os arquivos dela virem do mesmo lugar.
     - **A cópia guardada só muda inteira** (2.0.1). Um arquivo do app que chega da rede serve a página, mas não entra sozinho na cópia: só na instalação ou em `renew`. Uma página de erro do servidor não toma o lugar do app (`good`). E o `sw.js` **nunca passa adiante o pedido da página** (`fetch(req)`): faz um novo, com o mesmo endereço (`ask`), senão o Chrome devolve a página que tinha guardada. E a limpeza só apaga as cópias da própria Trilha: no GitHub Pages, todos os sites de uma pessoa dividem o mesmo endereço.
@@ -249,7 +250,8 @@ Guardada no store `tracks` e mantida em `L.tracks` (um `Map` de id para track). 
 
 | Campo | Tipo | Observação |
 | --- | --- | --- |
-| `id` | string | `'t' + hashId(...)`. Dentro de pasta: `'p:' + caminho em minúsculas`. Arquivo solto: `'f:' + caminho + '\|' + tamanho`. Assim, adicionar a mesma pasta de novo reconhece as mesmas músicas. |
+| `id` | string | `'t' + hashId(...)`. Dentro de pasta: `'p:' + caminho em minúsculas`. Arquivo solto: `'f:' + caminho + '\|' + tamanho`. Se duas origens diferentes disputarem o id, preserve o anterior e use um alternativo para a outra gravação. |
+| `signature` | string opcional | Resumo do arquivo em blocos, calculado por `fileKeyOf` a partir da 2.5.2. Arquivos de bibliotecas anteriores podem vir sem ele. |
 | `path`, `name` | string | Caminho relativo (`Pasta/Álbum/01 - Faixa.flac`) e nome do arquivo |
 | `size`, `mtime` | number | Tamanho e data do arquivo. Se os dois não mudarem, a reimportação **não relê as tags** |
 | `added` | number | Quando entrou na biblioteca (ms) |
@@ -659,7 +661,7 @@ python3 tests/make_fixtures.py /tmp/fixtures
 node tests/tags.test.mjs /tmp/fixtures
 ```
 
-Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Resultado atual: 21 arquivos e mais os montados no próprio teste (o campo `ARTISTS`; acentos gravados numa codificação e declarados em outra; dois ID3 no mesmo MP3; M4A de 88,2 e 96 kHz), 220 verificações.
+Precisa de `ffmpeg`, `pip install mutagen pillow` e Node 20 ou mais novo. Resultado atual: 21 arquivos e mais os montados no próprio teste (o campo `ARTISTS`; acentos gravados numa codificação e declarados em outra; dois ID3 no mesmo MP3; M4A de 88,2 e 96 kHz e ALAC com vários artistas e gêneros), 221 verificações.
 
 ```bash
 node tests/e2e.mjs /tmp/fixtures /tmp/capturas
@@ -735,6 +737,11 @@ FIXTURES=/tmp/fixtures node tests/envio.mjs
 FIXTURES=/tmp/fixtures node tests/envio.mjs segundo-plano
 node tests/atualizacao.mjs
 node tests/nativo.mjs
+# Casos da auditoria da 2.5.2, à parte da bateria geral, na raiz do projeto
+node tests/regressao-252.mjs
+node tests/regressao-252-extra.mjs
+node tests/estante-252.mjs
+node tests/luz-252.mjs
 ```
 
 Os testes da 1.7.1 e da 1.7.2, com o que as versões seguintes acrescentaram. Cada etapa nasceu de um defeito que existia na versão anterior (as de `nativo.mjs`, da ponte nova). Resultado atual, sem erros no console:

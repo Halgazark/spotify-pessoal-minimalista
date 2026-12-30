@@ -85,6 +85,10 @@
   }
   // id null: o primeiro da ordem. Curtidas e Mix do dia, que não entram nela, ficam antes dele.
   function collect(id, quiet) {
+    clearTimeout(rest);
+    rest = 0;
+    far = -1;
+    if (!Number.isFinite(index)) index = pos = goal = 0;
     items = shelfOf(kind);
     tints.clear();
     if (kind === 'album' && only) {
@@ -428,7 +432,7 @@
       lit: slid > -.68 && slid < REACH,
       box: { transform: `perspective(${deep}px) translateX(${(way * (x1 * n1 + (x2 - x1) * n2)).toFixed(3)}%) rotateY(${(-way * (r1 * n1 + (r2 - r1) * n2)).toFixed(3)}deg) scale(${(1 - .22 * n1 - .19 * n2).toFixed(4)})` },
       shade: { opacity: (.45 * n1 + .29 * n2).toFixed(3) },
-      glare: { translate: (slid / (2 * REACH + 1) * 100).toFixed(3) + '%' }
+      glare: { translate: (slid / SPAN * 100).toFixed(3) + '%' }
     };
   }
   // Entre dois CDs não há um nome só: o de um sai e o do outro entra.
@@ -466,11 +470,13 @@
     if (it) Object.assign(it.style, name(pos, index));
     glow();
   }
-  // A janela refletida na tampa, desenhada uma vez, ponto a ponto. As medidas são em capas: x de -REACH - .5 a REACH + .5, com a
+  // A janela refletida na tampa, desenhada uma vez, ponto a ponto. As medidas são em capas: x de -SPAN/2 a SPAN/2, com a
   // capa de uma caixa parada no meio, de -.5 a .5, e a lombada antes dela. A borda é um pouco curva, porque plástico nenhum é bem
   // plano, e um pouco suave, porque quem olha a caixa vê a janela, que está longe, fora de foco. Para dentro, a luz é quase igual, como
   // o céu numa janela; para baixo, ela cai. Fora dela, o quarto escurece um pouco a capa: é o que se vê numa capa branca.
   const REACH = 1.9; // com a caixa de lado, a janela está a tantas tampas dali
+  // Mais 0,12 capa de cada lado, para a lombada não ficar descoberta no extremo.
+  const SPAN = 2 * REACH + 1.24;
   let room;
   function pane() {
     const c = document.createElement('canvas');
@@ -484,7 +490,7 @@
         const y = (j + .5) / h, low = 1 - .7 * y ** 1.2;
         const edge = .05 - .404 * y + .012 * Math.sin(Math.PI * y), soft = .012 + .01 * y;
         for (let k = 0; k < w; k++, i += 4) {
-          const x = ((k + .5) / w - .5) * (2 * REACH + 1), s = (edge - x) * .927; // o quanto para dentro da janela
+          const x = ((k + .5) / w - .5) * SPAN, s = (edge - x) * .927; // o quanto para dentro da janela
           const seen = step(-soft, soft, s) * (1 - step(.6, .95, s));
           const light = .3 * low * seen * (.5 + .5 * Math.exp(-Math.max(s, 0) / .5));
           const dark = .075 * (1 - seen * (.4 + .6 * low)) * (1 - light), a = light + dark;
@@ -1025,7 +1031,7 @@
     X.move(lid, [turn(0), turn(LID)], 440, { curve: [.35, 0, .25, 1] });
     X.move(lid, [turn(LID), turn(0)], 360, { curve: X.EVEN, delay: SHUT, fill: 'forwards' });
     // A janela sai pela direita assim que a tampa vira 12 graus, e volta quando faltam 12 para fechar.
-    const gone = { translate: (REACH / (2 * REACH + 1) * 100).toFixed(3) + '%' }, here = { translate: '0%' };
+    const gone = { translate: (REACH / SPAN * 100).toFixed(3) + '%' }, here = { translate: '0%' };
     X.move($('.cd-glare canvas', lid), [here, { ...gone, offset: .08 }, gone], 440, { curve: [.35, 0, .25, 1] });
     X.move($('.cd-glare canvas', lid), [gone, { ...gone, offset: .92 }, here], 360, { curve: X.EVEN, delay: SHUT, fill: 'forwards' });
     X.move(mirror, [{ opacity: 1 }, { opacity: 0 }], 160);
@@ -1233,7 +1239,13 @@
         box.addEventListener('click', e => {
           const b = e.target.closest('button');
           if (!b || b.dataset.choice !== undefined) return;
-          if (b.dataset.tab) return (tab = b.dataset.tab), paint();
+          if (b.dataset.tab) {
+            tab = b.dataset.tab;
+            paint();
+            // A consulta ainda pode estar nos 120 ms de espera. Com texto, as abas se escondem.
+            (asked ? field : b).focus({ preventScroll: true });
+            return;
+          }
           // A lista recomeça na ordem nova, e a estante, atrás dela, continua no mesmo CD.
           if (b === sort) return sortMenu(sort, tab, () => {
             if (kind === tab && !book.hidden) collect(last[kind], page >= 0); // e o encarte aberto, na página e no ponto em que estava
@@ -1258,6 +1270,7 @@
         });
         box.addEventListener('keydown', e => {
           if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+          if (e.target === field && e.key === 'ArrowDown' && field.value.trim() !== asked) paint();
           const rows = [...list.querySelectorAll('.fx-card, .cd-more')];
           if (e.target === field && e.key === 'Enter') {
             e.preventDefault();
@@ -1342,7 +1355,7 @@
   // Rolagem vertical livre no papel. Um arrasto lateral captura o dedo só depois de decidir a direção.
   let drag = null;
   body.addEventListener('pointerdown', e => {
-    if (!e.isPrimary || e.button !== 0) return;
+    if (!e.isPrimary || e.button !== 0 || !items.length) return;
     // Com o mouse, arrastar sobre a letra seleciona o texto. As setas e as teclas viram a página.
     if (e.pointerType === 'mouse' && e.target.closest('.cd-words')) return;
     if (e.target.closest('[data-book="load"]')) void print(); // o dedo já está em Ouvir: o disco da caixa que vai abrir
@@ -1350,7 +1363,7 @@
   });
   body.addEventListener('pointermove', e => {
     if (!drag || drag.id !== e.pointerId) return;
-    if (book.hidden) return void (drag = null);
+    if (book.hidden || !items.length || (page < 0 && !center())) return void (drag = null);
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.on) {
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return void (drag = null);

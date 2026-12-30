@@ -88,7 +88,7 @@ self.addEventListener('activate', (e) => {
     caches
       .keys()
       // Só as cópias da Trilha: no GitHub Pages, todos os sites de uma pessoa dividem o mesmo endereço, e estas vêm juntas.
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && /^(vitrola|trilha)/.test(k)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => /^(?:vitrola|trilha)-v?\d+(?:\.\d+){0,2}$/.test(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -142,7 +142,7 @@ self.addEventListener('fetch', (e) => {
         })
         .catch(() => {})
     );
-  const out = answer(req, net, from === 'nova' ? WAIT * 5 : WAIT);
+  const out = from === 'nova' ? net : answer(req, net, WAIT);
   e.respondWith(app ? out.then(asks) : out);
 });
 // A aba também guarda na memória os arquivos que a página acabou de usar e, ao recarregar, nem perguntaria
@@ -160,7 +160,8 @@ async function saved(req) {
   const nav = req.mode === 'navigate';
   // Sem internet, qualquer página do app abre o index.html guardado. O endereço da pasta também: a cópia com o
   // nome index.html é a que é trocada junto com o resto.
-  const hit = (nav && isApp(req.url) ? undefined : await caches.match(req, { ignoreSearch: true })) || (nav ? await caches.match('index.html') : undefined);
+  const cache = await caches.open(CACHE);
+  const hit = (nav && isApp(req.url) ? undefined : await cache.match(req, { ignoreSearch: true })) || (nav ? await cache.match('index.html') : undefined);
   // Alguns servidores trocam /index.html por / com um redirecionamento (o Cloudflare Pages faz isso).
   // A cópia guardada fica marcada como "redirecionada", e o navegador recusa uma resposta assim ao
   // abrir uma página: sem internet, o app não abriria. Por isso ela sai como uma resposta nova.
@@ -182,14 +183,27 @@ async function open(e, net) {
     const [a, b] = await Promise.all([was, body(res)]);
     return { res, nova: b !== null && a !== b }; // sem cópia nenhuma (alguém a apagou), também: renew a refaz
   });
-  e.waitUntil(fresh.then((x) => x.nova && renew()).catch(() => {}));
+  const complete = fresh.then((x) => x.nova && renew()).then(() => true, () => false);
+  e.waitUntil(complete);
   let timer;
   const slow = new Promise((ok) => (timer = setTimeout(ok, WAIT)));
   const got = await Promise.race([fresh.catch(() => null), slow]);
   clearTimeout(timer);
-  if (got) return mark(id, got.nova ? 'nova' : ''), got.res;
+  if (got && !got.nova) return mark(id, ''), got.res;
+  if (got) {
+    // Só entrega o HTML novo quando addAll confirmou o pacote inteiro. Se um
+    // único arquivo falhar, a mesma navegação usa a última cópia completa.
+    const timeout = new Promise((ok) => (timer = setTimeout(() => ok(false), WAIT * 5)));
+    const ready = await Promise.race([complete, timeout]);
+    clearTimeout(timer);
+    if (ready) {
+      const installed = await saved(e.request);
+      if (installed) return mark(id, 'copia'), installed;
+    }
+  }
   const copy = await old;
   if (copy) return mark(id, 'copia'), copy;
+  if (got) mark(id, 'nova');
   return net.catch(() => Response.error()); // sem cópia: a resposta do servidor, mesmo de erro
 }
 // Troca a cópia guardada pela versão nova: tudo ou nada (addAll só grava depois que todos chegaram). O SHELL daqui ainda é

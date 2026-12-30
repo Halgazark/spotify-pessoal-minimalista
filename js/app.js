@@ -253,14 +253,22 @@
     'clear-listening': async () => {
       const where = V.devices.paired() ? ', aqui e nos aparelhos conectados' : '';
       if (!(await UI.confirmDlg('Apagar o histórico de escuta?', `A retrospectiva, as contagens de plays e as tocadas recentemente voltam a zero${where}. Suas músicas, curtidas e playlists continuam. Não dá para desfazer.`, 'Apagar histórico', true))) return;
-      await L.clearListening();
+      try {
+        await L.clearListening();
+      } catch {
+        return UI.toast('Não consegui apagar o histórico. Tente de novo.');
+      }
       UI.toast('Histórico de escuta apagado');
     },
     'clear-all': async () => {
       const devs = V.devices.paired() ? ' Os aparelhos conectados são desconectados e ficam com o que já receberam.' : '';
       if (!(await UI.confirmDlg('Limpar a biblioteca?', `Apaga músicas, capas, playlists, curtidas e histórico guardados neste aparelho.${devs} Os arquivos originais e os vídeos guardados continuam. Não dá para desfazer.`, 'Limpar tudo', true))) return;
       P.pause();
-      await L.clearAll();
+      try {
+        await L.clearAll();
+      } catch {
+        return UI.toast('Não consegui limpar a biblioteca. Confira as músicas e tente de novo.');
+      }
       UI.toast('Biblioteca limpa');
       UI.go('inicio', { replace: true, force: true });
     },
@@ -488,6 +496,11 @@
     await P.restore();
   }
   async function boot() {
+    // Na primeira visita depois de uma atualização, quem entrega a página ainda
+    // pode ser o serviço antigo. Não abra o banco com módulos incompatíveis.
+    if (V.versao !== $('meta[name="versao"]').content || !V.store.atomicMedia || !L.undoPlaylist ||
+        !V.fluxo?.relabel || !V.passagens?.spots || !V.cd?.prepare)
+      throw Object.assign(new Error('A atualização chegou incompleta. Confira a conexão e recarregue. Suas músicas continuam guardadas.'), { code: 'atualizacao' });
     // Uma Trilha ativa por aparelho (copias.js): com outra cópia aberta e ocupada, espera aqui, antes de
     // ler a biblioteca, até a pessoa escolher "Usar aqui" ou a outra parar.
     if (V.copia) await V.copia.claim();
@@ -535,7 +548,7 @@
     document.documentElement.classList.add('ready');
   }
   boot().catch((e) => {
-    console.error(e);
+    if (e?.code !== 'atualizacao') console.error(e);
     const lib = !!e && e.code === 'biblioteca';
     $('#view').innerHTML = `<div class="view"><div class="empty">${icon('info')}<h2>${lib ? 'A biblioteca não abriu' : 'Algo deu errado ao abrir a Trilha'}</h2><p>${u.esc(e && e.message ? e.message : String(e))}</p><button class="btn${lib ? ' primary' : ''}" id="reload">${lib ? 'Tentar de novo' : 'Recarregar'}</button>${lib ? '<button class="link" id="skip">Abrir sem ela, só por agora</button>' : ''}</div></div>`;
     const b = $('#reload');

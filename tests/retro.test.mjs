@@ -251,5 +251,10 @@ eq([lido.matched, L.tracks.get('c1').plays, L.tracks.get('c1').liked === tE, L.p
 eq((await R.load()).filter((e) => e.at === tE).map((e) => [e.id, e.s]), [['c1', 61]], 'e o diário dele também');
 eq([L.tracks.get('c2').plays, L.tracks.get('c3').plays], [0, 0], 'duas músicas daqui com o mesmo nome de arquivo e tamanho: na dúvida, nenhuma recebe');
 
+const a = { id: 'c1', at: tE, ti: 'Vento' };
+await R.upsert([{ ...a, s: 107 }, { ...a, s: 83 }]);
+R._reset();
+eq((await R.load()).filter(e => e.at === tE).map(e => e.s), [107], 'dois tempos no mesmo lote preservam o maior também no banco');
+
 console.log(`${fails ? '✗' : '✓'} ${checks - fails}/${checks} verificações da retrospectiva`);
 process.exit(fails ? 1 : 0);

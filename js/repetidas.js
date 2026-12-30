@@ -159,7 +159,7 @@
     return true;
   }
   const audio = async (t) => ((await store.get('media', t.id).catch(() => null)) || {}).blob || null;
-  const unlike = new Set(); // duas já comparadas e diferentes: não lê de novo a cada mudança da biblioteca
+  const unlike = new WeakMap(); // duas já comparadas e diferentes: não lê de novo a cada mudança da biblioteca
   // Outra cópia da Trilha tem a vez (copias.js), ou músicas ainda estão entrando: depois.
   const wait = () => !!(L.importing || (V.copia && (V.copia.mute || V.copia.dormant)) || (V.sync && V.sync.receiving));
 
@@ -177,11 +177,14 @@
         if (!t || t.src !== 'blob') continue;
         let twin = !!(t.old && t.from && !t.own && L.spare.has(id));
         for (const x of twin ? [] : kept) {
-          const pair = x.id + '|' + id;
-          if (x.size !== t.size || unlike.has(pair)) continue;
+          // Uma releitura cria outra ficha, mesmo quando mantém o id e o tamanho.
+          if (x.size !== t.size || unlike.get(x)?.has(t)) continue;
           twin = await equal(await audio(x), await audio(t));
           if (twin) twin = L.any(x.id) === x && L.any(id) === t; // enquanto lia, uma delas pode ter saído
-          else unlike.add(pair);
+          else {
+            if (!unlike.has(x)) unlike.set(x, new WeakSet());
+            unlike.get(x).add(t);
+          }
           if (!twin) continue;
           if (x.from && (!t.from || t.own)) {
             // Primeiro garanta a posse na cópia que fica. Se a gravação falhar, preserve as duas.

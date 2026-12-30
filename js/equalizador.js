@@ -119,7 +119,13 @@
   const oops = (msg) => Object.assign(new Error(msg), { code: 'curvas' });
   // why: o que a pessoa fez, para a lista de cópias ('colar', 'curva', 'escolha', 'excluir', 'arquivo', 'copia',
   // 'desfazer', 'backup' ou 'aparelho'). Devolve false se o texto já era esse.
-  async function commit(lines, why) {
+  let pending = Promise.resolve();
+  function commit(lines, why) {
+    const next = pending.then(() => writeLines(lines, why));
+    pending = next.catch(() => {});
+    return next;
+  }
+  async function writeLines(lines, why) {
     const before = { lines: E.lines, copies: E.copies, at: E.at, text: C.text(E.lines) };
     const text = C.text(lines);
     if (text === before.text) return false;
@@ -147,7 +153,7 @@
     V.emit('eq-texto', why);
     return true;
   }
-  const saveMode = u.debounce(() => store.setKv('eq:modo', { on: E.on, pct: E.pct }), 250);
+  const saveMode = () => store.setKv('eq:modo', { on: E.on, pct: E.pct });
   function setOn(on) {
     E.on = !!on;
     saveMode();

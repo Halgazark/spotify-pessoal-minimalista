@@ -39,6 +39,7 @@
   let url = null;
   let loadedFile = null; // a mesma referência usada na URL. O trecho pode usar o áudio já aberto.
   let loadedId = null; // a música que está no <audio>: até a nova abrir, ainda é a de antes
+  let loadedTrack = null;
   let reused = false; // a atual já estava no <audio>, e o arquivo dela não foi buscado de novo
   let placed = false; // o <audio> já está no ponto pedido: antes disso, o tempo que ele marca (0) não vale
   let counted = false;
@@ -91,6 +92,7 @@
   function applyVolume() {
     audio.muted = !KEYS && P.muted;
     audio.volume = level(L.tracks.get(P.current)) * dim;
+    if (V.montar?.hear.live) V.emit('preview-volume', dim);
   }
 
   /* ---------- parar de tocar daqui a pouco ---------- */
@@ -121,6 +123,7 @@
     const on = isOn();
     clearTimeout(napT);
     P.nap = null;
+    V.montar?.hearStop(true);
     pause();
     if (dim !== 1) setTimeout(() => ((dim = 1), applyVolume()), 250); // só depois de o som parar mesmo, senão ele voltaria alto por um instante
     V.emit('nap');
@@ -214,7 +217,7 @@
       if (!L.playable(t)) throw err('codec');
       // A música ainda está no <audio> ("próxima" e "anterior" em seguida, ou tocar a mesma de novo): só volta ao ponto
       // pedido. Buscar o arquivo outra vez deixaria o som de antes correndo, para recomeçar sozinho quando ele chegasse.
-      reused = !o.again && loadedId === id && !audio.error && audio.readyState > 0;
+      reused = !o.again && loadedId === id && loadedTrack === t && !audio.error && audio.readyState > 0;
       // O ponto pedido, ou o que a pessoa escolheu enquanto a música abria.
       const place = () => {
         if (my !== token) return;
@@ -225,7 +228,7 @@
         if (!autoplay) audio.pause();
         place();
       } else {
-        const early = opened && opened.id === id && opened.file;
+        const early = opened && opened.track === t && opened.id === id && opened.file;
         const file = await (early && ask ? early.catch(() => reach(t, true)) : early || reach(t, ask));
         if (my !== token) return false;
         opened = null;
@@ -237,6 +240,7 @@
         }
         if (url) URL.revokeObjectURL(url);
         url = URL.createObjectURL(file);
+        loadedTrack = t;
         loadedFile = file;
         loadedId = L.shown(id); // enquanto abria, a música pode ter passado para outro arquivo dela (relink)
         placed = false;
@@ -321,7 +325,7 @@
     const t = L.tracks.get(id);
     const my = era;
     const file = reach(t, false);
-    const mine = { id, file };
+    const mine = { id, file, track: t };
     mine.good = file.then(
       () => true,
       async (e) => {
@@ -477,7 +481,7 @@
   const note = (c, id) => (c.past = [...c.past.filter((x) => x !== id), id]);
   function go(pos, autoplay = true, o) {
     const c = P.ctx;
-    if (pos !== c.pos && !bad.has(here(c))) note(c, here(c)); // a que não abriu não conta como tocada
+    if (c.pos >= 0 && pos !== c.pos && !bad.has(here(c))) note(c, here(c)); // a que não abriu não conta como tocada
     c.pos = pos;
     P.fromQueue = false;
     V.emit('queue');
@@ -577,7 +581,9 @@
     for (let p = c.order.length - 1; out.size && p >= 0; p--) if (p !== c.pos && out.has(c.ids[c.order[p]])) take(p);
     const has = new Set(c.ids);
     const put = inList.filter((id) => !old.has(id) && L.tracks.has(id) && !has.has(id));
-    if (!put.length && !out.size) return;
+    const name = L.playlists.get(c.src.id).name;
+    if (!put.length && !out.size && c.src.name === name) return;
+    c.src = { ...c.src, name };
     const fresh = new Set(put);
     let end = inList.length;
     while (end && fresh.has(inList[end - 1])) end--;
@@ -639,8 +645,8 @@
       return told();
     }
     // A lista acabou: a volta seguinte começa ou, sem "repetir tudo", fica pronta e pausada.
-    const end = !again && !quiet && c.ids.length > 1;
-    P.over = end && !P.fromQueue && !!P.ending && P.ending(c.src);
+    P.over = !again && !quiet && !P.fromQueue && !!P.ending && P.ending(c.src);
+    const end = !again && !quiet && (c.ids.length > 1 || P.over);
     const done = P.over ? halt() : round(again, o);
     if (again) return done;
     if (P.over) {
@@ -679,7 +685,11 @@
     if (c) {
       note(c, id);
       const p = P.shuffle ? waiting(id) : -1;
-      if (p >= 0) c.order.splice(c.pos++, 0, c.order.splice(p, 1)[0]);
+      if (p >= 0) {
+        // Se a origem saiu durante a fila, pos é -1. O primeiro lugar livre é o zero.
+        c.order.splice(Math.max(0, c.pos), 0, c.order.splice(p, 1)[0]);
+        c.pos++;
+      }
     }
     V.emit('queue');
     return load(id, true, o);
@@ -702,6 +712,7 @@
     fresh();
     const o = { ask: true, picked: true, back: true };
     if (P.fromQueue) {
+      if (P.ctx.pos < 0) return seek(0);
       P.fromQueue = false;
       V.emit('queue');
       return load(P.ctx.ids[P.ctx.order[P.ctx.pos]], true, o);
@@ -758,7 +769,7 @@
       if (all.length) playContext(all, null, { type: 'songs', id: 'songs', name: 'Músicas' });
       return;
     }
-    if (loadedId !== P.current && !P.loading) return retry();
+    if ((loadedId !== P.current || loadedTrack !== L.tracks.get(P.current)) && !P.loading) return retry();
     wants = true;
     hurry();
     if (P.loading) return V.emit('state'); // já está abrindo: começa quando ficar pronta
@@ -770,7 +781,11 @@
     });
     V.emit('state'); // o botão muda na hora: o aviso do <audio> leva alguns centésimos de segundo
   }
-  const pause = () => {
+  const pause = (preview = false) => {
+    if (preview !== true && V.montar?.hear.id) {
+      V.montar.hear.was = false;
+      if (V.montar.hear.live) V.montar.hearStop(true);
+    }
     P.interrupted = false;
     halt();
   };
@@ -826,10 +841,13 @@
     unlock();
     fresh();
     const o = { ask: true, picked: true };
-    if (n < P.queue.length) return void playQueued(P.queue.splice(0, n + 1).pop(), o);
+    if (n < P.queue.length) return void playQueued(P.shuffle ? P.queue.splice(n, 1)[0] : P.queue.splice(0, n + 1).pop(), o);
     const c = P.ctx;
-    const pos = c.pos + 1 + n - P.queue.length;
-    if (!P.shuffle) return void go(pos, true, o);
+    const pos = slot(n);
+    if (!P.shuffle) {
+      P.queue = [];
+      return void go(pos, true, o);
+    }
     choose(c, c.order[pos]);
     go(c.pos, true, o);
   }
@@ -843,14 +861,25 @@
     if (p < c.pos) c.pos--;
     return id;
   }
-  const ahead = () => P.queue.length + (P.ctx ? P.ctx.order.length - P.ctx.pos - 1 : 0);
+  // A prévia da fila e os comandos por posição usam as mesmas posições visíveis.
+  // No aleatório, a faixa antecipada pela fila não aparece de novo no contexto.
+  function slots(limit = Infinity) {
+    const c = P.ctx, out = [];
+    if (!c) return out;
+    const scheduled = P.shuffle && P.queue.length ? new Set(P.queue) : null;
+    for (let i = c.pos + 1; i < c.order.length && out.length < limit; i++)
+      if (!scheduled?.has(c.ids[c.order[i]])) out.push(i);
+    return out;
+  }
+  const slot = (n) => slots(n - P.queue.length + 1)[n - P.queue.length];
+  const ahead = () => P.queue.length + slots().length;
   function removeAhead(n) {
     if (!(n >= 0 && n < ahead())) return;
     const c = P.ctx;
     if (n < P.queue.length) P.queue.splice(n, 1);
     else {
       // Vai para o começo de past: ela não volta nesta volta, nem é a "anterior" de ninguém.
-      const id = take(c.pos + 1 + n - P.queue.length);
+      const id = take(slot(n));
       if (!c.past.includes(id)) c.past.unshift(id);
     }
     V.emit('queue');
@@ -863,6 +892,7 @@
     const n = P.queue.length;
     if (from === to || ![from, to].every((i) => i >= 0 && i < ahead())) return;
     const c = P.ctx;
+    const a = from >= n ? slot(from) : -1, b = to >= n ? slot(to) : -1;
     if (from < n) {
       const [id] = P.queue.splice(from, 1);
       if (to < n) P.queue.splice(to, 0, id);
@@ -870,14 +900,13 @@
         // No aleatório cada música vem uma vez só: se esta já esperava a vez, é a mesma que muda de lugar.
         const p = P.shuffle ? waiting(id) : -1;
         const x = p < 0 ? c.ids.push(id) - 1 : c.order.splice(p, 1)[0];
-        const at = c.pos + 1 + to - (n - 1);
+        const at = b + 1;
         c.order.splice(p >= 0 && p < at ? at - 1 : at, 0, x);
       }
-    } else if (to < n) P.queue.splice(to, 0, take(c.pos + 1 + from - n));
+    } else if (to < n) P.queue.splice(to, 0, take(a));
     else {
-      const at = c.pos + 1 - n;
-      const [x] = c.order.splice(at + from, 1);
-      c.order.splice(at + to, 0, x);
+      const [x] = c.order.splice(a, 1);
+      c.order.splice(b, 0, x);
     }
     V.emit('queue');
     persist();
@@ -885,7 +914,7 @@
   // O que vem depois: a fila manual e o resto do contexto (até limit).
   function upcoming(limit = 100) {
     const c = P.ctx;
-    const rest = c ? c.order.slice(c.pos + 1, c.pos + 1 + limit).map((i) => c.ids[i]) : [];
+    const rest = slots(limit).map((i) => c.ids[c.order[i]]);
     return { queue: P.queue.slice(), next: rest, src: c && c.src };
   }
 
@@ -894,8 +923,11 @@
     P.shuffle = on;
     const c = P.ctx;
     if (c) {
-      const cur = c.order[c.pos];
-      if (on) deal(c, cur);
+      const cur = c.order[c.pos] ?? -1;
+      if (on) {
+        deal(c, cur);
+        if (cur < 0) c.pos--;
+      }
       else {
         c.order = [...c.ids.keys()];
         c.pos = cur;
@@ -1083,7 +1115,8 @@
     c.ids.forEach((id, i) => (remap[i] = L.tracks.has(id) && !(out && out.has(i)) ? ids.push(id) - 1 : -1));
     if (!ids.length) return null;
     const order = [];
-    let pos = 0;
+    // Se a origem da fila sumiu, a primeira sobrevivente ainda está por tocar.
+    let pos = P.fromQueue ? -1 : 0;
     c.order.forEach((i, p) => {
       if (remap[i] < 0) return;
       if (p <= c.pos) pos = order.length; // a atual, ou a última que sobrou antes dela
@@ -1160,7 +1193,8 @@
       // Um estado estragado (outra versão, gravação cortada) não pode impedir a Trilha de abrir.
       P.queue = relinked(Array.isArray(s.queue) ? s.queue.filter((id) => typeof id === 'string') : []).filter((id) => L.tracks.has(id));
       const c = s.ctx;
-      const valid = c && Array.isArray(c.ids) && Array.isArray(c.order) && c.ids.length === c.order.length && Number.isInteger(c.pos) && c.pos >= 0 && c.pos < c.order.length && new Set(c.order).size === c.order.length;
+      const valid = c && Array.isArray(c.ids) && Array.isArray(c.order) && c.ids.length === c.order.length && Number.isInteger(c.pos) && c.pos >= (s.fromQueue ? -1 : 0) && c.pos < c.order.length && new Set(c.order).size === c.order.length;
+      P.fromQueue = !!s.fromQueue;
       if (valid && c.order.every((i) => Number.isInteger(i) && i >= 0 && i < c.ids.length)) P.ctx = relink(c);
       P.fromQueue = !!s.fromQueue && !!P.ctx;
       inList = listIds();
