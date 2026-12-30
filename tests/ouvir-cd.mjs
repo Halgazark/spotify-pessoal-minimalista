@@ -559,8 +559,8 @@ await step('os sons são baixos, bem abaixo da música, e nenhum salta: medidos 
   const want = { abre: -45.4, solta: -47.3, assenta: -43.1, tampa: -46, giro: -44.5, laser: -47, tecla: -50.4, freia: -44.8 };
   for (const [name, ear] of Object.entries(want)) ok(Math.abs(each[name].ear - ear) < 2 && each[name].last <= each[name].ends && each[name].last > .03, name + ': ' + JSON.stringify(each[name]));
   for (const k of ['ear', 'phone']) {
-    const list = Object.values(each).map((x) => x[k]);
-    ok(Math.max(...list) < -42 && Math.max(...list) - Math.min(...list) < 9, 'um som salta, ' + k + ': ' + JSON.stringify(each));
+    const list = Object.values(each).map((x) => x[k]).sort((a, b) => b - a);
+    ok(list[0] < -42 && list[0] - list[4] < 6, 'um som salta sobre os outros, ' + k + ': ' + JSON.stringify(each)); // na 2.8.1, 9 e 7
   }
   ok(Math.max(...Object.values(each).map((x) => x.peak)) < -20 && todos.top < -12, 'picos: ' + JSON.stringify(r));
   ok(each.tecla.last <= .075, 'a tecla acaba antes de a música entrar: ' + each.tecla.last);
