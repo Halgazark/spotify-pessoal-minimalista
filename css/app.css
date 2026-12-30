@@ -1264,7 +1264,16 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   --lines: 2.5; /* o lugar da letra: duas linhas do verso (de 1,24); no celular, três */
   --text: calc(max(39px, 1.18 * var(--ts)) + 1.5 * var(--ss) + var(--lines) * var(--vs) + 20px);
   --rest: 180px;
-  --room: calc(100dvh - var(--rest) - var(--seek) - var(--text) - var(--edge));
+  /* O visor: --v é um ponto do desenho dele, que tem 226 de largura; --vl e --vc, a altura dos rótulos e dos números das faixas.
+     Ele cobre --tuck da borda de baixo do disco, onde não há nada escrito, e o resto (--hang) fica entre o disco e o título. */
+  --v: clamp(.8px, min(100vw / 350, 100dvh / 800), 1.6px);
+  --vl: max(10px, var(--v) * 10.5);
+  --vc: max(13px, var(--v) * 14);
+  --vw: max(206px, var(--v) * 226);
+  --vh: calc(8px + var(--v) * 41 + var(--vl) + var(--vc));
+  --tuck: calc(var(--v) * 30);
+  --hang: calc(var(--vh) - var(--tuck));
+  --room: calc(100dvh - var(--rest) - var(--seek) - var(--text) - var(--edge) - var(--hang) + 6px);
   /* O disco sobe até o alto, entre o que há nos dois lados da fileira (--sides). É a --up. Numa janela estreita e alta, ele
      fica maior embaixo dela: é a --down, e --drop é o quanto desce. */
   --sides: 440px;
@@ -1315,7 +1324,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 
 /* O palco: o disco, sempre no mesmo lugar e do mesmo tamanho; embaixo dele, o texto, encostado na barra. Se a largura da
    janela segurar o disco, o que sobrar da altura fica em volta dele, e não embaixo do verso. */
-.fx-stage { grid-area: top-start / 1 / stage-end / 2; display: flex; flex-direction: column; align-items: center; gap: 18px; min-height: 0; padding: calc(20px + var(--drop)) var(--fx-gut) 8px; }
+.fx-stage { grid-area: top-start / 1 / stage-end / 2; display: flex; flex-direction: column; align-items: center; gap: calc(var(--hang) + 12px); min-height: 0; padding: calc(20px + var(--drop)) var(--fx-gut) 8px; }
 .fx-art { position: relative; flex: none; width: var(--art); height: var(--art); margin-block: auto; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 @media (hover: hover) { .fx:not(.open, .folio, .quiet) .fx-art { cursor: grab; } .fx:not(.open, .folio, .quiet) .fx-art:active { cursor: grabbing; } }
 .fx-type { flex: 1 1 0; max-height: var(--text); width: min(100%, 960px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 0; overflow: hidden; text-align: center; }
@@ -1591,60 +1600,58 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
       transparent 56% 88%, var(--case) 90%, var(--steel-edge) 93% 96%, var(--deck-dark) 99%) center / 14% 14% no-repeat,
     repeating-conic-gradient(from 89deg, var(--steel-glow) 0 17deg, var(--case) 0 120deg) center / 14% 14% no-repeat var(--deck-dark);
 }
-/* A janela de acrílico pertence ao aparelho. O disco gira e se desloca por baixo. */
+/* A tampa transparente do aparelho (2.7): um pouco maior que a bandeja, com o aro à vista. O disco gira por baixo dela. Quem a abre
+   e fecha é fluxo.js (lid), e só com transform. */
 .cd-glass { display: none; }
 .fx:not(.open, .folio) .loaded .cd-glass {
-  display: block; position: absolute; z-index: 2; inset: -1.4%; border-radius: 50%; pointer-events: none;
-  transform-origin: 50% 2%;
-  background: linear-gradient(119deg, rgb(255 255 255 / .18), rgb(255 255 255 / .06) 32%, transparent 32.3% 34%, rgb(255 255 255 / .06) 34.2%, transparent 46%),
-    linear-gradient(154deg, transparent 62%, rgb(6 14 20 / .075) 88%, rgb(255 255 255 / .08));
-  box-shadow: inset 0 2px 1px rgb(255 255 255 / .32), inset 0 -2px 1px rgb(255 255 255 / .13), inset 0 0 0 4px rgb(5 16 22 / .16), 0 2px 3px rgb(0 0 0 / .28);
+  display: block; position: absolute; z-index: 2; inset: calc(var(--art) * -.044); border-radius: 50%; pointer-events: none;
+  overflow: hidden; transform-origin: 50% 0; box-shadow: 0 2px 6px rgb(0 0 0 / .34);
+  background: radial-gradient(circle closest-side, transparent 90.6%, rgb(255 255 255 / .17) 92%, rgb(222 232 240 / .2) 95.4%, rgb(4 8 14 / .5) 97.4%, rgb(255 255 255 / .1) 98.4%, rgb(255 255 255 / .5) 99.3%, transparent);
 }
-.cd-glass::before { content: ""; position: absolute; inset: 1.2%; border-radius: inherit; border: 1px solid rgb(235 250 255 / .2); }
+/* A luz da janela no aro: mais forte no alto à esquerda, de onde ela vem, e um fio do outro lado. */
 .cd-glass::after {
-  content: ""; position: absolute; left: 42%; top: -.45%; width: 16%; height: 1.6%; border-radius: 2px;
-  background: linear-gradient(var(--steel-edge), var(--deck-edge) 46%, var(--case) 54%, var(--steel-edge));
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: conic-gradient(from -46deg, rgb(255 255 255 / .62), transparent 15% 44%, rgb(255 255 255 / .34) 51%, transparent 59% 84%, rgb(255 255 255 / .62));
+  mask-image: radial-gradient(circle closest-side, transparent 92%, #000 93.4% 96%, transparent 97%);
 }
-/* O visor de segmentos e o calendário de faixas. */
+/* A janela refletida: a borda, a inclinação e a força das que passam pelas caixas da Coleção (encarte.js, pane). */
+.cd-glass i {
+  position: absolute; inset: 0;
+  background: linear-gradient(112deg, rgb(244 249 255 / .19) 0, rgb(244 249 255 / .22) 14%, rgb(244 249 255 / .26) 28%, rgb(244 249 255 / .31) 38.2%, rgb(10 16 28 / .06) 40.6%);
+  mask-image: linear-gradient(#000, rgb(0 0 0 / .86) 25%, rgb(0 0 0 / .68) 50%, rgb(0 0 0 / .48) 75%, rgb(0 0 0 / .28));
+}
+/* O visor (2.7): sete segmentos, os rótulos e a fileira das faixas. A medida dele é --v (.fx), e nunca muda com o que ele diz. */
 .cd-display { display: none; }
 .fx:not(.open, .folio) .loaded .cd-display {
-  position: absolute; z-index: 3; bottom: -10px; left: 50%; transform: translateX(-50%);
-  display: grid; width: clamp(190px, 55%, 258px); padding: 5px 10px 4px; gap: 4px;
+  position: absolute; z-index: 3; top: calc(100% - var(--tuck)); left: calc(50% - var(--vw) / 2); width: var(--vw); height: var(--vh);
+  display: flex; flex-direction: column; padding: calc(var(--v) * 6) calc(var(--v) * 11) calc(var(--v) * 5); text-align: left; white-space: nowrap;
   color: var(--screen-ink); background: linear-gradient(168deg, var(--glint), transparent 48%), var(--screen);
-  border: 2px solid var(--case); box-shadow: 0 0 0 1px var(--steel-edge), 0 3px 6px var(--shade), inset 0 2px 4px var(--shade);
-  border-radius: 7px; white-space: nowrap; font: 600 11px/1 ui-monospace, monospace;
-  text-shadow: 0 0 7px color-mix(in srgb, var(--screen-ink) 35%, transparent);
+  border: 2px solid var(--case); border-radius: 7px; box-shadow: 0 0 0 1px var(--steel-edge), 0 3px 6px var(--shade), inset 0 2px 4px var(--shade);
+  font-family: Figtree, system-ui, sans-serif; font-weight: 700; line-height: 1;
 }
 .cd-display:focus-visible { outline-offset: 4px; }
-.cd-say { position: absolute; inset: 0; display: none; place-items: center; text-transform: uppercase; letter-spacing: .06em; }
-.saying .cd-say { display: grid; }
-.saying > :not(.cd-say) { visibility: hidden; }
-.cd-readout, #cd-matrix { display: flex; align-items: center; justify-content: space-between; }
-.cd-index, .cd-time { display: grid; gap: 2px; justify-items: start; font: 650 10px/1 Figtree, sans-serif; letter-spacing: .02em; }
-.cd-time { justify-items: end; }
-.cd-index { grid-template-columns: auto auto; align-items: end; column-gap: 4px; }
-.cd-index > span:first-child { grid-column: 1 / -1; }
-#cd-count { padding-bottom: 1px; }
-.cd-readout svg { display: block; height: clamp(15px, 2dvh, 20px); width: auto; max-width: 90px; }
-#cd-mode::before { content: ""; display: inline-block; width: 5px; height: 6px; border-inline: 2px solid; margin-right: 4px; }
-.playing #cd-mode::before { width: 0; height: 0; border: 3px solid transparent; border-left: 5px solid; margin-right: 1px; }
-#cd-matrix { justify-content: space-around; border-top: 1px solid rgb(156 245 227 / .18); padding-top: 3px; }
-#cd-matrix:empty { display: none; }
-#cd-matrix i { font: 700 10px/1.2 ui-monospace, monospace; min-width: 14px; border-radius: 3px; }
-#cd-matrix .now { color: var(--screen); background: var(--screen-ink); text-shadow: none; }
-#cd-matrix .off { opacity: .16; }
-@keyframes cd-pausa { 65% { opacity: .28; } }
+.cd-readout { flex: 1; display: flex; justify-content: space-between; }
+.cd-index, .cd-time { display: flex; flex-direction: column; gap: 3px; }
+.cd-time { align-items: flex-end; }
+#cd-what, #cd-mode { height: var(--vl); font-size: var(--vl); opacity: .88; }
+[data-mode="Tocando"]:not(.saying) > .cd-readout #cd-mode::before {
+  content: ""; display: inline-block; margin-right: .42em; border: .34em solid transparent; border-left: .6em solid; border-right: 0;
+}
+.cd-seg { display: flex; gap: calc(var(--v) * 3); }
+.cd-seg svg { display: block; height: calc(var(--v) * 21); width: auto; fill: currentColor; }
+.cd-seg path { opacity: .075; }
+.cd-seg .on { opacity: 1; }
+#cd-matrix {
+  flex: none; display: flex; align-items: center; justify-content: space-between; height: calc(1px + var(--v) * 4 + var(--vc)); padding-top: calc(var(--v) * 4);
+  border-top: 1px solid rgb(156 245 227 / .16); font-size: calc(var(--vc) * .79); font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+}
+#cd-matrix i { min-width: 1.14em; padding-block: .13em; border-radius: 3px; font-style: normal; text-align: center; }
+#cd-matrix .now { color: var(--screen); background: var(--screen-ink); }
+#cd-matrix .off, [data-say="le"] > #cd-matrix i, [data-say="off"] > #cd-matrix i { color: inherit; background: none; opacity: .13; }
+[data-say="total"] > #cd-matrix i { color: inherit; background: none; opacity: 1; }
+@keyframes cd-pausa { 50% { opacity: .12; } }
 @media (prefers-reduced-motion: no-preference) {
-  .cd-display[data-mode="Pausa"]:not(.saying) #cd-dial { animation: cd-pausa 1.6s steps(1) infinite; }
-}
-@media (max-height: 500px), (max-width: 359px) {
-  .fx:not(.open, .folio) .loaded .cd-display { width: min(184px, 100vw - 28px); padding: 3px 6px; bottom: -6px; gap: 2px; }
-  .cd-readout svg { height: 13px; }
-}
-@media (max-height: 560px) and (orientation: landscape) {
-  .fx:not(.open, .folio) .loaded .cd-display { width: min(178px, 34vw); }
-  #cd-matrix i { min-width: 0; font-size: 9px; }
-  .cd-readout svg { max-width: 17vw; }
+  .cd-display[data-mode="Pausa"]:not(.saying) #cd-dial { animation: cd-pausa 1s steps(1) infinite; }
 }
 @media (forced-colors: active) {
   #cd-matrix .now { outline: 1px solid; }
@@ -1961,7 +1968,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx-top { padding: 0 6px 0 4px; gap: 0; }
   #fx-nap { min-width: 44px; padding: 0 9px; gap: 5px; }
   #fx-nap span span { display: none; }
-  .fx-stage { grid-area: stage; gap: 18px; padding: 10px var(--fx-gut) 4px; }
+  .fx-stage { grid-area: stage; padding: 10px var(--fx-gut) 4px; }
   .fx-type { gap: 6px; }
   .fx.with-lyr .fx-type { gap: 2px; }
   .fx-title[data-len="s"] { font-size: clamp(30px, 9vw, 42px); }
@@ -2042,12 +2049,14 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 @media (max-height: 560px) and (orientation: landscape) {
   .fx {
     --fx-gut: clamp(16px, 3vw, 32px); --top: 46px; --lyr: clamp(34px, 18dvh, 90px);
-    --art: max(96px, min(34vw, 100dvh - 72px - var(--seek) - var(--lyr) - var(--edge)));
+    --v: .8px; --vw: 152px; --vh: calc(8px + var(--v) * 35 + var(--vl)); --tuck: calc(var(--v) * 26);
+    --art: max(96px, min(34vw, 100dvh - 66px - var(--hang) - var(--seek) - var(--lyr) - var(--edge)));
   }
   .fx-ctl { padding-bottom: 8px; }
   .fx:not(.open, .folio, .lyr-all) { grid-template: "art top" auto "art title" minmax(0, 1fr) "art sub" auto "art ctl" auto "lyr lyr" var(--lyr) "seek seek" auto "times times" auto / auto minmax(0, 1fr); }
   .fx:not(.open, .folio, .lyr-all) :is(.fx-stage, .fx-type) { display: contents; }
-  .fx:not(.open, .folio, .lyr-all) .fx-art { grid-area: art; margin: 14px 10px 10px calc(var(--fx-gut) + 4px); }
+  .fx:not(.open, .folio, .lyr-all) .fx-art { grid-area: art; margin: 14px 14px calc(var(--hang) + 4px) calc(var(--fx-gut) + 8px); }
+  #cd-matrix { display: none; } /* aqui o visor só tem lugar para os dois relógios */
   /* Do mesmo tamanho com ou sem letra: os botões logo abaixo não saem do lugar de uma música para outra. */
   .fx:not(.open, .folio, .lyr-all) .fx-title { grid-area: title; align-self: end; margin: 0 var(--fx-gut); font-size: clamp(18px, 6vh, 26px); line-height: 1.12; text-align: left; -webkit-line-clamp: 1; }
   .fx:not(.open, .folio, .lyr-all) .fx-sub { grid-area: sub; margin-inline: var(--fx-gut); font-size: 15px; text-align: left; }
@@ -2091,7 +2100,6 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   .fx-cd { outline: 1px solid CanvasText; }
   .cd-rail { forced-color-adjust: none; --ink: CanvasText; --bg: Canvas; }
   .fx-cd, .cd-face { forced-color-adjust: none; }
-  .fx .cd-display { text-shadow: none; }
   .fx:not(.open, .folio) :is(#fx-prev, #fx-next, #fx-play)::before { border: 1px solid ButtonText; }
   .fx:is(.folio, .open) .fx-seek::before { forced-color-adjust: none; background: Highlight; }
   .fx:not(.open, .folio) .fx-seek::before { forced-color-adjust: none; background: Canvas; outline: 1px solid CanvasText; }
