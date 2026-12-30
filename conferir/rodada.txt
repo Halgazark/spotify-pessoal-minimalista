@@ -1,6 +1,3 @@
-testes a9ca4ad3aaf3e74a6581e5550118f982009cdcff v251 +avancar computador
-testes a9ca4ad3aaf3e74a6581e5550118f982009cdcff v251 +avancar celular
-testes bcf323c892ac6050481eb5cc376e11aef1245e48 v26 +avancar computador
-testes bcf323c892ac6050481eb5cc376e11aef1245e48 v26 +avancar celular
-testes a02cc08269e6a8091babf7bc77dcb5cbdb9b6f23 v27 +avancar computador
+testes a9ca4ad3aaf3e74a6581e5550118f982009cdcff v251 +estressecd
+testes a02cc08269e6a8091babf7bc77dcb5cbdb9b6f23 v27 +estressecd
 testes a02cc08269e6a8091babf7bc77dcb5cbdb9b6f23 v27 +avancar celular
