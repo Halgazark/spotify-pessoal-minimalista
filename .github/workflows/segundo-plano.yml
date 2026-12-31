@@ -62,7 +62,7 @@ jobs:
       - continue-on-error: true
         if: matrix.alvo != 'unidade' && matrix.alvo != 'pc' && matrix.alvo != 'testes'
         timeout-minutes: 15
-        run: bash lab/preparar.sh ${{ matrix.api }} </dev/null 2>&1 | cat
+        run: bash lab/preparar.sh ${{ matrix.api }} </dev/null > /tmp/prep.txt 2>&1; tail -n 80 /tmp/prep.txt
       - continue-on-error: true
         if: matrix.alvo != 'unidade' && matrix.alvo != 'pc' && matrix.alvo != 'testes'
         run: |

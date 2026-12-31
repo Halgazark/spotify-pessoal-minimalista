@@ -1,3 +1,6 @@
 # api alvo sentido cenario minutos extras
-- testes envio - 0 REF=claude/trilha-fundo
-- testes nativo+conexao - 0 REF=claude/trilha-fundo
+36 apk receber outro 8
+36 chrome receber outro 5
+36 chrome receber musica 6
+36 apk receber outro 8 REF=claude/trilha-fundo
+36 apk enviar outro 8 REF=claude/trilha-fundo
