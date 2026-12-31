@@ -1,11 +1,5 @@
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 revisao-283
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 r4 +revisao-283b
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 +rev-misto 1b719557f73181d9f6e5532ceef3daa424a8cb17 CELULAR aparelhos
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 +rev-misto 1b719557f73181d9f6e5532ceef3daa424a8cb17 COMPUTADOR aparelhos
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 +rev-misto 1b719557f73181d9f6e5532ceef3daa424a8cb17 CELULAR duas-copias envio imagens
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 situacoes:telas
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4cheio situacoes:pasta
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4cheio situacoes:android
-testes 145fa4edd0a16be8b4818df39158fcb51dac4546 r4 +rev-chrome situacoes:pasta e2e
+testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 atualizacao
+testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 +rev-troca a0d652a
+testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 revisao-285 revisao-283 avancar
+testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 regressao-252 regressao-252-extra
+testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 ordem modo-cd
