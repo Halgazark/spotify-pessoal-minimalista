@@ -32,16 +32,31 @@ jobs:
         run: |
           npm install --prefix /tmp/pw playwright@1.63.0 >/dev/null
           npx --prefix /tmp/pw playwright install --with-deps chromium >/dev/null 2>&1; ls ~/.cache/ms-playwright
-      - continue-on-error: true
-        if: matrix.alvo == 'apk'
-        run: cd android && ./gradlew -q :player:assembleDebug -Pendereco=http://localhost:8099/ 2>&1 | tail -20; ls -la player/build/outputs/apk/debug
-      - continue-on-error: true
-        run: bash lab/preparar.sh ${{ matrix.api }}
+      # REF=ramo nas sobras da linha: o site e o app vêm dele. Sem isso, os da main com que este ramo começou.
       - continue-on-error: true
         run: |
-          export PATH=$ANDROID_HOME/platform-tools:$PATH
-          [ "${{ matrix.alvo }}" = apk ] && adb install -r android/player/build/outputs/apk/debug/player-debug.apk
-          for e in ${{ matrix.extra }}; do case $e in LINHA*) export LINHA="${e#LINHA=}";; *) export "$e";; esac; done
+          R=$(echo "${{ matrix.extra }}" | grep -o 'REF=[^ ]*' | cut -d= -f2)
+          if [ -n "$R" ]; then git fetch -q --depth=1 origin "$R" && git worktree add -q /tmp/ref FETCH_HEAD; else ln -s "$PWD" /tmp/ref; fi
+          git -C /tmp/ref log -1 --format='%h %s'
+      - continue-on-error: true
+        if: matrix.alvo == 'unidade'
+        run: cd /tmp/ref/android && timeout 1500 ./gradlew :player:testDebugUnitTest 2>&1 | tail -60; python3 -c "import glob,xml.etree.ElementTree as E;r=[E.parse(f).getroot() for f in glob.glob('player/build/test-results/testDebugUnitTest/*.xml')];print('TESTES',sum(int(x.get('tests')) for x in r),'FALHAS',sum(int(x.get('failures'))+int(x.get('errors')) for x in r))"
+      - continue-on-error: true
+        if: matrix.alvo == 'pc'
+        run: SITE=/tmp/ref timeout 3000 node lab/pc.mjs ${{ matrix.sentido }} ${{ matrix.min }} 2>&1 | tee /tmp/s.txt
+      - continue-on-error: true
+        if: matrix.alvo == 'apk'
+        run: cd /tmp/ref/android && ./gradlew -q :player:assembleDebug -Pendereco=http://localhost:8099/ 2>&1 | tail -20; ls -la player/build/outputs/apk/debug
+      - continue-on-error: true
+        if: matrix.alvo != 'unidade' && matrix.alvo != 'pc'
+        timeout-minutes: 15
+        run: bash lab/preparar.sh ${{ matrix.api }} </dev/null 2>&1 | cat
+      - continue-on-error: true
+        if: matrix.alvo != 'unidade' && matrix.alvo != 'pc'
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$PATH SITE=/tmp/ref
+          [ "${{ matrix.alvo }}" = apk ] && adb install -r /tmp/ref/android/player/build/outputs/apk/debug/player-debug.apk
+          for e in ${{ matrix.extra }}; do export "$e"; done
           timeout 2700 node lab/rodar.mjs ${{ matrix.alvo }} ${{ matrix.sentido }} ${{ matrix.cenario }} ${{ matrix.min }} 2>&1 | tee /tmp/s.txt; echo "codigo ${PIPESTATUS[0]}"
           adb exec-out screencap -p > /tmp/tela.png; adb logcat -d > /tmp/logcat.txt; true
         env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, LANG: C.UTF-8 }

@@ -22,7 +22,7 @@ const PKG = alvo === 'chrome' ? 'com.android.chrome' : 'io.github.halgazark.tril
 /* o site, com o relay local e um registro de cada segundo */
 const site = '/tmp/site';
 fs.rmSync(site, { recursive: true, force: true });
-fs.cpSync(process.env.SITE || root, site, { recursive: true, filter: (f) => !/\/(\.git|android|lab|node_modules|docs)(\/|$)/.test(f) });
+fs.cpSync(fs.realpathSync(process.env.SITE || root), site, { recursive: true, filter: (f) => !/\/(\.git|android|lab|node_modules|docs)(\/|$)/.test(f) });
 const INJ = `<script>window.__trilhaSync={relays:['ws://'+location.host+'/relay'],ice:[]};window.__log=[];
 setInterval(()=>{let n=-1,s=null;try{n=[...V.lib.tracks.values()].filter(x=>x.from).length;s=V.sync.list()[0]?.session}catch{}__log.push([Date.now(),document.hidden?1:0,n,s?(s.recv.n+'/'+s.recv.total+' '+s.sent.n+'/'+(s.sent.total||0)):'-'])},1000);
 for(const e of ['visibilitychange','freeze','resume'])document.addEventListener(e,()=>__log.push([Date.now(),e,document.visibilityState]));__log.push([Date.now(),'abriu',document.visibilityState]);</script>`;
