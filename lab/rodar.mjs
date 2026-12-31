@@ -74,6 +74,7 @@ if (alvo === 'chrome') {
   sh('am force-stop com.android.chrome');
   sh('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS');
 } else sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
+for (const q of ['ACCESS_LOCAL_NETWORK', 'NEARBY_WIFI_DEVICES']) sh(`pm grant ${PKG} android.permission.${q}`); // Android 17: falar com o outro aparelho
 log('versões:', sh('getprop ro.build.version.release').trim(), '| chrome', (sh('dumpsys package com.android.chrome | grep versionName').trim().split('\n')[0] || '').trim(), '| webview', sh('dumpsys webviewupdate | grep -i "current webview"').trim());
 log('congelador:', sh('dumpsys activity settings | grep -i -E "use_freezer|freeze_debounce"').replace(/\s+/g, ' ').trim());
 const abrir = () => (alvo === 'chrome' ? sh(`am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d http://localhost:${PORT}/`) : sh(`am start -n ${PKG}/io.github.halgazark.trilha.player.TelaActivity`));
@@ -140,7 +141,7 @@ if (sentido === 'receber') {
   await P.waitForFunction(() => [...V.lib.tracks.values()].filter((x) => x.from).length >= 6, null, { timeout: 120000 });
 }
 log('começou a passar', JSON.stringify(await conta()));
-if (cenario === 'musica') {
+if (cenario.includes('musica')) {
   await ate(() => [...V.lib.tracks.values()].some((x) => /Longa/.test(x.title)), null, 'a longa', 60000);
   await cel(() => { const l = [...V.lib.tracks.values()].find((x) => /Longa/.test(x.title)); void V.player.playContext([l.id], 0, null); return 1; });
   await ate(() => V.player.isPlaying() && V.player.time() > 1, null, 'tocar', 30000);
@@ -156,7 +157,8 @@ const estado = () => {
 };
 log('antes de sair:', estado());
 sh('logcat -b events -c');
-if (cenario === 'apagada') { sh('input keyevent 26'); log('tela apagada:', sh('dumpsys power | grep mWakefulness=').trim()); }
+const escuro = /apagada|soneca/.test(cenario);
+if (escuro) { sh('input keyevent 26'); log('tela apagada:', sh('dumpsys power | grep mWakefulness=').trim()); }
 else { sh('input keyevent 3'); await sleep(1500); sh('am start -a android.settings.SETTINGS'); }
 const saiu = Date.now();
 let ultimo = (await conta()).n, parou = 0, linhas = [];
@@ -167,6 +169,7 @@ while (Date.now() < fimM) {
   const s = Math.round((Date.now() - saiu) / 1000);
   if (cenario === 'queda' && !caiu && s > 60) { caiu = true; sh('svc wifi disable; svc data disable'); log(`+${s}s rede desligada`); }
   if (cenario === 'queda' && caiu && !voltou && s > 60 + +(process.env.QUEDA || 90)) { voltou = true; sh('svc wifi enable; svc data enable'); log(`+${s}s rede ligada`); }
+  if (cenario === 'soneca' && !trocou && s > 40) { trocou = true; sh('dumpsys battery unplug'); log(`+${s}s`, sh('dumpsys deviceidle force-idle deep').trim(), '|', sh('dumpsys deviceidle get deep').trim()); }
   if (cenario === 'outro' && !trocou && s > 40) { trocou = true; sh('am start -a android.intent.action.DIAL'); }
   const c = await conta();
   if (c.n > ultimo) { ultimo = c.n; parou = 0; } else if (!parou) parou = s;
@@ -174,7 +177,7 @@ while (Date.now() < fimM) {
 }
 const n1 = (await conta()).n;
 log('eventos do Android:', '\n' + sh('logcat -b events -d').split('\n').filter((l) => /am_freeze|am_unfreeze|am_kill|am_foreground_service|am_proc_died/.test(l) && (l.includes('trilha') || l.includes('chrome'))).slice(0, 30).join('\n'));
-if (cenario === 'apagada') { sh('input keyevent 224'); sh('wm dismiss-keyguard'); }
+if (escuro) { if (cenario === 'soneca') { log('soneca no fim:', sh('dumpsys deviceidle get deep').trim()); sh('dumpsys deviceidle unforce'); sh('dumpsys battery reset'); } sh('input keyevent 224'); sh('wm dismiss-keyguard'); }
 voltar();
 const volta = Date.now();
 await sleep(45000);

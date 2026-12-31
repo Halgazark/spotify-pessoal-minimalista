@@ -6,6 +6,7 @@ sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; slee
 export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
 export ANDROID_USER_HOME=$HOME/.android ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
 IMG="system-images;android-$1;${2:-google_apis};x86_64"
+case "$1" in 37*) timeout 100 sdkmanager --list 2>/dev/null | grep -o 'system-images;android-37[^ ]*' | sort -u | tee /tmp/imgs.txt; IMG=$(grep 'google_apis.*x86_64' /tmp/imgs.txt | grep -v -i 'playstore\|beta\|tablet\|-ext' | tail -1); echo "IMAGEM $IMG";; esac
 (yes 2>/dev/null | timeout 300 sdkmanager --install emulator platform-tools "$IMG") > /tmp/sdk.txt 2>&1; tail -c 300 /tmp/sdk.txt
 echo no | timeout 60 avdmanager create avd -f -n lab -k "$IMG" -d pixel_6
 sed -i 's/^hw.ramSize.*/hw.ramSize=4096/; s/^disk.dataPartition.size.*/disk.dataPartition.size=8G/' $ANDROID_AVD_HOME/lab.avd/config.ini; ls -la $ANDROID_AVD_HOME

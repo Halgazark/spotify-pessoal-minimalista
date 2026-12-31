@@ -1,8 +1,9 @@
-# api alvo sentido cenario minutos extras (rodada 5)
-36 apk enviar outro 6 REF=claude/trilha-fundo N=150 PAUSA=3500
-36 apk enviar outro 6 N=150 PAUSA=3500
-36 chrome enviar outro 4 N=150 PAUSA=2500
-36 chrome enviar musica 5 N=150 PAUSA=2500
-36 apk enviar outro 1 REF=claude/trilha-fundo N=420
-36 apk receber queda 6 REF=claude/trilha-fundo
-36 apk receber apagada 8 REF=claude/trilha-fundo
+# api alvo sentido cenario minutos extras (rodada 6)
+37 chrome receber outro 4 N=150 PAUSA=2000
+37 chrome receber musica 5 N=200 PAUSA=2000
+37 apk receber outro 8 N=250 PAUSA=2500
+37 apk receber musica 5 N=200 PAUSA=2000
+37 apk receber outro 8 REF=claude/trilha-fundo N=250 PAUSA=2500
+37 apk enviar apagada 6 REF=claude/trilha-fundo N=150 PAUSA=3000
+36 apk receber soneca 8 REF=claude/trilha-fundo N=250 PAUSA=2500
+36 chrome receber musicaapagada 5 N=200 PAUSA=2000
