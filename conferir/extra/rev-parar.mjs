@@ -124,15 +124,17 @@ async function until(fn, what, ms = 25000) {
 const lim = (p, w, ms = 45000) => { const t = Date.now(); return Promise.race([p, new Promise((k, x) => setTimeout(() => x(new Error('travou em ' + w)), ms))]).then((r) => (console.log('     ', w, r ?? '', Date.now() - t, 'ms'), r)); };
 const lento = (f) => (/\/(ui|views|sync)\.js$/.test(f) ? 9000 : 0);
 console.log('node', process.version, 'casos');
-for (const caso of ['offline', 'para+online', 'para+espera+offline', 'para+offline', 'para+offline+nova']) {
+// 'fora': o servidor recusa toda conexão, em vez de o Playwright desligar a rede. 'parado': nada estava chegando.
+for (const caso of ['parado+offline', 'parado+fora', 'chegando+fora', 'chegando+espera+fora']) {
   await scenario(caso, async ({ s, load, is, js, stopWorker }) => {
-    s.slow = lento;
-    await lim(load(), 'abre lenta');
-    if (caso.startsWith('para')) await lim(stopWorker(), 'para o service worker');
+    if (caso.startsWith('chegando')) { s.slow = lento; await lim(load(), 'abre lenta'); } else { await lim(load(), 'abre'); }
+    await lim(stopWorker(), 'para o service worker');
     if (caso.includes('espera')) await new Promise((k) => setTimeout(k, 11000));
-    if (caso.includes('offline')) await lim(load({ offline: true, again: caso.includes('nova') }), 'sem internet');
+    if (caso.includes('fora')) s.cut = () => true;
+    await lim(load({ offline: caso.includes('offline'), again: true }), 'sem internet');
+    s.cut = () => false;
     await lim(load({ again: true }), 'com internet');
-    await lim(until(() => js(ready2), 'chegar inteira'), 'chegar inteira');
+    if (caso.startsWith('chegando')) await lim(until(() => js(ready2), 'chegar inteira'), 'chegar inteira');
     await lim(load(), 'depois');
   });
 }
