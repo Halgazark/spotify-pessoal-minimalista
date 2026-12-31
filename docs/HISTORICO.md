@@ -2266,6 +2266,6 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 - **Com a internet lenta, a Trilha abre em até 4 segundos.** Com uma versão nova no ar, ela esperava até 24 segundos por todos os arquivos. Agora abre a que está no aparelho, inteira, e a nova termina de chegar sozinha para a abertura seguinte. Sem versão nova, um arquivo que demora sai da cópia em menos de um segundo, e não em 4.
 - **Um risco que ninguém relatou:** depois dos 24 segundos, a versão nova podia terminar de chegar por cima da cópia que a página aberta estava usando. As duas agora têm lugares separados, e a nova só vale depois de conferida inteira.
 
-**Verificação.** VERIFICACAO
+**Verificação.** `tests/library.test.mjs` ganhou a fila das importações, `tests/revisao-285.mjs` é nova, e `tests/atualizacao.mjs` tem mais quatro casos: a versão nova que demora, a internet que cai antes ou depois de ela chegar, o service worker parado no meio e outra versão que sai enquanto a nova chega. A troca foi feita também com o `sw.js` da 2.8.4 de verdade, na ida e na volta, com a rede boa e lenta. A bateria inteira passou; as etapas de pasta vinculada, no Chrome de verdade, porque o Chromium de teste fecha sozinho nelas.
 
 **O que não foi.** Um celular de verdade, com a internet lenta de verdade, um iPhone e o Safari.
