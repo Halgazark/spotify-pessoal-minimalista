@@ -2289,7 +2289,7 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 
 **O pedido.** "Gostaria que a transferência de música acontecesse mesmo com os apps em segundo plano."
 
-**O que se mediu antes de mexer.** A Trilha 2.8.4 passando músicas entre um computador e um Android simulado (16, com o Chrome 133, e 17, com o Chrome 149), com outro app na frente ou a tela apagada, e entre duas janelas minimizadas no Windows (Chrome e Edge 159):
+**O que se mediu antes de mexer.** A Trilha 2.8.4 (a 2.8.5 e a 2.8.6 não mudaram isso) passando músicas entre um computador e um Android simulado (16, com o Chrome 133, e 17, com o Chrome 149), com outro app na frente ou a tela apagada, e entre duas janelas minimizadas no Windows (Chrome e Edge 159):
 
 | Onde | Sem música tocando | Com uma música da Trilha tocando |
 | --- | --- | --- |
@@ -2304,7 +2304,7 @@ Em todos os casos, a transferência continuou sozinha na volta à tela, sem mús
 **No site**
 
 - **O celular que manda músicas** também mantém o serviço do app de Android ligado. Antes, só o que recebia: mandando, parava em 15 segundos.
-- **Uma queda do Wi-Fi não desliga mais o serviço.** Quando o computador percebia a queda antes e já mandava uma oferta nova, o celular soltava o serviço entre uma conexão e outra, e fora da tela o Android não deixa ligá-lo de novo. Agora ele fica por até 10 minutos esperando a volta.
+- **Uma queda do Wi-Fi não desliga mais o serviço.** Quando o computador percebia a queda antes e já mandava uma oferta nova, o celular soltava o serviço entre uma conexão e outra, e fora da tela o Android não deixa ligá-lo de novo. Agora ele fica por até 10 minutos esperando a volta, também se o celular passar pelo 4G nesse meio-tempo, quando as músicas esperam. De volta ao Wi-Fi, a tentativa é na hora.
 - **Trocar de app logo depois de abrir** também conta: o serviço vale enquanto os dois ainda se acham e comparam as listas. E dura de uma conversa para a outra quando ainda há músicas novas sendo conferidas (2.8.6).
 - **No Chrome do Android,** a janela da transferência diz o que a mantém andando: uma música tocando. Quando ela parou fora da tela e continuou na volta, um aviso diz o mesmo, uma vez.
 - **"Mudar para o APK Android"** dizia que o app 2.0 recebe em segundo plano. Sem música tocando, não recebe: o guia agora diz o que funciona em cada um.
