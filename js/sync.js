@@ -2497,7 +2497,7 @@
     // outro percebeu a queda antes e já mandou uma oferta nova. Fora da tela, o Android não deixa ligar o serviço de novo.
     const midway = (s.recv.total && !s.myDone && !s.result.full) || (s.sent.total && !s.peerDone);
     if (ok ? moreSoon(s) : midway && (!calm || why === 'trocada')) startGrace(rt);
-    else if (ok || (calm && why !== 'trocada')) finishGrace(rt);
+    else if (ok ? !s.result.cellular : calm && why !== 'trocada') finishGrace(rt); // no 4G, as músicas esperam o Wi-Fi voltar
     updateReceiving();
     if (!(ok && s.myDone) && !calm) rt.lastFail = { at: Date.now(), why, net: s.net.opened ? null : netSummary(s) };
     if (ok && s.myDone) {
@@ -2560,7 +2560,7 @@
   }
   // A conexão voltou: a espera acaba quando já se sabe que há músicas para passar, ou que não falta nenhuma. Antes disso, o
   // plano de um dos dois pode ainda não ter chegado, e soltar o serviço por um instante seria soltá-lo de vez.
-  const settled = (s) => (downloading(s) || uploading(s) || (s.myPlan && s.peerPlan)) && finishGrace(s.rt);
+  const settled = (s) => (downloading(s) || uploading(s) || (s.myPlan && s.peerPlan && !s.result.cellular)) && finishGrace(s.rt);
   async function updateReceiving(renewSignal = false) {
     const all = [...live.values()];
     const now = all.map((rt) => rt.session).find((s) => downloading(s) || uploading(s));

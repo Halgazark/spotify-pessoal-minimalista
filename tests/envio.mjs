@@ -559,6 +559,8 @@ async function trocada() {
     // O plano do celular sai depois do plano do computador, que diz não querer nada: também aí o serviço tem que continuar.
     const livre = navigator.storage.estimate.bind(navigator.storage);
     navigator.storage.estimate = async () => (await new Promise((r) => setTimeout(r, 400)), livre());
+    window.rede = Object.assign(new EventTarget(), { type: 'wifi' });
+    Object.defineProperty(navigator, 'connection', { value: window.rede });
   };
   // Quem faz a oferta é o de id menor, e aqui tem que ser o computador.
   let pc, cel;
@@ -570,7 +572,7 @@ async function trocada() {
   }
   await pc.p.setInputFiles('#in-folder', FIX);
   await pc.until((n) => !V.lib.importing && [...V.lib.tracks.values()].filter((x) => x.src === 'blob').length === n, N, `importar ${N} músicas`, 60000);
-  await cel.step('receber no app de Android: a conexão cai, só o computador percebe, e o serviço continua ligado até a última música', async () => {
+  await cel.step('receber no app de Android: a conexão cai, só o computador percebe, o celular passa pelo 4G, e o serviço continua ligado até a última música', async () => {
     await cel.js(() => {
       const put = V.store.put;
       V.store.put = async (s, v, ...r) => {
@@ -584,6 +586,12 @@ async function trocada() {
     await cel.until(() => [...V.lib.tracks.values()].filter((x) => x.from).length >= 3, null, 'começar a chegar', 20000);
     await pc.js(() => { for (const c of [...window.__canais.values()]) (c.enviar = () => {}), c.close(); });
     ok(await cel.js(() => V.sync.list()[0].session?.recv.total > 0), 'o celular percebeu a queda: o teste não vale');
+    // Sem o Wi-Fi, o celular passa pelo 4G: os dois conversam, mas as músicas esperam. O serviço também.
+    await cel.js(() => (window.rede.type = 'cellular'));
+    await cel.until(() => [...document.querySelectorAll('#toasts .toast')].some((x) => x.textContent.includes('No 4G ou 5G as músicas não vêm')), null, 'a conversa pelo 4G', 30000);
+    await cel.p.waitForTimeout(1500);
+    ok(await cel.js(() => window.__sinais.at(-1).ativo && window.__sinais.every((m) => m.ativo)), 'o serviço parou no 4G');
+    await cel.js(() => ((window.rede.type = 'wifi'), dispatchEvent(new Event('online'))));
     await arrive(cel, N, 40000);
     await cel.until(() => window.__sinais.at(-1).ativo === false, null, 'soltar o serviço no fim', 5000);
     eq(await cel.js(() => window.__sinais.filter((m) => !m.ativo).length), 1, 'quantas vezes o serviço foi desligado');
