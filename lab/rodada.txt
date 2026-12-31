@@ -1,3 +1,4 @@
-# api alvo sentido cenario minutos extras (rodada 8)
+# api alvo sentido cenario minutos extras (rodada 9)
 0 testes envio x 0 REF=claude/trilha-fundo
-0 testes envio x 0 REF=claude/trilha-fundo JS=main
+37 apk receber queda 6 REF=claude/trilha-fundo N=250 PAUSA=2000
+37 apk enviar queda 6 REF=claude/trilha-fundo N=150 PAUSA=3000
