@@ -2256,3 +2256,16 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 **Conferência.** Passaram as 13 suítes de lógica. No Chromium, passaram aparelhos, envio, duas cópias, ponte nativa, atualização, conexão e os grupos de avisos e telas de situações. O novo caso de envio simula os dois documentos ocultos, uma gravação pendente e 75 segundos de inatividade. Verifica a mesma sessão e 21 arquivos gravados. Em outra conferência, os 21 áudios, uma curtida e uma playlist passaram do perfil do navegador para o computador e dele para um terceiro perfil com a ponte do APK simulada. As somas SHA-256 dos áudios coincidiram e a biblioteca de origem permaneceu intacta.
 
 **Limites do teste.** O ambiente não abriu o WebRTC direto. Os testes de transferência usaram o canal local simulado e o IndexedDB do Chromium. A suspensão real do Chrome no Android, o Wi-Fi entre aparelhos físicos e o comportamento com a tela bloqueada ainda precisam de verificação.
+
+## Versão 2.8.5
+
+**O pedido.** Das mudanças que a revisão da 2.8.3 deixou para a pessoa decidir, ela quis todas. Três estão aqui. A quarta, a leitura mais rápida das pastas grandes, vem à parte.
+
+- **Um álbum da Clássica começa sempre pela primeira música,** também com o aleatório ligado, como no Modo CD desde a 2.8. As outras vêm sorteadas. Quando ele termina, **Tocar** recomeça pela primeira. **Tocar no aleatório** continua sorteando todas, e as playlists, os artistas e as listas não mudaram.
+- **A segunda pasta espera a primeira.** Antes, adicionar outra pasta interrompia a que estava entrando, e as músicas que faltavam ficavam de fora até ela ser lida de novo. Agora entra uma por vez, e a caixa do andamento diz quantas esperam. A mesma pasta lida de novo toma o lugar da leitura antiga, como antes. As músicas abertas pelo sistema passam na frente e tocam na hora.
+- **Com a internet lenta, a Trilha abre em até 4 segundos.** Com uma versão nova no ar, ela esperava até 24 segundos por todos os arquivos. Agora abre a que está no aparelho, inteira, e a nova termina de chegar sozinha para a abertura seguinte. Sem versão nova, um arquivo que demora sai da cópia em menos de um segundo, e não em 4.
+- **Um risco que ninguém relatou:** depois dos 24 segundos, a versão nova podia terminar de chegar por cima da cópia que a página aberta estava usando. As duas agora têm lugares separados, e a nova só vale depois de conferida inteira.
+
+**Verificação.** VERIFICACAO
+
+**O que não foi.** Um celular de verdade, com a internet lenta de verdade, um iPhone e o Safari.

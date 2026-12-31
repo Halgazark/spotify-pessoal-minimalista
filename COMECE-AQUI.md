@@ -12,6 +12,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+A versão [**2.8.5**](docs/HISTORICO.md#versão-285) começa cada álbum da Clássica pela primeira música, faz a segunda pasta esperar a primeira terminar e, com a internet lenta, abre logo a versão que está no aparelho: a nova vale na abertura seguinte.
+
 A versão [**2.8.4**](docs/HISTORICO.md#versão-284) reduz o uso de memória ao receber músicas em segundo plano no Android e espera mais pelo celular. No navegador do Android, **Ajustes → Seus aparelhos → Mudar para o APK Android** explica como manter as duas bibliotecas durante a troca.
 
 A versão [**2.8.3**](docs/HISTORICO.md#versão-283) corrige o que uma revisão do app inteiro encontrou: o principal é a música corrigida no computador, que aparecia duas vezes no celular e podia sumir de uma playlist. A 2.8.2 deixa os sons do aparelho bem mais baixos e tira os de passar os CDs na Coleção. A 2.8.1 mostra inteiro o acento das maiúsculas nos títulos. A [versão **2.8**](docs/HISTORICO.md#versão-28) faz cada toque andar uma música só, começa cada CD pela primeira música, faz **Próxima** seguir o CD que está no aparelho, traz a próxima junto com o dedo no player pequeno do celular e põe cada parte de **Ajustes** numa página própria. Abra o mesmo endereço com internet e confira o número em **Ajustes → Aplicativo e sobre**.
@@ -211,6 +213,7 @@ A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem el
 - **Minimalismo:** um caminho à vista para cada coisa, telas arrumadas, nada repetido, texto simples. Tudo em português do Brasil.
 - **O botão de aleatório só liga o modo:** ele não começa a tocar por conta própria.
 - **O aleatório é um sorteio puro, em que cada música toca uma vez só.** No fim, ele para; com "Repetir tudo", recomeça noutra ordem. Escolher uma música não recomeça o sorteio. As regras inteiras estão em `docs/ARQUITETURA.md`, 5.1.
+- **Pôr um CD ou um álbum para tocar começa pela primeira música,** no Modo CD (2.8) e na Clássica (2.8.5), também com o aleatório ligado. **Tocar no aleatório** continua sorteando todas.
 - **A busca de fotos, capas e letras só preenche o que falta:** nunca troca o que veio no arquivo nem o que a pessoa escolheu. E só liga quando ela pede.
 - **Uma música em mais de um arquivo aparece uma vez só,** com a melhor qualidade. Duas cópias **idênticas**, conferidas byte a byte: a Trilha apaga uma sozinha. Arquivos **diferentes** da mesma música: só a pessoa apaga. Nada é apagado numa pasta vinculada.
 - **Os artistas são separados como no Spotify,** mas o app não usa a marca, o logo nem o verde dele, e não fala de vinil.
