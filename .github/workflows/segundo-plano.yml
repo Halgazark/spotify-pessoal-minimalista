@@ -40,7 +40,7 @@ jobs:
           git -C /tmp/ref log -1 --format='%h %s'
       - continue-on-error: true
         if: matrix.alvo == 'unidade'
-        run: cd /tmp/ref/android && timeout 1500 ./gradlew :player:testDebugUnitTest 2>&1 | tail -60; python3 -c "import glob,xml.etree.ElementTree as E;r=[E.parse(f).getroot() for f in glob.glob('player/build/test-results/testDebugUnitTest/*.xml')];print('TESTES',sum(int(x.get('tests')) for x in r),'FALHAS',sum(int(x.get('failures'))+int(x.get('errors')) for x in r))"
+        run: cd /tmp/ref/android && timeout 1500 ./gradlew :player:testDebugUnitTest 2>&1 | tail -60; python3 -c "import glob,xml.etree.ElementTree as E;r=[E.parse(f).getroot() for f in glob.glob('player/build/test-results/testDebugUnitTest/*.xml')];print('TESTES',sum(int(x.get('tests')) for x in r),'FALHAS',sum(int(x.get('failures'))+int(x.get('errors')) for x in r))"; timeout 900 ./gradlew -q :player:assembleRelease 2>&1 | tail -20; ls -la player/build/outputs/apk/release; $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/aapt2 dump badging player/build/outputs/apk/release/*.apk | head -4; sha256sum player/build/outputs/apk/release/*.apk; grep -E '^io.github.halgazark.*(Pagina|RecebendoService|TelaActivity|Ponte) ->' player/build/outputs/mapping/release/mapping.txt
       # Os testes de tela da Trilha: nomes de tests/, juntos por "+".
       - continue-on-error: true
         if: matrix.alvo == 'testes'
