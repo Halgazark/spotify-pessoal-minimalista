@@ -1,3 +1,4 @@
-# api alvo sentido cenario minutos extras (rodada 19)
-36 apk receber queda 5 REF=claude/trilha-fundo N=200 PAUSA=2000
-37 apk receber queda 5 REF=claude/trilha-fundo N=200 PAUSA=2000
+# api alvo sentido cenario minutos extras (rodada 20): a versão final
+0 testes conferencia+nativo+conexao x 0 REF=claude/trilha-fundo
+0 testes envio x 0 REF=claude/trilha-fundo
+0 testes todos:aparelhos,amigos,atualizacao x 0 REF=claude/trilha-fundo
