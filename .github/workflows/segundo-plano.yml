@@ -70,7 +70,7 @@ jobs:
           [ "${{ matrix.alvo }}" = apk ] && adb install -r /tmp/ref/android/player/build/outputs/apk/debug/player-debug.apk
           for e in ${{ matrix.extra }}; do export "$e"; done
           timeout 2700 node lab/rodar.mjs ${{ matrix.alvo }} ${{ matrix.sentido }} ${{ matrix.cenario }} ${{ matrix.min }} 2>&1 | tee /tmp/s.txt; echo "codigo ${PIPESTATUS[0]}"
-          adb exec-out screencap -p > /tmp/tela.png; adb logcat -d > /tmp/logcat.txt; true
+          adb exec-out screencap -p > /tmp/tela.png; adb logcat -d -b main,system,crash,events > /tmp/logcat.txt; echo '--- quedas'; grep -E 'FATAL|AndroidRuntime|am_crash|am_anr|lowmemorykiller|am_proc_died|am_kill|Render process|crashed|libc  *: Fatal|DEBUG  *:' /tmp/logcat.txt | grep -v 'SandboxedProcessService0:[0-9]*,0' | grep -E 'trilha|FATAL|Render|Fatal|DEBUG|AndroidRuntime|chrome|webview' | cut -c1-260 | tail -60; free -m; true
         env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, LANG: C.UTF-8 }
       - if: always()
         continue-on-error: true
