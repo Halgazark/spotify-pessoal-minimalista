@@ -66,7 +66,7 @@ jobs:
       - continue-on-error: true
         if: matrix.alvo != 'unidade' && matrix.alvo != 'pc' && matrix.alvo != 'testes'
         run: |
-          export PATH=$ANDROID_HOME/platform-tools:$PATH SITE=/tmp/ref
+          set +e; export PATH=$ANDROID_HOME/platform-tools:$PATH SITE=/tmp/ref
           [ "${{ matrix.alvo }}" = apk ] && adb install -r /tmp/ref/android/player/build/outputs/apk/debug/player-debug.apk
           for e in ${{ matrix.extra }}; do export "$e"; done
           timeout 2700 node lab/rodar.mjs ${{ matrix.alvo }} ${{ matrix.sentido }} ${{ matrix.cenario }} ${{ matrix.min }} 2>&1 | tee /tmp/s.txt; echo "codigo ${PIPESTATUS[0]}"
