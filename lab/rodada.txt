@@ -1,5 +1,6 @@
-# api alvo sentido cenario minutos extras (rodada 16)
-0 testes envio x 0 REF=claude/trilha-fundo
-0 testes repetidas x 0 REF=claude/trilha-fundo CHROME=1
-37 apk receber queda 6 REF=claude/trilha-fundo N=250 PAUSA=2000
-36 apk receber queda 6 REF=claude/trilha-fundo N=250 PAUSA=2000
+# api alvo sentido cenario minutos extras (rodada 17): segundo-plano oscila? as duas versões
+0 testes segundo-plano+segundo-plano+segundo-plano+segundo-plano x 0 REF=claude/trilha-fundo V=1
+0 testes segundo-plano+segundo-plano+segundo-plano+segundo-plano x 0 REF=claude/trilha-fundo V=2
+0 testes segundo-plano+segundo-plano+segundo-plano+segundo-plano x 0 REF=main V=1
+0 testes segundo-plano+segundo-plano+segundo-plano+segundo-plano x 0 REF=main V=2
+0 testes e2e x 0 REF=main CHROME=1
