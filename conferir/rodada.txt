@@ -1,5 +1,6 @@
-testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 atualizacao
-testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 +rev-troca a0d652a
-testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 revisao-285 revisao-283 avancar
-testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 regressao-252 regressao-252-extra
-testes 6cd9d962e59eae8e9f7da2404389d733e15c3a5e r5 ordem modo-cd
+testes b9f87e78802c1a3fff4e89355377668d5e219215 r6 +rev-parar
+testes b9f87e78802c1a3fff4e89355377668d5e219215 r6 +rev-troca a0d652a924bbd807347fc1c33984f67f2a7d9658
+testes 5ce57d839230c5834a944c2336464084a3fb421e r6 +rev-importar
+testes b9f87e78802c1a3fff4e89355377668d5e219215 r6 +rev-importar
+testes 5ce57d839230c5834a944c2336464084a3fb421e r6 envio
+testes 5ce57d839230c5834a944c2336464084a3fb421e r6 aparelhos
