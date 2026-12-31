@@ -46,7 +46,7 @@ jobs:
         if: matrix.alvo == 'testes'
         env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, FIXTURES: /tmp/trilha-fixtures, LANG: C.UTF-8 }
         run: |
-          sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q mutagen pillow; cd /tmp/ref
+          set +e; sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q mutagen pillow; cd /tmp/ref
           python3 tests/make_fixtures.py /tmp/trilha-fixtures >/dev/null
           for e in ${{ matrix.extra }}; do export "$e"; done
           if [ -n "$JS" ]; then git fetch -q --depth=1 origin "$JS" && git checkout -q FETCH_HEAD -- js && git status --short | head; fi
