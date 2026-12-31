@@ -1,17 +1,1 @@
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 conferencia atualizacao revisao-285 revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 conferencia
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 +rev-chrome e2e repetidas situacoes:pasta situacoes:android
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 situacoes:telas inicio
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 fluxo ordem encarte modo-cd
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 ouvir-cd passagens verso estresse:300,41
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 segundo-plano letras navegar playlists
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 equalizador imagens nativo amigos
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 aparelhos
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 envio duas-copias avancar
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 regressao-252 regressao-252-extra
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 CELULAR aparelhos
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 COMPUTADOR aparelhos
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 CELULAR envio duas-copias imagens
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 +rev-outros
-testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r13 +rev-importar
+testes f3d349e5c31b11b34a93dcb40f125248a0ca52b4 r14 +rev-achar regressao-252-extra
