@@ -1,1 +1,4 @@
-testes c56e335c2f96f6541984dbad4505f30adb1f0dc3 r15 regressao-252-extra library.test sync.test repetidas.test
+testes c56e335c2f96f6541984dbad4505f30adb1f0dc3 r16 imagens nativo
+testes c56e335c2f96f6541984dbad4505f30adb1f0dc3 r16 equalizador
+testes c56e335c2f96f6541984dbad4505f30adb1f0dc3 r16 amigos
+testes c56e335c2f96f6541984dbad4505f30adb1f0dc3 r16 equalizador imagens nativo amigos
