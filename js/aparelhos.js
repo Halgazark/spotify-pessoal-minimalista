@@ -507,7 +507,7 @@
       `<button class="choice" data-choice="${val}">${icon(ic)}<div><b>${title}</b><span>${soon ? 'Até ' : ''}${songs(n)}, ${u.fmtBytes(bytes)}.${fits(bytes) ? '' : ' Não cabem todas: vêm as que couberem.'}</span></div></button>`;
     const v = await UI.dialog({
       title: 'Quais músicas trazer?',
-      body: `<p>O ${esc(from)} ${have ? `tem ${songs(have)} que não ${have === 1 ? 'está' : 'estão'} aqui${soon ? ' e ' : '.'}` : ''}${soon ? `ainda está conferindo ${have ? u.plural(soon, 'outra', 'outras') : u.plural(soon, 'música nova', 'músicas novas')}, que ${soon === 1 ? 'pode vir' : 'podem vir'} em seguida.` : ''}${free != null ? ` Este aparelho tem cerca de ${u.fmtBytes(free)} livres para a Trilha.` : ''}</p>
+      body: `<p>O ${esc(from)} ${have ? `tem ${songs(have)} que não ${have === 1 ? 'está' : 'estão'} aqui${soon ? ' e ' : '.'}` : ''}${soon ? `ainda está conferindo ${!have ? u.plural(soon, 'música nova', 'músicas novas') : soon === 1 ? 'mais uma' : `outras ${u.num(soon)}`}, que ${soon === 1 ? 'pode vir' : 'podem vir'} em seguida.` : ''}${free != null ? ` Este aparelho tem cerca de ${u.fmtBytes(free)} livres para a Trilha.` : ''}</p>
         ${opt('tudo', 'download', 'Todas as músicas', all.n, all.bytes)}
         ${favs.n && favs.n < all.n ? opt('curtidas', 'heart', 'Só as curtidas e as das playlists', favs.n, favs.bytes) : ''}
         <p class="pair-note">${cell ? `O ${u.kind()} está no 4G ou 5G agora: as músicas começam a vir quando ele estiver num Wi-Fi. ` : ''}Curtidas, playlists, curvas do equalizador e estatísticas ficam iguais nos dois de qualquer jeito. Dá para mudar depois em Ajustes → Seus aparelhos.</p>`,
