@@ -2667,6 +2667,14 @@
         });
         document.addEventListener('resume', reconnect);
         addEventListener('online', reconnect);
+        // Do 4G de volta para o Wi-Fi, o celular nunca ficou sem internet, e nenhum "online" chega. O evento também vem quando
+        // só a velocidade muda.
+        let net = netType();
+        navigator.connection?.addEventListener?.('change', () => {
+          if (netType() === net) return;
+          net = netType();
+          if (net && net !== 'none' && !cellular()) reconnect();
+        });
         // Trocar de app não é sair. Mesmo em segundo plano o outro precisa saber que estamos aqui.
         setInterval(() => {
           if (!away) for (const rt of live.values()) hi(rt);

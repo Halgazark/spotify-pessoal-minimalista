@@ -591,7 +591,7 @@ async function trocada() {
     await cel.until(() => [...document.querySelectorAll('#toasts .toast')].some((x) => x.textContent.includes('No 4G ou 5G as músicas não vêm')), null, 'a conversa pelo 4G', 30000);
     await cel.p.waitForTimeout(1500);
     ok(await cel.js(() => window.__sinais.at(-1).ativo && window.__sinais.every((m) => m.ativo)), 'o serviço parou no 4G');
-    await cel.js(() => ((window.rede.type = 'wifi'), dispatchEvent(new Event('online'))));
+    await cel.js(() => ((window.rede.type = 'wifi'), window.rede.dispatchEvent(new Event('change'))));
     await arrive(cel, N, 40000);
     await cel.until(() => window.__sinais.at(-1).ativo === false, null, 'soltar o serviço no fim', 5000);
     eq(await cel.js(() => window.__sinais.filter((m) => !m.ativo).length), 1, 'quantas vezes o serviço foi desligado');
