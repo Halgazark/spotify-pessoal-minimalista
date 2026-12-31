@@ -1,8 +1,11 @@
-testes b9f87e78802c1a3fff4e89355377668d5e219215 r7 +rev-parar
-testes a0d652a924bbd807347fc1c33984f67f2a7d9658 r7 +rev-parar
-testes 5ce57d839230c5834a944c2336464084a3fb421e r7 e2e situacoes:pasta
-testes 5ce57d839230c5834a944c2336464084a3fb421e r7 +rev-chrome situacoes:pasta e2e
-testes 5ce57d839230c5834a944c2336464084a3fb421e r7 repetidas duas-copias imagens
-testes 5ce57d839230c5834a944c2336464084a3fb421e r7 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 CELULAR aparelhos
-testes 5ce57d839230c5834a944c2336464084a3fb421e r7 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 COMPUTADOR aparelhos envio
-testes 5ce57d839230c5834a944c2336464084a3fb421e r7 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 CELULAR envio duas-copias imagens
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 atualizacao revisao-285 revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 +rev-chrome e2e repetidas situacoes:pasta situacoes:android
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 situacoes:telas inicio
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 fluxo ordem encarte modo-cd
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 ouvir-cd passagens verso estresse:300,41
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 segundo-plano letras navegar playlists
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 equalizador imagens nativo amigos
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 aparelhos
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 envio duas-copias avancar
+testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 regressao-252 regressao-252-extra
