@@ -1,3 +1,8 @@
-# api alvo sentido cenario minutos extras (rodada 13): em cima da 2.8.6
-0 testes conferencia+envio+nativo x 0 REF=claude/trilha-fundo
-0 testes todos:aparelhos,segundo-plano,duas-copias,conexao x 0 REF=claude/trilha-fundo
+# api alvo sentido cenario minutos extras (rodada 14): a bateria, e as duas versões
+0 testes todos:e2e,situacoes,passagens x 0 REF=claude/trilha-fundo
+0 testes todos:fluxo,estresse,ordem x 0 REF=claude/trilha-fundo
+0 testes todos:playlists,imagens,equalizador,letras,navegar,verso x 0 REF=claude/trilha-fundo
+0 testes todos:repetidas,timer,encarte,modo-cd,ouvir-cd,interrupcao,inicio x 0 REF=claude/trilha-fundo
+0 testes todos:atualizacao,amigos,novidades-26,avancar,acentos,revisao-283,revisao-285,node x 0 REF=claude/trilha-fundo
+0 testes todos:aparelhos x 0 REF=claude/trilha-fundo ANTES=main CELULAR=/tmp/antes
+0 testes todos:aparelhos x 0 REF=claude/trilha-fundo ANTES=main COMPUTADOR=/tmp/antes
