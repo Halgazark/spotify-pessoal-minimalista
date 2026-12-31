@@ -1,4 +1,12 @@
-testes c56e335c2f96f6541984dbad4505f30adb1f0dc3 r16 imagens nativo
-testes c56e335c2f96f6541984dbad4505f30adb1f0dc3 r16 equalizador
-testes c56e335c2f96f6541984dbad4505f30adb1f0dc3 r16 amigos
-testes c56e335c2f96f6541984dbad4505f30adb1f0dc3 r16 equalizador imagens nativo amigos
+testes b712366abccdea56863e58b147a513ed48240976 r17 conferencia nativo
+testes b712366abccdea56863e58b147a513ed48240976 r17 conferencia
+testes b712366abccdea56863e58b147a513ed48240976 r17 aparelhos
+testes b712366abccdea56863e58b147a513ed48240976 r17 envio duas-copias imagens
+testes b712366abccdea56863e58b147a513ed48240976 r17 regressao-252 regressao-252-extra
+testes b712366abccdea56863e58b147a513ed48240976 r17 library.test sync.test repetidas.test tags.test revisao-285 revisao-283 atualizacao
+testes b712366abccdea56863e58b147a513ed48240976 r17 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes b712366abccdea56863e58b147a513ed48240976 r17 +rev-chrome e2e repetidas situacoes:pasta situacoes:android
+testes b712366abccdea56863e58b147a513ed48240976 r17 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 CELULAR aparelhos
+testes b712366abccdea56863e58b147a513ed48240976 r17 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 CELULAR envio duas-copias imagens
+testes b712366abccdea56863e58b147a513ed48240976 r17 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 COMPUTADOR aparelhos
+testes b712366abccdea56863e58b147a513ed48240976 r17 +rev-misto a0d652a924bbd807347fc1c33984f67f2a7d9658 COMPUTADOR envio duas-copias imagens
