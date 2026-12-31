@@ -1,5 +1,3 @@
-# api alvo sentido cenario minutos extras (rodada 12): a página que some no começo, com o registro
-36 apk receber apagada 1 REF=claude/trilha-fundo N=420
-36 apk receber outro 1 REF=claude/trilha-fundo N=421
-36 apk receber outro 1 N=422
-36 apk enviar outro 1 REF=claude/trilha-fundo N=423
+# api alvo sentido cenario minutos extras (rodada 13): em cima da 2.8.6
+0 testes conferencia+envio+nativo x 0 REF=claude/trilha-fundo
+0 testes todos:aparelhos,segundo-plano,duas-copias,conexao x 0 REF=claude/trilha-fundo
