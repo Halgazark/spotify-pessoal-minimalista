@@ -1,0 +1,3 @@
+# api alvo sentido cenario minutos extras
+36 apk receber outro 8
+36 chrome receber outro 5

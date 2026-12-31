@@ -1,0 +1,58 @@
+# Só neste ramo de trabalho: a transferência com a Trilha fora da tela, num Android emulado. Não publica nada e não entra na main.
+# Nenhum passo derruba a rodada: o resultado se lê no registro.
+name: segundo-plano
+on:
+  push:
+    branches: ['claude/segundo-plano']
+    paths: ['lab/rodada.txt']
+permissions:
+  contents: read
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    outputs: { itens: '${{ steps.x.outputs.itens }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: x
+        run: |
+          echo "itens=$(grep -v '^#' lab/rodada.txt | grep . | jq -R 'split(" ") | {api: .[0], alvo: .[1], sentido: .[2], cenario: .[3], min: .[4], extra: (.[5:] | join(" "))}' | jq -cs .)" >> $GITHUB_OUTPUT
+  android:
+    needs: lista
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { include: '${{ fromJson(needs.lista.outputs.itens) }}' } }
+    name: ${{ matrix.api }} ${{ matrix.alvo }} ${{ matrix.sentido }} ${{ matrix.cenario }} ${{ matrix.extra }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - continue-on-error: true
+        run: |
+          npm install --prefix /tmp/pw playwright@1.63.0 >/dev/null
+          npx --prefix /tmp/pw playwright install --with-deps chromium >/dev/null 2>&1; ls ~/.cache/ms-playwright
+      - continue-on-error: true
+        if: matrix.alvo == 'apk'
+        run: cd android && ./gradlew -q :player:assembleDebug -Pendereco=http://localhost:8099/ 2>&1 | tail -20; ls -la player/build/outputs/apk/debug
+      - continue-on-error: true
+        run: bash lab/preparar.sh ${{ matrix.api }}
+      - continue-on-error: true
+        run: |
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          [ "${{ matrix.alvo }}" = apk ] && adb install -r android/player/build/outputs/apk/debug/player-debug.apk
+          for e in ${{ matrix.extra }}; do case $e in LINHA*) export LINHA="${e#LINHA=}";; *) export "$e";; esac; done
+          timeout 2700 node lab/rodar.mjs ${{ matrix.alvo }} ${{ matrix.sentido }} ${{ matrix.cenario }} ${{ matrix.min }} 2>&1 | tee /tmp/s.txt; echo "codigo ${PIPESTATUS[0]}"
+          adb exec-out screencap -p > /tmp/tela.png; adb logcat -d > /tmp/logcat.txt; true
+        env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, LANG: C.UTF-8 }
+      - if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: r-${{ strategy.job-index }}
+          retention-days: 5
+          if-no-files-found: ignore
+          path: |
+            /tmp/s.txt
+            /tmp/tela.png
+            /tmp/logcat.txt
