@@ -164,9 +164,15 @@ await Promise.all([
   scenario('a internet cai, ou o service worker para, antes de a versão nova chegar toda: continua a guardada, inteira', async ({ s, load, is, js, stopWorker }) => {
     s.slow = (f) => (/\/(ui|views|sync)\.js$/.test(f) ? 9000 : 0);
     is(await load(), 'A', 'com a rede lenta');
-    await stopWorker();
     is(await load({ offline: true }), 'A', 'sem internet, com a nova pela metade');
     is(await load({ again: true }), 'A', 'de novo com a rede lenta');
+    await stopWorker();
+    // O servidor recusa tudo, em vez de a rede desligada do Playwright: com ela, o Chromium de teste não acorda um service
+    // worker parado, em versão nenhuma.
+    s.cut = () => true;
+    is(await load({ again: true }), 'A', 'com o service worker parado e o servidor fora');
+    s.cut = () => false;
+    is(await load({ again: true }), 'A', 'com o servidor de volta, ainda lento');
     await until(() => js(ready2), 'a versão nova chegar inteira');
     is(await load(), 'B', 'depois que ela chegou');
   }),
