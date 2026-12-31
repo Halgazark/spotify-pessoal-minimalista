@@ -1777,19 +1777,20 @@
     });
   }
   const downloading = (s) => !!s && !s.closed && s.recv.total > 0 && !s.myDone;
+  const uploading = (s) => !!s && !s.closed && s.sent.total > 0 && !s.peerDone;
   // A página pode ficar sem executar tarefas enquanto o celular grava o lote.
   // O remetente também espera, inclusive depois de mandar o último bloco, até o “done”.
   function idleLimit(s) {
     if (s.ch?.readyState !== 'open') return 30000;
     const background = (downloading(s) && document.hidden) ||
-      (s.sent.total > 0 && !s.peerDone && s.rt.peerOn === false);
+      (uploading(s) && s.rt.peerOn === false);
     return background ? 180000 : 60000;
   }
   // O relógio pode voltar antes de o navegador entregar os dados que ficaram
   // na fila. Dê até 15 s para chegarem, sem renovar a espera a cada aviso.
   function allowResume(s) {
     if (!s || s.ch?.readyState !== 'open' || s.resuming === s.last) return;
-    if (!downloading(s) && !(s.sent.total > 0 && !s.peerDone)) return;
+    if (!downloading(s) && !uploading(s)) return;
     const now = Date.now();
     if (now - s.last > 45000) {
       s.resuming = s.last;
@@ -1951,8 +1952,7 @@
         b.parts.push(e.data);
         b.got += e.data.byteLength;
         // Uma coleção com muitas capas pode levar mais de dois minutos até a primeira faixa.
-        if ((b.kind === 'track' || b.kind === 'cover') && downloading(s) && V.nativo?.receiving && s.last - lastSignal >= 20000)
-          updateReceiving(true);
+        if ((b.kind === 'track' || b.kind === 'cover') && downloading(s)) stillGoing();
         if (b.kind === 'track') {
           s.recv.bytes += e.data.byteLength;
           progress(s);
@@ -2006,6 +2006,7 @@
           if (s.closed || s.ch.readyState !== 'open') return;
           s.ch.send(buf);
           s.last = Date.now();
+          if (uploading(s)) stillGoing();
           if (kind === 'track') s.sent.bytes += buf.byteLength;
         }
         if (kind === 'track') s.sent.n++, progress(s);
@@ -2054,6 +2055,10 @@
         s.sent.total = Math.max(0, Math.floor(+m.n || 0));
         s.sent.totalBytes = Math.max(0, +m.bytes || 0);
         if (s.sent.total || m.soon) await checkPerm(s);
+        s.peerPlan = true;
+        s.peerSoon = !!m.soon; // ele ainda espera as que faltam conferir aqui
+        settled(s);
+        updateReceiving(true);
         progress(s);
         return;
       case 'nocover':
@@ -2069,6 +2074,7 @@
         return next(s);
       case 'done':
         s.peerDone = true;
+        updateReceiving();
         if (m.got > pair.ack) (pair.ack = Math.min(+m.got, seq)), prune();
         return maybeEnd(s);
       case 'wait':
@@ -2303,7 +2309,8 @@
         navigator.storage?.persist?.().catch(() => {});
       } catch {}
     }
-    finishGrace(s.rt);
+    s.myPlan = true;
+    settled(s);
     progress(s);
     next(s);
   }
@@ -2486,11 +2493,11 @@
     // "Parar" (aqui ou no outro aparelho), convite trocado e par desfeito não são falhas: não fazem
     // esperar antes de tentar de novo.
     const calm = ['parado', 'pausado lá', 'trocada', 'fechado'].includes(why);
-    if (!ok && !calm && s.recv.total && !s.myDone && !s.result.full) {
-      // Dá tempo às primeiras tentativas de reconexão, sem deixar o serviço ligado indefinidamente.
-      clearTimeout(rt.grace);
-      rt.grace = setTimeout(() => finishGrace(rt), 60000);
-    } else if (calm || ok) finishGrace(rt);
+    // Caiu no meio: dá tempo às tentativas de reconexão, sem deixar o serviço ligado indefinidamente. Trocada também conta: o
+    // outro percebeu a queda antes e já mandou uma oferta nova. Fora da tela, o Android não deixa ligar o serviço de novo.
+    const midway = (s.recv.total && !s.myDone && !s.result.full) || (s.sent.total && !s.peerDone);
+    if (ok ? moreSoon(s) : midway && (!calm || why === 'trocada')) startGrace(rt);
+    else if (ok || (calm && why !== 'trocada')) finishGrace(rt);
     updateReceiving();
     if (!(ok && s.myDone) && !calm) rt.lastFail = { at: Date.now(), why, net: s.net.opened ? null : netSummary(s) };
     if (ok && s.myDone) {
@@ -2524,36 +2531,62 @@
     setTimeout(() => live.has(pair.id) && S.ui.done(pair, (rt.heldAt || 0) >= at - 2000 ? { ...res, why: 'pausado lá' } : res), 2000);
   }
 
-  // A tela só fica acesa à vista. O serviço do APK 2.2 também funciona sem a tela e é
-  // compartilhado entre os pares. Só o início, a volta e os dados recebidos renovam o prazo.
+  // A tela só fica acesa à vista. Fora dela, quem segura o app do Android vivo é o serviço dele (ponte 2.2), nos dois
+  // sentidos: o celular que manda as músicas também para sem ele (2.8.7). Um serviço só, para todos os pares. O prazo dele é de
+  // dois minutos, e só o início, a volta, os dados que passam e a espera por uma reconexão o renovam.
+  const LULL = 10 * 60 * 1000; // a conexão caiu no meio: por quanto tempo o app continua tentando fora da tela
   let wake = null, requesting = false, signaled = false, lastSignal = 0;
+  // Já fora da tela, vale também enquanto os dois se acham e comparam as listas: trocar de app logo depois de abrir não
+  // pode parar o que ainda nem começou. À vista não, para o aviso não piscar a cada comparação sem músicas.
+  const meeting = (s) => !!s && document.hidden && !s.closed && !(s.myDone && s.peerDone);
+  // Um dos dois ainda confere músicas novas (late, 2.8.6): elas vêm em seguida, em outra conversa.
+  const moreSoon = (s) => !!s && !!(s.result.soon || s.peerSoon);
+  const stillGoing = () => V.nativo?.receiving && Date.now() - lastSignal >= 20000 && updateReceiving(true);
+  function startGrace(rt) {
+    clearTimeout(rt.grace);
+    const until = Date.now() + LULL;
+    const beat = () => {
+      if (Date.now() >= until) return finishGrace(rt);
+      rt.grace = setTimeout(beat, 60000);
+      updateReceiving(true);
+    };
+    rt.grace = setTimeout(beat, 60000);
+  }
   function finishGrace(rt) {
     if (!rt.grace) return;
     clearTimeout(rt.grace);
     rt.grace = 0;
     updateReceiving();
   }
+  // A conexão voltou: a espera acaba quando já se sabe que há músicas para passar, ou que não falta nenhuma. Antes disso, o
+  // plano de um dos dois pode ainda não ter chegado, e soltar o serviço por um instante seria soltá-lo de vez.
+  const settled = (s) => (downloading(s) || uploading(s) || (s.myPlan && s.peerPlan)) && finishGrace(s.rt);
   async function updateReceiving(renewSignal = false) {
-    const on = S.receiving;
-    const keep = on || (signaled && [...live.values()].some((rt) => rt.grace));
-    if (V.nativo?.receiving && (keep !== signaled || (on && renewSignal))) {
+    const all = [...live.values()];
+    const now = all.map((rt) => rt.session).find((s) => downloading(s) || uploading(s));
+    const keep = !!now || all.some((rt) => meeting(rt.session) || (signaled && (rt.grace || (moreSoon(rt.session) && !rt.session.closed))));
+    if (V.nativo?.receiving && (keep !== signaled || (keep && renewSignal))) {
+      const down = downloading(now);
+      const part = now && (down ? now.recv : now.sent);
       try {
-        V.nativo.receiving(keep);
+        V.nativo.receiving(keep, part && { envia: !down, n: part.n, total: part.total });
         signaled = keep;
         lastSignal = Date.now();
       } catch {}
     }
-    if (on && document.visibilityState === 'visible' && navigator.wakeLock && !wake && !requesting) {
+    // Um celular que manda também não pode apagar a tela no meio. O computador só a segura quando recebe, como antes.
+    const lit = () => document.visibilityState === 'visible' && [...live.values()].some((rt) => downloading(rt.session) || (u.kind() !== 'computador' && uploading(rt.session)));
+    if (lit() && navigator.wakeLock && !wake && !requesting) {
       requesting = true;
       try {
         const w = await navigator.wakeLock.request('screen');
-        if (!S.receiving || document.visibilityState !== 'visible') return void w.release().catch(() => {});
+        if (!lit()) return void w.release().catch(() => {});
         wake = w;
         w.addEventListener('release', () => { if (wake === w) wake = null; });
       } catch {} finally {
         requesting = false;
       }
-    } else if (wake && (!on || document.visibilityState !== 'visible')) {
+    } else if (wake && !lit()) {
       const w = wake;
       wake = null;
       w.release().catch(() => {});

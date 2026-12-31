@@ -14,7 +14,8 @@
  *                  qr {n, w, h, luz}                      um quadro da câmera, em tons de cinza (base64)
  *                  salvar {nome, tipo, texto}             um arquivo para a pessoa guardar
  *                  compartilhar {titulo, texto}           a lista de apps do Android (ponte 2.1 em diante)
- *                  recebendo {ativo}                      transferência em andamento (ponte 2.2 em diante)
+ *                  recebendo {ativo, envia?, n?, total?}  músicas passando, nos dois sentidos (ponte 2.2 em diante; quem
+ *                                                         envia e quantas já foram, só a partir da 2.5: antes, sobra)
  *                  sair                                   Voltar, sem nada para fechar
  *   para a página  acao {acao, tempo}                     play, pause, nexttrack, previoustrack, seekto e foco (ponte 2.3)
  *                  voltar                                 o Voltar do Android
@@ -171,7 +172,10 @@
   const [, big, small] = /^(\d+)\.(\d+)/.exec(window.trilhaPonte) || /TrilhaAndroid\/(\d+)\.(\d+)/.exec(navigator.userAgent) || [];
   // O WebView não tem navigator.share. O app sabe mandar um texto para outro a partir da ponte 2.1; num mais antigo o
   // botão Compartilhar não aparece, e Copiar e Salvar fazem o serviço.
-  if (big > 2 || (big === '2' && small >= 2)) N.receiving = (ativo) => send({ t: 'recebendo', ativo });
+  if (big > 2 || (big === '2' && small >= 2)) N.receiving = (ativo, how) => send({ t: 'recebendo', ativo, ...how });
+  // A partir da ponte 2.5, a página não congela fora da tela enquanto músicas passam (Pagina.java). Antes, o serviço segurava o
+  // app, mas não ela: a transferência parava em poucos minutos.
+  N.keeps = big > 2 || (big === '2' && small >= 5);
   if (!navigator.share && (big > 2 || (big === '2' && small >= 1)))
     Object.defineProperty(navigator, 'share', {
       configurable: true,

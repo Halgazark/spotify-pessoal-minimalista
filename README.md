@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.6](docs/HISTORICO.md#versão-286)**
+**Atualização para a [2.8.7](docs/HISTORICO.md#versão-287)**
+
+Para as músicas continuarem passando com a Trilha fora da tela do celular, deixe uma tocando nela. Vale para mandar e para receber, com outro app na frente ou a tela apagada. No computador, a janela pode ficar minimizada. Veja [Com a Trilha fora da tela](#com-a-trilha-fora-da-tela).
+
+**Na [2.8.6](docs/HISTORICO.md#versão-286)**
 
 Pastas grandes entram muito mais rápido: as músicas aparecem e tocam logo, e a conferência de cada arquivo inteiro fica para depois, em segundo plano. Com um aparelho conectado, cada música nova passa para ele quando a conferência dela termina.
 
@@ -151,7 +155,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 ### App para Android (APK)
 
-**Instale o `trilha-2.0-android.apk`.** Ele é um app de verdade: toca a música ele mesmo, mostra o símbolo da Trilha, recebe músicas com outro app na frente e volta a tocar depois de uma ligação. Precisa do Android 8 ou mais novo. Se você já tem uma Trilha no celular, veja antes o que acontece com ela:
+**Instale o `trilha-2.0-android.apk`.** Ele é um app de verdade: toca a música ele mesmo, mostra o símbolo da Trilha e volta a tocar depois de uma ligação. Precisa do Android 8 ou mais novo. Se você já tem uma Trilha no celular, veja antes o que acontece com ela:
 
 | O que está no celular | Ao instalar o `trilha-2.0-android.apk` |
 | --- | --- |
@@ -167,7 +171,7 @@ O app só guarda o código nesse endereço. As músicas, as curtidas e o histór
 
 1. Abra a **Trilha** com internet. Atualize o Android System WebView pela Play Store se o app pedir.
 2. No computador com as músicas, abra **Ajustes → Seus aparelhos → Conectar outro aparelho**. No celular ou tablet, toque em **Ajustes → Seus aparelhos → Ler código** e leia o QR. Gere outro código para cada aparelho.
-3. Escolha quais músicas trazer e aguarde o início da transferência. Permita as notificações se quiser ver **Recebendo músicas**. Depois, pode trocar de app. Mantenha a Trilha do computador aberta e os dois no mesmo Wi-Fi.
+3. Escolha quais músicas trazer e aguarde o início da transferência. Permita as notificações se quiser ver **Recebendo músicas**. Para trocar de app no meio, deixe uma música tocando (veja [Com a Trilha fora da tela](#com-a-trilha-fora-da-tela)). Mantenha a Trilha do computador aberta e os dois no mesmo Wi-Fi.
 4. Para interromper, use **Parar** em **Ajustes → Seus aparelhos**. Se o Android encerrar a Trilha, abra-a de novo. As músicas salvas continuam na biblioteca. Se necessário, toque em **Sincronizar agora**. Uma música interrompida pode recomeçar do início.
 
 **Os dois apps.** Os dois abrem o site em tela cheia, sem as abas e a barra do navegador, e se atualizam sozinhos junto com ele. A diferença é quem toca a música:
@@ -490,7 +494,7 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
    - Ainda sem a Trilha no celular? Aponte a câmera do celular para o código e toque no link que aparecer. A Trilha abre no Chrome e pergunta **Conectar aparelhos?**: toque em **Conectar**.
 3. O celular pergunta **Quais músicas trazer?**: todas, ou só as curtidas e as das playlists. Ele mostra quantas são, o tamanho e o espaço livre.
 4. No Android 17 ou mais novo, a Trilha avisa que falta uma permissão: toque em **Permitir** e aceite os avisos do Chrome e do Android. Sem ela, as músicas não passam (veja abaixo).
-5. Deixe a Trilha aberta nos dois, de preferência no mesmo Wi-Fi. No app do Android, depois que começar a receber, você pode trocar de app. A tela fica acesa enquanto a Trilha está visível e recebendo.
+5. Deixe a Trilha aberta nos dois, de preferência no mesmo Wi-Fi. A tela do celular fica acesa enquanto a Trilha está visível e as músicas passam. Para usar outro app no meio, veja [Com a Trilha fora da tela](#com-a-trilha-fora-da-tela).
    - Toque na **seta com a porcentagem** no alto para ver quantas músicas já passaram e o tamanho transferido. **Fechar** mantém a transferência. **Parar** interrompe o envio.
    - Em **Tocando agora** e no **Modo CD**, um anel em volta do **⋯** mostra o progresso. Abra o menu e toque em **Recebendo músicas** ou **Enviando músicas** para ver os detalhes.
    - Em **Ajustes → Seus aparelhos**, cada aparelho tem sua própria barra de progresso e o botão **Parar**.
@@ -506,6 +510,22 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 - **Apagar histórico de escuta** num deles apaga nos dois.
 - Em **Ajustes → Seus aparelhos**: o estado de cada aparelho ("Aberto agora", "Visto há 5 min", "Recebendo 8 de 21 músicas"), **Trazer músicas de lá** (todas, curtidas e playlists ou nenhuma), **Sincronizar agora** (compara tudo e continua um envio parado) e **Desconectar** (os dois param de se acertar; as músicas que já passaram ficam).
 - Também funciona com vários aparelhos (um celular e um tablet, por exemplo) e entre dois computadores. **Conectar outro aparelho** mostra um código novo para cada um.
+
+#### Com a Trilha fora da tela
+
+As músicas continuam passando com outro app na frente, ou com a tela apagada, quando o sistema deixa. Vale nos dois sentidos, mandando ou recebendo:
+
+| Onde a Trilha está | Com outro app na frente ou a tela apagada |
+| --- | --- |
+| Computador, com a janela minimizada ou coberta | Continua |
+| Celular Android: o `trilha.apk`, o app instalado pelo Chrome ou a aba do Chrome | **Continua enquanto uma música toca na Trilha.** Sem música, para uns 20 segundos depois |
+| O app `trilha-2.0-android.apk` | **Continua enquanto uma música toca na Trilha.** Sem música, para em 1 minuto ou menos |
+| O mesmo app, da versão 2.8.7 em diante | Continua sempre, com o aviso **Recebendo músicas** ou **Enviando músicas** e a contagem |
+| iPhone e iPad | Deixe a Trilha na tela |
+
+Quando para, nada se perde: volte à Trilha, e ela continua de onde estava. Só a música que ficou pela metade começa de novo.
+
+Fechar a Trilha nos recentes, forçar a parada, ficar sem Wi-Fi por mais de alguns minutos ou a economia de bateria do celular ainda podem parar a transferência.
 
 **Se conectou, mas as músicas não passam:**
 
@@ -529,7 +549,7 @@ Conectar (o QR code) e passar as músicas usam caminhos diferentes. Curtidas, pl
 - **"Os dois parecem estar em redes diferentes dentro de casa"** (desde a 1.9.9): cada um está num roteador, ou num repetidor com rede própria, ou um dos dois está com uma VPN ligada. Ligue os dois no mesmo Wi-Fi, com o mesmo nome.
 - **"Os dois aparelhos chegaram a se conectar, mas a conexão caiu antes de começar"** (desde a 1.6.1): a rede deixou os dois se acharem, mas a conexão caiu antes de as músicas começarem a passar, por exemplo porque a tela do celular apagou ou outro app ficou na frente. Deixe a Trilha aberta e na frente nos dois e toque em **Sincronizar agora**.
 - **Copiar detalhes** copia um resumo do que aconteceu (a versão da Trilha nos dois, os tipos de endereço de cada lado, se a conexão chegou a abrir, o estado final, o tipo de rede, o sistema, a permissão do Android, se a Trilha do outro está na tela, as tentativas de cada lado, o navegador; nenhum endereço de verdade), para mandar a quem estiver ajudando, uma pessoa ou outra IA. O estado final "disconnected" sozinho não quer dizer que a conexão abriu: o Chrome diz isso também quando os dois nunca se acharam. Quem diz é a linha "chegou a conectar".
-- Desde a 1.9.8, o site continua tentando mesmo em segundo plano. O navegador pode suspender a página. O app do Android usa um serviço do sistema durante o recebimento, mesmo sem música tocando. Fechar o app nos recentes, forçar a parada, perder o Wi-Fi ou atingir um limite de bateria ou tempo do Android pode interromper o envio.
+- Se as músicas param quando a Trilha sai da tela do celular, veja [Com a Trilha fora da tela](#com-a-trilha-fora-da-tela).
 - O link do QR code conecta um aparelho só e para de valer quando você fecha a janela do código. Enquanto ele está na tela, não o compartilhe.
 
 **Passar as músicas sem a conexão direta:**

@@ -151,6 +151,46 @@ public class PlayerTest {
         }
     }
 
+    // O Android congela uma página escondida em minutos, com serviço ou sem: com músicas passando, ela não sabe que saiu da tela.
+    @Test public void aPaginaNaoCongelaEnquantoMusicasPassam() {
+        ServiceController<RecebendoService> c = recebe();
+        try {
+            Pagina p = (Pagina) pagina();
+            assertEquals(View.VISIBLE, p.conta(View.GONE));
+            PaginaFalsa.manda("{'t':'recebendo','ativo':false}");
+            assertEquals("terminou", View.GONE, p.conta(View.GONE));
+            assertEquals(View.VISIBLE, p.conta(View.VISIBLE));
+        } finally {
+            c.destroy();
+        }
+        c = recebe();
+        try {
+            Pagina p = (Pagina) pagina();
+            assertEquals(View.VISIBLE, p.conta(View.INVISIBLE));
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(121));
+            assertTrue(shadowOf(c.get()).isStoppedBySelf());
+            assertEquals("ficou sem notícias da página", View.INVISIBLE, p.conta(View.INVISIBLE));
+        } finally {
+            c.destroy();
+        }
+    }
+
+    @Test public void oAvisoDizSeOCelularRecebeOuEnviaEQuantas() {
+        ServiceController<RecebendoService> c = recebe();
+        try {
+            PaginaFalsa.manda("{'t':'recebendo','ativo':true,'envia':true,'n':12,'total':200}");
+            Notification n = shadowOf(app.getSystemService(android.app.NotificationManager.class)).getNotification(2);
+            assertEquals("Enviando músicas", n.extras.getString(Notification.EXTRA_TITLE));
+            assertEquals("12 de 200", n.extras.getString(Notification.EXTRA_TEXT));
+            assertEquals(200, n.extras.getInt(Notification.EXTRA_PROGRESS_MAX));
+            PaginaFalsa.manda("{'t':'recebendo','ativo':true}"); // um site antigo não conta
+            n = shadowOf(app.getSystemService(android.app.NotificationManager.class)).getNotification(2);
+            assertEquals("Recebendo músicas", n.extras.getString(Notification.EXTRA_TITLE));
+        } finally {
+            c.destroy();
+        }
+    }
+
     @Test public void oServicoEsperaDadosMasNaoFicaParaSempre() {
         ServiceController<RecebendoService> c = recebe();
         try {
@@ -170,7 +210,7 @@ public class PlayerTest {
         ServiceController<RecebendoService> c = recebe();
         try {
             if (Build.VERSION.SDK_INT >= 35) c.get().onTimeout(1, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-            else tela.get().recebendo(false);
+            else tela.get().passando(false, false, 0, 0);
             assertTrue(shadowOf(c.get()).isStoppedBySelf());
         } finally {
             c.destroy();
