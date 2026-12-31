@@ -114,6 +114,12 @@ async function scenario(name, fn) {
   s.close();
 }
 
+// Rodam na página: a segunda cópia está inteira? (sw.js, STAMP)
+const ready2 = async () => (await caches.has('vitrola-2')) && !!(await (await caches.open('vitrola-2')).match('copia-inteira'));
+async function until(fn, what, ms = 25000) {
+  for (const t0 = Date.now(); !(await fn()); await new Promise((k) => setTimeout(k, 100))) if (Date.now() - t0 > ms) throw new Error('não deu para esperar ' + what);
+}
+
 console.log('Troca de versão do app');
 {
   const number = (file, re) => (re.exec(fs.readFileSync(path.join(ROOT, file), 'utf8')) || [])[1];
@@ -135,9 +141,52 @@ await Promise.all([
     is(await load({ again: true }), 'B', 'abriu');
     is(await load({ offline: true }), 'B', 'sem internet');
   }),
-  scenario('três scripts demoram 6 s: a página espera por eles, em vez de usar os da versão anterior', async ({ s, load, is }) => {
+  // Com a internet lenta, a versão nova não segura a abertura (2.8.5): ela continua chegando, e vale na vez seguinte.
+  scenario('três scripts da versão nova demoram 9 s: em 4 s abre a versão guardada, inteira, e na vez seguinte a nova', async ({ s, load, is, js }) => {
+    s.slow = (f) => (/\/(ui|views|sync)\.js$/.test(f) ? 9000 : 0);
+    const t0 = Date.now();
+    is(await load(), 'A', 'com a rede lenta');
+    const ms = Date.now() - t0;
+    if (ms < 3500 || ms > 8000) throw new Error(`abriu em ${ms} ms`);
+    if ((await js(async () => (await caches.match('js/ui.js', { cacheName: 'vitrola' })).text())).endsWith("push('B');")) throw new Error('a versão nova entrou por cima da que está aberta');
+    await until(() => js(ready2), 'a versão nova chegar inteira');
+    const t1 = Date.now();
+    is(await load(), 'B', 'na vez seguinte, ainda com a rede lenta');
+    if (Date.now() - t1 > 5000) throw new Error(`a segunda abertura levou ${Date.now() - t1} ms`);
+    is(await load({ offline: true }), 'B', 'sem internet');
+  }),
+  scenario('a mesma demora, e a internet cai depois de a versão nova chegar: sem internet já abre a nova', async ({ s, load, is, js }) => {
     s.slow = (f) => (/\/(ui|views|sync)\.js$/.test(f) ? 6000 : 0);
-    is(await load(), 'B', 'com a rede lenta');
+    is(await load(), 'A', 'com a rede lenta');
+    await until(() => js(ready2), 'a versão nova chegar inteira');
+    is(await load({ offline: true, again: true }), 'B', 'sem internet');
+  }),
+  scenario('a internet cai, ou o service worker para, antes de a versão nova chegar toda: continua a guardada, inteira', async ({ s, load, is, js, stopWorker }) => {
+    s.slow = (f) => (/\/(ui|views|sync)\.js$/.test(f) ? 9000 : 0);
+    is(await load(), 'A', 'com a rede lenta');
+    await stopWorker();
+    is(await load({ offline: true }), 'A', 'sem internet, com a nova pela metade');
+    is(await load({ again: true }), 'A', 'de novo com a rede lenta');
+    await until(() => js(ready2), 'a versão nova chegar inteira');
+    is(await load(), 'B', 'depois que ela chegou');
+  }),
+  scenario('sai outra versão enquanto a nova ainda chegava: a página nunca junta as duas', async ({ s, load, is, js }) => {
+    s.slow = (f) => (/\/(ui|views|sync)\.js$/.test(f) ? 6000 : 0);
+    is(await load(), 'A', 'com a rede lenta');
+    s.version = 'C';
+    await new Promise((k) => setTimeout(k, 4000));
+    if (await js(ready2)) throw new Error('guardou como inteira uma cópia com arquivos das duas');
+    is(await load(), 'A', 'com a segunda também lenta');
+    await until(() => js(ready2), 'a última versão chegar inteira');
+    is(await load(), 'C', 'na vez seguinte');
+    is(await load({ offline: true }), 'C', 'sem internet');
+  }),
+  scenario('sem versão nova, scripts que demoram não seguram a abertura: são os mesmos da cópia', async ({ s, load, is }) => {
+    s.version = 'A';
+    s.slow = (f) => (f.startsWith('/js/') ? 5000 : 0);
+    const t0 = Date.now();
+    is(await load(), 'A', 'com os scripts lentos');
+    if (Date.now() - t0 > 4000) throw new Error(`abriu em ${Date.now() - t0} ms`);
   }),
   scenario('o servidor demora a responder à página: abre a versão guardada, inteira, e a nova entra na vez seguinte', async ({ s, load, is }) => {
     s.slow = (f) => (f === '/index.html' ? 6000 : 0);
@@ -178,9 +227,9 @@ await Promise.all([
     s.sw = true;
     is(await load(), 'B', 'recarregou');
     let names = [];
-    for (let i = 0; i < 100 && (!names.length || names.includes('trilha-v1.0')); i++) await new Promise((k) => setTimeout(k, 100)), (names = await js(() => caches.keys()));
-    if (names.sort().join() !== 'outro-site,vitrola') throw new Error('as cópias que ficaram: ' + names);
-    await js(() => caches.delete('vitrola'));
+    for (let i = 0; i < 150 && (!names.length || names.includes('trilha-v1.0')); i++) await new Promise((k) => setTimeout(k, 100)), (names = await js(() => caches.keys()));
+    if (names.sort().join() !== 'outro-site,vitrola,vitrola-2') throw new Error('as cópias que ficaram: ' + names);
+    await js(() => Promise.all(['vitrola', 'vitrola-2'].map((k) => caches.delete(k))));
     is(await load(), 'B', 'sem a cópia');
     for (let i = 0; i < 100 && !(await js(async () => !!(await caches.match('js/app.js')))); i++) await new Promise((k) => setTimeout(k, 100));
     is(await load({ offline: true }), 'B', 'sem internet, com a cópia refeita');

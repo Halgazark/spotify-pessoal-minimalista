@@ -54,7 +54,10 @@
     art: { r: new Map(), a: new Map() },
     web: new Map(), // id 'w…' → { s, b }: imagem da internet ainda sem cópia no aparelho, mostrada pelo endereço
     artAuto: false, // mostrar o que a busca automática achou (só com ela ligada)
-    importing: null,
+    importing: null, // o resumo da importação em andamento (runImport)
+    get queued() {
+      return turns.filter((x) => !x.on && !x.job.cancel).length; // quantas esperam a vez
+    },
     ver: 0,
   };
 
@@ -1151,8 +1154,15 @@
 
   /* Importa uma lista de entradas.
    * opts.mode: 'copy' | 'link' | 'session'; opts.rootId para 'link'.
+   * Uma por vez (2.8.5): a nova espera as de antes. Só não espera a mesma pasta, ou os mesmos arquivos, lidos de novo: a
+   * leitura nova vale no lugar da antiga, que para. opts.now: passa na frente, e a que está em andamento espera por ela.
    * Emite 'import' com o progresso e devolve o resumo. */
-  const running = new Set(); // importações em andamento (uma nova cancela a anterior)
+  const running = new Set(); // importações em andamento, com as que esperam a vez
+  const turns = []; // as mesmas, na ordem: { job, paths, on (começou), hold (dá a vez a esta), over (termina), wake, stock }
+  const stop = (x) => {
+    x.job.cancel = true;
+    x.wake?.();
+  };
   // Capas entregues a músicas que ainda estão sendo importadas (fora de L.tracks até o fim da
   // leitura). coverFromBytes devolve a capa que já existe quando a imagem é a mesma, então remover
   // um álbum enquanto entra outra cópia dele apagaria a capa que a cópia nova vai usar.
@@ -1168,19 +1178,48 @@
     p.then(done, done);
     return p;
   }
-  // Cancela a importação em andamento e espera as músicas que já estavam sendo lidas terminarem.
+  // Cancela a importação em andamento e as que esperam a vez, e espera as músicas que já estavam sendo lidas terminarem.
+  const cancelImports = () => turns.forEach(stop);
   async function stopImports() {
-    if (L.importing) L.importing.cancel = true;
+    cancelImports();
     await Promise.allSettled([...running]);
   }
   async function runImport(entries, opts) {
-    const { audio, images, lrcs } = classify(entries);
+    const found = classify(entries);
+    const { audio } = found;
     // same: arquivo que não entrou porque um idêntico já está aqui (id → id dele). twins: entraram, mas a música já estava
     // aqui em outro arquivo; better: e este é melhor. quota: faltou espaço para alguma. unsaved: quantas o navegador não
     // guardou por outro motivo, e só tocam até a Trilha fechar.
     const job = { total: audio.length, done: 0, added: 0, updated: 0, twins: 0, better: 0, same: new Map(), accepted: new Map(), failed: 0, cancel: false, quota: false, unsaved: 0, mode: opts.mode || 'copy', rootId: opts.rootId || null };
     if (!audio.length) return job;
-    if (L.importing) L.importing.cancel = true;
+    const me = { job, paths: new Set(audio.map((e) => e.path)), on: false, hold: null, wake: null, stock: null };
+    let end;
+    me.over = new Promise((ok) => (end = ok));
+    const again = (x) => (job.rootId || x.job.rootId ? x.job.rootId === job.rootId : [...x.paths].every((p) => me.paths.has(p)));
+    const others = turns.filter((x) => !again(x));
+    for (const x of turns) if (!others.includes(x)) stop(x);
+    turns.push(me);
+    try {
+      if (opts.now) for (const x of others) x.hold = me;
+      else if (others.length) {
+        if (L.importing) V.emit('import', L.importing); // a tela conta mais uma na espera
+        await Promise.race([Promise.all(others.map((x) => x.over)), new Promise((ok) => (me.wake = ok))]);
+      }
+      while (me.hold && !job.cancel) await me.hold.over;
+      if (!job.cancel) await readFiles(me, found, opts);
+    } finally {
+      turns.splice(turns.indexOf(me), 1);
+      for (const x of turns) if (x.hold === me) x.hold = null;
+      job.finished = true;
+      if (L.importing === job) L.importing = turns.filter((x) => x.on && !x.job.cancel).pop()?.job || null;
+      end();
+      V.emit('import', job);
+    }
+    return job;
+  }
+  async function readFiles(me, { audio, images, lrcs }, opts) {
+    const { job } = me;
+    me.on = true;
     L.importing = job;
     V.emit('import', job);
     if (job.mode !== 'session') store.persist();
@@ -1226,6 +1265,7 @@
     const bySize = new Map();
     const stock = (t) => t.src === 'blob' && (bySize.has(t.size) ? bySize.get(t.size).push(t) : bySize.set(t.size, [t]));
     if (job.mode !== 'link') for (const m of [L.tracks, L.spare]) for (const t of m.values()) stock(t);
+    if (job.mode !== 'link') me.stock = stock;
     async function twinOf(t, file) {
       for (const x of bySize.get(file.size) || []) {
         if (any(x.id) !== x || !V.repetidas.like(t, x)) continue;
@@ -1442,12 +1482,16 @@
       else {
         job.added++;
         fresh.add(id);
-        if (job.mode !== 'link') stock(t);
+        for (const x of turns) x.stock?.(t);
       }
     }
 
     const worker = async () => {
       while (queue.length && !job.cancel) {
+        if (me.hold) {
+          await me.hold.over;
+          continue;
+        }
         const e = queue.shift();
         try {
           await one(e);
@@ -1481,10 +1525,6 @@
     }
     if (hadDemo && job.added + job.updated + job.twins + job.better > 0) await removeDemo();
     job.unsaved = lost.size;
-    job.finished = true;
-    if (L.importing === job) L.importing = null;
-    V.emit('import', job);
-    return job;
   }
 
   /* ---------- fontes de arquivos ---------- */
@@ -1587,7 +1627,9 @@
     // A pasta sai primeiro e a leitura dela em andamento para (runImport confere L.roots): senão a
     // leitura continuava pondo músicas de uma pasta que não existe mais, que nunca tocariam.
     L.roots.delete(id);
-    if (L.importing && L.importing.rootId === id) await stopImports();
+    const reading = turns.filter((x) => x.job.rootId === id);
+    reading.forEach(stop);
+    await Promise.all(reading.map((x) => x.over));
     const ids = [L.tracks, L.spare].flatMap((m) => [...m.values()].filter((t) => t.rootId === id).map((t) => t.id));
     await removeTracks(ids, true);
     await store.del('roots', id).catch(() => {});
@@ -2418,7 +2460,7 @@
     VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, fileTitle, repath, parseLRC, coverFromBytes, coverURL, coverColor, decodeImage, scaled,
     coverOf, setArt, keepArt, applyArt, cleanArt, webOk, artSaved,
     rebuild, changed, sorted, playable, available, getFile, rootOpens, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
-    importEntries, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
+    importEntries, cancelImports, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     any, shown, find, copies, twinsOf, alias, repoint, dropCopies, setApart, dirKey, album,
     saveTrack, fileLyrics, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
     createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, undoPlaylist, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,

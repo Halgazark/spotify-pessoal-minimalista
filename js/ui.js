@@ -256,7 +256,10 @@
   function playCtx(ctx, opts = {}) {
     const r = resolve(ctx);
     if (!r || !r.ids.length) return toast('Nada para tocar aqui.');
-    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle, first: opts.first, wait: opts.wait });
+    // Um álbum começa pela primeira música, como um CD no Modo CD: com o aleatório ligado, só as outras vêm sorteadas. Quem
+    // pede "Tocar no aleatório" quer o sorteio inteiro.
+    const first = opts.first ?? (opts.index == null && r.src.type === 'album' && !opts.shuffle);
+    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle, first, wait: opts.wait });
   }
 
   /* ---------- seleção de várias músicas ---------- */
@@ -2195,7 +2198,13 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     $('#task-sub').textContent = sub || '';
     $('#task-bar').style.width = (frac == null ? 0 : u.clamp(frac, 0, 1) * 100) + '%';
   }
-  const hideTask = () => ($('#task').hidden = true);
+  // Com outra pasta entrando, ou esperando a vez, a caixa continua.
+  const hideTask = () => (L.importing || L.queued) || ($('#task').hidden = true);
+  // O que a pessoa acaba de adicionar começa já, ou espera a pasta que está entrando. A mesma pasta de novo não espera (runImport).
+  function startTask(title, sub, name, root) {
+    if (!L.importing || (root && L.importing.rootId === root)) return showTask(title, sub, 0);
+    toast(`${name} ${name.startsWith('As ') ? 'entram' : 'entra'} quando a leitura de agora terminar.`, { key: 'espera', ms: 5000 });
+  }
 
   async function addFolder() {
     if (V.pwa.homeFirst() && !(await V.pwa.askHome())) return; // no iPhone, instalar vem antes
@@ -2211,7 +2220,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       if (root) {
         // A pasta já foi escolhida: se a leitura falhar, avisa em vez de abrir outro seletor (que,
         // longe do clique, o navegador nem deixa abrir).
-        showTask('Lendo a pasta', `“${root.name}”`, 0);
+        startTask('Lendo a pasta', `“${root.name}”`, `A pasta “${root.name}”`, root.id);
         try {
           return afterImport(await L.scanRoot(root, askGone));
         } catch (e) {
@@ -2256,7 +2265,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     });
   }
   // Devolve a importação terminada (ou null se não houve), para quem quiser tocar o que entrou.
-  async function importFlow(entries) {
+  // now: na frente das que esperam (as músicas abertas pelo sistema, que a pessoa quer ouvir já).
+  async function importFlow(entries, { now = false } = {}) {
     const { audio } = L.classify(entries);
     if (!audio.length) {
       toast('Nenhum arquivo de áudio encontrado (MP3, FLAC, M4A, OGG, Opus ou WAV).', { ms: 5000 });
@@ -2271,8 +2281,9 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       if (size > 2 * GB || size > free * 0.9) mode = await chooseMode(size, free, audio.length);
       if (!mode) return null;
     }
-    showTask('Adicionando músicas', `0 de ${audio.length}`, 0);
-    const job = await L.importEntries(entries, { mode });
+    if (now) showTask('Adicionando músicas', `0 de ${audio.length}`, 0);
+    else startTask('Adicionando músicas', `0 de ${audio.length}`, audio.length === 1 ? 'A música' : `As ${u.num(audio.length)} músicas`);
+    const job = await L.importEntries(entries, { mode, now });
     afterImport(job);
     return job;
   }
@@ -2300,7 +2311,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   V.on('import', (job) => {
     if (job.finished || !job.total) return;
-    showTask(job.mode === 'link' ? 'Lendo a pasta' : 'Adicionando músicas', `${u.num(job.done)} de ${u.num(job.total)}`, job.done / job.total);
+    showTask(job.mode === 'link' ? 'Lendo a pasta' : 'Adicionando músicas', `${u.num(job.done)} de ${u.num(job.total)}${L.queued ? ` · mais ${L.queued} na espera` : ''}`, job.done / job.total);
   });
   for (const id of ['in-folder', 'in-files']) {
     const answered = () => $('#toasts [data-key="pasta"]')?.remove();
@@ -2486,7 +2497,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     mountList, updateRows, go, step, closeCdPage, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, napMenu, rowMenu, ctxMenu, aheadMenu, playlistSub, addTo, newPlaylist, nextName,
     renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, clearQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, leaveTo, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, npGo, paintNp, paintVerso, fromHTML,
-    addFolder, addFiles, addItems, askGone, unread, importFlow, showTask, hideTask, likedIds, artistTracks,
+    addFolder, addFiles, addItems, askGone, unread, importFlow, showTask, startTask, hideTask, likedIds, artistTracks,
   });
   V.ui = UI;
 })();
