@@ -2313,6 +2313,6 @@ Em todos os casos, a transferência continuou sozinha na volta à tela, sem mús
 
 **O que ficou de fora, de propósito.** Tocar um áudio mudo, ou quase, para segurar o Chrome: o mudo não conta para ele, e qualquer som tomaria a vez do app que a pessoa está ouvindo, com mais gasto de bateria.
 
-**Verificação.** @@VERIF@@
+**Verificação.** `tests/envio.mjs` ganhou cinco etapas, `tests/nativo.mjs` duas e `tests/conferencia.mjs` uma, e as de envio falham na versão anterior. A bateria inteira passou, também com a 2.8.6 em cada um dos lados; as etapas de pasta vinculada, no Chrome de verdade, porque o Chromium de teste fecha sozinho nelas. O app novo tem 124 testes e foi medido nos mesmos Androids simulados, sem música: recebendo e mandando, com outro app na frente, a tela apagada, a soneca profunda do Android e o Wi-Fi desligado por um minuto e meio no meio. Não parou, e depois do Wi-Fi continuou sozinho.
 
 **O que não foi.** Um celular de verdade, com a economia de bateria do fabricante, um Wi-Fi de casa, um iPhone e o Safari.
