@@ -2496,7 +2496,7 @@
     // Caiu no meio: dá tempo às tentativas de reconexão, sem deixar o serviço ligado indefinidamente. Trocada também conta: o
     // outro percebeu a queda antes e já mandou uma oferta nova. Fora da tela, o Android não deixa ligar o serviço de novo.
     const midway = (s.recv.total && !s.myDone && !s.result.full) || (s.sent.total && !s.peerDone);
-    if (ok ? moreSoon(s) : midway && (!calm || why === 'trocada')) startGrace(rt);
+    if (ok ? moreSoon(s) : midway && (!calm || why === 'trocada')) startGrace(rt, ok ? NEXT : LULL);
     else if (ok ? !s.result.cellular : calm && why !== 'trocada') finishGrace(rt); // no 4G, as músicas esperam o Wi-Fi voltar
     updateReceiving();
     if (!(ok && s.myDone) && !calm) rt.lastFail = { at: Date.now(), why, net: s.net.opened ? null : netSummary(s) };
@@ -2535,6 +2535,7 @@
   // sentidos: o celular que manda as músicas também para sem ele (2.8.7). Um serviço só, para todos os pares. O prazo dele é de
   // dois minutos, e só o início, a volta, os dados que passam e a espera por uma reconexão o renovam.
   const LULL = 10 * 60 * 1000; // a conexão caiu no meio: por quanto tempo o app continua tentando fora da tela
+  const NEXT = 3 * 60 * 1000; // a conversa acabou bem, e outra vem em seguida (moreSoon)
   let wake = null, requesting = false, signaled = false, lastSignal = 0;
   // Já fora da tela, vale também enquanto os dois se acham e comparam as listas: trocar de app logo depois de abrir não
   // pode parar o que ainda nem começou. À vista não, para o aviso não piscar a cada comparação sem músicas.
@@ -2542,9 +2543,9 @@
   // Um dos dois ainda confere músicas novas (late, 2.8.6): elas vêm em seguida, em outra conversa.
   const moreSoon = (s) => !!s && !!(s.result.soon || s.peerSoon);
   const stillGoing = () => V.nativo?.receiving && Date.now() - lastSignal >= 20000 && updateReceiving(true);
-  function startGrace(rt) {
+  function startGrace(rt, ms) {
     clearTimeout(rt.grace);
-    const until = Date.now() + LULL;
+    const until = Date.now() + ms;
     const beat = () => {
       if (Date.now() >= until) return finishGrace(rt);
       rt.grace = setTimeout(beat, 60000);
