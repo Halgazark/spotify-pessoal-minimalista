@@ -25,6 +25,7 @@ fs.rmSync(site, { recursive: true, force: true });
 fs.cpSync(fs.realpathSync(process.env.SITE || root), site, { recursive: true, filter: (f) => !/\/(\.git|android|lab|node_modules|docs)(\/|$)/.test(f) });
 const INJ = `<script>window.__trilhaSync={relays:['ws://'+location.host+'/relay'],ice:[]};window.__log=[];
 setInterval(()=>{let n=-1,s=null;try{n=[...V.lib.tracks.values()].filter(x=>x.from).length;s=V.sync.list()[0]?.session}catch{}__log.push([Date.now(),document.hidden?1:0,n,s?(s.recv.n+'/'+s.recv.total+' '+s.sent.n+'/'+(s.sent.total||0)):'-'])},1000);
+window.__sin=[];{let u=null,f=null;setInterval(()=>{const n=window.V&&V.nativo;if(n&&n.receiving&&n.receiving!==f){const o=n.receiving;f=n.receiving=(a,h)=>{if(a!==u){u=a;__sin.push([Date.now(),a,navigator.connection&&navigator.connection.type,(new Error().stack||'').split('\\n').slice(2,7).map(x=>x.trim().replace(/^at /,'').replace(/https?:.*?js./,'')).join(' < ')])}return o(a,h)}}},100)}
 for(const e of ['visibilitychange','freeze','resume'])document.addEventListener(e,()=>__log.push([Date.now(),e,document.visibilityState]));__log.push([Date.now(),'abriu',document.visibilityState]);</script>`;
 const idx = fs.readFileSync(site + '/index.html', 'utf8');
 fs.writeFileSync(site + '/index.html', idx.replace(/<script/, INJ + '\n<script'));
@@ -196,6 +197,7 @@ try { reg = await cel(() => window.__log); } catch (e) { log('não deu para ler 
 const bur = [];
 for (let i = 1; i < reg.length; i++) if (reg[i][0] - reg[i - 1][0] > 8000) bur.push(`de +${Math.round((reg[i - 1][0] - saiu) / 1000)}s a +${Math.round((reg[i][0] - saiu) / 1000)}s`);
 log('avisos da página:', JSON.stringify(reg.filter((x) => typeof x[1] === 'string').map((x) => [Math.round((x[0] - saiu) / 1000), x[1], x[2]])));
+try { log('serviço ligado e desligado pela página:\n' + (await cel(() => window.__sin)).map((x) => `  +${Math.round((x[0] - saiu) / 1000)}s ${x[1]} rede=${x[2]} ${x[3]}`).join('\n')); } catch {}
 log('página sem relógio:', bur.join('; ') || 'nunca');
 log(`RESUMO ${alvo} ${sentido} ${cenario}: fora da tela por ${min} min, passaram ${n1} de ${TOTAL}; parou em ${parou ? '+' + parou + ' s' : 'nunca'}; 45 s depois de voltar: ${n2}`);
 await br.close();

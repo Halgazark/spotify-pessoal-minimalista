@@ -1,5 +1,5 @@
-# api alvo sentido cenario minutos extras (rodada 15)
-0 testes e2e x 0 REF=claude/trilha-fundo CHROME=1
-0 testes situacoes x 0 REF=claude/trilha-fundo CHROME=1
-0 testes todos:segundo-plano+todos:segundo-plano x 0 REF=claude/trilha-fundo JUNTOS=1
-0 testes todos:segundo-plano+todos:segundo-plano x 0 REF=main JUNTOS=1
+# api alvo sentido cenario minutos extras (rodada 16)
+0 testes envio x 0 REF=claude/trilha-fundo
+0 testes repetidas x 0 REF=claude/trilha-fundo CHROME=1
+37 apk receber queda 6 REF=claude/trilha-fundo N=250 PAUSA=2000
+36 apk receber queda 6 REF=claude/trilha-fundo N=250 PAUSA=2000
