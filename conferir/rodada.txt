@@ -1,11 +1,1 @@
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 atualizacao revisao-285 revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 +rev-chrome e2e repetidas situacoes:pasta situacoes:android
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 situacoes:telas inicio
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 fluxo ordem encarte modo-cd
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 ouvir-cd passagens verso estresse:300,41
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 segundo-plano letras navegar playlists
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 equalizador imagens nativo amigos
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 aparelhos
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 envio duas-copias avancar
-testes b1fae3a5e584dd0577d74bbb5d413d9eaacc6589 r8 regressao-252 regressao-252-extra
+testes b0de333440ffb7059834dbda2fceaa0d6b4f36c5 r9 conferencia
