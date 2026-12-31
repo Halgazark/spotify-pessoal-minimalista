@@ -518,6 +518,83 @@ await L.setArt('r', 'a', null);
   aceita();
   for (const id of [...L.roots.keys()]) await L.unlinkRoot(id);
 
+  // Uma importação por vez (2.8.5): a segunda pasta espera, em vez de interromper a primeira.
+  {
+    clearSongs();
+    const portao = () => {
+      let abrir;
+      const p = new Promise((ok) => (abrir = ok));
+      return { p, abrir };
+    };
+    const presa = (name, bytes, g) => ({ kind: 'file', name, getFile: async () => (await g.p, new File([bytes], name, { lastModified: 1000 })) });
+    const cheia = (nome, n, g, base) => pasta(nome, Array.from({ length: n }, (_, i) => presa(`${i + 1} - ${nome}.wav`, wav(base + i * 50), g)));
+    const adiciona = async (h) => {
+      globalThis.showDirectoryPicker = async () => h;
+      const root = await L.pickRoot();
+      return { root, job: L.scanRoot(root) };
+    };
+    const conta = () => [...L.tracks.values()].reduce((o, t) => ((o[t.album] = (o[t.album] || 0) + 1), o), {});
+    const respira = () => new Promise((ok) => setTimeout(ok, 15));
+    const [g1, g2] = [portao(), portao()];
+    const um = await adiciona(cheia('Norte', 6, g1, 9000));
+    await respira();
+    const dois = await adiciona(cheia('Sul', 4, g2, 12000));
+    await respira();
+    eq([L.importing?.total, L.queued, L.tracks.size], [6, 1, 0], 'a segunda espera a vez');
+    g1.abrir();
+    const a = await um.job;
+    await respira();
+    eq([a.added, a.cancel, L.importing?.total, L.queued], [6, false, 4, 0], 'a primeira entra inteira, e a segunda começa');
+    g2.abrir();
+    const b = await dois.job;
+    eq([b.added, b.cancel, L.importing, L.queued, Object.values(conta())], [4, false, null, 0, [6, 4]], 'e as duas ficam na biblioteca');
+
+    // "Parar" vale para a que está na tela. A que esperava começa.
+    const [g3, g4] = [portao(), portao()];
+    const tres = await adiciona(cheia('Leste', 9, g3, 15000));
+    await respira();
+    const quatro = await adiciona(cheia('Oeste', 2, g4, 18000));
+    await respira();
+    L.importing.cancel = true;
+    g3.abrir(), g4.abrir();
+    eq([(await tres.job).cancel, (await quatro.job).added], [true, 2], 'parar a primeira não para a segunda');
+
+    // Desvincular uma pasta que espera não mexe na que entra, e não fica esperando por ela.
+    const g5 = portao();
+    const cinco = await adiciona(cheia('Cais', 5, g5, 21000));
+    await respira();
+    const seis = await adiciona(cheia('Foz', 2, g5, 24000));
+    await respira();
+    await L.unlinkRoot(seis.root.id);
+    eq([L.importing?.total, L.queued, (await seis.job).cancel], [5, 0, true], 'a que saiu nem começa');
+    // Lida de novo, a mesma pasta não espera por ela mesma: vale a leitura nova.
+    const denovo = L.scanRoot(cinco.root);
+    g5.abrir();
+    eq([(await cinco.job).cancel, (await denovo).cancel, conta().Cais ?? [...L.tracks.values()].filter((t) => t.rootId === cinco.root.id).length], [true, false, 5], 'a mesma pasta, lida de novo no meio');
+
+    // As músicas abertas pelo sistema passam na frente, e a pasta continua depois delas.
+    const g6 = portao();
+    const sete = await adiciona(cheia('Duna', 7, g6, 27000));
+    await respira();
+    const ja = L.importEntries([{ path: 'Agora.wav', file: new File([wav(30000)], 'Agora.wav', { lastModified: 5 }) }], { now: true });
+    eq((await ja).added, 1, 'a aberta agora não espera a pasta');
+    eq([L.importing?.total, sete.root.id === L.importing?.rootId], [7, true], 'que continua na tela');
+    g6.abrir();
+    eq([(await sete.job).added, (await sete.job).cancel], [7, false], 'e entra inteira');
+
+    // Limpar a biblioteca leva também a que esperava.
+    const g8 = portao();
+    const oito = await adiciona(cheia('Mirante', 4, g8, 33000));
+    await respira();
+    const nove = await adiciona(cheia('Ladeira', 4, g8, 36000));
+    await respira();
+    L.cancelImports();
+    g8.abrir();
+    eq([(await oito.job).cancel, (await nove.job).cancel, L.importing, L.queued], [true, true, null, 0], 'todas param');
+    for (const id of [...L.roots.keys()]) await L.unlinkRoot(id);
+    clearSongs();
+  }
+
   // Num Android, “Adicionar pasta” copia: o Chrome de lá também tem o seletor de pastas do computador (desde a versão 132).
   eq(L.canLink(), true, 'no computador, a pasta é vinculada');
   V.u.ANDROID = true;

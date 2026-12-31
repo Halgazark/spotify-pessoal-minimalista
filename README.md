@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.4](docs/HISTORICO.md#versão-284)**
+**Atualização para a [2.8.5](docs/HISTORICO.md#versão-285)**
+
+Na Clássica, tocar um álbum começa sempre pela primeira música. Adicionar outra pasta não interrompe mais a que está entrando: ela espera a vez. E, com a internet lenta, a Trilha abre em até 4 segundos com a versão que já está no aparelho; a nova termina de chegar sozinha e vale na vez seguinte.
+
+**Na [2.8.4](docs/HISTORICO.md#versão-284)**
 
 Com o celular Android em segundo plano, a Trilha pede uma música por vez e dá mais tempo para o celular responder. Se o Chrome suspender a página, volte à Trilha para continuar. Em **Ajustes → Seus aparelhos**, veja como mudar para o APK mantendo a biblioteca do navegador.
 
@@ -240,6 +244,8 @@ Use o botão **Adicionar** (pasta ou arquivos) ou arraste arquivos e pastas para
 
 Se a importação passar de 2 GB, ou do espaço livre, o app pergunta qual modo usar.
 
+**Várias pastas, uma depois da outra** (2.8.5): pode adicionar a segunda sem esperar a primeira. Ela espera a vez, e a caixa do andamento diz quantas faltam. **Parar** vale para a que está entrando, e a próxima começa. As músicas abertas pelo sistema ("Abrir com") passam na frente e tocam na hora.
+
 ### Músicas repetidas
 
 A mesma música em mais de um arquivo (uma pasta adicionada duas vezes, um MP3 e um FLAC, uma cópia "(1)") aparece uma vez só (1.9.13). Fica à vista a de melhor qualidade, com a curtida, as contagens de plays, a letra e o lugar nas playlists de todas.
@@ -292,12 +298,12 @@ No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escol
 - **Tirar:** o **×** das que estão na fila; nas outras, **Tirar de “A seguir”**, no menu **⋯**. No teclado, Delete. **Limpar fila** tem **Desfazer**.
 - Nada disso muda a playlist ou o álbum.
 
-**O aleatório** é um sorteio puro: qualquer ordem pode sair.
+**O aleatório** é um sorteio puro: qualquer ordem pode sair. Só um álbum é diferente (2.8.5): o botão de tocar dele começa pela primeira música, e as outras vêm sorteadas.
 
 - **Cada música toca uma vez só.** Se você ligar no meio da lista, só vêm as que ainda não tocaram.
 - **Quando todas tocaram, ele para.** Com **Repetir tudo** ligado, recomeça noutra ordem.
 - **Escolher uma música** não recomeça o sorteio: ela toca na hora, e as que faltavam ainda vêm.
-- O botão só liga e desliga o modo. Para já começar a tocar, use **Tocar no aleatório**, no menu **⋯**.
+- O botão só liga e desliga o modo. Para já começar a tocar, use **Tocar no aleatório**, no menu **⋯**: aí a primeira também é sorteada.
 
 **Parar de tocar daqui a pouco** (1.9.13), para dormir ouvindo: no menu **⋯** da música que está tocando, **Parar de tocar…** e escolha 15, 30 ou 45 minutos, 1 hora ou **No fim desta música**. No computador, o botão direito na música da barra abre esse menu. Enquanto conta, uma lua com o tempo que falta aparece no player (no celular, em **Tocando agora** e no Modo CD): toque nela para mudar ou desistir. O som vai sumindo nos últimos segundos, sem mexer no volume que você escolheu.
 

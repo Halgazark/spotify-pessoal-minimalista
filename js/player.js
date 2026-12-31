@@ -732,8 +732,10 @@
     c.past = [];
     c.pos = 0;
     if (P.shuffle) {
-      deal(c);
-      if (here(c) === P.current && c.pos + 1 < c.order.length) c.order.push(...c.order.splice(c.pos, 1));
+      // Um álbum que tocou inteiro começa de novo pela primeira música. Com "Repetir tudo", a volta é outro sorteio.
+      const one = P.repeat !== 'all' && c.src?.type === 'album' ? c.ids.findIndex(ok) : -1;
+      deal(c, one);
+      if (one < 0 && here(c) === P.current && c.pos + 1 < c.order.length) c.order.push(...c.order.splice(c.pos, 1));
     }
     c.pos = findFrom(c.pos, 1);
     return go(c.pos, on, o);

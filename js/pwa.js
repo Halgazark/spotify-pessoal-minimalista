@@ -131,7 +131,7 @@
   async function openFiles(files) {
     const entries = L.fromFileList(files);
     const { audio } = L.classify(entries);
-    const job = await UI.importFlow(entries);
+    const job = await UI.importFlow(entries, { now: true });
     if (!job || job.cancel) return;
     // Dois arquivos na mesma abertura podem ter o mesmo nome e tamanho.
     const ids = [...new Set(audio.map((e) => job.accepted.get(e)).filter(Boolean).map((id) => L.shown(id)))].filter((id) => L.tracks.has(id));

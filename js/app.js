@@ -56,9 +56,7 @@
     UI.dialog({ title: 'Atalhos de teclado', wide: true, body: UI.keysHTML(), actions: [{ label: 'Fechar', primary: true }] });
   }
   async function grant() {
-    // Primeiro todos os pedidos (ainda perto do clique), depois as leituras, uma pasta de cada vez:
-    // uma importação nova cancela a que está em andamento, e a leitura da primeira pasta parava no
-    // meio quando a da segunda começava (músicas novas dela não entravam, as apagadas ficavam).
+    // Primeiro todos os pedidos (ainda perto do clique), depois as leituras, uma pasta de cada vez.
     const ok = [];
     for (const r of await L.needsPermission()) if ((await L.rootPermission(r.id, true)) === 'granted') ok.push(r);
     if (ok.length) {
@@ -69,7 +67,7 @@
     for (const r of ok) {
       const job = await L.scanRoot(r, UI.askGone).catch(() => null);
       if (job && job.failed) UI.toast(`“${r.name}” · ${u.plural(job.failed, 'arquivo com erro', 'arquivos com erro')}. Tente “Ler de novo” em Ajustes.`, { ms: 7000 });
-      if (job && job.cancel) break; // "Parar" ou outra importação: não passa por cima dela
+      if (job && job.cancel) break; // "Parar" vale para as que faltam
     }
   }
 
@@ -157,7 +155,7 @@
       const r = L.roots.get(el.dataset.id);
       if (!r) return;
       if ((await L.rootPermission(r.id, true)) !== 'granted') return UI.toast('Sem permissão para ler a pasta.');
-      UI.showTask('Lendo a pasta', `“${r.name}”`, 0);
+      UI.startTask('Lendo a pasta', `“${r.name}”`, `A pasta “${r.name}”`, r.id);
       const job = await L.scanRoot(r, UI.askGone).catch(() => null);
       UI.hideTask();
       UI.toast(job ? `“${r.name}” lida de novo: ${u.plural(job.added, 'nova', 'novas')}${job.removed ? `, ${u.plural(job.removed, 'removida', 'removidas')}` : ''}${job.kept ? `, ${u.plural(job.kept, 'ausente continua', 'ausentes continuam')} na biblioteca` : ''}${job.unread ? `, ${UI.unread(job.unread)}` : ''}${job.failed ? `, ${u.plural(job.failed, 'arquivo com erro', 'arquivos com erro')}` : ''}` : 'Não consegui ler a pasta.');

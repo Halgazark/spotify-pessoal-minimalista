@@ -98,7 +98,7 @@
     try {
       if (P && P.isBusy && P.isBusy()) return 'tocando'; // também no instante entre uma música e outra
       if (S && S.ready && S.list().some((p) => p.session)) return 'sincronizando';
-      if (V.lib && V.lib.importing) return 'importando';
+      if (V.lib && (V.lib.importing || V.lib.queued)) return 'importando';
       if (V.devices && V.devices.pairing && V.devices.pairing()) return 'conectando';
     } catch {}
     return '';
@@ -211,7 +211,7 @@
       if (V.sync && V.sync.sleep) V.sync.sleep();
     } catch {}
     try {
-      if (V.lib && V.lib.importing) V.lib.importing.cancel = true;
+      if (V.lib && V.lib.cancelImports) V.lib.cancelImports();
     } catch {}
     try {
       if (V.art) (V.art.on = false), (V.art.available = false);

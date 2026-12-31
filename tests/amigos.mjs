@@ -128,7 +128,9 @@ async function pagina(label, opts) {
         for (const i of document.images) i.loading = 'eager';
         const seen = [...document.images].filter((i) => i.offsetWidth);
         const broken = [];
-        for (const i of seen) await i.decode().catch(() => broken.push(i.currentSrc));
+        // Mudar a largura troca o arquivo de uma imagem, e o decode() do anterior é recusado: vale a segunda tentativa, já carregada.
+        const loaded = async (i) => { for (let k = 0; k < 60 && !(i.complete && i.currentSrc); k++) await new Promise((r) => setTimeout(r, 50)); return i.decode(); };
+        for (const i of seen) await i.decode().catch(() => loaded(i)).catch(() => broken.push(i.currentSrc || i.outerHTML.slice(0, 80)));
         const wide = document.documentElement.scrollWidth - innerWidth;
         // O texto e os botões inteiros na tela: a tela do computador, no alto, passa da borda de propósito.
         const cut = [...document.querySelectorAll('h1, h2, h3, p, b, a, button, figcaption')].filter((x) => x.offsetWidth && !x.closest('.escolha .como h3') && (x.getBoundingClientRect().right > innerWidth + 0.5 || x.getBoundingClientRect().left < -0.5)).map((x) => x.textContent.slice(0, 30));
