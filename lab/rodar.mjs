@@ -88,7 +88,7 @@ async function alvoCDP(ms = 90000) {
   while (Date.now() < fim) {
     try {
       let sock = 'chrome_devtools_remote';
-      if (alvo === 'apk') { const m = sh('cat /proc/net/unix').match(/webview_devtools_remote_\d+/g); if (!m) throw new Error('sem webview'); sock = m.pop(); }
+      if (alvo === 'apk') { const m = sh('cat /proc/net/unix').match(/webview_devtools_remote_\d+/g); if (!m) throw new Error('sem webview'); const pid = sh(`pidof ${PKG}`).trim().split(/\s+/)[0]; sock = m.find((x) => x.endsWith('_' + pid)); if (!sock) throw new Error('sem webview do app'); }
       adb('forward', 'tcp:9333', `localabstract:${sock}`);
       const l = await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(8000) })).json();
       visto = JSON.stringify(l.map((x) => [x.type, x.url, x.title]));

@@ -1,5 +1,3 @@
-# api alvo sentido cenario minutos extras (rodada 18): o site novo com o app 2.0 e com o Chrome
-37 apk enviar outro 3 NOVO=claude/trilha-fundo N=100 PAUSA=3000
-37 apk receber musica 4 NOVO=claude/trilha-fundo N=150 PAUSA=2500
-37 chrome enviar musicaapagada 4 REF=claude/trilha-fundo N=120 PAUSA=2500
-37 chrome receber outro 3 REF=claude/trilha-fundo N=120 PAUSA=2500
+# api alvo sentido cenario minutos extras (rodada 19)
+36 apk receber queda 5 REF=claude/trilha-fundo N=200 PAUSA=2000
+37 apk receber queda 5 REF=claude/trilha-fundo N=200 PAUSA=2000
