@@ -83,18 +83,26 @@ log(abrir().trim().split('\n').pop());
 
 async function alvoCDP(ms = 90000) {
   const fim = Date.now() + ms;
+  let visto = '';
   while (Date.now() < fim) {
     try {
       let sock = 'chrome_devtools_remote';
       if (alvo === 'apk') { const m = sh('cat /proc/net/unix').match(/webview_devtools_remote_\d+/g); if (!m) throw new Error('sem webview'); sock = m.pop(); }
       adb('forward', 'tcp:9333', `localabstract:${sock}`);
-      const l = await (await fetch('http://127.0.0.1:9333/json')).json();
+      const l = await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(8000) })).json();
+      visto = JSON.stringify(l.map((x) => [x.type, x.url, x.title]));
       const p = l.find((x) => x.type === 'page' && x.url.includes(`:${PORT}`));
       if (p) return p.webSocketDebuggerUrl;
-    } catch {}
+    } catch (e) { visto = String(e.message); }
     await sleep(1500);
   }
-  throw new Error('celular: página não apareceu');
+  if (!alvoCDP.dito) {
+    alvoCDP.dito = true;
+    const pid = sh(`pidof ${PKG}`).trim().split(' ')[0];
+    log('a página sumiu. devtools:', visto, '\npid', pid, '\nsoquetes', sh('cat /proc/net/unix').match(/@\S*devtools\S*/g), '\nna frente', sh('dumpsys activity activities | grep -E "topResumedActivity|ResumedActivity"').trim(), '\nmemória', sh('cat /proc/meminfo | head -3'), '\n', estado());
+    log(sh('logcat -d -b main,system,crash,events -t 6000').split('\n').filter((l) => l.includes(` ${pid} `) || /am_|WebView|chromium|Trilha|lowmem/.test(l)).slice(-90).map((l) => l.slice(0, 260)).join('\n'));
+  }
+  throw new Error('celular: página não apareceu: ' + visto);
 }
 // Liga, faz uma pergunta e desliga: nada fica preso à página enquanto ela está fora da tela.
 async function cel(fn, arg, ms = 60000) {
@@ -146,7 +154,7 @@ if (cenario.includes('musica')) {
   await cel(() => { const l = [...V.lib.tracks.values()].find((x) => /Longa/.test(x.title)); void V.player.playContext([l.id], 0, null); return 1; });
   await ate(() => V.player.isPlaying() && V.player.time() > 1, null, 'tocar', 30000);
 }
-const estado = () => {
+function estado() {
   const p = sh(`dumpsys activity processes ${PKG}`);
   const adj = (p.match(/curAdj=(-?\d+)|cur=(-?\d+)/) || [])[0] || '';
   const st = (p.match(/curProcState=(\d+)/) || [])[1] || '';

@@ -49,6 +49,7 @@ jobs:
           sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q mutagen pillow; cd /tmp/ref
           python3 tests/make_fixtures.py /tmp/trilha-fixtures >/dev/null
           for e in ${{ matrix.extra }}; do export "$e"; done
+          if [ -n "$JS" ]; then git fetch -q --depth=1 origin "$JS" && git checkout -q FETCH_HEAD -- js && git status --short | head; fi
           for t in $(echo "${{ matrix.sentido }}" | tr + ' '); do
             f=${t%%:*}; g=; [ "$f" != "$t" ] && g=$(echo "${t#*:}" | tr , ' ')
             timeout 1500 node tests/$f.mjs $g > /tmp/s.txt 2>&1; c=$?; grep -v pid= /tmp/s.txt | cut -c1-900 | tail -60; echo "RESULTADO $t codigo $c"
