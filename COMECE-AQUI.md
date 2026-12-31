@@ -12,6 +12,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+A versão [**2.8.6**](docs/HISTORICO.md#versão-286) faz as pastas grandes entrarem muito mais rápido: a conferência de cada arquivo inteiro fica para depois, em segundo plano.
+
 A versão [**2.8.5**](docs/HISTORICO.md#versão-285) começa cada álbum da Clássica pela primeira música, faz a segunda pasta esperar a primeira terminar e, com a internet lenta, abre logo a versão que está no aparelho: a nova vale na abertura seguinte.
 
 A versão [**2.8.4**](docs/HISTORICO.md#versão-284) reduz o uso de memória ao receber músicas em segundo plano no Android e espera mais pelo celular. No navegador do Android, **Ajustes → Seus aparelhos → Mudar para o APK Android** explica como manter as duas bibliotecas durante a troca.

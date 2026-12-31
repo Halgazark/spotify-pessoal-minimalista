@@ -595,6 +595,73 @@ await L.setArt('r', 'a', null);
     clearSongs();
   }
 
+  // A conferência dos arquivos depois da importação (2.8.6): entram sem ser lidos inteiros, e nada se perde no caminho.
+  {
+    clearSongs();
+    let lidos = 0;
+    // Conta o que é lido de cada arquivo, também das partes.
+    const contado = (f) => new Proxy(f, { get: (o, k) => {
+      if (k === 'arrayBuffer') return () => ((lidos += o.size), o.arrayBuffer());
+      if (k === 'slice') return (...x) => contado(o.slice(...x));
+      const v = Reflect.get(o, k, o);
+      return typeof v === 'function' ? v.bind(o) : v;
+    } });
+    const grande = (n) => { const b = new Uint8Array(3e6 + 44); b.set(wav(3e6 + n * 2).subarray(0, 44)); b.fill(n + 1, 44); return b; };
+    const nova = (name, bytes, mtime = 1000) => { const h = { kind: 'file', name, abre: true, file: new File([bytes], name, { lastModified: mtime }), getFile: async () => { if (!h.abre) throw new DOMException('sumiu', 'NotFoundError'); return contado(h.file); } }; return h; };
+    const discos = [0, 1, 2, 3].map((n) => nova(`0${n + 1} - Praia ${n + 1}.wav`, grande(n)));
+    const h = pasta('Praia', discos);
+    h.queryPermission = async () => 'granted';
+    const { root, job } = await vincula(h);
+    const all = () => [...L.tracks.values()].filter((t) => t.rootId === root.id).sort((a, b) => (a.path < b.path ? -1 : 1));
+    eq([job.added, all().map((t) => [t.late, t.signature]), L.late], [4, Array(4).fill([1, undefined]), 4], 'as novas entram sem o resumo do arquivo');
+    eq(lidos < 4e6, true, `sem ler os 12 MB: ${lidos}`);
+    eq((await V.store.get('tracks', all()[0].id)).late, 1, 'e a marca fica no banco, para continuar se a Trilha fechar');
+    const id = all()[1].id;
+    L.toggleLike(id);
+    await L.scanRoot(root);
+    eq([all().map((t) => t.late), L.find(id).liked > 0], [Array(4).fill(1), true], 'ler a pasta de novo não perde a marca');
+    discos[3].abre = false;
+    await L.checkFiles();
+    eq([all().map((t) => [t.late, (t.signature || '').length]), L.late, L.find(id).liked > 0], [[[undefined, 64], [undefined, 64], [undefined, 64], [1, 0]], 0, true], 'depois, cada uma ganha o resumo; a que não abre espera');
+    eq(new Set(all().slice(0, 3).map((t) => t.signature)).size, 3, 'um resumo para cada arquivo');
+    const g = await V.store.get('tracks', id);
+    eq([g.signature === L.find(id).signature, 'late' in g, g.liked > 0], [true, false, true], 'e isso fica no banco, com a curtida');
+    await L.checkFiles(); // uma volta sem nada a fazer não pode travar as seguintes
+    lidos = 0;
+    discos[3].abre = true;
+    await L.scanRoot(root);
+    eq(lidos, 0, 'ler de novo uma pasta que não mudou não lê arquivo nenhum');
+    // Um arquivo trocado é conferido na hora: a música já existia.
+    const antes = L.find(id).signature;
+    discos[1].file = new File([grande(9)], discos[1].name, { lastModified: 2000 });
+    await L.scanRoot(root);
+    eq([L.find(id).late, L.find(id).signature !== antes, L.find(id).liked > 0], [undefined, true, true], 'o arquivo trocado, na hora, com a mesma curtida');
+    await L.checkFiles();
+    eq(all().every((t) => t.signature && !t.late), true, 'e a que não abria é conferida quando a pasta é lida de novo');
+    await L.unlinkRoot(root.id);
+
+    // Um backup restaurado antes da conferência, com os arquivos em outra pasta e com outros nomes.
+    clearSongs();
+    const era = [0, 1].map((n) => ({ path: `Antiga/${n}.wav`, file: new File([grande(n)], `${n}.wav`, { lastModified: 1 }) }));
+    await L.importEntries(era, { mode: 'copy' });
+    await L.checkFiles();
+    eq(L.late, 0, 'conferidas as duas');
+    const velha = [...L.tracks.values()].find((t) => t.name === '0.wav');
+    velha.plays = 7;
+    L.toggleLike(velha.id);
+    const lista = L.createPlaylist('Guardada', [velha.id]);
+    const backup = await L.exportBackup();
+    await L.deletePlaylist(lista.id);
+    await L.removeTracks([...L.tracks.keys()]);
+    clearSongs();
+    await L.importEntries([0, 1].map((n) => ({ path: `Nova/Faixa ${n + 5}.wav`, file: new File([grande(n)], `Faixa ${n + 5}.wav`, { lastModified: 9 }) })), { mode: 'copy' });
+    const r = await L.importBackup(backup);
+    const agora = [...L.tracks.values()].find((t) => t.name === 'Faixa 5.wav');
+    eq([r.matched, agora.plays, agora.liked > 0, L.playlists.get(lista.id).ids], [2, 7, true, [agora.id]], 'o backup acha as músicas que mudaram de nome e ainda não tinham sido conferidas');
+    await L.deletePlaylist(lista.id);
+    clearSongs();
+  }
+
   // Num Android, “Adicionar pasta” copia: o Chrome de lá também tem o seletor de pastas do computador (desde a versão 132).
   eq(L.canLink(), true, 'no computador, a pasta é vinculada');
   V.u.ANDROID = true;

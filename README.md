@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.5](docs/HISTORICO.md#versão-285)**
+**Atualização para a [2.8.6](docs/HISTORICO.md#versão-286)**
+
+Pastas grandes entram muito mais rápido: as músicas aparecem e tocam logo, e a conferência de cada arquivo inteiro fica para depois, em segundo plano. Com um aparelho conectado, cada música nova passa para ele quando a conferência dela termina.
+
+**Na [2.8.5](docs/HISTORICO.md#versão-285)**
 
 Na Clássica, tocar um álbum começa sempre pela primeira música. Adicionar outra pasta não interrompe mais a que está entrando: ela espera a vez. E, com a internet lenta, a Trilha abre em até 4 segundos com a versão que já está no aparelho; a nova termina de chegar sozinha e vale na vez seguinte.
 
@@ -54,7 +58,7 @@ No **Modo CD**, o visor e a tampa do aparelho foram refeitos. O visor fica embai
 
 Abra a Trilha com internet no mesmo endereço e navegador em que guarda suas músicas. Se a atualização for interrompida, você pode continuar na versão anterior ou ver um aviso para recarregar. Nesse caso, recarregue quando a conexão voltar. Apagar os dados do site apaga também a biblioteca local.
 
-Desde a 2.5.2, ao importar, a Trilha confere o conteúdo dos arquivos para distinguir gravações com o mesmo nome e tamanho. A primeira leitura de uma pasta grande pode demorar mais. Para que os dois aparelhos usem essa conferência, atualize ambos. Os arquivos antigos continuam na biblioteca. A verificação também ajuda na restauração de backups feitos a partir da 2.5.2.
+Desde a 2.5.2, ao importar, a Trilha confere o conteúdo dos arquivos para distinguir gravações com o mesmo nome e tamanho. Desde a 2.8.6, isso acontece depois que as músicas entram, uma de cada vez, e continua de onde parou se você fechar a Trilha. Em **Ajustes → Seus aparelhos**, a linha do outro aparelho diz quantas faltam. Para que os dois aparelhos usem essa conferência, atualize ambos. Os arquivos antigos continuam na biblioteca. A verificação também ajuda na restauração de backups feitos a partir da 2.5.2.
 
 ## O que ele faz
 

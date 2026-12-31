@@ -2269,3 +2269,18 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 **Verificação.** `tests/library.test.mjs` ganhou a fila das importações, `tests/revisao-285.mjs` é nova, e `tests/atualizacao.mjs` tem mais quatro casos: a versão nova que demora, a internet que cai antes ou depois de ela chegar, o service worker parado no meio e outra versão que sai enquanto a nova chega. A troca foi feita também com o `sw.js` da 2.8.4 de verdade, na ida e na volta, com a rede boa e lenta. A bateria inteira passou; as etapas de pasta vinculada, no Chrome de verdade, porque o Chromium de teste fecha sozinho nelas.
 
 **O que não foi.** Um celular de verdade, com a internet lenta de verdade, um iPhone e o Safari.
+
+## Versão 2.8.6
+
+**O pedido.** A última das quatro mudanças que a pessoa escolheu depois da revisão da 2.8.3: pastas grandes entrarem mais rápido, com a procura das cópias mais tarde.
+
+- **A pasta entra lendo só as etiquetas.** Desde a 2.5.2, cada arquivo era lido inteiro ao entrar, para a Trilha saber quais são o mesmo nos dois aparelhos. Agora as músicas aparecem e tocam logo, e essa leitura vem depois, uma de cada vez. Em 12 arquivos de 30 MB, a entrada lê 3 MB, e não 363 MB.
+- **Com um aparelho conectado,** cada música nova passa para ele quando a conferência dela termina. A linha dele em **Seus aparelhos** diz quantas faltam. O tempo até a última chegar é parecido com o de antes.
+- **Quem adiciona uma pasta e já conecta o celular** vê em “Quais músicas trazer?” o total certo, com as que ainda faltam conferir. O teste do app pegou isso antes de publicar: a lista chegava vazia, e o celular passava a trazer tudo sem perguntar.
+- **Fechar a Trilha no meio não perde nada:** ela continua de onde parou. Uma pasta sem permissão ou um HD desligado não segura as outras músicas.
+- **Uma playlist mudada no outro aparelho antes de a música daqui ser reconhecida** se acerta na comparação seguinte. Antes, a música podia ficar faltando nela.
+- **Nada mudou de lugar no banco.** A ficha ganhou um campo a mais, que uma versão anterior ignora: dá para voltar.
+
+**Verificação.** `tests/conferencia.mjs` é nova: dois aparelhos de verdade, com a conferência ainda no meio, a Trilha fechada antes de ela terminar, uma playlist e uma curtida mudadas nesse intervalo, o mesmo arquivo dos dois lados e um celular que conecta logo depois de a pasta entrar. `tests/library.test.mjs` e `tests/sync.test.mjs` ganharam os mesmos casos, um por um. A passagem entre aparelhos foi testada também com um deles na 2.8.4, dos dois lados. A bateria inteira passou; as etapas de pasta vinculada, no Chrome de verdade, porque o Chromium de teste fecha sozinho nelas. Em `tests/regressao-252-extra.mjs`, a etapa N02 agora espera a conferência antes de comparar dois arquivos de mesmo tamanho.
+
+**O que não foi.** Uma coleção de milhares de músicas num HD de verdade, um celular de verdade e um iPhone.

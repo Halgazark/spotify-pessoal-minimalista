@@ -59,6 +59,11 @@
       return turns.filter((x) => !x.on && !x.job.cancel).length; // quantas esperam a vez
     },
     ver: 0,
+    get late() {
+      let n = 0; // quantas ainda vão ser conferidas (checkFiles)
+      for (const m of [L.tracks, L.spare]) for (const t of m.values()) if (t.late && !shut.has(t.id)) n++;
+      return n;
+    },
   };
 
   /* ---------- artistas: o mesmo critério do Spotify ---------- */
@@ -978,7 +983,10 @@
     if (!r || !r.handle) return 'missing';
     try {
       let p = await r.handle.queryPermission({ mode: 'read' });
-      if (p === 'prompt' && ask) p = await r.handle.requestPermission({ mode: 'read' });
+      if (p === 'prompt' && ask) {
+        p = await r.handle.requestPermission({ mode: 'read' });
+        if (p === 'granted') checkSoon();
+      }
       return p;
     } catch {
       return 'denied';
@@ -1112,6 +1120,67 @@
     const key = await crypto.subtle.digest('SHA-256', hashes);
     return Array.from(new Uint8Array(key), (v) => v.toString(16).padStart(2, '0')).join('');
   }
+  /* A conferência depois da importação (2.8.6). O resumo do conteúdo (fileKeyOf) lê o arquivo inteiro: numa pasta grande, cem
+   * vezes mais do que as etiquetas. A música entra sem ele, com t.late = 1 (fica no banco: fechar a Trilha no meio não perde
+   * nada), e aqui, uma de cada vez, ganha t.signature e perde t.late. As que entraram antes da 2.5.2, sem resumo e sem late,
+   * continuam como estão. Quem precisa do resumo é a sincronização, que só fala das conferidas (sync.js), e a restauração.
+   * Emite 'checked' a cada 3 s e no fim ({ last: true }). */
+  const ahead = new Set(); // ids que alguém espera (checkFirst): antes dos outros
+  const shut = new Set(); // arquivos que não abriram agora (sem permissão, HD desligado): na próxima vez
+  let checking = null;
+  let step = null; // termina a cada arquivo conferido
+  const isLate = (id) => !!any(id)?.late && !shut.has(id);
+  const asleep = () => !!(V.copia && (V.copia.mute || V.copia.dormant)); // outra cópia da Trilha tem a vez
+  async function check(t) {
+    let key = '';
+    try {
+      key = await fileKeyOf(await getFile(t, false));
+    } catch {}
+    const now = any(t.id);
+    // Enquanto lia, a música pode ter saído ou entrado de novo, com outro arquivo.
+    if (!now?.late || now.size !== t.size || now.mtime !== t.mtime || asleep()) return false;
+    if (!key) return void shut.add(t.id);
+    now.signature = key;
+    delete now.late;
+    await saveTrack(now);
+    return true;
+  }
+  const checkFiles = () => (checking ||= checkAll().finally(() => (checking = null)));
+  async function checkAll() {
+    let [n, said] = [0, Date.now()];
+    let list = [];
+    while (!asleep()) {
+      let id = [...ahead].find(isLate);
+      if (!id) {
+        ahead.clear();
+        if (L.importing) break; // recomeça quando ela terminar (runImport)
+        while (list.length && !isLate(list[list.length - 1])) list.pop();
+        if (!list.length) list = [L.tracks, L.spare].flatMap((m) => [...m.values()]).filter((t) => isLate(t.id)).map((t) => t.id).reverse();
+        id = list.pop();
+      }
+      if (!id) break;
+      let end;
+      step = new Promise((ok) => (end = ok));
+      if (await check(any(id))) n++;
+      ahead.delete(id);
+      end();
+      if (n && Date.now() - said > 3000) (said = Date.now()), V.emit('checked', {});
+    }
+    if (n) V.emit('checked', { last: true });
+  }
+  // Estas primeiro, por até ms: quem vai falar delas com outro aparelho, ou restaurar um backup, precisa do resumo.
+  async function checkFirst(ids, ms) {
+    const end = Date.now() + ms;
+    const left = () => ids.filter(isLate);
+    for (let list; (list = left()).length && Date.now() < end && !asleep(); ) {
+      for (const id of list) ahead.add(id);
+      checkFiles();
+      await Promise.race([step, u.sleep(Math.max(0, Math.min(1000, end - Date.now())))]);
+    }
+  }
+  const checkLater = u.debounce(checkFiles, 1500);
+  const checkSoon = () => (shut.clear(), checkLater()); // uma pasta foi lida, ou liberada: vale tentar de novo as que não abriram
+
   const dirOf = (p) => p.slice(0, Math.max(0, p.lastIndexOf('/')));
   const baseDir = (p) => dirOf(p).split('/').pop();
   const baseOf = (p) => p.slice(p.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '').toLowerCase();
@@ -1214,6 +1283,7 @@
       if (L.importing === job) L.importing = turns.filter((x) => x.on && !x.job.cancel).pop()?.job || null;
       end();
       V.emit('import', job);
+      if (!L.importing && !L.queued) checkSoon();
     }
     return job;
   }
@@ -1305,8 +1375,9 @@
       // O caminho de uma pasta vinculada pertence àquela raiz. Um avulso ou uma sessão
       // não pode assumir a ficha de outro arquivo só por coincidir o nome.
       const sameStat = old && old.mtime === file.lastModified && old.size === file.size;
-      const signature = sameStat && old.rootId === opts.rootId && old.src === 'handle' && old.path === e.path
-        ? old.signature : await fileKeyOf(file);
+      // Um arquivo novo é conferido depois (late): ler todos inteiros é o que mais demora numa pasta grande.
+      const known = sameStat && old.rootId === opts.rootId && old.src === 'handle' && old.path === e.path;
+      const signature = !old ? '' : known ? old.signature : await fileKeyOf(file);
       if (!stillHere()) return;
       if (old && old.src !== 'demo') {
         const persistent = old.src === 'blob' || old.src === 'handle';
@@ -1325,7 +1396,9 @@
         if (linked && (old.rootId !== opts.rootId || old.path !== e.path)) separate();
         else if (!inDir || old.path !== e.path || (persistent && job.mode === 'session') || (!linked && old.src === 'handle')) {
           const kept = old.size === file.size && await getFile(old).catch(() => null);
-          const equal = (signature && old.signature === signature) || (kept && await V.repetidas.equal(file, kept));
+          // Uma ainda por conferir, de uma pasta que agora não abre: valem o endereço, o tamanho e a data, como ao reler a pasta.
+          const equal = (signature && old.signature === signature) ||
+            (kept ? await V.repetidas.equal(file, kept) : !!old.late && sameStat && inDir && old.path === e.path);
           if (!stillHere()) return;
           if (equal && job.mode === 'session' && persistent) {
             if (old.src === 'handle') L.session.set(id, file);
@@ -1428,7 +1501,8 @@
       if (!stillHere()) return;
       const kept = job.mode === 'link' && !canLink() && old && old.src === 'blob';
       let src = kept ? 'blob' : job.mode === 'link' ? 'handle' : job.mode === 'session' ? 'session' : 'blob';
-      if (signature) t.signature = signature;
+      if (signature) (t.signature = signature), delete t.late;
+      else if (globalThis.crypto?.subtle && (!old || old.late)) t.late = 1;
       const prepared = () => {
         if (old && old.src !== 'demo') {
           for (const k of ['plays', 'lastPlayed', 'liked', 'likedAt', 'solo', 'from', 'own', 'as', 'old']) {
@@ -2222,6 +2296,21 @@
       1
     );
   }
+  // Um arquivo daqui ainda por conferir (late) pode ser o de uma linha do backup que, sem o resumo, ninguém reconheceria: o
+  // nome ou a pasta mudou. Só esses são lidos antes de restaurar.
+  async function checkBackup(rows, all, byPath) {
+    const late = new Map();
+    for (const t of all) if (t.late) late.has(t.size) ? late.get(t.size).push(t) : late.set(t.size, [t]);
+    if (!late.size) return;
+    const known = new Set(all.map((t) => t.signature));
+    const need = new Set();
+    for (const b of rows) {
+      if (!b?.signature || known.has(b.signature) || !late.has(b.size)) continue;
+      const t = byPath.get(String(b.path || '').toLowerCase() + '|' + b.size);
+      if (!t?.late || u.norm(t.title) !== u.norm(b.title)) for (const x of late.get(b.size)) need.add(x.id);
+    }
+    if (need.size) await checkFirst([...need], 10 * 60000);
+  }
   async function importBackup(text) {
     let data;
     try {
@@ -2235,6 +2324,7 @@
         (data.playlists != null && !Array.isArray(data.playlists))) throw new Error('Este arquivo não é um backup da Trilha.');
     const all = [...L.spare.values(), ...L.tracks.values()];
     const byPath = new Map(all.map((t) => [t.path.toLowerCase() + '|' + t.size, t]));
+    await checkBackup(data.tracks, all, byPath);
     // O mesmo arquivo em outra pasta, ou escolhido sem pasta nenhuma (no celular, "Escolher arquivos"):
     // nome e tamanho iguais, quando só uma música daqui os tem.
     const fileKey = (x) => String(x.path || '').split('/').pop().toLowerCase() + '|' + x.size;
@@ -2460,7 +2550,7 @@
     VARIOUS, UNKNOWN, artistName, primary, splitArtists, splitNames, creditsOf, creditNames, artistsOf, quality, fromPath, fileTitle, repath, parseLRC, coverFromBytes, coverURL, coverColor, decodeImage, scaled,
     coverOf, setArt, keepArt, applyArt, cleanArt, webOk, artSaved,
     rebuild, changed, sorted, playable, available, getFile, rootOpens, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
-    importEntries, cancelImports, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
+    importEntries, cancelImports, checkFiles, checkFirst, isLate, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     any, shown, find, copies, twinsOf, alias, repoint, dropCopies, setApart, dirKey, album,
     saveTrack, fileLyrics, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
     createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, undoPlaylist, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,

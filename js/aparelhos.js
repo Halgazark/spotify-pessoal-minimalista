@@ -195,6 +195,7 @@
     else if (!p.relays) parts.push(serversText(p));
     else parts.push(p.seen ? `Visto ${ago(p.seen)}` : 'Ainda não apareceu');
     if (p.synced) parts.push(`sincronizado ${ago(p.synced)}`);
+    if (L.late) parts.push(`conferindo ${u.plural(L.late, 'música nova', 'músicas novas')} antes de enviar`);
     return parts.join(' · ');
   }
   function fromText(p) {
@@ -460,6 +461,8 @@
       if (bits.length) UI.toast(bits.join(' · '), { ms: 6000 });
       if (r.result.full) UI.toast(`Falta espaço neste aparelho: ${u.plural(r.result.full, 'música não coube', 'músicas não couberam')}. Libere espaço e toque em “Sincronizar agora”, em Ajustes.`, { ms: 9000 });
       else if (asked && gone > 0) UI.toast(goneText(name, gone), { ms: 8000 });
+      else if (asked && r.result.soon) UI.toast(`O ${name} ainda está conferindo ${u.plural(r.result.soon, 'música nova', 'músicas novas')}. O que faltar aqui vem em seguida.`, { ms: 7000 });
+      else if (asked && r.result.mine) UI.toast(`A Trilha ainda está conferindo ${u.plural(r.result.mine, 'música nova', 'músicas novas')} daqui. O que faltar no ${name} vai em seguida.`, { ms: 7000 });
       else if (asked) UI.toast(`Tudo sincronizado com o ${name}`);
       if (r.result.cellular) UI.toast(`No 4G ou 5G as músicas não vêm: elas chegam quando o ${u.kind()} estiver num Wi-Fi.`, { ms: 7000 });
       if (r.recv.perm) UI.toast(`${u.plural(r.recv.perm, 'música ficou', 'músicas ficaram')} para depois: no ${name}, toque em “Permitir” para a Trilha ler a pasta.`, { ms: 9000 });
@@ -495,14 +498,16 @@
     if (!asks.has(pair.id)) asks.set(pair.id, askRule(pair, info).finally(() => asks.delete(pair.id)));
     return asks.get(pair.id);
   };
-  async function askRule(pair, { all, favs, free, from }) {
+  // soon: destas, quantas o outro aparelho ainda está conferindo. Uma ou outra pode já estar aqui: por isso o "até".
+  async function askRule(pair, { all, favs, soon = 0, free, from }) {
     const fits = (b) => free == null || b <= free * 0.95;
     const cell = navigator.connection && navigator.connection.type === 'cellular';
+    const have = all.n - soon;
     const opt = (val, ic, title, n, bytes) =>
-      `<button class="choice" data-choice="${val}">${icon(ic)}<div><b>${title}</b><span>${songs(n)}, ${u.fmtBytes(bytes)}.${fits(bytes) ? '' : ' Não cabem todas: vêm as que couberem.'}</span></div></button>`;
+      `<button class="choice" data-choice="${val}">${icon(ic)}<div><b>${title}</b><span>${soon ? 'Até ' : ''}${songs(n)}, ${u.fmtBytes(bytes)}.${fits(bytes) ? '' : ' Não cabem todas: vêm as que couberem.'}</span></div></button>`;
     const v = await UI.dialog({
       title: 'Quais músicas trazer?',
-      body: `<p>O ${esc(from)} tem ${songs(all.n)} que não ${all.n === 1 ? 'está' : 'estão'} aqui.${free != null ? ` Este aparelho tem cerca de ${u.fmtBytes(free)} livres para a Trilha.` : ''}</p>
+      body: `<p>O ${esc(from)} ${have ? `tem ${songs(have)} que não ${have === 1 ? 'está' : 'estão'} aqui${soon ? ' e ' : '.'}` : ''}${soon ? `ainda está conferindo ${!have ? u.plural(soon, 'música nova', 'músicas novas') : soon === 1 ? 'mais uma' : `outras ${u.num(soon)}`}, que ${soon === 1 ? 'pode vir' : 'podem vir'} em seguida.` : ''}${free != null ? ` Este aparelho tem cerca de ${u.fmtBytes(free)} livres para a Trilha.` : ''}</p>
         ${opt('tudo', 'download', 'Todas as músicas', all.n, all.bytes)}
         ${favs.n && favs.n < all.n ? opt('curtidas', 'heart', 'Só as curtidas e as das playlists', favs.n, favs.bytes) : ''}
         <p class="pair-note">${cell ? `O ${u.kind()} está no 4G ou 5G agora: as músicas começam a vir quando ele estiver num Wi-Fi. ` : ''}Curtidas, playlists, curvas do equalizador e estatísticas ficam iguais nos dois de qualquer jeito. Dá para mudar depois em Ajustes → Seus aparelhos.</p>`,

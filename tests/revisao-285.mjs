@@ -73,7 +73,8 @@ for (const [label, opts] of [['computador', PC], ['celular', PHONE]]) {
     const end = (repeat) => g.js(async (repeat) => {
       const seen = [];
       while (V.player.repeat !== repeat) V.player.cycleRepeat();
-      for (let i = 0; i < 8; i++) {
+      // A volta sorteia uma das duas que não acabaram de tocar: 24 vezes a B1 seriam uma chance em 16 milhões (em 8, uma em 256).
+      for (let i = 0; i < (repeat === 'all' ? 24 : 8); i++) {
         V.ui.playCtx(cd('Beta'));
         await V.u.sleep(60);
         for (let k = 0; k < 3; k++) await V.player.next(false);

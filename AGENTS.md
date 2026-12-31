@@ -85,6 +85,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
 
 55. **Versão 2.8.5**. Um álbum começa pela primeira música também na Clássica (`UI.playCtx`, `first`). Uma importação por vez: a nova espera (`turns`, em `js/library.js`), e só a mesma pasta lida de novo toma o lugar da que está em andamento. O `sw.js` tem dois lugares para a cópia do app (`SLOTS`), e a versão nova **nunca** é gravada no que está em uso: é isso que deixa abrir a de antes, inteira, enquanto a nova chega. Confira `tests/library.test.mjs`, `tests/revisao-285.mjs` e `tests/atualizacao.mjs`.
 
+56. **Versão 2.8.6**. Um arquivo novo entra sem ser lido inteiro, com `late: 1` e sem `signature`; `checkFiles` (`js/library.js`) lê depois, um de cada vez. **A sincronização não fala de uma música com `late`**: não a oferece, não manda a curtida nem a escuta dela, e não baixa do outro aparelho uma do mesmo tamanho. Quando a conferência termina (`checked`), os dois comparam tudo. Quem usar `signature` precisa saber o que fazer sem ela: esperar por `L.checkFirst(ids, ms)` ou deixar para depois. As músicas de antes da 2.5.2, sem `signature` e sem `late`, continuam como estão: conferi-las só de um lado faria o outro baixar tudo de novo. Confira `tests/sync.test.mjs` (também com `CELULAR=` a versão de antes), `tests/library.test.mjs` e `tests/conferencia.mjs`.
+
 ## Regras de ouro
 
 1. **Sem build e sem dependências.** Nada de npm, bundler, framework ou `import`/`export` no app: módulos ES não carregam por `file://`. Cada arquivo de `js/` é uma função autoexecutável no formato `(() => { const V = window.V; ... V.algo = {...}; })();`.
@@ -225,6 +227,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
 | `tests/acentos.mjs` | | Nenhum título corta o acento de uma maiúscula, a cedilha nem a ponta de uma letra (2.8.1), em seis nomes, em todos os lugares e em cinco formas de tela | |
 | `tests/revisao-283.mjs` | | O que a revisão da 2.8.2 achou na tela (2.8.3): a fila montada antes de tocar qualquer coisa, o **Ouvir** de um CD que não toca neste navegador, a ordem de uma seleção e do "Abrir com" no Modo CD, e as músicas de exemplo que voltam | |
 | `tests/revisao-285.mjs` | | As mudanças da 2.8.5 na tela: tocar um álbum na Clássica com o aleatório ligado, e a segunda pasta que espera a primeira | |
+| `tests/conferencia.mjs` | | A conferência dos arquivos depois da importação (2.8.6), com dois aparelhos conectados de verdade: a Trilha que fecha no meio, a curtida e a playlist feitas antes, e o mesmo arquivo nos dois, e a pergunta “Quais músicas trazer?” de quem conecta no meio dela | |
 | `tests/imagens.mjs` | | Fotos e capas entre dois aparelhos: a mesma imagem nos dois, e a busca que nunca troca uma que já existia | |
 | `tests/inicio.mjs` | | O Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura, as setas, a prateleira que fica no lugar e a Trilha aberta de um dia para o outro (o relógio é simulado) | |
 | `tests/navegar.mjs` | | As telas e o caminho entre elas (1.9.1): um título por tela, a seta de voltar do celular, a ordem das listas, a Biblioteca, o campo de busca e os menus sem repetição. E (1.9.2) a barra do player em todas as larguras e os cartões de gênero. E (2.3) as músicas à vista num álbum, a resposta ao dedo e a capa que viaja | Grupos: `computador`, `celular`, `viagens` |
@@ -265,6 +268,7 @@ Guardada no store `tracks` e mantida em `L.tracks` (um `Map` de id para track). 
 | --- | --- | --- |
 | `id` | string | `'t' + hashId(...)`. Dentro de pasta: `'p:' + caminho em minúsculas`. Arquivo solto: `'f:' + caminho + '\|' + tamanho`. Se duas origens diferentes disputarem o id, preserve o anterior e use um alternativo para a outra gravação. |
 | `signature` | string opcional | Resumo do arquivo em blocos, calculado por `fileKeyOf` a partir da 2.5.2. Arquivos de bibliotecas anteriores podem vir sem ele. |
+| `late` | 1 ou ausente | O arquivo entrou e ainda não foi lido inteiro (2.8.6): a `signature` vem depois (`checkFiles`). Uma versão até a 2.8.5 ignora o campo |
 | `path`, `name` | string | Caminho relativo (`Pasta/Álbum/01 - Faixa.flac`) e nome do arquivo |
 | `size`, `mtime` | number | Tamanho e data do arquivo. Se os dois não mudarem, a reimportação **não relê as tags** |
 | `added` | number | Quando entrou na biblioteca (ms) |
@@ -406,6 +410,7 @@ Num navegador que não deixa guardar nada (modo privado, frame sem armazenamento
 | `gemeas` | `Map` (id de uma cópia → id da que aparece), só as que mudaram | `library.js` (`rebuild`, `removeTracks`; na hora, sem agrupar) | `player.js` (troca os ids da fila, da lista e da música que toca, sem parar o som) |
 | `repetidas` | `{ n, bytes }`: quantas cópias idênticas foram apagadas (pode ser 0) | `repetidas.js` (a limpeza terminou) | `views.js` (os avisos e a tela de Ajustes) |
 | `import` | `job` = `{ total, done, added, updated, twins, better, same, failed, removed?, unread?, cancel, quota, unsaved, mode, rootId, finished? }` (`unread`: as pastas de dentro que o sistema não deixou abrir, 2.0.1; `unsaved`: quantas o navegador não guardou, sem ser por falta de espaço, 2.2.2) | `library.js` (`importEntries`) | `ui.js` (barra de progresso `#task`) |
+| `checked` | `{ last? }`: alguns arquivos novos foram conferidos (2.8.6); `last` quando a conferência parou | `library.js` (`checkFiles`) | `sync.js` |
 | `like` | `id` | `library.js` (`toggleLike`), `sync.js` (curtida vinda de outro aparelho) | `ui.js`, `encarte.js` (o CD das Curtidas), `sync.js` (vira operação) |
 | `playlists` | `{ id, del? }` ou nada | `library.js` (qualquer mudança em playlist), `sync.js` | `ui.js` (barra lateral e telas de playlist), `player.js` (a playlist que toca acompanha a mudança), `montar.js`, `fluxo.js`, `encarte.js`, `sync.js` (vira operação) |
 | `removed` | tracks removidas | `library.js` (`removeTracks` e `dropCopies`, antes de apagar) | `sync.js` (operação `rm`, com o arquivo que ficou no lugar, se ficou algum; ou a cópia entra em `sync:excl`), `fluxo.js` (remove os registros antigos de onda dessas faixas) |

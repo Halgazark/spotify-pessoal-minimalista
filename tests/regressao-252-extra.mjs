@@ -248,6 +248,7 @@ await teste('N02', 'Sincronização de arquivos distintos com mesmo tamanho e no
   const a = wav('Acervo1/01.wav', 1, 11, { INAM: 'Sol' });
   const b = wav('Acervo2/01.wav', 2, 11, { INAM: 'Mar' });
   await L.importEntries([a]);
+  await L.checkFiles(); // 2.8.6: até a conferência daqui terminar, um arquivo de mesmo tamanho espera (tests/sync.test.mjs)
   const t = L.find(ids()[0]);
   const at = Date.now();
   const remoto = {

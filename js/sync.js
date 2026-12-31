@@ -220,7 +220,7 @@
   // Só o conteúdo confirmado permite casar ids diferentes. A versão antiga continua
   // reconhecendo o id original e ignora uma chave que ainda não conhece.
   function tkey(t) {
-    if (!t) return '';
+    if (!t || t.late) return ''; // ainda por conferir (library.js, 2.8.6): não se sabe
     if (t.signature) return 'bytes:' + t.signature;
     // Bibliotecas antigas ainda não têm o resumo do conteúdo. Exija também os dados
     // musicais completos disponíveis nos dois aparelhos, nunca só nome e tamanho.
@@ -275,7 +275,28 @@
   const real = (t) => !!t && t.src !== 'demo';
   // Músicas que este aparelho oferece a um par: guardadas aqui (cópia ou pasta vinculada), menos as
   // que vieram dele.
-  const offered = (t, pair) => !!t && (t.src === 'blob' || t.src === 'handle') && t.from !== pair.id;
+  // As que ainda vão ser conferidas (late) esperam: para o outro aparelho, é como se ainda estivessem entrando.
+  const owned = (t, pair) => !!t && (t.src === 'blob' || t.src === 'handle') && t.from !== pair.id;
+  const offered = (t, pair) => owned(t, pair) && !t.late;
+  // Essas que esperam: quantas e quanto ocupam, para o outro perguntar quais trazer já contando com elas (plan). fn e fb: as
+  // curtidas e as das playlists.
+  const unchecked = (pair) => [...L.tracks.values()].filter((t) => t.late && owned(t, pair));
+  function soon(pair) {
+    const inPl = new Set([...L.playlists.values()].flatMap((p) => p.ids));
+    const out = { n: 0, bytes: 0, fn: 0, fb: 0 };
+    for (const t of unchecked(pair)) {
+      const size = t.size || 0;
+      out.n++;
+      out.bytes += size;
+      if (t.liked || inPl.has(t.id)) out.fn++, (out.fb += size);
+    }
+    return out;
+  }
+  function cleanSoon(x) {
+    const n = (v) => (v > 0 && v < 1e16 ? Math.floor(v) : 0);
+    const r = { n: n(x?.n), bytes: n(x?.bytes), fn: n(x?.fn), fb: n(x?.fb) };
+    return r.n ? { ...r, fn: Math.min(r.fn, r.n), fb: Math.min(r.fb, r.bytes) } : { n: 0, bytes: 0, fn: 0, fb: 0 };
+  }
   function libHash(pair) {
     const ids = [];
     for (const t of L.tracks.values()) if (offered(t, pair)) ids.push(t.signature ? t.id + ':' + t.signature : t.id);
@@ -316,6 +337,39 @@
   const forward = (op, from) => {
     if (S.pairs.length > 1) addLog(op, from);
   };
+  /* Uma mudança numa música ainda por conferir (late) entra no registro sem a chave dela. Ao mandar o recado, ela ganha a chave,
+   * se a conferência já passou por lá. Se não, vai vazia: lá, a escuta, a curtida ou o lugar na playlist poderia cair em outra
+   * música. Quando a conferência termina, os dois comparam tudo ('checked'), e nada fica para trás. A playlist com um arquivo
+   * que não abre agora (HD desligado) não espera por ele: vai com o id sozinho. */
+  function keyed(op) {
+    if ((op.k === 'l' || op.k === 'lk') && !op.key) {
+      const t = L.any(op.id) || L.find(op.id);
+      return t?.late ? { k: 'x' } : tkey(t) ? { ...op, key: tkey(t) } : op;
+    }
+    if (op.k !== 'pl' || !op.p.items.some((x) => !x[1])) return op;
+    if (op.p.items.some((x) => L.isLate(x[0]))) return { k: 'x' };
+    return { ...op, p: { ...op.p, items: op.p.items.map((x) => (x[1] ? x : [x[0], tkey(L.any(x[0]) || L.find(x[0])) || null, ...x.slice(2)])) } };
+  }
+  // As músicas por conferir de que este par ainda vai saber: elas primeiro, por até ms.
+  const ready = (pair, ms) =>
+    L.checkFirst([...new Set(log.filter((e) => e.seq > pair.ack && e.skip !== pair.id).flatMap(({ op }) => (op.k === 'pl' ? op.p.items.map((x) => x[0]) : [op.id])))].filter((id) => L.any(id)?.late), ms);
+  V.on('checked', ({ last }) => {
+    keyIdx = null;
+    if (last) {
+      for (const p of S.pairs) {
+        p.need = true; // na próxima conexão, compara tudo
+        const s = live.get(p.id)?.session;
+        if (s) s.again = true; // a de agora pode já ter mandado o estado, sem elas (endSession)
+      }
+      savePairs();
+    }
+    offer();
+    tell();
+  });
+  // A biblioteca mudou (músicas novas): o par fica sabendo pelo recado.
+  const offer = u.debounce(() => {
+    for (const rt of live.values()) if (rt.lastLib && rt.lastLib !== libHash(rt.pair)) schedule(rt.pair, 20000);
+  }, 3000);
   function prune() {
     if (!log.length) return;
     const done = (e) => S.pairs.every((p) => e.seq <= p.ack || e.skip === p.id);
@@ -898,9 +952,11 @@
   async function buildState(pair) {
     R.flush();
     catchUpEq();
+    await ready(pair, 5000);
     const diary = await R.load();
+    const waits = (id) => !!L.find(id)?.late; // por conferir: vai na comparação seguinte (keyed)
     const lk = [];
-    for (const t of L.tracks.values()) if (real(t) && (t.liked || t.likedAt)) lk.push([t.id, tkey(t), t.liked || 0, t.likedAt || t.liked || 0, gotFrom(t)]);
+    for (const t of L.tracks.values()) if (real(t) && !t.late && (t.liked || t.likedAt)) lk.push([t.id, tkey(t), t.liked || 0, t.likedAt || t.liked || 0, gotFrom(t)]);
     const art = [];
     for (const kind of ['r', 'a']) for (const [key, v] of L.art[kind]) art.push([kind, key, artOut(v)]);
     const who = (id) => [L.shown(id), tkey(L.find(id)) || null];
@@ -908,12 +964,12 @@
       v: 1,
       from: S.me.id,
       seq,
-      ops: log.filter((e) => e.seq > pair.ack && e.skip !== pair.id).map((e) => [e.seq, e.op]),
+      ops: log.filter((e) => e.seq > pair.ack && e.skip !== pair.id).map((e) => [e.seq, keyed(e.op)]),
       files: await filesOut(pair),
-      listens: diary.filter((e) => !/^demo-/.test(e.id) && e.at > zera).map((e) => [...who(e.id), e.at, e.s, e.ti, e.ar, e.al, gotFrom(L.find(e.id))]),
-      hist: L.history.filter((h) => !/^demo-/.test(h.id)).map((h) => [...who(h.id), h.at, h.src || null, gotFrom(L.find(h.id))]),
+      listens: diary.filter((e) => !/^demo-/.test(e.id) && e.at > zera && !waits(e.id)).map((e) => [...who(e.id), e.at, e.s, e.ti, e.ar, e.al, gotFrom(L.find(e.id))]),
+      hist: L.history.filter((h) => !/^demo-/.test(h.id) && !waits(h.id)).map((h) => [...who(h.id), h.at, h.src || null, gotFrom(L.find(h.id))]),
       likes: lk,
-      pls: [...L.playlists.values()].map(plOut),
+      pls: [...L.playlists.values()].filter((p) => !p.ids.some(L.isLate)).map(plOut),
       pd,
       art,
       zera,
@@ -921,6 +977,25 @@
       webArt: V.ui && V.ui.settings ? V.ui.settings.webArt : undefined,
       webLyr: V.ui && V.ui.settings ? V.ui.settings.webLyr : undefined,
     };
+  }
+  // Ids do par que já estão nas playlists e no diário daqui, sem música nenhuma, e que agora se sabe de qual são: a mudança
+  // chegou antes de o arquivo daqui ser conferido (late), ou de ele entrar.
+  async function meet(pair, st, fx) {
+    const lost = new Set();
+    for (const p of L.playlists.values()) for (const id of p.ids) if (!L.find(id)) lost.add(id);
+    for (const e of [...L.history, ...(await R.load())]) if (!L.find(e.id)) lost.add(e.id);
+    if (!lost.size) return;
+    const news = new Map();
+    const see = (id, key, from) => {
+      if (!okId(id) || !lost.has(id) || typeof key !== 'string' || !key) return;
+      const x = mapId(id, key, pair, from);
+      if (x !== id && L.tracks.has(x)) news.set(id, x);
+    };
+    const rows = (list) => (Array.isArray(list) ? list : []).filter(Array.isArray);
+    for (const p of Array.isArray(st.pls) ? st.pls : []) for (const x of rows(p?.items)) see(x[0], x[1], x[2]);
+    for (const x of rows(st.hist)) see(x[0], x[1], x[4]);
+    for (const x of rows(st.listens)) see(x[0], x[1], x[7]);
+    if (news.size) await learn(news, fx);
   }
   async function mergeState(pair, st) {
     const fx = newFx();
@@ -932,6 +1007,7 @@
     pair.got = Math.max(before, pair.got, +st.seq || 0);
     if (st.zera > zera) await clearUpTo(+st.zera, fx);
     await applyFiles(pair, cleanFiles(st.files), fx); // antes do resto, que fala das músicas pelos ids de lá
+    await meet(pair, st, fx);
     // Tocadas recentemente: junta as duas listas pelo momento (antes das escutas, que não trazem
     // o contexto de onde a música tocou).
     const have = new Set(L.history.map((h) => h.at + '|' + h.id));
@@ -1067,7 +1143,10 @@
     if (!rt) return;
     clearTimeout(rt.pubTimer);
     const wait = Math.max(delay, rt.lastPub + 15000 - Date.now());
-    rt.pubTimer = setTimeout(() => publishBox(rt).catch((e) => console.warn('Trilha: publicar', e)), wait);
+    rt.pubTimer = setTimeout(async () => {
+      await ready(pair, 30000);
+      if (!rt.off) await publishBox(rt).catch((e) => console.warn('Trilha: publicar', e));
+    }, wait);
   }
   // O recado com o que o par ainda não confirmou. O que já saiu do registro ele confirmou, veio dele mesmo (skip) ou caiu no
   // buraco (pair.hole). Só nesse caso falta algo, e ele percebe porque from0 passa do que recebeu: aí compara tudo.
@@ -1077,7 +1156,7 @@
     const gather = () => {
       from0 = Math.max(pair.ack, pair.hole || 0) + 1;
       upto = seq;
-      ops = log.filter((e) => e.seq >= from0 && e.skip !== pair.id).map((e) => [e.seq, e.op]);
+      ops = log.filter((e) => e.seq >= from0 && e.skip !== pair.id).map((e) => [e.seq, keyed(e.op)]);
     };
     gather();
     for (;;) {
@@ -1944,10 +2023,16 @@
         s.hello = m;
         if (!s.initiator) greet(s);
         if (typeof m.lib === 'string') pair.peerLib = m.lib;
+        // Músicas que acabaram de entrar aqui, ainda por conferir: as primeiras já vão nesta conversa, e o outro fica sabendo
+        // quantas faltam. Com a lista vazia, ele acharia que não há nada a trazer, e não perguntaria.
+        await L.checkFirst(unchecked(pair).slice(0, 40).map((t) => t.id), 5000);
+        if (s.closed) return;
+        s.again = false;
         const st = await pack(await buildState(pair));
         sendBig(s, 'state', { z: st.z }, new Blob([st.bytes]));
+        const meta = { lib: libHash(pair), soon: soon(pair) };
         const man = await pack(manifest(pair));
-        sendBig(s, 'man', { z: man.z }, new Blob([man.bytes]));
+        sendBig(s, 'man', { z: man.z, ...meta }, new Blob([man.bytes]));
         return;
       }
       case 'get':
@@ -1968,7 +2053,7 @@
         // pasta vinculada sem permissão nesta sessão, o pedido para a pessoa permitir.
         s.sent.total = Math.max(0, Math.floor(+m.n || 0));
         s.sent.totalBytes = Math.max(0, +m.bytes || 0);
-        if (s.sent.total) await checkPerm(s);
+        if (s.sent.total || m.soon) await checkPerm(s);
         progress(s);
         return;
       case 'nocover':
@@ -2017,7 +2102,8 @@
     if (s.permAsked || !L.needsPermission) return;
     const roots = new Set((await L.needsPermission().catch(() => [])).map((r) => r.id));
     if (!roots.size) return;
-    for (const t of L.tracks.values()) if (t.src === 'handle' && roots.has(t.rootId) && offered(t, s.pair)) return askPerm(s);
+    // Nenhuma pedida, mas ele espera as que faltam conferir: só essas importam.
+    for (const t of s.sent.total ? L.tracks.values() : unchecked(s.pair)) if (t.src === 'handle' && roots.has(t.rootId) && owned(t, s.pair)) return askPerm(s);
   }
   // Um arquivo movido, trocado ou com defeito só dá erro na hora de ler. Confere antes de anunciar: o começo e
   // o fim dele; ou ele todo, se já falhou no meio de um envio (broken).
@@ -2076,6 +2162,8 @@
       case 'man':
         s.man = await unpack(bytes, b.meta.z);
         if (!Array.isArray(s.man)) s.man = [];
+        s.soon = cleanSoon(b.meta.soon);
+        if (s.hello && typeof b.meta.lib === 'string') s.hello.lib = s.pair.peerLib = b.meta.lib; // mudou desde o hello: esta lista já é a nova
         return plan(s);
       case 'cover':
         await takeCover(b.meta, bytes).catch((e) => (noRoom(s, e, 0), (s.wantCovers = [])));
@@ -2100,6 +2188,10 @@
     const inPl = new Set();
     for (const p of L.playlists.values()) for (const id of p.ids) inPl.add(id);
     const keys = byKey();
+    // Um arquivo daqui ainda por conferir, do mesmo tamanho, pode ser este mesmo: decide-se depois, sem baixar outra vez.
+    const late = new Set();
+    for (const m of [L.tracks, L.spare]) for (const t of m.values()) if (t.late) late.add(t.size);
+    let waits = 0;
     const fav = [];
     const rest = [];
     // A pessoa apagou daqui esta música, com este id ou com outro que ela já teve.
@@ -2113,9 +2205,14 @@
       const old = stale(s.pair, id, key);
       if (!old && (L.any(target) || (!s.up.has(id) && (L.find(target) || keys.get(key))))) continue;
       if (dropped(id) || (target !== id && dropped(target))) continue;
+      if (!old && late.has(+size)) {
+        waits++;
+        continue;
+      }
       const item = { id, size: +size || 0, cover: typeof cover === 'string' ? cover : null, key };
       (old || s.peerLikes.has(id) || inPl.has(target) ? fav : rest).push(item);
     }
+    if (s.result) s.result.waits = waits;
     const all = { n: fav.length + rest.length, bytes: [...fav, ...rest].reduce((a, x) => a + x.size, 0) };
     const favs = { n: fav.length, bytes: fav.reduce((a, x) => a + x.size, 0) };
     const list = rule === 'tudo' ? fav.concat(rest) : rule === 'curtidas' ? fav : [];
@@ -2131,22 +2228,27 @@
     if (s.closed) return;
     if (!rule) {
       const w = wanted(s, 'nada');
-      if (!w.all.n) rule = 'tudo';
-      else if (S.ui.ask) {
+      const { n, bytes, fn, fb } = s.soon;
+      const all = { n: w.all.n + n, bytes: w.all.bytes + bytes };
+      if (all.n && S.ui.ask) {
         s.asking = true;
         tell();
         try {
-          rule = await S.ui.ask(pair, { all: w.all, favs: w.favs, free, from: pair.peer.name });
+          rule = await S.ui.ask(pair, { all, favs: { n: w.favs.n + fn, bytes: w.favs.bytes + fb }, soon: n, free, from: pair.peer.name });
         } finally {
           s.asking = false;
           s.last = Date.now();
         }
-      } else rule = 'tudo';
-      pair.rule = RULES.includes(rule) ? rule : 'nada';
-      savePairs();
+      } else if (all.n || !s.result.waits) rule = 'tudo';
+      // Senão, tudo o que há lá espera a conferência das daqui (wanted) e pode já estar aqui: pergunta depois dela, se faltar algo.
+      if (rule) {
+        pair.rule = RULES.includes(rule) ? rule : 'nada';
+        savePairs();
+      }
       tell();
       if (s.closed) return;
     }
+    if (s.soon.n && pair.rule !== 'nada') s.result.soon = s.soon.n;
     const w = wanted(s, pair.rule);
     let list = w.list;
     // No 4G as músicas esperam. Mas se os dois se acharam pelo roteador ou pelo cabo do próprio celular, nada
@@ -2175,7 +2277,7 @@
     s.want = list;
     s.recv.total = list.length;
     s.recv.totalBytes = list.reduce((a, x) => a + x.size, 0);
-    sendCtl(s, { t: 'plan', n: s.recv.total, bytes: s.recv.totalBytes });
+    sendCtl(s, { t: 'plan', n: s.recv.total, bytes: s.recv.totalBytes, ...(s.result.soon ? { soon: 1 } : {}) });
     // As capas vêm antes das músicas: até lá, ninguém as usa, e a limpeza não pode levar.
     for (const x of list) if (x.cover) s.held.add(x.cover);
     for (const p of pendArt.values()) if (p.v.cover) s.held.add(p.v.cover);
@@ -2379,7 +2481,7 @@
     rt.ended.add(s.sid);
     if (rt.ended.size > 20) rt.ended.delete(rt.ended.values().next().value);
     const pair = s.pair;
-    const complete = ok && s.myDone && !s.result.cellular && !s.result.full && !s.recv.perm && s.recv.miss === 0;
+    const complete = ok && s.myDone && !s.result.cellular && !s.result.full && !s.result.waits && !s.recv.perm && s.recv.miss === 0;
     pair.manual = false; // "Sincronizar agora" vale para uma tentativa
     // "Parar" (aqui ou no outro aparelho), convite trocado e par desfeito não são falhas: não fazem
     // esperar antes de tentar de novo.
@@ -2394,7 +2496,7 @@
     if (ok && s.myDone) {
       renew(rt);
       pair.synced = Date.now();
-      pair.need = !!pair.retryListens;
+      pair.need = !!pair.retryListens || !!s.again;
       pair.bare = bare(pair);
       pair.peerNeed = false;
       if (complete && s.hello) {
@@ -2414,7 +2516,7 @@
     tell();
     if (s.stale && ok && s.myDone) setTimeout(() => live.get(pair.id) === rt && maybeSession(rt, false), 1000); // o pedido que chegou no meio
     if (!S.ui.done) return;
-    const res = { ok: !!(ok && s.myDone), why, recv: { ...s.recv }, sent: { ...s.sent }, result: { ...s.result }, net: s.net.opened ? null : netSummary(s) };
+    const res = { ok: !!(ok && s.myDone), why, recv: { ...s.recv }, sent: { ...s.sent }, result: { ...s.result, mine: unchecked(pair).filter((t) => L.isLate(t.id)).length }, net: s.net.opened ? null : netSummary(s) };
     if (why !== 'canal fechado' || res.ok) return S.ui.done(pair, res);
     // Conexão fechada no meio: se foi o "Parar" do outro aparelho, o aviso dele (pelo relay) chega
     // logo depois, e a tela diz que pausou lá em vez de "parou em…".
@@ -2536,10 +2638,7 @@
         setInterval(() => {
           if (!away) for (const rt of live.values()) hi(rt);
         }, 120000);
-        // Biblioteca mudou (músicas novas): o par fica sabendo pelo recado.
-        V.on('library', u.debounce(() => {
-          for (const rt of live.values()) if (rt.lastLib && rt.lastLib !== libHash(rt.pair)) schedule(rt.pair, 20000);
-        }, 3000));
+        V.on('library', offer);
         tell();
       })();
     return starting;
@@ -2689,7 +2788,7 @@
   };
   // Só para os testes (tests/sync.test.mjs).
   S._t = {
-    seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, makeBox, onBox, cleanPair, candKind, noteCands, netSummary, around, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted, settle, cleanFiles,
+    soon, cleanSoon, seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, makeBox, onBox, cleanPair, candKind, noteCands, netSummary, around, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted, settle, cleanFiles,
     get log() {
       return log;
     },
