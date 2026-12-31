@@ -195,6 +195,7 @@
     else if (!p.relays) parts.push(serversText(p));
     else parts.push(p.seen ? `Visto ${ago(p.seen)}` : 'Ainda não apareceu');
     if (p.synced) parts.push(`sincronizado ${ago(p.synced)}`);
+    if (L.late) parts.push(`conferindo ${u.plural(L.late, 'música nova', 'músicas novas')} antes de enviar`);
     return parts.join(' · ');
   }
   function fromText(p) {

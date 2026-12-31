@@ -542,6 +542,7 @@
     V.letras.start();
     V.rotulo.web.start();
     V.repetidas.start(); // confere as cópias idênticas, com calma, e apaga as que sobram
+    setTimeout(L.checkFiles, 4000); // os arquivos que entraram e ainda não foram conferidos (library.js)
     V.devices.start(); // aparelhos conectados; e o link do QR, se a Trilha abriu por ele
     // Com o disco quase cheio, o navegador apaga os dados de quem não pediu proteção, e só atende ao pedido de um app
     // instalado ou de um site muito usado: a Trilha pede a cada abertura, até conseguir. Com uma pasta vinculada, são as

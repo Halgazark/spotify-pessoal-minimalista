@@ -11,7 +11,8 @@ import { createHash } from 'node:crypto';
 process.env.TZ = 'America/Sao_Paulo';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['js/util.js', 'js/store.js', 'js/library.js', 'js/repetidas.js', 'js/retro.js', 'js/nostr.js', 'js/rede.js', 'js/sync.js', 'js/curvas.js', 'js/equalizador.js'];
-const code = FILES.map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8')]);
+// CELULAR ou COMPUTADOR=pasta: esse aparelho roda a versão que está nela, para conferir uma versão nova com a de antes.
+const from = (name) => process.env[name.toUpperCase()] || root;
 
 let fails = 0;
 let checks = 0;
@@ -35,7 +36,7 @@ async function device(name, more = []) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  for (const [f, src] of [...code, ...more.map((f) => [f, fs.readFileSync(path.join(root, f), 'utf8')])]) {
+  for (const [f, src] of [...FILES, ...more].map((f) => [f, fs.readFileSync(path.join(from(name), f), 'utf8')])) {
     if (f === 'js/curvas.js') Object.assign(ctx.V, { player: { current: null }, som: { use: false, set() {}, start() {} } }); // o equalizador, sem som
     vm.runInContext(src, ctx, { filename: f });
   }
@@ -925,6 +926,118 @@ for (const lost of [false, true]) {
     d.fix();
     await d.meet();
     eq(d.see(d.cel).map((x) => x[0]), ['Nome certo', 'Nome erado', 'Outra'], 'a própria fica, ao lado da do computador');
+  }
+}
+
+/* ---------- um arquivo que entrou e ainda não foi conferido (2.8.6) ---------- */
+// Os dois aparelhos têm o mesmo arquivo, cada um na sua pasta. O computador acaba de importar o dele, sem ler tudo (late).
+{
+  const audio = (n, size) => new Blob([Uint8Array.from({ length: size }, (_, i) => (i * 7 + n) % 251)]);
+  const cenario = async () => {
+    const [pc, cel] = [await device('computador'), await device('celular')];
+    const [P, C] = [pc.sync._t, cel.sync._t];
+    const a = pairOf('pL', 'bbbb000000000002');
+    const b = pairOf('pL', 'aaaa000000000001');
+    a.need = b.need = false;
+    P.setPairs([a]);
+    C.setPairs([b]);
+    const entra = async (V, id, title, n, size, more = {}) => {
+      const t = T(V, { id, title, artists: ['Lia'], album: 'Cais', size, mtime: 5, ...more });
+      await V.store.put('media', { id, blob: audio(n, size) });
+      return t;
+    };
+    await entra(pc, 'tp1', 'Um', 1, 9001, { path: 'Música/Lia/Cais/01 Um.mp3', late: 1 });
+    await entra(pc, 'tp2', 'Dois', 2, 9002, { path: 'Música/Lia/Cais/02 Dois.mp3', late: 1 });
+    await entra(cel, 'tc1', 'Um', 1, 9001, { path: 'Baixadas/um.mp3', signature: createHash('sha256').update(createHash('sha256').update(Buffer.from(await audio(1, 9001).arrayBuffer())).digest()).digest('hex') });
+    pc.lib.rebuild(), cel.lib.rebuild();
+    // Um encontro inteiro: o estado de cada um no outro. Devolve o que cada um pediria.
+    const encontro = async () => {
+      const [x, y] = [await P.buildState(a), await C.buildState(b)];
+      const [mx, my] = [P.manifest(a), C.manifest(b)];
+      await C.mergeState(b, JSON.parse(JSON.stringify(x)));
+      await P.mergeState(a, JSON.parse(JSON.stringify(y)));
+      const quer = (S, man, st) => S.wanted({ man, files: st.files, up: new Set(), peerLikes: new Set(), pair: S === P ? a : b, result: {} }, 'tudo').list.map((q) => q.id);
+      return { pc: quer(P, my, y), cel: quer(C, mx, x) };
+    };
+    return { pc, cel, P, C, a, b, encontro };
+  };
+  const conta = (V, title) => { const t = [...V.lib.tracks.values()].find((x) => x.title === title); return [t.plays, t.liked > 0]; };
+  const escuta = (V, id, at) => V.retro.importData([{ id, at, s: 200, ti: V.lib.any(id).title, ar: ['Lia'], al: 'Cais' }]).then(() => { const t = V.lib.any(id); t.plays++; t.lastPlayed = at; V.lib.history.unshift({ id, at, src: null }); V.emit('listen', { id, at, s: 200, ti: t.title, ar: ['Lia'], al: 'Cais' }); });
+
+  // 1. O computador mexe na música antes da conferência.
+  {
+    const { pc, cel, P, C, a, b, encontro } = await cenario();
+    eq(P.manifest(a), [], 'antes da conferência, a música não é oferecida');
+    pc.lib.toggleLike('tp1');
+    const mix = pc.lib.createPlaylist('Mistura', ['tp1', 'tp2']);
+    await escuta(pc, 'tp1', day(20));
+    eq(P.log.map((e) => [e.op.k, e.op.key ?? e.op.p.items.map((x) => x[1])]), [['lk', ''], ['pl', [null, null]], ['l', '']], 'as mudanças ficam no registro, sem a chave que ainda não se sabe');
+    const { aes } = await P.pairKeys(crypto.getRandomValues(new Uint8Array(32)));
+    const body = await P.open(aes, (await P.makeBox(a, aes)).content, 'box');
+    eq(body.ops.map((x) => x[1].k), ['x', 'x', 'x'], 'se o recado sai antes, elas esperam');
+    await C.onBox({ pair: b, aes, off: false }, { content: await C.seal(aes, body, 'box') });
+    a.ack = b.got;
+    eq([conta(cel, 'Um'), cel.lib.playlists.size], [[0, false], 0], 'e o celular ainda não sabe de nada');
+    let done = 0;
+    pc.on('checked', (x) => x.last && done++);
+    await pc.lib.checkFiles();
+    eq([pc.lib.late, done, a.need, [...pc.lib.tracks.values()].every((t) => /^[0-9a-f]{64}$/.test(t.signature) && !('late' in t))], [0, 1, true, true], 'conferidas, com aviso, e os dois vão comparar tudo');
+    eq((await pc.store.get('tracks', 'tp1')).signature === pc.lib.any('tp1').signature, true, 'e fica no banco');
+    const quer = await encontro();
+    eq(conta(cel, 'Um'), [1, true], 'a curtida e a escuta chegam à música do celular');
+    eq([quer.pc, quer.cel], [[], ['tp2']], 'ninguém baixa de novo a que já tem');
+    eq(cel.lib.playlists.get(mix.id).ids, ['tc1', 'tp2'], 'e a playlist de lá aponta para ela');
+    await encontro();
+    eq([conta(pc, 'Um'), conta(cel, 'Um'), cel.retro.log.length, pc.retro.log.length, pc.lib.tracks.size], [[1, true], [1, true], 1, 1, 2], 'comparar de novo não dobra nada');
+  }
+
+  // 2. O celular mexe na dele enquanto o computador ainda não conferiu, e os dois se encontram no meio.
+  {
+    const { pc, cel, P, C, a, b, encontro } = await cenario();
+    cel.lib.toggleLike('tc1');
+    const mix = cel.lib.createPlaylist('Da rua', ['tc1']);
+    await escuta(cel, 'tc1', day(21));
+    await deliver(cel, pc, a, b);
+    const antes = await encontro();
+    eq([antes.pc, antes.cel], [[], []], 'no meio da conferência, nenhum baixa o que pode já ter');
+    eq([conta(pc, 'Um'), pc.lib.playlists.get(mix.id).ids], [[0, false], ['tc1']], 'e o computador ainda não sabe de qual música é');
+    await pc.lib.checkFiles();
+    const depois = await encontro();
+    eq([conta(pc, 'Um'), pc.lib.playlists.get(mix.id).ids, pc.lib.history.map((h) => h.id)], [[1, true], ['tp1'], ['tp1']], 'depois dela, a curtida, a escuta e a playlist são da música daqui');
+    eq([depois.pc, depois.cel], [[], ['tp2']], 'e só passa a que falta');
+    pc.lib.addToPlaylist(mix.id, ['tp2']);
+    await encontro();
+    eq([cel.lib.playlists.get(mix.id).ids, conta(cel, 'Um'), conta(pc, 'Um')], [['tc1', 'tp2'], [1, true], [1, true]], 'a playlist volta inteira, e nada dobra');
+  }
+
+  // 3. A Trilha fecha no meio da conferência: o que falta continua marcado no banco, e a conferência continua de onde parou.
+  {
+    const { pc, cel, P, C, a, b, encontro } = await cenario();
+    cel.lib.toggleLike('tc1');
+    await pc.lib.checkFiles();
+    pc.lib.any('tp1').late = 1, delete pc.lib.any('tp1').signature; // como estava no banco quando fechou
+    const quer = await encontro();
+    eq([quer.pc, quer.cel, P.manifest(a).map((x) => x[0]), conta(pc, 'Um')], [[], ['tp2'], ['tp2'], [0, false]], 'com uma conferida e outra não, só a conferida passa');
+    pc.lib.toggleLike('tp2');
+    await pc.lib.checkFiles();
+    const fim = await encontro();
+    eq([fim.pc, fim.cel, conta(pc, 'Um'), conta(pc, 'Dois')], [[], ['tp2'], [0, true], [0, true]], 'na abertura seguinte, o resto');
+    // Uma mudança numa por conferir faz a conferência passar por ela antes de o recado sair.
+    pc.lib.any('tp1').late = 1, delete pc.lib.any('tp1').signature;
+    pc.lib.toggleLike('tp1');
+    await encontro();
+    eq([pc.lib.any('tp1').late, conta(cel, 'Um')], [undefined, [0, false]], 'e ela chega já com a chave');
+  }
+
+  // 4. Um arquivo que não abre agora (pasta sem permissão, HD desligado) não trava os outros nem as mudanças deles.
+  {
+    const { pc, cel, P, C, a, b, encontro } = await cenario();
+    await pc.store.del('media', 'tp1');
+    pc.lib.toggleLike('tp1'), pc.lib.toggleLike('tp2');
+    const mix = pc.lib.createPlaylist('Do HD', ['tp2', 'tp1']);
+    await pc.lib.checkFiles();
+    eq([pc.lib.any('tp1').late, pc.lib.any('tp2').late, pc.lib.late], [1, undefined, 0], 'o que não abriu fica para depois');
+    eq([(await encontro()).cel, a.need, cel.lib.playlists.get(mix.id)?.ids], [['tp2'], true, ['tp2', 'tp1']], 'e o outro segue, com a playlist inteira');
   }
 }
 
