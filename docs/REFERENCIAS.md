@@ -349,3 +349,11 @@ Conferido em 29 de dezembro de 2026, para saber se um segundo caminho de som na 
 - **O Chromium** tem, desde a versão 136, o estado `interrupted` para um `AudioContext` que o sistema calou, e as sessões de mídia dele conhecem players `ambient` ([aviso na lista blink-dev](https://groups.google.com/a/chromium.org/g/blink-dev/c/iNj-OIZ1T3Q/m/ubWU19EkBgAJ)).
 - **Um relato em contrário:** num projeto aberto de outras pessoas, um teste num aparelho anotou que o WebView do Android pediu o som para si por causa da música de um menu. Só o título foi lido: a página não abriu daqui.
 - **O que fica em aberto** só um celular de verdade responde. Por isso a chave vem desligada (`docs/ARQUITETURA.md`, 15.12).
+
+### A Trilha fora da tela (versão 2.8.7)
+
+Conferido em 31 de dezembro de 2026, para saber o que para uma transferência:
+
+- **A página congelada:** no código do Chromium, [`page_scheduler_impl.cc`](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/platform/scheduler/main_thread/page_scheduler_impl.cc) e [`features.cc`](https://github.com/chromium/chromium/blob/main/third_party/blink/common/features.cc) (`StopInBackground`) congelam no Android a página escondida e sem som. Não há exceção para o WebRTC, e nada desliga isso no WebView. Medido: 5 minutos no WebView 133, 1 minuto no 149.
+- **O serviço em primeiro plano:** a [página do Android sobre o limite de tempo](https://developer.android.com/develop/background-work/services/fgs/timeout) dá 6 horas por dia ao tipo `dataSync`, e a [das restrições](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start) diz que, desde o Android 12, um app fora da tela não pode ligar um. Medido: manter um que já estava ligado funciona.
+- **O corte da internet e o congelamento do app** sem serviço foram medidos no Android 16 e no 17 simulados: 15 a 20 segundos e 47 segundos depois de sair da tela.

@@ -44,7 +44,7 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
     private static final int PASTA = 2; // FileChooserParams.MODE_OPEN_FOLDER, que só tem nome desde o Android 16
 
     private FrameLayout raiz;
-    private WebView web;
+    private Pagina web;
     private View cheia; // a tela cheia do Fluxo
     private WebChromeClient.CustomViewCallback fimDaCheia;
     private Ponte ponte;
@@ -96,7 +96,7 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
     @SuppressLint("SetJavaScriptEnabled")
     private void abre(String url) {
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
-        web = new WebView(this);
+        web = new Pagina(this);
         web.setBackgroundColor(getColor(R.color.fundo));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
@@ -129,7 +129,7 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
 
     private final class Paginas extends WebViewClient {
         @Override public void onPageStarted(WebView w, String url, android.graphics.Bitmap icone) {
-            if (recebendo) recebendo(false);
+            if (passando) passando(false, false, 0, 0);
         }
 
         @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
@@ -147,7 +147,7 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
 
         // O Android derrubou a página (memória): abre outra, em vez de fechar o app.
         @Override public boolean onRenderProcessGone(WebView w, RenderProcessGoneDetail d) {
-            if (recebendo) recebendo(false);
+            if (passando) passando(false, false, 0, 0);
             raiz.removeView(w);
             w.destroy();
             ponte.esquece();
@@ -334,13 +334,18 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
         startActivity(Intent.createChooser(i, null));
     }
 
-    private boolean recebendo;
+    private boolean passando;
 
-    @Override public void recebendo(boolean ativo) {
+    // Músicas indo de um aparelho para o outro, nos dois sentidos: o serviço segura o app, e a página não congela.
+    @Override public void passando(boolean ativo, boolean envia, int n, int total) {
         if (ativo && (isFinishing() || isDestroyed())) return;
-        recebendo = ativo;
-        RecebendoService.atualiza(this, ativo);
-        // A permissão só controla a exibição do aviso. Recusar não cancela o recebimento.
+        passando = ativo;
+        RecebendoService.atualiza(this, ativo, envia, n, total, () -> {
+            passando = false; // o prazo ou o limite do Android: a página volta a saber da janela
+            if (web != null) web.segura(false);
+        });
+        if (web != null) web.segura(ativo);
+        // A permissão só controla a exibição do aviso. Recusar não cancela a transferência.
         if (ativo && Build.VERSION.SDK_INT >= 33 && hasWindowFocus() && pedido == null
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 && !getPreferences(MODE_PRIVATE).getBoolean("pediuAvisos", false)) {
@@ -350,7 +355,7 @@ public final class TelaActivity extends Activity implements Ponte.Tela {
     }
 
     @Override protected void onDestroy() {
-        if (recebendo) recebendo(false);
+        if (passando) passando(false, false, 0, 0);
         Midia.de(this).fim();
         Midia.de(this).ouvir(null);
         raiz.removeAllViews();

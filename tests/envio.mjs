@@ -434,6 +434,175 @@ async function navegadorOculto() {
   });
   await close();
 }
+// O celular que manda também precisa do serviço do APK (2.8.7): sem ele, o Android para o app, e o computador fica esperando.
+// Aqui a Trilha do celular sai da tela com os dois ainda se achando, a conexão cai no meio, e o resto passa sem ninguém voltar.
+async function enviaFora(parar) {
+  const set = (init) => async (ctx) => {
+    await canal(ctx);
+    await ctx.addInitScript((c) => (window.__trilhaSync = c), CFG);
+    if (init) await ctx.addInitScript(init);
+  };
+  const canal = canalSimulado();
+  const ponte = () => {
+    window.trilhaPonte = '2.5';
+    window.__sinais = [];
+    window.trilhaApp = { postMessage: (s) => {
+      const m = JSON.parse(s);
+      if (m.t === 'recebendo') window.__sinais.push(m);
+    } };
+    // A espera por uma reconexão renova o serviço de minuto em minuto: aqui, de 50 em 50 ms.
+    const depois = window.setTimeout;
+    window.setTimeout = (fn, ms, ...a) => depois(fn, ms === 60000 ? 50 : ms, ...a);
+  };
+  const [pc, cel] = await Promise.all([t.open('envio fora da tela, computador', PC, set()), t.open('envio fora da tela, celular', { ...t.devices[PHONE] }, set(ponte))]);
+  await cel.p.setInputFiles('#in-files', disk.map((f) => path.join(f.parentPath || f.path, f.name)));
+  await cel.until((n) => !V.lib.importing && [...V.lib.tracks.values()].filter((x) => x.src === 'blob').length === n, N, `importar ${N} músicas`, 60000);
+  await cel.step(parar ? 'enviar: “Parar” no celular durante a reconexão solta o serviço do Android' : 'enviar com o celular fora da tela desde o começo: a conexão cai, e o computador recebe o resto', async () => {
+    await pc.js(() => {
+      const put = V.store.put;
+      V.store.put = async (s, v, ...r) => {
+        if (s === 'media') await new Promise((r) => setTimeout(r, 110));
+        return put(s, v, ...r);
+      };
+      V.sync.ui.ask = async () => 'tudo';
+    });
+    const code = await cel.js(async () => (window.__invite = await V.sync.invite()).url.split('#parear=')[1]);
+    const joined = pc.js((c) => V.sync.join(c).then(() => 1), code);
+    await cel.until(() => !!V.sync.list()[0]?.session, null, 'os dois se acharem', 20000);
+    await cel.js(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden' });
+      Object.defineProperty(document, 'hidden', { value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    ok(await cel.js(() => window.__sinais.at(-1)?.ativo === true), 'o serviço não começou ao sair da tela');
+    await joined;
+    await pc.until(() => [...V.lib.tracks.values()].filter((x) => x.from).length >= 3, null, 'começar a chegar', 20000);
+    await cel.js(() => { for (const c of window.__canais.values()) c.close(); });
+    await cel.until(() => !!V.sync.list()[0].fail, null, 'registrar a queda');
+    await cel.p.waitForTimeout(600);
+    ok(await cel.js(() => window.__sinais.at(-1).ativo && window.__sinais.length > 5), 'a espera pela reconexão não renovou o serviço');
+    if (parar) {
+      await cel.js(() => V.sync.stop(V.sync.list()[0].id));
+      const n = await cel.js(() => window.__sinais.length);
+      await cel.p.waitForTimeout(6000);
+      eq(await cel.js(() => [window.__sinais.at(-1).ativo, window.__sinais.length]), [false, n], 'o serviço depois de Parar');
+      return;
+    }
+    await arrive(pc, N, 40000);
+    await cel.until(() => window.__sinais.at(-1).ativo === false, null, 'soltar o serviço no fim', 5000);
+    const r = await cel.js(() => ({ fora: document.hidden, envia: window.__sinais.some((m) => m.envia && m.total > 0 && m.n >= 0), recebe: window.__sinais.some((m) => m.envia === false), vaivem: window.__sinais.filter((m) => !m.ativo).length }));
+    eq(r, { fora: true, envia: true, recebe: false, vaivem: 1 }, 'os avisos ao app');
+    eq(await pc.js(async () => [(await V.store.all('media')).length, new Set([...V.lib.tracks.values()].filter((x) => x.from).map((x) => x.id)).size]), [N, N], 'uma cópia de cada no computador');
+  });
+  await Promise.all([pc.close(), cel.close()]);
+}
+// No Chrome do Android, a página congela fora da tela sem som. Na volta, quando as músicas voltam a passar, um aviso diz como
+// evitar isso: uma vez só, e nunca no app que não congela nem numa saída curta.
+async function voltaDoChrome() {
+  for (const ponte of ['', '2.5']) {
+    const { pc, cel, join, close } = await pair(`volta ${ponte ? 'do app' : 'do Chrome'}`, { canal: canalSimulado(), onPhone: ponte && `window.trilhaPonte = '2.5'; window.trilhaApp = { postMessage() {} };` });
+    await cel.step(ponte ? 'no app que não congela, a volta não traz aviso' : 'a transferência parou fora da tela: o aviso só vem quando ela continua, e uma vez', async () => {
+      await cel.js(() => {
+        const put = V.store.put;
+        V.store.put = async (...a) => {
+          if (a[0] === 'media') while (!window.__solta) await new Promise((r) => setTimeout(r, 20));
+          return put(...a);
+        };
+        let hide = false;
+        Object.defineProperty(document, 'visibilityState', { get: () => (hide ? 'hidden' : 'visible') });
+        Object.defineProperty(document, 'hidden', { get: () => hide });
+        const now = Date.now;
+        let extra = 0;
+        Date.now = () => now() + extra;
+        window.__fora = (ms) => {
+          hide = true;
+          document.dispatchEvent(new Event('visibilitychange'));
+          extra += ms;
+          hide = false;
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+      });
+      await join();
+      await cel.until(() => V.sync.receiving && !document.getElementById('sync-progress').hidden, null, 'começar a receber', 15000);
+      const avisos = () => cel.js(() => [...document.querySelectorAll('#toasts .toast')].filter((x) => x.textContent.includes('parou com a Trilha fora da tela')).length);
+      await cel.js(() => window.__fora(10000));
+      await cel.p.waitForTimeout(600);
+      eq(await avisos(), 0, 'avisos depois de uma saída curta');
+      await cel.js(() => window.__fora(100000));
+      await cel.p.waitForTimeout(600);
+      eq(await avisos(), 0, 'avisos antes de a transferência continuar');
+      await cel.js(() => (window.__solta = true));
+      if (!ponte) await cel.until(() => [...document.querySelectorAll('#toasts .toast')].some((x) => x.textContent.includes('parou com a Trilha fora da tela')), null, 'o aviso', 15000);
+      await arrive(cel, N);
+      eq(await avisos(), ponte ? 0 : 1, 'avisos no fim');
+    });
+    await close();
+  }
+}
+// O app com a ponte 2.5 deixa a página "à vista" enquanto músicas passam. A rede cai, só o computador percebe, e a oferta nova
+// dele chega com a conexão velha ainda de pé aqui: soltar o serviço nessa hora parava tudo, porque fora da tela o Android não
+// deixa ligá-lo de novo.
+async function trocada() {
+  const canal = canalSimulado();
+  const set = (init) => async (ctx) => {
+    await canal(ctx);
+    await ctx.addInitScript((c) => (window.__trilhaSync = c), CFG);
+    if (init) await ctx.addInitScript(init);
+  };
+  const ponte = () => {
+    window.trilhaPonte = '2.5';
+    window.__sinais = [];
+    window.trilhaApp = { postMessage: (s) => {
+      const m = JSON.parse(s);
+      if (m.t === 'recebendo') window.__sinais.push(m);
+    } };
+    // O plano do celular sai depois do plano do computador, que diz não querer nada: também aí o serviço tem que continuar.
+    const livre = navigator.storage.estimate.bind(navigator.storage);
+    navigator.storage.estimate = async () => (await new Promise((r) => setTimeout(r, 400)), livre());
+    window.rede = Object.assign(new EventTarget(), { type: 'wifi' });
+    Object.defineProperty(navigator, 'connection', { value: window.rede });
+  };
+  // Quem faz a oferta é o de id menor, e aqui tem que ser o computador.
+  let pc, cel;
+  for (;;) {
+    [pc, cel] = await Promise.all([t.open('troca no meio, computador', PC, set()), t.open('troca no meio, celular', { ...t.devices[PHONE] }, set(ponte))]);
+    const id = async (g) => (await g.until(() => V.sync.ready && V.sync.me, null, 'a sincronização começar'), g.js(() => V.sync.me.id));
+    if ((await id(pc)) < (await id(cel))) break;
+    await Promise.all([pc.close(), cel.close()]);
+  }
+  await pc.p.setInputFiles('#in-folder', FIX);
+  await pc.until((n) => !V.lib.importing && [...V.lib.tracks.values()].filter((x) => x.src === 'blob').length === n, N, `importar ${N} músicas`, 60000);
+  await cel.step('receber no app de Android: a conexão cai, só o computador percebe, o celular passa pelo 4G, e o serviço continua ligado até a última música', async () => {
+    await cel.js(() => {
+      const put = V.store.put;
+      V.store.put = async (s, v, ...r) => {
+        if (s === 'media') await new Promise((r) => setTimeout(r, 110));
+        return put(s, v, ...r);
+      };
+      V.sync.ui.ask = async () => 'tudo';
+    });
+    const code = await pc.js(async () => (window.__invite = await V.sync.invite()).url.split('#parear=')[1]);
+    await cel.js((c) => V.sync.join(c).then(() => 1), code);
+    await cel.until(() => [...V.lib.tracks.values()].filter((x) => x.from).length >= 3, null, 'começar a chegar', 20000);
+    await pc.js(() => { for (const c of [...window.__canais.values()]) (c.enviar = () => {}), c.close(); });
+    ok(await cel.js(() => V.sync.list()[0].session?.recv.total > 0), 'o celular percebeu a queda: o teste não vale');
+    // Sem o Wi-Fi, o celular passa pelo 4G: os dois conversam, mas as músicas esperam. O serviço também.
+    await cel.js(() => (window.rede.type = 'cellular'));
+    await cel.until(() => [...document.querySelectorAll('#toasts .toast')].some((x) => x.textContent.includes('No 4G ou 5G as músicas não vêm')), null, 'a conversa pelo 4G', 30000);
+    await cel.p.waitForTimeout(1500);
+    ok(await cel.js(() => window.__sinais.at(-1).ativo && window.__sinais.every((m) => m.ativo)), 'o serviço parou no 4G');
+    await cel.js(() => ((window.rede.type = 'wifi'), window.rede.dispatchEvent(new Event('change'))));
+    await arrive(cel, N, 40000);
+    await cel.until(() => window.__sinais.at(-1).ativo === false, null, 'soltar o serviço no fim', 5000);
+    eq(await cel.js(() => window.__sinais.filter((m) => !m.ativo).length), 1, 'quantas vezes o serviço foi desligado');
+    eq(await cel.js(async () => [(await V.store.all('media')).length, new Set([...V.lib.tracks.values()].filter((x) => x.from).map((x) => x.id)).size]), [N, N], 'uma cópia de cada no celular');
+  });
+  await Promise.all([pc.close(), cel.close()]);
+}
+await enviaFora(false);
+await enviaFora(true);
+await trocada();
+await voltaDoChrome();
 await navegadorOculto();
 await segundoPlano(false);
 await segundoPlano(true);

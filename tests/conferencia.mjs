@@ -95,6 +95,37 @@ await cel.step('os mesmos arquivos entram também no celular: ninguém os baixa 
 await pc.close();
 await cel.close();
 
+// No app de Android, as músicas vêm em mais de uma conversa: as conferidas primeiro, as outras em seguida. Fora da tela, o Android
+// só deixa manter o serviço que segura o app, e não ligá-lo de novo: ele tem que durar de uma conversa para a outra (2.8.7).
+const casa = await t.open('computador com pasta nova', PC, prepare);
+const app = await t.open('app de Android', PHONE, async (ctx) => {
+  await prepare(ctx);
+  await ctx.addInitScript(() => {
+    window.trilhaPonte = '2.5';
+    window.sinais = [];
+    window.trilhaApp = { postMessage: (s) => { const m = JSON.parse(s); if (m.t === 'recebendo') window.sinais.push(m.ativo); } };
+  });
+});
+await app.step('o serviço do app dura até a última música, também com o computador ainda conferindo as dele', async () => {
+  const entra = (de, ate) => casa.js(([de, ate, L]) => V.lib.importEntries(L.slice(de, ate).map((n, i) => ({ path: `Música/${n} da serra.wav`, file: musica(de + i + 60, `${n} da serra.wav`) }))), [de, ate, LISTA]);
+  await entra(0, 3);
+  await casa.js(() => V.lib.checkFiles());
+  await casa.until(() => !V.lib.late, null, 'as três primeiras conferidas', 20000);
+  await casa.js(() => sessionStorage.setItem('teste-segura', '1'));
+  await entra(3, 8);
+  await app.js(() => (V.sync.ui.ask = async () => 'tudo'));
+  const q = await casa.js(async () => (window.convite = await V.sync.invite()).url.split('#parear=')[1]);
+  await app.js((q) => V.sync.join(q), q);
+  await app.until(() => V.lib.tracks.size === 3 && !V.sync.list()[0].session, null, 'as três primeiras chegarem', 60000);
+  ok(await app.js(() => window.sinais.at(-1) === true && !window.sinais.includes(false)), 'o serviço parou com cinco músicas por vir');
+  await casa.js(() => sessionStorage.removeItem('teste-segura'));
+  await app.until(() => V.lib.tracks.size === 8, null, 'as outras cinco chegarem', 90000);
+  await app.until(() => window.sinais.at(-1) === false, null, 'o serviço parar no fim', 10000);
+  ok((await app.js(() => window.sinais.filter((x) => !x).length)) === 1, 'o serviço foi desligado mais de uma vez');
+});
+await casa.close();
+await app.close();
+
 // Quem adiciona uma pasta grande e já conecta o celular: a pergunta "Quais músicas trazer?" conta também com as que faltam conferir.
 // Sem isso, a lista chegava vazia, e ele passava a trazer tudo sem perguntar.
 for (const [nome, prontas, frase, opcao] of [

@@ -29,7 +29,7 @@ final class Ponte implements WebViewCompat.WebMessageListener, Midia.Acoes {
     interface Tela {
         void cor(int fundo, boolean escuro);
         void salvar(String nome, String tipo, String texto);
-        void recebendo(boolean ativo);
+        void passando(boolean ativo, boolean envia, int n, int total);
         void compartilhar(String titulo, String texto);
         void sair();
     }
@@ -105,7 +105,7 @@ final class Ponte implements WebViewCompat.WebMessageListener, Midia.Acoes {
                 tela.salvar(m.getString("nome"), m.getString("tipo"), m.getString("texto"));
                 break;
             case "recebendo":
-                tela.recebendo(m.getBoolean("ativo"));
+                tela.passando(m.getBoolean("ativo"), m.optBoolean("envia"), m.optInt("n"), m.optInt("total"));
                 break;
             case "compartilhar":
                 tela.compartilhar(m.optString("titulo"), m.getString("texto"));

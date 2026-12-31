@@ -3,8 +3,11 @@
     <string name="app_name">Trilha</string>
     <!-- O nome do aviso nas configurações do Android. -->
     <string name="canal">Tocando agora</string>
+    <string name="transferencia">Músicas entre aparelhos</string>
     <string name="recebendo">Recebendo músicas</string>
+    <string name="enviando">Enviando músicas</string>
     <string name="acompanhar">Toque para acompanhar na Trilha.</string>
+    <string name="andamento">%1$d de %2$d</string>
     <string name="tocar">Tocar</string>
     <string name="pausar">Pausar</string>
     <string name="anterior">Anterior</string>

@@ -308,11 +308,11 @@
     h += `<p class="muted sync-how">As músicas vão direto de um aparelho para o outro, com os dois abertos, de preferência no mesmo Wi-Fi. Curtidas, playlists, curvas do equalizador e escutas passam cifradas por servidores públicos da rede Nostr, que não conseguem ler nada: assim chegam mesmo que o outro aparelho esteja desligado.</p>`;
     if (list.length && u.ANDROID && !V.nativo?.receiving && !V.amigos) {
       h += `<details class="sync-how ez-how"><summary>Mudar para o APK Android${icon('right')}</summary>
-        <p>O app com a onda coral no fundo escuro pode receber músicas em segundo plano. Ele usa uma biblioteca separada. Mantenha a Trilha do navegador e confira se há espaço para outra cópia.</p>
+        <p>Para passar músicas em segundo plano, não é preciso mudar: deixe uma tocando aqui. O app com a onda coral no fundo escuro faz isso também sem música, da versão 2.8.7 dele em diante. Ele usa uma biblioteca separada: mantenha a Trilha do navegador e confira se há espaço para outra cópia.</p>
         <ol><li>Em Backup e dados, exporte o backup. Ele guarda playlists e histórico, sem o áudio.</li>
         <li>Sincronize com o computador e confira nele as músicas que só estavam aqui. Espere essa etapa terminar com a Trilha na tela.</li>
-        <li>Instale o APK original <b>trilha-2.0-android.apk</b>. No computador, vá a Seus aparelhos e toque em Conectar outro aparelho.</li>
-        <li>No app novo, abra Seus aparelhos, toque em Ler código e escolha todas as músicas. Depois de começar a receber, você pode mudar de app.</li></ol>
+        <li>Instale o APK original mais novo que você tiver. O nome do arquivo termina em <b>-android.apk</b>. No computador, vá a Seus aparelhos e toque em Conectar outro aparelho.</li>
+        <li>No app novo, abra Seus aparelhos, toque em Ler código e escolha todas as músicas.</li></ol>
         <p>Confira as playlists e teste as músicas sem internet no app novo. Preserve os dados do navegador até ter certeza de que está tudo lá.</p></details>`;
     }
     return h;
@@ -390,6 +390,7 @@
     const v = p.session;
     const down = receiving(v);
     const part = down ? v.recv : v.sent;
+    again(part);
     const value = Math.floor(u.clamp(frac(v), 0, 1) * 100);
     const percent = value + '%';
     const title = down ? 'Recebendo do ' + p.name : 'Enviando para o ' + p.name;
@@ -415,14 +416,50 @@
       bar.setAttribute('aria-valuenow', String(value));
     }
   }
+  // Sair da tela com músicas passando. No computador, elas seguem com a janela minimizada. No Android, o Chrome perde a internet
+  // uns 20 segundos depois de sair da tela e é congelado, a não ser que esteja tocando (docs/ARQUITETURA.md, 16.6).
+  function awayText() {
+    if (!u.ANDROID) return 'Deixe a Trilha aberta nos dois aparelhos.';
+    if (V.nativo?.keeps) return 'Você pode mudar de app ou apagar a tela: as músicas continuam passando.';
+    return 'Para mudar de app ou apagar a tela, deixe uma música tocando aqui. Sem ela, o Android para a transferência logo depois, e ela continua quando você voltar.';
+  }
+  // O Android parou a transferência com a Trilha fora da tela: quando ela continua, na volta, um aviso diz como evitar isso. Uma
+  // vez por abertura. O relógio parado é o sinal: com som, ou no app novo, ele não para.
+  const STOPPED = 90000;
+  let clock = 0, left = false, seen = 0, stalled = false, back = 0, mark = null, told = false;
+  const beat = () => {
+    stalled ||= Date.now() - seen > STOPPED;
+    seen = Date.now();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!u.ANDROID || V.nativo?.keeps || told) return;
+    clearInterval(clock);
+    if (document.hidden) {
+      left = !!transfer;
+      stalled = false;
+      seen = Date.now();
+      if (left) clock = setInterval(beat, 5000);
+    } else if (left) {
+      beat();
+      back = stalled ? Date.now() : 0;
+      mark = null;
+    }
+  });
+  function again(part) {
+    if (!back || told || document.hidden) return;
+    if (Date.now() - back > 180000) return void (back = 0);
+    const now = part.total + ' ' + part.bytes;
+    if (mark == null) mark = now;
+    if (mark === now) return; // ainda não passou nada desde a volta
+    told = true;
+    UI.toast('A transferência parou com a Trilha fora da tela e já continuou. Com uma música tocando, ela não para.', { ms: 9000 });
+  }
   async function progress() {
     if (!transfer) return UI.toast('A transferência já terminou.');
     const { id } = transfer;
     const result = await UI.dialog({
       title: 'Transferência de músicas', cls: 'sync-detail',
-      body: `<p></p><div class="meter" role="progressbar" aria-label="Progresso"><i></i></div><p class="pair-note">${receiving(transfer.session) && u.ANDROID
-        ? V.nativo?.receiving ? 'Você pode mudar de app. Mantenha a Trilha aberta nos dois aparelhos.' : 'O navegador pode pausar a transferência em segundo plano. Se isso acontecer, volte à Trilha para continuar.'
-        : 'Deixe a Trilha aberta nos dois aparelhos.'}</p>`,
+      body: `<p></p><div class="meter" role="progressbar" aria-label="Progresso"><i></i></div><p class="pair-note">${awayText()}</p>`,
       actions: [{ label: 'Parar', value: 'stop' }, { label: 'Fechar', primary: true }],
       onOpen(box, close) {
         detail = { id, box, close };

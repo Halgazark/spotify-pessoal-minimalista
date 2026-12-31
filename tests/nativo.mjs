@@ -251,6 +251,29 @@ await escrita.step('o que o app sabe fazer vem escrito na página, e não no nom
   ok(r.recebe === 'function' && r.envia === 'function' && !/trilha/i.test(r.ua), JSON.stringify(r));
 });
 await escrita.close();
+// A ponte 2.5 (o APK da Trilha 2.8.7) não deixa a página congelar com músicas passando. A tela só promete isso nela.
+for (const [ponte, segura] of [['2.2', false], ['2.5', true]]) {
+  const fora = await t.open(`ponte ${ponte}`, t.devices[PHONE], async (ctx) => {
+    await ctx.addInitScript((n) => (window.trilhaPonte = n), ponte);
+    await app(ctx);
+  });
+  await fora.step(segura ? 'sair da tela no meio de uma transferência: pode' : 'sair da tela no meio de uma transferência: só com uma música tocando', async () => {
+    ok((await fora.js(() => !!V.nativo.keeps)) === segura, 'V.nativo.keeps');
+    await fora.js(() => V.nativo.receiving(true, { envia: true, n: 3, total: 20 }));
+    const m = await fora.js(() => window.__app.last('recebendo'));
+    ok(m.ativo === true && m.envia === true && m.n === 3 && m.total === 20, JSON.stringify(m));
+    await fora.js(() => {
+      const p = { id: 'x', name: 'Computador', session: { recv: { n: 3, total: 20, bytes: 3, totalBytes: 20 }, sent: { n: 0, total: 0, bytes: 0, totalBytes: 0 } } };
+      V.sync.list = () => [p];
+      V.sync.ui.progress();
+    });
+    await fora.until(() => !document.getElementById('sync-progress').hidden, null, 'a porcentagem aparecer');
+    await fora.p.click('#sync-progress');
+    const texto = await fora.until(() => document.querySelector('.sync-detail .pair-note')?.textContent, null, 'abrir a transferência').then(() => fora.js(() => document.querySelector('.sync-detail .pair-note').textContent));
+    ok(segura ? /^Você pode mudar de app/.test(texto) : /deixe uma música tocando/.test(texto), texto);
+  });
+  await fora.close();
+}
 
 /* ---------- o QR do computador, lido pelo app ---------- */
 const pc = await t.open('computador', PC, local);

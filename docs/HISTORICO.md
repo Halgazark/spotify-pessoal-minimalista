@@ -2284,3 +2284,35 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 **Verificação.** `tests/conferencia.mjs` é nova: dois aparelhos de verdade, com a conferência ainda no meio, a Trilha fechada antes de ela terminar, uma playlist e uma curtida mudadas nesse intervalo, o mesmo arquivo dos dois lados e um celular que conecta logo depois de a pasta entrar. `tests/library.test.mjs` e `tests/sync.test.mjs` ganharam os mesmos casos, um por um. A passagem entre aparelhos foi testada também com um deles na 2.8.4, dos dois lados. A bateria inteira passou; as etapas de pasta vinculada, no Chrome de verdade, porque o Chromium de teste fecha sozinho nelas. Em `tests/regressao-252-extra.mjs`, a etapa N02 agora espera a conferência antes de comparar dois arquivos de mesmo tamanho.
 
 **O que não foi.** Uma coleção de milhares de músicas num HD de verdade, um celular de verdade e um iPhone.
+
+## Versão 2.8.7
+
+**O pedido.** "Gostaria que a transferência de música acontecesse mesmo com os apps em segundo plano."
+
+**O que se mediu antes de mexer.** A Trilha 2.8.4 (a 2.8.5 e a 2.8.6 não mudaram isso) passando músicas entre um computador e um Android simulado (16, com o Chrome 133, e 17, com o Chrome 149), com outro app na frente ou a tela apagada, e entre duas janelas minimizadas no Windows (Chrome e Edge 159):
+
+| Onde | Sem música tocando | Com uma música da Trilha tocando |
+| --- | --- | --- |
+| Computador, janela minimizada | Não parou em 8 min, mandando e recebendo ao mesmo tempo | O mesmo |
+| Chrome do Android (site, app instalado, APK 1.0.1) | Parou em 15 a 20 s, nos dois sentidos. O app inteiro congelou aos 47 s | Não parou em 5 e 6 min, nos dois sentidos, nem com a tela apagada |
+| APK 2.0 | Recebendo, a página congelou em 1 min no WebView 149 e em 5 no 133, com o serviço ligado; mandando, sem serviço até a 2.8.6, parou em 15 s | Não parou em 5 min |
+
+Em todos os casos, a transferência continuou sozinha na volta à tela, sem música perdida nem dobrada.
+
+**O que para a transferência no celular são três coisas, uma atrás da outra.** O Android tira a internet de um app fora da tela em uns 15 a 20 segundos e congela o app inteiro antes de um minuto. Um serviço em primeiro plano, com a notificação dele, evita as duas. A terceira é o próprio Chromium, que congela uma página escondida e sem som em 5 minutos, ou em 1 nas versões novas, mesmo com o serviço. Ele só não congela a que está tocando.
+
+**No site**
+
+- **O celular que manda músicas** também mantém o serviço do app de Android ligado. Antes, só o que recebia: mandando, parava em 15 segundos.
+- **Uma queda do Wi-Fi não desliga mais o serviço.** Quando o computador percebia a queda antes e já mandava uma oferta nova, o celular soltava o serviço entre uma conexão e outra, e fora da tela o Android não deixa ligá-lo de novo. Agora ele fica por até 10 minutos esperando a volta, também se o celular passar pelo 4G nesse meio-tempo, quando as músicas esperam. De volta ao Wi-Fi, a tentativa é na hora.
+- **Trocar de app logo depois de abrir** também conta: o serviço vale enquanto os dois ainda se acham e comparam as listas. E dura de uma conversa para a outra quando ainda há músicas novas sendo conferidas (2.8.6).
+- **No Chrome do Android,** a janela da transferência diz o que a mantém andando: uma música tocando. Quando ela parou fora da tela e continuou na volta, um aviso diz o mesmo, uma vez.
+- **"Mudar para o APK Android"** dizia que o app 2.0 recebe em segundo plano. Sem música tocando, não recebe: o guia agora diz o que funciona em cada um.
+
+**No app de Android** (`android/player`, 2.8.7, `versionCode` 6, ponte 2.5): enquanto músicas passam, a página não fica sabendo que saiu da tela (`Pagina.java`), e o Chromium não a congela. O aviso diz se o celular recebe ou envia, e quantas já foram. **O instalador ainda não existe:** falta compilar com a chave original (`android/LEIA-ME.md`).
+
+**O que ficou de fora, de propósito.** Tocar um áudio mudo, ou quase, para segurar o Chrome: o mudo não conta para ele, e qualquer som tomaria a vez do app que a pessoa está ouvindo, com mais gasto de bateria.
+
+**Verificação.** `tests/envio.mjs` ganhou cinco etapas, `tests/nativo.mjs` duas e `tests/conferencia.mjs` uma, e as de envio falham na versão anterior. A bateria inteira passou, também com a 2.8.6 em cada um dos lados; as etapas de pasta vinculada, no Chrome de verdade, porque o Chromium de teste fecha sozinho nelas. O app novo tem 124 testes e foi medido nos mesmos Androids simulados, sem música: recebendo e mandando, com outro app na frente, a tela apagada, a soneca profunda do Android e o Wi-Fi desligado por um minuto e meio no meio. Não parou, e depois do Wi-Fi continuou sozinho.
+
+**O que não foi.** Um celular de verdade, com a economia de bateria do fabricante, um Wi-Fi de casa, um iPhone e o Safari.
