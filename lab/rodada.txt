@@ -1,4 +1,2 @@
-# api alvo sentido cenario minutos extras (rodada 10)
-0 unidade x x 0 REF=claude/trilha-fundo
-0 testes nativo+conexao+segundo-plano+duas-copias x 0 REF=claude/trilha-fundo
-0 testes aparelhos x 0 REF=claude/trilha-fundo
+# api alvo sentido cenario minutos extras (rodada 11)
+0 testes nativo+todos:aparelhos x 0 REF=claude/trilha-fundo
