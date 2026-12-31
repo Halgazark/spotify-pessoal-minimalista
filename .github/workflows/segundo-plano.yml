@@ -41,6 +41,18 @@ jobs:
       - continue-on-error: true
         if: matrix.alvo == 'unidade'
         run: cd /tmp/ref/android && timeout 1500 ./gradlew :player:testDebugUnitTest 2>&1 | tail -60; python3 -c "import glob,xml.etree.ElementTree as E;r=[E.parse(f).getroot() for f in glob.glob('player/build/test-results/testDebugUnitTest/*.xml')];print('TESTES',sum(int(x.get('tests')) for x in r),'FALHAS',sum(int(x.get('failures'))+int(x.get('errors')) for x in r))"
+      # Os testes de tela da Trilha: nomes de tests/, juntos por "+".
+      - continue-on-error: true
+        if: matrix.alvo == 'testes'
+        env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, FIXTURES: /tmp/trilha-fixtures, LANG: C.UTF-8 }
+        run: |
+          sudo apt-get install -y -q ffmpeg >/dev/null; pip install -q mutagen pillow; cd /tmp/ref
+          python3 tests/make_fixtures.py /tmp/trilha-fixtures >/dev/null
+          for e in ${{ matrix.extra }}; do export "$e"; done
+          for t in $(echo "${{ matrix.sentido }}" | tr + ' '); do
+            f=${t%%:*}; g=; [ "$f" != "$t" ] && g=$(echo "${t#*:}" | tr , ' ')
+            timeout 1500 node tests/$f.mjs $g > /tmp/s.txt 2>&1; c=$?; grep -v pid= /tmp/s.txt | cut -c1-900 | tail -60; echo "RESULTADO $t codigo $c"
+          done; true
       - continue-on-error: true
         if: matrix.alvo == 'pc'
         run: SITE=/tmp/ref timeout 3000 node lab/pc.mjs ${{ matrix.sentido }} ${{ matrix.min }} 2>&1 | tee /tmp/s.txt
@@ -48,11 +60,11 @@ jobs:
         if: matrix.alvo == 'apk'
         run: cd /tmp/ref/android && ./gradlew -q :player:assembleDebug -Pendereco=http://localhost:8099/ 2>&1 | tail -20; ls -la player/build/outputs/apk/debug
       - continue-on-error: true
-        if: matrix.alvo != 'unidade' && matrix.alvo != 'pc'
+        if: matrix.alvo != 'unidade' && matrix.alvo != 'pc' && matrix.alvo != 'testes'
         timeout-minutes: 15
         run: bash lab/preparar.sh ${{ matrix.api }} </dev/null 2>&1 | cat
       - continue-on-error: true
-        if: matrix.alvo != 'unidade' && matrix.alvo != 'pc'
+        if: matrix.alvo != 'unidade' && matrix.alvo != 'pc' && matrix.alvo != 'testes'
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH SITE=/tmp/ref
           [ "${{ matrix.alvo }}" = apk ] && adb install -r /tmp/ref/android/player/build/outputs/apk/debug/player-debug.apk

@@ -1,6 +1,3 @@
 # api alvo sentido cenario minutos extras
-36 apk receber outro 8
-36 chrome receber outro 5
-36 unidade - - 0 REF=claude/trilha-fundo
-36 pc chrome - 8
-36 pc edge - 8
+- testes envio - 0 REF=claude/trilha-fundo
+- testes nativo+conexao - 0 REF=claude/trilha-fundo
