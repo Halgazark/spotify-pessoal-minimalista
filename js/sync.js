@@ -276,7 +276,27 @@
   // Músicas que este aparelho oferece a um par: guardadas aqui (cópia ou pasta vinculada), menos as
   // que vieram dele.
   // As que ainda vão ser conferidas (late) esperam: para o outro aparelho, é como se ainda estivessem entrando.
-  const offered = (t, pair) => !!t && !t.late && (t.src === 'blob' || t.src === 'handle') && t.from !== pair.id;
+  const owned = (t, pair) => !!t && (t.src === 'blob' || t.src === 'handle') && t.from !== pair.id;
+  const offered = (t, pair) => owned(t, pair) && !t.late;
+  // Essas que esperam: quantas e quanto ocupam, para o outro perguntar quais trazer já contando com elas (plan). fn e fb: as
+  // curtidas e as das playlists.
+  const unchecked = (pair) => [...L.tracks.values()].filter((t) => t.late && owned(t, pair));
+  function soon(pair) {
+    const inPl = new Set([...L.playlists.values()].flatMap((p) => p.ids));
+    const out = { n: 0, bytes: 0, fn: 0, fb: 0 };
+    for (const t of unchecked(pair)) {
+      const size = t.size || 0;
+      out.n++;
+      out.bytes += size;
+      if (t.liked || inPl.has(t.id)) out.fn++, (out.fb += size);
+    }
+    return out;
+  }
+  function cleanSoon(x) {
+    const n = (v) => (v > 0 && v < 1e16 ? Math.floor(v) : 0);
+    const r = { n: n(x?.n), bytes: n(x?.bytes), fn: n(x?.fn), fb: n(x?.fb) };
+    return r.n ? { ...r, fn: Math.min(r.fn, r.n), fb: Math.min(r.fb, r.bytes) } : { n: 0, bytes: 0, fn: 0, fb: 0 };
+  }
   function libHash(pair) {
     const ids = [];
     for (const t of L.tracks.values()) if (offered(t, pair)) ids.push(t.signature ? t.id + ':' + t.signature : t.id);
@@ -336,7 +356,11 @@
   V.on('checked', ({ last }) => {
     keyIdx = null;
     if (last) {
-      for (const p of S.pairs) p.need = true; // na próxima conexão, compara tudo
+      for (const p of S.pairs) {
+        p.need = true; // na próxima conexão, compara tudo
+        const s = live.get(p.id)?.session;
+        if (s) s.again = true; // a de agora pode já ter mandado o estado, sem elas (endSession)
+      }
       savePairs();
     }
     offer();
@@ -1999,10 +2023,16 @@
         s.hello = m;
         if (!s.initiator) greet(s);
         if (typeof m.lib === 'string') pair.peerLib = m.lib;
+        // Músicas que acabaram de entrar aqui, ainda por conferir: as primeiras já vão nesta conversa, e o outro fica sabendo
+        // quantas faltam. Com a lista vazia, ele acharia que não há nada a trazer, e não perguntaria.
+        await L.checkFirst(unchecked(pair).slice(0, 40).map((t) => t.id), 5000);
+        if (s.closed) return;
+        s.again = false;
         const st = await pack(await buildState(pair));
         sendBig(s, 'state', { z: st.z }, new Blob([st.bytes]));
+        const meta = { lib: libHash(pair), soon: soon(pair) };
         const man = await pack(manifest(pair));
-        sendBig(s, 'man', { z: man.z }, new Blob([man.bytes]));
+        sendBig(s, 'man', { z: man.z, ...meta }, new Blob([man.bytes]));
         return;
       }
       case 'get':
@@ -2023,7 +2053,7 @@
         // pasta vinculada sem permissão nesta sessão, o pedido para a pessoa permitir.
         s.sent.total = Math.max(0, Math.floor(+m.n || 0));
         s.sent.totalBytes = Math.max(0, +m.bytes || 0);
-        if (s.sent.total) await checkPerm(s);
+        if (s.sent.total || m.soon) await checkPerm(s);
         progress(s);
         return;
       case 'nocover':
@@ -2072,7 +2102,8 @@
     if (s.permAsked || !L.needsPermission) return;
     const roots = new Set((await L.needsPermission().catch(() => [])).map((r) => r.id));
     if (!roots.size) return;
-    for (const t of L.tracks.values()) if (t.src === 'handle' && roots.has(t.rootId) && offered(t, s.pair)) return askPerm(s);
+    // Nenhuma pedida, mas ele espera as que faltam conferir: só essas importam.
+    for (const t of s.sent.total ? L.tracks.values() : unchecked(s.pair)) if (t.src === 'handle' && roots.has(t.rootId) && owned(t, s.pair)) return askPerm(s);
   }
   // Um arquivo movido, trocado ou com defeito só dá erro na hora de ler. Confere antes de anunciar: o começo e
   // o fim dele; ou ele todo, se já falhou no meio de um envio (broken).
@@ -2131,6 +2162,8 @@
       case 'man':
         s.man = await unpack(bytes, b.meta.z);
         if (!Array.isArray(s.man)) s.man = [];
+        s.soon = cleanSoon(b.meta.soon);
+        if (s.hello && typeof b.meta.lib === 'string') s.hello.lib = s.pair.peerLib = b.meta.lib; // mudou desde o hello: esta lista já é a nova
         return plan(s);
       case 'cover':
         await takeCover(b.meta, bytes).catch((e) => (noRoom(s, e, 0), (s.wantCovers = [])));
@@ -2195,22 +2228,27 @@
     if (s.closed) return;
     if (!rule) {
       const w = wanted(s, 'nada');
-      if (!w.all.n) rule = 'tudo';
-      else if (S.ui.ask) {
+      const { n, bytes, fn, fb } = s.soon;
+      const all = { n: w.all.n + n, bytes: w.all.bytes + bytes };
+      if (all.n && S.ui.ask) {
         s.asking = true;
         tell();
         try {
-          rule = await S.ui.ask(pair, { all: w.all, favs: w.favs, free, from: pair.peer.name });
+          rule = await S.ui.ask(pair, { all, favs: { n: w.favs.n + fn, bytes: w.favs.bytes + fb }, soon: n, free, from: pair.peer.name });
         } finally {
           s.asking = false;
           s.last = Date.now();
         }
-      } else rule = 'tudo';
-      pair.rule = RULES.includes(rule) ? rule : 'nada';
-      savePairs();
+      } else if (all.n || !s.result.waits) rule = 'tudo';
+      // Senão, tudo o que há lá espera a conferência das daqui (wanted) e pode já estar aqui: pergunta depois dela, se faltar algo.
+      if (rule) {
+        pair.rule = RULES.includes(rule) ? rule : 'nada';
+        savePairs();
+      }
       tell();
       if (s.closed) return;
     }
+    if (s.soon.n && pair.rule !== 'nada') s.result.soon = s.soon.n;
     const w = wanted(s, pair.rule);
     let list = w.list;
     // No 4G as músicas esperam. Mas se os dois se acharam pelo roteador ou pelo cabo do próprio celular, nada
@@ -2239,7 +2277,7 @@
     s.want = list;
     s.recv.total = list.length;
     s.recv.totalBytes = list.reduce((a, x) => a + x.size, 0);
-    sendCtl(s, { t: 'plan', n: s.recv.total, bytes: s.recv.totalBytes });
+    sendCtl(s, { t: 'plan', n: s.recv.total, bytes: s.recv.totalBytes, ...(s.result.soon ? { soon: 1 } : {}) });
     // As capas vêm antes das músicas: até lá, ninguém as usa, e a limpeza não pode levar.
     for (const x of list) if (x.cover) s.held.add(x.cover);
     for (const p of pendArt.values()) if (p.v.cover) s.held.add(p.v.cover);
@@ -2458,7 +2496,7 @@
     if (ok && s.myDone) {
       renew(rt);
       pair.synced = Date.now();
-      pair.need = !!pair.retryListens;
+      pair.need = !!pair.retryListens || !!s.again;
       pair.bare = bare(pair);
       pair.peerNeed = false;
       if (complete && s.hello) {
@@ -2478,7 +2516,7 @@
     tell();
     if (s.stale && ok && s.myDone) setTimeout(() => live.get(pair.id) === rt && maybeSession(rt, false), 1000); // o pedido que chegou no meio
     if (!S.ui.done) return;
-    const res = { ok: !!(ok && s.myDone), why, recv: { ...s.recv }, sent: { ...s.sent }, result: { ...s.result }, net: s.net.opened ? null : netSummary(s) };
+    const res = { ok: !!(ok && s.myDone), why, recv: { ...s.recv }, sent: { ...s.sent }, result: { ...s.result, mine: unchecked(pair).filter((t) => L.isLate(t.id)).length }, net: s.net.opened ? null : netSummary(s) };
     if (why !== 'canal fechado' || res.ok) return S.ui.done(pair, res);
     // Conexão fechada no meio: se foi o "Parar" do outro aparelho, o aviso dele (pelo relay) chega
     // logo depois, e a tela diz que pausou lá em vez de "parou em…".
@@ -2750,7 +2788,7 @@
   };
   // Só para os testes (tests/sync.test.mjs).
   S._t = {
-    seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, makeBox, onBox, cleanPair, candKind, noteCands, netSummary, around, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted, settle, cleanFiles,
+    soon, cleanSoon, seal, open, pack, unpack, pairKeys, tkey, mapId, libHash, manifest, buildState, mergeState, applyOps, newFx, finish, makeBox, onBox, cleanPair, candKind, noteCands, netSummary, around, b64url, unb64url, takeTrack, takeCover, flushPendArt, wanted, settle, cleanFiles,
     get log() {
       return log;
     },

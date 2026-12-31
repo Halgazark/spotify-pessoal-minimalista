@@ -1289,5 +1289,25 @@ eq(['192.168.0.7', '10.1.2.3', '172.20.10.2', '172.40.0.1', '100.64.0.9', '8.8.8
   eq([duo('192.168.68.20', '192.168.71.31'), duo('192.168.7.20', '192.168.4.31'), duo('192.168.8.20', '192.168.9.31'), duo('10.0.1.5', '10.0.7.9'), duo('172.16.1.2', '172.16.9.9'), duo('10.0.1.5', '10.1.1.9'), duo('192.168.0.5', '10.0.0.9')], [false, false, true, null, null, true, true], 'dois roteadores: uma rede mesh é uma só, e em 10.x e 172.x, na dúvida, a tela não afirma');
 }
 
+/* ---------- as que faltam conferir, contadas para a pergunta do outro aparelho (2.8.6) ---------- */
+{
+  const a = await device('computador');
+  const { soon, cleanSoon, manifest } = a.sync._t;
+  const pa = pairOf('par', 'bbbb000000000002');
+  const add = (id, o) => T(a, { id, title: id, artists: ['Lua'], path: `m/${id}.mp3`, ...o });
+  add('ts1', { size: 10, signature: 'a'.repeat(64) });
+  add('ts2', { size: 20, late: 1 });
+  add('ts3', { size: 30, late: 1, liked: 5 });
+  add('ts4', { size: 40, late: 1 });
+  add('ts5', { size: 50, late: 1, from: pa.id }); // veio dele
+  add('ts6', { size: 60, late: 1, src: 'session' }); // não fica guardada aqui
+  a.lib.rebuild();
+  await a.lib.createPlaylist('Uma', ['ts4', 'ts1']);
+  eq([soon(pa), manifest(pa).map((x) => x[0])], [{ n: 3, bytes: 90, fn: 2, fb: 70 }, ['ts1']], 'por conferir: quantas, o tamanho, e as curtidas e das playlists');
+  const zero = { n: 0, bytes: 0, fn: 0, fb: 0 };
+  eq([undefined, null, 'x', { n: -1, bytes: 9 }, { n: 'a' }, { n: 2, bytes: 9, fn: 5, fb: 50 }, { n: 2.5, bytes: 1e30 }].map(cleanSoon),
+    [zero, zero, zero, zero, zero, { n: 2, bytes: 9, fn: 2, fb: 9 }, { n: 2, bytes: 0, fn: 0, fb: 0 }], 'o que o outro diz é conferido; uma versão antiga não diz nada');
+}
+
 console.log(fails ? `\n${fails} de ${checks} verificações falharam` : `sincronização: ${checks} verificações ok`);
 process.exit(fails ? 1 : 0);

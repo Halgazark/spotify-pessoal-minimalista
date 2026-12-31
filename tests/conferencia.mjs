@@ -94,4 +94,34 @@ await cel.step('os mesmos arquivos entram também no celular: ninguém os baixa 
 });
 await pc.close();
 await cel.close();
+
+// Quem adiciona uma pasta grande e já conecta o celular: a pergunta "Quais músicas trazer?" conta também com as que faltam conferir.
+// Sem isso, a lista chegava vazia, e ele passava a trazer tudo sem perguntar.
+for (const [nome, prontas, frase, opcao] of [
+  ['nenhuma conferida', 0, 'ainda está conferindo 5 músicas novas, que podem vir em seguida.', 'Até 5 músicas, '],
+  ['duas já conferidas', 2, 'tem 2 músicas que não estão aqui e ainda está conferindo outras 5, que podem vir em seguida.', 'Até 7 músicas, '],
+]) {
+  const pc = await t.open('computador novo', PC, prepare);
+  const cel = await t.open('celular novo', PHONE, prepare);
+  await cel.step(`conecta no meio da conferência, com ${nome}: pergunta o que trazer, com o total certo, e tudo vem`, async () => {
+    const add = (de, n) => pc.js(([L, de, n]) => V.lib.importEntries(L.slice(de, de + n).map((x, i) => ({ path: `Música/Rio/0${de + i + 1} ${x}.wav`, file: musica(de + i + 60, `0${de + i + 1} ${x}.wav`) }))), [LISTA, de, n]);
+    if (prontas) await add(0, prontas);
+    await pc.js(() => V.lib.checkFiles());
+    await pc.js(() => sessionStorage.setItem('teste-segura', '1'));
+    await add(prontas, 5);
+    ok((await pc.js(() => V.lib.late)) === 5, 'cinco deviam estar por conferir');
+    const q = await pc.js(async () => (await V.sync.invite()).url.split('#parear=')[1]);
+    await cel.js((q) => V.sync.join(q), q);
+    await cel.p.waitForSelector('.dlg h2:has-text("Quais músicas trazer?")', { timeout: 40000 });
+    const r = await cel.js(() => { const d = document.querySelector('.dlg:has([data-choice])'); return [d.querySelector('p').textContent, d.querySelector('[data-choice="tudo"] span').textContent]; });
+    ok(r[0].includes(frase) && r[1].startsWith(opcao), 'a pergunta: ' + r.join(' / '));
+    await cel.p.click('.dlg [data-choice="tudo"]');
+    await cel.until((n) => V.lib.tracks.size === (n || V.lib.tracks.size) && V.sync.list()[0].rule === 'tudo' && !V.sync.list()[0].session, prontas, 'vir o que já estava conferido', 60000);
+    await pc.js(() => sessionStorage.removeItem('teste-segura'));
+    await cel.until((n) => [...V.lib.tracks.values()].filter((x) => x.src !== 'demo').length === n, prontas + 5, 'vir o resto depois da conferência', 120000);
+    ok((await cel.js(() => V.lib.spare.size)) === 0, 'nenhuma dobrada');
+  });
+  await pc.close();
+  await cel.close();
+}
 await t.done();
