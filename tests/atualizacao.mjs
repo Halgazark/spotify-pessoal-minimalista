@@ -162,7 +162,8 @@ await Promise.all([
     is(await load({ offline: true, again: true }), 'B', 'sem internet');
   }),
   scenario('a internet cai, ou o service worker para, antes de a versão nova chegar toda: continua a guardada, inteira', async ({ s, load, is, js, stopWorker }) => {
-    s.slow = (f) => (/\/(ui|views|sync)\.js$/.test(f) ? 9000 : 0);
+    // Bem mais que o tempo das quatro aberturas daqui: a nova não pode terminar de chegar no meio delas.
+    s.slow = (f) => (/\/(ui|views|sync)\.js$/.test(f) ? 15000 : 0);
     is(await load(), 'A', 'com a rede lenta');
     is(await load({ offline: true }), 'A', 'sem internet, com a nova pela metade');
     is(await load({ again: true }), 'A', 'de novo com a rede lenta');
