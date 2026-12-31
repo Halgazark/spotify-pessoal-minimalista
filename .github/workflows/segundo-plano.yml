@@ -51,6 +51,7 @@ jobs:
           for e in ${{ matrix.extra }}; do export "$e"; done
           if [ -n "$ANTES" ]; then git fetch -q --depth=1 origin "$ANTES" && git worktree add -q /tmp/antes FETCH_HEAD && git -C /tmp/antes log -1 --format='antes: %h %s'; fi
           if [ -n "$JS" ]; then git fetch -q --depth=1 origin "$JS" && git checkout -q FETCH_HEAD -- js && git status --short | head; fi
+          if [ -n "$CHROME" ]; then google-chrome --version; cp $GITHUB_WORKSPACE/lab/rev-chrome.mjs tests/; timeout 1500 node tests/rev-chrome.mjs $(echo "${{ matrix.sentido }}" | tr + ' ') 2>&1 | tail -80; exit 0; fi
           for t in $(echo "${{ matrix.sentido }}" | tr + ' '); do
             f=${t%%:*}; g=; [ "$f" != "$t" ] && g=$(echo "${t#*:}" | tr , ' ')
             timeout 1500 node tests/$f.mjs $g > /tmp/s.txt 2>&1; c=$?; grep -v pid= /tmp/s.txt | cut -c1-900 | tail -60; echo "RESULTADO $t codigo $c"
