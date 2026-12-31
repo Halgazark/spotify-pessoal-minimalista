@@ -2280,6 +2280,6 @@ Cada jeito de avançar foi contado na 2.5.1, na 2.6 e na 2.7, com as mesmas doze
 - **Uma playlist mudada no outro aparelho antes de a música daqui ser reconhecida** se acerta na comparação seguinte. Antes, a música podia ficar faltando nela.
 - **Nada mudou de lugar no banco.** A ficha ganhou um campo a mais, que uma versão anterior ignora: dá para voltar.
 
-**Verificação.** VERIFICACAO
+**Verificação.** `tests/conferencia.mjs` é nova: dois aparelhos de verdade, com a conferência ainda no meio, a Trilha fechada antes de ela terminar, uma playlist e uma curtida mudadas nesse intervalo e o mesmo arquivo dos dois lados. `tests/library.test.mjs` e `tests/sync.test.mjs` ganharam os mesmos casos, um por um. A passagem entre aparelhos foi testada também com um deles na 2.8.4, dos dois lados. A bateria inteira passou; as etapas de pasta vinculada, no Chrome de verdade, porque o Chromium de teste fecha sozinho nelas. Em `tests/regressao-252-extra.mjs`, a etapa N02 agora espera a conferência antes de comparar dois arquivos de mesmo tamanho.
 
 **O que não foi.** Uma coleção de milhares de músicas num HD de verdade, um celular de verdade e um iPhone.
