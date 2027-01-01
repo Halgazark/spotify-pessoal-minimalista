@@ -906,23 +906,31 @@
     const top = $('#cd-print', body)?.scrollTop || 0;
     tug = 0;
     if (!$('.cd-leaf', paper) || !X.begin()) return null;
+    const was = X.rect(paper), puts = new DOMMatrix(getComputedStyle(paper).transform).e; // o que o dedo puxou ainda conta nele
     return () => {
       const MS = 420, o = { curve: X.EVEN };
-      const now = $('.cd-leaf', body), old = $('.cd-leaf', paper);
+      const open = body.firstElementChild, now = $('.cd-leaf', open), old = $('.cd-leaf', paper);
       ghost([paper], dir > 0 ? 4 : -1, home);
       $('.cd-left', paper).style.visibility = 'hidden';
       $('#cd-print', paper).scrollTop = top;
       const far = 'perspective(4200px) ';
       const over = [{ transform: far + 'rotateY(0deg)', opacity: 1 }, { transform: far + 'rotateY(-84deg)', opacity: 1, offset: .94 }, { transform: far + 'rotateY(-90deg)', opacity: 0 }];
+      // Com duas páginas, a da esquerda fica: o encarte inteiro desliza de onde estava até o lugar novo, e a folha vira com ele.
+      const is = X.rect(open), dx = was.left - puts - is.left, dy = was.top - is.top;
+      const wide = !!$('.cd-left', open).offsetWidth;
+      const along = (el, x, y, x1, y1) => wide && (pull || dx || dy) && X.move(el, [{ translate: `${x}px ${y}px` }, { translate: `${x1}px ${y1}px` }], 300);
+      along(open, dx + pull, dy, 0, 0);
+      along(paper, pull, 0, -dx, -dy);
       if (dir > 0) {
         X.move(old, over, MS, o);
-        if (pull) X.move(paper, [{ translate: pull + 'px 0' }, { translate: pull + 'px 0' }], MS);
-        X.move(now, [{ opacity: pull ? 0 : .8 }, { opacity: 1 }], pull ? 200 : 300);
+        if (pull && !wide) X.move(paper, [{ translate: pull + 'px 0' }, { translate: pull + 'px 0' }], MS);
+        X.move(now, [{ opacity: pull && !wide ? 0 : .8 }, { opacity: 1 }], pull && !wide ? 200 : 300);
       } else {
         // Quem vira é uma cópia. A página de verdade já está no lugar, sem aparecer, e um segundo toque nos botões dela vale.
-        const leaf = X.copy(body.firstElementChild), flat = $('#cd-print', body), print = $('#cd-print', leaf);
+        const leaf = X.copy(open), flat = $('#cd-print', body), print = $('#cd-print', leaf);
         ghost([leaf], 4);
         $('.cd-left', leaf).style.visibility = 'hidden';
+        along(leaf, dx + pull, dy, 0, 0);
         print.scrollTop = flat.scrollTop;
         // A letra pode chegar depois da página.
         const late = new MutationObserver(() => {
@@ -934,7 +942,7 @@
         X.move($('.cd-leaf', leaf), over.map(({ transform, opacity }, i) => ({ transform, opacity, offset: [1, .06, 0][i] })).reverse(), MS, o);
         X.move(now, [{ opacity: 0 }, { opacity: 0 }], MS);
         X.move(old, [{ opacity: 1 }, { opacity: .8, offset: .9 }, { opacity: 0 }], MS, o);
-        if (pull) X.move(paper, [{ translate: pull + 'px 0' }, { translate: '0px 0' }], 240);
+        if (pull && !wide) X.move(paper, [{ translate: pull + 'px 0' }, { translate: '0px 0' }], 240);
       }
       X.end();
     };
