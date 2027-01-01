@@ -1,11 +1,3 @@
-testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha +rev-288 pulos
 testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha +rev-288 itens
-testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha +rev-288 dois
-testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova +rev-288 pulos
-testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova +rev-288 itens
-testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova +rev-288 dois
-testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova avancar playlists
-testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova fluxo:uso ordem
-testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova modo-cd ouvir-cd passagens interrupcao
-testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova navegar inicio nativo equalizador
-testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova revisao-283 revisao-285 repetidas conferencia
+testes e1fe15d43213172c70d5076370ca258f6521ffc5 nova +rev-288 itens
+testes e1fe15d43213172c70d5076370ca258f6521ffc5 nova equalizador
