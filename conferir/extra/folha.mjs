@@ -38,8 +38,8 @@ await step('folha', async () => {
     await p.waitForTimeout(700);
     out.push(await js((n) => { const l = window.__log, up = +l.findLast((x) => /pointerup dragging/.test(x)).split(' ')[0], down = +l.findLast((x) => /pointerdown tracks/.test(x)).split(' ')[0]; return (down - up) + (l.filter((x) => /click tracks/.test(x)).length > n ? ' vale' : ' perdido'); }, n));
   }
+  console.log('FOLHA\n' + (await js(() => window.__log.slice(-20).join('\n'))));
   console.log('TOQUES ' + out.join(' | '));
-  console.log('FOLHA\n' + (await js(() => window.__log.join('\n'))));
   
 });
 await g.close();
