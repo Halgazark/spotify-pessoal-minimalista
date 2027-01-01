@@ -664,6 +664,78 @@
     go(pos, true, { ask: true, picked, wait: opts.wait });
   }
 
+  // As posições de uma sequência de números diferentes que já estão em ordem crescente, no maior número possível: as outras é que
+  // mudaram de lugar.
+  function inPlace(seq) {
+    const tails = [], prev = [];
+    seq.forEach((v, i) => {
+      let a = 0, b = tails.length;
+      while (a < b) {
+        const m = (a + b) >> 1;
+        if (seq[tails[m]] < v) a = m + 1;
+        else b = m;
+      }
+      prev[i] = a ? tails[a - 1] : -1;
+      tails[a] = i;
+    });
+    const out = new Set();
+    for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = prev[i]) out.add(i);
+    return out;
+  }
+  // O lugar de cada posição da lista na playlist (at). Uma música que não está nela fica com a que vem antes.
+  function ranks(c, list) {
+    const at = new Map();
+    list.forEach((id, k) => (at.has(id) ? at.get(id).push(k) : at.set(id, [k])));
+    const seen = new Map();
+    let last = -1;
+    return c.ids.map((id) => {
+      const k = at.get(id)?.[seen.get(id) || 0];
+      if (k === undefined) return last;
+      seen.set(id, (seen.get(id) || 0) + 1);
+      return (last = k);
+    });
+  }
+  /* A playlist que toca mudou de ordem, e o que vem a seguir muda junto (2.8.9, escolha da pessoa). was e now: as músicas dela, antes e agora.
+   * Uma música arrastada vale pelo lugar novo: abaixo da que toca, ainda vem; acima, não. Quando quem mudou de lugar foi a que toca, ou
+   * a playlist inteira foi ordenada, o que faltava ouvir continua vindo, na ordem nova, e o que já passou não volta.
+   * Não muda nada no aleatório, numa seleção da pessoa (own), nem numa lista que ela arrumou em "A seguir". */
+  function reorder(c, was, now) {
+    if (P.shuffle || c.own) return;
+    const [old, rank] = [ranks(c, was), ranks(c, now)];
+    const inBoth = new Set(now); // was e now têm as mesmas músicas
+    const next = c.order.slice(c.pos + 1);
+    if (next.some((i, k) => !inBoth.has(c.ids[i]) || (k && old[i] <= old[next[k - 1]]))) return; // arrumada à mão
+    const cur = c.order[c.pos] ?? -1;
+    const ahead = new Set(next);
+    if (cur >= 0 && inBoth.has(c.ids[cur]) && !P.over) {
+      const all = [...c.ids.keys()].filter((i) => inBoth.has(c.ids[i])).sort((a, b) => old[a] - old[b]);
+      const fixed = (list) => new Set([...inPlace(list.map((i) => rank[i]))].map((k) => list[k]));
+      const rest = all.filter((i) => i !== cur);
+      let [stay, others] = [fixed(all), fixed(rest)];
+      const self = others.size === stay.size; // tanto faz dizer que foi a que toca, ou outra, que mudou de lugar
+      if (self) stay = others;
+      const moved = rest.filter((i) => !stay.has(i));
+      // Mais de um terço fora do lugar não é uma arrastada: a playlist foi ordenada ou embaralhada.
+      if (moved.length <= Math.max(1, all.length / 3)) for (const i of moved) rank[i] > rank[cur] ? ahead.add(i) : ahead.delete(i);
+      // A vizinha de cima que passou para baixo, sem ter tocado: pode ter sido ela a arrastada, e então é para vir.
+      if (self) for (const i of rest) if (old[i] === old[cur] - 1 && rank[i] === rank[cur] + 1 && !c.past.includes(c.ids[i])) ahead.add(i);
+    }
+    const by = (a, b) => rank[a] - rank[b] || a - b;
+    const back = c.order.filter((i) => i !== cur && !ahead.has(i)).sort(by);
+    c.order = [...back, ...(cur >= 0 ? [cur] : []), ...[...ahead].sort(by)];
+    c.pos = cur >= 0 ? back.length : -1;
+    c.turn = 1; // a volta seguinte é a playlist como ela está (round)
+  }
+  // A lista na ordem da playlist, sem mexer no que toca nem no que vem a seguir: é a ordem que vale ao desligar o aleatório.
+  function settle(c, now) {
+    const rank = ranks(c, now);
+    const to = [...c.ids.keys()].sort((a, b) => rank[a] - rank[b] || a - b);
+    const put = [];
+    to.forEach((i, k) => (put[i] = k));
+    c.ids = to.map((i) => c.ids[i]);
+    c.order = c.order.map((i) => put[i]);
+  }
+
   // A playlist que está tocando, como ela estava da última vez que mudou: o que a pessoa puser nela depois entra no que
   // vem a seguir (no fim; no meio, se foi no meio dela, como ao desfazer; no aleatório, em qualquer lugar), e o que tirar sai.
   let inList = null;
@@ -687,8 +759,11 @@
     const has = new Set(c.ids);
     const put = inList.filter((id) => !old.has(id) && L.tracks.has(id) && !has.has(id));
     const name = L.playlists.get(c.src.id).name;
-    if (!put.length && !out.size && c.src.name === name) return;
+    const kept = [was.filter((id) => now.has(id)), inList.filter((id) => old.has(id))];
+    const mixed = kept[0].some((id, k) => id !== kept[1][k]);
+    if (!put.length && !out.size && !mixed && c.src.name === name) return;
     c.src = { ...c.src, name };
+    if (mixed) reorder(c, kept[0], kept[1]);
     const fresh = new Set(put);
     let end = inList.length;
     while (end && fresh.has(inList[end - 1])) end--;
@@ -708,6 +783,7 @@
       c.order.splice(p, 0, c.ids.push(id) - 1);
       if (p <= c.pos) c.pos++;
     }
+    if (!c.own && (put.length || mixed)) settle(c, inList);
     V.emit('queue');
     persist();
   });
@@ -778,6 +854,8 @@
       c.pos = -1;
       shed();
     }
+    if (c.turn && !P.shuffle) lineUp(c);
+    delete c.turn;
     c.pos = 0;
     if (P.shuffle) {
       // Um álbum que tocou inteiro começa de novo pela primeira música. Com "Repetir tudo", a volta é outro sorteio.
@@ -851,6 +929,7 @@
     if (!c) return null;
     let pos = dir > 0 ? findFrom(c.pos + 1, 1) : P.fromQueue ? c.pos : behind();
     if (dir > 0 && pos < 0 && P.repeat === 'all' && !P.shuffle) {
+      if (c.turn) return c.ids.find((id) => id !== c.bye && ok(id)) || null; // a volta seguinte é na ordem nova (round)
       pos = findFrom(0, 1);
       if (pos >= 0 && c.ids[c.order[pos]] === c.bye) pos = findFrom(pos + 1, 1); // ela não volta
     }
@@ -1016,6 +1095,7 @@
     const n = P.queue.length;
     if (from === to || ![from, to].every((i) => i >= 0 && i < ahead())) return;
     const c = P.ctx;
+    if (c && to >= n) delete c.turn; // arrumada à mão: vale a ordem da pessoa, também na volta seguinte
     const a = from >= n ? slot(from) : -1, b = to >= n ? slot(to) : -1;
     if (from < n) {
       const [id] = P.queue.splice(from, 1);

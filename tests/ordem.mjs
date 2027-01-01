@@ -5,7 +5,7 @@
 // toca uma vez só, e no fim ele para.
 //
 //   node tests/ordem.mjs
-//   node tests/ordem.mjs contas classica    só alguns grupos (contas, classica, rio, celular, tocando, aleatorio, remocao)
+//   node tests/ordem.mjs contas classica    só alguns grupos (contas, classica, rio, celular, tocando, aleatorio, remocao, reordenar)
 //   CAPTURAS=pasta node tests/ordem.mjs     guarda uma foto de cada etapa que falhar
 
 import { start, ok, PC, PHONE, COMPOSE } from './navegador.mjs';
@@ -893,7 +893,152 @@ async function remocao() {
   await g.close();
 }
 
-const groups = { contas, classica, rio, celular, tocando, aleatorio, remocao };
+/* =================== a playlist muda de ordem enquanto toca (2.8.9) =================== */
+// O que vem a seguir é o que está abaixo da música que toca, na ordem nova. Quando quem muda de lugar é a própria música que toca, ou
+// a playlist inteira é ordenada, o que faltava ouvir continua vindo. O aleatório e uma lista arrumada em "A seguir" não mudam.
+async function reordenar() {
+  for (const [label, opts] of [['playlist no computador', PC], ['playlist no celular', PHONE]]) {
+    const g = await t.open(label, opts);
+    const { js, step, p, until } = g;
+    // Letras no lugar dos títulos. abre: com os arquivos de verdade; sem eles, cada passo vem na hora.
+    const help = (abre) => js((abre) => {
+      const P = V.player;
+      const ids = V.lib.sorted([...V.lib.tracks.keys()], 'title').slice(0, 8);
+      const L = 'ABCDEFGH';
+      window.letra = (x) => L[ids.indexOf(x)] || '?';
+      window.id = (x) => ids[L.indexOf(x)];
+      if (!abre) V.lib.getFile = () => new Promise(() => {});
+      // Uma playlist com essas letras, tocando a da posição k.
+      window.toca = (letras, k, repeat = 'off') => {
+        P.setShuffle(false);
+        P.clearQueue();
+        while (P.repeat !== repeat) P.cycleRepeat();
+        for (const x of [...V.lib.playlists.values()]) if (x.name === 'Ordem') V.lib.deletePlaylist(x.id);
+        window.pl = V.lib.createPlaylist('Ordem', [...letras].map(id));
+        V.ui.playCtx('playlist:' + pl.id, { index: k });
+      };
+      window.leva = (x, para) => V.lib.movePlaylistItem(pl.id, pl.ids.indexOf(id(x)), para);
+      window.poe = (letras) => V.lib.setPlaylistIds(pl.id, [...letras].map(id));
+      window.ve = () => letra(P.current) + ' ' + P.upcoming(Infinity).next.map(letra).join('');
+      window.lista = () => pl.ids.map(letra).join('');
+    }, abre);
+    await help(true);
+    const see = async (want, msg) => eq(await js(() => ve()), want, msg);
+
+    await step('arrastar uma música muda a próxima: toca a que a playlist mostra, também depois de recarregar', async () => {
+      await js(() => toca('ABCD', 0));
+      await g.playing();
+      await js(() => leva('D', 1));
+      await see('A DBC', 'o que vem');
+      await js(() => V.player.pause());
+      await p.waitForTimeout(700);
+      const was = await js(() => V.player.upcoming(Infinity).next);
+      await p.reload();
+      await p.waitForSelector('html.ready', { timeout: 20000 });
+      eq(await js(() => V.player.upcoming(Infinity).next), was, 'depois de recarregar');
+      await js(() => V.player.next());
+      await until((id) => V.player.current === id && V.player.isPlaying(), was[0], 'tocar a D', COMPOSE);
+      await js(() => V.player.pause());
+    });
+    await help(false);
+    await step('com o dedo ou o teclado, na tela da playlist', async () => {
+      await js(() => (toca('ABCDE', 0), V.ui.go({ v: 'playlist', id: pl.id })));
+      await p.waitForSelector('.hero h1:text-is("Ordem")');
+      if (g.touches) {
+        await p.locator('.pl-hint').tap();
+        await p.waitForSelector('#mt-b .mt-grip');
+        await p.waitForTimeout(400);
+        const a = await p.locator('#mt-b .mt-grip').nth(1).boundingBox();
+        await g.swipe(a.x + 16, a.y + 22, a.x + 16, a.y + 22 + 125, { steps: 12, hold: 120 });
+        await until(() => lista() !== 'ABCDE', null, 'a B descer');
+        const l = await js(() => lista());
+        await see('A ' + l.slice(1), 'o que vem é o que a playlist mostra');
+        await p.locator('[data-mt="close"]').tap();
+      } else {
+        await p.locator('.tl .tr').nth(3).click({ position: { x: 200, y: 12 } });
+        await p.keyboard.press('Alt+ArrowUp');
+        await until(() => lista() === 'ABDCE', null, 'a D subir uma');
+        await see('A BDCE', 'o que vem');
+      }
+    });
+    await step('uma arrastada vale pelo lugar novo: para cima da que toca, não vem mais; desfazer devolve', async () => {
+      await js(() => (toca('ABCDE', 1), leva('D', 0)));
+      await see('B CE', 'a D foi para cima');
+      await js(() => poe('ABCDE'));
+      await see('B CDE', 'de volta');
+      await js(() => leva('A', 4));
+      await see('B CDEA', 'a A foi para o fim: vem de novo');
+    });
+    await step('arrastar a que toca, ou ordenar a playlist, não perde nem repete nada; a volta seguinte é a playlist como está', async () => {
+      await js(() => (toca('ABCDE', 1, 'all'), leva('B', 4)));
+      await see('B CDE', 'a B foi para o fim');
+      const walk = await js(() => Array.from({ length: 9 }, () => (V.player.next(), letra(V.player.current))).join(''));
+      eq(walk, 'CDE' + 'ACDEB' + 'A', 'o resto, e depois a volta na ordem nova');
+      await js(() => (toca('HCAGBFDE', 2), V.ui.sortPlaylist(pl.id, 'title')));
+      eq(await js(() => lista()), 'ABCDEFGH', 'em ordem');
+      await see('A BDEFG', 'tocando a A, com H e C já para trás');
+      await js(() => document.querySelector('.toast [data-act="toast"], .toast button').click());
+      await see('A GBFDE', 'desfazer');
+    });
+    await step('no fim da lista, sem repetir, ela fica pronta para recomeçar na ordem nova', async () => {
+      await js(() => (toca('ABC', 0), V.player.next(), leva('B', 0), V.player.next(), V.player.next(false)));
+      await see('B AC', 'de volta ao começo');
+    });
+    await step('no aleatório, o sorteio não muda; desligado, a lista segue a ordem nova', async () => {
+      await js(() => (toca('ABCDEFGH', 0), V.player.setShuffle(true)));
+      const was = await js(() => ve());
+      await js(() => poe('AHGFEDCB'));
+      await see(was, 'o sorteio');
+      await js(() => V.player.setShuffle(false));
+      await see('A HGFEDCB', 'sem ele');
+    });
+    await step('uma lista arrumada em "A seguir", uma seleção e a fila ficam como a pessoa deixou', async () => {
+      await js(() => (toca('ABCDE', 0), V.player.moveAhead(3, 0), leva('D', 1)));
+      await see('A EBCD', 'arrumada à mão');
+      await js(() => (toca('ABCDE', 0), V.player.removeAhead(1), leva('D', 1)));
+      await see('A DBE', 'só com uma tirada, segue a playlist, e a tirada não volta');
+      await js(() => (toca('ABCDE', 0), V.player.addToQueue([id('H')]), leva('D', 1)));
+      eq(await js(() => V.player.queue.map(letra).join('') + ' ' + ve()), 'H A DBCE', 'a fila vem antes');
+      await js(() => { toca('ABCDE', 0); V.player.playContext(['B', 'D', 'E'].map(id), 0, V.player.ctx.src, { own: true }); leva('E', 0); });
+      await see('B DE', 'a seleção');
+    });
+    await step('pôr, tirar e mudar a ordem de uma vez só, como chega do outro aparelho', async () => {
+      await js(() => (toca('ABCDE', 1), poe('AFBEDG')));
+      await see('B EDG', 'C saiu, G entrou no fim, e a F ficou para trás');
+      await js(() => (toca('ABCDE', 1), V.lib.removeFromPlaylist(pl.id, 1), leva('E', 0)));
+      await see('B ECD', 'a que toca já saiu da playlist: o que faltava vem na ordem nova');
+    });
+    await step('3 000 mudanças ao acaso: a lista fica inteira, e nada abaixo da que toca se perde', async () => {
+      const bad = await js(() => {
+        let r = 7;
+        const rnd = (n) => ((r = (r * 16807) % 2147483647) % n);
+        const P = V.player;
+        for (let i = 0; i < 300; i++) {
+          toca('ABCDEFGH'.slice(0, 2 + rnd(7)), 0);
+          for (let k = 0; k < 10; k++) {
+            const c = P.ctx, now = P.current;
+            const before = P.upcoming(Infinity).next;
+            const op = rnd(6);
+            if (op < 4) V.lib.movePlaylistItem(pl.id, rnd(pl.ids.length), rnd(pl.ids.length));
+            else if (op === 4) V.ui.sortPlaylist(pl.id, 'shuffle');
+            else if (P.upcoming(Infinity).next.length) P.next();
+            const next = P.upcoming(Infinity).next, at = (x) => pl.ids.indexOf(x);
+            const o = P.ctx.order;
+            if (new Set(o).size !== pl.ids.length || P.ctx.ids.join() !== pl.ids.join() || P.ctx.ids[o[P.ctx.pos]] !== P.current) return `${i}.${k}: a lista ficou torta`;
+            if (op < 5 && P.current !== now) return `${i}.${k}: trocou de música`;
+            if (next.some((x, j) => j && at(x) < at(next[j - 1]))) return `${i}.${k}: fora da ordem da playlist`;
+            if (op < 5 && before.some((x) => !next.includes(x) && at(x) > at(now))) return `${i}.${k}: perdeu uma que está abaixo`;
+          }
+        }
+        return '';
+      });
+      ok(!bad, bad);
+    });
+    await g.close();
+  }
+}
+
+const groups = { contas, classica, rio, celular, tocando, aleatorio, remocao, reordenar };
 const asked = process.argv.slice(2).filter((a) => groups[a]);
 const run = asked.length ? asked : Object.keys(groups);
 await Promise.all(run.map((k) => groups[k]()));
