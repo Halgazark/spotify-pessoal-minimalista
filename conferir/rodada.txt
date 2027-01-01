@@ -1,1 +1,22 @@
-testes 14e17e55eaf7269e0537b03bb2a3b1026502260b final ordem
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 ordem
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 revisao-288
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 conferencia atualizacao revisao-285
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 +rev-chrome e2e
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 +rev-chrome repetidas situacoes:pasta situacoes:android
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 situacoes:telas inicio
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 fluxo
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 encarte modo-cd
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 ouvir-cd passagens
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 verso estresse:300,41
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 segundo-plano letras navegar playlists
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 equalizador imagens nativo amigos
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 aparelhos
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 envio duas-copias
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 avancar
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 regressao-252
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 +rev-mostra regressao-252-extra
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 +rev-outros
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 +rev-misto dc0a234c54f98db32bcff8d846e8069304796e9b CELULAR aparelhos
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 c289 +rev-misto dc0a234c54f98db32bcff8d846e8069304796e9b COMPUTADOR aparelhos
