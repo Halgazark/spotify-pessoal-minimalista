@@ -227,6 +227,7 @@ await step('em Letras o verso só aparece no papel. Faixas, estante e A seguir r
   await tap('lyrics');
   await until(() => document.querySelector('#cd-print .cd-words.live'), null, 'a letra da faixa que toca');
   const first = await verse.isHidden() && await height() > before;
+  await until(() => !document.getAnimations().some((a) => a.id === 'flip'), null, 'o mini player desliza até o lugar novo');
   const play = await place('#fx-play');
   await tap('later');
   const next = await verse.isHidden() && await place('#fx-play') === play;
