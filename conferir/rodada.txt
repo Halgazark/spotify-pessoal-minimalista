@@ -1,7 +1,1 @@
-testes ae92d81bc5dbf68d7c3ad473729ed20cb5fd3bcb g288 revisao-288
-testes ae92d81bc5dbf68d7c3ad473729ed20cb5fd3bcb g288 +rev-mostra regressao-252-extra
-testes ae92d81bc5dbf68d7c3ad473729ed20cb5fd3bcb g288 conferencia letras revisao-285 revisao-283 tags.test
-testes ae92d81bc5dbf68d7c3ad473729ed20cb5fd3bcb g288 +rev-chrome e2e repetidas situacoes:pasta situacoes:android
-testes ae92d81bc5dbf68d7c3ad473729ed20cb5fd3bcb g288 +rev-importar
-testes ae92d81bc5dbf68d7c3ad473729ed20cb5fd3bcb g288 aparelhos
-testes ae92d81bc5dbf68d7c3ad473729ed20cb5fd3bcb g288 envio duas-copias
+testes dc0a234c54f98db32bcff8d846e8069304796e9b h288 +rev-chrome e2e
