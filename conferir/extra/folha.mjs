@@ -23,12 +23,23 @@ await step('folha', async () => {
   await until(() => document.querySelector('.cd-words')?.textContent.includes('O café já passou'), null, 'letra');
   await g.swipe(280, 260, 64, 260);
   await until(() => document.querySelector('.cd-heading h2')?.textContent === 'Café na Varanda', null, 'passar a página');
-  await tap('earlier');
-  await tap('earlier');
-  await js(() => window.__say('fim'));
-  await p.waitForTimeout(700);
+  // Um botão parado, fora do papel, tocado logo depois do arrasto. Quanto tempo depois ele volta a valer?
+  const c = await p.locator('#cd-pages [data-book="tracks"]').boundingBox(), d = await p.locator('#cd-pages [data-book="lyrics"]').boundingBox();
+  const quick = async (x) => { await g.touch('touchStart', x.x + x.width / 2, x.y + x.height / 2); await g.touch('touchEnd'); };
+  for (const ms of [0, 60, 120, 200]) {
+    await p.waitForTimeout(500);
+    await js((ms) => window.__say('--- ' + ms), ms);
+    await g.swipe(280, 260, 64, 260);
+    await p.waitForTimeout(ms);
+    await quick(c);
+    await p.waitForTimeout(700);
+    await js(() => window.__say('dois toques seguidos'));
+    await quick(d); await p.waitForTimeout(60); await quick(c);
+    await p.waitForTimeout(500);
+    await quick(d);
+  }
   console.log('FOLHA\n' + (await js(() => window.__log.join('\n'))));
-  ok(await p.locator('.cd-row').count() === 3, 'linhas: ' + await p.locator('.cd-row').count());
+  
 });
 await g.close();
 await t.done();

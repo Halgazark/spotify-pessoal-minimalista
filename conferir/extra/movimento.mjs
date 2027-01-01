@@ -264,6 +264,24 @@ await step('virar a página: a folha de antes vira pela lombada, a outra já est
   ok(turned(b), 'de volta às faixas: ' + say(b));
   await js(() => T.go());
   await still();
+  // Com duas páginas, a da esquerda não pula: o encarte desliza, também quando a altura dele muda com o mini player.
+  await p.setViewportSize({ width: 1000, height: 640 });
+  await wait(300);
+  for (const book of ['lyrics', 'tracks']) {
+    const d = await js((book) => {
+      const left = () => T.box(T.$('#cd-body .cd-left')), was = left();
+      T.press(`#cd-pages [data-book=${book}]`);
+      T.at(0);
+      const now = left();
+      T.at(420);
+      return { was, now, end: left() };
+    }, book);
+    ok(d.was.w > 100 && near(d.was, d.now, 1.5) && d.was.left === d.end.left, 'a página da esquerda: ' + say(d));
+    await js(() => T.go());
+    await still();
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
+  await wait(300);
   await js(() => V.fluxo.back());
   await still();
 });
