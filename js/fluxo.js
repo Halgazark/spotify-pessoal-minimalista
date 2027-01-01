@@ -477,6 +477,7 @@
       done = true;
       const back = same?.isConnected && spot(same);
       const from = back ? back.x : dir * far;
+      for (const a of same?.getAnimations() || []) a.cancel();
       same?.remove();
       X.move(disc, [{ transform: `translateX(${from}px)`, opacity: back ? back.seen : 0 }, { opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }], 440, { curve: [.2, .8, .25, 1] });
       X.move(light, Array.from({ length: 9 }, (_, i) => ({ rotate: X.lean(from * (1 - i / 8), 0) + 'deg' })), 440, { curve: [.2, .8, .25, 1] });

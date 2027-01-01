@@ -857,18 +857,25 @@
   // Abrir: a capa sai da caixa, cresce até o tamanho do papel e vira, como a primeira página dele. Fechar é o mesmo caminho,
   // ao contrário. Quem está no meio é o papel de verdade; a capa que vira e a tela que sai são cópias.
   const ART = ':is(.cover, .mosaic)';
+  // Uma cópia do que estava no meio da tela, à parte da página (X.veil): a tela nova tem as mesmas partes.
+  function film(nodes) {
+    const inner = document.createElement('div');
+    inner.className = 'cd-ghost whole';
+    inner.append(...nodes);
+    const el = X.veil(document.createElement('div'), inner);
+    el.className = 'cd-ghost';
+    return el;
+  }
   // home: o lugar que elas ocupavam, se ele mudou com a tela (em Letras, o papel é mais alto).
   function ghost(nodes, z, home = X.rect(body)) {
-    const el = document.createElement('div');
-    el.className = 'cd-ghost';
+    const el = film(nodes);
     el.style.zIndex = z;
     X.prop(X.at(el, home, book), book);
-    el.append(...nodes);
-    return el;
+    return el.veiled;
   }
   // Abrir e fechar depressa: o encarte volta do ponto em que estava (0 na caixa, 1 aberto), sem recomeçar da ponta (2.8.10).
   let folds = null; // a capa que vira
-  const folded = () => (folds?.playState === 'running' ? folds.effect.getComputedTiming().progress : null);
+  const folded = () => (X.going(folds) ? folds.effect.getComputedTiming().progress : null);
   function opening() {
     const at = folded();
     if (!X.begin({ hard: at != null })) return null;
@@ -902,10 +909,7 @@
     return () => {
       const MS = 420, o = { curve: X.EVEN };
       const now = $('.cd-leaf', body), old = $('.cd-leaf', paper);
-      const veil = document.createElement('div'), inner = document.createElement('div');
-      inner.className = 'cd-ghost whole';
-      inner.append(paper);
-      ghost([X.veil(veil, inner)], dir > 0 ? 4 : -1, home).veiled = inner;
+      ghost([paper], dir > 0 ? 4 : -1, home);
       $('.cd-left', paper).style.visibility = 'hidden';
       $('#cd-print', paper).scrollTop = top;
       const far = 'perspective(4200px) ';
@@ -999,16 +1003,14 @@
   }
   // Uma cópia do que está na Coleção, para sair de cena. all: com a caixa do meio.
   function gone(all) {
-    const old = document.createElement('div');
     const box = center();
-    old.className = 'cd-ghost';
-    if (box) old.style.setProperty('--size', box.offsetHeight + 'px');
     const top = $('#cd-print', body)?.scrollTop;
-    old.append(...[...body.children].map((el) => X.copy(el)));
-    for (const el of old.querySelectorAll('[inert]')) el.remove(); // a capa que ainda virava
+    const el = film([...body.children].map((x) => X.copy(x))), old = el.veiled;
+    if (box) el.style.setProperty('--size', box.offsetHeight + 'px');
+    for (const x of old.querySelectorAll('[inert]')) x.remove(); // a capa que ainda virava
     if (top) requestAnimationFrame(() => { const p = $('#cd-print', old); if (p) p.scrollTop = top; });
     if (!all) $('[data-offset="0"]', old).remove();
-    return old;
+    return el;
   }
   // A estante chega: a caixa do meio vem de trás, e as vizinhas, dos lados. Um encarte só sobe para o lugar dele.
   // on: a passagem já começou, e só ela se move.

@@ -17,6 +17,7 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const SOFT = [.25, .75, .2, 1]; // sai depressa e pousa devagar
   const EVEN = [.42, .12, .2, 1]; // para o que atravessa a tela
+  const going = (a) => !!a && a.playState !== 'idle' && a.playState !== 'finished';
   // Um palco: o que corre nele, as peças de cena e o que desfazer no fim. O do Modo CD está aqui; o da Clássica, em viagem.js. O que
   // começa num palco encerra só o que estava no meio nele mesmo. open: se o lugar está à vista. tail: em quantos ms as cópias de uma
   // passagem interrompida se apagam.
@@ -66,7 +67,7 @@
     }
     // Um toque para pular: o que falta corre em ms, sem corte.
     function hurry(ms) {
-      const live = run.filter((a) => a.playState === 'running' || a.pending);
+      const live = run.filter(going);
       const left = Math.max(0, ...live.map((a) => a.effect.getComputedTiming().endTime - (a.currentTime || 0)));
       if (left > ms) for (const a of live) a.updatePlaybackRate(left / ms);
     }
@@ -136,7 +137,7 @@
     const o = rect(fx), h = rect(deck);
     if (el.style.left) Object.assign(el.style, { left: parseFloat(el.style.left) + h.left - o.left + 'px', top: parseFloat(el.style.top) + h.top - o.top + 'px' });
     else at(el, h);
-    fx.insertBefore(el, $('#fx-stage'));
+    $('#fx-stage').after(el); // depois do disco de verdade: quem procura por .fx-cd acha esse
   }
   // Uma cópia do que está na tela. cloneNode não leva o desenho dos canvas nem espera as capas abrirem.
   function copy(el, but = '') {
@@ -189,7 +190,8 @@
     out.removeAttribute('id');
     out.classList.add('fx-echo');
     out.classList.toggle('all', all);
-    for (const el of fx.children) if (!el.inert && shown(el) && !(but && el.matches(but)) && (all || !el.matches('.fx-field, .fx-glow'))) out.append(copy(el, but));
+    // O que não aparece vai assim mesmo, para o resto ficar no lugar. Da estante, só a caixa: ela pesa, e não empurra ninguém.
+    for (const el of fx.children) if (!el.inert && shown(el) && (all || !el.matches('.fx-field, .fx-glow'))) out.append(but && el.id === 'fx-book' && el.matches(but) ? el.cloneNode(false) : copy(el, but));
     for (const el of live) delete el.dataset.was;
     for (const el of out.querySelectorAll('[inert]')) el.remove();
     for (const el of out.querySelectorAll('[data-was]')) el.style.cssText += ';' + el.dataset.was;
@@ -327,5 +329,5 @@
   // O CSS das cópias fica pronto com o Modo CD já aberto, e não no primeiro toque.
   V.on('fluxo', (on) => on && (window.requestIdleCallback || setTimeout)(dye));
 
-  V.passagens = { stage, begin, stop, hurry, seek, when, busy, after, later, move, fade, end, rect, onto, prop, at, copy, veil, echo, away, disc, spots, ride, lean, tray, card, settle, tap, EVEN };
+  V.passagens = { stage, begin, stop, hurry, seek, when, going, busy, after, later, move, fade, end, rect, onto, prop, at, copy, veil, echo, away, disc, spots, ride, lean, tray, card, settle, tap, EVEN };
 })();

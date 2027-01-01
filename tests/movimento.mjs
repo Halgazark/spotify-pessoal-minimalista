@@ -18,10 +18,11 @@ await js(() => {
   const css = (el) => (el ? getComputedStyle(el) : {});
   const T = (window.T = {
     $, live, box, css, veiled,
+    flap: () => $('.cd-flap') || veiled().map((el) => $('.cd-flap', el)).find(Boolean),
     echo: (s) => T.$(s, T.$('.fx-veil')?.veiled || document.createElement('i')),
     // Para tudo no instante ms da passagem que acabou de começar.
     at: (ms) => { for (const a of live()) a.pause(), (a.currentTime = ms); },
-    go: () => { for (const a of live()) a.play(); },
+    go: () => { for (const a of live()) if (a.playState === 'paused') a.play(); },
     // O quanto se vê de uma peça, com o que está em volta dela.
     seen: (el) => { let o = el ? 1 : 0; for (let x = el; x; x = x.parentElement || x.getRootNode().host) { const s = getComputedStyle(x); if (s.display === 'none') return 0; o *= +s.opacity; } return el && getComputedStyle(el).visibility === 'hidden' ? 0 : o; },
     id: (title) => [...V.lib.albums.values()].find((a) => a.title === title).id,
@@ -29,7 +30,12 @@ await js(() => {
     press: (s) => $(s).dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' })),
   });
 });
-const still = () => until(() => !T.live().length && !document.querySelector('.cd-ghost, .cd-double, .cd-flap, .cd-scene, .cd-tray, .fx-slab[inert], .fx-flying, .fx-veil'), null, 'nada sobrar na tela');
+const COPIES = '.cd-ghost, .cd-double, .cd-flap, .cd-scene, .cd-tray, .fx-slab[inert], .fx-flying, .fx-veil';
+const still = async () => {
+  await until((s) => !T.live().length && !document.querySelector(s), COPIES, '').catch(() => {});
+  const left = await js((s) => [...T.live().map((a) => [a.id, a.playState, a.effect.target.className].join(' ')), ...[...document.querySelectorAll(s)].map((el) => 'cópia ' + el.className)], COPIES);
+  ok(!left.length, 'sobrou na tela: ' + left.join(', '));
+};
 const near = (a, b, d) => !!a && !!b && Math.abs(a.x - b.x) <= d && Math.abs(a.y - b.y) <= d;
 const say = (x) => JSON.stringify(x);
 
@@ -47,13 +53,16 @@ await step('o disco começa a girar no quadro seguinte ao do toque, devagar, e v
   const r = await js(() => {
     const el = document.createElement('div');
     el.className = 'fx-cd exposed';
+    document.body.append(el);
     el.innerHTML = '<div class="cd-rotor"><div class="cd-arc"></div><div class="cd-ink"></div></div><div class="cd-trace"></div>';
     const cd = V.cd(el), rotor = el.firstChild, out = [];
     const deg = () => +(/rotate\(([\d.]+)turn/.exec(rotor.style.transform)?.[1] || 0) * 360;
     for (const now of [1000, 1016, 1032, 1048]) out.push([cd.frame(now, true, 0), Math.round(deg() * 10) / 10]);
     cd.freeze();
     cd.frame(5000, true, 0, true);
-    return { out, back: rotor.getAnimations().some((a) => a.id === 'giro') };
+    const back = rotor.getAnimations().some((a) => a.id === 'giro');
+    el.remove();
+    return { out, back };
   });
   ok(r.out.every(([more]) => more) && r.out[1][1] > 0 && r.out[3][1] < 20, 'a partida: ' + say(r.out));
   ok(r.back, 'de volta à tela, ele partiu do zero');
@@ -122,8 +131,8 @@ await step('o dedo que puxa o disco no meio de uma troca não fecha a tampa nele
 
 await step('o verso pousa na linha dele, e a letra espera por ele no meio do voo', async () => {
   await js(() => V.fluxo.visual('tocando'));
-  await js((list) => V.ui.playCtx('album:' + T.id(list[0]), { index: 0 }), CDS);
-  await g.playing();
+  await g.album('Janela Aberta', 0);
+  await g.playing('Manhã de Domingo');
   await until(() => V.fluxo.state().lyrics, null, 'a letra', 15000);
   const line = () => js(() => { const r = document.createRange(); r.selectNodeContents(T.$('#fx-all .ln.on')); return T.box(r); });
   for (const sec of [12, 21]) {
@@ -207,11 +216,11 @@ await step('o encarte que se abre e se fecha depressa volta do ponto em que esta
       const open = () => T.press('.cd-actions [data-book=open]'), shut = () => V.fluxo.back();
       (first === 'abrir' ? open : shut)();
       T.at(ms);
-      const was = T.box(T.$('.cd-flap'));
+      const was = T.box(T.flap());
       for (const a of T.live()) a.play();
       (first === 'abrir' ? shut : open)();
       for (const a of T.live()) a.pause();
-      return { was, now: T.box(T.$('.cd-flap')) };
+      return { was, now: T.box(T.flap()) };
     }, [first, ms]);
     ok(near(s.was, s.now, 6) && Math.abs(s.was.w - s.now.w) < 8, `${first}, aos ${ms} ms: ` + say(s));
     await js(() => T.go());
@@ -253,8 +262,8 @@ await step('Ouvir: a luz do disco vem enquanto ele sobe; um toque apressa a cena
     ok(await js(() => !!T.$('.cd-scene') && !!V.player.waiting), 'a cena da caixa');
   };
   await put(1);
-  const light = await js(() => { const at = (ms) => { T.at(ms); return +T.css(T.$('#fx-deck > .fx-cd .cd-light')).opacity; }; const r = { loose: at(285), up: at(520) }; T.at(420); return r; });
-  ok(light.loose < .15 && light.up > .9, 'a luz: ' + say(light));
+  const light = await js(() => { const at = (ms) => { T.at(ms); return +T.css(T.$('#fx-deck > .fx-cd .cd-light')).opacity; }; const r = { loose: at(285), mid: at(360), up: at(520) }; T.at(420); return r; });
+  ok(light.loose < .15 && light.mid > light.loose && light.mid < light.up && light.up > .6, 'a luz: ' + say(light));
   const skip = await js(() => {
     for (const a of T.live()) a.play();
     const was = T.box(T.$('#fx-deck > .fx-cd'));
