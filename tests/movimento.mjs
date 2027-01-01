@@ -265,7 +265,7 @@ await step('virar a página: a folha de antes vira pela lombada, a outra já est
   await js(() => T.go());
   await still();
   // Com duas páginas, a da esquerda não pula: o encarte desliza, também quando a altura dele muda com o mini player.
-  await p.setViewportSize({ width: 1000, height: 640 });
+  await p.setViewportSize({ width: 1200, height: 900 });
   await wait(300);
   for (const book of ['lyrics', 'tracks']) {
     const d = await js((book) => {
@@ -276,7 +276,7 @@ await step('virar a página: a folha de antes vira pela lombada, a outra já est
       T.at(420);
       return { was, now, end: left() };
     }, book);
-    ok(d.was.w > 100 && near(d.was, d.now, 1.5) && d.was.left === d.end.left, 'a página da esquerda: ' + say(d));
+    ok(d.was.w > 100 && Math.abs(d.was.top - d.now.top) < 1.5 && Math.abs(d.was.left - d.now.left) < 1.5 && Math.abs(d.end.top - d.now.top) > 4, 'a página da esquerda: ' + say(d));
     await js(() => T.go());
     await still();
   }
@@ -300,7 +300,7 @@ await step('Ouvir: a luz do disco vem enquanto ele sobe; um toque apressa a cena
   const light = await js(() => { const at = (ms) => { T.at(ms); return +T.css(T.$('#fx-deck > .fx-cd .cd-light')).opacity; }; const r = { loose: at(285), mid: at(360), up: at(520) }; T.at(420); return r; });
   ok(light.loose < .15 && light.mid > light.loose && light.mid < light.up && light.up > .6, 'a luz: ' + say(light));
   const skip = await js(async () => {
-    for (const a of T.live()) a.play();
+    T.go();
     const was = T.box(T.$('#fx-deck > .fx-cd'));
     T.press('#fx-title');
     const s = { scene: !!T.$('.cd-scene'), was, now: T.box(T.$('#fx-deck > .fx-cd')), waiting: V.player.waiting };

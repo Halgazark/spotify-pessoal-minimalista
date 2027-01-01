@@ -208,6 +208,7 @@ await step('abre, lê e folheia sem trocar a música. Voltar devolve a estante d
   await g.swipe(280, 260, 64, 260);
   await until(() => document.querySelector('.cd-heading h2')?.textContent === 'Café na Varanda', null, 'passar a página');
   ok(await p.locator('.cd-heading h2').textContent() === 'Café na Varanda' && await p.locator('.cd-leaf footer span').textContent() === '2 de 3', 'folhear');
+  await p.waitForTimeout(400); // o navegador não dá clique para um toque colado no fim de um arrasto
   ok(await js(id => V.player.current === id, playing), 'troca durante leitura');
   await tap('earlier');
   await tap('earlier');
