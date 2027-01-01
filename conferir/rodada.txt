@@ -1,2 +1,11 @@
-testes 51b7f56ea261d01e96a694d6bfd06af030912db3 p1 +rev-pulos 120 10
-testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 p1 +rev-pulos 120 10
+testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha +rev-288 pulos
+testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha +rev-288 itens
+testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha +rev-288 dois
+testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova +rev-288 pulos
+testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova +rev-288 itens
+testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova +rev-288 dois
+testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova avancar playlists
+testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova fluxo:uso ordem
+testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova modo-cd ouvir-cd passagens interrupcao
+testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova navegar inicio nativo equalizador
+testes c44ea94b1127192f85fd8e5742c7c6e5db9f1814 nova revisao-283 revisao-285 repetidas conferencia
