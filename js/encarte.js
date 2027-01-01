@@ -919,7 +919,20 @@
         if (pull) X.move(paper, [{ translate: pull + 'px 0' }, { translate: pull + 'px 0' }], MS);
         X.move(now, [{ opacity: pull ? 0 : .8 }, { opacity: 1 }], pull ? 200 : 300);
       } else {
-        X.move(now, over.map(({ transform, opacity }, i) => ({ transform, opacity, offset: [1, .06, 0][i] })).reverse(), MS, o);
+        // Quem vira é uma cópia. A página de verdade já está no lugar, sem aparecer, e um segundo toque nos botões dela vale.
+        const leaf = X.copy(body.firstElementChild), flat = $('#cd-print', body), print = $('#cd-print', leaf);
+        ghost([leaf], 4);
+        $('.cd-left', leaf).style.visibility = 'hidden';
+        print.scrollTop = flat.scrollTop;
+        // A letra pode chegar depois da página.
+        const late = new MutationObserver(() => {
+          print.replaceChildren(...[...flat.childNodes].map((el) => el.cloneNode(true)));
+          print.scrollTop = flat.scrollTop;
+        });
+        late.observe(flat, { childList: true, subtree: true, attributes: true });
+        X.after(() => late.disconnect());
+        X.move($('.cd-leaf', leaf), over.map(({ transform, opacity }, i) => ({ transform, opacity, offset: [1, .06, 0][i] })).reverse(), MS, o);
+        X.move(now, [{ opacity: 0 }, { opacity: 0 }], MS);
         X.move(old, [{ opacity: 1 }, { opacity: .8, offset: .9 }, { opacity: 0 }], MS, o);
         if (pull) X.move(paper, [{ translate: pull + 'px 0' }, { translate: '0px 0' }], 240);
       }

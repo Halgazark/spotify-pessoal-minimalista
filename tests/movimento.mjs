@@ -21,8 +21,9 @@ await js(() => {
     flap: () => $('.cd-flap') || veiled().map((el) => $('.cd-flap', el)).find(Boolean),
     echo: (s) => T.$(s, T.$('.fx-veil')?.veiled || document.createElement('i')),
     // Para tudo no instante ms da passagem que acabou de começar.
-    at: (ms) => { for (const a of live()) a.pause(), (a.currentTime = ms); },
-    go: () => { for (const a of live()) if (a.playState === 'paused') a.play(); },
+    at: (ms) => { for (const a of (T.held = live())) a.pause(), (a.currentTime = ms); },
+    // Também as peças que a tela refez nesse meio-tempo: document.getAnimations() não as vê mais.
+    go: () => { for (const a of new Set([...(T.held || []), ...live()])) if (a.playState === 'paused') a.play(); T.held = null; },
     // O quanto se vê de uma peça, com o que está em volta dela.
     seen: (el) => { let o = el ? 1 : 0; for (let x = el; x; x = x.parentElement || x.getRootNode().host) { const s = getComputedStyle(x); if (s.display === 'none') return 0; o *= +s.opacity; } return el && getComputedStyle(el).visibility === 'hidden' ? 0 : o; },
     id: (title) => [...V.lib.albums.values()].find((a) => a.title === title).id,
@@ -245,8 +246,22 @@ await step('virar a página: a folha de antes vira pela lombada, a outra já est
   ok(s.mid.w < s.was.leaf.w * .97 && s.mid.seen > .9 && s.mid.under > .7, 'no meio: ' + say(s.mid));
   await js(() => T.go());
   await still();
-  const b = await js(() => { T.press('#cd-pages [data-book=tracks]'); T.at(30); const now = T.$('#cd-body .cd-leaf'), old = T.$('.cd-leaf', T.$('.cd-ghost').veiled); return { now: T.box(now).w, old: T.box(old)?.w, seen: T.seen(old) }; });
-  ok(b.now < b.old * .3 && b.seen > .9, 'para trás, a anterior volta por cima: ' + say(b));
+  // Para trás: quem volta por cima é uma cópia, e a página de verdade já responde embaixo dela.
+  const back = (book) => js((book) => {
+    T.press(`#cd-body [data-book=${book}], #cd-pages [data-book=${book}]`);
+    T.at(30);
+    const [old, now] = T.veiled().map((el) => T.$('.cd-leaf', el)), b = T.$('#cd-body [data-book=earlier]'), at = T.box(b);
+    return { now: T.box(now)?.w, old: T.box(old)?.w, seen: T.seen(old), same: T.$('#cd-print', now)?.textContent === T.$('#cd-print').textContent, hit: !b || document.elementFromPoint(at.x, at.y)?.closest('button') === b };
+  }, book);
+  const turned = (b) => b.now < b.old * .3 && b.seen > .9 && b.same && b.hit;
+  await js(() => T.press('#cd-body [data-book=later]'));
+  await still();
+  const c = await back('earlier');
+  ok(turned(c), 'para trás, a anterior volta por cima: ' + say(c));
+  await js(() => T.go());
+  await still();
+  const b = await back('tracks');
+  ok(turned(b), 'de volta às faixas: ' + say(b));
   await js(() => T.go());
   await still();
   await js(() => V.fluxo.back());
@@ -255,13 +270,15 @@ await step('virar a página: a folha de antes vira pela lombada, a outra já est
 
 await step('Ouvir: a luz do disco vem enquanto ele sobe; um toque apressa a cena sem cortar; voltar no meio dela também não corta', async () => {
   const put = async (k) => {
-    await js((title) => (V.fluxo.visual('encarte'), V.fluxo.encarte.pick('album:' + T.id(title), false)), CDS[k]);
+    await js((id) => (V.fluxo.visual('encarte'), V.fluxo.encarte.pick('album:' + id, false)), others[k]);
     await wait(400);
     await still();
-    await js(() => T.press('.cd-actions [data-book=load]'));
-    ok(await js(() => !!T.$('.cd-scene') && !!V.player.waiting), 'a cena da caixa');
+    const s = await js(() => (T.press('.cd-actions [data-book=load]'), { scene: !!T.$('.cd-scene'), waiting: !!V.player.waiting }));
+    ok(s.scene && s.waiting, 'a cena da caixa: ' + say(s));
   };
-  await put(1);
+  // O CD que já está no aparelho não tem cena.
+  const others = await js((list) => list.map(T.id).filter((id) => id !== V.lib.albumOf.get(V.player.current)), CDS);
+  await put(0);
   const light = await js(() => { const at = (ms) => { T.at(ms); return +T.css(T.$('#fx-deck > .fx-cd .cd-light')).opacity; }; const r = { loose: at(285), mid: at(360), up: at(520) }; T.at(420); return r; });
   ok(light.loose < .15 && light.mid > light.loose && light.mid < light.up && light.up > .6, 'a luz: ' + say(light));
   const skip = await js(() => {
@@ -272,7 +289,7 @@ await step('Ouvir: a luz do disco vem enquanto ele sobe; um toque apressa a cena
   });
   ok(skip.scene && !skip.waiting && near(skip.was, skip.now, 3) && skip.left < 260, 'o toque para pular: ' + say(skip));
   await still();
-  await put(2);
+  await put(1);
   const back = await js(() => {
     T.at(430);
     const was = T.box(T.$('.cd-scene > .cd-base'));
