@@ -1,2 +1,1 @@
 testes 72c3c71811f404367e2c9407dd8260f9784ffa0a n9 +motor2 webkit
-testes 72c3c71811f404367e2c9407dd8260f9784ffa0a n9 +motor2 chromium

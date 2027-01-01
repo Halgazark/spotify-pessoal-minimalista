@@ -11,27 +11,20 @@ const g = await t.open('celular', { hasTouch: true, viewport: { width: 390, heig
 const r = await g.js(async () => {
   const out = {};
   V.ui.settings.visual = 'encarte'; V.fluxo.show(true); await V.u.sleep(900);
-  out.ua = navigator.userAgent;
-  const from = document.styleSheets[0];
-  out.href = from.href; out.n = from.cssRules.length;
-  const full = (all, q, to) => `url(${q}${new URL(to, from.href).href}${q})`;
-  const text = [...from.cssRules].map((r) => r.cssText).join('\n').replace(/url\(("?)(?!data:|#)([^")]+)\1\)/g, full);
-  const s = new CSSStyleSheet(); try { s.replaceSync(text); } catch (e) { out.erro = String(e); }
-  out.m = s.cssRules.length;
-  const lost = []; let j = 0;
-  for (let i = 0; i < from.cssRules.length && lost.length < 12; i++) { const a = from.cssRules[i], b = s.cssRules[j]; if (b && a.cssText === b.cssText) j++; else if (b && a.selectorText === b.selectorText) { lost.push('diferente: ' + a.cssText.slice(0, 160) + ' => ' + b.cssText.slice(0, 160)); j++; } else lost.push('perdida: ' + a.cssText.slice(0, 200)); }
-  out.lost = lost;
-  const host = document.createElement('div'); document.querySelector('#fx').append(host);
-  const el = document.createElement('div'); el.className = 'cd-ghost whole'; el.innerHTML = '<div class="cd-spread"><div class="cd-left"></div><section class="cd-leaf">x</section></div>';
-  V.passagens.veil(host, el);
-  const st = (x) => { const c = getComputedStyle(x); return [c.display, c.position, c.width, c.backgroundColor, c.fontFamily].join(' | '); };
-  out.own = [st(el), st(el.firstChild), st(el.firstChild.lastChild)];
-  const h2 = document.createElement('div'); document.querySelector('#fx').append(h2); const root = h2.attachShadow({ mode: 'closed' }); const e2 = el.cloneNode(true); root.append(e2); root.adoptedStyleSheets = [s];
-  out.depois = [st(e2), st(e2.firstChild), st(e2.firstChild.lastChild)];
-  await V.u.sleep(300);
-  out.maisTarde = [st(el), st(e2)];
-  const h3 = document.createElement('div'); document.querySelector('#fx').append(h3); const r3 = h3.attachShadow({ mode: 'open' }); const sty = document.createElement('style'); const t0 = performance.now(); sty.textContent = text; const e3 = el.cloneNode(true); r3.append(sty, e3); out.style = [st(e3), st(e3.firstChild)]; out.styleMs = performance.now() - t0;
-  out.disabled = [from.disabled, s.disabled, s.media?.mediaText];
+  const st = (x) => { const c = getComputedStyle(x); return [c.display, c.position, c.width, c.backgroundColor].join(' | '); };
+  const mk = () => { const el = document.createElement('div'); el.className = 'cd-ghost whole'; el.innerHTML = '<div class="cd-spread"><div class="cd-left"></div><section class="cd-leaf">x</section></div>'; return el; };
+  const see = async (nome, el) => { const l = el.firstChild.lastChild; out[nome] = [st(el), st(l)]; await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); out[nome].push('depois: ' + st(el), st(l)); };
+  { const el = mk(), host = V.passagens.veil(document.createElement('div'), el); document.querySelector('#fx').append(host); await see('solto e depois posto', el); host.shadowRoot; }
+  { const el = mk(), host = document.createElement('div'); document.querySelector('#fx').append(host); V.passagens.veil(host, el); await see('posto antes', el); document.querySelector('#fx-book').append(host); await see('posto antes e mudado de lugar', el); }
+  { const el = mk(), host = V.passagens.veil(document.createElement('div'), el); host.className = 'cd-ghost'; V.passagens.prop(V.passagens.at(host, V.passagens.rect(document.querySelector('#cd-body')), document.querySelector('#fx-book')), document.querySelector('#fx-book')); await see('como no encarte', el); host.remove(); }
+  const book = document.querySelector('#fx-book');
+  document.querySelector('.cd-actions [data-book=open]').click(); await V.u.sleep(900);
+  document.querySelector('#cd-pages [data-book=lyrics]').click();
+  const gs = [...document.querySelectorAll('.cd-ghost')]; out.copias = gs.length;
+  const leaf = gs[0]?.veiled?.querySelector('.cd-leaf'); out.virando = leaf && [st(gs[0].veiled), st(leaf.parentNode), st(leaf)];
+  await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); out.virando2 = leaf && [st(gs[0].veiled), st(leaf.parentNode), st(leaf)];
+  await V.u.sleep(900);
+  V.fluxo.ahead(); const v = document.querySelector('.fx-veil')?.veiled; out.eco = v && [st(v), st(v.querySelector('#fx-book'))]; await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); out.eco2 = v && [st(v), st(v.querySelector('#fx-book'))];
   return out;
 });
 console.log('CSS ' + JSON.stringify(r, null, 1));
