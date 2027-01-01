@@ -100,6 +100,37 @@ const LOAD = '.cd-actions [data-book=load]', W = view.viewport.width, H = view.v
 const mid = (sel) => js((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height]; }, sel);
 await js(() => { V.ui.settings.visual = 'encarte'; V.fluxo.show(true, { instant: true }); }); await sleep(1300);
 
+const at = {
+  tocando: () => deck('Pequenas Órbitas'),
+  fila: async () => { await deck('Pequenas Órbitas'); await js(() => V.fluxo.ahead()); await sleep(900); },
+  letra: async () => { await deck('Pequenas Órbitas'); await click('#fx-lyr'); await sleep(900); },
+  estante: async () => { await play('Pequenas Órbitas'); await shelf('Doze Janelas'); },
+  filaCol: async () => { await at.estante(); await js(() => V.fluxo.ahead()); await sleep(900); },
+  letraCol: async () => { await at.estante(); await js(() => V.fluxo.setWhole(true)); await sleep(900); },
+  faixas: async () => { await play('Pequenas Órbitas'); await shelf('Doze Janelas', true); },
+  letras: async () => { await at.faixas(); await click('#cd-pages [data-book=lyrics]'); await sleep(900); },
+};
+async function cruzar(places) {
+  const ways = {
+    'aba-colecao': ['#fx-books'], 'aba-tocando': ['#fx-visual'], artista: ['#fx-sub [data-go=artista]'], album: ['#fx-sub [data-go=album]'],
+    procura: ['#fx-search', async () => { await js(() => [...document.querySelectorAll('.cd-find .fx-card')].find((b) => /Rua 09/.test(b.textContent)).click()); }, async () => { await click('#fx-search'); await sleep(800); }],
+  };
+  await at.estante();
+  if (places.includes('estante')) {
+    await film('artista-que-toca', 1100, () => js(() => V.fluxo.goTo({ v: 'artista', id: [...V.lib.artists.values()].find((a) => a.name === 'Banda C').id })), { antes: async () => { await play('Rua 10'); await shelf('Rua 10'); } });
+    await film('todos-do-artista', 1100, () => click('#cd-only'));
+    await film('ordem-longe', 1500, async () => { await click('#cd-sort'); await frame(20); await js(() => [...document.querySelectorAll('.menu [role^=menuitem]')].find((b) => /Ano mais novo/.test(b.textContent)).click()); }, { antes: () => shelf('Rua 20') });
+    await js(() => { V.ui.setSort('cdAlbums', 'title'); });
+  }
+  for (const from of places) for (const [way, [see, go, prepara]] of Object.entries(ways)) {
+    await at[from]();
+    const shown = await js((s) => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return !!r?.width && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !!document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2)?.closest(s); }, see);
+    if (!shown) { console.log('SEM CAMINHO', from, way); continue; }
+    if (prepara) await prepara();
+    await film(`${from}-${way}`, 1100, go || (() => click(see)));
+  }
+}
+
 const groups = {
   async ouvir() {
     await shelf('Pequenas Órbitas');
@@ -220,6 +251,9 @@ const groups = {
     await film('personalizar', 900, () => js(() => void V.rotulo.edit(V.fluxo.encarte.selected())));
     await film('personalizar-fecha', 800, () => key('Escape'));
   },
+  // De cada tela, cada caminho até a Coleção (e de volta): abas, nome do artista, nome do álbum, Procurar.
+  async cruzar() { await cruzar(['tocando', 'fila', 'letra']); },
+  async cruzar2() { await cruzar(['filaCol', 'letraCol', 'estante', 'faixas', 'letras']); },
   async modo() {
     await play('Pequenas Órbitas'); await shelf('Pequenas Órbitas');
     await film('sair-da-colecao', 1100, () => js(() => V.fluxo.setLayout('classica')));
