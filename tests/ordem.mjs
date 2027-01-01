@@ -1003,7 +1003,8 @@ async function reordenar() {
       await see('B DE', 'a seleção');
     });
     await step('pôr, tirar e mudar a ordem de uma vez só, como chega do outro aparelho', async () => {
-      await js(() => (toca('ABCDE', 1), poe('AFBEDG')));
+      // js/sync.js troca a playlist inteira por outra e avisa sem dizer qual.
+      await js(() => { toca('ABCDE', 1); V.lib.playlists.set(pl.id, { ...pl, ids: [...'AFBEDG'].map(id) }); V.emit('playlists'); });
       await see('B EDG', 'C saiu, G entrou no fim, e a F ficou para trás');
       await js(() => (toca('ABCDE', 1), V.lib.removeFromPlaylist(pl.id, 1), leva('E', 0)));
       await see('B ECD', 'a que toca já saiu da playlist: o que faltava vem na ordem nova');
