@@ -1,2 +1,1 @@
-testes 8a50713c03a155412891f91213f7badea7eef510 f2810 encarte
-testes 8a50713c03a155412891f91213f7badea7eef510 f2810 +vezes encarte 2
+testes 8a50713c03a155412891f91213f7badea7eef510 f2810b aparelhos
