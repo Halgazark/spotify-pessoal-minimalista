@@ -1,3 +1,2 @@
-testes c171660925797f1576d3ecd456e619a6ecf7b008 r18 conferencia revisao-285 nativo
-testes c171660925797f1576d3ecd456e619a6ecf7b008 r18 conferencia revisao-285
-testes c171660925797f1576d3ecd456e619a6ecf7b008 r18 aparelhos
+testes 51b7f56ea261d01e96a694d6bfd06af030912db3 p1 +rev-pulos 120 10
+testes 1b719557f73181d9f6e5532ceef3daa424a8cb17 p1 +rev-pulos 120 10
