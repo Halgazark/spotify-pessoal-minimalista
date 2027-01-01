@@ -190,7 +190,7 @@ if (!part || part === 'pulos') for (const [label, opts] of [['computador', PC], 
 }
 
 /* ---------- a revisão da 2.8.4 ---------- */
-if (!part || part === 'itens') for (const [label, opts] of [['computador', PC], ['celular', PHONE]]) {
+if (!part || part === 'itens') for (const [label, opts] of [['computador', { ...PC, acceptDownloads: false }], ['celular', { ...t.devices[PHONE], acceptDownloads: false }]]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'trilha-288-'));
   const pasta = (de, x) => { const p = path.join(dir, de, 'CD1'); fs.mkdirSync(p, { recursive: true }); fs.writeFileSync(path.join(p, '01.wav'), Buffer.from(x.b, 'base64')); return p; };
   const g = await open(label, opts, null);
@@ -223,7 +223,7 @@ if (!part || part === 'itens') for (const [label, opts] of [['computador', PC], 
     ok((await see(lista)) === want && (await js(() => V.lib.tracks.size)) === 2, 'adicionando a primeira de novo: ' + (await see(lista)));
   });
   await step('02: o navegador recusa o download do backup, e a Trilha não diz que salvou', async () => {
-    await js(() => { V.ui.go({ v: 'ajustes' }); limpa(); });
+    await js(() => { V.ui.go({ v: 'ajustes', id: 'backup' }); limpa(); });
     await p.waitForSelector('#export-btn');
     const got = p.waitForEvent('download', { timeout: 8000 }).then((d) => d.failure(), () => 'nenhum');
     await press(g, '#export-btn');
@@ -233,7 +233,7 @@ if (!part || part === 'itens') for (const [label, opts] of [['computador', PC], 
     await p.waitForTimeout(300);
     await g.again();
     await js(() => V.ui.go({ v: 'ajustes' }));
-    await p.waitForSelector('#export-btn');
+    await until(() => /Último backup/.test(document.querySelector('#view').textContent), null, 'a data em Ajustes');
     const text = await js(() => document.querySelector('#view').textContent.match(/Último backup[^.]*?\d{4}/)?.[0]);
     ok(/^Último backup pedido em /.test(text), 'em Ajustes: ' + text);
   });
@@ -255,7 +255,7 @@ if (!part || part === 'itens') for (const [label, opts] of [['computador', PC], 
   });
   await step('06: as músicas marcadas uma a uma guardam a ordem ao desligar o aleatório no Modo CD', async () => {
     await g.add([song('U/Um/1.wav', 'Cacto', 'Um', 1), song('U/Um/2.wav', 'Abril', 'Um', 2), song('U/Dois/1.wav', 'Barco', 'Dois', 1), song('U/Dois/2.wav', 'Dedo', 'Dois', 2)]);
-    await js(() => V.ui.go({ v: 'musicas' }));
+    await js(() => { V.ui.settings.sorts.musicas = 'title'; V.ui.go({ v: 'musicas' }); });
     await p.waitForSelector('.tl .tr');
     const row = (n) => p.locator('.tl .tr', { hasText: n }).first();
     const tap = (l) => (g.touches ? l.tap() : l.click());

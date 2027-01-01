@@ -525,7 +525,7 @@ async function computador() {
       return say(V.curvas.paste([], out).lines) === say(V.eq.lines);
     }, out);
     ok(same && out.includes('Maré Alta | * | brilho'), 'o arquivo:\n' + out);
-    await toast('Arquivo salvo');
+    await toast('Download pedido ao navegador');
   });
 
   await step('o backup da Trilha leva as curvas e, restaurado, junta com as que já existem', async () => {
@@ -569,7 +569,7 @@ async function computador() {
     await p.click('.dlg >> text=Continuar editando');
     await p.fill('.ez-text textarea', TEXT + 'Banda Lume | * | -1 -1 -1 0 0 0 0 0 0 0\n');
     await p.click('.ez-text [data-e="save"]');
-    await toast('Arquivo salvo');
+    await toast('Download pedido ao navegador');
     await g.closed('.dlg');
     ok((await js(() => V.eq.data.rules.length)) === 4, 'a regra escrita à mão devia valer');
   });
