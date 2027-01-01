@@ -2419,7 +2419,7 @@ O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório e
 | Da letra para **A seguir**, o disco aparecia grande do nada | A tela passava por Tocando no caminho | Vai direto |
 | Sair do Modo CD era um corte; entrar, não | Só a entrada era animada | Apaga-se em 0,28 s, com a Clássica já respondendo |
 
-**O que não mudou, de propósito.** Ao trocar a ordem da estante ou filtrar um artista, os CDs mudam de uma vez, nos dois sentidos: é uma escolha da pessoa. As páginas de **Navegar**, os menus e as janelas seguem a regra da Clássica. Com "reduzir movimento", nada disso corre.
+**O que não mudou, de propósito.** Quando a Coleção passa a mostrar só os CDs de um artista, e quando volta a todos, a estante muda de uma vez, como os filtros da Clássica: pôr ali uma passagem curta é uma escolha da pessoa. Na troca de ordem, ela já corre até o primeiro CD da ordem nova. As páginas de **Navegar**, os menus e as janelas seguem a regra da Clássica. Com "reduzir movimento", nada disso corre.
 
 **Dá para voltar.** Nenhum dado novo.
 
