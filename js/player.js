@@ -20,6 +20,7 @@
     fromQueue: false,
     current: null,
     shuffle: false,
+    lent: 0, // o aleatório veio de um "Tocar no aleatório", e vale só para esta lista (2.8.8). 2: já estava ligado antes disso
     repeat: 'off', // 'off' | 'all' | 'one'
     volume: 1,
     muted: false,
@@ -154,7 +155,13 @@
       throw e;
     }
   }
-  const reach = (t, ask) => (ask ? open(t, true) : within(open(t, false), SLOW, 'slow'));
+  // Uma leitura que falha uma vez (o celular sem fôlego, o banco ocupado) ganha outra chance, antes de a lista passar adiante:
+  // pular a música seria andar duas com um toque (2.8.8). O que não está lá, ou não tem permissão, não muda em meio segundo.
+  const twice = (t, ask) => open(t, ask).catch((e) => {
+    if (!['read', 'error'].includes(codeOf(e))) throw e;
+    return u.sleep(400).then(() => open(t, ask));
+  });
+  const reach = (t, ask) => (ask ? twice(t, true) : within(twice(t, false), SLOW, 'slow'));
 
   // No Modo CD, a música de outro CD só entra depois de o aparelho ler o disco. O som de antes cala na hora, o arquivo abre
   // nesse meio-tempo, e ela sai do começo. Quem espera é uma carga só, a de agora. Tocar, pausar, trocar de música, mexer no
@@ -373,7 +380,7 @@
     persist();
   }
   // A que a lista tocaria agora. No aleatório que recomeça, a primeira da volta seguinte só sai na hora: vale qualquer uma.
-  const coming = () => peek(1) || (P.repeat === 'all' && P.ctx && P.ctx.ids.find(ok)) || null;
+  const coming = () => peek(1) || (P.repeat === 'all' && P.ctx && P.ctx.ids.find((id) => id !== P.ctx.bye && ok(id))) || null;
 
   // Para de vez, com o motivo na tela. Tocar tenta de novo, do mesmo ponto.
   function stop(t, code) {
@@ -474,6 +481,12 @@
   const here = (c) => c.ids[c.order[c.pos]];
   // A música acabou, pelo evento ended ou pela vigia (o <audio> que empaca no fim): a próxima, e o timer "no fim da música".
   function finished() {
+    // Um arquivo cortado acaba assim que começa, sem erro nenhum: era como se um toque andasse duas, e ninguém dizia (2.8.8).
+    const t = L.tracks.get(P.current);
+    if (t && !(audio.duration >= 1)) {
+      if (++flops > 8) return stop(t, 'empty');
+      news.push({ track: t, code: 'empty' });
+    }
     next(false);
     alone = { at: performance.now(), id: P.current, ctx: P.ctx };
     if (P.nap && P.nap.end) rest(); // a próxima já fica na tela, pausada
@@ -481,12 +494,26 @@
   // Um comando, uma música (2.8). Quem pede a próxima no instante em que a de agora acaba queria sair dela, e ela já saiu: em menos
   // de 400 ms, ninguém viu a seguinte entrar para não a querer.
   let alone = null; // a última que entrou sem ninguém pedir, e quando
-  const passed = () => !!alone && performance.now() - alone.at < 400 && alone.id === P.current && alone.ctx === P.ctx && isOn();
+  const passed = (at) => !!alone && at - alone.at < 400 && alone.id === P.current && alone.ctx === P.ctx && isOn();
+  // Com a tela travada, os toques esperam na fila do navegador, e chegam juntos: quem tocou de novo antes de ver a primeira troca
+  // queria andar uma só (2.8.8). at: quando o dedo tocou. Com a tela respondendo, cada toque continua valendo um.
+  let moved = -Infinity; // quando a última troca pedida por um toque aconteceu
+  const stuck = (at) => performance.now() - at > 400 && at < moved;
   const note = (c, id) => (c.past = [...c.past.filter((x) => x !== id), id]);
+  // A música que a pessoa tirou da playlist enquanto ela tocava (c.bye) já deu a vez: sai da lista.
+  function shed() {
+    const c = P.ctx;
+    const id = c?.bye;
+    if (!id) return;
+    delete c.bye;
+    c.past = c.past.filter((x) => x !== id);
+    for (let p = c.order.length - 1; p >= 0; p--) if (p !== c.pos && c.ids[c.order[p]] === id) take(p);
+  }
   function go(pos, autoplay = true, o) {
     const c = P.ctx;
     if (c.pos >= 0 && pos !== c.pos && !bad.has(here(c))) note(c, here(c)); // a que não abriu não conta como tocada
     c.pos = pos;
+    if (here(c) !== c.bye) shed();
     P.fromQueue = false;
     V.emit('queue');
     return load(here(c), autoplay, o);
@@ -565,11 +592,12 @@
 
   // As que este navegador não toca, do lugar from até antes de to, na ordem: a pessoa fica sabendo, uma vez de cada, por que a
   // lista andou mais de uma, ou não começou pela primeira (told).
+  // Quando foi um toque que passou por cima delas (asked), o aviso vem sempre: senão, da segunda vez, parecia que ele andou várias.
   const jumped = new Set();
-  function over(c, from, to) {
+  function over(c, from, to, asked) {
     for (let p = from; p < to; p++) {
       const t = L.tracks.get(c.ids[c.order[p]]);
-      if (!t || ok(t.id) || bad.has(t.id) || shut.has(t.rootId) || jumped.has(t.id)) continue;
+      if (!t || ok(t.id) || bad.has(t.id) || shut.has(t.rootId) || (!asked && jumped.has(t.id))) continue;
       jumped.add(t.id);
       news.push({ track: t, code: L.available(t) ? 'codec' : 'session' });
     }
@@ -589,10 +617,20 @@
     ids = ids.filter((_, i) => !gone[i]);
     if (!ids.length) return;
     if (index >= ids.length) index = ids.length - 1; // a clicada era a última e saiu
-    const before = { ctx: P.ctx, shuffle: P.shuffle };
-    if (opts.shuffle !== undefined) P.shuffle = opts.shuffle;
+    const before = { ctx: P.ctx, shuffle: P.shuffle, lent: P.lent };
+    const again = !!src && !!before.ctx?.src && before.ctx.src.type === src.type && before.ctx.src.id === src.id; // a mesma lista
+    // "Tocar no aleatório" é daquela lista. Ligado para sempre, o CD posto depois começava na faixa 1 e a Próxima ia para a 6:
+    // um toque parecia andar várias (2.8.8). O botão do aleatório continua valendo para tudo, até a pessoa desligar.
+    if (opts.shuffle) {
+      if (!P.shuffle) P.lent = 1;
+      P.shuffle = true;
+    } else if (opts.shuffle === false || (P.lent && !again)) {
+      P.shuffle = false;
+      P.lent = 0;
+    }
     if (index == null) index = P.shuffle && !opts.first ? -1 : 0;
-    const c = { ids, order: [...ids.keys()], pos: Math.max(0, index), src, past: [] };
+    // own: as músicas que a pessoa marcou, na ordem dela. Nenhuma tela rearruma essa lista (setShuffle).
+    const c = { ids, order: [...ids.keys()], pos: Math.max(0, index), src, past: [], ...((opts.own || !src) && { own: 1 }) };
     if (P.shuffle && opts.first) {
       // Sorteia com a primeira que toca já no lugar: a ordem do CD diz qual é.
       const one = ids.findIndex(ok);
@@ -600,7 +638,7 @@
     }
     if (P.shuffle) {
       const was = before.shuffle && before.ctx;
-      if (picked && was && src && was.src && was.src.type === src.type && was.src.id === src.id) choose(c, index, was);
+      if (picked && was && again) choose(c, index, was);
       else deal(c, index);
     } else if (discs() && library(src)) {
       lineUp(c, true);
@@ -614,8 +652,7 @@
       if (alt < 0) {
         // Nada tocável aqui: o que está tocando continua, com o contexto e o aleatório de antes
         // (senão "próxima" e o fim da música andariam numa lista que não toca).
-        P.ctx = before.ctx;
-        P.shuffle = before.shuffle;
+        Object.assign(P, before);
         return V.emit('play-error', { track: L.tracks.get(ids[start]), code: L.available(L.tracks.get(ids[start])) ? 'codec' : 'session' });
       }
       over(c, pos, alt);
@@ -623,6 +660,7 @@
     }
     inList = listIds();
     V.emit('mode');
+    if (before.lent === 2 && !P.shuffle) V.emit('shuffle-off'); // ligado por uma versão anterior, que não guardava o motivo: a tela diz
     go(pos, true, { ask: true, picked, wait: opts.wait });
   }
 
@@ -642,6 +680,10 @@
     const c = P.ctx;
     const out = new Set(was.filter((id) => !now.has(id)));
     for (let p = c.order.length - 1; out.size && p >= 0; p--) if (p !== c.pos && out.has(c.ids[c.order[p]])) take(p);
+    // A que toca vai até o fim, e então sai da lista: com "Repetir tudo", ela voltava (2.8.8).
+    const cur = here(c);
+    if (out.has(cur)) c.bye = cur;
+    else if (c.bye && now.has(c.bye)) delete c.bye;
     const has = new Set(c.ids);
     const put = inList.filter((id) => !old.has(id) && L.tracks.has(id) && !has.has(id));
     const name = L.playlists.get(c.src.id).name;
@@ -679,8 +721,10 @@
   }
 
   // quiet: a lista acabou porque a última música saiu da biblioteca, e não porque tocou até o fim. Não há o que anunciar.
-  async function next(manual = true, quiet = false) {
-    if (manual && passed()) return;
+  // when: a hora do toque (event.timeStamp), se foi um.
+  async function next(manual = true, quiet = false, when = performance.now()) {
+    if (manual && (passed(when) || stuck(when))) return;
+    if (manual) moved = performance.now();
     if (P.over && !P.queue.some(ok)) return manual ? play() : undefined; // depois do fim, a próxima é a primeira
     if (manual) fresh();
     const o = { ask: manual };
@@ -699,10 +743,10 @@
     const c = P.ctx;
     const pos = c ? findFrom(c.pos + 1, 1) : -1;
     if (pos >= 0) {
-      over(c, c.pos + 1, pos);
+      over(c, c.pos + 1, pos, manual);
       return go(pos, true, o);
     }
-    const lives = !!c && c.ids.some(ok);
+    const lives = !!c && c.ids.some((id) => id !== c.bye && ok(id));
     const again = lives && P.repeat === 'all';
     // A lista não acabou: as que faltam é que não abrem. Fica na primeira delas, que ganha a última chance (search para nela).
     const p = again || !c ? -1 : c.order.findIndex((i, p) => (p > c.pos || P.repeat === 'all') && bad.has(c.ids[i]));
@@ -730,6 +774,10 @@
   function round(on, o) {
     const c = P.ctx;
     c.past = [];
+    if (c.bye && c.ids.length > 1) {
+      c.pos = -1;
+      shed();
+    }
     c.pos = 0;
     if (P.shuffle) {
       // Um álbum que tocou inteiro começa de novo pela primeira música. Com "Repetir tudo", a volta é outro sorteio.
@@ -776,8 +824,10 @@
 
   // No Modo CD, a tecla, o fone e o gesto voltam uma faixa com um só comando.
   // Na Clássica, só o gesto (force) pula a regra dos três segundos.
-  function prev(force) {
+  function prev(force, when = performance.now()) {
     unlock();
+    if (stuck(when)) return;
+    moved = performance.now();
     if (!P.ctx || P.over || (force !== true && !V.fluxo?.on && time() > 3)) return seek(0);
     fresh();
     const o = { ask: true, picked: true, back: true };
@@ -800,7 +850,10 @@
     if (queued) return queued;
     if (!c) return null;
     let pos = dir > 0 ? findFrom(c.pos + 1, 1) : P.fromQueue ? c.pos : behind();
-    if (dir > 0 && pos < 0 && P.repeat === 'all' && !P.shuffle) pos = findFrom(0, 1);
+    if (dir > 0 && pos < 0 && P.repeat === 'all' && !P.shuffle) {
+      pos = findFrom(0, 1);
+      if (pos >= 0 && c.ids[c.order[pos]] === c.bye) pos = findFrom(pos + 1, 1); // ela não volta
+    }
     return pos < 0 ? null : c.ids[c.order[pos]];
   }
 
@@ -992,6 +1045,7 @@
   /* ---------- modos ---------- */
   function setShuffle(on) {
     P.shuffle = on;
+    P.lent = 0;
     const c = P.ctx;
     if (c) {
       const cur = c.order[c.pos] ?? -1;
@@ -999,7 +1053,7 @@
         deal(c, cur);
         if (cur < 0) c.pos--;
       }
-      else lineUp(c, discs() && !['album', 'playlist', 'liked', 'mix'].includes(c.src?.type));
+      else lineUp(c, discs() && c.src && !c.own && !['album', 'playlist', 'liked', 'mix'].includes(c.src?.type));
     }
     V.emit('mode');
     V.emit('queue');
@@ -1155,7 +1209,7 @@
   // v: 2 desde a 1.7.1, quando o volume de quem nunca mexeu nele passou de 80% para 100% (ver restore).
   const snapshot = () => ({
     v: 2, ...place(), queue: P.queue, fromQueue: P.fromQueue,
-    shuffle: P.shuffle, repeat: P.repeat, volume: P.volume, muted: P.muted, rg: P.rg,
+    shuffle: P.shuffle, lent: P.lent, repeat: P.repeat, volume: P.volume, muted: P.muted, rg: P.rg,
     pos: spot(), heard: heard(), at: Date.now(),
   });
   const persistNow = () => restored && store.setKv('player', snapshot());
@@ -1218,7 +1272,7 @@
     const out = new Set();
     for (const i of c.order) if (i !== cur && both.has(ids[i])) seen.has(ids[i]) ? out.add(i) : seen.add(ids[i]);
     const past = Array.isArray(c.past) ? [...new Set(c.past.map(L.shown))] : c.past;
-    return pruneCtx({ ...c, ids, past }, out);
+    return pruneCtx({ ...c, ids, past, ...(c.bye && { bye: L.shown(c.bye) }) }, out);
   }
   // Uma lista de ids com a mesma troca, sem pôr de novo uma que já está nela.
   function relinked(list) {
@@ -1255,6 +1309,7 @@
     } catch {}
     if (s) {
       P.shuffle = !!s.shuffle;
+      P.lent = !P.shuffle ? 0 : 'lent' in s ? (s.lent === 1 || s.lent === 2 ? s.lent : 0) : 2;
       P.repeat = ['off', 'all', 'one'].includes(s.repeat) ? s.repeat : 'off';
       P.volume = typeof s.volume === 'number' ? u.clamp(s.volume, 0, 1) : 1;
       // Até a 1.7 o volume começava em 80%, que tira 3,9 dB do som sem ninguém ter pedido. Quem ficou no de
@@ -1277,7 +1332,8 @@
       const cur = s.current && L.shown(s.current);
       if (cur && L.tracks.has(cur)) P.current = cur;
       const h = s.heard;
-      if (P.current && h && L.shown(h.id) === P.current && h.at > 0) resume = { id: P.current, at: +h.at, s: Math.max(0, +h.s || 0) };
+      const zera = +(await store.kv('sync:zera', 0)) || 0; // o histórico até aqui foi apagado
+      if (P.current && h && L.shown(h.id) === P.current && h.at > zera) resume = { id: P.current, at: +h.at, s: Math.max(0, +h.s || 0) };
     }
     const pos = fromMirror && s.pos ? s.pos : await store.kv('pos', null, true);
     if (P.current && pos && L.shown(pos.id) === P.current) P.pendingTime = +pos.t || 0;
@@ -1291,7 +1347,12 @@
   }
 
   // O histórico de escuta foi apagado: a audição salva não volta para o diário.
-  V.on('listens-cleared', () => (resume = null));
+  // t: até quando, se foi no outro aparelho. Guarda já: senão, ela voltava na abertura seguinte (2.8.8).
+  V.on('listens-cleared', (t) => {
+    if (!resume || (t > 0 && resume.at > t)) return;
+    resume = null;
+    persistNow();
+  });
   // Capa trocada (artwork.js): a notificação do sistema também troca.
   V.on('art', () => {
     const t = L.tracks.get(P.current);

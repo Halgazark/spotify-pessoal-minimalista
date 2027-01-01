@@ -24,10 +24,10 @@
   // webArt, webCD e webLyr: a busca de fotos, rótulos e letras, ligada (true), recusada (false) ou ainda sem
   // resposta (undefined). layout: a interface que abre com o app, 'classica' ou 'fluxo' (fluxo.js). repeated: a pessoa já
   // soube que há músicas repetidas escondidas. left: o visor do Modo CD mostra o tempo que falta. ruidos: os sons do aparelho.
-  // backupAt: quando saiu o último backup (ms).
+  // backupAt: quando saiu o último backup (ms); backupAsked: quando o último foi pedido ao navegador, que não diz se baixou.
   const saveSettings = () => {
-    const { dynColor, webArt, webCD, webLyr, layout, visual, verso, repeated, left, ruidos, backupAt } = UI.settings;
-    return V.store.setKv('settings', { dynColor, webArt, webCD, webLyr, layout, visual: 'cd:' + visual, verso, repeated, left, ruidos, backupAt });
+    const { dynColor, webArt, webCD, webLyr, layout, visual, verso, repeated, left, ruidos, backupAt, backupAsked } = UI.settings;
+    return V.store.setKv('settings', { dynColor, webArt, webCD, webLyr, layout, visual: 'cd:' + visual, verso, repeated, left, ruidos, backupAt, backupAsked });
   };
   UI.saveSettings = saveSettings;
   // O aviso da busca de fotos some na hora (a tela redesenha) e o foco, que estava no botão dele,
@@ -92,8 +92,8 @@
     'ctx-menu': (el) => UI.ctxMenu(el, el.dataset.ctx),
     // No Modo CD, são as teclas do aparelho (ruidos.js).
     toggle: (el) => V.ruidos.key(el, () => P.toggle()),
-    next: (el) => V.ruidos.key(el, () => P.next()),
-    prev: (el) => V.ruidos.key(el, () => P.prev()),
+    next: (el, e) => V.ruidos.key(el, () => P.next(true, false, e.timeStamp)),
+    prev: (el, e) => V.ruidos.key(el, () => P.prev(false, e.timeStamp)),
     // Só liga e desliga o modo: quem começa a tocar é o botão de tocar.
     'shuffle-toggle': () => P.setShuffle(!P.shuffle),
     'repeat-cycle': () => P.cycleRepeat(),
@@ -489,7 +489,7 @@
     UI.settings.repeated = settings.repeated === true;
     UI.settings.left = settings.left === true;
     UI.settings.ruidos = settings.ruidos === true;
-    UI.settings.backupAt = settings.backupAt > 0 ? settings.backupAt : undefined;
+    for (const k of ['backupAt', 'backupAsked']) UI.settings[k] = settings[k] > 0 ? settings[k] : undefined;
     UI.settings.sorts = (await V.store.kv('sorts', {}, true)) || {};
     await L.load();
     V.art.init(UI.settings.webArt === true); // antes da primeira tela: as fotos achadas só valem com a busca ligada

@@ -721,7 +721,7 @@
         </div>
       </div>
       ${albumsHTML}${when}${timeline}
-      <p class="r-foot">Uma música conta como ouvida depois de 30 segundos tocando, ou da metade, se ela tiver menos de um minuto. Para apagar este histórico, vá em <button class="link" data-go="ajustes" data-id="backup">Ajustes</button>.</p>`;
+      <p class="r-foot">Uma música conta como ouvida depois de 30 segundos tocando, ou da metade, se ela tiver menos de um minuto, e nunca com menos de 5 segundos. Para apagar este histórico, vá em <button class="link" data-go="ajustes" data-id="backup">Ajustes</button>.</p>`;
   }
   function paintPeriod(box) {
     const main = box.querySelector('#retro-main');
@@ -881,7 +881,7 @@
       const [a, b] = [V.art.on, V.rotulo.web.on];
       return a === b ? 'Buscas ' + ligada(a) + 's' : a ? 'Só a busca de fotos ligada' : 'Só a busca de rótulos ligada';
     }],
-    backup: ['download', 'Backup e dados', () => { const at = UI.settings.backupAt; return at ? 'Último backup em ' + new Date(at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '') : 'Exportar, restaurar ou apagar'; }],
+    backup: ['download', 'Backup e dados', () => { const { backupAt: made = 0, backupAsked: asked = 0 } = UI.settings; const at = Math.max(made, asked); return at ? (asked > made ? 'Último backup pedido em ' : 'Último backup em ') + new Date(at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '') : 'Exportar, restaurar ou apagar'; }],
     about: ['info', 'Aplicativo e sobre', () => 'Trilha ' + V.versao],
   };
   const partRow = (id, on) => {

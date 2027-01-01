@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.7](docs/HISTORICO.md#versão-287)**
+**Atualização para a [2.8.8](docs/HISTORICO.md#versão-288)**
+
+Um toque em **Próxima** anda uma música. **Tocar no aleatório** agora vale só para a lista em que você tocou: o CD que vem depois segue a ordem dele. Para ouvir tudo sorteado, ligue o botão do aleatório, que continua valendo até você desligar. Quando a Trilha passa por cima de uma música que não abre, ela diz qual e por quê. Duas pastas com o mesmo nome, como "CD1" de dois álbuns, não se misturam mais. E mais nove correções.
+
+**Na [2.8.7](docs/HISTORICO.md#versão-287)**
 
 Para as músicas continuarem passando com a Trilha fora da tela do celular, deixe uma tocando nela. Vale para mandar e para receber, com outro app na frente ou a tela apagada. No computador, a janela pode ficar minimizada. Veja [Com a Trilha fora da tela](#com-a-trilha-fora-da-tela).
 
@@ -311,7 +315,8 @@ No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escol
 - **Cada música toca uma vez só.** Se você ligar no meio da lista, só vêm as que ainda não tocaram.
 - **Quando todas tocaram, ele para.** Com **Repetir tudo** ligado, recomeça noutra ordem.
 - **Escolher uma música** não recomeça o sorteio: ela toca na hora, e as que faltavam ainda vêm.
-- O botão só liga e desliga o modo. Para já começar a tocar, use **Tocar no aleatório**, no menu **⋯**: aí a primeira também é sorteada.
+- **O botão** só liga e desliga o modo, que vale para tudo o que você puser para tocar, até desligar.
+- **Tocar no aleatório,** no menu **⋯**, e **Tocar tudo no aleatório,** no Início, já começam a tocar, com a primeira também sorteada. Valem só para aquela lista (2.8.8): a próxima que você puser toca na ordem.
 
 **Parar de tocar daqui a pouco** (1.9.13), para dormir ouvindo: no menu **⋯** da música que está tocando, **Parar de tocar…** e escolha 15, 30 ou 45 minutos, 1 hora ou **No fim desta música**. No computador, o botão direito na música da barra abre esse menu. Enquanto conta, uma lua com o tempo que falta aparece no player (no celular, em **Tocando agora** e no Modo CD): toque nela para mudar ou desistir. O som vai sumindo nos últimos segundos, sem mexer no volume que você escolheu.
 
@@ -558,7 +563,7 @@ Se ela não abrir de jeito nenhum (num Wi-Fi que separa os aparelhos, por exempl
 
 1. Copie as músicas do computador para o celular, pelo cabo USB ou pelo Google Drive.
 2. No celular, abra a Trilha em **Biblioteca → Adicionar → Escolher arquivos…** e escolha as músicas. Para marcar todas, segure o dedo numa delas e procure **Selecionar tudo** no menu **⋮**. A Trilha guarda uma cópia.
-3. Para levar também as curtidas, playlists, contagens e a Retrospectiva que já existem: no computador, **Ajustes → Backup e dados → Exportar backup**; mande o arquivo para o celular e, nele, **Ajustes → Backup e dados → Restaurar backup**.
+3. Para levar também as curtidas, playlists, contagens e a Retrospectiva que já existem: no computador, **Ajustes → Backup e dados → Exportar backup**; confira se ele apareceu nos downloads e mande o arquivo para o celular e, nele, **Ajustes → Backup e dados → Restaurar backup**.
 
 A Trilha reconhece os arquivos iguais pelo nome e pelo tamanho: não troque o nome deles no caminho. Daí em diante, com os aparelhos conectados, curtidas, playlists e escutas novas passam sozinhas. Se a conexão direta abrir um dia, nada vem em dobro.
 

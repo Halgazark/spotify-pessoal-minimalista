@@ -595,6 +595,148 @@ await L.setArt('r', 'a', null);
     clearSongs();
   }
 
+  // Duas pastas de mesmo nome (2.8.8): o navegador só conta à página o nome da pasta escolhida, e "CD1/01.wav" de um álbum chega
+  // igual ao de outro. Uma música não toma o lugar, a curtida nem o áudio da outra.
+  {
+    clearSongs();
+    L.session.clear();
+    // Som de verdade (um ruído que se repete igual para a mesma semente), com etiquetas antes ou depois dele.
+    const som = (seed, secs, tags, { fim = false, extra = 0, mexe = 0 } = {}) => {
+      const enc = new TextEncoder();
+      const len = Math.round(secs * 8000) * 2;
+      const parts = Object.entries(tags || {}).map(([k, v]) => { const b = enc.encode(v + '\0'); const o = new Uint8Array(8 + b.length + (b.length & 1)); o.set(enc.encode(k)); new DataView(o.buffer).setUint32(4, b.length, true); o.set(b, 8); return o; });
+      if (extra) { const o = new Uint8Array(8 + extra); o.set(enc.encode('ICMT')); new DataView(o.buffer).setUint32(4, extra, true); o.fill(65, 8); parts.push(o); }
+      const info = parts.reduce((n, x) => n + x.length, 4);
+      const list = new Uint8Array(8 + info);
+      const w = (to, o, x) => to.set(enc.encode(x), o);
+      w(list, 0, 'LIST'); new DataView(list.buffer).setUint32(4, info, true); w(list, 8, 'INFO');
+      let at = 12; for (const x of parts) { list.set(x, at); at += x.length; }
+      const data = new Uint8Array(8 + len), d = new DataView(data.buffer);
+      w(data, 0, 'data'); d.setUint32(4, len, true);
+      let r = seed * 7919 + 1;
+      for (let i = 0; i < len; i += 2) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; d.setInt16(8 + i, ((r >>> 16) & 0x3fff) - 8192 + mexe, true); }
+      const head = new Uint8Array(36), h = new DataView(head.buffer);
+      w(head, 0, 'RIFF'); h.setUint32(4, 28 + list.length + data.length, true); w(head, 8, 'WAVEfmt '); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+      h.setUint32(24, 8000, true); h.setUint32(28, 16000, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true);
+      return new Blob(fim ? [head, data, list] : [head, list, data]);
+    };
+    const et = (INAM, IART, IPRD) => ({ INAM, IART, IPRD });
+    const põe = (path, blob, mtime = 1000, mode = 'copy') => L.importEntries([{ path, file: new File([blob], path.split('/').pop(), { lastModified: mtime }) }], { mode });
+    const todas = () => [...L.tracks.values(), ...L.spare.values()];
+    const de = (title) => todas().find((t) => t.title === title);
+    const audio = async (t) => L.getFile(t, false).then((f) => f.size);
+    const sol = som(1, 4, et('Sol', 'Ana', 'Dia')), lua = som(2, 9, et('Lua', 'Beto', 'Noite'));
+    await põe('CD1/01.wav', sol);
+    const s0 = de('Sol');
+    L.toggleLike(s0.id);
+    L.countPlay(s0.id);
+    const lista = L.createPlaylist('Dia e noite', [s0.id]);
+    const j = await põe('CD1/01.wav', lua);
+    eq([j.added, j.updated, todas().length], [1, 0, 2], 'a segunda CD1 é outra música');
+    eq([await audio(de('Sol')), await audio(de('Lua'))], [sol.size, lua.size], 'cada uma com o áudio dela');
+    eq([de('Sol').liked > 0, de('Sol').plays, de('Lua').liked, de('Lua').plays], [true, 1, 0, 0], 'a curtida e a contagem ficam com a primeira');
+    eq(L.playlists.get(lista.id).ids.map((id) => L.find(id).title), ['Sol'], 'e o lugar na playlist');
+    await L.checkFiles();
+    for (const [b, t] of [[sol, 'Sol'], [lua, 'Lua'], [sol, 'Sol']]) {
+      const k = await põe('CD1/01.wav', b, 2000);
+      eq([k.added, k.updated, todas().length, k.accepted.values().next().value], [0, 1, 2, de(t).id], `adicionar de novo a pasta de ${t} acha a música dela`);
+    }
+    eq([de('Sol').liked > 0, de('Lua').liked], [true, 0], 'e nada muda de dono');
+
+    // A mesma música, com as etiquetas corrigidas ou numa cópia melhor: continua uma só, com o que era dela.
+    for (const [o, f, title] of [['o nome corrigido', som(1, 4, et('Sol Maior', 'Ana Lume', 'Dia Claro')), 'Sol Maior'], ['uma capa grande no fim', som(1, 4, et('Sol de Verão', 'Ana', 'Dia'), { fim: true, extra: 300000 }), 'Sol de Verão'],
+      ['o mesmo nome em outro arquivo', som(77, 4.5, et('Sol de Verão', 'Ana', 'Dia')), 'Sol de Verão'], ['outra gravação dela, bem mais longa', som(78, 30, et('Sol de Verão', 'Ana', 'Dia')), 'Sol de Verão']]) {
+      const k = await põe('CD1/01.wav', f, 3000);
+      eq([k.added, k.updated, todas().length, de(title)?.id === s0.id, de(title)?.liked > 0, await audio(de(title))], [0, 1, 2, true, true, f.size], o);
+    }
+    // Corrigir a segunda também: o arquivo é comparado com todas as do mesmo endereço, e não só com a primeira.
+    const l0 = de('Lua').id;
+    L.toggleLike(l0);
+    const k = await põe('CD1/01.wav', som(2, 9, et('Lua Cheia', 'Beto Sá', 'Noite')), 4000);
+    eq([k.added, k.updated, todas().length, de('Lua Cheia')?.id === l0, de('Lua Cheia')?.liked > 0, de('Sol de Verão')?.id === s0.id], [0, 1, 2, true, true, true], 'a segunda música do endereço, corrigida');
+    await L.removeTracks(todas().map((t) => t.id));
+
+    // Sem etiquetas, com o mesmo nome e a mesma duração: nada diz que são a mesma, e as duas ficam guardadas.
+    await põe('CD1/01.wav', som(3, 5));
+    await põe('CD1/01.wav', som(4, 5));
+    eq([todas().length, new Set(todas().map((t) => t.signature)).size], [2, 2], 'sem etiquetas, os dois áudios ficam');
+    await põe('CD1/02 - Intro.wav', som(5, 6));
+    await põe('CD1/02 - Intro.wav', som(6, 20));
+    eq(todas().filter((t) => t.title === 'Intro').length, 2, 'nem com um nome que pode ser de qualquer disco');
+    // As pastas dizem de quem é: o arquivo de dentro delas foi trocado por outra gravação.
+    await põe('Música/Ana/Dia (2001)/03 Cais.wav', som(7, 6));
+    L.toggleLike(de('Cais').id);
+    await põe('Música/Ana/Dia (2001)/03 Cais.wav', som(8, 20));
+    eq([todas().filter((t) => t.title === 'Cais').length, de('Cais').liked > 0, Math.round(de('Cais').duration)], [1, true, 20], 'com o artista e o álbum nas pastas, é ela');
+    await L.removeTracks(todas().map((t) => t.id));
+
+    // As duas adicionadas uma logo depois da outra: a segunda não toma o lugar da importação da primeira.
+    const [p1, p2] = [põe('CD1/01.wav', sol), põe('CD1/01.wav', lua)];
+    eq([(await p1).cancel, (await p1).added, (await p2).added, todas().length], [false, 1, 1, 2], 'duas pastas de mesmo nome em seguida');
+    await L.removeTracks(todas().map((t) => t.id));
+
+    // Só nesta sessão.
+    await põe('CD1/01.wav', sol, 1000, 'session');
+    L.toggleLike(de('Sol').id);
+    await põe('CD1/01.wav', lua, 1000, 'session');
+    eq([todas().length, de('Sol')?.liked > 0, de('Lua')?.liked, await audio(de('Sol'))], [2, true, 0, sol.size], 'na sessão, também');
+    await L.removeTracks(todas().map((t) => t.id));
+    L.session.clear();
+
+    // Numa pasta vinculada o endereço é um só no disco: um arquivo trocado por outra música sai, e a nova entra sem herdar nada.
+    const no = (name, blob, mtime) => ({ kind: 'file', name, f: new File([blob], name, { lastModified: mtime }), getFile() { return Promise.resolve(this.f); } });
+    const troca = (h, blob, mtime) => (h.f = new File([blob], h.name, { lastModified: mtime }));
+    const [a, b] = [no('01.wav', sol, 10), no('02.wav', lua, 10)];
+    const h = pasta('Mix', [a, b]);
+    h.queryPermission = async () => 'granted';
+    const { root } = await vincula(h);
+    await L.checkFiles();
+    L.toggleLike(de('Sol').id);
+    troca(a, som(1, 4, et('Sol Nascente', 'Ana', 'Dia')), 20);
+    await L.scanRoot(root);
+    eq([todas().length, de('Sol Nascente')?.liked > 0], [2, true], 'vinculada: a etiqueta corrigida continua a mesma música');
+    const sol2 = a.f;
+    troca(a, lua, 30), troca(b, sol2, 30);
+    await L.scanRoot(root);
+    eq([todas().length, de('Sol Nascente')?.path, de('Sol Nascente')?.liked > 0, de('Lua')?.path, de('Lua')?.liked], [2, 'Mix/02.wav', true, 'Mix/01.wav', 0], 'vinculada: os nomes trocados, a curtida segue a música');
+    troca(a, som(9, 20, et('Maré', 'Caio', 'Praia')), 40);
+    L.toggleLike(de('Lua').id);
+    const t = await L.scanRoot(root, async () => false);
+    eq([t.added, t.removed, de('Maré')?.liked, !!de('Lua')], [1, 1, 0, false], 'vinculada: outra música no lugar não herda a curtida');
+    await L.checkFiles();
+    eq([todas().length, (await L.scanRoot(root)).added, todas().length], [2, 0, 2], 'e ler de novo não muda nada');
+    await L.unlinkRoot(root.id);
+    clearSongs();
+  }
+
+  // Uma remoção que o banco não faz na hora (2.8.8): termina na abertura seguinte, e a música não volta pela metade.
+  {
+    clearSongs();
+    const real = V.store.delSongs;
+    const add = () => L.importEntries([{ path: 'X/01 - Fica.wav', file: new File([wav(8000)], '01 - Fica.wav', { lastModified: 1 }) }, { path: 'X/02 - Sai.wav', file: new File([wav(9000)], '02 - Sai.wav', { lastModified: 1 }) }]);
+    const reabre = async () => { clearSongs(); await L.load(); return [...L.tracks.values()].filter((t) => t.path.startsWith('X/')).map((t) => t.title).sort().join(); };
+    await add();
+    const sai = [...L.tracks.values()].find((t) => t.title === 'Sai').id;
+    let vezes = 0;
+    V.store.delSongs = () => (vezes++, Promise.reject(new Error('interrompida')));
+    eq([await L.removeTracks([sai]), vezes, !!(await V.store.get('tracks', sai)), !!(await V.store.get('media', sai))], [true, 2, true, true], 'o banco recusou duas vezes: a ficha e o áudio ficam, juntos, e anotados');
+    eq(await reabre(), 'Fica', 'na abertura, ela não volta, mesmo com o banco ainda recusando');
+    V.store.delSongs = real;
+    eq([await reabre(), await V.store.get('tracks', sai), await V.store.get('media', sai), await V.store.kv('apagar', null)], ['Fica', undefined, undefined, null], 'e sai de vez quando ele deixa');
+    await add();
+    V.store.delSongs = () => Promise.reject(new Error('interrompida'));
+    await L.removeTracks([sai]);
+    await add();
+    V.store.delSongs = real;
+    eq(await reabre(), 'Fica,Sai', 'adicionada de novo depois disso, ela fica');
+    const put = V.store.put;
+    V.store.delSongs = V.store.put = () => Promise.reject(new Error('interrompida'));
+    eq(await L.removeTracks([sai]), false, 'sem conseguir nem anotar, a tela fica sabendo');
+    [V.store.delSongs, V.store.put] = [real, put];
+    await L.removeTracks([...L.tracks.keys()]);
+    clearSongs();
+  }
+
   // A conferência dos arquivos depois da importação (2.8.6): entram sem ser lidos inteiros, e nada se perde no caminho.
   {
     clearSongs();

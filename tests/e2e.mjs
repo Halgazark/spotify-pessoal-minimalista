@@ -129,7 +129,8 @@ const seedListens = () =>
     for (let i = 0; i < 200; i++) {
       const year = i < 60 ? y - 1 : y;
       const days = i < 60 ? 365 : Math.max(1, Math.floor((now - new Date(y, 0, 1)) / 864e5));
-      const at = new Date(year, 0, 1 + Math.floor(rnd() * days), 7 + Math.floor(rnd() * 16), Math.floor(rnd() * 60)).getTime();
+      let at = new Date(year, 0, 1 + Math.floor(rnd() * days), 7 + Math.floor(rnd() * 16), Math.floor(rnd() * 60)).getTime();
+      if (at >= now) at = new Date(y, 0, 1).getTime() + Math.floor(rnd() * (now - new Date(y, 0, 1))); // nos primeiros dias do ano
       if (at < now) list.push({ id: ids[Math.floor(rnd() * rnd() * ids.length)], at, s: 60 + Math.floor(rnd() * 180) });
     }
     for (let k = 0; k < 10; k++) for (let j = 0; j < 2; j++) list.push({ id: ids[(k + j * 5) % ids.length], at: now - k * 864e5 - (j + 1) * 3600e3, s: 150 });
@@ -696,10 +697,13 @@ await step('com um ano de músicas: números, ranking, destaques e gráficos', a
   ok(added > 150, 'o diário de teste não entrou: ' + added);
   await js(() => V.ui.refresh());
   await page.waitForSelector('.r-hero');
+  // Em janeiro, o ano tem um mês só, e a linha do tempo não aparece: vale o ano que acabou.
+  const january = new Date().getMonth() === 0;
+  if (january) await page.click(`[data-act="retro-period"][data-id="${YEAR - 1}"]`);
   const chips = await page.locator('[data-act="retro-period"]').allTextContents();
   ok(JSON.stringify(chips) === JSON.stringify([String(YEAR), String(YEAR - 1), 'Últimos 30 dias', 'Sempre']), 'períodos: ' + chips.join(', '));
   const e = await retroNow();
-  ok(e.sel === String(new Date().getMonth() === 0 ? YEAR - 1 : YEAR), 'período inicial: ' + e.sel);
+  ok(e.sel === String(january ? YEAR - 1 : YEAR), 'período inicial: ' + e.sel);
   const kicker = await page.textContent('.r-kicker');
   ok(kicker === `Em ${e.sel} você ouviu`, 'chamada: ' + kicker);
   const big = (await page.textContent('.r-stats .stat b')).replace(/\D/g, '');

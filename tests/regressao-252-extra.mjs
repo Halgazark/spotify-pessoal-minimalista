@@ -326,17 +326,21 @@ await teste(
       }
       return ler(f);
     };
-    const a = L.importEntries([wav('Colecao/A.wav', 1, 12, { INAM: 'Antes' })]);
+    // A mesma música, com o arquivo mudado (desde a 2.8.8, outra música no mesmo endereço é outra).
+    const nome = { INAM: 'Farol', IART: 'Autor', IPRD: 'Disco' };
+    const a = L.importEntries([wav('Colecao/A.wav', 1, 12, { ...nome, IGNR: 'Antes' })]);
     await inicio.pausa;
-    const b = await L.importEntries([wav('Colecao/A.wav', 2, 15, { INAM: 'Depois' })]);
-    const nova = L.find(ids()[0]).title;
+    const b = L.importEntries([wav('Colecao/A.wav', 2, 15, { ...nome, IGNR: 'Depois' })]);
+    await espera(50);
     retorno.abrir();
     const r = await a;
+    await b;
+    const nova = ids().length;
     V.tags.parse = ler;
-    const final = (await S.get('tracks', ids()[0])).title;
+    const final = (await S.get('tracks', ids()[0])).genre;
     const audio = await marca(await L.getFile(L.find(ids()[0])));
     return {
-      certo: final === 'Depois' && audio === 2,
+      certo: final === 'Depois' && audio === 2 && nova === 1,
       dados: { nova, antigaCancelada: r.cancel, final, audio },
     };
   },
@@ -365,7 +369,8 @@ await teste('N04B', 'Remover faixa durante a releitura impede seu reaparecimento
 
 await teste('N05', 'Releitura de uma pasta mantém a curtida dada durante a gravação de mídia', async () => {
   const path = 'Pasta/Faixa.wav';
-  await L.importEntries([wav(path, 1, 12)]);
+  const nome = { INAM: 'Farol', IART: 'Autor', IPRD: 'Disco' }; // a mesma música, com o arquivo mudado (2.8.8)
+  await L.importEntries([wav(path, 1, 12, nome)]);
   const id = ids()[0];
   const inicio = gate(),
     retorno = gate(),
@@ -377,7 +382,7 @@ await teste('N05', 'Releitura de uma pasta mantém a curtida dada durante a grav
     }
     return put(k, x, ...args);
   };
-  const pedido = L.importEntries([wav(path, 2, 12)]);
+  const pedido = L.importEntries([wav(path, 2, 12, nome)]);
   await inicio.pausa;
   L.toggleLike(id, true);
   await espera(200);
@@ -392,7 +397,9 @@ await teste('N05', 'Releitura de uma pasta mantém a curtida dada durante a grav
 await caso('N06', 'Uma falha ao gravar metadados não deixa o novo áudio com os dados antigos', async (g) => {
   const dados = await g.js(async () => {
     const path = 'Pasta/A.wav';
-    await L.importEntries([wav(path, 1, 12, { INAM: 'Primeira' })]);
+    // A mesma música, noutra gravação: a segunda toma o lugar da primeira.
+    const nome = { INAM: 'Farol', IART: 'Autor', IPRD: 'Disco' };
+    await L.importEntries([wav(path, 1, 12, { ...nome, IGNR: 'Primeira' })]);
     const put = IDBObjectStore.prototype.put;
     let abortou = false;
     IDBObjectStore.prototype.put = function (...args) {
@@ -404,7 +411,7 @@ await caso('N06', 'Uma falha ao gravar metadados não deixa o novo áudio com os
     };
     let r;
     try {
-      r = await L.importEntries([wav(path, 2, 9, { INAM: 'Segunda' })]);
+      r = await L.importEntries([wav(path, 2, 9, { ...nome, IGNR: 'Segunda' })]);
     } finally {
       IDBObjectStore.prototype.put = put;
     }
@@ -417,7 +424,7 @@ await caso('N06', 'Uma falha ao gravar metadados não deixa o novo áudio com os
     await g.js(async () => {
       const t = [...V.lib.tracks.values()][0];
       const f = await V.lib.getFile(t);
-      return { titulo: t.title, ficha: t.size, arquivo: f.size };
+      return { titulo: t.genre, ficha: t.size, arquivo: f.size };
     }),
   );
   return {

@@ -1014,9 +1014,13 @@
     const p = await rootPermission(t.rootId, ask);
     if (p === 'missing') throw no('missing', 'a pasta não está mais na biblioteca');
     if (p !== 'granted') throw no('permission', 'sem permissão');
-    return m.handle.getFile().catch((e) => {
+    const f = await m.handle.getFile().catch((e) => {
       throw no(e.name === 'NotFoundError' ? 'missing' : e.name === 'NotAllowedError' ? 'permission' : 'read', e.message);
     });
+    // Outra música tomou o endereço desta, e a pessoa preferiu não tirar as que sumiram: o arquivo de lá não é o dela.
+    if ((f.size !== t.size || f.lastModified !== t.mtime) && [L.tracks, L.spare].some((m) => [...m.values()].some((x) => x !== t && x.rootId === t.rootId && x.path === t.path && x.size === f.size && x.mtime === f.lastModified)))
+      throw no('missing', 'outra música está no lugar desta');
+    return f;
   }
   // A pasta conectada ainda está lá, com alguma coisa dentro? (Um HD desligado, uma pasta que mudou de lugar.)
   async function rootOpens(rootId) {
@@ -1261,7 +1265,9 @@
     // guardou por outro motivo, e só tocam até a Trilha fechar.
     const job = { total: audio.length, done: 0, added: 0, updated: 0, twins: 0, better: 0, same: new Map(), accepted: new Map(), failed: 0, cancel: false, quota: false, unsaved: 0, mode: opts.mode || 'copy', rootId: opts.rootId || null };
     if (!audio.length) return job;
-    const me = { job, paths: new Set(audio.map((e) => e.path)), on: false, hold: null, wake: null, stock: null };
+    // Duas pastas de mesmo nome têm os mesmos endereços: o que diz se é a mesma lista são os arquivos.
+    const mark = (e) => e.path + (e.file ? '|' + e.file.size + '|' + e.file.lastModified : '');
+    const me = { job, paths: new Set(audio.map(mark)), on: false, hold: null, wake: null, stock: null };
     let end;
     me.over = new Promise((ok) => (end = ok));
     const again = (x) => (job.rootId || x.job.rootId ? x.job.rootId === job.rootId : [...x.paths].every((p) => me.paths.has(p)));
@@ -1349,8 +1355,19 @@
     const lined = new Map();
     const paths = new Map();
     const origin = (path, root) => (root || '') + '/' + path;
+    // Um endereço pode ter mais de uma música: a pasta "CD1" de um álbum e a de outro (2.8.8).
+    const seat = (path, id) => (paths.has(path) ? paths.get(path).add(id) : paths.set(path, new Set([id])));
     for (const m of [L.tracks, L.spare]) for (const t of m.values())
-      if (t.path?.includes('/')) paths.set(origin(t.path, t.rootId), t.id);
+      if (t.path?.includes('/')) seat(origin(t.path, t.rootId), t.id);
+    // O que o arquivo diz da música, antes de ela ter uma ficha.
+    async function saysOf(path, file) {
+      const meta = await V.tags.parse(file);
+      const names = splitNames(meta.artists);
+      const pi = fromPath(path, names);
+      const title = meta.title || fileTitle(pi, names) || 'Sem título';
+      return { ...meta, path, size: file.size, title, artists: creditsOf(names.length ? names : pi.artistDir || pi.fileArtist, title),
+        album: meta.album || pi.album, track: meta.track || pi.track || 0, disc: meta.disc || pi.disc || 0, duration: meta.duration || 0, src: '' };
+    }
     async function one(e) {
       const file = await fileOf(e);
       if (!file.size) throw new Error('arquivo vazio ou ilegível');
@@ -1365,19 +1382,40 @@
       const inDir = e.path.includes('/');
       const path = origin(e.path, opts.rootId);
       const base = trackId(e.path, file.size, inDir);
-      let id = (inDir && paths.get(path)) || base;
+      let key = '';
+      const keyOf = async () => (key ||= await fileKeyOf(file));
+      const stat = (t) => t.mtime === file.lastModified && t.size === file.size;
+      const linkedHere = (t) => t.rootId === opts.rootId && t.src === 'handle' && t.path === e.path;
+      const seats = inDir ? [...(paths.get(path) || [])].filter(any) : [];
+      // Ainda é a música t, corrigida ou noutra gravação? kept: o áudio dela, que só existe numa cópia.
+      let says = null;
+      const keptOf = (t) => (t.src === 'handle' ? null : getFile(t).catch(() => null));
+      const goesOn = async (t, kept) => V.repetidas.follows(t, (says ||= await saysOf(e.path, file)), file, kept, job.mode === 'link');
+      let id = seats[0] || base;
+      if (seats.length > 1) {
+        // Qual delas é este arquivo? A de uma pasta vinculada que não mudou, a de mesmo conteúdo, ou a que ele corrige.
+        let one = seats.find((x) => linkedHere(any(x)) && stat(any(x)));
+        if (!one && (await keyOf())) one = seats.find((x) => any(x)?.signature === key);
+        for (const x of one ? [] : seats) {
+          const t = any(x);
+          if (t && !t.signature && t.src === 'blob' && t.size === file.size && (await V.repetidas.equal(file, await getFile(t).catch(() => null)))) one = x;
+        }
+        for (const x of seats) if (!one && any(x) && (await goesOn(any(x), await keptOf(any(x))))) one = x;
+        id = one || id;
+      }
       let old = any(id);
       const stillHere = () => !job.cancel && any(id) === old && (job.mode !== 'link' || L.roots.has(opts.rootId));
-      const separate = () => {
-        id = 't' + u.hashId(path + '|' + (inDir && job.mode !== 'session' ? '' : signature || file.lastModified));
+      // other: outra música, no mesmo endereço. O id dela vem do conteúdo.
+      const separate = (other) => {
+        id = 't' + u.hashId(path + '|' + (inDir && job.mode !== 'session' && !other ? '' : signature || (other ? file.size + '|' : '') + file.lastModified));
         old = any(id);
       };
       // O caminho de uma pasta vinculada pertence àquela raiz. Um avulso ou uma sessão
       // não pode assumir a ficha de outro arquivo só por coincidir o nome.
-      const sameStat = old && old.mtime === file.lastModified && old.size === file.size;
+      const sameStat = old && stat(old);
       // Um arquivo novo é conferido depois (late): ler todos inteiros é o que mais demora numa pasta grande.
-      const known = sameStat && old.rootId === opts.rootId && old.src === 'handle' && old.path === e.path;
-      const signature = !old ? '' : known ? old.signature : await fileKeyOf(file);
+      const known = sameStat && linkedHere(old);
+      const signature = !old ? '' : known ? old.signature : await keyOf();
       if (!stillHere()) return;
       if (old && old.src !== 'demo') {
         const persistent = old.src === 'blob' || old.src === 'handle';
@@ -1412,6 +1450,13 @@
             return;
           }
           if (!equal && (persistent || old.src !== 'session' || L.session.has(id))) separate();
+        } else if (!known && !(signature && old.signature === signature)) {
+          // O mesmo endereço, com outro conteúdo ou por conferir: a música de antes corrigida, ou outra (follows).
+          const kept = await keptOf(old);
+          const equal = kept ? await V.repetidas.equal(file, kept) : sameStat && !(signature && old.signature);
+          const goes = equal || (await goesOn(old, kept));
+          if (!stillHere()) return;
+          if (!goes) separate(true);
         }
       }
       if (old && id !== base && (old.path !== e.path || (old.rootId || '') !== (opts.rootId || '') ||
@@ -1549,7 +1594,8 @@
       // Releia as edições feitas durante a espera pelo banco, inclusive uma descurtida.
       prepared();
       (L.spare.has(id) ? L.spare : L.tracks).set(id, t);
-      if (inDir) paths.set(path, id);
+      if (inDir) seat(path, id);
+      stays(id);
       job.accepted.set(e, id);
       if (old || src === 'session' || !store.persistent) batch.push(t);
       if (old && old.src !== 'demo') job.updated++; // já era da biblioteca, mesmo que o arquivo tenha mudado
@@ -1670,7 +1716,11 @@
       const seen = new Set();
       for (const e of entries) if (AUDIO.test(e.path)) seen.add(e.path);
       const away = (p) => !seen.has(p) && !failed.some((f) => p.startsWith(f));
-      const missing = () => previous.filter((t) => any(t.id) === t && t.rootId === root.id && away(t.path)).map((t) => t.id);
+      // O arquivo daquele endereço agora é outra música: a de antes não está mais na pasta.
+      const holder = new Map();
+      for (const [e, id] of job.accepted) holder.set(e.path, id);
+      const ousted = (t) => holder.has(t.path) && holder.get(t.path) !== t.id;
+      const missing = () => previous.filter((t) => any(t.id) === t && t.rootId === root.id && (away(t.path) || ousted(t))).map((t) => t.id);
       const songs = (ids) => new Set(ids.map(shown)).size;
       // Um arquivo que só mudou de nome ou de pasta acabou de entrar com o endereço novo: a música dele não sumiu.
       const lost = (ids) => {
@@ -1792,12 +1842,34 @@
     }
     // A tela e a fila ficam sabendo já: o banco pode demorar a apagar, e até lá elas continuariam na lista, sem tocar.
     changed();
-    await erase(ids, covers);
+    const done = await erase(ids, covers);
     await copy;
+    return done;
   }
+  // Uma remoção que o banco não fez fica anotada, e termina na próxima abertura (load). Devolve false se nem isso deu. (2.8.8)
+  const LEFT = 'apagar'; // no banco, a lista de ids
+  const left = new Set();
+  const noteLeft = () => (left.size ? store.put('kv', { k: LEFT, v: [...left] }) : store.del('kv', LEFT)).then(() => true, () => false);
+  // Uma delas entrou de novo, da pasta ou de outro aparelho: esta fica.
+  const stays = (id) => left.delete(id) && void noteLeft();
   async function erase(ids, covers) {
-    for (const s of ['tracks', 'media', 'lyrics']) await store.delMany(s, ids).catch(() => {});
+    const go = () => store.delSongs(ids);
+    let done = await go().catch(() => u.sleep(300).then(go)).then(() => true, () => false);
+    if (!done) {
+      for (const id of ids) if (!any(id)) left.add(id);
+      done = await noteLeft();
+    }
     await gcCovers(covers);
+    return done;
+  }
+  // As que ficaram para trás: fora da lista, e outra tentativa no banco, antes de qualquer uma poder entrar de novo.
+  async function leftovers(tracks) {
+    const list = await store.kv(LEFT, null);
+    if (!Array.isArray(list) || !list.length) return tracks;
+    const out = new Set(list);
+    for (const id of out) left.add(id);
+    await store.delSongs(list).then(() => (left.clear(), noteLeft()), () => {});
+    return tracks.filter((t) => !out.has(t.id));
   }
   // Apaga, das capas indicadas (cand), as que ninguém usa mais. Só as indicadas: as outras sem dona podem
   // estar esperando a dela, como a capa que chegou de outro aparelho antes da música ou a imagem que acabou
@@ -2515,7 +2587,7 @@
       if (v) L.art[m[1]].set(m[2], v);
     }
     const redone = rules < PATH_RULES ? [] : null;
-    for (const t of tracks) {
+    for (const t of await leftovers(tracks)) {
       // Músicas guardadas antes da 1.3 podem ter "A; B" ou "A feat. B" como um nome só: separa ao
       // carregar (o objeto acabou de sair do banco; nada guardou texto dele ainda).
       t.artists = creditsOf(t.artists || [], t.title);
@@ -2552,7 +2624,7 @@
     rebuild, changed, sorted, playable, available, getFile, rootOpens, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
     importEntries, cancelImports, checkFiles, checkFirst, isLate, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     any, shown, find, copies, twinsOf, alias, repoint, dropCopies, setApart, dirKey, album,
-    saveTrack, fileLyrics, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
+    saveTrack, stays, fileLyrics, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
     createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, undoPlaylist, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,
     suggest, search, recentSources, dailyMix, rediscover, exportBackup, importBackup, load, stats, trackId,
   });

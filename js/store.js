@@ -193,6 +193,15 @@
         return last;
       });
     },
+    // As fichas, o áudio e a letra saem juntos, ou nada sai: uma ficha sem o áudio voltaria como uma música que não toca.
+    delSongs(ids) {
+      if (!ids.length) return Promise.resolve();
+      const names = ['tracks', 'media', 'lyrics'];
+      if (!db) return Promise.resolve(names.forEach((n) => ids.forEach((id) => mem[n].delete(id))));
+      return run(names, 'readwrite', (tx) => {
+        for (const n of names) for (const id of ids) tx.objectStore(n).delete(id);
+      });
+    },
     clear(store, others, prefixes) {
       if (others) {
         const names = [store, ...others];
