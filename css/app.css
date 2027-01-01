@@ -1280,7 +1280,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 }
 .fx.instant { animation: none; }
 /* A tela que sai, parada, por cima da nova (passagens.js, echo): só a opacidade dela anda. */
-.fx-echo { pointer-events: none; }
+.fx-veil { position: fixed; inset: 0; z-index: 44; pointer-events: none; }
 .fx-echo:not(.all) { background: none; }
 .fx-echo, .fx-echo *, .fx-echo ::before, .fx-echo ::after { animation: none !important; transition: none !important; }
 @keyframes fx-in { from { opacity: 0; } }
@@ -1792,6 +1792,7 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
 /* As peças de cena de uma passagem (passagens.js): cópias do que estava na tela. */
 .cd-ghost, .cd-double, .cd-flap, .cd-scene, .cd-tray, .fx-flying { position: absolute; pointer-events: none; }
 .cd-ghost { display: flex; flex-direction: column; justify-content: center; overflow-x: clip; }
+.cd-ghost.whole { inset: 0; }
 .cd-flap { overflow: hidden; border-radius: 2px; transform-origin: 0 50%; box-shadow: 0 6px 22px var(--shade); }
 .cd-flap > * { width: 100%; height: 100%; border-radius: 0; }
 .cd-double { inset: 0; border-radius: 50%; }

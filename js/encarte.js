@@ -902,7 +902,10 @@
     return () => {
       const MS = 420, o = { curve: X.EVEN };
       const now = $('.cd-leaf', body), old = $('.cd-leaf', paper);
-      ghost([paper], dir > 0 ? 4 : -1, home);
+      const veil = document.createElement('div'), inner = document.createElement('div');
+      inner.className = 'cd-ghost whole';
+      inner.append(paper);
+      ghost([X.veil(veil, inner)], dir > 0 ? 4 : -1, home).veiled = inner;
       $('.cd-left', paper).style.visibility = 'hidden';
       $('#cd-print', paper).scrollTop = top;
       const far = 'perspective(4200px) ';

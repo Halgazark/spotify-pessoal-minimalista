@@ -35,9 +35,11 @@
       const own = new Map(fading.map((el) => [el, []]));
       const on = [];
       for (const a of run) {
-        const it = a.effect.target;
-        if (stay.some((el) => el.contains(it))) on.push(a);
-        else (own.get(fading.find((el) => el.contains(it)))?.push(a)) ?? a.cancel();
+        const of = (list) => list.find((el) => el.contains(a.effect.target) || el.veiled?.contains(a.effect.target));
+        const el = of(fading);
+        if (of(stay)) on.push(a);
+        else if (el) own.get(el).push(a);
+        else a.cancel();
       }
       for (const el of props) if (!stay.includes(el) && !own.has(el)) el.remove();
       for (const [el, its] of own) fadeOut(el, its);
@@ -150,11 +152,32 @@
     for (const img of out.querySelectorAll('img')) (img.loading = 'eager'), (img.decoding = 'sync');
     return out;
   }
+  // Uma cópia de uma parte que a tela nova também tem (os mesmos ids e nomes) fica à parte da página, com o mesmo CSS: quem procura por
+  // um deles acha só o de verdade. host: o lugar dela na tela. Um navegador que não deixa fica sem a da
+  // tela inteira (echo).
+  let css = null;
+  function dye() {
+    if (css) return css;
+    try {
+      const sheet = new CSSStyleSheet(), from = document.styleSheets[0];
+      const full = (all, q, to) => `url(${q}${new URL(to, from.href).href}${q})`; // os endereços são os do arquivo, e não os da página
+      sheet.replaceSync([...from.cssRules].map((r) => r.cssText).join('\n').replace(/url\(("?)(?!data:|#)([^")]+)\1\)/g, full));
+      return (css = [sheet]);
+    } catch {
+      return null;
+    }
+  }
+  function veil(host, el) {
+    const root = dye() ? host.attachShadow({ mode: 'closed' }) : host;
+    if (css) root.adoptedStyleSheets = css;
+    root.append(el);
+    host.veiled = el;
+    return host;
+  }
   // A tela de antes, inteira e parada, para se apagar por cima da nova em vez de sumir num corte (2.8.10). but: o que não vai nela,
-  // porque anda de uma tela para a outra. all: com o fundo, para sair do Modo CD. Os ids vão junto, porque o CSS os usa: ela fica
-  // depois da de verdade, e quem procura por um id acha o certo.
-  function echo(but = '', all = false) {
-    if (still.matches || document.hidden || fx.hidden || !fx.animate) return null;
+  // porque anda de uma tela para a outra. show: o que vai, mesmo estando dentro disso. all: com o fundo, para sair do Modo CD.
+  function echo({ but = '', show = '', all = false } = {}) {
+    if (still.matches || document.hidden || fx.hidden || !fx.animate || !dye()) return null;
     const shown = (el) => getComputedStyle(el).display !== 'none';
     // O que estava no meio de um movimento sai como estava.
     const live = new Set(fx.getAnimations({ subtree: true }).filter((a) => !a.effect.pseudoElement).map((a) => a.effect.target));
@@ -171,16 +194,20 @@
     for (const el of out.querySelectorAll('[inert]')) el.remove();
     for (const el of out.querySelectorAll('[data-was]')) el.style.cssText += ';' + el.dataset.was;
     if (but) for (const el of out.querySelectorAll(but)) el.style.visibility = 'hidden';
+    if (show) for (const el of out.querySelectorAll(show)) el.style.visibility = 'visible';
     const rolled = ['#fx-cards', '#fx-all', '#cd-print'].map((s) => [out.querySelector(s), $(s, fx)?.scrollTop]).filter(([el, top]) => el && top);
-    out.inert = true;
-    out.setAttribute('aria-hidden', 'true');
-    return { el: out, rolled };
+    const host = document.createElement('div');
+    host.className = 'fx-veil';
+    host.inert = true;
+    host.setAttribute('aria-hidden', 'true');
+    veil(host, out);
+    return { el: out, host, rolled };
   }
-  function away({ el, rolled }, ms) {
-    fx.after(el);
+  function away({ host, rolled }, ms) {
+    fx.after(host);
     for (const [x, top] of rolled) x.scrollTop = top;
-    const over = () => el.remove();
-    el.animate([{ opacity: 1 }, { opacity: 0 }], { id: 'eco', duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.then(over, over);
+    const over = () => host.remove();
+    host.animate([{ opacity: 1 }, { opacity: 0 }], { id: 'eco', duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.then(over, over);
   }
   // Uma cópia do disco como ele está agora, para o que sai quando outro entra. A volta em que ele estava não vai junto: em
   // velocidade, quem o mostra é o borrão.
@@ -297,5 +324,8 @@
     navigator.vibrate(ms);
   }
 
-  V.passagens = { stage, begin, stop, hurry, seek, when, busy, after, later, move, fade, end, rect, onto, prop, at, copy, echo, away, disc, spots, ride, lean, tray, card, settle, tap, EVEN };
+  // O CSS das cópias fica pronto com o Modo CD já aberto, e não no primeiro toque.
+  V.on('fluxo', (on) => on && (window.requestIdleCallback || setTimeout)(dye));
+
+  V.passagens = { stage, begin, stop, hurry, seek, when, busy, after, later, move, fade, end, rect, onto, prop, at, copy, veil, echo, away, disc, spots, ride, lean, tray, card, settle, tap, EVEN };
 })();

@@ -927,11 +927,7 @@
   // Uma mudança dentro de outra é uma só: quem anima é a de fora.
   let flipping = false;
   // O disco e a bandeja saem de cena de outro jeito; o visor e a tampa, com o resto.
-  function echo(but) {
-    const it = X.echo(but);
-    for (const el of it ? it.el.querySelectorAll('.cd-display, .cd-glass') : []) el.style.visibility = 'visible';
-    return it;
-  }
+  const echo = (but) => X.echo({ but, show: '.cd-display, .cd-glass' });
   const where = () => (whole ? 'letra' : F.open ? 'fila' : folio() ? 'colecao' : 'tocando');
   function flip(change, parts = [deck, $('.fx-type', fx), seek, ctl, cards, slab], but = '') {
     if (flipping) return change();
@@ -1049,7 +1045,7 @@
   let offShow = null;
   F.show = (on, o = {}) => {
     on = !!on;
-    const last = !on && F.on && !UI.cdPage && X.echo('', true); // sair se apaga, como entrar se acende
+    const last = !on && F.on && !UI.cdPage && X.echo({ all: true }); // sair se apaga, como entrar se acende
     if (UI.cdPage) UI.closeCdPage();
     if (on === F.on) return;
     UI.closeMenu();
