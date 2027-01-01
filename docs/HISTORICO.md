@@ -2413,7 +2413,7 @@ O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório e
 | Um toque para pular **Ouvir**, ou **Voltar** no meio: a caixa aberta sumia | A passagem interrompida acabava na hora | Pulando, o que falta corre em 0,22 s; voltando, a caixa se apaga |
 | Encarte aberto e fechado depressa: a capa pulava | O caminho recomeçava da ponta | Volta do ponto em que estava |
 | Virar a página do encarte: a de antes sumia, e a outra aparecia escura | Só a nova se mexia | A folha vira pela lombada, com a outra embaixo |
-| No computador, o encarte pulava ao virar a página: 75 px depois de puxado, 18 px ao passar das faixas às letras | Ele muda de altura com o mini player, e voltava de uma vez | O encarte inteiro desliza, e a folha vira com ele |
+| No computador, o encarte pulava ao virar a página: até 160 px depois de puxado, 18 px ao passar das faixas às letras | Ele muda de altura com o mini player, e voltava de uma vez | O encarte inteiro desliza, e a folha vira com ele |
 | Em Letras, o mini player pulava 32 px | O espaço do verso fechava de uma vez | Desliza |
 | A estante, a lista, a letra, o visor e os botões sumiam num corte ao trocar de tela | Só o que chegava era animado | A tela de antes se apaga em 0,18 s |
 | Da letra para **A seguir**, o disco aparecia grande do nada | A tela passava por Tocando no caminho | Vai direto |
