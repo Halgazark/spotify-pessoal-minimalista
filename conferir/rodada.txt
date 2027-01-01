@@ -1,27 +1,5 @@
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 movimento
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 encarte modo-cd
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 ouvir-cd passagens
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 fluxo
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 verso estresse:300,41
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 ordem
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 revisao-288
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 conferencia atualizacao revisao-285
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +rev-chrome repetidas situacoes:pasta situacoes:android
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 situacoes:telas inicio
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 segundo-plano letras navegar playlists
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 equalizador imagens nativo amigos
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 aparelhos
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 envio duas-copias
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 avancar
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 regressao-252
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +rev-mostra regressao-252-extra
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +rev-outros webkit
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +rev-outros firefox
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +motor webkit
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +motor firefox
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +rev-misto 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 CELULAR aparelhos
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +rev-misto 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 COMPUTADOR aparelhos
-filmes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 tempo 4 60 2
-filmes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 tempo 6 60 2
+testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +vezes encarte 4
+testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 encarte
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 +vezes encarte 4
+testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +vezes encarte 5
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 +vezes encarte 5
