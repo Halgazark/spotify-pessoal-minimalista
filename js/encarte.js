@@ -122,16 +122,21 @@
   // Todos os CDs, sem o artista nem as playlists.
   function everything() {
     const id = kind === 'album' ? last.album : undefined;
-    only = '';
-    select('album', id || last.album);
+    renew(() => {
+      only = '';
+      select('album', id || last.album);
+    });
     focus('load');
   }
   // A estante só com os CDs de um artista. false: não há nenhum em nome dele.
   function byArtist(name, id) {
     const key = u.norm(name);
     if (!albums().some(a => artists(a).some(n => u.norm(n) === key))) return false;
-    only = key;
-    select('album', id);
+    renew(() => {
+      only = key;
+      select('album', id);
+      F.visual('encarte');
+    });
     return true;
   }
   function show(on) {
@@ -203,8 +208,7 @@
       if (inside) turn(0, true);
     };
     UI.closeDialogs();
-    if (playing) F.flip(go), arrive();
-    else go();
+    renew(go);
     return true;
   }
   // false abre a página compartilhada com histórico próprio.
@@ -216,8 +220,7 @@
     const { name } = L.artists.get(id);
     UI.closeDialogs();
     clearReturn();
-    if (byArtist(name, L.albumOf.get(P.current))) F.visual('encarte');
-    else find(name); // não tem CD em nome dele: as músicas aparecem na janela
+    if (!byArtist(name, L.albumOf.get(P.current))) find(name); // não tem CD em nome dele: as músicas aparecem na janela
     return true;
   };
 
@@ -1018,10 +1021,47 @@
   }
   function leave() {
     const go = () => F.visual('encarte');
-    if (F.open || F.whole || !P.current || UI.settings.visual !== 'tocando') return go();
-    F.flip(go);
-    arrive();
+    if (book.hidden) F.flip(go);
+    else go();
   }
+  // Uma mudança que troca de uma vez o que a Coleção mostra: os CDs de um artista, a volta a todos, a ordem, um CD achado em Procurar
+  // ou o álbum da música que toca. O de antes se apaga por cima do novo, que chega (2.8.11). O CD que continua no meio não sai dele, e
+  // só os outros mudam em volta. De outra tela, quem leva é F.flip.
+  function renew(go) {
+    if (book.hidden || !F.on || UI.cdPage) return F.flip(go);
+    const was = current?.ctx, before = page, tag = chip.hidden ? '' : chip.textContent;
+    const places = new Map([...cases()].map(b => [b, b.dataset.offset]));
+    const spot = el => el && X.rect(el);
+    const box = spot(center()), name = spot($('#cd-caption', body));
+    const old = X.echo({ but: '.fx-top, .fx-slab, .fx-stage, #fx-verso, .fx-seek, .fx-times, .fx-ctl' });
+    const dim = old && X.veil(document.createElement('div'), X.copy(ground));
+    if (!old || !X.begin()) return go();
+    go();
+    // As caixas que continuam já estão no lugar novo: o CSS as levaria até ele.
+    for (const a of body.getAnimations({ subtree: true })) if (a.transitionProperty) a.finish();
+    const same = !!was && current?.ctx === was && page === before;
+    if (same && page >= 0) return;
+    const mid = center(), stay = same ? [...cases()].filter(b => b.dataset.offset === places.get(b)) : [];
+    if (same) {
+      for (const s of ['#cd-caption', ...stay.map(b => `[data-offset="${b.dataset.offset}"]`)]) $(s, old.el).style.visibility = 'hidden';
+      // A etiqueta do artista empurra a estante um pouco para baixo.
+      const slide = (el, a, b) => {
+        const x = a.left + a.width / 2 - b.left - b.width / 2, y = a.top + a.height / 2 - b.top - b.height / 2;
+        if (Math.abs(x) + Math.abs(y) > .5) X.move(el, [{ translate: `${x}px ${y}px`, scale: a.width / b.width }, { translate: '0 0', scale: 1 }], 320);
+      };
+      const [stack, caption] = [$('#cd-stack', body), $('#cd-caption', body)];
+      slide(stack, box, X.rect(mid));
+      slide(caption, name, X.rect(caption));
+    } else {
+      dim.className = 'cd-dim';
+      X.move(X.prop(dim, fx, ground.nextSibling), [{ opacity: 1 }, { opacity: 0 }], 320);
+      X.fade(ground, 320);
+    }
+    arrive(same && stay, chip.textContent !== tag);
+    X.away(old, 180);
+    X.end();
+  }
+  const ground = $('.fx-glow');
   // Uma cópia do que está na Coleção, para sair de cena. all: com a caixa do meio.
   function gone(all) {
     const box = center();
@@ -1034,18 +1074,21 @@
     return el;
   }
   // A estante chega: a caixa do meio vem de trás, e as vizinhas, dos lados. Um encarte só sobe para o lugar dele.
-  // on: a passagem já começou, e só ela se move.
-  function arrive(on = false) {
-    if (!on && !X.busy()) return;
+  // stay: as caixas que já estavam no lugar delas, com a do meio. Só as outras chegam.
+  // label: a etiqueta do artista, também.
+  function arrive(stay = null, label = true) {
     const stack = $('#cd-stack', body);
+    if (label && !chip.hidden) X.fade(chip, 220, { delay: 60 });
     const up = (el, ms, delay) => X.move(el, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], ms, { delay });
     if (!stack) return void up(body, 340, 60);
-    X.fade(stack, 220, { delay: 30 });
+    if (!stay) X.fade(stack, 220, { delay: 30 });
     for (const b of stack.children) {
+      if (stay && stay.includes(b)) continue;
       const d = +b.dataset.offset;
       X.move(b, [{ translate: `${d * 18}% 0`, scale: .9 }, { translate: '0% 0', scale: 1 }], 480, { delay: 30 + 30 * Math.abs(d) });
+      if (stay) X.fade(b, 220, { delay: 30 });
     }
-    up($('#cd-caption', body), 340, 180);
+    if (!stay) up($('#cd-caption', body), 340, 180);
   }
 
   /* Pôr um CD: a caixa abre, com a tampa virando para a esquerda pela lombada. O disco solta do berço e vai para a bandeja num arco
@@ -1366,7 +1409,7 @@
     switch (b.dataset.book) {
       case 'find': return find();
       case 'songs': return find('', 'track');
-      case 'sort': return sortMenu(b, kind, () => select(kind, null)); // a estante recomeça do primeiro CD da ordem nova
+      case 'sort': return sortMenu(b, kind, () => renew(() => select(kind, null))); // a estante recomeça do primeiro CD da ordem nova
       case 'all': return everything();
       case 'choose': return glide(+b.dataset.at);
       case 'open': case 'tracks': return turn(0);

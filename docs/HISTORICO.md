@@ -2428,3 +2428,27 @@ O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório e
 No Firefox e no WebKit do Playwright, `movimento` passou nas 11 etapas que não usam o dedo (o dedo de mentira só existe no Chromium). No WebKit, a primeira tentativa media as cópias sem o CSS, e a página que virava saía do lugar: foi corrigido antes de publicar.
 
 **O que não foi.** Um celular de verdade e um iPhone.
+
+## Versão 2.8.11
+
+**O pedido.** O mesmo da 2.8.10. Na conferência final, com ela já no ar, apareceram cortes que a lista de cenas não tinha: o mesmo destino, a Coleção, alcançado por outros caminhos.
+
+| O que se via | O que era | Agora |
+| --- | --- | --- |
+| Em Tocando, tocar no nome do artista cortava para os CDs dele, e o disco aparecia pronto no mini player | `F.goTo` mudava a tela sem `F.flip`. O nome do álbum, ao lado, já passava por ele | O disco desce girando, e a estante chega, como pela aba |
+| Ver só um artista, e voltar a todos: os CDs trocavam de uma vez, com a cor do fundo | `select` só redesenha | Os de antes se apagam, os novos chegam, e a cor passa de uma à outra |
+| Mudar a ordem: com nenhum CD em comum à vista, um corte; com algum, só ele corria | Só o CSS das caixas que ficavam se mexia | Igual às outras trocas |
+| Escolher um CD em Procurar, ou o álbum da música que toca, já na Coleção: um corte | O mesmo | O mesmo |
+| Com "A seguir" ou a letra abertas por cima da Coleção, escolher um CD em Procurar: a lista se apagava, mas a estante já estava pronta embaixo, sem chegar | Eram duas mudanças, uma depois da outra, e a segunda encerrava a passagem da primeira | Uma só |
+
+**As decisões.**
+
+- A 2.8.10 deixou a troca por artista como escolha da pessoa, porque na Clássica os filtros também mudam de uma vez. Com o filme lado a lado, é o mesmo corte das outras telas: entrou na regra "nada some num quadro só".
+- **O CD que continua no meio não se mexe.** É o caso comum: a pessoa toca no artista do CD que está vendo, e depois volta a todos. Só os vizinhos mudam.
+- As janelas e os menus continuam fechando na hora.
+
+**Dá para voltar.** Nenhum dado novo.
+
+**Verificação.** Filmes de cada caminho até a Coleção, de cada tela em que ele aparece, no celular e no computador, na 2.8.10 e nesta. `tests/movimento.mjs` ganhou uma etapa, que falha na 2.8.10: o nome do artista em Tocando e na letra, a saída de "A seguir", a troca do CD do meio e a volta a todos com ele parado.
+
+**O que não foi.** Um celular de verdade e um iPhone.

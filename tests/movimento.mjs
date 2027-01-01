@@ -32,7 +32,7 @@ await js(() => {
     press: (s) => $(s).dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' })),
   });
 });
-const COPIES = '.cd-ghost, .cd-double, .cd-flap, .cd-scene, .cd-tray, .fx-slab[inert], .fx-flying, .fx-veil';
+const COPIES = '.cd-ghost, .cd-double, .cd-flap, .cd-scene, .cd-tray, .fx-slab[inert], .fx-flying, .fx-veil, .cd-dim';
 const still = async () => {
   await until((s) => !T.live().length && !document.querySelector(s), COPIES, '').catch(() => {});
   const left = await js((s) => [...T.live().map((a) => [a.id, a.playState, a.effect.target.className].join(' ')), ...[...document.querySelectorAll(s)].map((el) => 'cópia ' + el.className)], COPIES);
@@ -193,6 +193,59 @@ await step('o que a tela de antes mostrava se apaga, em vez de sumir num corte, 
   await js(() => T.go());
   await still();
   await js(() => V.fluxo.rio.back());
+  await still();
+});
+
+await step('o nome do artista, a aba e a volta a todos os CDs: o que estava à vista se apaga, a estante chega, e o CD que continua no meio não sai dele', async () => {
+  const by = (name) => `V.fluxo.goTo({ v: 'artista', id: [...V.lib.artists.values()].find((a) => a.name === ${JSON.stringify(name)}).id })`;
+  const two = await js(() => { // um artista com dois CDs, e um CD de outro
+    const all = [...V.lib.albums.values()].filter((a) => !a.loose), n = (a) => all.filter((b) => b.artist === a.artist).length;
+    const a = all.find((a) => n(a) > 1);
+    return { name: a.artist, cd: a.title, other: all.find((b) => b.artist !== a.artist).title };
+  });
+  // De outra tela, pelo nome do artista e pela aba.
+  for (const [what, from, act, part] of [
+    ['de Tocando, pelo artista', 'V.fluxo.visual("tocando")', by(two.name), '.cd-display'],
+    ['da letra, pelo artista', 'V.fluxo.visual("tocando"); V.fluxo.setWhole(true)', by(two.name), '#fx-all .ln'],
+    ['de "A seguir", pela aba', 'V.fluxo.visual("tocando"); V.fluxo.ahead()', 'V.fluxo.encarte.leave()', '#fx-cards .fx-card']
+  ]) {
+    await js((from) => new Function(from)(), from);
+    await still();
+    const s = await js(([act, part]) => {
+      new Function(act)();
+      const seen = (at) => { T.at(at); return [T.seen(T.echo(part)), T.seen(T.$('#cd-stack .cd-case'))]; };
+      return { start: seen(0), middle: seen(90), one: document.querySelectorAll('.fx-veil').length, shelf: !T.$('#fx-book').hidden };
+    }, [act, part]);
+    ok(s.shelf && s.one === 1 && s.start[0] > .9 && s.start[1] < .1 && s.middle[0] > .05 && s.middle[0] < .95 && s.middle[1] > .05, what + ': ' + say(s));
+    await js(() => T.go());
+    await still();
+  }
+  // Dentro da Coleção: outro CD no meio.
+  await js(() => T.$('#cd-only').hidden || T.press('#cd-only'));
+  await still();
+  await js((id) => void V.ui.playCtx('album:' + id), await js((x) => T.id(x), two.cd));
+  await g.playing();
+  await js((id) => V.fluxo.encarte.pick('album:' + id, false), await js((x) => T.id(x), two.other));
+  await still();
+  const look = () => js(() => {
+    const box = T.$('#cd-stack [data-offset="0"]');
+    return { cd: box.getAttribute('aria-label'), box: T.box(box), seen: T.seen(box), n: document.querySelectorAll('#cd-stack .cd-case').length };
+  });
+  const a = await js((act) => { new Function(act)(); const at = (ms) => { T.at(ms); return [T.seen(T.echo('.cd-case')), T.seen(T.$('#cd-stack .cd-case')), T.seen(T.$('.cd-dim'))]; }; return [at(0), at(90), at(200)]; }, by(two.name));
+  ok(a[0][0] > .9 && a[0][1] < .1 && a[0][2] > .9 && a[1].every((o) => o > .05 && o < .95) && a[2][1] > .7, 'a troca: ' + say(a));
+  await js(() => T.go());
+  await still();
+  // O mesmo no meio: os outros chegam em volta, e a etiqueta que sai não faz a caixa pular.
+  const was = await look();
+  await js(() => (T.press('#cd-only'), T.at(0)));
+  const now = await look(), side = await js(() => T.seen(T.$('#cd-stack .cd-case:not([data-offset="0"])')));
+  ok(was.cd === now.cd && now.seen > .99 && near(was.box, now.box, 1.5) && Math.abs(was.box.w - now.box.w) < 1.5 && now.n > was.n && side < .1, 'a volta a todos: ' + say({ was, now, side }));
+  await js(() => T.go());
+  await still();
+  // O CD que já está à vista não se mexe.
+  const idle = await js(() => { V.fluxo.encarte.leave(); return T.live().length + document.querySelectorAll('.fx-veil').length; });
+  ok(!idle, 'a aba da tela em que já se está: ' + idle);
+  await js((list) => V.fluxo.encarte.pick('album:' + T.id(list[0]), false), CDS);
   await still();
 });
 

@@ -774,7 +774,7 @@
   none.addEventListener('click', () => {
     if (P.over) P.play(), refocus('#fx-play');
     else if (P.current) V.letras.ask(P.current);
-    else if (!none.dataset.act) F.visual('encarte');
+    else if (!none.dataset.act) F.encarte.leave();
   });
   // Abre ou fecha a letra inteira.
   function setWhole(on) {
@@ -936,7 +936,7 @@
     const was = parts.map((el) => el.getBoundingClientRect());
     const old = big && F.on && !UI.cdPage && echo('.fx-art, .fx-title, .fx-by, #fx-prev, #fx-play, #fx-next' + but);
     const spots = big && !!painted && F.on && X.spots(); // antes de encerrar a passagem de antes: o disco pode estar no caminho
-    const scene = spots && X.begin();
+    const scene = big && F.on && !UI.cdPage && X.begin();
     flipping = true;
     try {
       change();
@@ -945,8 +945,9 @@
     }
     if (!F.on || reduce.matches || !fx.animate) return;
     const moved = from !== where();
-    const rode = scene && small !== mini() && X.ride(spots);
-    if (rode) X.end();
+    const rode = scene && spots && small !== mini() && X.ride(spots);
+    if (scene && moved && where() === 'colecao') F.encarte.arrive();
+    if (scene && X.busy()) X.end();
     if (old && moved) {
       if (rode) $('.fx-slab', old.el)?.remove(); // esse desce enquanto se apaga
       X.away(old, 180);
@@ -968,9 +969,6 @@
       if (Math.abs(dx) + Math.abs(dy) < 1 && Math.abs(k - 1) < 0.01) return;
       el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], opt);
     });
-    if (!scene || !moved || where() !== 'colecao') return;
-    F.encarte.arrive(true);
-    X.end();
   }
 
   /* ---------- tela inteira de verdade (só no computador) ---------- */

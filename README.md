@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.10](docs/HISTORICO.md#versão-2810)**
+**Atualização para a [2.8.11](docs/HISTORICO.md#versão-2811)**
+
+Tocar no nome do artista, no Modo CD, já não corta a tela: o disco desce girando até o mini player, e os CDs dele chegam. Dentro da Coleção, ver só um artista, voltar a todos, mudar a ordem ou escolher um CD em Procurar também têm passagem: os CDs de antes se apagam, os novos chegam, e o que continua no meio não se mexe.
+
+**Na [2.8.10](docs/HISTORICO.md#versão-2810)**
 
 As animações do Modo CD ficaram contínuas também quando você toca depressa. Três toques seguidos em **Próxima** passam os discos um atrás do outro, sem que um deles apareça do nada no meio. O disco começa a girar sem tranco. O verso que sobe para a letra inteira pousa no lugar certo. As páginas do encarte viram como papel. E a tela que sai se apaga em vez de sumir num corte, também ao sair do Modo CD.
 

@@ -12,7 +12,7 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
-A versão [**2.8.10**](docs/HISTORICO.md#versão-2810) tira os trancos, os pulos e os cortes que restavam nas animações do Modo CD, sem mudar o jeito delas.
+As versões [**2.8.10**](docs/HISTORICO.md#versão-2810) e [**2.8.11**](docs/HISTORICO.md#versão-2811) tiram os trancos, os pulos e os cortes que restavam nas animações do Modo CD, sem mudar o jeito delas.
 
 A versão [**2.8.9**](docs/HISTORICO.md#versão-289) faz o que vem a seguir acompanhar a ordem da playlist que está tocando, quando ela muda.
 
