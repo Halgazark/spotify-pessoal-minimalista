@@ -1,4 +1,22 @@
-testes dc0a234c54f98db32bcff8d846e8069304796e9b velha +rev-ordem reordenar
-testes 99fd919142845c3e84598d671722917fb06df711 nova +rev-ordem reordenar
-testes 99fd919142845c3e84598d671722917fb06df711 nova ordem
-testes 99fd919142845c3e84598d671722917fb06df711 nova playlists revisao-288
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 ordem
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 revisao-288
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 conferencia atualizacao revisao-285
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 +rev-chrome e2e
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 +rev-chrome repetidas situacoes:pasta situacoes:android
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 situacoes:telas inicio
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 fluxo
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 encarte modo-cd
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 ouvir-cd passagens
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 verso estresse:300,41
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 segundo-plano letras navegar playlists
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 equalizador imagens nativo amigos
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 aparelhos
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 envio duas-copias
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 avancar
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 regressao-252
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 +rev-mostra regressao-252-extra
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 +rev-outros
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 +rev-misto dc0a234c54f98db32bcff8d846e8069304796e9b CELULAR aparelhos
+testes cec0340b2f1e1ed9259ad977cae266bb385de46b b289 +rev-misto dc0a234c54f98db32bcff8d846e8069304796e9b COMPUTADOR aparelhos
