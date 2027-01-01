@@ -88,7 +88,7 @@ jobs:
     needs: lista
     if: needs.lista.outputs.filmes != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy: { fail-fast: false, matrix: { include: '${{ fromJson(needs.lista.outputs.filmes) }}' } }
     name: imagem ${{ matrix.nome }} ${{ matrix.item }}
     steps:
@@ -100,11 +100,12 @@ jobs:
           npm install --prefix /tmp/pw playwright@1.63.0
           npx --prefix /tmp/pw playwright install --with-deps chromium
           sudo apt-get install -y -q ffmpeg >/dev/null
+          pip install -q pillow numpy
       - continue-on-error: true
         run: |
           git worktree add -f /tmp/v ${{ matrix.ref }}; mkdir -p saida
           set -- ${{ matrix.item }}
-          if [ "$1" = fotos ] || [ "$1" = classica ]; then node conferir/$1.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida"; else TEMA=${3:-dark} node conferir/filmes.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $1 "$2"; fi
+          if [ "$1" = fotos ] || [ "$1" = classica ]; then node conferir/$1.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida"; elif [ "$1" = animar ]; then case " $4 $5 " in *" claro "*) export TEMA=light;; esac; case " $4 $5 " in *" reduz "*) export REDUZ=1;; esac; node conferir/animar.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $2 "$3"; else TEMA=${3:-dark} node conferir/filmes.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $1 "$2"; fi
           ls -la saida
         env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, LANG: C.UTF-8 }
       - if: always()
