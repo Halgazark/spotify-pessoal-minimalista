@@ -1,4 +1,2 @@
-testes 41090d5a9b5e2ae8c97ffbfcc6061381756ca75e n10 +motor webkit
-testes 41090d5a9b5e2ae8c97ffbfcc6061381756ca75e n10 movimento
-testes 41090d5a9b5e2ae8c97ffbfcc6061381756ca75e n10 passagens encarte
-testes 41090d5a9b5e2ae8c97ffbfcc6061381756ca75e n10 ouvir-cd
+testes 41090d5a9b5e2ae8c97ffbfcc6061381756ca75e n10 +tela
+testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 +tela
