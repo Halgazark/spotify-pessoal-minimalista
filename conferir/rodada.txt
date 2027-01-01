@@ -1,9 +1,21 @@
-testes 84c0e548e5a271fded375b4cf186c06c479e470a n2 movimento
-testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 passagens
-testes 84c0e548e5a271fded375b4cf186c06c479e470a n2 passagens
-testes 84c0e548e5a271fded375b4cf186c06c479e470a n2 ouvir-cd
-testes 84c0e548e5a271fded375b4cf186c06c479e470a n2 encarte modo-cd
-testes 84c0e548e5a271fded375b4cf186c06c479e470a n2 verso
-testes 84c0e548e5a271fded375b4cf186c06c479e470a n2 fluxo
-testes 84c0e548e5a271fded375b4cf186c06c479e470a n2 situacoes:telas inicio
-testes 84c0e548e5a271fded375b4cf186c06c479e470a n2 revisao-283 revisao-285 revisao-288
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 movimento
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 passagens
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 ouvir-cd
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 encarte
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 modo-cd
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 verso
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 fluxo
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 revisao-283 revisao-285 revisao-288
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 situacoes:telas inicio
+testes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 navegar
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar celular telas
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar celular encarte
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar celular troca
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar celular ouvir
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar computador telas:letra-abre,letra-fecha,letra-da-colecao,letra-para-colecao,letra-rapido
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar computador telas:seguir-abre,seguir-fecha,seguir-da-colecao,seguir-para-colecao,seguir-da-letra
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar computador ouvir
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar deitado ouvir
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar deitado telas
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar tablet encarte
+filmes a0ab78b588f84aa8d543d19e5792e4b69ae273fa n3 animar celular telas claro
