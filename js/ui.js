@@ -259,7 +259,7 @@
     // Um álbum começa pela primeira música, como um CD no Modo CD: com o aleatório ligado, só as outras vêm sorteadas. Quem
     // pede "Tocar no aleatório" quer o sorteio inteiro.
     const first = opts.first ?? (opts.index == null && r.src.type === 'album' && !opts.shuffle);
-    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || P.shuffle, first, wait: opts.wait });
+    P.playContext(r.ids, opts.index, r.src, { shuffle: opts.shuffle || undefined, first, wait: opts.wait });
   }
 
   /* ---------- seleção de várias músicas ---------- */
@@ -347,7 +347,7 @@
       [
         ...(n
           ? [
-              { label: 'Tocar', icon: 'play', run: end(() => P.playContext(ids, null, n < all.length && l.o.src?.type === 'songs' ? null : l.o.src)) }, // algumas não são a coleção inteira (player.js, lineUp)
+              { label: 'Tocar', icon: 'play', run: end(() => P.playContext(ids, null, n < all.length && l.o.src?.type === 'songs' ? null : l.o.src, { own: n < all.length })) }, // algumas não são a coleção inteira (player.js, lineUp)
               { label: 'Tocar a seguir', icon: 'queue', run: end(() => (P.playNext(ids), toast('Vão tocar a seguir', { key: 'fila' }))) },
               { label: 'Adicionar à fila', icon: 'list', run: end(() => queueMany(ids)) },
               { label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub(ids, selClear) },
@@ -2354,6 +2354,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     slow: ['o arquivo demorou demais para abrir', 'os arquivos demoraram demais para abrir'],
     codec: ['este navegador não toca esse formato', 'este navegador não toca esses formatos'],
     session: ['ela foi adicionada só para aquela sessão', 'elas foram adicionadas só para aquela sessão'],
+    empty: ['o arquivo está cortado ou não tem som', 'os arquivos estão cortados ou não têm som'],
   };
   const why = (list) => {
     const same = list.every((x) => x.code === list[0].code) && WHY[list[0].code];
@@ -2372,6 +2373,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
       : `${skipped.length > 1 ? `${skipped.length} músicas foram puladas` : `“${skipped[0].track.title}” foi pulada`}: ${why(skipped)}.`;
     toast(msg, { key: 'pulada', ms: 8000, ...(shut && permit(all.track)) });
   });
+  // O aleatório ligado por um "Tocar no aleatório" de antes da 2.8.8 ficava para tudo. Ele sai na primeira lista nova, à vista.
+  V.on('shuffle-off', () => toast('O aleatório valia só para a lista de antes, e foi desligado.', { key: 'aleatorio', ms: 9000, action: 'Ligar', run: () => P.setShuffle(true) }));
   // Nada mais toca: a música está parada na tela, e aqui está o motivo.
   V.on('play-stop', ({ track: t, code, list }) => {
     const say = (msg, action) => toast(msg, { key: 'parou', keep: true, ms: 12000, action, run: () => P.play() });

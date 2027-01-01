@@ -158,6 +158,49 @@
     }
     return true;
   }
+  // O mesmo som, com outras etiquetas? Corrigir o nome ou a capa muda o começo ou o fim do arquivo, e empurra o resto sem mexer
+  // nele: pedaços do meio de a aparecem em b, todos com o mesmo desvio. Um trecho sem variação (silêncio) não prova nada.
+  async function sameSound(a, b) {
+    const SIZE = 192;
+    const bits = [];
+    for (let k = 2; k <= 8 && bits.length < 5; k++) {
+      const at = Math.floor((a.size * k) / 10);
+      const x = new Uint8Array(await a.slice(at, at + SIZE).arrayBuffer());
+      if (x.length === SIZE && new Set(x).size >= 24) bits.push({ at, x });
+    }
+    if (bits.length < 3) return false;
+    const fits = (x, y, p) => {
+      for (let i = 0; i < SIZE; i++) if (x[i] !== y[p + i]) return false;
+      return true;
+    };
+    const reach = Math.abs(a.size - b.size) + 4 * BLOCK; // uma capa nova passa pouco disso
+    for (const { at, x } of bits.slice(0, 2)) {
+      const from = Math.max(0, at - reach);
+      const y = new Uint8Array(await b.slice(from, at + reach + SIZE).arrayBuffer());
+      for (let p = y.indexOf(x[0]); p >= 0 && p <= y.length - SIZE; p = y.indexOf(x[0], p + 1)) {
+        if (!fits(x, y, p)) continue;
+        let n = 0;
+        for (const o of bits) {
+          const q = o.at + from + p - at;
+          if (q >= 0 && fits(o.x, new Uint8Array(await b.slice(q, q + SIZE).arrayBuffer()), 0)) n++;
+        }
+        if (n > bits.length / 2) return true;
+      }
+    }
+    return false;
+  }
+  /* O arquivo de um endereço tem agora outro conteúdo: ainda é a mesma música, corrigida ou trocada por uma cópia melhor, ou é
+   * outra que calhou de ter o mesmo endereço? Duas pastas "CD1" de álbuns diferentes chegam à Trilha com os mesmos nomes, porque
+   * o navegador não conta o que há acima da pasta escolhida (2.8.8).
+   * was: a ficha daqui; now: o que o arquivo novo diz; kept: o áudio de antes, ou null se ele não existe mais; linked: uma
+   * pasta vinculada, onde o endereço é mesmo um só no disco. Na dúvida, numa cópia, são duas, e ninguém perde nada. */
+  async function follows(was, now, file, kept, linked) {
+    if (!NOTHING.test(bare(now.title)) && like({ ...was, solo: 0 }, now)) return true;
+    if (kept) return sameSound(file, kept);
+    const gap = was.duration > 0 && now.duration > 0 ? Math.abs(was.duration - now.duration) : NaN;
+    if (linked) return bare(was.title) === bare(now.title) || !(gap > Math.max(3, was.duration * 0.03));
+    return gap <= 0.05 && was.codec === now.codec && was.sampleRate === now.sampleRate && was.channels === now.channels;
+  }
   const audio = async (t) => ((await store.get('media', t.id).catch(() => null)) || {}).blob || null;
   const unlike = new WeakMap(); // duas já comparadas e diferentes: não lê de novo a cada mudança da biblioteca
   // Outra cópia da Trilha tem a vez (copias.js), ou músicas ainda estão entrando: depois.
@@ -217,5 +260,5 @@
     soon();
   }
 
-  V.repetidas = { find, same, like, grade, equal, clean, start, home: (t) => tag(t).home };
+  V.repetidas = { find, same, like, grade, equal, sameSound, follows, clean, start, home: (t) => tag(t).home };
 })();

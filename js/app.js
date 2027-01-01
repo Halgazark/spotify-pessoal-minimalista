@@ -92,8 +92,8 @@
     'ctx-menu': (el) => UI.ctxMenu(el, el.dataset.ctx),
     // No Modo CD, são as teclas do aparelho (ruidos.js).
     toggle: (el) => V.ruidos.key(el, () => P.toggle()),
-    next: (el) => V.ruidos.key(el, () => P.next()),
-    prev: (el) => V.ruidos.key(el, () => P.prev()),
+    next: (el, e) => V.ruidos.key(el, () => P.next(true, false, e.timeStamp)),
+    prev: (el, e) => V.ruidos.key(el, () => P.prev(false, e.timeStamp)),
     // Só liga e desliga o modo: quem começa a tocar é o botão de tocar.
     'shuffle-toggle': () => P.setShuffle(!P.shuffle),
     'repeat-cycle': () => P.cycleRepeat(),
