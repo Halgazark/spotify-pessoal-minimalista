@@ -1,3 +1,18 @@
-testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha +rev-288 itens
-testes e1fe15d43213172c70d5076370ca258f6521ffc5 nova +rev-288 itens
-testes e1fe15d43213172c70d5076370ca258f6521ffc5 nova equalizador
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 revisao-288
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 conferencia atualizacao revisao-285 revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 +rev-chrome e2e repetidas situacoes:pasta situacoes:android
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 situacoes:telas inicio
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 fluxo ordem encarte modo-cd
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 ouvir-cd passagens verso estresse:300,41
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 segundo-plano letras navegar playlists
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 equalizador imagens nativo amigos
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 aparelhos
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 envio duas-copias avancar
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 regressao-252 regressao-252-extra
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 +rev-outros
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 +rev-importar
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 +rev-misto 51b7f56ea261d01e96a694d6bfd06af030912db3 CELULAR aparelhos
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 +rev-misto 51b7f56ea261d01e96a694d6bfd06af030912db3 COMPUTADOR aparelhos
+testes 43913112c29d9aa90785c1c8d719191e37c37130 b288 +rev-misto 51b7f56ea261d01e96a694d6bfd06af030912db3 CELULAR envio duas-copias imagens
+testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha +rev-09

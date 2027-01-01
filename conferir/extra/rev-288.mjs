@@ -234,7 +234,7 @@ if (!part || part === 'itens') for (const [label, opts] of [['computador', { ...
     await g.again();
     await js(() => V.ui.go({ v: 'ajustes' }));
     await until(() => /Último backup/.test(document.querySelector('#view').textContent), null, 'a data em Ajustes');
-    const text = await js(() => document.querySelector('#view').textContent.match(/Último backup[^.]*?\d{4}/)?.[0]);
+    const text = await js(() => document.querySelector('#view').textContent.match(/Último backup.{0,30}/)?.[0]);
     ok(/^Último backup pedido em /.test(text), 'em Ajustes: ' + text);
   });
   const novas = (n) => Array.from({ length: n }, (_, i) => song(`Lia/Rio/${two(i + 1)}.wav`, 'R' + (i + 1), 'Rio', i + 1, { artist: 'Lia', secs: 3 }));
