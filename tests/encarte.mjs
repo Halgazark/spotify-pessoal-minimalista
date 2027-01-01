@@ -119,7 +119,9 @@ await step('um peteleco passa vários CDs de uma vez, e tocar numa caixa vizinha
   await until(n => +document.querySelector('[data-offset="0"]')?.dataset.at === n + 2, first, 'passar de um só gesto por dois CDs');
   await p.waitForTimeout(700);
   const now = await at();
-  const side = await p.locator('.cd-case[data-offset="-1"]').boundingBox();
+  const near = () => p.locator('.cd-case[data-offset="-1"]').boundingBox();
+  let side = await near();
+  for (let was = null; was?.x !== side.x; side = await near()) (was = side), await p.waitForTimeout(120); // numa máquina ocupada, a estante ainda andava, e o toque só a segurava
   await p.touchscreen.tap(Math.max(12, side.x + 12), side.y + side.height / 2);
   await until(n => +document.querySelector('[data-offset="0"]')?.dataset.at === n - 1, now, 'a vizinha vir para o meio');
   ok(await js(id => V.player.current === id, playing), 'trocou a música');

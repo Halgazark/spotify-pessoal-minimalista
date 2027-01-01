@@ -2394,7 +2394,7 @@ O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório e
 
 **O pedido.** "Quero que verifique novamente todas as animações do modo cd para verificar se estão fluidas, bonitas e realistas."
 
-**Como foi visto.** Um relógio de mentira filmou cada passagem quadro a quadro, 60 por segundo, sem depender da força do computador: mais de 90 cenas no tamanho de celular e no de computador, na ida, na volta e com um gesto no meio de outro. Depois, as mesmas em tempo real, com o processador de quatro a seis vezes mais lento e com 60 e 500 álbuns. Engasgo quase não havia: os quadros perdidos são avulsos, e a única espera que se nota é a do toque em **Ouvir** (0,15 a 0,3 s num celular lento), antes de a caixa se mexer.
+**Como foi visto.** Um relógio de mentira filmou cada passagem quadro a quadro, 60 por segundo, sem depender da força do computador: mais de 90 cenas no tamanho de celular e no de computador, na ida, na volta e com um gesto no meio de outro. Depois, as mesmas em tempo real, com o processador de quatro a seis vezes mais lento e com 60 e 500 álbuns. Engasgo quase não havia: os quadros perdidos são avulsos, e a única espera que se nota é a do toque em **Ouvir** (0,15 a 0,4 s num celular lento), antes de a caixa se mexer.
 
 **O que estava bom não mudou:** a estante, a caixa que abre, o arco do disco até a bandeja, a tampa, o visor, a capa do encarte, o disco que vai e volta do mini player, a pausa, o fim do CD e o descanso.
 
@@ -2423,7 +2423,7 @@ O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório e
 
 **Dá para voltar.** Nenhum dado novo.
 
-**Verificação.** `tests/movimento.mjs` é nova, com 12 etapas, e falha na 2.8.9. Em `tests/ouvir-cd.mjs`, duas etapas passaram a esperar o que agora acaba em vez de sumir: a cena, ao pular, e o disco, que freia ao pausar. Em `tests/encarte.mjs`, a que folheia espera 0,4 s depois de arrastar a página: o Chromium não dá clique para um toque colado no fim de um arrasto, na 2.8.9 também, e antes era a página ainda girando que fazia o teste esperar. A que mede o mini player em Letras espera ele deslizar. Nos tempos medidos com o processador mais lento, a versão nova fica igual ou um pouco mais leve.
+**Verificação.** `tests/movimento.mjs` é nova, com 12 etapas, e falha na 2.8.9. Em `tests/ouvir-cd.mjs`, duas etapas passaram a esperar o que agora acaba em vez de sumir: a cena, ao pular, e o disco, que freia ao pausar. Em `tests/encarte.mjs`, a que folheia espera 0,4 s depois de arrastar a página: o Chromium não dá clique para um toque colado no fim de um arrasto, na 2.8.9 também, e antes era a página ainda girando que fazia o teste esperar. A que mede o mini player em Letras espera ele deslizar. Nos tempos medidos com o processador mais lento, a versão nova fica na faixa da anterior.
 
 No Firefox e no WebKit do Playwright, `movimento` passou nas 11 etapas que não usam o dedo (o dedo de mentira só existe no Chromium). No WebKit, a primeira tentativa media as cópias sem o CSS, e a página que virava saía do lugar: foi corrigido antes de publicar.
 
