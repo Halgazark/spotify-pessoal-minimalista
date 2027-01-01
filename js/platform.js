@@ -22,6 +22,8 @@
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
+  // 'saved' quer dizer salvo mesmo? Só no app e no Claude. Num navegador, é um download pedido.
+  const sure = () => !!(V.nativo.on || C);
   async function saveFile(filename, data, type = 'application/json') {
     if (V.nativo.on) return (await V.nativo.save(filename, type, data)) ? 'saved' : 'declined';
     if (!C) {
@@ -52,10 +54,11 @@
       return UI.toast('Não consegui criar o backup completo. Abra a Trilha de novo e tente outra vez.', { ms: 8000 });
     }
     if (r === 'saved') {
-      UI.settings.backupAt = Date.now();
+      // O navegador não conta à página se o download aconteceu: ele pode ter sido recusado ou cancelado (2.8.8).
+      UI.settings[sure() ? 'backupAt' : 'backupAsked'] = Date.now();
       UI.saveSettings();
       if (UI.route?.v === 'ajustes') UI.refresh();
-      return UI.toast('Backup salvo');
+      return sure() ? UI.toast('Backup salvo') : UI.toast('Backup pedido ao navegador. Confira se ele apareceu nos downloads.', { ms: 8000 });
     }
     if (r === 'declined') return UI.toast('Download cancelado');
     if (r === 'rate_limited') return UI.toast('Já há um download esperando confirmação');
@@ -230,7 +233,7 @@
   }
 
   Object.assign(plat, {
-    saveFile, exportBackup, initDesktop, trayToggle, install, applyHot,
+    saveFile, sure, exportBackup, initDesktop, trayToggle, install, applyHot,
     perms: () => plat.desktop && plat.desktop.permissions.manage().catch(() => {}),
   });
   V.plat = plat;

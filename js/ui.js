@@ -1435,7 +1435,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const where = has('blob') ? `${lost}.` : has('handle') ? `${kept}.` : '';
     const note = V.devices ? V.devices.removeNote(ids) : '';
     if (!(await confirmDlg('Remover da biblioteca?', `${what} ${ids.length > 1 && !name ? 'saem' : 'sai'} da sua biblioteca. ${where} ${note}`.trim(), 'Remover', true))) return;
-    await L.removeTracks(ids);
+    if ((await L.removeTracks(ids)) === false) return toast('Não consegui apagar agora. Ao abrir de novo, a Trilha pode mostrar o que você removeu: tente outra vez.', { ms: 9000 });
     toast(ids.length > 1 ? u.plural(ids.length, 'música removida', 'músicas removidas') : 'Música removida');
   }
   function like(id) {
@@ -1902,7 +1902,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const more = up.queue.length - QUEUE_MAX;
     let h = '';
     if (P.current) h += `<div class="q-sec"><span>Tocando agora</span>${up.queue.length + up.next.length ? '<button data-act="q-save">Salvar como playlist</button>' : ''}</div>${queueItem(P.current, null)}`;
-    if (up.queue.length) h += `<div class="q-sec"><span>A seguir na fila</span><button data-act="q-clear">Limpar fila</button></div>${up.queue.slice(0, QUEUE_MAX).map((id, i) => queueItem(id, i, true)).join('')}${more > 0 ? `<p class="q-more">e mais ${u.plural(more, 'música', 'músicas')}</p>` : ''}`;
+    if (up.queue.length) h += `<div class="q-sec"><span>A seguir na fila</span>${P.current ? '' : '<button data-act="q-save">Salvar como playlist</button>'}<button data-act="q-clear">Limpar fila</button></div>${up.queue.slice(0, QUEUE_MAX).map((id, i) => queueItem(id, i, true)).join('')}${more > 0 ? `<p class="q-more">e mais ${u.plural(more, 'música', 'músicas')}</p>` : ''}`;
     if (up.next.length) h += `<div class="q-sec"><span>A seguir de ${esc(up.src ? up.src.name || SRC_NAMES[up.src.type] : 'Músicas')}</span></div>${up.next.map((id, k) => queueItem(id, up.queue.length + k)).join('')}`;
     if (!h) h = `<div class="empty">${icon('queue')}<h2>A fila está vazia</h2><p>Toque um álbum ou adicione músicas à fila pelo menu ⋯ de cada uma.</p></div>`;
     return h;

@@ -19,6 +19,7 @@
   const PRE = 'play:';
   const LO = PRE;
   const HI = PRE + '\uffff';
+  const DROP = 'retro:apagar'; // até que momento apagar, enquanto isso não terminou: uma falha do banco não traz nada de volta (2.8.8)
   const DAY = 864e5;
   const keyOf = (e) => PRE + String(e.at).padStart(13, '0') + ':' + e.id;
   const snap = (t) => ({ ti: t.title || '', ar: L.splitArtists(t), al: t.album || '' });
@@ -114,11 +115,13 @@
         try {
           // Uma leitura que falhou não vira um diário vazio guardado em memória.
           // O backup precisa falhar junto, e a próxima tentativa deve ler o banco de novo.
+          const late = +(await store.kv(DROP, 0)) || 0;
+          if (late) await wipe(late);
           const recs = await store.range('kv', LO, HI);
           const map = new Map();
           for (const r of recs) {
             const e = r && clean(r.v);
-            if (e) map.set(r.k, e);
+            if (e && e.at > late) map.set(r.k, e);
           }
           // Uma vez só: quem já usava a versão 1.0 tem o histórico recente (até 300 músicas).
           // O que tocou nesta página (fresh) também está no histórico, com o tempo certo: fica de fora.
@@ -153,6 +156,11 @@
   }
 
   /* ---------- apagar ---------- */
+  // Apaga do banco o que é de até t. Devolve false se ele não deixou, nem na segunda vez.
+  const wipe = (t) => {
+    const go = () => store.delRange('kv', LO, PRE + String(Math.floor(t)).padStart(13, '0') + ':\uffff');
+    return go().catch(go).then(() => store.del('kv', DROP)).then(() => true, () => false);
+  };
   // As chamadas podem vir do backup e de vários aparelhos ao mesmo tempo.
   let lastWrite = Promise.resolve();
   function serial(fn) {
@@ -270,7 +278,9 @@
     if (current && current.at <= t) current = null;
     for (const [k, e] of dirty) if (e.at <= t) dirty.delete(k);
     R.log = log.filter((e) => e.at > t);
-    await store.delRange('kv', LO, PRE + String(Math.floor(t)).padStart(13, '0') + ':\uffff').catch(() => {});
+    V.emit('listens-cleared', t); // o player esquece a audição de antes, que retomaria depois de recarregar
+    await store.setKv(DROP, t);
+    await wipe(t);
     return R.log;
   }
 

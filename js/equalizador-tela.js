@@ -1162,7 +1162,7 @@ excluir Trio Garoa | Outra Música`;
   async function saveText() {
     const text = outText();
     const r = await V.plat.saveFile(`trilha-equalizacoes-${day().reverse().join('-')}.txt`, text, 'text/plain');
-    if (r === 'saved') return UI.toast('Arquivo salvo', { key: 'eq' });
+    if (r === 'saved') return UI.toast(V.plat.sure() ? 'Arquivo salvo' : 'Download pedido ao navegador', { key: 'eq' });
     if (r === 'declined') return UI.toast('Nada foi salvo', { key: 'eq' });
     copyText(text, 'Aqui não dá para salvar arquivos: o texto foi copiado');
   }

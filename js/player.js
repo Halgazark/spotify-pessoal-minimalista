@@ -1332,7 +1332,8 @@
       const cur = s.current && L.shown(s.current);
       if (cur && L.tracks.has(cur)) P.current = cur;
       const h = s.heard;
-      if (P.current && h && L.shown(h.id) === P.current && h.at > 0) resume = { id: P.current, at: +h.at, s: Math.max(0, +h.s || 0) };
+      const zera = +(await store.kv('sync:zera', 0)) || 0; // o histórico até aqui foi apagado
+      if (P.current && h && L.shown(h.id) === P.current && h.at > zera) resume = { id: P.current, at: +h.at, s: Math.max(0, +h.s || 0) };
     }
     const pos = fromMirror && s.pos ? s.pos : await store.kv('pos', null, true);
     if (P.current && pos && L.shown(pos.id) === P.current) P.pendingTime = +pos.t || 0;
@@ -1346,7 +1347,12 @@
   }
 
   // O histórico de escuta foi apagado: a audição salva não volta para o diário.
-  V.on('listens-cleared', () => (resume = null));
+  // t: até quando, se foi no outro aparelho. Guarda já: senão, ela voltava na abertura seguinte (2.8.8).
+  V.on('listens-cleared', (t) => {
+    if (!resume || (t > 0 && resume.at > t)) return;
+    resume = null;
+    persistNow();
+  });
   // Capa trocada (artwork.js): a notificação do sistema também troca.
   V.on('art', () => {
     const t = L.tracks.get(P.current);

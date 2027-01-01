@@ -1836,12 +1836,32 @@
     }
     // A tela e a fila ficam sabendo já: o banco pode demorar a apagar, e até lá elas continuariam na lista, sem tocar.
     changed();
-    await erase(ids, covers);
+    const done = await erase(ids, covers);
     await copy;
+    return done;
   }
+  // Uma remoção que o banco não fez fica anotada, e termina na próxima abertura (load). Devolve false se nem isso deu. (2.8.8)
+  const LEFT = 'apagar'; // { id: quando }
   async function erase(ids, covers) {
-    for (const s of ['tracks', 'media', 'lyrics']) await store.delMany(s, ids).catch(() => {});
+    const go = () => store.delSongs(ids);
+    let done = await go().catch(() => u.sleep(300).then(go)).then(() => true, () => false);
+    if (!done) {
+      const at = Date.now();
+      const old = await store.kv(LEFT, {});
+      done = await store.put('kv', { k: LEFT, v: { ...old, ...Object.fromEntries(ids.map((id) => [id, at])) } }).then(() => true, () => false);
+    }
     await gcCovers(covers);
+    return done;
+  }
+  // As que ficaram para trás: fora da lista, e outra tentativa no banco. Uma que entrou de novo depois disso fica.
+  async function leftovers(tracks) {
+    const left = await store.kv(LEFT, null);
+    if (!left || typeof left !== 'object') return tracks;
+    const here = new Map(tracks.map((t) => [t.id, t]));
+    const gone = Object.keys(left).filter((id) => !((here.get(id)?.added || 0) > left[id]));
+    store.delSongs(gone).then(() => store.del('kv', LEFT)).catch(() => {});
+    const out = new Set(gone);
+    return tracks.filter((t) => !out.has(t.id));
   }
   // Apaga, das capas indicadas (cand), as que ninguém usa mais. Só as indicadas: as outras sem dona podem
   // estar esperando a dela, como a capa que chegou de outro aparelho antes da música ou a imagem que acabou
@@ -2559,7 +2579,7 @@
       if (v) L.art[m[1]].set(m[2], v);
     }
     const redone = rules < PATH_RULES ? [] : null;
-    for (const t of tracks) {
+    for (const t of await leftovers(tracks)) {
       // Músicas guardadas antes da 1.3 podem ter "A; B" ou "A feat. B" como um nome só: separa ao
       // carregar (o objeto acabou de sair do banco; nada guardou texto dele ainda).
       t.artists = creditsOf(t.artists || [], t.title);

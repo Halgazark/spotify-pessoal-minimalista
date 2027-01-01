@@ -249,7 +249,9 @@
   function localId(id, key, pair, from) {
     if (copyOf(pair, id) || (pair && from === pair.id)) return id;
     const here = L.any(id);
-    if (!here?.signature || !/^bytes:[a-f0-9]{64}$/.test(key) || tkey(here) === key) return id;
+    // Ainda por conferir (late), a daqui pode ser outra, de uma pasta com o mesmo nome: até saber, o que se diz da de lá não vai
+    // para ela. Depois da conferência, a comparação completa acerta (meet).
+    if (!(here?.signature || here?.late) || !/^bytes:[a-f0-9]{64}$/.test(key) || tkey(here) === key) return id;
     return byKey().get(key)?.id || 't' + u.hashId(id + '|' + key);
   }
   // A cópia daqui que faz as vezes da música id do par (as: o arquivo de lá mudou de nome), ou null. A que a pessoa também
@@ -813,6 +815,8 @@
     L.playlists.set(q.id, q);
     store.put('playlists', q).catch(() => {});
     fx.pl = true;
+    // Uma música dela ainda não está aqui: com a regra "curtidas", que traz também as das playlists, vale buscar (2.8.8).
+    if (pair.rule === 'curtidas' && q.ids.some((id) => !L.find(id) && !excl.has(id))) wantMore(pair);
     return true;
   }
   function applyPd(id, t, fx) {
@@ -864,7 +868,7 @@
     if (!(t > zera)) return false;
     zera = t;
     store.setKv('sync:zera', t).catch(() => {});
-    const left = await R.dropUpTo(t);
+    const left = await R.dropUpTo(t); // se o banco falhar, o diário termina de apagar na próxima leitura
     const count = new Map();
     const last = new Map();
     for (const e of left) {
@@ -987,9 +991,10 @@
     if (!lost.size) return;
     const news = new Map();
     const see = (id, key, from) => {
-      if (!okId(id) || !lost.has(id) || typeof key !== 'string' || !key) return;
-      const x = mapId(id, key, pair, from);
-      if (x !== id && L.tracks.has(x)) news.set(id, x);
+      if (!okId(id) || typeof key !== 'string' || !key) return;
+      const was = [id, 't' + u.hashId(id + '|' + key)].filter((x) => lost.has(x)); // o segundo: com a daqui por conferir (localId)
+      const x = was.length && mapId(id, key, pair, from);
+      for (const o of was) if (x !== o && L.tracks.has(x)) news.set(o, x);
     };
     const rows = (list) => (Array.isArray(list) ? list : []).filter(Array.isArray);
     for (const p of Array.isArray(st.pls) ? st.pls : []) for (const x of rows(p?.items)) see(x[0], x[1], x[2]);
