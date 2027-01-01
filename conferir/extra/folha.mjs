@@ -26,18 +26,19 @@ await step('folha', async () => {
   // Um botão parado, fora do papel, tocado logo depois do arrasto. Quanto tempo depois ele volta a valer?
   const c = await p.locator('#cd-pages [data-book="tracks"]').boundingBox(), d = await p.locator('#cd-pages [data-book="lyrics"]').boundingBox();
   const quick = async (x) => { await g.touch('touchStart', x.x + x.width / 2, x.y + x.height / 2); await g.touch('touchEnd'); };
-  for (const ms of [0, 60, 120, 200]) {
-    await p.waitForTimeout(500);
-    await js((ms) => window.__say('--- ' + ms), ms);
+  const out = [];
+  for (let k = 0; k < 2; k++) for (const ms of [100, 140, 180, 220, 260, 300, 350, 400]) {
+    await quick(d);
+    await p.waitForTimeout(800);
     await g.swipe(280, 260, 64, 260);
     await p.waitForTimeout(ms);
+    const n = await js(() => window.__log.filter((x) => /click tracks/.test(x)).length);
+    await js(() => window.__say('pronto'));
     await quick(c);
     await p.waitForTimeout(700);
-    await js(() => window.__say('dois toques seguidos'));
-    await quick(d); await p.waitForTimeout(60); await quick(c);
-    await p.waitForTimeout(500);
-    await quick(d);
+    out.push(await js((n) => { const l = window.__log, up = +l.findLast((x) => /pointerup dragging/.test(x)).split(' ')[0], down = +l.findLast((x) => /pointerdown tracks/.test(x)).split(' ')[0]; return (down - up) + (l.filter((x) => /click tracks/.test(x)).length > n ? ' vale' : ' perdido'); }, n));
   }
+  console.log('TOQUES ' + out.join(' | '));
   console.log('FOLHA\n' + (await js(() => window.__log.join('\n'))));
   
 });
