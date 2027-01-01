@@ -129,7 +129,8 @@ const seedListens = () =>
     for (let i = 0; i < 200; i++) {
       const year = i < 60 ? y - 1 : y;
       const days = i < 60 ? 365 : Math.max(1, Math.floor((now - new Date(y, 0, 1)) / 864e5));
-      const at = new Date(year, 0, 1 + Math.floor(rnd() * days), 7 + Math.floor(rnd() * 16), Math.floor(rnd() * 60)).getTime();
+      let at = new Date(year, 0, 1 + Math.floor(rnd() * days), 7 + Math.floor(rnd() * 16), Math.floor(rnd() * 60)).getTime();
+      if (at >= now) at = new Date(y, 0, 1).getTime() + Math.floor(rnd() * (now - new Date(y, 0, 1))); // nos primeiros dias do ano
       if (at < now) list.push({ id: ids[Math.floor(rnd() * rnd() * ids.length)], at, s: 60 + Math.floor(rnd() * 180) });
     }
     for (let k = 0; k < 10; k++) for (let j = 0; j < 2; j++) list.push({ id: ids[(k + j * 5) % ids.length], at: now - k * 864e5 - (j + 1) * 3600e3, s: 150 });

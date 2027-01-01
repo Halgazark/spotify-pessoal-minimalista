@@ -645,7 +645,7 @@ await L.setArt('r', 'a', null);
 
     // A mesma música, com as etiquetas corrigidas ou numa cópia melhor: continua uma só, com o que era dela.
     for (const [o, f, title] of [['o nome corrigido', som(1, 4, et('Sol Maior', 'Ana Lume', 'Dia Claro')), 'Sol Maior'], ['uma capa grande no fim', som(1, 4, et('Sol de Verão', 'Ana', 'Dia'), { fim: true, extra: 300000 }), 'Sol de Verão'],
-      ['o mesmo nome em outro arquivo', som(77, 4.5, et('Sol de Verão', 'Ana', 'Dia')), 'Sol de Verão']]) {
+      ['o mesmo nome em outro arquivo', som(77, 4.5, et('Sol de Verão', 'Ana', 'Dia')), 'Sol de Verão'], ['outra gravação dela, bem mais longa', som(78, 30, et('Sol de Verão', 'Ana', 'Dia')), 'Sol de Verão']]) {
       const k = await põe('CD1/01.wav', f, 3000);
       eq([k.added, k.updated, todas().length, de(title)?.id === s0.id, de(title)?.liked > 0, await audio(de(title))], [0, 1, 2, true, true, f.size], o);
     }
@@ -655,6 +655,14 @@ await L.setArt('r', 'a', null);
     await põe('CD1/01.wav', som(3, 5));
     await põe('CD1/01.wav', som(4, 5));
     eq([todas().length, new Set(todas().map((t) => t.signature)).size], [2, 2], 'sem etiquetas, os dois áudios ficam');
+    await põe('CD1/02 - Intro.wav', som(5, 6));
+    await põe('CD1/02 - Intro.wav', som(6, 20));
+    eq(todas().filter((t) => t.title === 'Intro').length, 2, 'nem com um nome que pode ser de qualquer disco');
+    // As pastas dizem de quem é: o arquivo de dentro delas foi trocado por outra gravação.
+    await põe('Música/Ana/Dia (2001)/03 Cais.wav', som(7, 6));
+    L.toggleLike(de('Cais').id);
+    await põe('Música/Ana/Dia (2001)/03 Cais.wav', som(8, 20));
+    eq([todas().filter((t) => t.title === 'Cais').length, de('Cais').liked > 0, Math.round(de('Cais').duration)], [1, true, 20], 'com o artista e o álbum nas pastas, é ela');
     await L.removeTracks(todas().map((t) => t.id));
 
     // As duas adicionadas uma logo depois da outra: a segunda não toma o lugar da importação da primeira.

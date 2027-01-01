@@ -173,7 +173,7 @@ O navegador só conta à página o que há da pasta escolhida para dentro. A `CD
 
 - **`seats`** guarda todas as músicas de cada endereço. Com mais de uma, vale a de mesmo resumo (`signature`) ou, numa pasta vinculada, a que não mudou.
 - **O mesmo conteúdo** é a mesma música.
-- **Outro conteúdo:** `V.repetidas.follows` diz se ainda é ela, corrigida ou numa cópia melhor. É, se as etiquetas dizem que são a mesma (`like`) ou se o som é o mesmo (`sameSound`: pedaços do meio de um arquivo aparecem no outro, todos com o mesmo desvio, porque trocar o nome ou a capa empurra o som sem mexer nele). Na dúvida, são duas.
+- **Outro conteúdo:** `V.repetidas.follows` diz se ainda é ela, corrigida ou numa cópia melhor. É, se as etiquetas ou os nomes das pastas dizem que são a mesma (`like`, ou artista, álbum, número e título iguais, com qualquer duração) ou se o som é o mesmo (`sameSound`: pedaços do meio de um arquivo aparecem no outro, todos com o mesmo desvio, porque trocar o nome ou a capa empurra o som sem mexer nele). Na dúvida, são duas.
 - **Numa pasta vinculada,** o endereço é um só no disco. Outra música no lugar entra sem herdar nada, e a de antes conta como sumida da pasta (`ousted`).
 - **A segunda música** ganha um id que vem do conteúdo (`separate(true)`).
 - Duas importações seguidas de pastas com o mesmo nome também não se confundem: a lista de uma é comparada com a da outra pelo endereço, pelo tamanho e pela data.

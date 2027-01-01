@@ -196,7 +196,13 @@
    * was: a ficha daqui; now: o que o arquivo novo diz; kept: o áudio de antes, ou null se ele não existe mais; linked: uma
    * pasta vinculada, onde o endereço é mesmo um só no disco. Na dúvida, numa cópia, são duas, e ninguém perde nada. */
   async function follows(was, now, file, kept, linked) {
-    if (!NOTHING.test(bare(now.title)) && like({ ...was, solo: 0 }, now)) return true;
+    if (!NOTHING.test(bare(now.title))) {
+      if (like({ ...was, solo: 0 }, now)) return true;
+      // Artista, álbum, número e título iguais, e outra duração: a mesma música, noutra gravação (um arquivo cortado, ou ao vivo).
+      const who = (t) => names(t).sort().join('\n');
+      const nums = (t) => [t.disc || 1, t.track || 0].join();
+      if (now.album && who(now) && tag(was).row === tag(now).row && who(was) === who(now) && nums(was) === nums(now)) return true;
+    }
     if (kept) return sameSound(file, kept);
     const gap = was.duration > 0 && now.duration > 0 ? Math.abs(was.duration - now.duration) : NaN;
     if (linked) return bare(was.title) === bare(now.title) || !(gap > Math.max(3, was.duration * 0.03));
