@@ -14,15 +14,33 @@ const r = await g.js(async () => {
   const st = (x) => { const c = getComputedStyle(x); return [c.display, c.position, c.width, c.backgroundColor].join(' | '); };
   const mk = () => { const el = document.createElement('div'); el.className = 'cd-ghost whole'; el.innerHTML = '<div class="cd-spread"><div class="cd-left"></div><section class="cd-leaf">x</section></div>'; return el; };
   const see = async (nome, el) => { const l = el.firstChild.lastChild; out[nome] = [st(el), st(l)]; await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); out[nome].push('depois: ' + st(el), st(l)); };
-  { const el = mk(), host = V.passagens.veil(document.createElement('div'), el); document.querySelector('#fx').append(host); await see('solto e depois posto', el); host.shadowRoot; }
-  { const el = mk(), host = document.createElement('div'); document.querySelector('#fx').append(host); V.passagens.veil(host, el); await see('posto antes', el); document.querySelector('#fx-book').append(host); await see('posto antes e mudado de lugar', el); }
-  { const el = mk(), host = V.passagens.veil(document.createElement('div'), el); host.className = 'cd-ghost'; V.passagens.prop(V.passagens.at(host, V.passagens.rect(document.querySelector('#cd-body')), document.querySelector('#fx-book')), document.querySelector('#fx-book')); await see('como no encarte', el); host.remove(); }
-  const book = document.querySelector('#fx-book');
-  document.querySelector('.cd-actions [data-book=open]').click(); await V.u.sleep(900);
-  document.querySelector('#cd-pages [data-book=lyrics]').click();
-  const gs = [...document.querySelectorAll('.cd-ghost')]; out.copias = gs.length;
-  const leaf = gs[0]?.veiled?.querySelector('.cd-leaf'); out.virando = leaf && [st(gs[0].veiled), st(leaf.parentNode), st(leaf)];
-  await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); out.virando2 = leaf && [st(gs[0].veiled), st(leaf.parentNode), st(leaf)];
+  const X = V.passagens, $ = (q) => document.querySelector(q), fxb = $('#fx-book'), body = $('#cd-body');
+  const now = (el) => st(el.firstChild.lastChild).startsWith('flex') ? 'certo' : 'ERRADO';
+  const novo = () => document.createElement('div');
+  const caso = async (nome, fn) => { const r = fn(); out[nome] = r.map((x) => typeof x === 'function' ? x() : x).join(' '); await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); document.querySelectorAll('.prova').forEach((x) => x.remove()); await new Promise(requestAnimationFrame); };
+  for (let k = 0; k < 2; k++) {
+  await caso(k + ' simples em #fx-book', () => { const el = mk(), h = X.veil(novo(), el); h.classList.add('prova'); fxb.append(h); return [now(el), now(el)]; });
+  await caso(k + ' com classe', () => { const el = mk(), h = X.veil(novo(), el); h.className = 'cd-ghost prova'; fxb.append(h); return [now(el), now(el)]; });
+  await caso(k + ' com inert', () => { const el = mk(), h = X.veil(novo(), el); h.classList.add('prova'); h.inert = true; fxb.append(h); return [now(el), now(el)]; });
+  await caso(k + ' depois de medir', () => { X.rect(body); const el = mk(), h = X.veil(novo(), el); h.classList.add('prova'); X.rect(body); fxb.append(h); return [now(el), now(el)]; });
+  await caso(k + ' mudando a pagina antes', () => { const el = mk(), h = X.veil(novo(), el); h.classList.add('prova'); body.dataset.x = Math.random(); fxb.append(h); X.rect(body); return [now(el), now(el)]; });
+  await caso(k + ' veu com o host ja posto', () => { const el = mk(), h = novo(); h.className = 'cd-ghost prova'; h.inert = true; X.rect(body); fxb.append(h); X.rect(body); X.veil(h, el); return [now(el), now(el)]; });
+  await caso(k + ' dois veus', () => { const el = mk(), h = X.veil(novo(), el), e2 = mk(), h2 = X.veil(novo(), e2); h.className = h2.className = 'cd-ghost prova'; fxb.append(h); const a = now(el); fxb.append(h2); return [a, now(e2), now(el)]; });
+  }
+  const CASOS = ['nada', 'readota', 'host.offsetWidth', 'getAnimations', 'classe no host'];
+  const book = fxb;
+  $('.cd-actions [data-book=open]').click(); await V.u.sleep(900);
+  for (const c of CASOS) {
+    $('#cd-pages [data-book=' + (CASOS.indexOf(c) % 2 ? 'tracks' : 'lyrics') + ']').click();
+    const h = $('.cd-ghost'), leaf = h.veiled.querySelector('.cd-leaf');
+    const a = st(leaf).slice(0, 5);
+    if (c === 'readota') { const s = leaf.getRootNode(); s.adoptedStyleSheets = [...s.adoptedStyleSheets]; }
+    if (c === 'host.offsetWidth') h.offsetWidth;
+    if (c === 'getAnimations') leaf.getRootNode().getAnimations?.();
+    if (c === 'classe no host') h.classList.add('x');
+    out['virando, ' + c] = a + ' > ' + st(leaf).slice(0, 5);
+    await V.u.sleep(900);
+  }
   await V.u.sleep(900);
   V.fluxo.ahead(); const v = document.querySelector('.fx-veil')?.veiled; out.eco = v && [st(v), st(v.querySelector('#fx-book'))]; await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame); out.eco2 = v && [st(v), st(v.querySelector('#fx-book'))];
   return out;
