@@ -1,5 +1,1 @@
-testes bf70f284fb27b5257d1c6b5a8274d1d82cdd171c n7 movimento
-testes bf70f284fb27b5257d1c6b5a8274d1d82cdd171c n7 movimento movimento
-testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 +movimento
-testes bf70f284fb27b5257d1c6b5a8274d1d82cdd171c n7 +folha
-testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 +folha
+testes 3d85bbe4d3e2fab007ee2b712426865a0cd47bea n8 encarte
