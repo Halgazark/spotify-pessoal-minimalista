@@ -89,6 +89,8 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
 
 57. **Versão 2.8.7**. As músicas passam nos dois sentidos com a Trilha fora da tela, onde o sistema deixa (`docs/ARQUITETURA.md`, 16.6). No Chrome do Android, só com uma música tocando: o som é o que dá a ele o serviço em primeiro plano. **Não toque áudio mudo ou baixinho para segurar a página:** áudio mudo não conta, e qualquer som tomaria a vez do app que a pessoa está ouvindo. No app de `android/player`, quem segura é `RecebendoService` e `Pagina`, da ponte 2.5 em diante (`V.nativo.keeps`). Fora da tela, o Android não deixa **ligar** o serviço, só mantê-lo: não o solte entre uma conexão e outra (`startGrace`, em `endSession`). Confira `tests/envio.mjs`.
 
+58. **Versão 2.8.8**. **"Tocar no aleatório" vale só para aquela lista** (`P.lent`, `js/player.js`): o botão do aleatório é que vale para tudo. Passe `shuffle` a `playContext` só quando a pessoa pediu o sorteio, e nunca `shuffle: P.shuffle`, que pareceria um pedido. **Quando um toque passa por cima de uma música, a tela diz qual,** todas as vezes (`over`, `news`). **Um endereço não é uma música:** o navegador só conta à página o nome da pasta escolhida, e a "CD1" de um álbum chega igual à de outro. Antes de gravar um arquivo numa ficha que já existe, `take` pergunta a `V.repetidas.follows` se ainda é a mesma música; na dúvida, são duas. **Uma remoção só vale quando o banco a fez:** `store.delSongs` apaga a ficha, o áudio e a letra juntos, e o que ele recusar fica anotado e termina na abertura seguinte (`apagar`, `retro:apagar`). **`saveFile` num navegador é um download pedido, e não salvo** (`V.plat.sure()`). Confira `tests/revisao-288.mjs`, `tests/library.test.mjs`, `tests/sync.test.mjs` e `tests/retro.test.mjs`.
+
 ## Regras de ouro
 
 1. **Sem build e sem dependências.** Nada de npm, bundler, framework ou `import`/`export` no app: módulos ES não carregam por `file://`. Cada arquivo de `js/` é uma função autoexecutável no formato `(() => { const V = window.V; ... V.algo = {...}; })();`.
@@ -229,6 +231,7 @@ Leia este arquivo inteiro antes de mudar qualquer coisa: é a fonte de verdade s
 | `tests/acentos.mjs` | | Nenhum título corta o acento de uma maiúscula, a cedilha nem a ponta de uma letra (2.8.1), em seis nomes, em todos os lugares e em cinco formas de tela | |
 | `tests/revisao-283.mjs` | | O que a revisão da 2.8.2 achou na tela (2.8.3): a fila montada antes de tocar qualquer coisa, o **Ouvir** de um CD que não toca neste navegador, a ordem de uma seleção e do "Abrir com" no Modo CD, e as músicas de exemplo que voltam | |
 | `tests/revisao-285.mjs` | | As mudanças da 2.8.5 na tela: tocar um álbum na Clássica com o aleatório ligado, e a segunda pasta que espera a primeira | |
+| `tests/revisao-288.mjs` | | Um toque em **Próxima** anda uma música, e a tela diz quando passou por cima de alguma (2.8.8), nas duas interfaces e nos dois tamanhos de tela; e dez itens de uma revisão da 2.8.4, com falhas do banco provocadas e, em dois deles, dois aparelhos conectados de verdade | Grupos: `pulos`, `itens`, `dois` |
 | `tests/conferencia.mjs` | | A conferência dos arquivos depois da importação (2.8.6), com dois aparelhos conectados de verdade: a Trilha que fecha no meio, a curtida e a playlist feitas antes, e o mesmo arquivo nos dois, a pergunta “Quais músicas trazer?” de quem conecta no meio dela, e o serviço do app de Android que dura até a última música (2.8.7) | |
 | `tests/imagens.mjs` | | Fotos e capas entre dois aparelhos: a mesma imagem nos dois, e a busca que nunca troca uma que já existia | |
 | `tests/inicio.mjs` | | O Início: o que cada cartão diz, nenhuma capa cortada em nenhuma largura, as setas, a prateleira que fica no lugar e a Trilha aberta de um dia para o outro (o relógio é simulado) | |
@@ -373,12 +376,14 @@ Num navegador que não deixa guardar nada (modo privado, frame sem armazenamento
 | `cd-print:<tipo>:<id>` | Ajuste local do rótulo de álbum, playlist ou faixa solta: `{ zoom, x, y, text, image, disc?, cover? }`. `image` é a imagem própria; `disc`, onde está o CD nela, se for a foto de um; `cover`, a pessoa preferiu a capa à foto do disco |
 | `cd-web:<id>` | Foto do CD encontrada para o álbum: `{ image, disc, release, at, v: 2 }`. Com `image: null`, não existe foto, e isso vale por 30 dias. Sem `v`, foi gravado até a 1.9.23 e é conferido de novo. A chave `settings.webCD` controla a busca e o uso das fotos automáticas |
 | `sorts` | `{ albuns, artistas, musicas, cdAlbums, cdPlaylists }` guarda a ordem por tela e por coleção no aparelho. O filtro de artista do Modo CD fica só na memória |
-| `player` | `{ v, ctx, queue, fromQueue, current, shuffle, repeat, volume, muted, rg, pos, heard, at }`. `ctx = { ids, order, pos, src, past }`; `past` (1.9.11) é o que já tocou nesta volta. `v: 2` desde a 1.7.1: sem ele, um volume de 0,8 é o padrão antigo e passa para 1. `heard = { id, at, s }` é a audição da música atual que já contou: ao recarregar, ela continua em vez de contar de novo |
+| `player` | `{ v, ctx, queue, fromQueue, current, shuffle, lent, repeat, volume, muted, rg, pos, heard, at }`. `ctx = { ids, order, pos, src, past, own?, bye? }`; `past` (1.9.11) é o que já tocou nesta volta; `own` (2.8.8), uma seleção da pessoa, na ordem dela; `bye` (2.8.8), a música que toca e já saiu da playlist. `lent` (2.8.8): `1` se o aleatório veio de "Tocar no aleatório" e vale só para esta lista, `2` se foi ligado até a 2.8.7, que não dizia como. `v: 2` desde a 1.7.1: sem ele, um volume de 0,8 é o padrão antigo e passa para 1. `heard = { id, at, s }` é a audição da música atual que já contou: ao recarregar, ela continua em vez de contar de novo |
 | `pos` | `{ id, t }`: posição na música atual, gravada a cada 5 s |
 | `history` | `[{ id, at, src }]`, gravado na hora a cada música que conta |
 | `video:info:<id>` | `{ id, at, name, size, title, artist, span }` para listar os vídeos deste aparelho sem abrir os arquivos. O id começa pela data em milissegundos |
 | `video:arquivo:<id>` | `File` do trecho. Grave e apague junto com `video:info:<id>` na mesma transação. As duas chaves ficam fora do backup, da sincronização e de Limpar biblioteca |
 | `play:<momento>:<id>` | Um registro do diário de escuta: `{ id, at, s, ti, ar, al }` (momento em ms com 13 dígitos, para a ordem das chaves ser a do tempo). Veja `js/retro.js` |
+| `retro:apagar` | Até que momento o diário ainda tem que ser apagado, quando o banco recusou (2.8.8). Sai quando termina |
+| `apagar` | Ids das músicas removidas que o banco ainda não apagou (2.8.8): não aparecem, e saem na abertura seguinte |
 | `retroSeeded` | `true` depois que o diário começou pelo histórico recente da 1.0 (acontece uma vez só) |
 | `demoDone` | `true` depois que os exemplos foram instalados uma vez (não voltam sozinhos) |
 | `pathRules` | Versão das regras de caminho (`PATH_RULES`, hoje 2) com que as músicas gravadas já foram conferidas. Abaixo dela, `L.load()` refaz uma vez o que tinha vindo do caminho (seção "Arquivos sem tags: o caminho") |
@@ -418,6 +423,8 @@ Num navegador que não deixa guardar nada (modo privado, frame sem armazenamento
 | `removed` | tracks removidas | `library.js` (`removeTracks` e `dropCopies`, antes de apagar) | `sync.js` (operação `rm`, com o arquivo que ficou no lugar, se ficou algum; ou a cópia entra em `sync:excl`), `fluxo.js` (remove os registros antigos de onda dessas faixas) |
 | `listen` | registro do diário `{ id, at, s, ti, ar, al }` | `retro.js` (ao contar e, se o tempo ouvido cresceu 5 s ou mais, ao terminar) | `sync.js` (operação `l`), `equalizador-tela.js` (as últimas músicas ouvidas) |
 | `art-set` | `{ kind, key, v, old }` | `library.js` (`setArt`) | `sync.js` (operação `art`, só escolhas da pessoa) |
+| `listens-cleared` | nada, ou até que momento o diário foi apagado | `retro.js` (`clear` e `dropUpTo`) | `player.js` (esquece a audição que retomaria) |
+| `shuffle-off` | | `player.js` (o aleatório ligado até a 2.8.7 saiu na primeira lista nova) | `ui.js` (o aviso, com "Ligar") |
 | `listening-cleared` | momento | `library.js` (`clearListening`) | `sync.js` (operação `z`) |
 | `backup-restored` | | `library.js` (`importBackup`) | `sync.js` (compara tudo na próxima conexão) |
 | `sync` | | `sync.js` (estado de um par mudou, agrupado em 80 ms) | `aparelhos.js` (redesenha a seção) |
@@ -466,7 +473,7 @@ Os ganchos das telas para o motor dos aparelhos não são eventos: `aparelhos.js
   - `songs`
   - `search`
   - `retro:<período>` (as mais ouvidas de `2026`, `30d` ou `all`, na ordem desenhada na tela: `UI.retroIds`)
-- **Tocar:** `UI.playCtx(ctx, { shuffle, index })` toca um contexto. Sem `index`, começa pela primeira ou, com o aleatório ligado, por qualquer uma, menos num álbum, que começa sempre pela primeira (2.8.5). Com `shuffle: true` ("Tocar no aleatório"), o sorteio é inteiro. Num contexto que já está tocando, o botão `data-act="play"` pausa (1.9.11, `UI.ctxOn`). Um botão com o ícone do aleatório nunca toca: `data-act="shuffle-toggle"` só troca o modo. O `src` vai para o histórico e aparece como "Tocando de..." na tela cheia.
+- **Tocar:** `UI.playCtx(ctx, { shuffle, index })` toca um contexto. Sem `index`, começa pela primeira ou, com o aleatório ligado, por qualquer uma, menos num álbum, que começa sempre pela primeira (2.8.5). Com `shuffle: true` ("Tocar no aleatório"), o sorteio é inteiro e vale só para essa lista (2.8.8). Num contexto que já está tocando, o botão `data-act="play"` pausa (1.9.11, `UI.ctxOn`). Um botão com o ícone do aleatório nunca toca: `data-act="shuffle-toggle"` só troca o modo. O `src` vai para o histórico e aparece como "Tocando de..." na tela cheia.
 
 ## Fluxos principais (resumo)
 

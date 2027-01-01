@@ -2316,3 +2316,52 @@ Em todos os casos, a transferência continuou sozinha na volta à tela, sem mús
 **Verificação.** `tests/envio.mjs` ganhou cinco etapas, `tests/nativo.mjs` duas e `tests/conferencia.mjs` uma, e as de envio falham na versão anterior. A bateria inteira passou, também com a 2.8.6 em cada um dos lados; as etapas de pasta vinculada, no Chrome de verdade, porque o Chromium de teste fecha sozinho nelas. O app novo tem 124 testes e foi medido nos mesmos Androids simulados, sem música: recebendo e mandando, com outro app na frente, a tela apagada, a soneca profunda do Android e o Wi-Fi desligado por um minuto e meio no meio. Não parou, e depois do Wi-Fi continuou sozinho.
 
 **O que não foi.** Um celular de verdade, com a economia de bateria do fabricante, um Wi-Fi de casa, um iPhone e o Safari.
+
+## Versão 2.8.8
+
+**O pedido.** Dois, no mesmo dia. "Parece que voltou o problema de pulos de faixas": um toque em **Próxima** "avança várias". E uma lista de 11 problemas que outra IA achou na 2.8.4: "verifique se eles são reais e procure correção de bugs".
+
+**O que se mediu antes de mexer.** Um toque comum anda uma música só, na 2.8.2 e na 2.8.7, com 1.200 músicas na biblioteca, num celular simulado seis vezes mais lento, e também com músicas entrando ou sendo conferidas. O player não piorou nas últimas versões. Um toque anda ou parece andar várias nestes cinco casos, iguais no tamanho de celular e no de computador, na Clássica e no Modo CD:
+
+| O que acontece | Na 2.8.7 | Agora |
+| --- | --- | --- |
+| **Tocar tudo no aleatório** deixava o aleatório ligado para sempre, também depois de fechar a Trilha. O CD posto depois começava na faixa 1, e Próxima ia para a 5, a 2, a 12 | O número da faixa saltava, sem nada na tela dizendo por quê | O aleatório de um **Tocar no aleatório** vale só para aquela lista |
+| Um arquivo cortado, que acaba assim que começa | Passava por ele e pelos seguintes, sem aviso | O mesmo, com o aviso de quais foram puladas |
+| A leitura de um arquivo falha uma vez | Pulava a música, com aviso | Tenta de novo, e toca |
+| Músicas que este navegador não toca | O aviso vinha só na primeira vez | Vem em todo toque que passa por cima delas |
+| A tela trava, a pessoa toca de novo, e os dois toques chegam juntos | Andava duas | Anda uma |
+
+O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório estava ligado. Não dá para ter certeza sem o aparelho.
+
+**O que muda no uso: o aleatório.**
+
+- **Tocar no aleatório** e **Tocar tudo no aleatório** valem para a lista em que foram tocados. Outro CD, playlist ou artista, depois, toca na ordem.
+- **O botão do aleatório** continua valendo para tudo, até ser desligado. Quem quer ouvir sempre sorteado usa esse.
+- **Um aleatório que já estava ligado** de uma versão anterior sai na primeira lista nova, porque não há como saber qual dos dois o ligou. Um aviso diz, com **Ligar**.
+- As regras do sorteio, escolhidas pela pessoa na 1.9.11, não mudaram.
+
+**A lista da outra IA.** Os 11 acontecem, e cada um foi reproduzido na 2.8.7 antes de mexer.
+
+| Item | O que era | O que foi feito |
+| --- | --- | --- |
+| 01 | Duas pastas de mesmo nome ("CD1" de dois álbuns): a música da segunda tomava o lugar da outra, com a curtida, a contagem e o lugar na playlist, e apagava a cópia do áudio dela | Ficam as duas. A mesma música com as etiquetas corrigidas, ou numa cópia melhor, continua uma só |
+| 02 | No navegador, "Backup salvo" mesmo com o download recusado | A tela diz que pediu o download, e para conferir. O app de Android, que sabe, continua dizendo que salvou |
+| 03 | Com "Curtidas e playlists", a playlist nova chegava ao celular sem a música | A música vem junto, na hora |
+| 04 | O histórico apagado num aparelho voltava no outro ao retomar a música pausada | O outro esquece também essa audição |
+| 05 | Com "Repetir tudo", a música tirada da playlist enquanto tocava voltava | Vai até o fim, e não volta |
+| 06 | No Modo CD, desligar o aleatório mudava a ordem das músicas marcadas uma a uma, e uma ficava para trás | A ordem da pessoa fica |
+| 07 | O banco falhava ao apagar, e a tela dizia "Música removida": ela voltava sem áudio, ou o áudio ficava ocupando espaço | A ficha, o áudio e a letra saem juntos. Se o banco recusar duas vezes, a remoção termina na abertura seguinte |
+| 08 | O mesmo, na limpeza do histórico pedida pelo outro aparelho | Termina na abertura seguinte |
+| 09 | Mudar a ordem da playlist não muda o que vem a seguir | Não mudou: é como foi planejado na 1.9.11. É escolha da pessoa |
+| 10 | Na Clássica, com a fila montada e nada tocando, faltava **Salvar como playlist** | Aparece |
+| 11 | O texto da Retrospectiva não dizia o mínimo de 5 segundos | Diz. A conta não mudou |
+
+- **O mesmo erro do item 01 existia em outros dois lugares.** Numa pasta vinculada, um arquivo trocado por outra música herdava a curtida da anterior. E, com a música daqui ainda por conferir (2.8.6), o que o outro aparelho dizia da música dele, no mesmo endereço, ia para ela.
+- **O que já se misturou antes da 2.8.8** não dá para separar sem adivinhar. Um sinal: na Retrospectiva, o título antigo continua. Adicionar de novo a pasta da música que sumiu a traz de volta, como outra música; a curtida fica com a que tomou o lugar.
+- Os itens 07 e 08 só acontecem quando o banco do navegador falha. Aqui a falha foi provocada.
+
+**Dá para voltar.** Nada mudou de lugar no banco. Os campos e as chaves novos são ignorados por uma versão anterior.
+
+**Verificação.** `tests/revisao-288.mjs` é nova, com 48 etapas: os cinco casos dos pulos, nas duas interfaces e nos dois tamanhos de tela, e os itens da lista, dois deles com dois aparelhos conectados de verdade. Na 2.8.7, só passam as que conferem o que não devia mudar. `tests/library.test.mjs` ganhou 23 conferências, `tests/sync.test.mjs`, 9, e `tests/retro.test.mjs`, 4.
+
+**O que não foi.** Um celular de verdade, com fone sem fio e tela bloqueada, arquivos cortados de verdade, um iPhone e o Safari.

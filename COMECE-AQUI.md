@@ -12,6 +12,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+A versão [**2.8.8**](docs/HISTORICO.md#versão-288) faz um toque em **Próxima** andar uma música: **Tocar no aleatório** passa a valer só para aquela lista, e a tela diz quando uma música ficou para trás e por quê. Também separa duas pastas de mesmo nome e corrige mais nove erros de uma revisão feita por outra IA.
+
 A versão [**2.8.7**](docs/HISTORICO.md#versão-287) mantém a transferência de músicas com a Trilha fora da tela, nos dois sentidos: no celular, enquanto uma música toca nela. Um app de Android novo, que não precisa da música, está pronto no código e falta assinar (`android/LEIA-ME.md`).
 
 A versão [**2.8.6**](docs/HISTORICO.md#versão-286) faz as pastas grandes entrarem muito mais rápido: a conferência de cada arquivo inteiro fica para depois, em segundo plano.

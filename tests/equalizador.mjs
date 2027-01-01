@@ -569,7 +569,7 @@ async function computador() {
     await p.click('.dlg >> text=Continuar editando');
     await p.fill('.ez-text textarea', TEXT + 'Banda Lume | * | -1 -1 -1 0 0 0 0 0 0 0\n');
     await p.click('.ez-text [data-e="save"]');
-    await toast('Download pedido ao navegador');
+    await toast('Arquivo salvo');
     await g.closed('.dlg');
     ok((await js(() => V.eq.data.rules.length)) === 4, 'a regra escrita à mão devia valer');
   });
