@@ -2362,6 +2362,6 @@ O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório e
 
 **Dá para voltar.** Nada mudou de lugar no banco. Os campos e as chaves novos são ignorados por uma versão anterior.
 
-**Verificação.** `tests/revisao-288.mjs` é nova, com 48 etapas: os cinco casos dos pulos, nas duas interfaces e nos dois tamanhos de tela, e os itens da lista, dois deles com dois aparelhos conectados de verdade. Na 2.8.7, só passam as que conferem o que não devia mudar. `tests/library.test.mjs` ganhou 23 conferências, `tests/sync.test.mjs`, 9, e `tests/retro.test.mjs`, 4.
+**Verificação.** `tests/revisao-288.mjs` é nova, com 48 etapas: os cinco casos dos pulos, nas duas interfaces e nos dois tamanhos de tela, e os itens da lista, dois deles com dois aparelhos conectados de verdade. Na 2.8.7, passam 5 das 28 etapas dos pulos (quatro conferem o botão do aleatório, que não devia mudar) e nenhuma das outras 20. `tests/library.test.mjs` ganhou 23 conferências, `tests/sync.test.mjs`, 9, e `tests/retro.test.mjs`, 4.
 
 **O que não foi.** Um celular de verdade, com fone sem fio e tela bloqueada, arquivos cortados de verdade, um iPhone e o Safari.
