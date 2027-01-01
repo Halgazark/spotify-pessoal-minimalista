@@ -106,6 +106,7 @@
       el.setAttribute('aria-hidden', 'true');
       el.inert = true;
       home.insertBefore(el, before);
+      el.hang?.();
       props.push(el);
       return el;
     }
@@ -168,11 +169,15 @@
       return null;
     }
   }
+  // Ela só entra no host com ele já na página (prop e away chamam hang): posta antes, o WebKit a mede sem o CSS até o quadro seguinte.
   function veil(host, el) {
-    const root = dye() ? host.attachShadow({ mode: 'closed' }) : host;
-    if (css) root.adoptedStyleSheets = css;
-    root.append(el);
     host.veiled = el;
+    host.hang = () => {
+      host.hang = null;
+      const root = dye() ? host.attachShadow({ mode: 'closed' }) : host;
+      if (css) root.adoptedStyleSheets = css;
+      root.append(el);
+    };
     return host;
   }
   // A tela de antes, inteira e parada, para se apagar por cima da nova em vez de sumir num corte (2.8.10). but: o que não vai nela,
@@ -207,6 +212,7 @@
   }
   function away({ host, rolled }, ms) {
     fx.after(host);
+    host.hang();
     for (const [x, top] of rolled) x.scrollTop = top;
     const over = () => host.remove();
     host.animate([{ opacity: 1 }, { opacity: 0 }], { id: 'eco', duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.then(over, over);
