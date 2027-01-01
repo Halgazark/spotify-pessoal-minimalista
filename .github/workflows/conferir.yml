@@ -105,7 +105,7 @@ jobs:
         run: |
           git worktree add -f /tmp/v ${{ matrix.ref }}; mkdir -p saida
           set -- ${{ matrix.item }}
-          if [ "$1" = fotos ] || [ "$1" = classica ]; then node conferir/$1.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida"; elif [ "$1" = animar ]; then case " $4 $5 " in *" claro "*) export TEMA=light;; esac; case " $4 $5 " in *" reduz "*) export REDUZ=1;; esac; node conferir/animar.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $2 "$3"; else TEMA=${3:-dark} node conferir/filmes.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $1 "$2"; fi
+          if [ "$1" = fotos ] || [ "$1" = classica ]; then node conferir/$1.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida"; elif [ "$1" = tempo ]; then ALBUNS=$3 node conferir/medir-anima.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida/tempo-${{ matrix.nome }}-$2-$3-$4.json" $2; rm -f saida/*.trace.json; elif [ "$1" = animar ]; then case " $4 $5 " in *" claro "*) export TEMA=light;; esac; case " $4 $5 " in *" reduz "*) export REDUZ=1;; esac; node conferir/animar.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $2 "$3"; else TEMA=${3:-dark} node conferir/filmes.mjs /tmp/v ${{ matrix.nome }} "$PWD/saida" $1 "$2"; fi
           ls -la saida
         env: { PLAYWRIGHT: /tmp/pw/node_modules/playwright, LANG: C.UTF-8 }
       - if: always()
@@ -122,6 +122,7 @@ jobs:
         with: { path: /tmp/saida, merge-multiple: true }
       - continue-on-error: true
         run: |
+          ls /tmp/saida/*.jpg >/dev/null 2>&1 || exit 0
           git config user.name medidas; git config user.email noreply@anthropic.com
           git checkout --orphan saida; git rm -rfq . ; cp /tmp/saida/* . ; git add -A; git commit -qm "Imagens de trabalho ($GITHUB_SHA)"
           git push -f origin HEAD:refs/heads/claude/trilha-filmes

@@ -73,4 +73,4 @@ lines.sort()
 for k, s, what, more in lines[:60]: print(f'  PEÇA q{k} ({ms(k)} ms) {s}: {what} {more}')
 last = data[-1]
 print(f'  FIM: animações {last["anims"]}, giro {last["spin"]}, título {last["title"]!r}, visor {last["what"]!r}, caixa {last["cap"]!r}')
-json.dump({'cortes': out, 'pecas': lines, 'visor': [[ms(k), q['what']] for k, q in enumerate(data) if k == 0 or q['what'] != data[k - 1]['what']], 'titulo': [[ms(k), q['title']] for k, q in enumerate(data) if k == 0 or q['title'] != data[k - 1]['title']]}, open(base + '.json', 'w'))
+json.dump({'cortes': out, 'pecas': lines, 'visor': [[ms(k), q['what']] for k, q in enumerate(data) if k == 0 or q['what'] != data[k - 1]['what']], 'titulo': [[ms(k), q['title']] for k, q in enumerate(data) if k == 0 or q['title'] != data[k - 1]['title']]}, open(base + '.json', 'w'), default=float)

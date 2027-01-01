@@ -1,14 +1,6 @@
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar celular ouvir
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar celular estante
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar celular encarte
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar celular tocando
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar celular troca
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar celular telas
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar celular modo
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar computador ouvir
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar computador estante
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar computador encarte
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar computador tocando
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar computador troca
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar computador telas
-filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 animar computador modo
+filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 tempo 4 60 1
+filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 tempo 6 60 1
+filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 tempo 4 500 1
+filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 tempo 4 60 2
+filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 tempo 6 60 2
+filmes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 tempo 4 500 2
