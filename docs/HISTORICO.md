@@ -2425,4 +2425,6 @@ O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório e
 
 **Verificação.** `tests/movimento.mjs` é nova, com 12 etapas, e falha na 2.8.9. Em `tests/ouvir-cd.mjs`, duas etapas passaram a esperar o que agora acaba em vez de sumir: a cena, ao pular, e o disco, que freia ao pausar. Em `tests/encarte.mjs`, a que folheia espera 0,4 s depois de arrastar a página: o Chromium não dá clique para um toque colado no fim de um arrasto, na 2.8.9 também, e antes era a página ainda girando que fazia o teste esperar. A que mede o mini player em Letras espera ele deslizar. Nos tempos medidos com o processador mais lento, a versão nova fica igual ou um pouco mais leve.
 
-**O que não foi.** Um celular de verdade, um iPhone e o Safari.
+No Firefox e no WebKit do Playwright, `movimento` passou nas 11 etapas que não usam o dedo (o dedo de mentira só existe no Chromium). No WebKit, a primeira tentativa media as cópias sem o CSS, e a página que virava saía do lugar: foi corrigido antes de publicar.
+
+**O que não foi.** Um celular de verdade e um iPhone.
