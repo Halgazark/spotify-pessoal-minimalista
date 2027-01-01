@@ -1,4 +1,4 @@
-testes dc0a234c54f98db32bcff8d846e8069304796e9b i288 fluxo
-testes dc0a234c54f98db32bcff8d846e8069304796e9b i288 ordem encarte
-testes dc0a234c54f98db32bcff8d846e8069304796e9b i288 modo-cd ouvir-cd
-testes dc0a234c54f98db32bcff8d846e8069304796e9b i288 avancar
+testes dc0a234c54f98db32bcff8d846e8069304796e9b velha +rev-ordem reordenar
+testes 99fd919142845c3e84598d671722917fb06df711 nova +rev-ordem reordenar
+testes 99fd919142845c3e84598d671722917fb06df711 nova ordem
+testes 99fd919142845c3e84598d671722917fb06df711 nova playlists revisao-288
