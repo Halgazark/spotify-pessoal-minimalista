@@ -1,7 +1,7 @@
 // O relógio de mentira: as passagens andam um quadro por vez, no tempo que a câmera quiser (de filmes.mjs).
 export const clock = () => {
   const R = { now: performance.now.bind(performance), raf: requestAnimationFrame.bind(window), caf: cancelAnimationFrame.bind(window), st: setTimeout.bind(window), ct: clearTimeout.bind(window), date: Date.now.bind(Date), animate: Element.prototype.animate };
-  const C = (window.__clock = { on: false, t: 0, n: 1e6, timers: new Map(), rafs: new Map(), anims: new Map() });
+  const C = (window.__clock = { on: false, t: 0, n: 1e6, timers: new Map(), rafs: new Map(), anims: new Map(), rate: new WeakMap(), own: false });
   performance.now = () => (C.on ? C.t : R.now());
   Date.now = () => (C.on ? C.d0 + C.t - C.t0 : R.date());
   const arm = (id) => { const x = C.timers.get(id); x.real = R.st(() => { C.timers.delete(id); if (x.every != null) { x.due = R.now() + x.every; C.timers.set(id, x); arm(id); } x.fn(...x.args); }, Math.max(0, x.due - R.now())); };
@@ -20,6 +20,12 @@ export const clock = () => {
   const song = (m) => { let x = songs.get(m); if (!x || x.src !== m.currentSrc) songs.set(m, x = { src: m.currentSrc, pos: time.get.call(m), t: C.t, on: !m.paused }); if (x.on) x.pos += (C.t - x.t) / 1000; x.t = C.t; x.on = !m.paused && m.readyState > 2; return x; };
   Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get() { return C.on ? song(this).pos : time.get.call(this); }, set(v) { if (C.on) song(this).pos = v; time.set.call(this, v); } });
   Element.prototype.animate = function (...x) { const a = R.animate.apply(this, x); if (C.on) take(a); return a; };
+  // Quem acelera uma animação, ou a põe num instante dela, faz isso no relógio de mentira.
+  const pace = (a) => C.rate.get(a) ?? 1;
+  const faster = Animation.prototype.updatePlaybackRate;
+  Animation.prototype.updatePlaybackRate = function (r) { if (!C.on || !C.anims.has(this)) return faster.call(this, r); const now = (C.t - C.anims.get(this)) * pace(this); C.rate.set(this, r); C.anims.set(this, C.t - now / r); };
+  const head = Object.getOwnPropertyDescriptor(Animation.prototype, 'currentTime');
+  Object.defineProperty(Animation.prototype, 'currentTime', { get() { return head.get.call(this); }, set(v) { if (C.on && !C.own && C.anims.has(this)) C.anims.set(this, C.t - v / pace(this)); head.set.call(this, v); } });
   // Quem marca a hora de começar de uma animação a marca no relógio de mentira.
   const at = Object.getOwnPropertyDescriptor(Animation.prototype, 'startTime');
   Object.defineProperty(Animation.prototype, 'startTime', { get() { return C.on && C.anims.has(this) ? C.anims.get(this) : at.get.call(this); }, set(v) { if (!C.on || v == null) return at.set.call(this, v); C.anims.set(this, v); this.pause(); this.currentTime = Math.max(0, C.t - v); } });
@@ -52,8 +58,8 @@ export const clock = () => {
     for (const [a, at] of C.anims) {
       if (a.playState === 'idle' || a.playState === 'finished') { C.anims.delete(a); continue; }
       if (held(a)) { C.anims.set(a, C.t - (+a.currentTime || 0)); continue; }
-      const end = a.effect.getComputedTiming().endTime, t = C.t - at;
-      if (t >= end) { a.finish(); C.anims.delete(a); } else a.currentTime = t;
+      const end = a.effect.getComputedTiming().endTime, t = (C.t - at) * pace(a);
+      if (t >= end) { a.finish(); C.anims.delete(a); } else { C.own = true; a.currentTime = t; C.own = false; }
     }
     await new Promise((ok) => { const ch = new MessageChannel(); ch.port1.onmessage = ok; ch.port2.postMessage(0); });
   };
