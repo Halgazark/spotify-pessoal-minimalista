@@ -649,6 +649,11 @@ await L.setArt('r', 'a', null);
       const k = await põe('CD1/01.wav', f, 3000);
       eq([k.added, k.updated, todas().length, de(title)?.id === s0.id, de(title)?.liked > 0, await audio(de(title))], [0, 1, 2, true, true, f.size], o);
     }
+    // Corrigir a segunda também: o arquivo é comparado com todas as do mesmo endereço, e não só com a primeira.
+    const l0 = de('Lua').id;
+    L.toggleLike(l0);
+    const k = await põe('CD1/01.wav', som(2, 9, et('Lua Cheia', 'Beto Sá', 'Noite')), 4000);
+    eq([k.added, k.updated, todas().length, de('Lua Cheia')?.id === l0, de('Lua Cheia')?.liked > 0, de('Sol de Verão')?.id === s0.id], [0, 1, 2, true, true, true], 'a segunda música do endereço, corrigida');
     await L.removeTracks(todas().map((t) => t.id));
 
     // Sem etiquetas, com o mesmo nome e a mesma duração: nada diz que são a mesma, e as duas ficam guardadas.

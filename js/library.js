@@ -1387,15 +1387,20 @@
       const stat = (t) => t.mtime === file.lastModified && t.size === file.size;
       const linkedHere = (t) => t.rootId === opts.rootId && t.src === 'handle' && t.path === e.path;
       const seats = inDir ? [...(paths.get(path) || [])].filter(any) : [];
+      // Ainda é a música t, corrigida ou noutra gravação? kept: o áudio dela, que só existe numa cópia.
+      let says = null;
+      const keptOf = (t) => (t.src === 'handle' ? null : getFile(t).catch(() => null));
+      const goesOn = async (t, kept) => V.repetidas.follows(t, (says ||= await saysOf(e.path, file)), file, kept, job.mode === 'link');
       let id = seats[0] || base;
       if (seats.length > 1) {
-        // Qual delas é este arquivo? A de uma pasta vinculada que não mudou, ou a de mesmo conteúdo.
+        // Qual delas é este arquivo? A de uma pasta vinculada que não mudou, a de mesmo conteúdo, ou a que ele corrige.
         let one = seats.find((x) => linkedHere(any(x)) && stat(any(x)));
         if (!one && (await keyOf())) one = seats.find((x) => any(x)?.signature === key);
         for (const x of one ? [] : seats) {
           const t = any(x);
           if (t && !t.signature && t.src === 'blob' && t.size === file.size && (await V.repetidas.equal(file, await getFile(t).catch(() => null)))) one = x;
         }
+        for (const x of seats) if (!one && any(x) && (await goesOn(any(x), await keptOf(any(x))))) one = x;
         id = one || id;
       }
       let old = any(id);
@@ -1447,9 +1452,9 @@
           if (!equal && (persistent || old.src !== 'session' || L.session.has(id))) separate();
         } else if (!known && !(signature && old.signature === signature)) {
           // O mesmo endereço, com outro conteúdo ou por conferir: a música de antes corrigida, ou outra (follows).
-          const kept = old.src === 'handle' ? null : await getFile(old).catch(() => null);
+          const kept = await keptOf(old);
           const equal = kept ? await V.repetidas.equal(file, kept) : sameStat && !(signature && old.signature);
-          const goes = equal || (await V.repetidas.follows(old, await saysOf(e.path, file), file, kept, linked));
+          const goes = equal || (await goesOn(old, kept));
           if (!stillHere()) return;
           if (!goes) separate(true);
         }
