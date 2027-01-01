@@ -21,8 +21,9 @@ await js(() => {
     flap: () => $('.cd-flap') || veiled().map((el) => $('.cd-flap', el)).find(Boolean),
     echo: (s) => T.$(s, T.$('.fx-veil')?.veiled || document.createElement('i')),
     // Para tudo no instante ms da passagem que acabou de começar.
-    at: (ms) => { for (const a of (T.held = live())) a.pause(), (a.currentTime = ms); },
-    // Também as peças que a tela refez nesse meio-tempo: document.getAnimations() não as vê mais.
+    // Uma peça que a tela refez, ou uma animação que já passou do fim sem guardar o último quadro, some de document.getAnimations():
+    // held guarda as que foram paradas, para nenhuma ficar parada para sempre.
+    at: (ms) => { for (const a of (T.held = new Set([...(T.held || []), ...live()].filter((a) => a.playState !== 'idle')))) a.pause(), (a.currentTime = ms); },
     go: () => { for (const a of new Set([...(T.held || []), ...live()])) if (a.playState === 'paused') a.play(); T.held = null; },
     // O quanto se vê de uma peça, com o que está em volta dela.
     seen: (el) => { let o = el ? 1 : 0; for (let x = el; x; x = x.parentElement || x.getRootNode().host) { const s = getComputedStyle(x); if (s.display === 'none') return 0; o *= +s.opacity; } return el && getComputedStyle(el).visibility === 'hidden' ? 0 : o; },
