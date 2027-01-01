@@ -2365,3 +2365,27 @@ O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório e
 **Verificação.** `tests/revisao-288.mjs` é nova, com 48 etapas: os cinco casos dos pulos, nas duas interfaces e nos dois tamanhos de tela, e os itens da lista, dois deles com dois aparelhos conectados de verdade. Na 2.8.7, passam 5 das 28 etapas dos pulos (quatro conferem o botão do aleatório, que não devia mudar) e nenhuma das outras 20. `tests/library.test.mjs` ganhou 27 conferências, `tests/sync.test.mjs`, 9, e `tests/retro.test.mjs`, 4. Em `tests/regressao-252-extra.mjs`, N04A, N05 e N06 trocavam uma música por outra no mesmo endereço, sem nada que dissesse que era a mesma, o que agora são duas: passaram a usar outra gravação da mesma, com as etiquetas dela. `tests/e2e.mjs` montava o diário do ano com datas que ainda não chegaram, e falhava no dia 1º de janeiro, também na 2.8.7.
 
 **O que não foi.** Um celular de verdade, com fone sem fio e tela bloqueada, arquivos cortados de verdade, um iPhone e o Safari.
+
+## Versão 2.8.9
+
+**O pedido.** O item 09 da lista da 2.8.8 ficou para a pessoa decidir, e ela escolheu "Seguir a nova ordem".
+
+**A fila acompanha a playlist que toca.** Até a 2.8.8, pôr e tirar músicas mudava o que vinha a seguir, e mudar a ordem, não: a playlist mostrava A, D, B, C, e depois da A vinha a B. Agora toca o que está embaixo da música atual.
+
+- **Uma música arrastada** vale pelo lugar novo. Para baixo da que toca, ela vem, e de novo, se já tocou. Para cima, não vem mais. **Desfazer** devolve tudo.
+- **Mudar de lugar a própria música que toca** não pula as que faltavam. Seria o jeito mais fácil de perder músicas sem querer, porque é a que se está ouvindo que dá vontade de arrumar.
+- **Ordenar ou embaralhar a playlist** inteira também não perde nem repete nada: o que faltava ouvir vem na ordem nova.
+- **Com "Repetir tudo",** a volta seguinte é a playlist como ela está.
+- Vale também quando a mudança chega de outro aparelho.
+
+**O que não muda:**
+
+- **O aleatório** em andamento. Ao desligar, a lista segue na ordem nova.
+- **"A seguir" arrumado à mão.** Quem já mudou a ordem ali escolheu o que quer ouvir: essa ordem fica, até a playlist ser tocada de novo. Só tirar uma música de "A seguir" não conta: ela não volta, e o resto acompanha.
+- **A fila,** que continua tocando antes, e uma seleção de músicas marcadas.
+
+**Dá para voltar.** O estado salvo ganhou um campo, que uma versão anterior ignora.
+
+**Verificação.** `tests/ordem.mjs` ganhou o grupo `reordenar`, com 18 etapas: no tamanho de computador, pelo teclado, e no de celular, com o dedo; recarregar no meio; e 3.000 mudanças ao acaso em cada um.
+
+**O que não foi.** Um celular de verdade e duas pessoas mudando a mesma playlist ao mesmo tempo.

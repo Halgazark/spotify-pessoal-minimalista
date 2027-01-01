@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.8](docs/HISTORICO.md#versão-288)**
+**Atualização para a [2.8.9](docs/HISTORICO.md#versão-289)**
+
+Mudar a ordem da playlist que está tocando muda também o que vem a seguir: toca o que a playlist mostra embaixo da música atual.
+
+**Na [2.8.8](docs/HISTORICO.md#versão-288)**
 
 Um toque em **Próxima** anda uma música. **Tocar no aleatório** agora vale só para a lista em que você tocou: o CD que vem depois segue a ordem dele. Para ouvir tudo sorteado, ligue o botão do aleatório, que continua valendo até você desligar. Quando a Trilha passa por cima de uma música que não abre, ela diz qual e por quê. Duas pastas com o mesmo nome, como "CD1" de dois álbuns, não se misturam mais. E mais nove correções.
 
@@ -309,6 +313,7 @@ No menu **Adicionar à playlist**, um ✓ marca as que já têm a música; escol
 - **Mudar a ordem:** arraste a música com o mouse, ou pela alça **≡** com o dedo. No teclado, Alt + ↑ ↓.
 - **Tirar:** o **×** das que estão na fila; nas outras, **Tirar de “A seguir”**, no menu **⋯**. No teclado, Delete. **Limpar fila** tem **Desfazer**.
 - Nada disso muda a playlist ou o álbum.
+- **O contrário muda** (2.8.9): arrume a playlist que está tocando, e o que vem a seguir acompanha. No aleatório, não. E se você já arrumou **A seguir** à mão, vale a sua ordem, até tocar a playlist de novo.
 
 **O aleatório** é um sorteio puro: qualquer ordem pode sair. Só um álbum é diferente (2.8.5): o botão de tocar dele começa pela primeira música, e as outras vêm sorteadas.
 
