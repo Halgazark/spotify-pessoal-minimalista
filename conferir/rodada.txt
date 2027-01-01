@@ -1,5 +1,2 @@
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +vezes encarte 4
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 encarte
-testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 +vezes encarte 4
-testes bcab6fab413790453eaf87f3f76d77af3973d5be f2810 +vezes encarte 5
-testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 +vezes encarte 5
+testes 8a50713c03a155412891f91213f7badea7eef510 f2810 encarte
+testes 8a50713c03a155412891f91213f7badea7eef510 f2810 +vezes encarte 2
