@@ -179,8 +179,9 @@
       arc.style.opacity = blur * (.96 - .32 * blend);
       trace.style.opacity = blur * (.42 + .28 * blend);
     }
-    // true: precisa do próximo quadro. Na velocidade de leitura, não precisa.
-    function frame(now, playing, time) {
+    // true: precisa do próximo quadro. Na velocidade de leitura, não precisa. already: a música já tocava com o disco fora da tela, e
+    // ele volta a aparecer na velocidade em que estaria.
+    function frame(now, playing, time, already = false) {
       if (!disc.classList.contains('exposed')) return false;
       const turns = rate(start + time);
       if (spin) {
@@ -196,10 +197,11 @@
         spin.it.cancel();
         spin = null;
       }
+      if (already && playing) drive.from(now, 0, turns);
       const { phase, speed } = drive.step(now, playing, start + time);
       if (!speed) {
         if (!playing) freeze();
-        return false;
+        return playing; // no primeiro quadro da partida o tempo ainda não andou: sem pedir o seguinte, ele dava um tranco
       }
       // Só as tintas mudam de ângulo. Os reflexos no policarbonato são da luz.
       rotor.style.transform = 'rotate(' + phase + 'turn)';
@@ -241,7 +243,8 @@
       ink.innerHTML = proof;
     }
     // O disco desta música é o que já está na bandeja?
-    const same = t => JSON.stringify(t && V.rotulo.playing(t)) === currentKey;
+    const keyOf = t => JSON.stringify(t && V.rotulo.playing(t));
+    const same = t => keyOf(t) === currentKey;
     // Devolve, quando o disco é outro, a promessa de que a impressão dele está pronta. proof: o que mostrar até lá.
     function label(t, { changed = false, keep = false, proof = '' } = {}) {
       start = t ? startOf(t) : 0;
@@ -258,7 +261,7 @@
       const t = L.tracks.get(P.current);
       if (t && (!key || key === V.rotulo.keyOf(V.rotulo.playing(t)))) label(t, { changed: true, keep: true });
     });
-    return { frame, freeze, label, same };
+    return { frame, freeze, label, same, keyOf, get key() { return currentKey; } };
   };
   // O rótulo e as exposições de um disco que ainda vai tocar.
   V.cd.prepare = async data => void await expose(await V.rotulo.render(data));

@@ -208,6 +208,7 @@ await step('abre, lê e folheia sem trocar a música. Voltar devolve a estante d
   await g.swipe(280, 260, 64, 260);
   await until(() => document.querySelector('.cd-heading h2')?.textContent === 'Café na Varanda', null, 'passar a página');
   ok(await p.locator('.cd-heading h2').textContent() === 'Café na Varanda' && await p.locator('.cd-leaf footer span').textContent() === '2 de 3', 'folhear');
+  await p.waitForTimeout(400); // o navegador não dá clique para um toque colado no fim de um arrasto
   ok(await js(id => V.player.current === id, playing), 'troca durante leitura');
   await tap('earlier');
   await tap('earlier');
@@ -226,6 +227,7 @@ await step('em Letras o verso só aparece no papel. Faixas, estante e A seguir r
   await tap('lyrics');
   await until(() => document.querySelector('#cd-print .cd-words.live'), null, 'a letra da faixa que toca');
   const first = await verse.isHidden() && await height() > before;
+  await until(() => !document.getAnimations().some((a) => a.id === 'flip'), null, 'o mini player desliza até o lugar novo');
   const play = await place('#fx-play');
   await tap('later');
   const next = await verse.isHidden() && await place('#fx-play') === play;

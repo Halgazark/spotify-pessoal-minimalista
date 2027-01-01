@@ -132,7 +132,8 @@ await step('um toque em qualquer lugar pula: a música na hora, a cena no fim, e
     await p.touchscreen.tap(sel === '#fx-seek' ? r.x + 2 : r.x + r.width / 2, r.y + r.height * (sel === '#fx-deck > .fx-cd' ? .3 : .5));
     await plays(first, what);
     const s = await js(() => ({ scene: !!document.querySelector('.cd-scene'), left: !!V.ui.settings.left, idle: V.fluxo.state().idle, visor: visor(), whole: V.fluxo.state().whole, visual: V.fluxo.state().visual }));
-    if (sel !== '#fx-seek') ok(!s.scene, what + ': a cena continuou');
+    // O que falta da cena corre em 0,2 s, sem sumir num corte (2.8.10).
+    if (sel !== '#fx-seek') await until(() => !document.querySelector('.cd-scene'), null, what + ': a cena acabar logo', 1200);
     ok(!s.left && !s.idle && !s.whole && s.visual === 'tocando' && s.visor === 'Faixa 01 / 03', what + ': ' + JSON.stringify(s));
     await still();
   }
@@ -158,6 +159,7 @@ await step('pausar deixa o CD pronto no começo; próxima, anterior e um ponto d
   let first = await put('read');
   await js(() => V.player.pause());
   await until(() => !V.player.waiting && !V.player.loading && !V.player.isOn() && visor() === 'Faixa 01 / 03', null, 'o CD pausado');
+  await until(() => !document.querySelector('#fx-deck > .fx-cd .cd-rotor').style.transform, null, 'o disco parar', 1500); // ele já girava, e freia
   await wait(400);
   ok(await js((first) => V.player.audio.paused && V.player.isLoaded() && V.player.time() === 0 && song() === first && !document.querySelector('#fx-deck > .fx-cd .cd-rotor').style.transform, first), 'pausada, a música entrou ou o disco girou');
   await p.locator('#fx-play').tap();
