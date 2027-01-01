@@ -700,7 +700,7 @@ await step('com um ano de músicas: números, ranking, destaques e gráficos', a
   const chips = await page.locator('[data-act="retro-period"]').allTextContents();
   ok(JSON.stringify(chips) === JSON.stringify([String(YEAR), String(YEAR - 1), 'Últimos 30 dias', 'Sempre']), 'períodos: ' + chips.join(', '));
   const e = await retroNow();
-  ok(e.sel === String(new Date().getMonth() === 0 ? YEAR - 1 : YEAR), 'período inicial: ' + e.sel);
+  ok(e.sel === String(YEAR), 'período inicial: ' + e.sel); // o que já estava aberto, também em janeiro
   const kicker = await page.textContent('.r-kicker');
   ok(kicker === `Em ${e.sel} você ouviu`, 'chamada: ' + kicker);
   const big = (await page.textContent('.r-stats .stat b')).replace(/\D/g, '');

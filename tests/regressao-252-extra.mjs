@@ -369,7 +369,8 @@ await teste('N04B', 'Remover faixa durante a releitura impede seu reaparecimento
 
 await teste('N05', 'Releitura de uma pasta mantém a curtida dada durante a gravação de mídia', async () => {
   const path = 'Pasta/Faixa.wav';
-  await L.importEntries([wav(path, 1, 12)]);
+  const nome = { INAM: 'Farol', IART: 'Autor', IPRD: 'Disco' }; // a mesma música, com o arquivo mudado (2.8.8)
+  await L.importEntries([wav(path, 1, 12, nome)]);
   const id = ids()[0];
   const inicio = gate(),
     retorno = gate(),
@@ -381,7 +382,7 @@ await teste('N05', 'Releitura de uma pasta mantém a curtida dada durante a grav
     }
     return put(k, x, ...args);
   };
-  const pedido = L.importEntries([wav(path, 2, 12)]);
+  const pedido = L.importEntries([wav(path, 2, 12, nome)]);
   await inicio.pausa;
   L.toggleLike(id, true);
   await espera(200);
