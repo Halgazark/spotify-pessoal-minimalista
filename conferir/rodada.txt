@@ -1,8 +1,2 @@
-testes 4b2bd38b107e51be593fc0a5e3d18aabe9063844 n4 movimento
-testes 4b2bd38b107e51be593fc0a5e3d18aabe9063844 n4 encarte
-testes 2cf77b43a0511c9e6773f94dfcc52827f01e63a3 v289 +movimento
-filmes 4b2bd38b107e51be593fc0a5e3d18aabe9063844 n4 animar celular encarte
-filmes 4b2bd38b107e51be593fc0a5e3d18aabe9063844 n4 animar computador encarte
-filmes 4b2bd38b107e51be593fc0a5e3d18aabe9063844 n4 tempo 4 60 2
-filmes 4b2bd38b107e51be593fc0a5e3d18aabe9063844 n4 tempo 6 60 2
-filmes 4b2bd38b107e51be593fc0a5e3d18aabe9063844 n4 tempo 4 500 2
+testes 4b2bd38b107e51be593fc0a5e3d18aabe9063844 n5 +folha
+testes 4b2bd38b107e51be593fc0a5e3d18aabe9063844 n5 +foco

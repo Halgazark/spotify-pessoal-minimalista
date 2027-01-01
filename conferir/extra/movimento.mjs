@@ -281,11 +281,13 @@ await step('Ouvir: a luz do disco vem enquanto ele sobe; um toque apressa a cena
   await put(0);
   const light = await js(() => { const at = (ms) => { T.at(ms); return +T.css(T.$('#fx-deck > .fx-cd .cd-light')).opacity; }; const r = { loose: at(285), mid: at(360), up: at(520) }; T.at(420); return r; });
   ok(light.loose < .15 && light.mid > light.loose && light.mid < light.up && light.up > .6, 'a luz: ' + say(light));
-  const skip = await js(() => {
+  const skip = await js(async () => {
     for (const a of T.live()) a.play();
     const was = T.box(T.$('#fx-deck > .fx-cd'));
     T.press('#fx-title');
-    return { scene: !!T.$('.cd-scene'), was, now: T.box(T.$('#fx-deck > .fx-cd')), waiting: V.player.waiting, left: Math.max(...T.live().map((a) => (a.effect.getComputedTiming().endTime - a.currentTime) / a.playbackRate)) };
+    const s = { scene: !!T.$('.cd-scene'), was, now: T.box(T.$('#fx-deck > .fx-cd')), waiting: V.player.waiting };
+    await Promise.all(T.live().map((a) => a.ready)); // só então a velocidade nova vale
+    return { ...s, left: Math.max(...T.live().map((a) => (a.effect.getComputedTiming().endTime - a.currentTime) / a.playbackRate)) };
   });
   ok(skip.scene && !skip.waiting && near(skip.was, skip.now, 3) && skip.left < 260, 'o toque para pular: ' + say(skip));
   await still();
