@@ -256,5 +256,33 @@ await R.upsert([{ ...a, s: 107 }, { ...a, s: 83 }]);
 R._reset();
 eq((await R.load()).filter(e => e.at === tE).map(e => e.s), [107], 'dois tempos no mesmo lote preservam o maior também no banco');
 
+/* O histórico apagado no outro aparelho, com o banco daqui falhando na hora (2.8.8). */
+{
+  await L.clearListening();
+  R._reset();
+  await R.load();
+  const [t1, t2] = [at(2026, 7, 1, 9), at(2026, 7, 2, 9)];
+  await R.upsert([{ id: 'c1', at: t1, s: 50, ti: 'Vento' }, { id: 'c1', at: t2, s: 60, ti: 'Vento' }]);
+  const avisos = [];
+  globalThis.V.on('listens-cleared', (t) => avisos.push(t));
+  const real = store.delRange;
+  store.delRange = () => Promise.reject(new Error('interrompida'));
+  const left = await R.dropUpTo(t1 + 1);
+  eq([left.map((e) => e.at), avisos], [[t2], [t1 + 1]], 'apagar até um momento: na hora, só o que é de antes, e o player fica sabendo');
+  R._reset();
+  eq((await R.load()).map((e) => e.at), [t2], 'com o banco recusando, na abertura seguinte o que foi apagado não volta');
+  store.delRange = real;
+  R._reset();
+  await R.load();
+  eq([(await store.range('kv', 'play:', 'play:\uffff')).length, await store.kv('retro:apagar', 0)], [1, 0], 'e sai do banco quando ele deixa');
+  // Um backup restaurado depois, com escutas daquele tempo: elas ficam.
+  store.delRange = () => Promise.reject(new Error('interrompida'));
+  await R.dropUpTo(t1 + 1);
+  store.delRange = real;
+  await R.upsert([{ id: 'c1', at: t1, s: 50, ti: 'Vento' }]);
+  R._reset();
+  eq((await R.load()).map((e) => e.at), [t1, t2], 'o que um backup traz de volta depois continua');
+}
+
 console.log(`${fails ? '✗' : '✓'} ${checks - fails}/${checks} verificações da retrospectiva`);
 process.exit(fails ? 1 : 0);

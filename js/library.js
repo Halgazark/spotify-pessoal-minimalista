@@ -1590,6 +1590,7 @@
       prepared();
       (L.spare.has(id) ? L.spare : L.tracks).set(id, t);
       if (inDir) seat(path, id);
+      stays(id);
       job.accepted.set(e, id);
       if (old || src === 'session' || !store.persistent) batch.push(t);
       if (old && old.src !== 'demo') job.updated++; // já era da biblioteca, mesmo que o arquivo tenha mudado
@@ -1841,26 +1842,28 @@
     return done;
   }
   // Uma remoção que o banco não fez fica anotada, e termina na próxima abertura (load). Devolve false se nem isso deu. (2.8.8)
-  const LEFT = 'apagar'; // { id: quando }
+  const LEFT = 'apagar'; // no banco, a lista de ids
+  const left = new Set();
+  const noteLeft = () => (left.size ? store.put('kv', { k: LEFT, v: [...left] }) : store.del('kv', LEFT)).then(() => true, () => false);
+  // Uma delas entrou de novo, da pasta ou de outro aparelho: esta fica.
+  const stays = (id) => left.delete(id) && void noteLeft();
   async function erase(ids, covers) {
     const go = () => store.delSongs(ids);
     let done = await go().catch(() => u.sleep(300).then(go)).then(() => true, () => false);
     if (!done) {
-      const at = Date.now();
-      const old = await store.kv(LEFT, {});
-      done = await store.put('kv', { k: LEFT, v: { ...old, ...Object.fromEntries(ids.map((id) => [id, at])) } }).then(() => true, () => false);
+      for (const id of ids) if (!any(id)) left.add(id);
+      done = await noteLeft();
     }
     await gcCovers(covers);
     return done;
   }
-  // As que ficaram para trás: fora da lista, e outra tentativa no banco. Uma que entrou de novo depois disso fica.
+  // As que ficaram para trás: fora da lista, e outra tentativa no banco, antes de qualquer uma poder entrar de novo.
   async function leftovers(tracks) {
-    const left = await store.kv(LEFT, null);
-    if (!left || typeof left !== 'object') return tracks;
-    const here = new Map(tracks.map((t) => [t.id, t]));
-    const gone = Object.keys(left).filter((id) => !((here.get(id)?.added || 0) > left[id]));
-    store.delSongs(gone).then(() => store.del('kv', LEFT)).catch(() => {});
-    const out = new Set(gone);
+    const list = await store.kv(LEFT, null);
+    if (!Array.isArray(list) || !list.length) return tracks;
+    const out = new Set(list);
+    for (const id of out) left.add(id);
+    await store.delSongs(list).then(() => (left.clear(), noteLeft()), () => {});
     return tracks.filter((t) => !out.has(t.id));
   }
   // Apaga, das capas indicadas (cand), as que ninguém usa mais. Só as indicadas: as outras sem dona podem
@@ -2616,7 +2619,7 @@
     rebuild, changed, sorted, playable, available, getFile, rootOpens, lyricsOf, setLyrics, cleanLyrWeb, rootPermission, needsPermission,
     importEntries, cancelImports, checkFiles, checkFirst, isLate, totalSize, canLink, pickRoot, scanRoot, unlinkRoot, fromFileList, fromDrop, classify,
     any, shown, find, copies, twinsOf, alias, repoint, dropCopies, setApart, dirKey, album,
-    saveTrack, fileLyrics, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
+    saveTrack, stays, fileLyrics, removeTracks, removeDemo, sweepCovers, clearAll, clearListening, toggleLike, countPlay,
     createPlaylist, addToPlaylist, removeFromPlaylist, insertIntoPlaylist, movePlaylistItem, movePlaylistItems, setPlaylistIds, undoPlaylist, renamePlaylist, deletePlaylist, playlistTracks, playlistCovers,
     suggest, search, recentSources, dailyMix, rediscover, exportBackup, importBackup, load, stats, trackId,
   });

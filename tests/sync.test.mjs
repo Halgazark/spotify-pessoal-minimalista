@@ -1039,6 +1039,65 @@ for (const lost of [false, true]) {
     eq([pc.lib.any('tp1').late, pc.lib.any('tp2').late, pc.lib.late], [1, undefined, 0], 'o que não abriu fica para depois');
     eq([(await encontro()).cel, a.need, cel.lib.playlists.get(mix.id)?.ids], [['tp2'], true, ['tp2', 'tp1']], 'e o outro segue, com a playlist inteira');
   }
+
+  // 5. Os dois têm o mesmo endereço ("CD1/01.mp3", de duas pastas CD1), que dá o mesmo id. No computador, ainda por conferir (2.8.8).
+  for (const mesma of [false, true]) {
+    const { pc, cel, C, a, b, encontro } = await cenario();
+    for (const V of [pc, cel]) V.lib.tracks.clear();
+    const poe = async (V, title, n, size, more) => {
+      T(V, { id: 'tcd1', title, artists: ['Lia'], album: 'Cais', size, mtime: 5, path: 'CD1/01.mp3', ...more });
+      await V.store.put('media', { id: 'tcd1', blob: audio(n, size) });
+    };
+    const chave = async (n, size) => createHash('sha256').update(createHash('sha256').update(Buffer.from(await audio(n, size).arrayBuffer())).digest()).digest('hex');
+    await poe(pc, mesma ? 'Um' : 'Outra', mesma ? 1 : 8, mesma ? 9001 : 9500, { late: 1 });
+    await poe(cel, 'Um', 1, 9001, { signature: await chave(1, 9001) });
+    pc.lib.rebuild(), cel.lib.rebuild();
+    cel.lib.toggleLike('tcd1');
+    const mix = cel.lib.createPlaylist('Da rua', ['tcd1']);
+    await escuta(cel, 'tcd1', day(22));
+    await deliver(cel, pc, a, b);
+    await encontro();
+    eq([pc.lib.tracks.get('tcd1').plays, pc.lib.tracks.get('tcd1').liked > 0], [0, false], (mesma ? 'a mesma música' : 'outra música') + ' no mesmo endereço, por conferir: nada vai para ela antes de saber');
+    await pc.lib.checkFiles();
+    const quer = await encontro();
+    await encontro();
+    const t = pc.lib.tracks.get('tcd1');
+    const ids = pc.lib.playlists.get(mix.id).ids;
+    eq([t.plays, t.liked > 0, ids.map((id) => id === 'tcd1'), pc.retro.log.length, quer.pc.length], mesma ? [1, true, [true], 1, 0] : [0, false, [false], 1, 1], mesma ? 'conferida, é a mesma: a curtida, a escuta e a playlist chegam a ela, uma vez só' : 'conferida, é outra: nada é dela, e a do celular vem à parte');
+    if (!mesma) eq([C.manifest(b).map((x) => x[0]), pc.retro.log[0].id === ids[0]], [['tcd1'], true], 'a escuta e a playlist esperam pela mesma música');
+  }
+}
+
+/* ---------- uma playlist muda no outro aparelho, com a regra "só as curtidas e as das playlists" (2.8.8) ---------- */
+{
+  const [pc, cel] = [await device('computador'), await device('celular')];
+  const [P, C] = [pc.sync._t, cel.sync._t];
+  const [a, b] = [pairOf('pC', 'bbbb000000000002'), pairOf('pC', 'aaaa000000000001')];
+  a.rule = b.rule = 'curtidas';
+  a.need = b.need = false;
+  P.setPairs([a]), C.setPairs([b]);
+  const lista = async (k) => {
+    for (const n of k) T(cel, { id: 'tx' + n, title: 'Faixa ' + n, path: `m/${n}.mp3`, size: 100 + n, signature: String(n).repeat(64) });
+    cel.lib.rebuild();
+  };
+  await lista([1, 2, 3]);
+  T(pc, { id: 'tx1', title: 'Faixa 1', path: 'm/1.mp3', size: 101, signature: '1'.repeat(64) });
+  pc.lib.rebuild();
+  const mix = cel.lib.createPlaylist('Viagem', ['tx1']);
+  await deliver(cel, pc, a, b);
+  eq([pc.lib.playlists.get(mix.id)?.ids, a.more], [['tx1'], false], 'a playlist só com o que já está aqui não pede nada');
+  cel.lib.addToPlaylist(mix.id, ['tx2']);
+  await deliver(cel, pc, a, b);
+  eq([pc.lib.playlists.get(mix.id).ids, a.more], [['tx1', 'tx2'], true], 'uma música que não está aqui entrou nela: vale buscar já');
+  a.more = false;
+  for (const regra of ['tudo', 'nada']) {
+    a.rule = regra;
+    cel.lib.addToPlaylist(mix.id, ['tx3']);
+    await deliver(cel, pc, a, b);
+    eq(a.more, false, `com a regra ${regra}, a playlist não muda o que é buscado`);
+    cel.lib.removeFromPlaylist(mix.id, [2]);
+    await deliver(cel, pc, a, b);
+  }
 }
 
 /* ---------- as curvas do equalizador ---------- */

@@ -115,7 +115,7 @@
         try {
           // Uma leitura que falhou não vira um diário vazio guardado em memória.
           // O backup precisa falhar junto, e a próxima tentativa deve ler o banco de novo.
-          const late = +(await store.kv(DROP, 0)) || 0;
+          const late = (owed = +(await store.kv(DROP, 0)) || 0);
           if (late) await wipe(late);
           const recs = await store.range('kv', LO, HI);
           const map = new Map();
@@ -157,9 +157,10 @@
 
   /* ---------- apagar ---------- */
   // Apaga do banco o que é de até t. Devolve false se ele não deixou, nem na segunda vez.
+  let owed = 0; // o que ficou por apagar
   const wipe = (t) => {
     const go = () => store.delRange('kv', LO, PRE + String(Math.floor(t)).padStart(13, '0') + ':\uffff');
-    return go().catch(go).then(() => store.del('kv', DROP)).then(() => true, () => false);
+    return go().catch(go).then(() => store.del('kv', DROP)).then(() => ((owed = 0), true), () => false);
   };
   // As chamadas podem vir do backup e de vários aparelhos ao mesmo tempo.
   let lastWrite = Promise.resolve();
@@ -249,6 +250,7 @@
       byKey.set(keyOf(e), e);
       byAt.set(e.at + '|' + u.norm(e.ti), e);
     }
+    if (owed) await wipe(owed); // antes de gravar: um backup pode trazer escutas daquele tempo, e elas ficam
     const added = [];
     const updates = new Map();
     for (const raw of Array.isArray(list) ? list : []) {
@@ -279,7 +281,7 @@
     for (const [k, e] of dirty) if (e.at <= t) dirty.delete(k);
     R.log = log.filter((e) => e.at > t);
     V.emit('listens-cleared', t); // o player esquece a audição de antes, que retomaria depois de recarregar
-    await store.setKv(DROP, t);
+    await store.setKv(DROP, (owed = t));
     await wipe(t);
     return R.log;
   }
@@ -515,6 +517,7 @@
     _reset: () => {
       R.log = null;
       loading = null;
+      owed = 0;
       current = null;
       fresh.length = 0;
       dirty.clear();

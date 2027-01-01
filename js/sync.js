@@ -866,9 +866,14 @@
   const pendArt = new Map(); // escolhas com imagem da pessoa que ainda não chegou
   async function clearUpTo(t, fx) {
     if (!(t > zera)) return false;
+    const was = zera;
     zera = t;
+    // O pedido só vale como feito depois do diário: fechar a Trilha no meio deixava as escutas antigas aqui para sempre (2.8.8).
+    const left = await R.dropUpTo(t).catch((e) => {
+      if (zera === t) zera = was;
+      throw e;
+    });
     store.setKv('sync:zera', t).catch(() => {});
-    const left = await R.dropUpTo(t); // se o banco falhar, o diário termina de apagar na próxima leitura
     const count = new Map();
     const last = new Map();
     for (const e of left) {
@@ -2449,6 +2454,7 @@
     }
     const first = !S.gotAny && [...L.tracks.values()].some((x) => x.src === 'demo');
     L.tracks.set(t.id, t);
+    L.stays(t.id);
     s.recv.n++;
     S.gotAny = true;
     if (first) await L.removeDemo();

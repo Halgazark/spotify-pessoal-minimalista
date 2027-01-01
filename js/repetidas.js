@@ -161,6 +161,7 @@
   // O mesmo som, com outras etiquetas? Corrigir o nome ou a capa muda o começo ou o fim do arquivo, e empurra o resto sem mexer
   // nele: pedaços do meio de a aparecem em b, todos com o mesmo desvio. Um trecho sem variação (silêncio) não prova nada.
   async function sameSound(a, b) {
+    if (a.size > b.size) [a, b] = [b, a]; // as amostras saem do menor: o que o maior tem a mais pode ser uma capa
     const SIZE = 192;
     const bits = [];
     for (let k = 2; k <= 8 && bits.length < 5; k++) {
@@ -173,7 +174,7 @@
       for (let i = 0; i < SIZE; i++) if (x[i] !== y[p + i]) return false;
       return true;
     };
-    const reach = Math.abs(a.size - b.size) + 4 * BLOCK; // uma capa nova passa pouco disso
+    const reach = Math.min(b.size - a.size, 16e6) + 4 * BLOCK; // o quanto uma capa nova empurra o som
     for (const { at, x } of bits.slice(0, 2)) {
       const from = Math.max(0, at - reach);
       const y = new Uint8Array(await b.slice(from, at + reach + SIZE).arrayBuffer());
