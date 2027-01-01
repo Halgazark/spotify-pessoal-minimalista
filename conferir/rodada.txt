@@ -1,6 +1,18 @@
-testes 178e842f2e3458131a411c49866017f85d954cae c288 +rev-mostra regressao-252-extra
-testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha +rev-mostra e2e
-testes 178e842f2e3458131a411c49866017f85d954cae c288 +rev-chrome e2e
-testes 178e842f2e3458131a411c49866017f85d954cae c288 letras segundo-plano repetidas
-testes 178e842f2e3458131a411c49866017f85d954cae c288 segundo-plano revisao-288
-testes 51b7f56ea261d01e96a694d6bfd06af030912db3 velha segundo-plano segundo-plano
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 revisao-288
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 conferencia atualizacao revisao-285 revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 +rev-chrome e2e repetidas situacoes:pasta situacoes:android
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 situacoes:telas inicio
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 fluxo ordem encarte modo-cd
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 ouvir-cd passagens verso estresse:300,41
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 segundo-plano letras navegar playlists
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 equalizador imagens nativo amigos
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 aparelhos
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 envio duas-copias avancar
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 regressao-252
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 +rev-outros
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 +rev-importar
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 +rev-misto 51b7f56ea261d01e96a694d6bfd06af030912db3 CELULAR aparelhos
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 +rev-misto 51b7f56ea261d01e96a694d6bfd06af030912db3 COMPUTADOR aparelhos
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 +rev-misto 51b7f56ea261d01e96a694d6bfd06af030912db3 CELULAR envio duas-copias imagens
+testes 6544c34186f37049db0bcbec814a871f7dc503a5 f288 +rev-mostra regressao-252-extra
