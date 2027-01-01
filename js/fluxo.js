@@ -129,8 +129,8 @@
     const c = P.ctx;
     // Em Tocando, o disco de outro CD entra no lugar do que sai. No mini player, só muda a impressão, quando ela está pronta; ao abrir
     // o app, a capa pequena faz as vezes dela por um instante. A classe folio só entra no próximo quadro.
-    if (!opening && changed && was && t && seen() && !mini() && !whole && !cd.same(t) && X.begin()) exchange(t);
-    else cd.label(t, { keep: !opening && mini(), proof: t && (mini() || (opening && UI.settings.visual === 'encarte')) ? UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }).replace('loading="lazy" decoding="async"', 'decoding="sync"') : '' });
+    const swap = !opening && changed && was && t && seen() && !mini() && !whole && !cd.same(t);
+    if (!(swap && exchange(t))) cd.label(t, { keep: !opening && mini(), proof: t && (mini() || (opening && UI.settings.visual === 'encarte')) ? UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }).replace('loading="lazy" decoding="async"', 'decoding="sync"') : '' });
     deck.classList.toggle('loaded', !!t);
     number();
     const title = t ? t.title : L.tracks.size ? 'Nada tocando' : 'Sua biblioteca está vazia';
@@ -415,9 +415,10 @@
     e.preventDefault();
     e.stopPropagation();
     if (e.detail > 1) return; // o segundo de um toque duplo em Ouvir não pula nada
-    X.stop();
+    X.hurry(SKIP);
     P.play();
   }, true);
+  const SKIP = 220; // ms: o que falta da cena de Ouvir, depois de um toque para pular
   let lastSrc = null; // de onde vinha a música de antes, e em que ponto da lista: diz o lado por que o disco entra
   let lastPos = 0;
   // A impressão do próximo disco já vai ficando pronta.
@@ -425,20 +426,40 @@
     const next = L.tracks.get(P.peek(1));
     if (next && seen() && !reduce.matches && !cd.same(next)) V.cd.prepare(V.rotulo.playing(next)).catch(() => {});
   }, 2500);
+  // Com toques seguidos, uma troca começa no meio da outra, e ninguém pula de lugar (2.8.10): o disco que ainda saía continua a sair, o
+  // que entrava sai de onde está, e o que nem apareceu não aparece. Se quem volta é o que ainda estava saindo, ele volta dali.
+  // false: a troca não se anima.
+  const spot = (el) => {
+    const { transform, opacity } = getComputedStyle(el);
+    return { x: new DOMMatrix(transform).e, seen: +opacity };
+  };
+  let outs = []; // os discos que ainda saem da bandeja
+  let since = 0; // quando o primeiro deles saiu
   function exchange(t) {
     const c = P.ctx;
     const dir = slide?.dir || (c && c.src === lastSrc && c.pos < lastPos ? -1 : 1);
-    const dx = slide ? new DOMMatrix(getComputedStyle(disc).transform).e : 0;
+    const { x, seen: there } = spot(disc); // antes de encerrar a troca de antes
+    if (!X.begin({ keep: true })) return false;
     const byHand = slide?.touch;
     const far = Math.min(innerWidth * .96, deck.clientWidth * 1.5);
-    const old = X.prop(X.disc(), deck);
-    // A tampa abre antes de ele sair. Com o dedo, já está aberta.
-    const lead = dx || lid.deg > 40 ? 0 : 80;
+    const at = performance.now();
+    outs = outs.filter((el) => el.isConnected);
+    if (!outs.length) since = at;
+    const same = outs.find((el) => el.away === cd.keyOf(t) && spot(el).seen > .05);
+    // A tampa abre antes de ele sair. Com o dedo, ou no meio de outra troca, já está aberta.
+    const lead = x || outs.length || lid.deg > 40 ? 0 : 80;
     lid.open();
-    X.move(old, [{ transform: `translateX(${dx}px)`, opacity: 1 }, { opacity: 1, offset: .6 }, { transform: `translateX(${-dir * far}px)`, opacity: 0 }], 340, { delay: lead, curve: dx ? [.2, .6, .5, 1] : [.5, .05, .8, .6] });
+    // O outro espera este deixar o meio: quase nada, se ele já vinha de lado.
+    let hold = Math.max(0, since + 250 - at);
+    if (there > .05) {
+      const old = X.prop(X.disc(), deck);
+      old.away = cd.key;
+      outs.push(old);
+      X.move(old, [{ transform: `translateX(${x}px)`, opacity: there }, { opacity: 1, offset: .6 }, { transform: `translateX(${-dir * far}px)`, opacity: 0 }], 340, { delay: lead, curve: x ? [.2, .6, .5, 1] : [.5, .05, .8, .6] });
+      hold = lead + 170 - 130 * Math.min(1, Math.abs(x) / (deck.clientWidth * .28));
+    }
     const away = { transform: `translateX(${dir * far}px)`, opacity: 0 };
     const wait = X.move(disc, [away, away], 900);
-    const at = performance.now();
     const ready = cd.label(t);
     seating = true;
     reading = false;
@@ -454,8 +475,11 @@
     const enter = () => {
       if (done || wait.playState === 'idle') return;
       done = true;
-      X.move(disc, [away, { opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }], 440, { curve: [.2, .8, .25, 1] });
-      X.move(light, Array.from({ length: 9 }, (_, i) => ({ rotate: X.lean(dir * far * (1 - i / 8), 0) + 'deg' })), 440, { curve: [.2, .8, .25, 1] });
+      const back = same?.isConnected && spot(same);
+      const from = back ? back.x : dir * far;
+      same?.remove();
+      X.move(disc, [{ transform: `translateX(${from}px)`, opacity: back ? back.seen : 0 }, { opacity: 1, offset: .35 }, { transform: 'none', opacity: 1 }], 440, { curve: [.2, .8, .25, 1] });
+      X.move(light, Array.from({ length: 9 }, (_, i) => ({ rotate: X.lean(from * (1 - i / 8), 0) + 'deg' })), 440, { curve: [.2, .8, .25, 1] });
       wait.cancel();
       X.end(() => {
         total();
@@ -463,7 +487,8 @@
       });
     };
     // Uma impressão que demora (a foto do disco ainda está abrindo) não segura a troca por mais de meio segundo.
-    void Promise.race([ready, u.sleep(600)]).then(() => u.sleep(Math.max(0, (dx ? 40 : 170 + lead) - (performance.now() - at)))).then(enter);
+    void Promise.race([ready, u.sleep(600)]).then(() => u.sleep(same ? 0 : Math.max(0, hold - (performance.now() - at)))).then(enter);
+    return true;
   }
   for (const ev of ['queue', 'mode']) V.on(ev, () => F.on && (number(), prime()));
 
@@ -481,7 +506,7 @@
     // No limite da fila, o disco oferece resistência. Se o próximo é outro disco, este sai com o dedo; se é uma faixa do mesmo
     // CD, ele só cede um pouco e volta.
     s.dx = s.canMove ? dx : dx * .25;
-    if (reduce.matches) return;
+    if (reduce.matches || s.held) return;
     const x = s.other ? dx : s.w * .16 * Math.tanh(s.dx / s.w * 2);
     disc.style.transform = `translateX(${x}px)`;
     // Para um disco sair, a tampa abre com o dedo. Quando ele só cede, ela vai junto, fechada.
@@ -502,6 +527,7 @@
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return void (slide = null);
       if (Math.abs(dx) < 8 || !P.current) return;
       s.on = true;
+      s.held = seating || X.busy(); // um disco ainda chega: o gesto vale, mas não tira esse do caminho nem fecha a tampa nele
       try {
         deck.setPointerCapture(e.pointerId);
       } catch {}
@@ -552,9 +578,11 @@
   let dragOf = null; // a música em que o arrasto começou
   let dragAt = null; // no toque: onde o dedo encostou, enquanto não se sabe se é mesmo um arrasto de lado
 
+  let unseen = false; // a música tocava com o disco fora da tela: ele volta já girando, e não parado
   document.addEventListener('visibilitychange', () => {
-    if (seen()) kick();
-    else cd.freeze();
+    if (seen()) return kick();
+    unseen = F.on && P.isPlaying();
+    cd.freeze();
   });
   // Compatibilidade: uma faixa removida leva consigo o desenho guardado até a 2.1.
   V.on('removed', (list) => {
@@ -590,8 +618,12 @@
     if (visor.dataset.mode !== state) (visor.dataset.mode = state), face();
     // O disco gira onde estiver, na bandeja ou no mini player. Na letra inteira, ele não aparece.
     if (painted && !document.hidden && !whole && !reduce.matches) {
-      if (cd.frame(now, playing && !seating, elapsedTime)) busy = true;
-    } else cd.freeze();
+      if (cd.frame(now, playing && !seating, elapsedTime, unseen)) busy = true;
+      unseen = false;
+    } else {
+      cd.freeze();
+      unseen = playing;
+    }
     W.tick(cur); // no meio de um arrasto, a letra mostra o verso daquele ponto
     // Só o disco que parte ou freia e o arrasto pedem todos os quadros: girando, ele anda sozinho (cd.js).
     if (document.hidden) return;
@@ -684,14 +716,26 @@
   let whole = false;
   let offWhole = null;
   const all = $('#fx-all');
-  W.rolo(all, { on: () => F.on && !UI.cdPage && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
+  // As legendas antes da letra inteira: uma que ainda ocupa o lugar dela faz o verso parar na altura errada (2.8.10).
   W.legenda($('#fx-lyr'), { text: () => true, on: () => F.on && !UI.cdPage && !whole && lyrOn && !mini() && !P.over });
   const caption = W.legenda($('#fx-verso'), { on: () => F.on && !UI.cdPage && !whole && lyrOn && mini() && !fx.classList.contains('reading') });
-  // Em Letras só o papel mostra os versos. O mini player fica compacto enquanto se folheia o encarte.
+  W.rolo(all, { on: () => F.on && !UI.cdPage && !F.open && whole, lit: () => tight.matches || !UI.FINE || !!document.fullscreenElement });
+  // Em Letras só o papel mostra os versos. O mini player fica compacto enquanto se folheia o encarte, e as peças dele deslizam.
   F.reading = on => {
     if (fx.classList.contains('reading') === on) return;
+    const parts = [slab, ...['.fx-stage', '.fx-main', '#fx-seek', '.fx-loud'].map((s) => $(s, fx))];
+    const slides = F.on && !flipping && mini() && !reduce.matches && !document.hidden && !!fx.animate;
+    const was = slides && parts.map((el) => el.getBoundingClientRect());
     fx.classList.toggle('reading', on);
     caption.paint();
+    if (!slides) return;
+    parts.forEach((el, i) => {
+      const a = was[i], b = el.getBoundingClientRect();
+      if (!a.height || !b.height || Math.abs(a.top - b.top) < 1) return;
+      const from = el === slab ? `scaleY(${a.height / b.height})` : `translateY(${a.top - b.top}px)`; // o cartão só estica para cima
+      el.animate([{ transform: from, transformOrigin: '50% 100%' }, { transform: 'none', transformOrigin: '50% 100%' }], { id: 'flip', duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+    if (!on) $('#fx-verso').animate([{ opacity: 0 }, { opacity: 1 }], { id: 'flip', duration: 260, delay: 80, fill: 'backwards' });
   };
   // No toque a barra de dois pixels só informa o progresso. Em Tocando, volta a aceitar arrasto e teclas.
   const touch = matchMedia('(hover: none)');
@@ -736,17 +780,23 @@
     on = !!on;
     if (whole === on) return;
     if (on) F.skip();
-    if (on && F.open) F.rio.rise(false);
-    whole = on;
+    const go = () => {
+      if (on && F.open) F.rio.rise(false);
+      whole = on;
+      paintLyr();
+    };
     stir();
+    // O verso que ainda voava: o caminho de volta começa dele.
+    const mid = flying?.isConnected && { at: flying.getBoundingClientRect(), size: parseFloat(getComputedStyle(flying).fontSize) * flying.getBoundingClientRect().width / flying.offsetWidth };
     // Da Coleção, quem abre a letra é o mini player, e é para ele que ela volta.
-    if (mini() || UI.settings.visual === 'encarte' || !X.begin()) flip(paintLyr);
-    else sing(on);
+    if (flipping || mini() || UI.settings.visual === 'encarte' || !X.begin()) flip(go);
+    else sing(on, go, mid);
     kick();
   }
+  let flying = null; // a cópia do verso, a caminho
   // O verso cantado sobe para o lugar dele na letra, e os outros aparecem em volta. Fechar é o mesmo caminho: ele desce para
   // baixo do nome. Quem anda é uma cópia, por cima das duas telas: na letra inteira, as pontas da caixa apagam o texto.
-  function sing(on) {
+  function sing(on, go, mid) {
     const text = (el) => {
       if (!el) return null;
       const range = document.createRange();
@@ -760,14 +810,25 @@
       return r && r.top >= box.top - 4 && r.bottom <= box.bottom + 4 ? el : null; // a pessoa pode ter rolado para longe dele
     };
     const from = on ? verse() : line();
-    const a = text(from);
-    const old = on && X.at(X.disc(), deck.getBoundingClientRect());
-    const size = from && parseFloat(getComputedStyle(from).fontSize);
+    const a = mid ? mid.at : text(from);
+    const place = deck.getBoundingClientRect();
+    const old = on && X.at(X.disc(), place);
+    const size = mid ? mid.size : from && parseFloat(getComputedStyle(from).fontSize);
+    // O resto da tela de antes se apaga. O verso cantado, a barra e os botões ficam de uma para a outra.
+    const rest = echo('.fx-art, .ln.on, #fx-lyr, #fx-seek, .fx-times, .fx-ctl');
     // O texto que a tela de antes mostrava: ao fechar, a linha dele deixa de existir.
-    flip(paintLyr, [seek, ctl]);
+    flip(go, [seek, ctl]);
     const to = on ? line() : verse();
     const b = text(to);
+    // Enquanto o verso voa, a letra não passa ao seguinte: ela andaria, e ele pousaria no lugar errado.
+    W.still = true;
+    X.after(() => {
+      W.still = false;
+      kick();
+    });
+    if (rest) X.away(rest, 170);
     if (on) {
+      X.tray(place);
       X.prop(old, fx);
       X.move(old, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], 190);
       const box = all.getBoundingClientRect();
@@ -780,6 +841,8 @@
     if (a?.width && b?.width) {
       const css = getComputedStyle(to);
       const it = document.createElement('div');
+      flying = it;
+      it.brief = true; // se outra passagem começar, é dela o verso que voa
       it.className = 'fx-flying';
       it.textContent = to.textContent;
       for (const k of ['font', 'letterSpacing', 'textAlign', 'textWrap', 'whiteSpace']) it.style[k] = css[k];
@@ -794,7 +857,6 @@
   tight.addEventListener('change', () => F.on && paintLyr());
   // O verso também é um botão: abre a letra inteira. Pelo teclado, o foco vai para a seta que a fecha.
   const toLyr = (e) => {
-    F.rio.rise(false);
     setWhole(true);
     if (!e.detail) refocus('#fx-back');
   };
@@ -860,15 +922,39 @@
   /* ---------- mudanças grandes de disposição ---------- */
   // A lista que abre, a letra inteira, o mini player que vira o aparelho: cada parte desliza de onde estava para onde
   // ficou. Mede antes, muda, mede depois e anima só a diferença, com transform (nada se rearranja a cada quadro).
-  // Entre o mini player e Tocando, quem anda é o próprio disco, com o nome e os botões (passagens.js).
-  function flip(change, parts = [deck, $('.fx-type', fx), seek, ctl, cards]) {
-    const small = mini();
+  // Entre o mini player e Tocando, quem anda é o próprio disco, com o nome e os botões (passagens.js). O resto da tela de antes se
+  // apaga por cima da nova (2.8.10). but: o que dela quem chamou já tira de cena de outro jeito.
+  // Uma mudança dentro de outra é uma só: quem anima é a de fora.
+  let flipping = false;
+  // O disco e a bandeja saem de cena de outro jeito; o visor e a tampa, com o resto.
+  function echo(but) {
+    const it = X.echo(but);
+    for (const el of it ? it.el.querySelectorAll('.cd-display, .cd-glass') : []) el.style.visibility = 'visible';
+    return it;
+  }
+  const where = () => (whole ? 'letra' : F.open ? 'fila' : folio() ? 'colecao' : 'tocando');
+  function flip(change, parts = [deck, $('.fx-type', fx), seek, ctl, cards, slab], but = '') {
+    if (flipping) return change();
+    const small = mini(), from = where(), big = parts[0] === deck;
     const was = parts.map((el) => el.getBoundingClientRect());
-    const spots = parts[0] === deck && !!painted && F.on && X.spots(); // antes de encerrar a passagem de antes: o disco pode estar no caminho
+    const old = big && F.on && !UI.cdPage && echo('.fx-art, .fx-title, .fx-by, #fx-prev, #fx-play, #fx-next' + but);
+    const spots = big && !!painted && F.on && X.spots(); // antes de encerrar a passagem de antes: o disco pode estar no caminho
     const scene = spots && X.begin();
-    change();
+    flipping = true;
+    try {
+      change();
+    } finally {
+      flipping = false;
+    }
     if (!F.on || reduce.matches || !fx.animate) return;
-    if (scene && small !== mini() && X.ride(spots)) return X.end();
+    const moved = from !== where();
+    const rode = scene && small !== mini() && X.ride(spots);
+    if (rode) X.end();
+    if (old && moved) {
+      if (rode) $('.fx-slab', old.el)?.remove(); // esse desce enquanto se apaga
+      X.away(old, 180);
+    }
+    if (rode) return;
     // Um movimento ainda no meio (abrir e fechar rápido) falsearia a medida do lugar novo.
     for (const el of parts) for (const a of el.getAnimations()) if (a.id === 'flip') a.cancel();
     parts.forEach((el, i) => {
@@ -885,6 +971,9 @@
       if (Math.abs(dx) + Math.abs(dy) < 1 && Math.abs(k - 1) < 0.01) return;
       el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${k})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], opt);
     });
+    if (!scene || !moved || where() !== 'colecao') return;
+    F.encarte.arrive(true);
+    X.end();
   }
 
   /* ---------- tela inteira de verdade (só no computador) ---------- */
@@ -947,6 +1036,7 @@
     clearTimeout(restT);
     X.stop();
     cd.freeze();
+    unseen = P.isPlaying();
     pace.stop();
     W.paint();
   };
@@ -959,6 +1049,7 @@
   let offShow = null;
   F.show = (on, o = {}) => {
     on = !!on;
+    const last = !on && F.on && !UI.cdPage && X.echo('', true); // sair se apaga, como entrar se acende
     if (UI.cdPage) UI.closeCdPage();
     if (on === F.on) return;
     UI.closeMenu();
@@ -995,6 +1086,7 @@
       disc.style.transform = light.style.rotate = '';
       cd.freeze();
       fx.hidden = true;
+      if (last) X.away(last, 280);
       if ($('#np').hidden) $('#app').inert = false;
       document.documentElement.classList.remove('fx-on');
       pace.stop();

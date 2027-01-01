@@ -88,9 +88,9 @@
     on = !!on;
     if (on === F.open) return;
     if (on) F.skip();
-    if (on && F.whole) F.setWhole(false);
     if (off) off = void off();
     F.flip(() => {
+      if (on && F.whole) F.setWhole(false); // numa mudança só: a letra não passa por Tocando a caminho da lista
       F.open = on;
       fx.classList.toggle('open', on);
       cards.hidden = !on;

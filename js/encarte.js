@@ -182,7 +182,7 @@
     if (from) {
       page = -1;
       from = false;
-      F.flip(() => F.visual('tocando'));
+      enter();
       F.refocus('#fx-play');
     } else turn(-1);
     return true;
@@ -625,7 +625,7 @@
   // parte de perto dele.
   function glide(n, v) {
     if (page >= 0 || book.hidden || !items.length) return;
-    X.stop();
+    X.stop(true);
     here();
     goal = within(n);
     if (goal !== index) initial = false;
@@ -758,10 +758,6 @@
         }
       };
     }
-    if (dir && !folding && !still.matches && box.animate) $('.cd-leaf', body).animate([
-      { transform: `perspective(4200px) rotateY(${dir * -36}deg)`, opacity: .45 },
-      { transform: 'perspective(4200px) rotateY(0)', opacity: 1 }
-    ], { duration: 360, easing: 'cubic-bezier(.2,.75,.2,1)' });
   }
 
   let reading = null; // a página e o ponto em que a pessoa lia, quando o encarte é refeito
@@ -849,12 +845,10 @@
     if (!current || to < -1 || to > current.ids.length || to === page) return;
     halt();
     const dir = Math.sign(to - page);
-    const cover = !plain && (to < 0 || page < 0) ? to < 0 ? closing() : opening() : null;
+    const cover = plain ? null : to < 0 ? closing() : page < 0 ? opening() : leafing(dir);
     page = to;
     if (to < 0) from = false;
-    folding = !!cover;
     draw(cover && to < 0 ? 0 : dir);
-    folding = false;
     cover?.();
     focus(page < 0 ? 'open' : page ? 'lyrics' : 'tracks');
   }
@@ -862,38 +856,71 @@
 
   // Abrir: a capa sai da caixa, cresce até o tamanho do papel e vira, como a primeira página dele. Fechar é o mesmo caminho,
   // ao contrário. Quem está no meio é o papel de verdade; a capa que vira e a tela que sai são cópias.
-  let folding = false; // o papel entra com a capa, e não virando como as outras páginas
   const ART = ':is(.cover, .mosaic)';
-  function ghost(nodes, z) {
+  // home: o lugar que elas ocupavam, se ele mudou com a tela (em Letras, o papel é mais alto).
+  function ghost(nodes, z, home = X.rect(body)) {
     const el = document.createElement('div');
     el.className = 'cd-ghost';
     el.style.zIndex = z;
-    X.prop(X.at(el, X.rect(body), book), book);
+    X.prop(X.at(el, home, book), book);
     el.append(...nodes);
     return el;
   }
+  // Abrir e fechar depressa: o encarte volta do ponto em que estava (0 na caixa, 1 aberto), sem recomeçar da ponta (2.8.10).
+  let folds = null; // a capa que vira
+  const folded = () => (folds?.playState === 'running' ? folds.effect.getComputedTiming().progress : null);
   function opening() {
-    if (!X.begin()) return null;
+    const at = folded();
+    if (!X.begin({ hard: at != null })) return null;
     const c = X.rect(middle('.cd-plastic > ' + ART));
     const shelf = [...body.childNodes];
     return () => {
       const old = ghost(shelf, -1);
-      fold(c, body.firstElementChild, old.querySelector('[data-offset="0"]'), old.querySelectorAll('#cd-caption, .cd-case:not([data-offset="0"])'), false);
+      fold(c, body.firstElementChild, old.querySelector('[data-offset="0"]'), old.querySelectorAll('#cd-caption, .cd-case:not([data-offset="0"])'), false, at);
     };
   }
   function closing() {
-    if (!X.begin()) return null;
-    const paper = body.firstElementChild;
+    const at = folded();
+    if (!X.begin({ hard: at != null })) return null;
+    const paper = body.firstElementChild, home = X.rect(body);
     const top = $('#cd-print', body).scrollTop;
     return () => {
       const c = X.rect(middle('.cd-plastic > ' + ART));
-      ghost([paper], 4);
+      ghost([paper], 4, home);
       $('#cd-print', paper).scrollTop = top; // sair do lugar rola o papel de volta para o começo
-      fold(c, paper, $('[data-offset="0"]', body), body.querySelectorAll('#cd-caption, .cd-case:not([data-offset="0"])'), true);
+      fold(c, paper, $('[data-offset="0"]', body), body.querySelectorAll('#cd-caption, .cd-case:not([data-offset="0"])'), true, at);
     };
   }
-  // c: o lugar da capa na caixa.
-  function fold(c, paper, box, rest, back) {
+  // Virar a página: a folha de antes vira pela lombada, e a seguinte já está embaixo dela. Para trás, é a anterior que volta por
+  // cima. Até a 2.8.9, a de antes sumia num corte.
+  let tug = 0; // o quanto o dedo tinha puxado a folha
+  function leafing(dir) {
+    const paper = body.firstElementChild, home = X.rect(body), pull = tug;
+    const top = $('#cd-print', body)?.scrollTop || 0;
+    tug = 0;
+    if (!$('.cd-leaf', paper) || !X.begin()) return null;
+    return () => {
+      const MS = 420, o = { curve: X.EVEN };
+      const now = $('.cd-leaf', body), old = $('.cd-leaf', paper);
+      ghost([paper], dir > 0 ? 4 : -1, home);
+      $('.cd-left', paper).style.visibility = 'hidden';
+      $('#cd-print', paper).scrollTop = top;
+      const far = 'perspective(4200px) ';
+      const over = [{ transform: far + 'rotateY(0deg)', opacity: 1 }, { transform: far + 'rotateY(-84deg)', opacity: 1, offset: .94 }, { transform: far + 'rotateY(-90deg)', opacity: 0 }];
+      if (dir > 0) {
+        X.move(old, over, MS, o);
+        if (pull) X.move(paper, [{ translate: pull + 'px 0' }, { translate: pull + 'px 0' }], MS);
+        X.move(now, [{ opacity: pull ? 0 : .8 }, { opacity: 1 }], pull ? 200 : 300);
+      } else {
+        X.move(now, over.map(({ transform, opacity }, i) => ({ transform, opacity, offset: [1, .06, 0][i] })).reverse(), MS, o);
+        X.move(old, [{ opacity: 1 }, { opacity: .8, offset: .9 }, { opacity: 0 }], MS, o);
+        if (pull) X.move(paper, [{ translate: pull + 'px 0' }, { translate: '0px 0' }], 240);
+      }
+      X.end();
+    };
+  }
+  // c: o lugar da capa na caixa. at: de onde ele volta, se abrir e fechar foram seguidos.
+  function fold(c, paper, box, rest, back, at) {
     const MS = 480, o = { back, curve: X.EVEN };
     const leaf = $('.cd-leaf', paper), left = $('.cd-left', paper);
     const p = X.rect(leaf);
@@ -903,7 +930,7 @@
       const a = X.rect($(ART, left)), s = X.rect(paper);
       const k = c.width / a.width;
       X.move(paper, [{ transform: `translate(${c.left - s.left - (a.left - s.left) * k}px,${c.top - s.top - (a.top - s.top) * k}px) scale(${k})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0', offset: .62 }, { transform: 'none', transformOrigin: '0 0' }], MS, o);
-      X.move(left, [{ opacity: 0 }, { opacity: 1, offset: .14 }, { opacity: 1 }], MS, o); // a margem do papel não aparece de uma vez
+      folds = X.move(left, [{ opacity: 0 }, { opacity: 1, offset: .14 }, { opacity: 1 }], MS, o); // a margem do papel não aparece de uma vez
       X.move(leaf, [{ transform: 'perspective(3200px) rotateY(-90deg)', opacity: 0 }, { transform: 'perspective(3200px) rotateY(-90deg)', opacity: 1, offset: .3 }, { transform: 'perspective(3200px) rotateY(0deg)', opacity: 1 }], MS, o);
     } else {
       X.move(leaf, [{ transform: `translate(${c.left - p.left}px,${c.top - p.top}px) scale(${c.width / p.width},${c.height / p.height})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0', offset: .5 }, { transform: 'none', transformOrigin: '0 0' }], MS, o);
@@ -915,7 +942,7 @@
       X.prop(flap, paper);
       const far = 'perspective(4200px) '; // de longe, para a capa não crescer por cima das abas ao virar
       const [x, y] = [c.left - p.left, c.top + c.height / 2 - p.top - p.width / 2];
-      X.move(flap, [
+      folds = X.move(flap, [
         { transform: far + `translate(${x}px,${y}px) scale(${c.width / p.width}) rotateY(0deg)`, opacity: 1 },
         { transform: far + 'translate(0px,0px) scale(1) rotateY(-16deg)', opacity: 1, offset: .5 },
         { transform: far + 'translate(0px,0px) scale(1) rotateY(-84deg)', opacity: 1, offset: .94 },
@@ -924,6 +951,7 @@
     }
     X.move(box, [{ opacity: 1 }, { opacity: 0 }], 180, { back, delay: back ? 260 : 60 });
     for (const el of rest) X.move(el, [{ opacity: 1 }, { opacity: 0 }], 160, { back, delay: back ? 200 : 0 });
+    if (at != null) X.seek(MS * X.when(X.EVEN, back ? 1 - at : at));
     X.end();
   }
 
@@ -957,7 +985,7 @@
     halt();
     const home = X.rect(body);
     const old = !book.hidden && !still.matches && gone(true);
-    F.flip(() => F.visual('tocando'));
+    F.flip(() => F.visual('tocando'), undefined, old ? ', #fx-book' : '');
     if (old && X.busy()) X.move(X.prop(X.at(old, home), fx, book), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)' }], 240);
   }
   function leave() {
@@ -973,14 +1001,16 @@
     old.className = 'cd-ghost';
     if (box) old.style.setProperty('--size', box.offsetHeight + 'px');
     const top = $('#cd-print', body)?.scrollTop;
-    old.append(...[...body.children].map(X.copy));
+    old.append(...[...body.children].map((el) => X.copy(el)));
+    for (const el of old.querySelectorAll('[inert]')) el.remove(); // a capa que ainda virava
     if (top) requestAnimationFrame(() => { const p = $('#cd-print', old); if (p) p.scrollTop = top; });
     if (!all) $('[data-offset="0"]', old).remove();
     return old;
   }
   // A estante chega: a caixa do meio vem de trás, e as vizinhas, dos lados. Um encarte só sobe para o lugar dele.
-  function arrive() {
-    if (!X.busy()) return;
+  // on: a passagem já começou, e só ela se move.
+  function arrive(on = false) {
+    if (!on && !X.busy()) return;
     const stack = $('#cd-stack', body);
     const up = (el, ms, delay) => X.move(el, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], ms, { delay });
     if (!stack) return void up(body, 340, 60);
@@ -1060,6 +1090,7 @@
     });
     X.move(disc, path, SCENE - LOOSE, { curve: [.45, 0, .25, 1], delay: LOOSE });
     X.move($('.cd-light', disc), turns, SCENE - LOOSE, { curve: [.45, 0, .25, 1], delay: LOOSE });
+    X.move($('.cd-light', disc), [{ opacity: 0 }, {}], 200, { delay: LOOSE }); // deitado na caixa, ele não tinha luz: ela vem enquanto ele sobe
     return { left: c.left, right: c.right + side, top: c.top, bottom: c.bottom };
   }
   // from: onde a caixa e o mini player estavam na hora do toque. A primeira música da estante faz surgir o mini player e empurra a
@@ -1396,7 +1427,7 @@
   function grab(dx, touch) {
     const box = center();
     if (still.matches || !box) return;
-    X.stop(); // a caixa que ainda se fechava é uma cópia, parada no meio da tela
+    X.stop(true); // a caixa que ainda se fechava é uma cópia, parada no meio da tela
     here();
     drop();
     speed = 0;
@@ -1417,6 +1448,7 @@
     const move = ok && Math.abs(dx) > Math.min(60, body.clientWidth * .14);
     drag = null;
     body.classList.remove('dragging');
+    tug = parseFloat(body.style.getPropertyValue('--pull')) || 0;
     body.style.removeProperty('--pull');
     if (!on) return;
     const held = page < 0 && moving(); // a estante estava na mão, e volta ao CD mais perto se o gesto não passou nenhum
@@ -1426,7 +1458,11 @@
     const v = t1 > t0 && e.timeStamp - t1 < 90 ? (d1 - d0) / (t1 - t0) : 0; // px por ms, no fim do gesto
     const flick = Math.abs(v) > .35 && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 24;
     const dir = dx < 0 ? 1 : -1;
-    if (page >= 0) return void ((move || flick) && turn(page + dir));
+    if (page >= 0) {
+      if (move || flick) turn(page + dir);
+      tug = 0;
+      return;
+    }
     const far = Math.max(move ? 1 : 0, flick ? u.clamp(Math.floor(Math.abs(v) * 1.6), 1, 6) : 0, held ? Math.round(Math.abs(dx - skip) / unit) : 0);
     if (held) glide(Math.round(base) + dir * far, -v * 1000 / unit);
     else spin(dir * far);
@@ -1459,5 +1495,5 @@
     refresh();
   });
   for (const name of ['track', 'state']) V.on(name, mark);
-  F.encarte = { show, back, pick, enter, leave, clearReturn, find, menu, tempos: { SCENE, LOOSE, SHUT }, get open() { return !book.hidden && !!current; }, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, !current.a.tracks) : null };
+  F.encarte = { show, back, pick, enter, leave, arrive, clearReturn, find, menu, tempos: { SCENE, LOOSE, SHUT }, get open() { return !book.hidden && !!current; }, selected: () => !book.hidden && current ? V.rotulo.edition(current.a, !current.a.tracks) : null };
 })();

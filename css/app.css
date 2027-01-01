@@ -1279,6 +1279,10 @@ body:not(:has(.scrim)) .np:not([hidden]) ~ .toasts { bottom: auto; top: calc(env
   position: fixed; inset: 0; z-index: 44; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "top" "stage" "seek" "times" "ctl"; background: var(--bg); color: var(--ink); isolation: isolate; overflow: hidden; overflow: clip; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); animation: fx-in .45s cubic-bezier(.2, .8, .2, 1);
 }
 .fx.instant { animation: none; }
+/* A tela que sai, parada, por cima da nova (passagens.js, echo): só a opacidade dela anda. */
+.fx-echo { pointer-events: none; }
+.fx-echo:not(.all) { background: none; }
+.fx-echo, .fx-echo *, .fx-echo ::before, .fx-echo ::after { animation: none !important; transition: none !important; }
 @keyframes fx-in { from { opacity: 0; } }
 .fx-field, .fx-field b, .fx-glow, .fx-glow i { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .fx-field, .fx-glow { transition: opacity .5s ease; }
