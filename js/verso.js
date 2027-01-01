@@ -32,11 +32,12 @@
   }
 
   // id: a música desta letra. lines: os versos com tempo, ou null. text: a letra sem tempos. i: o verso cantado.
-  const W = { id: null, lines: null, text: '', i: -1, lineAt };
+  // still: a letra espera no verso em que está (o que ele faz ao voar de uma tela para a outra, em fluxo.js).
+  const W = { id: null, lines: null, text: '', i: -1, still: false, lineAt };
   W.at = (t) => lineAt(W.lines, t + LEAD);
   // Milissegundos até o próximo verso acender, no máximo most: até lá, quem está na frente não precisa olhar o relógio.
   W.due = (most) => {
-    const next = W.lines && W.id === V.player.current && W.lines[W.i + 1];
+    const next = W.lines && !W.still && W.id === V.player.current && W.lines[W.i + 1];
     return next ? Math.min(most, Math.max(0, (next.t - LEAD - V.player.time()) * 1000)) : most;
   };
   V.verso = W;
@@ -81,7 +82,7 @@
   };
   // t: onde a música está ou, no meio de um arrasto, onde o dedo está.
   W.tick = (t = P.time()) => {
-    if (!W.lines || W.id !== P.current) return;
+    if (!W.lines || W.still || W.id !== P.current) return;
     const i = W.at(t);
     if (i === W.i) return;
     const was = W.i;

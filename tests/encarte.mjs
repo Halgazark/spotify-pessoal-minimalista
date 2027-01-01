@@ -119,7 +119,9 @@ await step('um peteleco passa vários CDs de uma vez, e tocar numa caixa vizinha
   await until(n => +document.querySelector('[data-offset="0"]')?.dataset.at === n + 2, first, 'passar de um só gesto por dois CDs');
   await p.waitForTimeout(700);
   const now = await at();
-  const side = await p.locator('.cd-case[data-offset="-1"]').boundingBox();
+  const near = () => p.locator('.cd-case[data-offset="-1"]').boundingBox();
+  let side = await near();
+  for (let was = null; was?.x !== side.x; side = await near()) (was = side), await p.waitForTimeout(120); // numa máquina ocupada, a estante ainda andava, e o toque só a segurava
   await p.touchscreen.tap(Math.max(12, side.x + 12), side.y + side.height / 2);
   await until(n => +document.querySelector('[data-offset="0"]')?.dataset.at === n - 1, now, 'a vizinha vir para o meio');
   ok(await js(id => V.player.current === id, playing), 'trocou a música');
@@ -208,6 +210,7 @@ await step('abre, lê e folheia sem trocar a música. Voltar devolve a estante d
   await g.swipe(280, 260, 64, 260);
   await until(() => document.querySelector('.cd-heading h2')?.textContent === 'Café na Varanda', null, 'passar a página');
   ok(await p.locator('.cd-heading h2').textContent() === 'Café na Varanda' && await p.locator('.cd-leaf footer span').textContent() === '2 de 3', 'folhear');
+  await p.waitForTimeout(400); // o navegador não dá clique para um toque colado no fim de um arrasto
   ok(await js(id => V.player.current === id, playing), 'troca durante leitura');
   await tap('earlier');
   await tap('earlier');
@@ -226,6 +229,7 @@ await step('em Letras o verso só aparece no papel. Faixas, estante e A seguir r
   await tap('lyrics');
   await until(() => document.querySelector('#cd-print .cd-words.live'), null, 'a letra da faixa que toca');
   const first = await verse.isHidden() && await height() > before;
+  await until(() => !document.getAnimations().some((a) => a.id === 'flip'), null, 'o mini player desliza até o lugar novo');
   const play = await place('#fx-play');
   await tap('later');
   const next = await verse.isHidden() && await place('#fx-play') === play;

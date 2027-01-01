@@ -2389,3 +2389,42 @@ O primeiro é o que mais combina com a queixa: em 30 de dezembro, o aleatório e
 **Verificação.** `tests/ordem.mjs` ganhou o grupo `reordenar`, com 18 etapas: no tamanho de computador, pelo teclado, e no de celular, com o dedo; recarregar no meio; e 3.000 mudanças ao acaso em cada um.
 
 **O que não foi.** Um celular de verdade e duas pessoas mudando a mesma playlist ao mesmo tempo.
+
+## Versão 2.8.10
+
+**O pedido.** "Quero que verifique novamente todas as animações do modo cd para verificar se estão fluidas, bonitas e realistas."
+
+**Como foi visto.** Um relógio de mentira filmou cada passagem quadro a quadro, 60 por segundo, sem depender da força do computador: mais de 90 cenas no tamanho de celular e no de computador, na ida, na volta e com um gesto no meio de outro. Depois, as mesmas em tempo real, com o processador de quatro a seis vezes mais lento e com 60 e 500 álbuns. Engasgo quase não havia: os quadros perdidos são avulsos, e a única espera que se nota é a do toque em **Ouvir** (0,15 a 0,4 s num celular lento), antes de a caixa se mexer.
+
+**O que estava bom não mudou:** a estante, a caixa que abre, o arco do disco até a bandeja, a tampa, o visor, a capa do encarte, o disco que vai e volta do mini player, a pausa, o fim do CD e o descanso.
+
+**O que tinha defeito:**
+
+| O que se via | O que era | Agora |
+| --- | --- | --- |
+| **Próxima** três vezes seguidas: um CD aparecia do nada no meio da bandeja e sumia | A troca nova apagava a de antes, e copiava um disco que ainda não tinha chegado | Os discos passam um atrás do outro, cada um de onde está |
+| Pegar o disco enquanto outro chegava: a tampa caía nele, e ele pulava ao soltar | O gesto mandava na tampa e no disco no meio da troca | O gesto vale, e a troca segue o caminho dela |
+| O disco ficava parado um instante e começava a girar com um tranco de 36° | No primeiro quadro a conta dava zero, e o seguinte só vinha 0,1 s depois | Gira desde o quadro seguinte ao do toque |
+| De volta da letra ou de outra tela, com a música tocando, o disco estava parado | O giro recomeçava do zero | Volta já girando |
+| O verso que sobe para a letra inteira passava 160 px do lugar e pulava de volta | A linha dele era medida com a legenda ainda ocupando metade do espaço | Pousa na linha dele, e a letra espera por ele |
+| Abrir e fechar a letra depressa: o verso pulava | O caminho de volta começava da ponta | Começa de onde ele está |
+| Coleção para Tocando: o disco subia por baixo do visor e da tampa | Os dois apareciam cedo demais | Aparecem com o disco quase na bandeja |
+| **Ouvir**: a luz colorida aparecia no disco num quadro só | Ela não existia no disco deitado na caixa | Vem enquanto ele sobe |
+| Um toque para pular **Ouvir**, ou **Voltar** no meio: a caixa aberta sumia | A passagem interrompida acabava na hora | Pulando, o que falta corre em 0,22 s; voltando, a caixa se apaga |
+| Encarte aberto e fechado depressa: a capa pulava | O caminho recomeçava da ponta | Volta do ponto em que estava |
+| Virar a página do encarte: a de antes sumia, e a outra aparecia escura | Só a nova se mexia | A folha vira pela lombada, com a outra embaixo |
+| No computador, o encarte pulava ao virar a página: até 160 px depois de puxado, 18 px ao passar das faixas às letras | Ele muda de altura com o mini player, e voltava de uma vez | O encarte inteiro desliza, e a folha vira com ele |
+| Em Letras, o mini player pulava 32 px | O espaço do verso fechava de uma vez | Desliza |
+| A estante, a lista, a letra, o visor e os botões sumiam num corte ao trocar de tela | Só o que chegava era animado | A tela de antes se apaga em 0,18 s |
+| Da letra para **A seguir**, o disco aparecia grande do nada | A tela passava por Tocando no caminho | Vai direto |
+| Sair do Modo CD era um corte; entrar, não | Só a entrada era animada | Apaga-se em 0,28 s, com a Clássica já respondendo |
+
+**O que não mudou, de propósito.** Quando a Coleção passa a mostrar só os CDs de um artista, e quando volta a todos, a estante muda de uma vez, como os filtros da Clássica: pôr ali uma passagem curta é uma escolha da pessoa. Na troca de ordem, ela já corre até o primeiro CD da ordem nova. As páginas de **Navegar**, os menus e as janelas seguem a regra da Clássica. Com "reduzir movimento", nada disso corre.
+
+**Dá para voltar.** Nenhum dado novo.
+
+**Verificação.** `tests/movimento.mjs` é nova, com 12 etapas, e falha na 2.8.9. Em `tests/ouvir-cd.mjs`, duas etapas passaram a esperar o que agora acaba em vez de sumir: a cena, ao pular, e o disco, que freia ao pausar. Em `tests/encarte.mjs`, a que folheia espera 0,4 s depois de arrastar a página: o Chromium não dá clique para um toque colado no fim de um arrasto, na 2.8.9 também, e antes era a página ainda girando que fazia o teste esperar. A que mede o mini player em Letras espera ele deslizar. A da caixa vizinha espera a estante parar: numa máquina ocupada, falhou uma vez em doze. Nos tempos medidos com o processador mais lento, a versão nova fica na faixa da anterior.
+
+No Firefox e no WebKit do Playwright, `movimento` passou nas 11 etapas que não usam o dedo (o dedo de mentira só existe no Chromium). No WebKit, a primeira tentativa media as cópias sem o CSS, e a página que virava saía do lugar: foi corrigido antes de publicar.
+
+**O que não foi.** Um celular de verdade e um iPhone.

@@ -5,7 +5,8 @@
  *
  * A tela nova já está pronta e responde ao toque desde o primeiro instante: aqui só se anima, com transform e opacity, o
  * caminho de cada peça até o lugar em que ela já está. As peças da tela que saiu são cópias, que ninguém toca nem lê, e somem
- * no fim. Uma passagem nova encerra a que estava no meio. Com "reduzir movimento", begin() responde false e nada disso corre.
+ * no fim. Uma passagem nova encerra a que estava no meio, sem corte (2.8.10): o que já andava parte de onde está, e as cópias dela
+ * acabam de se apagar. Com "reduzir movimento", begin() responde false e nada disso corre.
  */
 (() => {
   const V = window.V;
@@ -16,28 +17,63 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const SOFT = [.25, .75, .2, 1]; // sai depressa e pousa devagar
   const EVEN = [.42, .12, .2, 1]; // para o que atravessa a tela
+  const going = (a) => !!a && a.playState !== 'idle' && a.playState !== 'finished';
   // Um palco: o que corre nele, as peças de cena e o que desfazer no fim. O do Modo CD está aqui; o da Clássica, em viagem.js. O que
-  // começa num palco encerra só o que estava no meio nele mesmo. open: se o lugar está à vista.
-  function stage(open) {
+  // começa num palco encerra só o que estava no meio nele mesmo. open: se o lugar está à vista. tail: em quantos ms as cópias de uma
+  // passagem interrompida se apagam.
+  function stage(open, tail = 0) {
     let run = [];
     let props = [];
     let turn = 0;
     let bye = null; // o que desfazer quando a passagem acaba, também no meio
 
-    function stop() {
+    // soft: outra passagem vem por cima desta. As cópias seguem o caminho delas enquanto se apagam, e as que têm away (o disco que
+    // ainda sai da bandeja) vão até o fim dele, se keep.
+    function stop(soft = false, keep = false) {
       turn++;
-      for (const a of run) a.cancel();
-      for (const el of props) el.remove();
-      run = [];
-      props = [];
+      const stay = soft && keep ? props.filter((el) => el.away && el.isConnected) : [];
+      const fading = soft && tail ? props.filter((el) => !stay.includes(el) && !el.brief && el.isConnected) : [];
+      const own = new Map(fading.map((el) => [el, []]));
+      const on = [];
+      for (const a of run) {
+        const of = (list) => list.find((el) => el.contains(a.effect.target) || el.veiled?.contains(a.effect.target));
+        const el = of(fading);
+        if (of(stay)) on.push(a);
+        else if (el) own.get(el).push(a);
+        else a.cancel();
+      }
+      for (const el of props) if (!stay.includes(el) && !own.has(el)) el.remove();
+      for (const [el, its] of own) fadeOut(el, its);
+      run = on;
+      props = stay;
       const last = bye;
       bye = null;
       last?.();
     }
-    // Encerra a passagem de antes e diz se esta pode correr. Meça os lugares de saída depois disto.
-    function begin() {
-      stop();
-      return !still.matches && !document.hidden && open() && !!fx.animate;
+    function fadeOut(el, its) {
+      if (el.parentNode === deck) loose(el);
+      const over = () => {
+        for (const a of its) a.cancel();
+        el.remove();
+      };
+      el.animate([{}, { opacity: 0 }], { id: 'resto', duration: tail, fill: 'forwards' }).finished.then(over, over);
+    }
+    // Encerra a passagem de antes e diz se esta pode correr. Meça os lugares de saída depois disto, menos o do que já andava. hard: sem
+    // deixar rastro, para a passagem que retoma a de antes do ponto em que ela estava.
+    function begin({ keep = false, hard = false } = {}) {
+      const can = !still.matches && !document.hidden && open() && !!fx.animate;
+      stop(can && !hard, keep);
+      return can;
+    }
+    // Um toque para pular: o que falta corre em ms, sem corte.
+    function hurry(ms) {
+      const live = run.filter(going);
+      const left = Math.max(0, ...live.map((a) => a.effect.getComputedTiming().endTime - (a.currentTime || 0)));
+      if (left > ms) for (const a of live) a.updatePlaybackRate(left / ms);
+    }
+    // Põe a passagem que acabou de começar no instante ms dela.
+    function seek(ms) {
+      for (const a of run) a.currentTime = ms;
     }
     // back: a mesma animação ao contrário, com a curva espelhada, para a volta também pousar devagar.
     function move(el, frames, ms, { curve = SOFT, back = false, ...o } = {}) {
@@ -70,14 +106,26 @@
       el.setAttribute('aria-hidden', 'true');
       el.inert = true;
       home.insertBefore(el, before);
+      el.hang?.();
       props.push(el);
       return el;
     }
-    return { begin, stop, busy, after, later, move, fade, end, prop };
+    return { begin, stop, hurry, seek, busy, after, later, move, fade, end, prop };
   }
-  const { begin, stop, busy, after, later, move, fade, end, prop } = stage(() => !fx.hidden);
+  const { begin, stop, hurry, seek, busy, after, later, move, fade, end, prop } = stage(() => !fx.hidden, 150);
 
   const rect = (el) => el.getBoundingClientRect();
+  // Em que fração do tempo uma animação com esta curva chega à fração v do caminho.
+  function when([a, b, c, d], v) {
+    const on = (p, q, s) => 3 * s * (1 - s) ** 2 * p + 3 * s * s * (1 - s) * q + s ** 3;
+    let [low, high] = [0, 1];
+    for (let i = 0; i < 24; i++) {
+      const s = (low + high) / 2;
+      if (on(b, d, s) < v) low = s;
+      else high = s;
+    }
+    return on(a, c, low);
+  }
   // O que leva uma peça do lugar b ao lugar a, pelo meio dela.
   const onto = (a, b) => `translate(${a.left + a.width / 2 - b.left - b.width / 2}px,${a.top + a.height / 2 - b.top - b.height / 2}px) scale(${a.width / b.width})`;
   function at(el, r, home = fx) {
@@ -85,11 +133,19 @@
     Object.assign(el.style, { position: 'absolute', left: r.left - o.left + 'px', top: r.top - o.top + 'px', width: r.width + 'px', height: r.height + 'px' });
     return el;
   }
+  // A bandeja muda de tamanho e de lugar de uma tela para a outra. Uma cópia que estava nela fica solta na tela, onde estava.
+  function loose(el) {
+    const o = rect(fx), h = rect(deck);
+    if (el.style.left) Object.assign(el.style, { left: parseFloat(el.style.left) + h.left - o.left + 'px', top: parseFloat(el.style.top) + h.top - o.top + 'px' });
+    else at(el, h);
+    $('#fx-stage').after(el); // depois do disco de verdade: quem procura por .fx-cd acha esse
+  }
   // Uma cópia do que está na tela. cloneNode não leva o desenho dos canvas nem espera as capas abrirem.
-  function copy(el) {
+  function copy(el, but = '') {
     const out = el.cloneNode(true);
     const [from, to] = [el, out].map((x) => x.querySelectorAll('canvas'));
     from.forEach((c, i) => {
+      if (but && c.closest(but)) return; // não vai aparecer
       const k = Math.min(1, 640 / (c.width || 1)); // a impressão inteira pesaria no celular
       to[i].width = Math.round(c.width * k);
       to[i].height = Math.round(c.height * k);
@@ -97,6 +153,69 @@
     });
     for (const img of out.querySelectorAll('img')) (img.loading = 'eager'), (img.decoding = 'sync');
     return out;
+  }
+  // Uma cópia de uma parte que a tela nova também tem (os mesmos ids e nomes) fica à parte da página, com o mesmo CSS: quem procura por
+  // um deles acha só o de verdade. host: o lugar dela na tela. Um navegador que não deixa fica sem a da
+  // tela inteira (echo).
+  let css = null;
+  function dye() {
+    if (css) return css;
+    try {
+      const sheet = new CSSStyleSheet(), from = document.styleSheets[0];
+      const full = (all, q, to) => `url(${q}${new URL(to, from.href).href}${q})`; // os endereços são os do arquivo, e não os da página
+      sheet.replaceSync([...from.cssRules].map((r) => r.cssText).join('\n').replace(/url\(("?)(?!data:|#)([^")]+)\1\)/g, full));
+      return (css = [sheet]);
+    } catch {
+      return null;
+    }
+  }
+  // Ela só entra no host com ele já na página (prop e away chamam hang): posta antes, o WebKit a mede sem o CSS até o quadro seguinte.
+  function veil(host, el) {
+    host.veiled = el;
+    host.hang = () => {
+      host.hang = null;
+      const root = dye() ? host.attachShadow({ mode: 'closed' }) : host;
+      if (css) root.adoptedStyleSheets = css;
+      root.append(el);
+    };
+    return host;
+  }
+  // A tela de antes, inteira e parada, para se apagar por cima da nova em vez de sumir num corte (2.8.10). but: o que não vai nela,
+  // porque anda de uma tela para a outra. show: o que vai, mesmo estando dentro disso. all: com o fundo, para sair do Modo CD.
+  function echo({ but = '', show = '', all = false } = {}) {
+    if (still.matches || document.hidden || fx.hidden || !fx.animate || !dye()) return null;
+    const shown = (el) => getComputedStyle(el).display !== 'none';
+    // O que estava no meio de um movimento sai como estava.
+    const live = new Set(fx.getAnimations({ subtree: true }).filter((a) => !a.effect.pseudoElement).map((a) => a.effect.target));
+    for (const el of live) {
+      const { opacity, transform, translate, scale, rotate } = getComputedStyle(el);
+      el.dataset.was = `opacity:${opacity};transform:${transform};translate:${translate};scale:${scale};rotate:${rotate}`;
+    }
+    const out = fx.cloneNode(false);
+    out.removeAttribute('id');
+    out.classList.add('fx-echo');
+    out.classList.toggle('all', all);
+    // O que não aparece vai assim mesmo, para o resto ficar no lugar. Da estante, só a caixa: ela pesa, e não empurra ninguém.
+    for (const el of fx.children) if (!el.inert && shown(el) && (all || !el.matches('.fx-field, .fx-glow'))) out.append(but && el.id === 'fx-book' && el.matches(but) ? el.cloneNode(false) : copy(el, but));
+    for (const el of live) delete el.dataset.was;
+    for (const el of out.querySelectorAll('[inert]')) el.remove();
+    for (const el of out.querySelectorAll('[data-was]')) el.style.cssText += ';' + el.dataset.was;
+    if (but) for (const el of out.querySelectorAll(but)) el.style.visibility = 'hidden';
+    if (show) for (const el of out.querySelectorAll(show)) el.style.visibility = 'visible';
+    const rolled = ['#fx-cards', '#fx-all', '#cd-print'].map((s) => [out.querySelector(s), $(s, fx)?.scrollTop]).filter(([el, top]) => el && top);
+    const host = document.createElement('div');
+    host.className = 'fx-veil';
+    host.inert = true;
+    host.setAttribute('aria-hidden', 'true');
+    veil(host, out);
+    return { el: out, host, rolled };
+  }
+  function away({ host, rolled }, ms) {
+    fx.after(host);
+    host.hang();
+    for (const [x, top] of rolled) x.scrollTop = top;
+    const over = () => host.remove();
+    host.animate([{ opacity: 1 }, { opacity: 0 }], { id: 'eco', duration: ms, easing: 'ease-out', fill: 'forwards' }).finished.then(over, over);
   }
   // Uma cópia do disco como ele está agora, para o que sai quando outro entra. A volta em que ele estava não vai junto: em
   // velocidade, quem o mostra é o borrão.
@@ -158,19 +277,22 @@
     KEYS.forEach((s, i) => !was.keys[i].width && now.keys[i].width && fade($(s), 260, { delay: 160 }));
     for (const el of parts('.fx-sub', '.fx-by', '#fx-lyr', '#fx-none')) fade(el, 240, { delay: down ? 160 : 220 });
     if (down) {
-      // A bandeja vazia some embaixo do disco que sai.
-      const tray = document.createElement('div');
-      tray.className = 'cd-tray';
-      move(prop(at(tray, was.deck), fx, $('#fx-book')), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)' }], 220);
+      tray(was.deck);
       const rise = [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }];
       for (const el of [slab, ...parts('.fx-loud', '#fx-verso', '#fx-seek')]) move(el, rise, 320, { delay: 40 });
       [...$('#fx-cards').children].slice(0, 12).forEach((el, i) => move(el, [{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }], 320, { delay: 60 + 30 * i }));
     } else {
       card(was);
-      around(300, 160);
+      around(300, 160, 320); // com a tampa e o visor já na tela, o disco que sobe passaria por baixo deles
       for (const el of parts('#fx-seek', '.fx-times', '.fx-save', '.fx-loud', '#fx-shuffle', '#fx-repeat')) fade(el, 260, { delay: 160 });
     }
     return true;
+  }
+  // A bandeja vazia some embaixo do disco que sai.
+  function tray(r) {
+    const el = document.createElement('div');
+    el.className = 'cd-tray';
+    move(prop(at(el, r), fx, $('#fx-book')), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.94)' }], 220);
   }
   // O cartão do mini player, que já não está na tela, se apaga, com o disco que saiu do aparelho (old), se for o caso.
   function card(was, old) {
@@ -180,11 +302,10 @@
   }
   // Um grupo sem caixa própria (display: contents, no celular) não se apaga: quem se move são os botões dele.
   const parts = (...sels) => sels.flatMap((s) => [...fx.querySelectorAll(s)]).flatMap((el) => (getComputedStyle(el).display === 'contents' ? [...el.children] : el));
-  // A bandeja e o visor, em volta do disco.
-  function around(ms, delay) {
+  // A bandeja, em volta do disco, e, aos late ms, o que fica por cima dele: o visor e a tampa.
+  function around(ms, delay, late = delay) {
     for (const pseudoElement of RINGS) move(deck, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], ms, { delay, pseudoElement });
-    fade($('.cd-display', deck), ms, { delay });
-    fade($('.cd-glass', deck), ms, { delay });
+    for (const el of [$('.cd-display', deck), $('.cd-glass', deck)]) fade(el, late > delay ? 220 : ms, { delay: late });
   }
   // O que está em volta do disco que sai da caixa. Com ela aberta na frente (box, o lugar dela), a bandeja e o visor esperam; o texto
   // e os controles já aparecem, se não ficarem embaixo dela.
@@ -211,5 +332,8 @@
     navigator.vibrate(ms);
   }
 
-  V.passagens = { stage, begin, stop, busy, after, later, move, fade, end, rect, onto, prop, at, copy, disc, spots, ride, lean, card, settle, tap, EVEN };
+  // O CSS das cópias fica pronto com o Modo CD já aberto, e não no primeiro toque.
+  V.on('fluxo', (on) => on && (window.requestIdleCallback || setTimeout)(dye));
+
+  V.passagens = { stage, begin, stop, hurry, seek, when, going, busy, after, later, move, fade, end, rect, onto, prop, at, copy, veil, echo, away, disc, spots, ride, lean, tray, card, settle, tap, EVEN };
 })();
