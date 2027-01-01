@@ -188,6 +188,10 @@ await scene('primeiro Ouvir', async () => { await p.locator(LOAD).tap(); await w
 await scene('disco girando', async () => { await wait(4000); });
 await scene('Tocando para Coleção', async () => { await click('#fx-books'); await wait(1500); });
 await scene('Coleção para Tocando', async () => { await click('#fx-visual'); await wait(1500); });
+await scene('artista, de Tocando', async () => { await p.evaluate(() => V.fluxo.goTo({ v: 'artista', id: V.lib.artists.keys().next().value })); await wait(1500); });
+await scene('voltar a todos', async () => { await p.evaluate(() => document.querySelector('#cd-only')?.click()); await wait(1200); });
+await scene('artista, na Coleção', async () => { await p.evaluate(() => V.fluxo.goTo({ v: 'artista', id: [...V.lib.artists.keys()][3] })); await wait(1200); });
+await p.evaluate(() => document.querySelector('#cd-only')?.click()); await wait(900);
 await shelf(5);
 await scene('Ouvir outro CD', async () => { await p.locator(LOAD).tap(); await wait(4200); });
 await shelf(6);
