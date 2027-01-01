@@ -721,7 +721,7 @@
         </div>
       </div>
       ${albumsHTML}${when}${timeline}
-      <p class="r-foot">Uma música conta como ouvida depois de 30 segundos tocando, ou da metade, se ela tiver menos de um minuto. As de menos de 5 segundos não contam. Para apagar este histórico, vá em <button class="link" data-go="ajustes" data-id="backup">Ajustes</button>.</p>`;
+      <p class="r-foot">Uma música conta como ouvida depois de 30 segundos tocando, ou da metade, se ela tiver menos de um minuto, e nunca com menos de 5 segundos. Para apagar este histórico, vá em <button class="link" data-go="ajustes" data-id="backup">Ajustes</button>.</p>`;
   }
   function paintPeriod(box) {
     const main = box.querySelector('#retro-main');
