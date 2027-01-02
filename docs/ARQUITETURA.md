@@ -705,7 +705,7 @@ Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macO
 - **Por que rede primeiro:** com internet, a versão nova aparece sozinha na próxima abertura. Sem internet, o app abre com os arquivos da última visita.
 - **Pedidos de fora** (outro endereço) e o que não é `GET` passam direto, sem cópia.
 - **Servidor que troca `/index.html` por `/`** (o Cloudflare Pages, por exemplo, troca `/about/index.html` por `/about/`): a primeira visita não passa pelo service worker, então o endereço do app ainda não tem cópia própria. Sem internet, entra a cópia do `index.html`, que veio de um redirecionamento e fica marcada assim no cache. O navegador recusa uma resposta redirecionada ao abrir uma página, e o app não abria (`net::ERR_FAILED`). Por isso `saved()` entrega essas cópias, nas navegações, como uma resposta nova com o mesmo conteúdo. O teste de ponta a ponta simula esse servidor, com o app numa subpasta (`/__redir/`).
-- **A pergunta `rede-local`** (1.6.2): a página manda `{ t: 'rede-local', near }` com uma porta de `MessageChannel`, e o `sw.js` responde por ela se o sistema deixa falar com a rede local (`lanState`, 16.12). Um service worker mais antigo não conhece a mensagem e não responde: quando o novo assume (`controllerchange`), a página pergunta de novo.
+- **A pergunta `rede-local`** (1.6.2): a página manda `{ t: 'rede-local', me }` (o endereço dela na rede, desde a 2.8.13) com uma porta de `MessageChannel`, e o `sw.js` responde por ela se o sistema deixa falar com a rede local (`lanState`, 16.12). Um service worker mais antigo não conhece a mensagem e não responde: quando o novo assume (`controllerchange`), a página pergunta de novo.
 - **Lista `SHELL`:** todo arquivo do app. O teste de ponta a ponta compara a lista com `index.html`, `manifest.json`, `css/`, `js/`, `fonts/` e `icons/` e falha se faltar ou sobrar algo.
 
 ### 13.3 Manifesto (`manifest.json`)
@@ -1225,7 +1225,7 @@ Reproduzido e conferido em `tests/rede.mjs`: dois Chromium, cada um num network 
 | `android`, `android-la` | falta a permissão de rede local do Android, aqui ou lá (1.6.2) | 16.12 |
 | `navegador` | o navegador daqui segurou a conexão (1.6.2) | 16.12 |
 | `roteadores` | os dois mostraram o endereço, e as redes não são a mesma (`apart`, 1.9.9) | os dois parecem estar em redes diferentes dentro de casa (um segundo roteador, um repetidor com rede própria, uma VPN); ligar os dois no mesmo Wi-Fi |
-| `isolado` | um dos lados mandou o endereço de verdade (`ip`) e mesmo assim nada | o outro não respondeu pelo Wi-Fi. Depois, conforme o caso: o botão que mostra o endereço daqui; o que tocar no outro aparelho; ou, sem mais o que permitir, deixar a Trilha na tela do celular, conferir se o Wi-Fi é o mesmo e "A Trilha continua tentando sozinha". As causas da rede ficam em "O que fazer" (16.10). Com um Android 17 no par e sem saber se ele tem a permissão "Dispositivos por perto", conferir também |
+| `isolado` | um dos lados mandou o endereço de verdade (`ip`) e mesmo assim nada | o outro não respondeu pelo Wi-Fi. Depois, conforme o caso: o botão que mostra o endereço daqui; o que tocar no outro aparelho; ou, sem mais o que permitir, deixar a Trilha na tela do celular, conferir se o Wi-Fi é o mesmo e "A Trilha continua tentando sozinha". As causas da rede ficam em "O que fazer" (16.10). Com um Android 17 no par, ou de versão desconhecida, e sem prova de que ele tem a permissão "Dispositivos por perto", conferir também |
 | `nomes` | só nomes `.local`, e a procura também não achou | o botão que mostra o endereço daqui; permissão negada: liberar nas configurações do site; o que tocar no outro aparelho; senão, conferir o Wi-Fi |
 
 **Com a Trilha do outro celular fora da tela** (`away`: `front === false`, 1.9.9), os textos de `isolado`, de `nomes` e o antigo dão lugar a um só: "A Trilha está fora da tela no X, e assim ele pode segurar a conexão. Abra a Trilha nele e deixe na tela: a conexão recomeça sozinha." Um celular com a tela apagada ou com outro app na frente ainda manda o `hi`, e o computador culpava o Wi-Fi.
@@ -1269,19 +1269,36 @@ O resto da internet funciona: por isso os recados e as curtidas passavam. O WebR
 - **WebRTC:** o UDP bloqueado fecha o socket daquela conexão, em silêncio. Permitir depois não a conserta: é preciso outra.
 - **A permissão "Rede local" do site** (Local Network Access, desde o Chrome 142) é outra coisa. Vale para `fetch` a endereços da rede local. Para o WebRTC, a verificação existe no código (`kLocalNetworkAccessChecksWebRTC`) e vem desligada. No service worker, ela só acontece depois que a conexão abre.
 
-**A conferência** (`lanState`, no `sw.js`; `V.rede.check()`, em `js/rede.js`):
+**O Android só barra a rede em que o aparelho está** (medido em 2 de janeiro de 2027, num Android 17 emulado, com o Chrome 149 e a permissão negada pelo `appops`). O aparelho é o 10.0.2.16:
 
-1. `lets(hosts)` pede `https://<endereço>/` a 9 endereços terminados em `.250`, nas faixas mais comuns das redes de casa (`DOORS`), e mais 2 na rede do próprio aparelho, quando a página a conhece (`near`: com a câmera permitida, o endereço aparece nos candidatos da conexão).
-2. Algum respondeu, ou ainda esperava depois de 1,5 s (`PATIENCE`): `ok`. Com a permissão, a conexão com um endereço vazio fica esperando alguns segundos.
-3. Todos recusados antes disso: confere a internet, com um pedido do `manifest.json` ao próprio site. Sem internet, `''` (não dá para saber).
-4. Com internet, repete o passo 1. Recusados de novo: `falta`, com o tempo da recusa em `ms`.
+| Endereço pedido pelo service worker | Com a permissão | Sem a permissão |
+| --- | --- | --- |
+| 10.0.2.2, o roteador | recusado por ele, em 25 a 760 ms | `ERR_LOCAL_NETWORK_PERMISSION_MISSING`, em 15 a 58 ms |
+| 10.0.2.250 e 10.0.2.251, sem ninguém | `ERR_ADDRESS_UNREACHABLE`, em 2,3 a 3,3 s | `ERR_LOCAL_NETWORK_PERMISSION_MISSING`, em 14 a 53 ms |
+| 192.168.0.250, 192.168.1.250, 192.168.15.250, 10.0.0.250, 172.16.255.250 | sem resposta (mais de 9 s) | **sem resposta (mais de 9 s)** |
 
-`V.rede.check()` só pergunta num Android 17 ou mais novo, ou de versão que o navegador não diz (`gated`), fora do 4G, numa cópia ativa e enquanto nenhuma conexão direta abriu nesta rede (`proven`). Quem a chama: `S.start` (com um aparelho conectado), `addPair`, o fim de uma sessão que não abriu, a volta à página e a troca de rede. A versão vem de `navigator.userAgentData.getHighEntropyValues(['platformVersion'])`, porque o texto do Chrome diz "Android 10" em todos os aparelhos; no Firefox, vem do texto. Um tablet no modo computador não diz a versão: ela fica em 0 e a pergunta é feita (2.0.3).
+As faixas de outras casas saem pelo roteador, como a internet, e o sistema não as conta como rede local. Da 1.6.2 à 2.8.12, a conferência pedia nove endereços dessas faixas e dizia `ok` se algum ainda esperasse depois de 1,5 s: **num Android 17 de verdade, dizia `ok` sempre**. E `ask()` pedia 192.168.254.254, que também não é barrado, então o botão não fazia o Chrome perguntar. O `tests/rede.mjs` não pegou nenhum dos dois porque recusava todas as faixas.
 
-**O pedido** (`V.rede.ask()`): a página pede `https://192.168.254.254/`. O Chrome mostra os avisos (o da "Rede local" para o site, o dele para os "dispositivos por perto" e o do Android: dois ou três), e a Trilha confere a cada 0,7 s, por até 60 s:
+**A conferência** (`lanState`, no `sw.js`; `V.rede.check()`, em `js/rede.js`), desde a 2.8.13:
+
+1. A página descobre o endereço daqui (`locate`): uma `RTCPeerConnection` de descarte, sem servidor e sem falar com ninguém. No Android, ela o mostra sem permissão nenhuma. Serve também o que a conexão de verdade já viu (`saw`). Um endereço da operadora ou de uma VPN não conta: o custo que o Chromium escreve no candidato os entrega, como em `atHome` (16.14). Sem a câmera permitida, o Chrome do Android escreve 999, "não sei", no do Wi-Fi.
+2. `knock(hosts)` pede `https://<endereço>/` ao roteador (`.1`) e a vizinhos do mesmo bloco de 16 endereços, que são da rede também num hotspot pequeno (o de um iPhone), e espera até 1,5 s (`PATIENCE`).
+3. **Algum atendeu:** `ok`.
+4. **Todos recusados:** confere a internet, com um pedido do `manifest.json` ao próprio site (sem internet, `''`), e bate de novo. Recusados outra vez: `falta`, com o tempo da recusa em `ms`. Com a permissão, um endereço sem ninguém não recusa: espera uns 3 segundos.
+5. **Uns recusaram e outros esperam, nas duas vezes:** `ok`. Sem a permissão, todos terminam iguais; se um é diferente, foi a rede que respondeu. Na segunda vez, batem nos que recusaram e em **outros** vizinhos: o sistema procura um endereço vazio por uns 2,3 s, um pedido novo pega essa procura no meio, e os da primeira vez pareceriam recusar.
+6. **Ninguém atendeu nem recusou:** `''`, com `mute`. Esperar não prova nada, a não ser que a falta tenha sido vista antes, com este mesmo endereço: se a rede deixou de recusar, a permissão chegou, e o estado vira `ok`.
+
+`V.rede.check()` só pergunta num Android 17 ou mais novo, ou de versão que o navegador não diz (`gated`), fora do 4G, numa cópia ativa e enquanto nenhuma conexão direta abriu nesta rede (`proven`). Quem a chama: `S.start` (com um aparelho conectado), `addPair`, o fim de uma sessão que não abriu, a volta à página e a troca de rede.
+
+**A versão do Android** vem de `navigator.userAgentData.getHighEntropyValues(['platformVersion'])`, porque o texto do Chrome diz "Android 10" em todos os aparelhos; no Firefox, vem do texto. Num tablet no modo computador, a página diz "Linux", sem versão (2.0.3). **O service worker não está nesse modo**, que é da aba, e sabe a versão: desde a 2.8.13, ele a devolve na conferência (`ver`). A resposta leva `v: 2`; a de um service worker de antes não leva, e o `ok` dele não vale.
+
+**Sem prova** (`unsure`), `report()` diz `talvez` ao outro aparelho. Até a 2.8.12, um tablet sem versão dizia `ok`.
+
+**O pedido** (`V.rede.ask()`): a página pede um endereço da rede daqui em que quase nunca há um aparelho (`spare`: o `.250`). O Chrome mostra os avisos (o dele para os "dispositivos por perto" e o do Android), e a Trilha confere a cada 0,7 s, por até 60 s:
 
 - **permitiu:** `state` vira `ok`, e a conexão direta recomeça;
-- **recusou, ou o navegador não perguntou:** o pedido termina, `asked` fica ligado e o texto passa a ensinar o caminho pelas configurações do celular. A Trilha confere a cada 3 s por mais 2 minutos (`follow`), e sempre que a pessoa volta para ela.
+- **recusou, ou o navegador não perguntou:** o pedido termina, `asked` fica ligado e o texto passa a ensinar o caminho pelas configurações do celular. A Trilha confere a cada 3 s por mais 2 minutos (`follow`; a cada 8 s, sem prova), e sempre que a pessoa volta para ela;
+- **já estava permitida:** nada aparece na tela. Por isso `offer()` pede sem botão quando a pessoa acaba de conectar um aparelho pelo código (`allowNow`, em `aparelhos.js`): quem não tem a permissão vê os avisos ali, antes de a primeira tentativa falhar.
 
 **Recomeçar.** Quando `state` passa de `falta` a `ok`, `js/aparelhos.js` chama `S.syncNow(id, true)`:
 
@@ -1295,22 +1312,35 @@ O resto da internet funciona: por isso os recados e as curtidas passavam. O WebR
 
 | Motivo | Quando | O que a tela diz |
 | --- | --- | --- |
-| `android` | `V.rede.state` é `falta`; ou não deu para conferir (`talvez`) e a rede parecia boa | "Falta uma permissão: sem ela, o Android não deixa o Chrome falar com o … pelo Wi-Fi", com o botão "Permitir no Android" |
-| `android-la` | o mesmo no outro aparelho (`lan` do `hi`) | "Falta uma permissão no …", e onde tocar nele |
-| `liberada` | a última falha foi por falta da permissão, que já chegou | tocar em "Sincronizar agora" |
+| `android` | `V.rede.state` é `falta`; ou não deu para conferir (`talvez`), a rede parecia boa e nenhuma conexão direta tinha aberto neste aparelho | "Falta uma permissão: sem ela, o Android não deixa o Chrome falar com o … pelo Wi-Fi", com o botão "Permitir no Android" |
+| `android-la` | o mesmo no outro aparelho (`lan` do `hi`), se nunca abriu uma conexão com ele | "Falta uma permissão no …", e onde tocar nele |
+| `liberada` | a última falha foi por falta da permissão (`falta`, e não `talvez`), que já chegou | tocar em "Sincronizar agora" |
 | `navegador` | `held` e a permissão "Rede local" do site não está dada | permitir no aviso do navegador, ou "Rede local" nas configurações do site |
+
+Com `talvez`, o texto diz "Pode faltar", o estado continua "Conectando direto…" (`blocked` é só para a falta certa) e **O que fazer** fica à mão, com a permissão antes do roteador. Depois do pedido, o texto do próprio aparelho passa a ensinar o caminho pelas configurações. O `ok` de um Android sem versão e de antes da 2.8.13 não tem prova (`doubt`): o computador lembra da permissão mesmo assim.
 
 `whyNow` mostra a falta da permissão sem esperar uma tentativa falhar, enquanto a conexão com aquele aparelho nunca abriu, ou abriu e depois falhou. `redes` e `caiu` vêm antes.
 
-**Reproduzido** no `tests/rede.mjs`: com o UDP e o TCP da rede local barrados na rede do celular, a 1.6.1 mostrava a tela e o relatório que a pessoa mandou. Com a 1.6.2, o aviso aparece, e as músicas chegam segundos depois de permitir.
+**Reproduzido** no `tests/rede.mjs`: com o UDP e o TCP da rede local barrados na rede do celular, a 1.6.1 mostrava a tela e o relatório que a pessoa mandou. Com a 1.6.2, o aviso aparece, e as músicas chegam segundos depois de permitir. Mas o teste barrava também as faixas de outras casas, e o Android não.
+
+**Visto num Android 17 emulado** (2 de janeiro de 2027: um tablet no modo computador, Chrome 149, permissão negada pelo `appops`, o computador como vizinho da mesma rede):
+
+| | 2.8.12 | 2.8.13 |
+| --- | --- | --- |
+| A conferência | `ok` em 1,5 s | `falta` em 0,1 s |
+| O relatório do computador sobre o tablet | "Android · rede: wifi · rede local: liberada", 240 tentativas sem resposta: o do relato da pessoa | "Android 17 · rede: wifi · rede local: falta a permissão do Android" |
+| O que as telas dizem | o Wi-Fi, ou dois roteadores | a permissão, e onde tocar, antes de a primeira tentativa falhar |
+| Com a permissão dada | `ok`, sem prova | `ok`, pelo roteador |
+| Depois de permitir nas configurações | as músicas vêm com **Sincronizar agora** | vêm sozinhas, em 1,6 s |
 
 **Limites:**
 
-- Não foi testado num Android 17 de verdade. O teste imita o bloqueio e a resposta da pessoa, não os avisos do Chrome e do Android.
-- Um roteador que recuse na hora todos os endereços que não conhece passaria por falta da permissão, se a Trilha não souber a rede do aparelho. A conexão direta é tentada mesmo assim, e se abrir (`V.rede.works()`) o estado vira `ok`.
-- Um navegador que não pergunte ao sistema o motivo do bloqueio deixaria os pedidos esperando, e a falta passaria por `ok`. Por isso, com um Android 17 no par e sem prova de que a permissão está lá (o `lan` dele não é `ok`), o texto de `isolado` também manda conferi-la.
+- O emulador não mostra os avisos do Chrome e do Android: o Chrome dele é feito para o Android 16, e o sistema considera a permissão dada. Que o pedido da página faz o Chrome 159 perguntar foi lido no código, e não visto.
+- Um roteador que recuse na hora, em nome deles, os endereços sem ninguém da própria rede passaria por falta da permissão. A conexão direta é tentada mesmo assim, e se abrir (`V.rede.works()`) o estado vira `ok`.
+- Um navegador que não pergunte ao sistema o motivo do bloqueio deixa os pedidos esperando: a Trilha não sabe, e diz que pode faltar a permissão.
+- Numa rede sem um endereço de casa (`10.x`, `172.16` a `172.31` e `192.168.x`), ou em que o roteador não responde nem recusa, também não há prova.
 - Num Android antigo (16 ou antes), nada disso roda: a permissão não é exigida.
-- Os números da tabela são do Chromium. Num Android 17 com outro navegador, a conferência dá `ok` sem prova, e a Trilha diz ao outro lado que não sabe (`N.report()` devolve `''`, 1.7), a não ser que uma conexão direta já tenha aberto.
+- Os números da tabela são do Chromium. Num Android 17 com outro navegador, a conferência pode não provar nada, e a Trilha diz `talvez` ao outro lado, a não ser que uma conexão direta já tenha aberto.
 
 ### 16.13 Dois roteadores em casa e as novas tentativas (1.7)
 

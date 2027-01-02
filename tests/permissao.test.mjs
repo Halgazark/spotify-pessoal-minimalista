@@ -49,49 +49,88 @@ function worker(net, { onLine = true, site = async () => ({ ok: true }) } = {}) 
       on.message({ data, ports: [{ postMessage: resolve }], waitUntil: (p) => waits.push(p) });
       if (!waits.length) resolve('ignorado');
     });
-  return { ask, asked, on };
+  return { ask, asked, on, nav: ctx.navigator };
 }
+// A rede em que o aparelho está é 192.168.7.x, e ele é o 23. O Android 17 sem a permissão recusa na hora os endereços dela, e
+// só os dela: os das outras faixas ficam sem resposta, com ou sem a permissão (medido num Android 17 com o Chrome 149).
+const ME = { t: 'rede-local', me: '192.168.7.23' };
+const inside = (h) => h.startsWith('192.168.7.');
+const denied = (h, n, signal) => (inside(h) ? refused() : hang(signal));
+// Com a permissão: o roteador recusa (ou atende), e não há mais ninguém. O sistema procura um endereço vazio por uns 2,3 s, e
+// todos os pedidos que esperam por ele terminam juntos: um pedido novo ao mesmo endereço pega a procura no meio (também medido).
+const allowed = (search = {}) => (h, n, signal) => {
+  if (h === '192.168.7.1') return refused();
+  const now = Date.now();
+  if (!(search[h] > now)) search[h] = now + 2300;
+  return new Promise((_, no) => {
+    const t = setTimeout(no, search[h] - now, new TypeError('Failed to fetch'));
+    signal.addEventListener('abort', () => (clearTimeout(t), no(new Error('AbortError'))));
+  });
+};
 const swTests = [
   async () => {
-    const w = worker((h, n, signal) => hang(signal));
+    const w = worker(denied);
     const t0 = Date.now();
-    eq((await w.ask()).st, 'ok', 'sw: ninguém responde e ninguém recusa: liberada');
-    eq(Date.now() - t0 >= 1400 && Date.now() - t0 < 2500, true, 'sw: espera 1,5 s antes de dizer que está liberada');
-    eq(w.asked.includes('site'), false, 'sw: liberada, não precisa conferir a internet');
-  },
-  async () => {
-    const w = worker(refused);
-    const t0 = Date.now();
-    const r = await w.ask();
-    eq(r.st, 'falta', 'sw: tudo recusado na hora: falta a permissão');
+    const r = await w.ask(ME);
+    eq([r.v, r.st], [2, 'falta'], 'sw: a rede daqui recusada na hora: falta a permissão');
     eq(r.ms >= 0 && r.ms < 200, true, 'sw: diz em quanto tempo foi recusada');
     eq(Date.now() - t0 < 1000, true, 'sw: recusa na hora, resposta na hora');
     eq(w.asked.filter((h) => h === 'site').length, 1, 'sw: antes de dizer que falta, confere a internet');
-    eq(w.asked.filter((h) => h === '192.168.0.250').length, 2, 'sw: e tenta de novo');
+    eq(w.asked.filter((h) => h === '192.168.7.1').length, 2, 'sw: e tenta de novo');
+    eq([w.asked.filter((h) => h !== 'site' && !inside(h)), w.asked.includes('192.168.7.23')], [[], false], 'sw: só bate na rede daqui, e nunca no próprio aparelho');
   },
-  async () => eq((await worker(refused, { site: refused }).ask()).st, '', 'sw: sem internet de verdade: não dá para saber'),
   async () => {
-    const w = worker(refused, { onLine: false });
-    eq((await w.ask()).st, '', 'sw: aparelho sem rede: não dá para saber');
+    const w = worker(allowed());
+    eq((await w.ask(ME)).st, 'ok', 'sw: o roteador recusa e um vizinho espera: a rede respondeu, liberada');
+    eq(w.asked.includes('site'), false, 'sw: liberada, não precisa conferir a internet');
+    eq([(await w.ask(ME)).st, (await w.ask(ME)).st], ['ok', 'ok'], 'sw: e diz o mesmo nas conferências seguintes');
+  },
+  async () => {
+    const slow = worker((h, n, signal) => (h === '192.168.7.19' && n === 1 ? hang(signal) : refused()));
+    eq((await slow.ask(ME)).st, '', 'sw: sem a permissão, uma recusa que demorou não vale por liberada');
+  },
+  async () => {
+    const w = worker((h, n, signal) => hang(signal));
+    const t0 = Date.now();
+    const r = await w.ask(ME);
+    eq([r.st, r.mute], ['', true], 'sw: ninguém responde e ninguém recusa: esperar não prova nada');
+    eq(Date.now() - t0 < 2500, true, 'sw: e não demora mais que 1,5 s');
+  },
+  async () => {
+    const w = worker(denied);
+    eq([(await w.ask({ t: 'rede-local' })).st, w.asked], ['', []], 'sw: sem o endereço daqui, não pede nada nem chuta');
+    for (const me of ['exemplo.com/?', '192.168.7', '1.2.3.4.5']) eq([(await w.ask({ t: 'rede-local', me })).st, w.asked], ['', []], `sw: “${me}” não é um endereço`);
+  },
+  async () => eq((await worker(denied, { site: refused }).ask(ME)).st, '', 'sw: sem internet de verdade: não dá para saber'),
+  async () => {
+    const w = worker(denied, { onLine: false });
+    eq((await w.ask(ME)).st, '', 'sw: aparelho sem rede: não dá para saber');
     eq(w.asked, [], 'sw: aparelho sem rede: não pede nada');
   },
-  async () => eq((await worker((h, n, signal) => (h === '10.0.0.250' ? hang(signal) : refused())).ask()).st, 'ok', 'sw: um só à espera basta (o roteador recusou os outros)'),
   async () => {
     const t0 = Date.now();
-    eq((await worker((h, n, signal) => (h === '192.168.1.250' ? Promise.resolve({ type: 'opaque' }) : hang(signal))).ask()).st, 'ok', 'sw: alguém respondeu: liberada');
+    eq((await worker((h, n, signal) => (h === '192.168.7.1' ? Promise.resolve({ type: 'opaque' }) : hang(signal))).ask(ME)).st, 'ok', 'sw: alguém respondeu: liberada');
     eq(Date.now() - t0 < 1000, true, 'sw: alguém respondeu: nem espera');
   },
-  async () => eq((await worker((h, n, signal) => (n === 1 ? refused() : hang(signal))).ask()).st, 'ok', 'sw: recusado só na primeira vez (a rede acordando): liberada'),
+  async () => eq((await worker((h, n, signal) => (n === 1 ? refused() : hang(signal))).ask(ME)).st, '', 'sw: tudo recusado só na primeira vez (a rede acordando): não dá para saber'),
+  async () => eq((await worker((h, n, signal) => (n === 1 || h === '192.168.7.1' ? refused() : hang(signal))).ask(ME)).st, '', 'sw: a permissão chegou no meio: ainda não diz nada'),
   async () => {
-    const w = worker(refused);
-    await w.ask({ t: 'rede-local', near: '192.168.7' });
-    eq(w.asked.includes('192.168.7.250') && w.asked.includes('192.168.0.250'), true, 'sw: usa também a rede do próprio aparelho');
-    const x = worker(refused);
-    await x.ask({ t: 'rede-local', near: 'exemplo.com/?' });
-    eq(x.asked.some((h) => /exemplo/.test(h)), false, 'sw: um endereço que não é de rede é ignorado');
+    const w = worker(denied);
+    await w.ask({ t: 'rede-local', me: '172.20.10.5' });
+    eq([...new Set(w.asked)].sort().filter((h) => !/^172\.20\.10\.([1-9]|1[0-4])$/.test(h)), [], 'sw: no hotspot de um iPhone (16 endereços), não sai dele');
+    const x = worker(denied);
+    await x.ask({ t: 'rede-local', me: '192.168.43.1' });
+    eq([x.asked.includes('192.168.43.1'), x.asked.length > 0], [false, true], 'sw: o aparelho que faz o hotspot não bate em si mesmo');
   },
   async () => {
-    const w = worker(refused);
+    const w = worker(denied);
+    w.nav.userAgentData = { getHighEntropyValues: async () => ({ platform: 'Android', platformVersion: '17.0.0' }) };
+    eq((await w.ask(ME)).ver, 17, 'sw: diz a versão do Android');
+    w.nav.userAgentData = { getHighEntropyValues: async () => ({ platform: 'Linux', platformVersion: '6.5' }) };
+    eq((await w.ask(ME)).ver, 0, 'sw: a versão de outro sistema não é a do Android');
+  },
+  async () => {
+    const w = worker(denied);
     eq(await w.ask({ t: 'outra coisa' }), 'ignorado', 'sw: outra mensagem é ignorada');
     eq(w.asked, [], 'sw: outra mensagem não pede nada');
   },
@@ -100,8 +139,8 @@ const swTests = [
 /* ---------- js/rede.js ---------- */
 const CHROME = { platform: 'Android', brands: [{ brand: 'Not_A Brand' }, { brand: 'Chromium' }, { brand: 'Google Chrome' }] };
 // sw(vez, mensagem): o que o service worker responde; page(signal): o pedido feito pela página.
-function phone({ ver = '17.0.0', uad = CHROME, ua = 'Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile', sw = null, page = (signal) => hang(signal), type = 'wifi', site = '', touch = false } = {}) {
-  const log = { sw: [], page: 0, aborted: 0, events: [] };
+function phone({ ver = '17.0.0', uad = CHROME, ua = 'Mozilla/5.0 (Linux; Android 10; K) Chrome/159.0.0.0 Mobile', sw = null, page = (signal) => hang(signal), type = 'wifi', site = '', touch = false, addrs = ['192.168.7.23'], focus = () => true } = {}) {
+  const log = { sw: [], page: 0, aborted: 0, events: [], pcs: 0, closed: 0 };
   const change = [];
   const hear = { conn: [], sw: [] };
   const ctx = {
@@ -116,14 +155,28 @@ function phone({ ver = '17.0.0', uad = CHROME, ua = 'Mozilla/5.0 (Linux; Android
           postMessage: (m, [port]) => {
             log.sw.push(m);
             const r = sw(log.sw.length, m);
-            if (r) port.postMessage(r);
+            if (r) port.postMessage(typeof r === 'object' ? { v: 2, ...r } : r);
           },
         },
         addEventListener: (t, fn) => hear.sw.push(fn),
       },
       permissions: site ? { query: async ({ name }) => (name === 'local-network' ? { state: site, addEventListener: (t, fn) => change.push(fn) } : Promise.reject(new TypeError(name))) } : undefined,
     },
-    document: { visibilityState: 'visible', addEventListener() {}, createElement: () => ({}) },
+    document: { visibilityState: 'visible', addEventListener() {}, createElement: () => ({}), hasFocus: () => focus() },
+    // Uma conexão de descarte: o navegador do Android mostra o endereço da rede (e, no 4G, o da operadora, com custo alto).
+    RTCPeerConnection: class {
+      constructor() {
+        log.pcs++;
+      }
+      createDataChannel() {}
+      close() {
+        this.over = true;
+        log.closed++;
+      }
+      async setLocalDescription() {
+        for (const a of [...addrs, null]) await 0, this.over || this.onicecandidate({ candidate: a && { candidate: /\s/.test(a) ? a : `candidate:1 1 udp 2122260223 ${a} 40000 typ host generation 0 network-id 1 network-cost 10` } });
+      }
+    },
     fetch: (url, o) => {
       log.page++;
       log.url = url;
@@ -171,6 +224,8 @@ const pageTests = [
     eq([await b.N.check(), b.N.os, b.log.sw.length], ['', 'Android 14', 0], 'Firefox no Android 14: não precisa da permissão');
     const c = fire(10);
     eq([await c.N.check(), c.N.os, c.log.sw.length], ['falta', 'Android', 1], 'Android de versão desconhecida (10 pode ser um número fixo): confere também');
+    const d = phone({ uad: null, ua: 'Mozilla/5.0 (Android 17; Mobile; rv:150.0) Gecko/150.0 Firefox/150.0', sw: () => ({ st: '' }) });
+    eq([await d.N.check(), d.N.report(), d.N.unsure()], ['', 'talvez', true], 'um navegador que só fica esperando: pode faltar, e diz isso ao outro aparelho');
   },
   async () => {
     // O Chrome de um tablet abre os sites no modo computador: diz que é um Linux, sem versão. Quem o entrega é o toque.
@@ -178,16 +233,27 @@ const pageTests = [
     const a = phone({ ...linux, touch: true });
     eq([await a.N.check(), a.N.os, a.N.browser, a.log.sw.length], ['falta', 'Android', 'Chrome', 1], 'tablet no modo computador: confere a permissão');
     const b = phone(linux);
-    eq([await b.N.check(), b.N.os, b.log.sw.length], ['', '', 0], 'computador com Linux e mouse: nada a conferir');
+    eq([await b.N.check(), b.N.os, b.log.sw.length, b.log.pcs], ['', '', 0, 0], 'computador com Linux e mouse: nada a conferir');
+    // O relato de 2 de janeiro de 2027: a versão não aparecia, e a conferência não provava nada.
+    const c = phone({ ...linux, touch: true, sw: () => ({ st: '' }) });
+    eq([await c.N.check(), c.N.report()], ['', 'talvez'], 'tablet sem versão e sem prova: pode faltar, e não “liberada”');
+    const d = phone({ ...linux, touch: true, sw: () => ({ st: 'falta', ver: 17 }) });
+    eq([await d.N.check(), d.N.ver, d.N.os], ['falta', 17, 'Android 17'], 'o service worker sabe a versão que a página não sabe');
+    const e = phone({ ...linux, touch: true, sw: () => ({ st: 'falta', ver: 16 }) });
+    eq([await e.N.check(), e.N.os, e.N.report()], ['', 'Android 16', ''], 'e um Android 16 não precisa da permissão, diga a conferência o que disser');
   },
   async () => {
     const { N } = phone({ page: refused });
-    eq([await N.check(), N.report(), N.suspect()], ['', 'talvez', true], 'sem service worker: não dá para conferir, mas o Android 17 pode exigir');
-    eq([await N.ask(), N.asked, N.report()], ['', true, ''], 'depois de pedir uma vez, deixa de suspeitar');
+    eq([await N.check(), N.report(), N.unsure()], ['', 'talvez', true], 'sem service worker: não dá para conferir, mas o Android 17 pode exigir');
+    eq([await N.ask(), N.asked, N.report()], ['', true, 'talvez'], 'pedir uma vez não prova nada: continua sem saber');
+    N.works();
+    eq([N.unsure(), N.report()], [false, 'ok'], 'uma conexão direta abriu: a permissão está lá');
   },
   async () => {
     const { N } = phone({ sw: () => 'falta' });
     eq(await N.check(), '', 'resposta num formato que não é o dela: não dá para saber');
+    const old = phone({ sw: () => ({ v: 0, st: 'ok' }) });
+    eq([await old.N.check(), old.N.report()], ['', 'talvez'], 'o service worker de antes da 2.8.13 dizia “ok” a todos: não conta');
   },
   async () => {
     // A pessoa aceita os avisos: o pedido da página fica parado, e a terceira conferência já passa.
@@ -196,7 +262,7 @@ const pageTests = [
     eq(N.asking, true, 'pedindo');
     eq(N.ask() === going, true, 'pedir de novo no meio espera o mesmo pedido');
     eq([await going, N.asking, N.asked], ['ok', false, true], 'aceitou');
-    eq([log.page, log.aborted, /^https:\/\/192\.168\./.test(log.url)], [1, 1, true], 'um pedido só, a um endereço de rede local, cancelado no fim');
+    eq([log.page, log.aborted, log.url], [1, 1, 'https://192.168.7.250/'], 'um pedido só, a um endereço da rede daqui (os de outra rede o Android não segura, e o Chrome não perguntaria nada), cancelado no fim');
     eq(log.events, ['->falta', 'falta>ok'], 'a tela fica sabendo na hora');
   },
   async () => {
@@ -205,6 +271,15 @@ const pageTests = [
     eq([await N.ask(), N.asked, N.asking], ['falta', true, false], 'recusou');
     await sleep(6500); // confere a cada 3 s
     eq([N.state, log.events.at(-1)], ['ok', 'falta>ok'], 'aceitou depois: a Trilha percebe sozinha');
+  },
+  async () => {
+    // Num Wi-Fi em que o roteador não responde, a permissão chega e tudo fica à espera.
+    const { N, log } = phone({ sw: (n) => (n < 2 ? { st: 'falta' } : { st: '', mute: true }) });
+    eq([await N.check(), await N.check(), log.events], ['falta', 'ok', ['->falta', 'falta>ok']], 'faltava, e a mesma rede deixou de recusar: a permissão chegou');
+    const other = phone({ sw: (n) => (n < 2 ? { st: 'falta' } : { st: '', mute: true }) });
+    await other.N.check();
+    other.N.saw('192.168.0.9');
+    eq(await other.N.check(), '', 'em outra rede, não prova nada');
   },
   async () => {
     const { N, log } = phone({ sw: () => ({ st: 'ok' }) });
@@ -246,7 +321,30 @@ const pageTests = [
     const { N, log } = phone({ sw: () => ({ st: 'ok' }) });
     for (const a of ['192.168.7.23', '201.10.1.2', 'fe80::1', 'abc.local', '172.40.0.1']) N.saw(a);
     await N.check();
-    eq(log.sw[0], { t: 'rede-local', near: '192.168.7' }, 'o endereço do Wi-Fi ajuda a conferir; os outros não contam');
+    eq([log.sw[0], log.pcs], [{ t: 'rede-local', me: '192.168.7.23' }, 0], 'a conexão já mostrou o endereço do Wi-Fi; os outros não contam');
+  },
+  async () => {
+    const mobile = 'candidate:1 1 udp 2122260223 10.33.1.9 40000 typ host generation 0 network-id 2 network-cost 900';
+    const vpn = 'candidate:1 1 udp 2122260223 10.8.0.2 40000 typ host generation 0 network-id 3 network-cost 11';
+    const a = phone({ addrs: ['b7d1.local', mobile, vpn, '192.168.7.23'], sw: () => ({ st: 'ok' }) });
+    await a.N.check();
+    await a.N.check();
+    eq([a.log.sw[0].me, a.log.pcs, a.log.closed], ['192.168.7.23', 1, 1], 'descobre o endereço do Wi-Fi sozinha, uma vez, e não confunde com o da operadora nem com o de uma VPN');
+    const any = phone({ addrs: ['candidate:1 1 udp 2113937151 192.168.7.23 40000 typ host generation 0 network-cost 999'], sw: () => ({ st: 'ok' }) });
+    await any.N.check();
+    eq(any.log.sw[0].me, '192.168.7.23', 'sem a câmera, o Chrome do Android não diz de que rede é o endereço (999): serve');
+    const b = phone({ addrs: ['201.10.1.2'], sw: () => ({ st: '' }) });
+    eq([await b.N.check(), b.log.sw[0].me], ['', ''], 'sem um endereço de rede de casa: não dá para saber');
+  },
+  async () => {
+    // Acabou de conectar um aparelho (offer): pergunta sem botão, uma vez, e só se falta ou pode faltar.
+    const a = phone({ sw: (n) => ({ st: n < 4 ? 'falta' : 'ok' }) });
+    eq([await a.N.offer(), a.log.page], ['ok', 1], 'faltava: pede já');
+    eq([await a.N.offer(), a.log.page], [undefined, 1], 'uma vez só');
+    const b = phone({ sw: () => ({ st: 'ok' }) });
+    eq([await b.N.offer(), b.log.page], [undefined, 0], 'liberada: não pede nada');
+    const c = phone({ ver: '16.0.0', sw: () => ({ st: 'falta' }) });
+    eq([await c.N.offer(), c.log.page, c.log.pcs], [undefined, 0, 0], 'Android 16: não pede nada');
   },
   async () => {
     const { N, V, log } = phone({ sw: () => ({ st: 'falta' }) });
@@ -261,6 +359,6 @@ const pageTests = [
   },
 ];
 
-await Promise.all([...swTests, ...pageTests].map((t) => t()));
+await Promise.all([...swTests, ...pageTests].map((t) => t().catch((e) => (fails++, checks++, console.log(`✗ ${e.message}`)))));
 console.log(`${fails ? '✗' : '✓'} ${checks - fails}/${checks} verificações da permissão de rede local`);
 process.exit(fails ? 1 : 0);

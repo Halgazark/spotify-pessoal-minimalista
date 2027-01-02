@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.12](docs/HISTORICO.md#versão-2812)**
+**Atualização para a [2.8.13](docs/HISTORICO.md#versão-2813)**
+
+Num celular ou tablet com Android 17, as músicas não passam se o Chrome não tiver a permissão **Dispositivos por perto**. A Trilha devia avisar e não avisava: dizia que a permissão estava liberada e culpava o Wi-Fi. Agora ela percebe a falta também num tablet, pede a permissão logo depois de ler o código e diz, nos dois aparelhos, onde tocar. Se não der para ter certeza, ela diz que **pode faltar**, e a permissão aparece antes do roteador em **O que fazer**.
+
+**Na [2.8.12](docs/HISTORICO.md#versão-2812)**
 
 Na Coleção do Modo CD, **tocar na caixa do CD faz o mesmo que Ouvir**: ele toca da primeira música e a tela vai para **Tocando**. Se já é o que está no aparelho, ela só vai para lá, sem recomeçar. O encarte abre no botão **Encarte**. Dois toques rápidos num álbum, ou no verso da letra, não agem mais na tela que se abriu com o primeiro: antes, podiam trocar a música ou levá-la para outro ponto. E, com a letra inteira aberta, uma música sem letra volta a mostrar o disco girando.
 
@@ -515,7 +519,7 @@ Conectados, o celular e o computador têm as mesmas músicas e as mesmas curtida
 2. No celular, abra a Trilha (o app ou o site) em **Ajustes → Seus aparelhos** e toque em **Ler código**. Na primeira vez, o Chrome pede a câmera: toque em **Permitir**. Aponte para o código, e os dois se conectam. Ler pela Trilha, e não pela câmera do celular, também ajuda a conexão direta (veja "Se conectou, mas as músicas não passam", abaixo). Sem câmera, **Colar o link** aceita o link que o computador copia em **Copiar link**.
    - Ainda sem a Trilha no celular? Aponte a câmera do celular para o código e toque no link que aparecer. A Trilha abre no Chrome e pergunta **Conectar aparelhos?**: toque em **Conectar**.
 3. O celular pergunta **Quais músicas trazer?**: todas, ou só as curtidas e as das playlists. Ele mostra quantas são, o tamanho e o espaço livre.
-4. No Android 17 ou mais novo, a Trilha avisa que falta uma permissão: toque em **Permitir** e aceite os avisos do Chrome e do Android. Sem ela, as músicas não passam (veja abaixo).
+4. No Android 17 ou mais novo, o Chrome e o Android podem perguntar se a Trilha pode se conectar a dispositivos por perto: aceite (desde a 2.8.13, a pergunta vem logo depois de ler o código). Sem ela, as músicas não passam (veja abaixo).
 5. Deixe a Trilha aberta nos dois, de preferência no mesmo Wi-Fi. A tela do celular fica acesa enquanto a Trilha está visível e as músicas passam. Para usar outro app no meio, veja [Com a Trilha fora da tela](#com-a-trilha-fora-da-tela).
    - Toque na **seta com a porcentagem** no alto para ver quantas músicas já passaram e o tamanho transferido. **Fechar** mantém a transferência. **Parar** interrompe o envio.
    - Em **Tocando agora** e no **Modo CD**, um anel em volta do **⋯** mostra o progresso. Abra o menu e toque em **Recebendo músicas** ou **Enviando músicas** para ver os detalhes.
@@ -557,14 +561,16 @@ Conectar (o QR code) e passar as músicas usam caminhos diferentes. Curtidas, pl
   - **Recusou, ou o aviso não aparece?** No celular, abra **Configurações → Apps → Chrome → Permissões → Dispositivos por perto**, escolha **Permitir** e volte para a Trilha.
   - **Já estava permitida?** Negue, permita de novo e reabra a Trilha. Há relatos em que só isso resolveu.
   - **No computador**, a mensagem é "Falta uma permissão no Celular Android": o botão fica no celular.
+  - **"Pode faltar uma permissão"** (2.8.13): a Trilha não conseguiu conferir. O caminho é o mesmo; se a permissão já estiver lá, siga os passos de **O que fazer**.
 - **"O Wi-Fi não deixou os dois aparelhos se acharem"**: um caso comum, mesmo com os dois no mesmo Wi-Fi. Toque em **Permitir a câmera** no celular e depois em **Permitir** no aviso do Chrome; a Trilha tenta de novo sozinha. O que acontece: para proteger a sua privacidade, o Chrome esconde o endereço do aparelho no Wi-Fi (algo como 192.168.0.12) atrás de um nome que só funciona se o roteador repassar um tipo de mensagem entre os aparelhos (multicast), e muitos roteadores não repassam. Com a permissão da câmera, o Chrome passa a usar o endereço de verdade (ele faz isso com qualquer site que tenha a câmera ou o microfone), e o outro aparelho acha o celular. A câmera só liga para ler códigos, e nada é gravado. Se você tocou em **Ler código** para conectar e permitiu a câmera, isso já está feito. Negou a câmera antes? Libere no Chrome, em **⋮ → Configurações → Configurações do site → Câmera**, e toque em **Sincronizar agora**.
 - **"Os dois parecem estar em redes diferentes"**: um está no 4G ou 5G, ou em outro Wi-Fi. Ponha os dois no mesmo Wi-Fi e toque em **Sincronizar agora**.
 - **"O Celular Android não respondeu pelo Wi-Fi"** (ou o computador): toque em **O que fazer**, ao lado do aviso. Os passos, do mais simples ao que não depende do roteador:
   1. **Abra a Trilha no celular e deixe na tela.** Com a tela apagada ou outro app na frente, ele pode segurar a conexão.
-  2. **Confira se os dois estão no mesmo roteador,** pelo Wi-Fi ou pelo cabo. Redes de visitantes, de hotel e de algumas empresas, e roteadores com o "isolamento de clientes" (às vezes "AP isolation") ligado, separam os aparelhos de propósito. Uma VPN ligada num dos dois também.
-  3. **Desligue e ligue o Wi-Fi do celular.** Às vezes ele deixa de ouvir os outros aparelhos da rede.
-  4. **Deixe o navegador mostrar o endereço do computador** aos seus aparelhos: ele só faz isso com a permissão da câmera ou do microfone. Se a tela oferecer **Permitir a câmera** ou **Permitir o microfone**, aceite. Num computador sem os dois, ligue um fone com microfone e o botão aparece; sem um fone, permita a câmera nas configurações do site, no navegador. Nada é filmado nem gravado.
-  5. **Se nada resolver, use um cabo USB.** Ligue o celular ao computador e, nas configurações do celular, procure por "ancoragem" (ou "tethering") e ligue a opção USB. Os dois passam a se falar pelo cabo. Deixe o Wi-Fi do celular ligado, para não gastar os dados móveis.
+  2. **Num Android 17, confira a permissão Dispositivos por perto do Chrome,** como acima. Este passo só aparece quando ela falta ou pode faltar (2.8.13).
+  3. **Confira se os dois estão no mesmo roteador,** pelo Wi-Fi ou pelo cabo. Redes de visitantes, de hotel e de algumas empresas, e roteadores com o "isolamento de clientes" (às vezes "AP isolation") ligado, separam os aparelhos de propósito. Uma VPN ligada num dos dois também.
+  4. **Desligue e ligue o Wi-Fi do celular.** Às vezes ele deixa de ouvir os outros aparelhos da rede.
+  5. **Deixe o navegador mostrar o endereço do computador** aos seus aparelhos: ele só faz isso com a permissão da câmera ou do microfone. Se a tela oferecer **Permitir a câmera** ou **Permitir o microfone**, aceite. Num computador sem os dois, ligue um fone com microfone e o botão aparece; sem um fone, permita a câmera nas configurações do site, no navegador. Nada é filmado nem gravado.
+  6. **Se nada resolver, use um cabo USB.** Ligue o celular ao computador e, nas configurações do celular, procure por "ancoragem" (ou "tethering") e ligue a opção USB. Os dois passam a se falar pelo cabo. Deixe o Wi-Fi do celular ligado, para não gastar os dados móveis.
 
   Desde a 1.9.9, o celular também procura o computador sozinho na rede de casa quando o navegador do computador esconde o endereço dele. Leva até uns 20 segundos e não pede permissão nenhuma. A Trilha precisa estar na 1.9.9 nos dois aparelhos.
 - **"A Trilha está fora da tela no Celular Android"** (desde a 1.9.9): ela está aberta lá, com outro app na frente ou com a tela apagada. Abra a Trilha nele e deixe na tela: a conexão recomeça sozinha.
