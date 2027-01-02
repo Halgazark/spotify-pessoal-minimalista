@@ -250,6 +250,9 @@ async function conductor(fixArg, shotsArg, only) {
     const w = wifi(nets.length, kind);
     nets.push(w);
     w.up();
+    // O Linux leva um ou dois segundos para confirmar os endereços IPv6 novos, e aí o Chromium derruba o que estava carregando
+    // (ERR_NETWORK_CHANGED): a Trilha ficava sem parte dos scripts. Espera a rede assentar.
+    for (let i = 0; i < 60 && ['cel', 'pc'].some((who) => sh('ip', 'netns', 'exec', w.ns[who], 'ip', '-6', 'addr', 'show', 'tentative')); i++) await sleep(100);
     const { server, port, board } = await startServer({ root: ROOT, host: '0.0.0.0', board: true });
     const base = `http://${w.site}:${port}`;
     const first = process.env.ORDEM === 'computador' ? 'pc' : process.env.ORDEM === 'celular' ? 'cel' : Math.random() < 0.5 ? 'pc' : 'cel';
