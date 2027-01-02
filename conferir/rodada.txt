@@ -1,7 +1,4 @@
-testes a9e5e9e316ffe9eb4501e2767fba4b51c8a4309a c4 revisao-2812 caixa modo-cd
-testes a9e5e9e316ffe9eb4501e2767fba4b51c8a4309a c4 fluxo
-testes a9e5e9e316ffe9eb4501e2767fba4b51c8a4309a c4 encarte ouvir-cd passagens
-testes a9e5e9e316ffe9eb4501e2767fba4b51c8a4309a c4 situacoes:telas inicio avancar
-testes a9e5e9e316ffe9eb4501e2767fba4b51c8a4309a c4 verso equalizador letras
-testes a9e5e9e316ffe9eb4501e2767fba4b51c8a4309a c4 ordem
-testes a9e5e9e316ffe9eb4501e2767fba4b51c8a4309a c4 +rev-chrome e2e
+testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha +rev-2812
+testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha2 +rev-varre2
+testes a2e458ca144e051d398d7ab471311a995eb273c8 c5 +rev-varre2
+testes a2e458ca144e051d398d7ab471311a995eb273c8 c5 revisao-2812 caixa
