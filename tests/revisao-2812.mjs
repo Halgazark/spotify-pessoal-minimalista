@@ -128,6 +128,36 @@ async function group(label, opts) {
         const is = await js(() => ({ toca: V.player.current, tela: V.ui.route.v, id: V.ui.route.id }));
         if (is.toca !== was || is.tela !== page || is.id !== id) bad.push(`${page} ${i + 1}: ${is.toca !== was ? 'tocou outra música' : 'foi para ' + is.tela}`);
       }
+    // Com o dedo, o nome do artista numa linha toca a música, e ele tem o mesmo nome do cartão: o pior ponto é aquele em que um
+    // apareceria embaixo do outro.
+    let met = 0;
+    for (let i = 0; i < 5; i++) {
+      await js(() => V.ui.go('artistas'));
+      const { id } = await js((i) => ({ ...document.querySelectorAll('#view .card .c-link')[i].dataset }), i);
+      await js((id) => V.ui.go({ v: 'artista', id }), id);
+      await until(() => document.querySelector('#view .tr .ta a'), null, 'as músicas do artista');
+      await wait(200);
+      const names = await js((id) => [...document.querySelectorAll(`#view .tr .ta a[data-id="${id}"]`)].map((a) => a.getBoundingClientRect()).map((r) => [r.x + r.width / 2, r.y + r.height / 2]).filter(([x, y]) => document.elementFromPoint(x, y)?.closest('.ta')), id);
+      await js(() => V.ui.go('artistas'));
+      await wait(200);
+      const at = await js(([id, names]) => {
+        const main = document.querySelector('#main');
+        for (let top = 0; top <= main.scrollHeight - main.clientHeight; top += 20) {
+          main.scrollTop = top;
+          const hit = names.find(([x, y]) => document.elementFromPoint(x, y)?.closest('.c-link')?.dataset.id === id);
+          if (hit) return hit;
+        }
+        return null;
+      }, [id, names]);
+      if (!at) continue;
+      met++;
+      await wait(300);
+      await twice(...at);
+      await wait(500);
+      const is = await js(() => ({ toca: V.player.current, tela: V.ui.route.v, id: V.ui.route.id }));
+      if (is.toca !== was || is.tela !== 'artista' || is.id !== id) bad.push(`artista ${i + 1}, sobre o nome: ${is.toca !== was ? 'tocou outra música' : 'foi para ' + is.tela}`);
+    }
+    ok(met || !g.touches, 'nenhum cartão ficou sobre o nome do artista numa linha');
     ok(!bad.length, bad.join(', '));
   });
   await step('o botão que continua no lugar recebe todos os toques: próxima, voltar e tirar da fila', async () => {
