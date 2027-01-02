@@ -226,6 +226,7 @@ A pessoa pediu cada uma destas coisas, ou recusou o contrário. Não mude sem el
 - **O botão de aleatório só liga o modo:** ele não começa a tocar por conta própria.
 - **O aleatório é um sorteio puro, em que cada música toca uma vez só.** No fim, ele para; com "Repetir tudo", recomeça noutra ordem. Escolher uma música não recomeça o sorteio. As regras inteiras estão em `docs/ARQUITETURA.md`, 5.1.
 - **Pôr um CD ou um álbum para tocar começa pela primeira música,** no Modo CD (2.8) e na Clássica (2.8.5), também com o aleatório ligado. **Tocar no aleatório** continua sorteando todas.
+- **Um toque na caixa do CD, na Coleção, toca o CD** ou, se já é o do aparelho, leva a **Tocando** (2.8.12). O encarte só abre no botão **Encarte**.
 - **A busca de fotos, capas e letras só preenche o que falta:** nunca troca o que veio no arquivo nem o que a pessoa escolheu. E só liga quando ela pede.
 - **Uma música em mais de um arquivo aparece uma vez só,** com a melhor qualidade. Duas cópias **idênticas**, conferidas byte a byte: a Trilha apaga uma sozinha. Arquivos **diferentes** da mesma música: só a pessoa apaga. Nada é apagado numa pasta vinculada.
 - **Os artistas são separados como no Spotify,** mas o app não usa a marca, o logo nem o verde dele, e não fala de vinil.
