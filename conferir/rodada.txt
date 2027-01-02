@@ -1,24 +1,27 @@
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f ordem
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f revisao-288
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f conferencia atualizacao revisao-285
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-chrome e2e
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-chrome repetidas situacoes:pasta situacoes:android
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f situacoes:telas inicio
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f fluxo
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f encarte modo-cd
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f ouvir-cd passagens
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f movimento caixa revisao-2812
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f verso estresse:300,41
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f segundo-plano letras navegar playlists
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f equalizador imagens nativo amigos
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f aparelhos
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f envio duas-copias
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f avancar
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f regressao-252
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-mostra regressao-252-extra
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-outros
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-misto 4324db5a109ac8eb22810ba5e8bf08486ec3a11b CELULAR aparelhos
-testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-misto 4324db5a109ac8eb22810ba5e8bf08486ec3a11b COMPUTADOR aparelhos
+testes 38f59bacf659651b0c822c323c3af11b559499ce g ordem
+testes 38f59bacf659651b0c822c323c3af11b559499ce g revisao-288
+testes 38f59bacf659651b0c822c323c3af11b559499ce g conferencia atualizacao revisao-285
+testes 38f59bacf659651b0c822c323c3af11b559499ce g revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
+testes 38f59bacf659651b0c822c323c3af11b559499ce g +rev-chrome e2e
+testes 38f59bacf659651b0c822c323c3af11b559499ce g +rev-chrome repetidas situacoes:pasta situacoes:android
+testes 38f59bacf659651b0c822c323c3af11b559499ce g situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste
+testes 38f59bacf659651b0c822c323c3af11b559499ce g situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes 38f59bacf659651b0c822c323c3af11b559499ce g situacoes:telas inicio
+testes 38f59bacf659651b0c822c323c3af11b559499ce g fluxo
+testes 38f59bacf659651b0c822c323c3af11b559499ce g encarte modo-cd
+testes 38f59bacf659651b0c822c323c3af11b559499ce g ouvir-cd passagens
+testes 38f59bacf659651b0c822c323c3af11b559499ce g movimento caixa revisao-2812
+testes 38f59bacf659651b0c822c323c3af11b559499ce g verso estresse:300,41
+testes 38f59bacf659651b0c822c323c3af11b559499ce g segundo-plano letras navegar playlists
+testes 38f59bacf659651b0c822c323c3af11b559499ce g equalizador imagens nativo amigos
+testes 38f59bacf659651b0c822c323c3af11b559499ce g aparelhos
+testes 38f59bacf659651b0c822c323c3af11b559499ce g envio duas-copias
+testes 38f59bacf659651b0c822c323c3af11b559499ce g avancar
+testes 38f59bacf659651b0c822c323c3af11b559499ce g regressao-252
+testes 38f59bacf659651b0c822c323c3af11b559499ce g +rev-mostra regressao-252-extra
+testes 38f59bacf659651b0c822c323c3af11b559499ce g +rev-outros
+testes 38f59bacf659651b0c822c323c3af11b559499ce g +rev-misto 4324db5a109ac8eb22810ba5e8bf08486ec3a11b CELULAR aparelhos
+testes 38f59bacf659651b0c822c323c3af11b559499ce g +rev-misto 4324db5a109ac8eb22810ba5e8bf08486ec3a11b COMPUTADOR aparelhos
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 antes +rev-2812
+testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha +rev-2812
+testes 38f59bacf659651b0c822c323c3af11b559499ce g +rev-varre2
