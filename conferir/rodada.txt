@@ -1,6 +1,6 @@
-testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b h2811a estresse:300,41
-testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b h2811b estresse:300,41
-testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b h2811c verso
-testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b h2811d estresse:300,7
-testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b h2811e estresse:300,99
-testes 287cadc7034a00677ad6fa6fd32ef0f9228353ff h2810 estresse:300,41
+testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha +rev-caixa
+testes f8d213f59ea13683de976ad9350d137731cde638 c1 caixa
+testes f8d213f59ea13683de976ad9350d137731cde638 c1 encarte modo-cd
+testes f8d213f59ea13683de976ad9350d137731cde638 c1 fluxo
+testes f8d213f59ea13683de976ad9350d137731cde638 c1 ouvir-cd passagens
+testes f8d213f59ea13683de976ad9350d137731cde638 c1 movimento situacoes:telas
