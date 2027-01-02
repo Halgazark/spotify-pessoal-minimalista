@@ -30,6 +30,43 @@
 
   // Arrastar músicas e cartões é do mouse: no toque, um elemento "draggable" disputa o toque longo com o menu.
   const FINE = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  /* ---------- o segundo de dois toques rápidos ---------- */
+  // Ele é do botão em que o primeiro caiu. Se a tela mudou entre os dois, cairia no que apareceu embaixo do dedo: dois toques num
+  // álbum tocavam uma música da página dele, e dois no verso levavam a música para outro ponto (2.8.12). Nesse caso ele não faz nada.
+  // Um botão que continua ali recebe os dois, mesmo redesenhado, e o que tomou o lugar dele com o mesmo nome também: as setas de
+  // voltar, uma tela depois da outra.
+  // Com o dedo, o nome do artista numa linha é a linha inteira (List): sem isto, ele teria o mesmo nome que o cartão do artista.
+  const partOf = ({ target: el, pointerType }) => {
+    const part = el.closest('button, a, input, select, label, summary, [data-act], [data-go], .tr, .mt-r') || el;
+    return (pointerType !== 'mouse' && part.matches('.tr a') && part.closest('.tr')) || part;
+  };
+  const nameOf = (el) => {
+    const { act, key = '', go, id = '', book, mt, grp } = el.dataset;
+    if (act) return act + key;
+    if (go) return go + id;
+    if (mt || grp) return mt || grp;
+    if (book) return book === 'box' ? 'choose' : book; // as caixas da Coleção são uma estante só
+    return el.id || (el.closest('.menu') ? el.textContent : `${el.tagName} ${el.classList[0] || ''}`);
+  };
+  let tapped = null; // o primeiro: { el, name, label, x, y, t }
+  let lost = false; // o último toque foi deixado de lado
+  // Este toque (um click ou um pointerdown) é o segundo, e o que o primeiro tocou já não está ali?
+  function stray(e) {
+    const s = tapped;
+    const since = s && e.timeStamp - s.t;
+    if (!s || since > 500 || !(e.detail > 1 || e.type === 'pointerdown' || (e.pointerType === 'touch' && since < 350)) || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 24 || !(e.target instanceof Element)) return false;
+    const top = document.elementFromPoint(s.x, s.y);
+    const el = partOf(e);
+    return !(top && s.el.contains(top)) && nameOf(el) !== s.name && !(s.label && el.ariaLabel === s.label);
+  }
+  addEventListener('click', (e) => {
+    if (!e.detail || !e.isTrusted || !(e.target instanceof Element)) return; // do teclado, de um leitor de tela ou de um script
+    if ((lost = stray(e))) return void (e.preventDefault(), e.stopImmediatePropagation());
+    const el = partOf(e);
+    tapped = { el, name: nameOf(el), label: el.ariaLabel, x: e.clientX, y: e.clientY, t: e.timeStamp };
+  }, true);
+  addEventListener('dblclick', (e) => lost && e.stopImmediatePropagation(), true); // o navegador o manda junto com o segundo
+
   /* Botão (ou gesto) Voltar do Android: fecha o que está por cima (menu, diálogo, seleção, Fluxo, tela
      cheia) e, sem nada por cima, volta uma tela, como em qualquer app. Sem isto, voltar fechava a Trilha
      inteira, porque a navegação daqui não passa pelo histórico do navegador. É o CloseWatcher do Chrome
@@ -255,7 +292,7 @@
   }
   function playCtx(ctx, opts = {}) {
     const r = resolve(ctx);
-    if (!r || !r.ids.length) return toast('Nada para tocar aqui.');
+    if (!r || !r.ids.length) return nothing();
     // Um álbum começa pela primeira música, como um CD no Modo CD: com o aleatório ligado, só as outras vêm sorteadas. Quem
     // pede "Tocar no aleatório" quer o sorteio inteiro.
     const first = opts.first ?? (opts.index == null && r.src.type === 'album' && !opts.shuffle);
@@ -372,6 +409,7 @@
     P.addToQueue(ids);
     toast(ids.length > 1 ? `${u.plural(ids.length, 'música adicionada', 'músicas adicionadas')} à fila` : 'Adicionada à fila', { key: 'fila' });
   }
+  const nothing = () => toast('Nada para tocar aqui.');
 
   /* ---------- arrastar com o mouse ---------- */
   // Uma música, a seleção inteira, um álbum, um artista ou uma playlist vão para uma playlist da barra
@@ -922,7 +960,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   // Redesenha a tela atual mantendo a rolagem e o foco (depois de importar, curtir, etc.).
   // O foco volta para o controle equivalente na tela nova: mesmo id, ou mesma ação e mesmo item.
-  const FOCUS_ATTRS = ['data-act', 'data-go', 'data-id', 'data-ctx', 'data-i', 'data-k', 'data-key', 'data-val', 'data-tab', 'data-dir'];
+  const FOCUS_ATTRS = ['data-act', 'data-go', 'data-id', 'data-ctx', 'data-i', 'data-k', 'data-key', 'data-val', 'data-tab', 'data-dir', 'data-mt'];
   // As partes da página que são refeitas com o foco dentro.
   const zoneOf = (el) => (!el ? '' : view.contains(el) ? '#view' : el.closest('#side-pls') ? '#side-pls' : '');
   function focusKey(el) {
@@ -1380,8 +1418,8 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
     const items = [
       { label: 'Tocar', icon: 'play', run: () => playCtx(ctx) },
       { label: 'Tocar no aleatório', icon: 'shuffle', run: () => playCtx(ctx, { shuffle: true }) },
-      { label: 'Tocar a seguir', icon: 'queue', run: () => (P.playNext(r.ids), toast('Vai tocar a seguir', { key: 'fila' })) },
-      { label: 'Adicionar à fila', icon: 'list', run: () => queueMany(r.ids) },
+      { label: 'Tocar a seguir', icon: 'queue', run: () => (r.ids.length ? (P.playNext(r.ids), toast('Vai tocar a seguir', { key: 'fila' })) : nothing()) },
+      { label: 'Adicionar à fila', icon: 'list', run: () => (r.ids.length ? queueMany(r.ids) : nothing()) },
     ];
     const curve = { label: 'Equalização…', icon: 'eq', run: () => void V.eqTela.open('l:' + ctx) }; // a mesma em todas as músicas daqui
     if (type !== 'playlist') items.push({ label: 'Adicionar à playlist', icon: 'plus', sub: playlistSub(r.ids, null, ['album', 'artist', 'genre', 'decade'].includes(type) ? r.src.name : '') });
@@ -2498,7 +2536,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   Object.assign(UI, {
     cover, mosaic, card, ctxOn, playBtn, albumCard, artistCard, playlistCard, sourceCard, shelf, artistLinks, artistId, eq, resolve, mixtape, playCtx, SRC_NAMES,
     mountList, updateRows, go, step, closeCdPage, hashName, render, refresh, refreshSoon, onBack, goBack, menu, closeMenu, trackMenu, napMenu, rowMenu, ctxMenu, aheadMenu, playlistSub, addTo, newPlaylist, nextName,
-    renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, clearQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, dialog, closeDialogs, leaveTo, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
+    renamePlaylist, deletePlaylist, removeMany, sortPlaylist, saveQueue, clearQueue, addCurrent, sel, selIds, selMenu, selClear, queueMany, FINE, removeTracksAsk, like, stray, dialog, closeDialogs, leaveTo, confirmDlg, promptDlg, details, toast, applyAccent, tintOf,
     paintTrack, paintState, paintMode, paintVolume, paintTime, startLoop, paintQueue, paintSidePlaylists, toggleQueue, openNp, closeNp, npGo, paintNp, paintVerso, fromHTML,
     addFolder, addFiles, addItems, askGone, unread, importFlow, showTask, startTask, hideTask, likedIds, artistTracks,
   });

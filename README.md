@@ -24,7 +24,11 @@ Player de música pessoal que roda no navegador. Você adiciona os seus arquivos
 
 ---
 
-**Atualização para a [2.8.11](docs/HISTORICO.md#versão-2811)**
+**Atualização para a [2.8.12](docs/HISTORICO.md#versão-2812)**
+
+Na Coleção do Modo CD, **tocar na caixa do CD faz o mesmo que Ouvir**: ele toca da primeira música e a tela vai para **Tocando**. Se já é o que está no aparelho, ela só vai para lá, sem recomeçar. O encarte abre no botão **Encarte**. Dois toques rápidos num álbum, ou no verso da letra, não agem mais na tela que se abriu com o primeiro: antes, podiam trocar a música ou levá-la para outro ponto. E, com a letra inteira aberta, uma música sem letra volta a mostrar o disco girando.
+
+**Na [2.8.11](docs/HISTORICO.md#versão-2811)**
 
 Tocar no nome do artista, no Modo CD, já não corta a tela: o disco desce girando até o mini player, e os CDs dele chegam. Dentro da Coleção, ver só um artista, voltar a todos, mudar a ordem ou escolher um CD em Procurar também têm passagem: os CDs de antes se apagam, os novos chegam, e o que continua no meio não se mexe.
 
@@ -357,7 +361,7 @@ A Trilha tem duas interfaces para ouvir, e dá para trocar a qualquer hora:
   - **⋯ → Navegar** abre Início, Gêneros e décadas, Biblioteca, Retrospectiva, Equalizador, Ajustes e as listas de músicas, curtidas, álbuns, artistas e playlists. Em **Ajustes**, você também encontra **Seus aparelhos** e **Backup e dados**.
   - **Voltar** recua uma tela. Para voltar direto ao disco, use **Voltar ao CD** no alto da página (no celular, o ícone de CD). A música continua tocando. Tocar no título no player dessa página abre **Tocando**.
   - **⋯ → Adicionar músicas** permite escolher uma pasta ou arquivos, mesmo com a coleção cheia.
-  - **Coleção:** deslize as caixas, que andam junto com o dedo (um peteleco passa várias), use a roda do mouse ou as teclas ← →. Com 24 CDs ou mais, aparece enquanto você passa por eles um trilho com a letra (ou o ano): arraste-o para ir direto até lá. **Ouvir** põe o CD para tocar. **Encarte**, ou um toque na caixa, abre as páginas dele. Passar os CDs não interrompe a música.
+  - **Coleção:** deslize as caixas, que andam junto com o dedo (um peteleco passa várias), use a roda do mouse ou as teclas ← →. Com 24 CDs ou mais, aparece enquanto você passa por eles um trilho com a letra (ou o ano): arraste-o para ir direto até lá. **Ouvir**, ou um toque na caixa do meio, põe o CD para tocar (2.8.12); se ele já é o do aparelho, a tela só vai para **Tocando**. **Encarte** abre as páginas dele. Passar os CDs não interrompe a música, e um toque com eles ainda andando só os para.
   - **Pôr um CD para tocar** (2.3): a caixa abre, o disco solta do berço e vai para o aparelho, que o lê antes da primeira nota: o visor mostra **LENDO** e quantas faixas e minutos ele tem. Leva uns 2,5 segundos. **Um toque em qualquer lugar pula a espera.** O CD que já estava no aparelho continua na hora, e uma faixa escolhida no encarte também toca na hora.
   - Se você só passar por outras caixas na coleção, o CD atual continua no mesmo ponto da reprodução. Depois de pôr outro CD no aparelho, escolher o primeiro de novo com **Ouvir** começa pela faixa 1, com o aleatório desligado. Para entrar direto em outra faixa, toque nela no encarte.
   - **O CD que toca fica no aparelho** (2.4). De volta à Coleção, ele continua girando no player pequeno, embaixo. Toque nele para voltar a **Tocando**. Só outro CD o tira dali.

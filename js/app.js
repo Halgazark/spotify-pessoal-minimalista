@@ -503,7 +503,7 @@
     // Na primeira visita depois de uma atualização, quem entrega a página ainda
     // pode ser o serviço antigo. Não abra o banco com módulos incompatíveis.
     if (V.versao !== $('meta[name="versao"]').content || !V.store.atomicMedia || !L.undoPlaylist ||
-        !V.fluxo?.relabel || !V.passagens?.spots || !V.cd?.prepare)
+        !V.fluxo?.relabel || !V.passagens?.spots || !V.cd?.prepare || !UI.stray)
       throw Object.assign(new Error('A atualização chegou incompleta. Confira a conexão e recarregue. Suas músicas continuam guardadas.'), { code: 'atualizacao' });
     // Uma Trilha ativa por aparelho (copias.js): com outra cópia aberta e ocupada, espera aqui, antes de
     // ler a biblioteca, até a pessoa escolher "Usar aqui" ou a outra parar.

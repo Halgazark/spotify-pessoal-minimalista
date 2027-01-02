@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { fingers } from './navegador.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIX = process.argv[2] ? path.resolve(process.argv[2]) : null;
@@ -185,6 +186,7 @@ async function open(opts = {}, init) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', deviceScaleFactor: 1, acceptDownloads: true, ...opts });
   if (init) await ctx.addInitScript(init);
   const p = await ctx.newPage();
+  if (opts.hasTouch) fingers(p);
   p.on('console', (m) => {
     if (m.type() !== 'error') return;
     errors.push(`[console] ${m.text()}`);
