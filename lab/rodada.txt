@@ -1,6 +1,4 @@
-# rodada 5: como a 3, com o caminho até o computador e a leitura do endereço corrigidos
-android 37 negada APARELHO=pixel_tablet FORCAR=1 MODO=computador ANTES=1
-android 37 negada APARELHO=pixel_tablet FORCAR=1 MODO=computador REF=claude/trilha-2813
-android 37 negada APARELHO=pixel_6 FORCAR=1 REF=claude/trilha-2813 TOCAR=1
+# rodada 6: permissão dada (a 5 não abriu o Chrome a tempo) e os dois cenários que não carregaram na 4
 android 37 permitida APARELHO=pixel_tablet FORCAR=1 MODO=computador REF=claude/trilha-2813
-teste claude/trilha-2813 rede:hotspot,cabo,android17-conecta,android17-mudo
+android 37 permitida APARELHO=pixel_tablet FORCAR=1 REF=claude/trilha-2813
+teste claude/trilha-2813 rede:volta,cabo
