@@ -1,7 +1,4 @@
-# rodada 11: por que uma página do teste de rede às vezes não abre; a mesma coisa no que está no ar
-teste claude/trilha-2813 rede:cabo,volta
-teste claude/trilha-2813 rede:cabo,volta
-teste claude/trilha-2813 rede:hotspot,android17-recusa
-teste claude/trilha-2813 JS=main rede:cabo,volta
-teste claude/trilha-2813 JS=main rede:cabo,volta
-teste claude/trilha-2813 rede
+# rodada 12: o que a página tinha quando não abriu
+teste claude/trilha-2813 rede:cabo,volta rede:cabo,volta
+teste claude/trilha-2813 rede:cabo
+teste claude/trilha-2813 rede:hotspot
