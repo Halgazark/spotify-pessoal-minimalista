@@ -39,6 +39,8 @@
 //                     sozinho desistiria em 15 s, espera por ela;
 //   cabo              o Wi-Fi isola os dois, mas há um cabo do celular ao computador (ancoragem USB), com o
 //                     celular no 4G: as músicas vêm pelo cabo;
+//   hotspot           o celular larga o Wi-Fi que isola e entra no hotspot do computador, que não mostra o endereço dele: as
+//                     músicas vêm por ali, sem passar pelo roteador da casa;
 //   volta             a rede segura tudo e depois volta: sem ninguém tocar em nada, a Trilha tenta de novo
 //                     em poucos segundos e as músicas chegam;
 //   isolado           isolamento de clientes (rede de convidados), com a câmera já permitida no celular: a
@@ -192,6 +194,19 @@ async function conductor(fixArg, shotsArg, only) {
             inside(who, 'ip', 'addr', 'add', `192.168.42.${num}/24`, 'dev', dev);
             inside(who, 'ip', 'link', 'set', dev, 'up');
           }
+        }
+        if (kind === 'hotspot') {
+          // O hotspot do Windows: o computador é o 192.168.137.1, reparte a internet dele e faz o NAT.
+          inside('cel', 'ip', 'link', 'set', 'eth0', 'down');
+          inside('cel', 'ip', 'link', 'add', 'wlan0', 'type', 'veth', 'peer', 'name', 'hot0', 'netns', ns.pc);
+          for (const [who, dev, num] of [['cel', 'wlan0', 73], ['pc', 'hot0', 1]]) {
+            inside(who, 'ip', 'addr', 'add', `192.168.137.${num}/24`, 'dev', dev);
+            inside(who, 'ip', 'link', 'set', dev, 'up');
+          }
+          inside('cel', 'ip', 'route', 'add', 'default', 'via', '192.168.137.1');
+          inside('cel', 'iptables', '-F');
+          inside('pc', 'sh', '-c', 'echo 1 > /proc/sys/net/ipv4/ip_forward');
+          inside('pc', 'iptables', '-t', 'nat', '-A', 'POSTROUTING', '-o', 'eth0', '-j', 'MASQUERADE');
         }
         if (/^android17/.test(kind)) {
           inside('cel', 'iptables', '-F');
@@ -351,6 +366,16 @@ async function conductor(fixArg, shotsArg, only) {
       (r) => {
         ok(r.recebidas === 21, `recebidas: ${r.recebidas} · celular: ${r.telas.cel.slice(-500)}`);
         ok(/^via: host/.test(r.via), 'por onde abriu: ' + r.via);
+      },
+      75
+    ),
+    scenario(
+      'o Wi-Fi isola os dois, e o celular entra no hotspot do computador: as músicas vêm por ali, sem ninguém tocar em nada',
+      'hotspot',
+      { cel: ['camera'], pc: ['sem-camera'] },
+      (r) => {
+        ok(r.recebidas === 21, `recebidas: ${r.recebidas} · celular: ${r.telas.cel.slice(-500)}`);
+        ok(/^via: host/.test(r.via) || /^via: prflx/.test(r.via), 'por onde abriu: ' + r.via);
       },
       75
     ),
