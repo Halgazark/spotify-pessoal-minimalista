@@ -164,6 +164,7 @@
       }
       const v = hash.slice(1);
       if (UI.TOP.includes(v)) {
+        UI.closeDialogs(); // com uma janela aberta, a tela pedida apareceria por baixo dela (2.8.12)
         UI.closeNp();
         UI.go(v, { page: true });
       }

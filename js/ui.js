@@ -45,6 +45,7 @@
     return el.id || (el.closest('.menu') ? el.textContent : `${el.tagName} ${el.classList[0] || ''}`);
   };
   let tapped = null; // o primeiro: { el, name, label, x, y, t }
+  let lost = false; // o último toque foi deixado de lado
   // Este toque (um click ou um pointerdown) é o segundo, e o que o primeiro tocou já não está ali?
   function stray(e) {
     const s = tapped;
@@ -56,10 +57,11 @@
   }
   addEventListener('click', (e) => {
     if (!e.detail || !(e.target instanceof Element)) return; // do teclado ou de um leitor de tela
-    if (stray(e)) return void (e.preventDefault(), e.stopImmediatePropagation());
+    if ((lost = stray(e))) return void (e.preventDefault(), e.stopImmediatePropagation());
     const el = partOf(e.target);
     tapped = { el, name: nameOf(el), label: el.ariaLabel, x: e.clientX, y: e.clientY, t: e.timeStamp };
   }, true);
+  addEventListener('dblclick', (e) => lost && e.stopImmediatePropagation(), true); // o navegador o manda junto com o segundo
 
   /* Botão (ou gesto) Voltar do Android: fecha o que está por cima (menu, diálogo, seleção, Fluxo, tela
      cheia) e, sem nada por cima, volta uma tela, como em qualquer app. Sem isto, voltar fechava a Trilha
