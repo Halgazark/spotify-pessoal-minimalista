@@ -1,6 +1,5 @@
-# rodada 9: as batidas uma a uma, e a conferência com o roteador do emulador
-android 37 permitida APARELHO=pixel_6 FORCAR=1 REF=claude/trilha-2813
-android 37 permitida APARELHO=pixel_tablet FORCAR=1 MODO=computador REF=claude/trilha-2813
-android 37 negada APARELHO=pixel_6 FORCAR=1 REF=claude/trilha-2813
-teste claude/trilha-2813 rede:android17-recusa
-teste claude/trilha-2813 rede:volta,cabo
+# rodada 10: conexao com o app no ar (com o index.html dele), e a rede inteira quatro vezes, para ver por que uma página às vezes não abre
+teste claude/trilha-2813 JS=main conexao
+teste claude/trilha-2813 rede
+teste claude/trilha-2813 rede rede
+teste claude/trilha-2813 rede:cabo,volta,hotspot,android17-recusa rede:cabo,volta,hotspot,android17-recusa
