@@ -72,6 +72,7 @@
   const current = () => (P.current && L.tracks.get(P.current)) || null;
   const seen = () => F.on && !UI.cdPage && !document.hidden;
   const folio = () => fx.classList.contains('folio'); // a Coleção está à vista
+  const sung = () => fx.classList.contains('lyr-all'); // a letra inteira está à vista: numa música sem letra, ela dá lugar à tela (2.8.12)
   const mini = () => F.open || folio(); // a música que toca está no mini player
 
   function showVisual() {
@@ -80,10 +81,6 @@
     visual.setAttribute('aria-pressed', String(!shelf));
     kick();
   }
-  // Quem toca duas vezes depressa na caixa, em Ouvir ou no mini player quer uma coisa só: o segundo toque já cai em Tocando, e não
-  // pode agir no que houver ali (2.8.12).
-  let came = -1e9;
-  const echoed = () => performance.now() - came < 500;
   F.visual = (style) => {
     if (style === UI.settings.visual && !whole && !F.open) return;
     if (style === 'encarte') F.skip();
@@ -93,7 +90,6 @@
     if (F.open) F.rio.rise(false);
     UI.settings.visual = style;
     UI.saveSettings();
-    if (style === 'tocando') came = performance.now();
     showVisual();
     paintLyr();
     stir();
@@ -134,7 +130,7 @@
     const c = P.ctx;
     // Em Tocando, o disco de outro CD entra no lugar do que sai. No mini player, só muda a impressão, quando ela está pronta; ao abrir
     // o app, a capa pequena faz as vezes dela por um instante. A classe folio só entra no próximo quadro.
-    const swap = !opening && changed && was && t && seen() && !mini() && !whole && !cd.same(t);
+    const swap = !opening && changed && was && t && seen() && !mini() && !sung() && !cd.same(t);
     if (!(swap && exchange(t))) cd.label(t, { keep: !opening && mini(), proof: t && (mini() || (opening && UI.settings.visual === 'encarte')) ? UI.cover(L.coverOf(t), { hue: u.hueOf(t.album), fb: t.cover }).replace('loading="lazy" decoding="async"', 'decoding="sync"') : '' });
     deck.classList.toggle('loaded', !!t);
     number();
@@ -280,7 +276,7 @@
   /* ---------- o fim do CD ---------- */
   // Em Tocando, o fim de um CD inteiro se vê no aparelho: o disco freia, o visor diz o que ele tem, e tocar de novo fica no lugar
   // do verso. A última faixa continua na tela (P.over, em player.js). Nos outros lugares, quem diz é o aviso (ui.js).
-  P.ending = (src) => F.on && !UI.cdPage && !mini() && !whole && ['album', 'playlist', 'liked', 'mix'].includes(src?.type);
+  P.ending = (src) => F.on && !UI.cdPage && !mini() && !sung() && ['album', 'playlist', 'liked', 'mix'].includes(src?.type);
   let ended = false;
   function finish() {
     if (ended === P.over) return;
@@ -414,7 +410,6 @@
   // Sair com o CD no fim é tirar o fim da tela.
   F.skip = () => (P.waiting ? P.play() : P.rewind());
   document.addEventListener('click', (e) => {
-    if (e.detail > 1 && F.on && echoed()) return void (e.preventDefault(), e.stopPropagation());
     if (!P.waiting) return;
     const own = e.detail < 2 && e.target.closest('button, a, input, [role="link"]');
     if (own && !own.matches('#fx-play, #fx-visor')) return void setTimeout(F.skip);
@@ -523,7 +518,7 @@
   }
   deck.addEventListener('pointerdown', (e) => {
     if ((slide && slide.on) || mini() || e.button !== 0 || !e.isPrimary || e.target.closest('.cd-display')) return;
-    slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, track: P.current, on: false, dx: 0, dir: 0, hist: [], calm: wasIdle || echoed(), touch: e.pointerType !== 'mouse' };
+    slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, track: P.current, on: false, dx: 0, dir: 0, hist: [], calm: wasIdle || UI.stray(e), touch: e.pointerType !== 'mouse' };
   });
   deck.addEventListener('pointermove', (e) => {
     const s = slide;
@@ -624,7 +619,7 @@
     const state = P.over ? 'Fim' : playing || P.isOn() ? 'Tocando' : 'Pausa'; // uma música que ainda abre não está em pausa
     if (visor.dataset.mode !== state) (visor.dataset.mode = state), face();
     // O disco gira onde estiver, na bandeja ou no mini player. Na letra inteira, ele não aparece.
-    if (painted && !document.hidden && !whole && !reduce.matches) {
+    if (painted && !document.hidden && !sung() && !reduce.matches) {
       if (cd.frame(now, playing && !seating, elapsedTime, unseen)) busy = true;
       unseen = false;
     } else {
@@ -754,7 +749,11 @@
   touch.addEventListener('change', seekRole);
   function paintLyr() {
     const has = W.has();
+    // Numa música sem letra, a letra inteira dá lugar à tela de baixo. Em Tocando, ela volta com a próxima que tiver. Na Coleção, não:
+    // a pessoa já pode estar num encarte, e a letra se abriria por cima dele (2.8.12).
+    if (whole && !has && W.id === P.current && UI.settings.visual === 'encarte') whole = false;
     const open = F.on && has && whole;
+    if (open && !sung() && !flipping) X.stop(); // o disco que trocava: a letra chegou por cima dele
     const show = has && lyrOn && !open;
     all.hidden = F.open || !open;
     // Voltar (Android) fecha a letra só enquanto ela está à vista (a próxima música pode não ter letra).
@@ -793,6 +792,7 @@
       paintLyr();
     };
     stir();
+    if (!on && !sung()) return go(); // nada à vista para fechar
     // O verso que ainda voava: o caminho de volta começa dele.
     const mid = flying?.isConnected && { at: flying.getBoundingClientRect(), size: parseFloat(getComputedStyle(flying).fontSize) * flying.getBoundingClientRect().width / flying.offsetWidth };
     // Da Coleção, quem abre a letra é o mini player, e é para ele que ela volta.
@@ -935,7 +935,7 @@
   let flipping = false;
   // O disco e a bandeja saem de cena de outro jeito; o visor e a tampa, com o resto.
   const echo = (but) => X.echo({ but, show: '.cd-display, .cd-glass' });
-  const where = () => (whole ? 'letra' : F.open ? 'fila' : folio() ? 'colecao' : 'tocando');
+  const where = () => (sung() ? 'letra' : F.open ? 'fila' : folio() ? 'colecao' : 'tocando');
   function flip(change, parts = [deck, $('.fx-type', fx), seek, ctl, cards, slab], but = '') {
     if (flipping) return change();
     const small = mini(), from = where(), big = parts[0] === deck;

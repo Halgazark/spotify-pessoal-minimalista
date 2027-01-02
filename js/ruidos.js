@@ -271,7 +271,7 @@
   }
   // Abrir a saída leva alguns centésimos de segundo: começa quando o dedo encosta, para o som sair quando ele solta.
   document.getElementById('fx').addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.fx-ctl, [data-book="box"], [data-book="load"], [data-book="listen"]') && can()) void wake();
+    if (e.target.closest('.fx-ctl, [data-book="load"], [data-book="listen"]') && can()) void wake();
   }, { passive: true });
 
   // A chave, em Ajustes. Desligar fecha a saída de vez.
