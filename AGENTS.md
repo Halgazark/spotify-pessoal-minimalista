@@ -688,7 +688,7 @@ A permissão de rede local do Android (1.6.2), sem navegador e em uns 7 s (as es
 - a conferência do `sw.js`, com uma rede que recusa na hora só os endereços dela, como o Android 17, com o roteador que responde, com tudo mudo, com e sem internet, num hotspot pequeno, e a versão do Android que ele conta;
 - o `V.rede`: a versão do Android e o navegador (também no Firefox), quando não precisa conferir, o endereço daqui (e não o da operadora), o tablet sem versão, o `ok` sem prova de um service worker antigo, o pedido ao conectar um aparelho, o pedido aceito, recusado e aceito depois, a troca do 4G pelo Wi-Fi, o service worker antigo que não conhece a pergunta e a cópia parada, que não fala com a rede.
 
-Resultado atual: 74 verificações.
+Resultado atual: 76 verificações.
 
 ```bash
 python3 tests/make_fixtures.py /tmp/fixtures

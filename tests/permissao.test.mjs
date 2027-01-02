@@ -77,7 +77,8 @@ const swTests = [
   async () => {
     const w = worker((h, n, signal) => hang(signal));
     const t0 = Date.now();
-    eq((await w.ask(ME)).st, '', 'sw: ninguém responde e ninguém recusa: esperar não prova nada');
+    const r = await w.ask(ME);
+    eq([r.st, r.mute], ['', true], 'sw: ninguém responde e ninguém recusa: esperar não prova nada');
     eq(Date.now() - t0 < 2500, true, 'sw: e não demora mais que 1,5 s');
   },
   async () => {
@@ -255,6 +256,15 @@ const pageTests = [
     eq([await N.ask(), N.asked, N.asking], ['falta', true, false], 'recusou');
     await sleep(6500); // confere a cada 3 s
     eq([N.state, log.events.at(-1)], ['ok', 'falta>ok'], 'aceitou depois: a Trilha percebe sozinha');
+  },
+  async () => {
+    // Num Wi-Fi em que o roteador não responde, a permissão chega e tudo fica à espera.
+    const { N, log } = phone({ sw: (n) => (n < 2 ? { st: 'falta' } : { st: '', mute: true }) });
+    eq([await N.check(), await N.check(), log.events], ['falta', 'ok', ['->falta', 'falta>ok']], 'faltava, e a mesma rede deixou de recusar: a permissão chegou');
+    const other = phone({ sw: (n) => (n < 2 ? { st: 'falta' } : { st: '', mute: true }) });
+    await other.N.check();
+    other.N.saw('192.168.0.9');
+    eq(await other.N.check(), '', 'em outra rede, não prova nada');
   },
   async () => {
     const { N, log } = phone({ sw: () => ({ st: 'ok' }) });

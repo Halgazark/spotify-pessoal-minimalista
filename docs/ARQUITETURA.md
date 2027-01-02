@@ -1286,7 +1286,7 @@ As faixas de outras casas saem pelo roteador, como a internet, e o sistema não 
 3. **Algum atendeu:** `ok`.
 4. **Todos recusados:** confere a internet, com um pedido do `manifest.json` ao próprio site (sem internet, `''`), e bate de novo. Recusados outra vez: `falta`, com o tempo da recusa em `ms`. Com a permissão, um endereço sem ninguém não recusa: espera uns 3 segundos.
 5. **Uns recusaram e outros esperam, nas duas vezes:** `ok`. Sem a permissão, todos terminam iguais; se um é diferente, foi a rede que respondeu.
-6. **Ninguém atendeu nem recusou:** `''`. Esperar não prova nada.
+6. **Ninguém atendeu nem recusou:** `''`, com `mute`. Esperar não prova nada, a não ser que a falta tenha sido vista antes, com este mesmo endereço: se a rede deixou de recusar, a permissão chegou, e o estado vira `ok`.
 
 `V.rede.check()` só pergunta num Android 17 ou mais novo, ou de versão que o navegador não diz (`gated`), fora do 4G, numa cópia ativa e enquanto nenhuma conexão direta abriu nesta rede (`proven`). Quem a chama: `S.start` (com um aparelho conectado), `addPair`, o fim de uma sessão que não abriu, a volta à página e a troca de rede.
 

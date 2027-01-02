@@ -2488,3 +2488,30 @@ Até a 2.2.3, um toque no disco, que então saía da caixa, já punha o CD para 
 **Verificação.** `tests/caixa.mjs` (18 etapas) e `tests/revisao-2812.mjs` (18) são novas; na 2.8.11, só passam as etapas do que já era assim. Em `tests/encarte.mjs`, duas etapas passaram a esperar o que o toque na caixa faz agora. Nos testes, o dedo do robô espera 0,4 s antes de tocar em outro botão no mesmo ponto da tela (`fingers`, em `tests/navegador.mjs`): mais depressa do que isso, é o segundo de dois toques.
 
 **O que não foi.** Um celular de verdade e um iPhone.
+
+## Versão 2.8.13
+
+**O relato** (2 de janeiro de 2027, com a 2.8.12 nos dois). "não quer conectar no tablet". O computador e o tablet estavam no mesmo Wi-Fi, e o celular conectava. O relatório dizia `isolado`: 236 verificações daqui e 227 de lá, nenhuma resposta, os dois endereços à mostra, a mesma rede de casa, e, sobre o tablet, "Android", sem versão, com a rede local "liberada". A pessoa permitiu **Dispositivos por perto** ao Chrome do tablet e respondeu: "Conectou". Antes, "Estava negada". E disse por que isso importa: "pretendo um dia publicar para amigos o app".
+
+**A causa.** A conferência da permissão (1.6.2) nunca funcionou num Android 17. Ela pedia endereços de nove faixas comuns de redes de casa e dizia "liberada" se algum ficasse à espera. O Android só barra os endereços da rede em que o aparelho está; os outros ficam à espera com ou sem a permissão. Então dizia "liberada" a todo mundo. O pedido tinha o mesmo erro: o botão **Permitir no Android** pedia um endereço de outra rede, e o Chrome não tinha o que perguntar. O teste de rede recusava todas as faixas, e por isso mostrava tudo certo. Medido num Android 17 emulado (`docs/ARQUITETURA.md`, 16.12).
+
+**O que mudou**
+
+- **A conferência e o pedido usam a rede daqui.** A página descobre o endereço do aparelho, e o `sw.js` bate no roteador e nos vizinhos. Tudo recusado na hora: falta. Um recusa e outro espera: a rede respondeu, liberada.
+- **Sem prova, a Trilha não diz "liberada".** Diz que **pode faltar**, nos dois aparelhos, e oferece o botão. Se uma conexão direta já abriu com aquele aparelho, o motivo é outro, e ela não suspeita da permissão.
+- **O tablet sabe que é um Android 17.** No modo computador, a página só sabe que é um Linux; o service worker sabe a versão.
+- **A pergunta vem ao ler o código.** Quem conecta um aparelho pela primeira vez vê os avisos do Chrome e do Android ali, antes de a primeira tentativa falhar. Com a permissão dada, nada aparece.
+- **O que fazer** fala da permissão antes do roteador, quando ela falta ou pode faltar.
+- **Um tablet ainda na 2.8.12** diz "liberada" sem prova: o computador não acredita, lembra da permissão, e **Copiar detalhes** diz "liberada, sem prova".
+
+**Decisões que não devem mudar sem motivo**
+
+- **Um pedido à espera não prova nada.** Só vale `ok` quando a rede responde de dois jeitos diferentes, duas vezes, ou quando uma conexão direta abre.
+- **Nunca testar endereços de outras redes.** Não dizem nada sobre a permissão.
+- **Um teste que imita o sistema barra só o que ele barra.**
+
+**O Wi-Fi que separa mesmo os aparelhos** (rede de convidados, isolamento de clientes) continua sem conexão direta. Dá para contornar com o cabo USB (1.9.9) ou com o hotspot do computador, que passou no laboratório (`hotspot`, em `tests/rede.mjs`). Um servidor de repasse (TURN) é escolha da pessoa.
+
+**Dá para voltar.** Nenhum dado novo guardado. Com um aparelho na 2.8.12, os dois se entendem.
+
+@@VERIFICACAO@@

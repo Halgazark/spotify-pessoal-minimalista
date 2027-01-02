@@ -283,13 +283,14 @@ async function answer(req, net, wait) {
 // sem a permissão (medido num Android 17, docs/ARQUITETURA.md, 16.12). Por isso a página diz qual é o endereço daqui (me),
 // e a conferência bate no roteador (.1) e em alguns vizinhos. Daqui de dentro o Chrome não tem página onde perguntar
 // nada: só recusa, em silêncio (a pergunta aparece quando quem pede é a página, em V.rede.ask).
-// A resposta, { v, st, ms, ver }:
+// A resposta, { v, st, ms, mute, ver }:
 //   'falta'  todos recusados na hora, duas vezes, com a internet funcionando (em ms milissegundos). Com a permissão, um
 //            endereço sem ninguém deixa o pedido esperando uns 3 segundos;
 //   'ok'     alguém atendeu; ou, duas vezes, um recusou na hora (o roteador, quase sempre) e outro ficou à espera. Sem a
 //            permissão, todos terminam iguais: se um é diferente, foi a rede que respondeu;
 //   ''       não dá para saber: sem internet, sem o endereço daqui, ou ninguém atendeu nem recusou. Esperar não prova
-//            nada: um navegador que não pergunta o motivo ao sistema também fica esperando.
+//            nada: um navegador que não pergunta o motivo ao sistema também fica esperando. Com mute, foi isso que
+//            aconteceu: para quem acabou de ver a falta nesta mesma rede, é sinal de que a permissão chegou.
 // ver: a versão do Android, quando o navegador a diz aqui. v: distingue esta conferência da de antes da 2.8.13, que batia
 // em outras redes e dizia 'ok' a todo mundo.
 const PATIENCE = 1500;
@@ -316,7 +317,8 @@ async function lanState(me) {
   const near = [0, 1, 2, 3, 4, 5, 6, 7].map((x) => +m[2] ^ x).filter((n) => n !== +m[2] && n > 1 && n < 255);
   const hosts = [...(m[2] === '1' ? [] : [1]), ...near].map((n) => `${m[1]}.${n}`);
   const first = await knock(hosts);
-  if (first === 'ok' || !first.length) return { st: first === 'ok' ? 'ok' : '' };
+  if (first === 'ok') return { st: 'ok' };
+  if (!first.length) return { st: '', mute: true };
   if (first.length === hosts.length)
     try {
       await fetch('manifest.json', { cache: 'no-store' });

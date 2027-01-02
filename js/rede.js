@@ -85,6 +85,7 @@
   // conectar com ninguém. Não sai daqui. saw: o que a conexão de verdade já viu (sync.js).
   const HOME = /^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/;
   let me = '';
+  let refused = ''; // o endereço que este aparelho tinha quando a falta foi vista
   N.saw = (addr) => {
     if (HOME.test(addr)) me = addr;
   };
@@ -147,7 +148,11 @@
           N.ver = r.ver;
           N.os = 'Android ' + r.ver;
         }
-        resolve(r && r.v === 2 && gated() && (r.st === 'falta' || r.st === 'ok') ? r.st : '');
+        if (!r || r.v !== 2 || !gated()) return resolve('');
+        // Faltava, e a mesma rede deixou de recusar: a permissão chegou, mesmo que ninguém tenha respondido.
+        if (r.mute && N.state === 'falta' && me === refused) return resolve('ok');
+        if (r.st === 'falta') refused = me;
+        resolve(r.st === 'falta' || r.st === 'ok' ? r.st : '');
       };
       const t = setTimeout(end, 12000, null);
       const send = (to) => {
