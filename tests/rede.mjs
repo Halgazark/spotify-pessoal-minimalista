@@ -279,7 +279,7 @@ async function conductor(fixArg, shotsArg, only) {
     } catch (e) {
       failed.push(name);
       console.log(`  ✗ ${name} (abre: ${first === 'pc' ? 'computador' : 'celular'})\n      ${e.message}`);
-      for (const who of ['cel', 'pc']) console.log(`      [${who}] ${logs[who].join('').split('\n').filter(Boolean).slice(-8).join('\n      ')}`);
+      for (const who of ['cel', 'pc']) console.log(`      [${who}] ${logs[who].join('').split('\n').filter(Boolean).filter((l, i, all) => i >= all.length - 8 || l.includes('não abriu')).join('\n      ')}`);
     }
   }
   const ok = (cond, msg) => {
