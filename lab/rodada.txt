@@ -1,0 +1,4 @@
+# rodada 1: o Chrome da imagem do Android 17, num tablet e num celular, com a exigência forçada e sem forçar
+android 37 permitida,nova,negada,fixa APARELHO=pixel_tablet FORCAR=1
+android 37 permitida,negada APARELHO=pixel_6 FORCAR=1
+android 37 negada APARELHO=pixel_tablet
