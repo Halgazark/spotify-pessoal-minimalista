@@ -1,5 +1,6 @@
-# rodada 2: barrado de verdade (appops do uid), no modo celular e no modo computador do Chrome
-android 37 negada,permitida APARELHO=pixel_tablet FORCAR=1
-android 37 negada,permitida APARELHO=pixel_tablet FORCAR=1 MODO=computador
-android 37 negada APARELHO=pixel_6 FORCAR=1
-android 37 negada APARELHO=pixel_6
+# rodada 3: o computador como vizinho do tablet (10.0.2.2): a versão no ar repete o relato, e a nova percebe e pede
+android 37 negada APARELHO=pixel_tablet FORCAR=1 MODO=computador ANTES=1
+android 37 negada APARELHO=pixel_tablet FORCAR=1 MODO=computador REF=claude/trilha-2813 MEDIR=1
+android 37 negada APARELHO=pixel_6 FORCAR=1 REF=claude/trilha-2813 TOCAR=1
+android 37 permitida APARELHO=pixel_tablet FORCAR=1 MODO=computador REF=claude/trilha-2813
+android 37 permitida APARELHO=pixel_6 REF=claude/trilha-2813

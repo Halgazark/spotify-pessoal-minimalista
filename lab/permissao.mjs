@@ -26,15 +26,22 @@ fs.writeFileSync(site + '/index.html', idx.replace(/<script/, `<script>window.__
 // O service worker também mede cada endereço à parte.
 fs.appendFileSync(site + '/sw.js', `
 self.addEventListener('message', (e) => { if (e.data && e.data.t === 'medir') e.waitUntil(Promise.all(e.data.urls.map(async (u) => { const t = performance.now(); let r; try { const ac = new AbortController(); const x = setTimeout(() => ac.abort(), e.data.ms); const q = await fetch(u, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ac.signal }); clearTimeout(x); r = 'respondeu ' + q.type; } catch (q) { r = q.name + ': ' + q.message; } return [u, Math.round(performance.now() - t), r]; })).then((r) => e.ports[0].postMessage(r))); });`);
+{ const w = fs.readFileSync(site + '/sw.js', 'utf8'); fs.writeFileSync(site + '/sw.js', w.replace("(m[2] === '1' ? [] : [1])", '[2]')); log('sw.js:', w.includes("[] : [1])") ? 'o de agora, com o roteador em .2' : 'o de antes'); }
 const srv = await startServer({ root: site, port: PORT, host: '0.0.0.0', board: true });
 
 const dir = '/tmp/musicas/Artista/Album';
 fs.mkdirSync(dir, { recursive: true });
 for (let i = 1; i <= 6; i++) { const n = 16000 * 3, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let k = 0; k < n; k++) b.writeInt16LE(Math.round((Math.random() * 2 - 1) * 3000), 44 + k * 2); fs.writeFileSync(`${dir}/0${i} - Faixa ${i}.wav`, b); }
 
-const br = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const br = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
 async function pc() {
   const ctx = await br.newContext();
+  // Na rede do emulador, a máquina de fora é 10.0.2.2, e o que chega nela sai em 127.0.0.1. O convite do computador mostra
+  // só esse endereço: para o Android, ele é um vizinho do mesmo Wi-Fi.
+  await ctx.addInitScript(() => {
+    const d = Object.getOwnPropertyDescriptor(RTCPeerConnection.prototype, 'localDescription');
+    Object.defineProperty(RTCPeerConnection.prototype, 'localDescription', { get() { const x = d.get.call(this); return x && { type: x.type, sdp: x.sdp.split('\r\n').filter((l) => !/^a=candidate/.test(l) || / 127\.0\.0\.1 \d+ typ host/.test(l)).join('\r\n').replaceAll(' 127.0.0.1 ', ' 10.0.2.2 ') }; } });
+  });
   const p = await ctx.newPage();
   await p.goto(`http://127.0.0.1:${PORT}/`);
   await p.waitForFunction(() => window.V && V.sync && V.lib && V.store, null, { timeout: 60000 });
@@ -122,7 +129,7 @@ for (const estado of estados) {
     const s = await alvo('service_worker', 8000).catch((e) => (log(e.message), null));
     if (s) await s.send('Network.enable');
     if (s) log('o service worker se diz:', JSON.stringify(await s.run(async () => ({ ua: navigator.userAgent, plat: navigator.userAgentData?.platform, alta: await navigator.userAgentData?.getHighEntropyValues(['platformVersion']) })).catch((e) => e.message)));
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < (process.env.MEDIR ? 2 : 0); i++) {
       const r = await c.run(async (a) => { const sw = (await navigator.serviceWorker.ready).active; const ch = new MessageChannel(); return new Promise((ok) => { ch.port1.onmessage = (e) => ok(e.data); sw.postMessage({ t: 'medir', ...a }, [ch.port2]); }); }, { urls: URLS, ms: 9000 }, 40000);
       log('service worker:\n' + r.map((x) => '   ' + x.join(' · ')).join('\n'));
     }
@@ -136,32 +143,28 @@ for (const estado of estados) {
     await c.run(() => { V.sync.ui.ask = async () => 'tudo'; V.ui.openSetting('sync'); return 1; });
     await p.evaluate(() => V.ui.openSetting('sync'));
     const code = await p.evaluate(async () => { V.sync.ui.ask = async () => 'tudo'; return (window.__i = await V.sync.invite(() => {})).url.split('#parear=')[1]; });
-    await c.run((x) => V.sync.join(x).then(() => 1), code, 130000);
+    await c.run((x) => void V.devices.join(x, true), code);
     const ver = async (quem, q) => q(() => { const x = V.sync.list()[0]; const r = document.querySelector('.dev'); return JSON.stringify({ fase: x?.session?.phase, falha: x?.fail?.why, lan: x?.lan, rede: V.rede.state, recebidas: [...V.lib.tracks.values()].filter((t) => t.from).length, aviso: r?.querySelector('[data-dev-w]')?.textContent, botoes: [...(r?.querySelectorAll('[data-dev-f] button') || [])].map((b) => b.textContent.trim()) }); });
     let antes = '';
     const olhar = async () => { const a = await ver('cel', (f) => c.run(f)), b = await ver('pc', (f) => p.evaluate(f)); if (a + b !== antes) log('tablet', a, '\n         pc    ', b); antes = a + b; return JSON.parse(a); };
-    for (const fim = Date.now() + 75000; Date.now() < fim; await sleep(1500)) { const o = await olhar(); if (o.recebidas >= 6 || (o.falha && !o.fase)) break; }
+    for (const fim = Date.now() + 75000; Date.now() < fim; await sleep(1000)) { const o = await olhar(); if (!foto.ja && o.fase) foto(`${estado}-conectando`), (foto.ja = true); if (o.recebidas >= 6 || (o.falha && !o.fase)) break; }
     await sleep(3000); await olhar();
     const det = async () => { let g = ''; navigator.clipboard.writeText = async (t) => void (g = t); await V.devices.copyDetails(V.sync.list()[0].id); return g; };
     log('detalhes do pc:\n' + (await p.evaluate(det)));
     log('detalhes do tablet:\n' + (await c.run(det)));
     foto(`${estado}-2`);
-    // 4. o pedido: o que aparece na tela, e o que acontece ao permitir
+    // 4. a pessoa permite, pelas configurações do tablet
     if (estado !== 'permitida') {
-      await c.run(() => { window.__ask = V.rede.ask().then((r) => (window.__r = r || 'vazio')); return 1; });
-      let visto = '';
-      for (let i = 0; i < 8; i++) {
-        await sleep(2500);
-        const t = tela().filter((n) => n.pkg !== 'com.android.systemui');
-        const av = t.filter((n) => /allow|permit|block|device|network|don|settings|cancel/i.test(n.t) && n.b[2] - n.b[0] < 2600 && n.pkg !== PKG || /local|nearby|by devices|Allow|Block|Settings|Cancel|Continue|Not now/.test(n.t) && !/Trilha/.test(n.t));
-        const txt = av.map((n) => `${n.pkg.split('.').pop()}:"${n.t}"${n.click ? '*' : ''}`).join(' | ');
-        if (txt !== visto) { log('na tela:', txt || '(nada)', '| V.rede', await c.run(() => JSON.stringify([V.rede.state, V.rede.asking, window.__r || ''])).catch((e) => e.message)); foto(`${estado}-pedido-${i}`); visto = txt; }
-        const b = av.find((n) => n.click && /^(Allow|Permit|Continue|While using the app|Allow while visiting the site|Allow this time|Settings)$/i.test(n.t));
-        if (b) { log('toca em', b.t); sh(`input tap ${(b.b[0] + b.b[2]) >> 1} ${(b.b[1] + b.b[3]) >> 1}`); }
-        if (await c.run(() => !!window.__r).catch(() => false)) break;
-      }
-      log('depois do pedido', await c.run(() => JSON.stringify([V.rede.state, V.rede.asking, window.__r || ''])).catch((e) => e.message), sh(`dumpsys package ${PKG} | grep -i "LOCAL_NETWORK.*granted"`));
-      for (const fim = Date.now() + 45000; Date.now() < fim; await sleep(1500)) { const o = await olhar(); if (o.recebidas >= 6) break; }
+      const t = tela().filter((n) => n.pkg !== 'com.android.systemui' && !/^(Trilha|\s*)$/.test(n.t)).map((n) => n.t).join(' | ');
+      log('na tela do tablet:', t.slice(0, 900));
+      if (process.env.TOCAR) { log('toca em Permitir:', await c.run(() => { const b = document.querySelector('[data-act="sync-lan"]'); b?.click(); return !!b; })); for (let i = 0; i < 4; i++) { await sleep(2000); foto(`${estado}-toque-${i}`); await olhar(); } }
+      sh(`cmd appops set --uid ${PKG} ACCESS_LOCAL_NETWORK allow`);
+      const t1 = Date.now();
+      log('---- permitida agora', sh(`cmd appops get ${PKG} ACCESS_LOCAL_NETWORK`).replace(/\s+/g, ' '));
+      if (process.env.ANTES) { await sleep(3000); await c.run(() => V.devices.syncNow(V.sync.list()[0].id)); } // na versão de antes, a pessoa toca em Sincronizar agora
+      let veio = 0;
+      for (const fim = Date.now() + 60000; Date.now() < fim; await sleep(700)) { const o = await olhar(); if (o.recebidas >= 6) { veio = Date.now() - t1; break; } }
+      log(veio ? `as músicas chegaram ${(veio / 1000).toFixed(1)} s depois` : 'as músicas NÃO chegaram em 60 s');
       foto(`${estado}-fim`);
     }
     await p.context().close();
