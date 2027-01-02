@@ -87,24 +87,43 @@ for (const estado of estados) {
     sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
     for (const q of [PERM, 'android.permission.NEARBY_WIFI_DEVICES']) {
       if (estado === 'permitida') log('grant', q, sh(`pm grant ${PKG} ${q}`) || 'ok');
-      else sh(`pm revoke ${PKG} ${q}`);
+      else log('revoke', sh(`pm revoke ${PKG} ${q}`).slice(0, 300) || 'ok');
       if (estado === 'negada') log('flag', sh(`pm set-permission-flags ${PKG} ${q} user-set`) || 'ok');
       if (estado === 'fixa') log('flag', sh(`pm set-permission-flags ${PKG} ${q} user-set user-fixed`) || 'ok');
     }
+    // O Chrome desta imagem mira o Android 16, e o sistema não deixa tirar dele a permissão: quem barra é o appops do uid,
+    // o mesmo que o Android muda quando a pessoa nega.
+    log('appops', sh(`cmd appops set --uid ${PKG} ACCESS_LOCAL_NETWORK ${estado === 'permitida' ? 'allow' : 'ignore'}`) || 'ok', sh(`cmd appops get ${PKG} ACCESS_LOCAL_NETWORK`).replace(/\s+/g, ' '));
+    log('bpf', sh('dumpsys connectivity trafficcontroller 2>/dev/null | grep -i -A6 "local.*net\\|lnp" | head -30'));
     log('permissão', sh(`dumpsys package ${PKG} | grep -i "LOCAL_NETWORK.*granted"`), '| appops', sh(`cmd appops get ${PKG} ACCESS_LOCAL_NETWORK`).replace(/\s+/g, ' '));
     sh(`am start -n ${PKG}/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d http://localhost:${PORT}/#ajustes`);
-    const c = await alvo('page');
+    let c = await alvo('page');
     for (let i = 0; i < 60 && !(await c.run(() => !!(window.V && V.sync && V.rede && V.sync.join)).catch(() => false)); i++) await sleep(1000);
     await c.run(() => navigator.serviceWorker.ready.then(() => 1));
     await sleep(2500);
+    if (process.env.MODO === 'computador') {
+      for (let k = 0; k < 3; k++) {
+        const t = tela(); const m = t.find((n) => /More options|Customize and control|Update available/i.test(n.t) && n.click);
+        if (!m) { log('sem menu', t.map((n) => n.t).join(' | ').slice(0, 500)); foto(`${estado}-sem-menu`); sh('input keyevent 4'); await sleep(1500); continue; }
+        sh(`input tap ${(m.b[0] + m.b[2]) >> 1} ${(m.b[1] + m.b[3]) >> 1}`); await sleep(1500);
+        let d; for (let q = 0; q < 4 && !(d = tela().find((n) => /^(Desktop|Request desktop) site/i.test(n.t))); q++) { const w = sh('wm size').match(/(\d+)x(\d+)/); sh(`input swipe ${m.b[0] - 100} ${Math.round(Math.min(w[1], w[2]) * 0.8)} ${m.b[0] - 100} ${Math.round(Math.min(w[1], w[2]) * 0.3)} 300`); await sleep(900); }
+        log('menu:', d ? 'achou ' + d.t : tela().map((n) => n.t).join(' | ').slice(0, 700)); foto(`${estado}-menu`);
+        if (d) { sh(`input tap ${(d.b[0] + d.b[2]) >> 1} ${(d.b[1] + d.b[3]) >> 1}`); await sleep(5000); break; }
+        sh('input keyevent 4'); await sleep(1000);
+      }
+      c.close(); c = await alvo('page');
+      for (let i = 0; i < 60 && !(await c.run(() => !!(window.V && V.sync && V.rede && V.sync.join)).catch(() => false)); i++) await sleep(1000);
+      await sleep(2500);
+    }
     log('navegador', JSON.stringify(await c.run(async () => ({ ua: navigator.userAgent, plat: navigator.userAgentData?.platform, mobile: navigator.userAgentData?.mobile, marcas: navigator.userAgentData?.brands, alta: await navigator.userAgentData?.getHighEntropyValues(['platformVersion', 'model', 'fullVersionList', 'formFactors']), android: V.u.ANDROID, kind: V.u.kind(), tela: [screen.width, screen.height], controla: !!navigator.serviceWorker.controller, rede: { ver: V.rede.ver, os: V.rede.os, browser: V.rede.browser, state: V.rede.state, site: V.rede.site } }))));
     // 1. a conferência do app, três vezes
     for (let i = 0; i < 3; i++) log('check', JSON.stringify(await c.run(async () => { const t = performance.now(); const st = await V.rede.check(); return { st, ms: V.rede.ms, levou: Math.round(performance.now() - t), conta: V.rede.report() }; })));
     // 2. cada endereço, pelo service worker, com o erro de verdade
     const s = await alvo('service_worker', 8000).catch((e) => (log(e.message), null));
     if (s) await s.send('Network.enable');
+    if (s) log('o service worker se diz:', JSON.stringify(await s.run(async () => ({ ua: navigator.userAgent, plat: navigator.userAgentData?.platform, alta: await navigator.userAgentData?.getHighEntropyValues(['platformVersion']) })).catch((e) => e.message)));
     for (let i = 0; i < 2; i++) {
-      const r = await c.run(async (a) => { const sw = (await navigator.serviceWorker.ready).active; const ch = new MessageChannel(); return new Promise((ok) => { ch.port1.onmessage = (e) => ok(e.data); sw.postMessage({ t: 'medir', ...a }, [ch.port2]); }); }, { urls: URLS, ms: 20000 }, 40000);
+      const r = await c.run(async (a) => { const sw = (await navigator.serviceWorker.ready).active; const ch = new MessageChannel(); return new Promise((ok) => { ch.port1.onmessage = (e) => ok(e.data); sw.postMessage({ t: 'medir', ...a }, [ch.port2]); }); }, { urls: URLS, ms: 9000 }, 40000);
       log('service worker:\n' + r.map((x) => '   ' + x.join(' · ')).join('\n'));
     }
     if (s) {
