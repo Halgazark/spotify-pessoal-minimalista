@@ -1,25 +1,27 @@
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i ordem
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i revisao-288
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i conferencia atualizacao revisao-285
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i +rev-chrome e2e
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i +rev-chrome repetidas situacoes:pasta situacoes:android
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i situacoes:telas inicio
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i fluxo
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i encarte modo-cd
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i ouvir-cd passagens
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i movimento caixa revisao-2812
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i verso estresse:300,41
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i segundo-plano letras navegar playlists
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i equalizador imagens nativo amigos
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i aparelhos
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i envio duas-copias
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i avancar
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i regressao-252
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i +rev-mostra regressao-252-extra
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i +rev-outros
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i +rev-misto 21a5f84aeef7f58bc22f70711cf7e7703e06f05c CELULAR aparelhos
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i +rev-misto 21a5f84aeef7f58bc22f70711cf7e7703e06f05c COMPUTADOR aparelhos
-testes e4a6038d0532b2b7427c59a0001e25f09ab7b646 i permissao.test sync.test library.test repetidas.test artwork.test letras.test retro.test curvas.test fluxo.test disco.test rotulos.test qr.test
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j conexao
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j ordem
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j revisao-288
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j conferencia atualizacao revisao-285
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j revisao-283 novidades-26 acentos timer interrupcao tags.test
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j +rev-chrome e2e
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j +rev-chrome repetidas situacoes:pasta situacoes:android
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j situacoes:telas inicio
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j fluxo
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j encarte modo-cd
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j ouvir-cd passagens
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j movimento caixa revisao-2812
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j verso estresse:300,41
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j segundo-plano
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j letras navegar playlists
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j equalizador imagens nativo amigos
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j aparelhos
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j envio duas-copias
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j avancar
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j regressao-252
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j +rev-mostra regressao-252-extra
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j +rev-outros
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j +rev-misto 21a5f84aeef7f58bc22f70711cf7e7703e06f05c CELULAR aparelhos
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j +rev-misto 21a5f84aeef7f58bc22f70711cf7e7703e06f05c COMPUTADOR aparelhos
+testes 71eb59645645be42dbc048004b5860fd3c071be8 j permissao.test sync.test library.test repetidas.test artwork.test letras.test retro.test curvas.test fluxo.test disco.test rotulos.test qr.test
