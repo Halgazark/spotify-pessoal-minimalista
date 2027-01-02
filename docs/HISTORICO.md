@@ -2514,4 +2514,6 @@ Até a 2.2.3, um toque no disco, que então saía da caixa, já punha o CD para 
 
 **Dá para voltar.** Nenhum dado novo guardado. Com um aparelho na 2.8.12, os dois se entendem.
 
-@@VERIFICACAO@@
+**Verificação.** Num Android 17 emulado, com um tablet no modo computador e a permissão negada, a 2.8.12 deu o mesmo relatório da pessoa. A 2.8.13 viu a falta em 0,1 s, os dois aparelhos disseram onde tocar, e as músicas vieram sozinhas 1,6 s depois de permitir. `tests/permissao.test.mjs` tem 76 verificações (na 2.8.12, 29 falham), `tests/conexao.mjs` ganhou 5 etapas (4 falham na 2.8.12), e `tests/rede.mjs` passou a imitar o Android como ele é e ganhou três cenários: os quatro do Android 17 falham na 2.8.12 e passam na 2.8.13, nas duas ordens.
+
+**O que não foi.** Os avisos de permissão do Chrome e do Android, que o emulador não mostra, e um tablet de verdade com a 2.8.13. Nenhum roteador de verdade que isole os aparelhos.

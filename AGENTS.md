@@ -853,7 +853,7 @@ Ao mexer em `candKind`, `noteCands`, `seek`, `path`, `netSummary`, `netWhy`, `wh
 node tests/conexao.mjs
 ```
 
-O que Ajustes diz quando a conexão direta não abre (1.9.9), em segundos: o par e a falha são de mentira, então não depende da rede nem de outro aparelho. Resultado atual: 11 etapas, num computador sem câmera nem microfone, num computador com a câmera negada e num celular: o texto de cada motivo, a Trilha do outro fora da tela, os botões que aparecem e os que não, os passos de "O que fazer" que valem em cada caso (cabendo na tela, abrindo no começo), o fone ligado que faz surgir "Permitir o microfone" (desde a 2.2.2, também quando o navegador não avisa do fone, com a conferência que só corre com Ajustes na tela), e "Copiar detalhes" sem nenhum endereço.
+O que Ajustes diz quando a conexão direta não abre (1.9.9), em segundos: o par e a falha são de mentira, então não depende da rede nem de outro aparelho. Resultado atual: 16 etapas, num computador sem câmera nem microfone, num computador com a câmera negada, num celular e num tablet no modo computador (a permissão do Android que falta ou pode faltar, 2.8.13): o texto de cada motivo, a Trilha do outro fora da tela, os botões que aparecem e os que não, os passos de "O que fazer" que valem em cada caso (cabendo na tela, abrindo no começo), o fone ligado que faz surgir "Permitir o microfone" (desde a 2.2.2, também quando o navegador não avisa do fone, com a conferência que só corre com Ajustes na tela), e "Copiar detalhes" sem nenhum endereço.
 
 ```bash
 node tests/amigos.mjs          # ou só alguns grupos: pacote, pagina, app

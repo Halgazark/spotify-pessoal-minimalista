@@ -1321,11 +1321,21 @@ Com `talvez`, o texto diz "Pode faltar", o estado continua "Conectando direto…
 
 `whyNow` mostra a falta da permissão sem esperar uma tentativa falhar, enquanto a conexão com aquele aparelho nunca abriu, ou abriu e depois falhou. `redes` e `caiu` vêm antes.
 
-**Reproduzido** no `tests/rede.mjs`: com o UDP e o TCP da rede local barrados na rede do celular, a 1.6.1 mostrava a tela e o relatório que a pessoa mandou. Com a 1.6.2, o aviso aparece, e as músicas chegam segundos depois de permitir.
+**Reproduzido** no `tests/rede.mjs`: com o UDP e o TCP da rede local barrados na rede do celular, a 1.6.1 mostrava a tela e o relatório que a pessoa mandou. Com a 1.6.2, o aviso aparece, e as músicas chegam segundos depois de permitir. Mas o teste barrava também as faixas de outras casas, e o Android não.
+
+**Visto num Android 17 emulado** (2 de janeiro de 2027: um tablet no modo computador, Chrome 149, permissão negada pelo `appops`, o computador como vizinho da mesma rede):
+
+| | 2.8.12 | 2.8.13 |
+| --- | --- | --- |
+| A conferência | `ok` em 1,5 s | `falta` em 0,1 s |
+| O relatório do computador sobre o tablet | "Android · rede: wifi · rede local: liberada", 240 tentativas sem resposta: o do relato da pessoa | "Android 17 · rede: wifi · rede local: falta a permissão do Android" |
+| O que as telas dizem | o Wi-Fi, ou dois roteadores | a permissão, e onde tocar, antes de a primeira tentativa falhar |
+| Depois de permitir nas configurações | as músicas vêm com **Sincronizar agora** | vêm sozinhas, em 1,6 s |
 
 **Limites:**
 
-@@LIMITES@@- Um roteador que recuse na hora, em nome deles, os endereços sem ninguém da própria rede passaria por falta da permissão. A conexão direta é tentada mesmo assim, e se abrir (`V.rede.works()`) o estado vira `ok`.
+- O emulador não mostra os avisos do Chrome e do Android: o Chrome dele é feito para o Android 16, e o sistema considera a permissão dada. Que o pedido da página faz o Chrome 159 perguntar foi lido no código, e não visto.
+- Um roteador que recuse na hora, em nome deles, os endereços sem ninguém da própria rede passaria por falta da permissão. A conexão direta é tentada mesmo assim, e se abrir (`V.rede.works()`) o estado vira `ok`.
 - Um navegador que não pergunte ao sistema o motivo do bloqueio deixa os pedidos esperando: a Trilha não sabe, e diz que pode faltar a permissão.
 - Numa rede sem um endereço de casa (`10.x`, `172.16` a `172.31` e `192.168.x`), ou em que o roteador não responde nem recusa, também não há prova.
 - Num Android antigo (16 ou antes), nada disso roda: a permissão não é exigida.
