@@ -346,13 +346,14 @@ await step('dois lugares, sem telas extras, e a caixa fechada, que devolve o dis
   ok(await p.locator('#fx-deck .cover').count() === 0 && (await p.locator('.cd-ink').textContent()).includes(album), 'rótulo no disco, foto na caixa');
   ok(await js(at => !V.player.isPlaying() && V.player.time() === at, position), 'alternar abas alterou o áudio');
   await tabs.first().tap();
-  // A caixa está no meio e fechada, sem a ponta do disco ao lado. Tocar em qualquer parte dela abre o encarte.
+  // A caixa está no meio e fechada, sem a ponta do disco ao lado. Tocar em qualquer parte dela é o mesmo que Ouvir (2.8.12).
   const r = await p.locator('[data-offset="0"]').boundingBox();
   ok(Math.abs(r.x + r.width / 2 - 195) < 1 && await js(() => [...document.querySelectorAll('.cd-case .cd-face')].every(el => !el.offsetWidth)), 'a caixa fechada, no meio: ' + JSON.stringify(r));
   await p.touchscreen.tap(r.x + r.width - 5, r.y + r.height / 2);
-  await p.locator('.cd-leaf').waitFor();
-  ok(!await js(() => V.player.isPlaying()), 'a borda da caixa abre o encarte, e não toca');
-  await shut();
+  await g.playing('Manhã de Domingo');
+  ok(await p.locator('#fx-deck > .fx-cd').isVisible() && !await p.locator('.cd-leaf').count() && await js(at => V.player.time() >= at, position), 'a borda da caixa também continua de onde a faixa parou');
+  await js(() => V.player.pause());
+  await g.back();
   await tap('load');
   await g.playing('Manhã de Domingo');
   ok(await p.locator('#fx-deck > .fx-cd').isVisible() && await js(at => V.player.time() >= at, position), 'Ouvir continua de onde a faixa parou');
@@ -587,7 +588,7 @@ await step('na estante, a ordem troca num toque e começa do primeiro CD dela, s
   };
   // Os CDs montados, da esquerda para a direita, com o do meio entre colchetes.
   const row = () => js(() => [...document.querySelectorAll('.cd-case')].sort((a, b) => a.dataset.offset - b.dataset.offset)
-    .map(b => b.getAttribute('aria-label').replace(/^Ver /, '').replace(/^(?:Ouvir |Ver no aparelho: )(.*)$/, '[$1]')).join('/'));
+    .map(b => b.getAttribute('aria-label').replace(/^(?:Ouvir |Ver no aparelho: )(.*)$/, '[$1]').replace(/^Ver /, '')).join('/'));
   await g.album(album, 0);
   await g.playing('Manhã de Domingo');
   const at = await js(() => [V.player.current, V.player.time()]);

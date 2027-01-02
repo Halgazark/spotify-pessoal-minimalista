@@ -27,9 +27,10 @@ async function group(label, opts, sizes) {
     await (g.touches ? p.touchscreen.tap(x, y) : p.mouse.click(x, y));
   };
   const shelf = (ctx) => js(async (ctx) => {
-    V.ui.settings.visual = 'encarte';
-    V.fluxo.show(true, { instant: true });
-    V.fluxo.visual('encarte');
+    if (!V.fluxo.on) {
+      V.ui.settings.visual = 'encarte';
+      V.fluxo.show(true, { instant: true });
+    }
     V.fluxo.encarte.pick(ctx, false);
     await V.u.sleep(60);
   }, ctx);
