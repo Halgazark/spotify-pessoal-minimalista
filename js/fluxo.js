@@ -80,6 +80,10 @@
     visual.setAttribute('aria-pressed', String(!shelf));
     kick();
   }
+  // Quem toca duas vezes depressa na caixa, em Ouvir ou no mini player quer uma coisa só: o segundo toque já cai em Tocando, e não
+  // pode agir no que houver ali (2.8.12).
+  let came = -1e9;
+  const echoed = () => performance.now() - came < 500;
   F.visual = (style) => {
     if (style === UI.settings.visual && !whole && !F.open) return;
     if (style === 'encarte') F.skip();
@@ -89,6 +93,7 @@
     if (F.open) F.rio.rise(false);
     UI.settings.visual = style;
     UI.saveSettings();
+    if (style === 'tocando') came = performance.now();
     showVisual();
     paintLyr();
     stir();
@@ -409,6 +414,7 @@
   // Sair com o CD no fim é tirar o fim da tela.
   F.skip = () => (P.waiting ? P.play() : P.rewind());
   document.addEventListener('click', (e) => {
+    if (e.detail > 1 && F.on && echoed()) return void (e.preventDefault(), e.stopPropagation());
     if (!P.waiting) return;
     const own = e.detail < 2 && e.target.closest('button, a, input, [role="link"]');
     if (own && !own.matches('#fx-play, #fx-visor')) return void setTimeout(F.skip);
@@ -517,7 +523,7 @@
   }
   deck.addEventListener('pointerdown', (e) => {
     if ((slide && slide.on) || mini() || e.button !== 0 || !e.isPrimary || e.target.closest('.cd-display')) return;
-    slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, track: P.current, on: false, dx: 0, dir: 0, hist: [], calm: wasIdle, touch: e.pointerType !== 'mouse' };
+    slide = { pid: e.pointerId, x: e.clientX, y: e.clientY, w: deck.clientWidth, track: P.current, on: false, dx: 0, dir: 0, hist: [], calm: wasIdle || echoed(), touch: e.pointerType !== 'mouse' };
   });
   deck.addEventListener('pointermove', (e) => {
     const s = slide;

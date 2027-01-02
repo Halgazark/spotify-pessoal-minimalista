@@ -180,7 +180,7 @@
   function back() {
     if (offReturn) {
       leave();
-      focus(page < 0 ? 'open' : page ? 'lyrics' : 'tracks');
+      focus(page < 0 ? 'box' : page ? 'lyrics' : 'tracks');
       return true;
     }
     if (book.hidden || page < 0) return false;
@@ -340,10 +340,10 @@
       if (b.tint !== tint) b.shade.style.setProperty('--tint', b.tint = tint);
       if (!dir) delete b.face.dataset.done; // o rótulo pode ser outro agora
       b.dataset.at = k;
-      b.dataset.book = d ? 'choose' : 'open';
+      b.dataset.book = d ? 'choose' : 'box';
       b.dataset.offset = d;
       b.tabIndex = d ? -1 : 0;
-      b.setAttribute('aria-label', (d ? 'Ver ' : 'Abrir o encarte de ') + label(a));
+      if (d) b.setAttribute('aria-label', 'Ver ' + label(a)); // o da caixa do meio diz se ela já toca (mark)
     }
     for (const b of old.values()) b.remove();
     if (trip) for (const b of stack.children) cast(b);
@@ -821,9 +821,10 @@
   function mark() {
     if (book.hidden || !current) return;
     if (page < 0) {
+      const on = loaded() && P.isOn();
+      center()?.setAttribute('aria-label', current.ids.length ? (on ? 'Ver no aparelho: ' : 'Ouvir ') + current.title : 'Adicionar músicas a ' + current.title);
       const b = $('#cd-caption [data-book="load"]', body);
       if (!b) return;
-      const on = loaded() && P.isOn();
       if (b.dataset.on === String(on)) return;
       b.dataset.on = on;
       b.innerHTML = on ? UI.eq(true) + 'Tocando' : icon('play') + 'Ouvir';
@@ -1214,6 +1215,13 @@
     offReturn = UI.onBack(back);
     $('#fx-play').focus({ preventScroll: true });
   }
+  // Um toque na caixa do meio é o mesmo que Ouvir (2.8.12, pedido da pessoa). Até a 2.8.11, abria o encarte, que agora é só do botão
+  // dele. Com a estante ainda andando, o toque a para nesta caixa: a pessoa não pôs para tocar um CD que só passava por ali.
+  function tapBox(e, at) {
+    here();
+    if (moving() && (goal !== at || Math.abs(goal - pos) > .15)) return glide(at);
+    return current.ids.length ? insert(e) : V.montar.open(current.a.id);
+  }
   function play(k) {
     if (current.ids[k] === P.current && UI.ctxOn(current.ctx)) P.toggle();
     else UI.playCtx(current.ctx, { index: k });
@@ -1412,6 +1420,7 @@
       case 'sort': return sortMenu(b, kind, () => renew(() => select(kind, null))); // a estante recomeça do primeiro CD da ordem nova
       case 'all': return everything();
       case 'choose': return glide(+b.dataset.at);
+      case 'box': return tapBox(e, +b.dataset.at);
       case 'open': case 'tracks': return turn(0);
       case 'lyrics': if (page > 0) return; return turn(Math.max(0, current.ids.indexOf(P.current)) + 1);
       case 'earlier': case 'later': return turn(page + (b.dataset.book === 'earlier' ? -1 : 1));

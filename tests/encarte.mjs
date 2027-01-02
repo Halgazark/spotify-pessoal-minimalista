@@ -58,7 +58,7 @@ await js(() => { V.player.seek(5); V.fluxo.show(true); });
 const playing = await js(() => V.player.current);
 await step('a Coleção só tem o que importa: uma fileira em cima, o CD com dois botões e o mini player', async () => {
   await until(() => document.querySelector('#fx-verso')?.textContent.includes('Abre a janela'), null, 'o verso no mini player');
-  const want = ['Coleção', 'Tocando', 'Ordenar (Título de A a Z)', 'Procurar', 'Interface Clássica', 'Mais opções', 'Abrir o encarte de ' + album, 'Tocando', 'Encarte', 'Abrir Tocando', 'Abre a janela, deixa o sol entrar', 'Pausar', 'Próxima'];
+  const want = ['Coleção', 'Tocando', 'Ordenar (Título de A a Z)', 'Procurar', 'Interface Clássica', 'Mais opções', 'Ver no aparelho: ' + album, 'Tocando', 'Encarte', 'Abrir Tocando', 'Abre a janela, deixa o sol entrar', 'Pausar', 'Próxima'];
   ok((await seen()).join() === want.join(), 'à vista: ' + (await seen()).join(' | '));
   const tops = await js(() => [...document.querySelectorAll('.fx-top button')].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
   ok(new Set(tops).size === 1, 'a fileira do alto se dividiu: ' + tops);
@@ -587,7 +587,7 @@ await step('na estante, a ordem troca num toque e começa do primeiro CD dela, s
   };
   // Os CDs montados, da esquerda para a direita, com o do meio entre colchetes.
   const row = () => js(() => [...document.querySelectorAll('.cd-case')].sort((a, b) => a.dataset.offset - b.dataset.offset)
-    .map(b => b.getAttribute('aria-label').replace(/^Ver /, '').replace(/^Abrir o encarte de (.*)$/, '[$1]')).join('/'));
+    .map(b => b.getAttribute('aria-label').replace(/^Ver /, '').replace(/^(?:Ouvir |Ver no aparelho: )(.*)$/, '[$1]')).join('/'));
   await g.album(album, 0);
   await g.playing('Manhã de Domingo');
   const at = await js(() => [V.player.current, V.player.time()]);
