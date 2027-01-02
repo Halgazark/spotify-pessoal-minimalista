@@ -27,20 +27,23 @@ fs.writeFileSync(site + '/index.html', idx.replace(/<script/, `<script>window.__
 fs.appendFileSync(site + '/sw.js', `
 self.addEventListener('message', (e) => { if (e.data && e.data.t === 'medir') e.waitUntil(Promise.all(e.data.urls.map(async (u) => { const t = performance.now(); let r; try { const ac = new AbortController(); const x = setTimeout(() => ac.abort(), e.data.ms); const q = await fetch(u, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ac.signal }); clearTimeout(x); r = 'respondeu ' + q.type; } catch (q) { r = q.name + ': ' + q.message; } return [u, Math.round(performance.now() - t), r]; })).then((r) => e.ports[0].postMessage(r))); });`);
 { const w = fs.readFileSync(site + '/sw.js', 'utf8'); fs.writeFileSync(site + '/sw.js', w.replace("(m[2] === '1' ? [] : [1])", '[2]')); log('sw.js:', w.includes("[] : [1])") ? 'o de agora, com o roteador em .2' : 'o de antes'); }
+// O que o tablet manda a 10.0.2.2 sai em 127.0.0.1 na máquina de fora: daqui vai para o endereço em que o Chromium do computador ouve.
+const MEU = spawnSync('bash', ['-c', "ip -4 route get 1.1.1.1 | grep -oP 'src \\K\\S+'"], { encoding: 'utf8' }).stdout.trim();
+log('computador em', MEU, spawnSync('sudo', ['iptables', '-t', 'nat', '-I', 'OUTPUT', '-d', '127.0.0.1', '-p', 'udp', '--dport', '1024:65535', '-j', 'DNAT', '--to-destination', MEU], { encoding: 'utf8' }).stderr);
 const srv = await startServer({ root: site, port: PORT, host: '0.0.0.0', board: true });
 
 const dir = '/tmp/musicas/Artista/Album';
 fs.mkdirSync(dir, { recursive: true });
 for (let i = 1; i <= 6; i++) { const n = 16000 * 3, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let k = 0; k < n; k++) b.writeInt16LE(Math.round((Math.random() * 2 - 1) * 3000), 44 + k * 2); fs.writeFileSync(`${dir}/0${i} - Faixa ${i}.wav`, b); }
 
-const br = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--allow-loopback-in-peer-connection'] });
+const br = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
 async function pc() {
   const ctx = await br.newContext();
   // Na rede do emulador, a máquina de fora é 10.0.2.2, e o que chega nela sai em 127.0.0.1. O convite do computador mostra
   // só esse endereço: para o Android, ele é um vizinho do mesmo Wi-Fi.
   await ctx.addInitScript(() => {
     const d = Object.getOwnPropertyDescriptor(RTCPeerConnection.prototype, 'localDescription');
-    Object.defineProperty(RTCPeerConnection.prototype, 'localDescription', { get() { const x = d.get.call(this); return x && { type: x.type, sdp: x.sdp.split('\r\n').filter((l) => !/^a=candidate/.test(l) || / 127\.0\.0\.1 \d+ typ host/.test(l)).join('\r\n').replaceAll(' 127.0.0.1 ', ' 10.0.2.2 ') }; } });
+    Object.defineProperty(RTCPeerConnection.prototype, 'localDescription', { get() { const x = d.get.call(this); return x && { type: x.type, sdp: x.sdp.split('\r\n').filter((l) => !/^a=candidate/.test(l) || / udp /i.test(l) && / (?!127\.)\d+\.\d+\.\d+\.\d+ \d+ typ host/.test(l)).map((l) => l.replace(/ (\d+\.\d+\.\d+\.\d+) (\d+) typ host/, ' 10.0.2.2 $2 typ host')).join('\r\n') }; } });
   });
   const p = await ctx.newPage();
   await p.goto(`http://127.0.0.1:${PORT}/`);
@@ -123,6 +126,7 @@ for (const estado of estados) {
       await sleep(2500);
     }
     log('navegador', JSON.stringify(await c.run(async () => ({ ua: navigator.userAgent, plat: navigator.userAgentData?.platform, mobile: navigator.userAgentData?.mobile, marcas: navigator.userAgentData?.brands, alta: await navigator.userAgentData?.getHighEntropyValues(['platformVersion', 'model', 'fullVersionList', 'formFactors']), android: V.u.ANDROID, kind: V.u.kind(), tela: [screen.width, screen.height], controla: !!navigator.serviceWorker.controller, rede: { ver: V.rede.ver, os: V.rede.os, browser: V.rede.browser, state: V.rede.state, site: V.rede.site } }))));
+    log('endereços que o navegador mostra:', await c.run(() => new Promise((ok) => { const pc = new RTCPeerConnection(), l = []; pc.onicecandidate = (e) => (e.candidate ? l.push(e.candidate.candidate) : ok(l.join(' | '))); pc.createDataChannel('x'); pc.setLocalDescription(); setTimeout(ok, 4000, l.join(' | ') + ' (sem fim)'); })));
     // 1. a conferência do app, três vezes
     for (let i = 0; i < 3; i++) log('check', JSON.stringify(await c.run(async () => { const t = performance.now(); const st = await V.rede.check(); return { st, ms: V.rede.ms, levou: Math.round(performance.now() - t), conta: V.rede.report() }; })));
     // 2. cada endereço, pelo service worker, com o erro de verdade

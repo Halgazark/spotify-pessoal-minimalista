@@ -1,5 +1,6 @@
-# rodada 4: testes do rascunho, e os novos com o js da main (têm de falhar)
-teste claude/trilha-2813 rede
-teste claude/trilha-2813 JS=main rede:android17,android17-recusa,android17-conecta,android17-mudo conexao
-teste claude/trilha-2813 permissao.test sync.test conexao duas-copias
-teste claude/trilha-2813 aparelhos nativo envio
+# rodada 5: como a 3, com o caminho até o computador e a leitura do endereço corrigidos
+android 37 negada APARELHO=pixel_tablet FORCAR=1 MODO=computador ANTES=1
+android 37 negada APARELHO=pixel_tablet FORCAR=1 MODO=computador REF=claude/trilha-2813
+android 37 negada APARELHO=pixel_6 FORCAR=1 REF=claude/trilha-2813 TOCAR=1
+android 37 permitida APARELHO=pixel_tablet FORCAR=1 MODO=computador REF=claude/trilha-2813
+teste claude/trilha-2813 rede:hotspot,cabo,android17-conecta,android17-mudo
