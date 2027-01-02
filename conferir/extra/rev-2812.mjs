@@ -153,6 +153,14 @@ async function group(label, opts) {
       ok(text === 'Nada para tocar aqui.', `${item}: “${text}”`);
     }
   });
+  await step('o atalho do ícone do app, com uma janela aberta, mostra a tela pedida, e não a deixa por baixo', async () => {
+    await js(() => (V.ui.go('inicio'), void V.eqTela.open('l:songs')));
+    await until(() => document.querySelector('.scrim'), null, 'a janela da equalização');
+    await js(() => V.pwa.launch({ targetURL: location.origin + '/#curtidas' }));
+    await until(() => V.ui.route.v === 'curtidas', null, 'a tela de Curtidas');
+    await wait(200);
+    ok(!(await p.locator('.scrim').count()), 'a janela continua por cima de Curtidas');
+  });
   await step('pelo teclado, o foco não se perde: “Mostrar outras” e o + das sugestões, e o artista em Tocando', async () => {
     const where = () => js(() => { const a = document.activeElement; return a === document.body ? '' : a.dataset.mt || a.dataset.book || a.id || a.tagName; });
     await js(() => V.ui.go({ v: 'playlist', id: V.lib.createPlaylist('Com sugestões', [...V.lib.tracks.keys()].slice(0, 2)).id }));

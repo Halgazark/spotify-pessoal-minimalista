@@ -27,9 +27,10 @@ async function group(label, opts, sizes) {
     await (g.touches ? p.touchscreen.tap(x, y) : p.mouse.click(x, y));
   };
   const shelf = (ctx) => js(async (ctx) => {
-    V.ui.settings.visual = 'encarte';
-    V.fluxo.show(true, { instant: true });
-    V.fluxo.visual('encarte');
+    if (!V.fluxo.on) {
+      V.ui.settings.visual = 'encarte';
+      V.fluxo.show(true, { instant: true });
+    }
     V.fluxo.encarte.pick(ctx, false);
     await V.u.sleep(60);
   }, ctx);
@@ -69,9 +70,9 @@ async function group(label, opts, sizes) {
     for (const title of ['Janela Aberta', 'Café Lunar']) {
       await shelf(await of(title));
       const [x, y] = await box();
-      if (g.touches) for (let i = 0; i < 2; i++) {
-        await g.touch('touchStart', x, y);
-        await g.touch('touchEnd', 0, 0);
+      if (g.touches) for (let from = Date.now(), i = 0; i < 2; i++) {
+        await g.touch('touchStart', x, y, from + i * 120); // a hora que cada toque diz ter: numa máquina lenta, o ritmo é o mesmo
+        await g.touch('touchEnd', 0, 0, from + i * 120 + 30);
         await wait(60);
       } else await p.mouse.dblclick(x, y);
       await until((t) => na().visual === 'tocando' && na().de === t, title, 'ir para Tocando com ' + title);
@@ -124,6 +125,27 @@ async function group(label, opts, sizes) {
     });
     const now = await see();
     ok(r.seen === r.at + 1 && r.end === r.seen && now.visual === 'encarte' && now.toca === was, say({ ...r, ...now, was }));
+  });
+  await step('arrastar a caixa passa os CDs, sem tocar nenhum, mesmo se ela volta para o lugar', async () => {
+    const was = (await see()).toca;
+    for (const far of [28, 180]) {
+      const [x, y] = await box();
+      const at = await js(() => +caixa().dataset.at);
+      const way = at ? 1 : -1;
+      if (g.touches) await g.swipe(x, y, x + way * far, y, { hold: 120 });
+      else {
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.mouse.move(x + way * far, y, { steps: 8 });
+        await wait(120);
+        await p.mouse.up();
+      }
+      await wait(400);
+      await box();
+      const now = await see();
+      const to = await js(() => +caixa().dataset.at);
+      ok(now.toca === was && now.visual === 'encarte' && !now.encarte && (far < 60 ? to === at : to !== at), `${far} px: ` + say({ ...now, was, at, to }));
+    }
   });
   await step('a caixa vizinha só vem para o meio, e quem chegou ao meio já pode tocar', async () => {
     const was = (await see()).toca;

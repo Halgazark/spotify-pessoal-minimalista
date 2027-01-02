@@ -1,7 +1,5 @@
-testes b0ad0fc394335ed87f03b5aff2892ecd298d686d c6 revisao-2812 navegar playlists
-testes b0ad0fc394335ed87f03b5aff2892ecd298d686d c6 +rev-chrome e2e
-testes b0ad0fc394335ed87f03b5aff2892ecd298d686d c6 situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste
-testes b0ad0fc394335ed87f03b5aff2892ecd298d686d c6 situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
-testes b0ad0fc394335ed87f03b5aff2892ecd298d686d c6 situacoes:telas inicio
-testes b0ad0fc394335ed87f03b5aff2892ecd298d686d c6 avancar movimento
-testes b0ad0fc394335ed87f03b5aff2892ecd298d686d c6 estresse:300,41 revisao-288
+testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha +rev-2812
+testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha +rev-caixa
+testes 4889842f7e70342aa84b13b58471e2fa4309a493 c7 +rev-varre3
+testes 4889842f7e70342aa84b13b58471e2fa4309a493 c7 +rev-varre2
+testes 4889842f7e70342aa84b13b58471e2fa4309a493 c7 movimento caixa revisao-2812
