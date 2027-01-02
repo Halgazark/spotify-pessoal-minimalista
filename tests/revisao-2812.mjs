@@ -108,21 +108,26 @@ async function group(label, opts) {
     ok(!is.whole && is.visual === 'encarte' && (await js(() => !document.querySelector('#fx-book').hidden)), say(is));
   });
   await js(() => V.fluxo.show(false));
-  await step('na Clássica, dois toques depressa num álbum abrem a página dele, sem tocar nem abrir outra coisa', async () => {
+  await step('na Clássica, dois toques depressa num álbum ou num artista abrem a página dele, sem tocar nem abrir outra coisa', async () => {
     await g.album('Maré Mansa', 1);
     await g.playing();
     const was = await js(() => V.player.current);
     const bad = [];
-    for (let i = 0; i < 4; i++) {
-      await js(() => V.ui.go('albuns'));
-      await until(() => document.querySelectorAll('#view .card .c-link').length > 3, null, 'os álbuns');
-      await wait(300);
-      const id = await js((i) => document.querySelectorAll('#view .card .c-link')[i].dataset.id, i);
-      await twice(...(await mid('#view .card .c-link', i)));
-      await wait(500);
-      const is = await js(() => ({ toca: V.player.current, tela: V.ui.route.v, id: V.ui.route.id }));
-      if (is.toca !== was || is.tela !== 'album' || is.id !== id) bad.push(`o ${i + 1}º: ${is.toca !== was ? 'tocou outra música' : 'foi para ' + is.tela}`);
-    }
+    for (const [list, page] of [['albuns', 'album'], ['artistas', 'artista']])
+      for (let i = 0; i < 5; i++) {
+        await js((list) => V.ui.go(list), list);
+        await until((page) => document.querySelectorAll(`#view .card .c-link[data-go="${page}"]`).length > 4, page, 'os cartões');
+        const id = await js((i) => {
+          const b = document.querySelectorAll('#view .card .c-link')[i];
+          b.scrollIntoView({ block: 'center', behavior: 'instant' });
+          return b.dataset.id;
+        }, i);
+        await wait(300);
+        await twice(...(await mid('#view .card .c-link', i)));
+        await wait(500);
+        const is = await js(() => ({ toca: V.player.current, tela: V.ui.route.v, id: V.ui.route.id }));
+        if (is.toca !== was || is.tela !== page || is.id !== id) bad.push(`${page} ${i + 1}: ${is.toca !== was ? 'tocou outra música' : 'foi para ' + is.tela}`);
+      }
     ok(!bad.length, bad.join(', '));
   });
   await step('o botão que continua no lugar recebe todos os toques: próxima, voltar e tirar da fila', async () => {

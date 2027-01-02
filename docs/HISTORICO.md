@@ -2470,7 +2470,7 @@ Até a 2.2.3, um toque no disco, que então saía da caixa, já punha o CD para 
 
 | O que acontecia | O que era | Agora |
 | --- | --- | --- |
-| No celular, dois toques rápidos num álbum da Clássica tocavam uma música dele, ou abriam a página do artista | O primeiro abria a página, e o segundo caía no que apareceu embaixo do dedo | O segundo é do álbum, e não faz nada na página |
+| No celular, dois toques rápidos num álbum ou num artista da Clássica tocavam uma música dele, ou abriam outra página | O primeiro abria a página, e o segundo caía no que apareceu embaixo do dedo | O segundo é do cartão, e não faz nada na página |
 | No Modo CD, dois toques rápidos no verso levavam a música para outro ponto (de 6 para 33 segundos, no teste) | O mesmo: o segundo caía numa linha da letra inteira | A letra abre, e a música continua onde estava |
 | Com a letra inteira aberta, vinha uma música sem letra, e o disco aparecia parado, com a música tocando | O giro perguntava se a pessoa tinha aberto a letra, e não se ela estava à vista | O disco gira |
 | No mesmo caso, o CD seguinte entrava num corte, e o fim do CD não aparecia no aparelho | A mesma pergunta errada, em mais três lugares | Troca como sempre, e **Tocar de novo** aparece |

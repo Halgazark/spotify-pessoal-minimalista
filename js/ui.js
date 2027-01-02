@@ -35,7 +35,11 @@
   // álbum tocavam uma música da página dele, e dois no verso levavam a música para outro ponto (2.8.12). Nesse caso ele não faz nada.
   // Um botão que continua ali recebe os dois, mesmo redesenhado, e o que tomou o lugar dele com o mesmo nome também: as setas de
   // voltar, uma tela depois da outra.
-  const partOf = (el) => el.closest('button, a, input, select, label, summary, [data-act], [data-go], .tr, .mt-r') || el;
+  // Com o dedo, o nome do artista numa linha é a linha inteira (List): sem isto, ele teria o mesmo nome que o cartão do artista.
+  const partOf = ({ target: el, pointerType }) => {
+    const part = el.closest('button, a, input, select, label, summary, [data-act], [data-go], .tr, .mt-r') || el;
+    return (pointerType !== 'mouse' && part.matches('.tr a') && part.closest('.tr')) || part;
+  };
   const nameOf = (el) => {
     const { act, key = '', go, id = '', book, mt, grp } = el.dataset;
     if (act) return act + key;
@@ -52,13 +56,13 @@
     const since = s && e.timeStamp - s.t;
     if (!s || since > 500 || !(e.detail > 1 || e.type === 'pointerdown' || (e.pointerType === 'touch' && since < 350)) || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 24 || !(e.target instanceof Element)) return false;
     const top = document.elementFromPoint(s.x, s.y);
-    const el = partOf(e.target);
+    const el = partOf(e);
     return !(top && s.el.contains(top)) && nameOf(el) !== s.name && !(s.label && el.ariaLabel === s.label);
   }
   addEventListener('click', (e) => {
     if (!e.detail || !e.isTrusted || !(e.target instanceof Element)) return; // do teclado, de um leitor de tela ou de um script
     if ((lost = stray(e))) return void (e.preventDefault(), e.stopImmediatePropagation());
-    const el = partOf(e.target);
+    const el = partOf(e);
     tapped = { el, name: nameOf(el), label: el.ariaLabel, x: e.clientX, y: e.clientY, t: e.timeStamp };
   }, true);
   addEventListener('dblclick', (e) => lost && e.stopImmediatePropagation(), true); // o navegador o manda junto com o segundo
