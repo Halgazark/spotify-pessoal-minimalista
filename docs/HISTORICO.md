@@ -2497,7 +2497,7 @@ Até a 2.2.3, um toque no disco, que então saía da caixa, já punha o CD para 
 
 **O que mudou**
 
-- **A conferência e o pedido usam a rede daqui.** A página descobre o endereço do aparelho, e o `sw.js` bate no roteador e nos vizinhos. Tudo recusado na hora: falta. Um recusa e outro espera: a rede respondeu, liberada.
+- **A conferência e o pedido usam a rede daqui.** A página descobre o endereço do aparelho, e o `sw.js` bate no roteador e nos vizinhos. Tudo recusado na hora: falta. Um recusa e outros esperam: a rede respondeu, liberada.
 - **Sem prova, a Trilha não diz "liberada".** Diz que **pode faltar**, nos dois aparelhos, e oferece o botão. Se uma conexão direta já abriu com aquele aparelho, o motivo é outro, e ela não suspeita da permissão.
 - **O tablet sabe que é um Android 17.** No modo computador, a página só sabe que é um Linux; o service worker sabe a versão.
 - **A pergunta vem ao ler o código.** Quem conecta um aparelho pela primeira vez vê os avisos do Chrome e do Android ali, antes de a primeira tentativa falhar. Com a permissão dada, nada aparece.
@@ -2514,6 +2514,6 @@ Até a 2.2.3, um toque no disco, que então saía da caixa, já punha o CD para 
 
 **Dá para voltar.** Nenhum dado novo guardado. Com um aparelho na 2.8.12, os dois se entendem.
 
-**Verificação.** Num Android 17 emulado, com um tablet no modo computador e a permissão negada, a 2.8.12 deu o mesmo relatório da pessoa. A 2.8.13 viu a falta em 0,1 s, os dois aparelhos disseram onde tocar, e as músicas vieram sozinhas 1,6 s depois de permitir. `tests/permissao.test.mjs` tem 76 verificações (na 2.8.12, 29 falham), `tests/conexao.mjs` ganhou 5 etapas (4 falham na 2.8.12), e `tests/rede.mjs` passou a imitar o Android como ele é e ganhou três cenários: os quatro do Android 17 falham na 2.8.12 e passam na 2.8.13, nas duas ordens.
+**Verificação.** Num Android 17 emulado, com um tablet no modo computador e a permissão negada, a 2.8.12 deu o mesmo relatório da pessoa. A 2.8.13 viu a falta em 0,1 s, os dois aparelhos disseram onde tocar, e as músicas vieram sozinhas 1,6 s depois de permitir. Com a permissão dada, nenhum aviso apareceu. `tests/permissao.test.mjs` tem 78 verificações (na 2.8.12, 32 falham), `tests/conexao.mjs` ganhou 5 etapas (4 falham na 2.8.12), e `tests/rede.mjs` passou a imitar o Android como ele é e ganhou três cenários: os quatro do Android 17 falham na 2.8.12 e passam na 2.8.13, nas duas ordens.
 
 **O que não foi.** Os avisos de permissão do Chrome e do Android, que o emulador não mostra, e um tablet de verdade com a 2.8.13. Nenhum roteador de verdade que isole os aparelhos.

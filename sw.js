@@ -287,7 +287,8 @@ async function answer(req, net, wait) {
 //   'falta'  todos recusados na hora, duas vezes, com a internet funcionando (em ms milissegundos). Com a permissão, um
 //            endereço sem ninguém deixa o pedido esperando uns 3 segundos;
 //   'ok'     alguém atendeu; ou, duas vezes, um recusou na hora (o roteador, quase sempre) e outro ficou à espera. Sem a
-//            permissão, todos terminam iguais: se um é diferente, foi a rede que respondeu;
+//            permissão, todos terminam iguais: se um é diferente, foi a rede que respondeu. Na segunda vez, os vizinhos
+//            são outros: o sistema ainda procura os da primeira, e desiste deles no meio da segunda;
 //   ''       não dá para saber: sem internet, sem o endereço daqui, ou ninguém atendeu nem recusou. Esperar não prova
 //            nada: um navegador que não pergunta o motivo ao sistema também fica esperando. Com mute, foi isso que
 //            aconteceu: para quem acabou de ver a falta nesta mesma rede, é sinal de que a permissão chegou.
@@ -313,24 +314,26 @@ async function androidVersion() {
 async function lanState(me) {
   const m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.(\d{1,3})$/.exec(me || '');
   if (!m || navigator.onLine === false) return { st: '' };
-  // Os vizinhos são do mesmo bloco de 8 endereços: dentro da rede também quando ela é pequena (o hotspot de um iPhone tem 16).
-  const near = [0, 1, 2, 3, 4, 5, 6, 7].map((x) => +m[2] ^ x).filter((n) => n !== +m[2] && n > 1 && n < 255);
-  const hosts = [...(m[2] === '1' ? [] : [1]), ...near].map((n) => `${m[1]}.${n}`);
+  // Os vizinhos são do mesmo bloco de 16 endereços: dentro da rede também quando ela é pequena (o hotspot de um iPhone).
+  const near = (from) => Array.from({ length: 8 }, (_, i) => +m[2] ^ (from + i)).filter((n) => n !== +m[2] && n > 1 && n < 255).map((n) => `${m[1]}.${n}`);
+  const hosts = [...(m[2] === '1' ? [] : [`${m[1]}.1`]), ...near(0)];
   const first = await knock(hosts);
   if (first === 'ok') return { st: 'ok' };
   if (!first.length) return { st: '', mute: true };
-  if (first.length === hosts.length)
-    try {
-      await fetch('manifest.json', { cache: 'no-store' });
-    } catch {
-      return { st: '' };
-    }
+  if (first.length < hosts.length) {
+    const others = near(8).filter((h) => !first.includes(h));
+    const again = await knock([...first, ...others]);
+    return { st: again === 'ok' || (first.some((h) => again.includes(h)) && others.some((h) => !again.includes(h))) ? 'ok' : '' };
+  }
+  try {
+    await fetch('manifest.json', { cache: 'no-store' });
+  } catch {
+    return { st: '' };
+  }
   const t0 = performance.now();
   const again = await knock(hosts);
   if (again === 'ok') return { st: 'ok' };
-  const both = hosts.filter((h) => first.includes(h) && again.includes(h));
-  if (both.length === hosts.length) return { st: 'falta', ms: Math.round(performance.now() - t0) };
-  return { st: both.length && hosts.some((h) => !first.includes(h) && !again.includes(h)) ? 'ok' : '' };
+  return again.length === hosts.length ? { st: 'falta', ms: Math.round(performance.now() - t0) } : { st: '' };
 }
 
 // Bate em cada endereço: 'ok' se alguém atendeu; senão, os que recusaram antes de PATIENCE.

@@ -56,7 +56,17 @@ function worker(net, { onLine = true, site = async () => ({ ok: true }) } = {}) 
 const ME = { t: 'rede-local', me: '192.168.7.23' };
 const inside = (h) => h.startsWith('192.168.7.');
 const denied = (h, n, signal) => (inside(h) ? refused() : hang(signal));
-const allowed = (h, n, signal) => (h === '192.168.7.1' ? refused() : hang(signal)); // o roteador recusa, e não há mais ninguém
+// Com a permissão: o roteador recusa (ou atende), e não há mais ninguém. O sistema procura um endereço vazio por uns 2,3 s, e
+// todos os pedidos que esperam por ele terminam juntos: um pedido novo ao mesmo endereço pega a procura no meio (também medido).
+const allowed = (search = {}) => (h, n, signal) => {
+  if (h === '192.168.7.1') return refused();
+  const now = Date.now();
+  if (!(search[h] > now)) search[h] = now + 2300;
+  return new Promise((_, no) => {
+    const t = setTimeout(no, search[h] - now, new TypeError('Failed to fetch'));
+    signal.addEventListener('abort', () => (clearTimeout(t), no(new Error('AbortError'))));
+  });
+};
 const swTests = [
   async () => {
     const w = worker(denied);
@@ -70,9 +80,14 @@ const swTests = [
     eq([w.asked.filter((h) => h !== 'site' && !inside(h)), w.asked.includes('192.168.7.23')], [[], false], 'sw: só bate na rede daqui, e nunca no próprio aparelho');
   },
   async () => {
-    const w = worker(allowed);
+    const w = worker(allowed());
     eq((await w.ask(ME)).st, 'ok', 'sw: o roteador recusa e um vizinho espera: a rede respondeu, liberada');
     eq(w.asked.includes('site'), false, 'sw: liberada, não precisa conferir a internet');
+    eq([(await w.ask(ME)).st, (await w.ask(ME)).st], ['ok', 'ok'], 'sw: e diz o mesmo nas conferências seguintes');
+  },
+  async () => {
+    const slow = worker((h, n, signal) => (h === '192.168.7.19' && n === 1 ? hang(signal) : refused()));
+    eq((await slow.ask(ME)).st, '', 'sw: sem a permissão, uma recusa que demorou não vale por liberada');
   },
   async () => {
     const w = worker((h, n, signal) => hang(signal));

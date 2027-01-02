@@ -705,7 +705,7 @@ Versão 1.2. O mesmo código vira app no Android, no iPhone, no Windows, no macO
 - **Por que rede primeiro:** com internet, a versão nova aparece sozinha na próxima abertura. Sem internet, o app abre com os arquivos da última visita.
 - **Pedidos de fora** (outro endereço) e o que não é `GET` passam direto, sem cópia.
 - **Servidor que troca `/index.html` por `/`** (o Cloudflare Pages, por exemplo, troca `/about/index.html` por `/about/`): a primeira visita não passa pelo service worker, então o endereço do app ainda não tem cópia própria. Sem internet, entra a cópia do `index.html`, que veio de um redirecionamento e fica marcada assim no cache. O navegador recusa uma resposta redirecionada ao abrir uma página, e o app não abria (`net::ERR_FAILED`). Por isso `saved()` entrega essas cópias, nas navegações, como uma resposta nova com o mesmo conteúdo. O teste de ponta a ponta simula esse servidor, com o app numa subpasta (`/__redir/`).
-- **A pergunta `rede-local`** (1.6.2): a página manda `{ t: 'rede-local', near }` com uma porta de `MessageChannel`, e o `sw.js` responde por ela se o sistema deixa falar com a rede local (`lanState`, 16.12). Um service worker mais antigo não conhece a mensagem e não responde: quando o novo assume (`controllerchange`), a página pergunta de novo.
+- **A pergunta `rede-local`** (1.6.2): a página manda `{ t: 'rede-local', me }` (o endereço dela na rede, desde a 2.8.13) com uma porta de `MessageChannel`, e o `sw.js` responde por ela se o sistema deixa falar com a rede local (`lanState`, 16.12). Um service worker mais antigo não conhece a mensagem e não responde: quando o novo assume (`controllerchange`), a página pergunta de novo.
 - **Lista `SHELL`:** todo arquivo do app. O teste de ponta a ponta compara a lista com `index.html`, `manifest.json`, `css/`, `js/`, `fonts/` e `icons/` e falha se faltar ou sobrar algo.
 
 ### 13.3 Manifesto (`manifest.json`)
@@ -1282,10 +1282,10 @@ As faixas de outras casas saem pelo roteador, como a internet, e o sistema não 
 **A conferência** (`lanState`, no `sw.js`; `V.rede.check()`, em `js/rede.js`), desde a 2.8.13:
 
 1. A página descobre o endereço daqui (`locate`): uma `RTCPeerConnection` de descarte, sem servidor e sem falar com ninguém. No Android, ela o mostra sem permissão nenhuma. Serve também o que a conexão de verdade já viu (`saw`). Um endereço da operadora ou de uma VPN não conta: o custo que o Chromium escreve no candidato os entrega, como em `atHome` (16.14). Sem a câmera permitida, o Chrome do Android escreve 999, "não sei", no do Wi-Fi.
-2. `knock(hosts)` pede `https://<endereço>/` ao roteador (`.1`) e aos vizinhos do mesmo bloco de 8 endereços, que são da rede também num hotspot pequeno (o do iPhone tem 16), e espera até 1,5 s (`PATIENCE`).
+2. `knock(hosts)` pede `https://<endereço>/` ao roteador (`.1`) e a vizinhos do mesmo bloco de 16 endereços, que são da rede também num hotspot pequeno (o de um iPhone), e espera até 1,5 s (`PATIENCE`).
 3. **Algum atendeu:** `ok`.
 4. **Todos recusados:** confere a internet, com um pedido do `manifest.json` ao próprio site (sem internet, `''`), e bate de novo. Recusados outra vez: `falta`, com o tempo da recusa em `ms`. Com a permissão, um endereço sem ninguém não recusa: espera uns 3 segundos.
-5. **Uns recusaram e outros esperam, nas duas vezes:** `ok`. Sem a permissão, todos terminam iguais; se um é diferente, foi a rede que respondeu.
+5. **Uns recusaram e outros esperam, nas duas vezes:** `ok`. Sem a permissão, todos terminam iguais; se um é diferente, foi a rede que respondeu. Na segunda vez, batem nos que recusaram e em **outros** vizinhos: o sistema procura um endereço vazio por uns 2,3 s, um pedido novo pega essa procura no meio, e os da primeira vez pareceriam recusar.
 6. **Ninguém atendeu nem recusou:** `''`, com `mute`. Esperar não prova nada, a não ser que a falta tenha sido vista antes, com este mesmo endereço: se a rede deixou de recusar, a permissão chegou, e o estado vira `ok`.
 
 `V.rede.check()` só pergunta num Android 17 ou mais novo, ou de versão que o navegador não diz (`gated`), fora do 4G, numa cópia ativa e enquanto nenhuma conexão direta abriu nesta rede (`proven`). Quem a chama: `S.start` (com um aparelho conectado), `addPair`, o fim de uma sessão que não abriu, a volta à página e a troca de rede.
