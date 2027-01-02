@@ -1,6 +1,3 @@
-testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha +rev-caixa
-testes f8d213f59ea13683de976ad9350d137731cde638 c1 caixa
-testes f8d213f59ea13683de976ad9350d137731cde638 c1 encarte modo-cd
-testes f8d213f59ea13683de976ad9350d137731cde638 c1 fluxo
-testes f8d213f59ea13683de976ad9350d137731cde638 c1 ouvir-cd passagens
-testes f8d213f59ea13683de976ad9350d137731cde638 c1 movimento situacoes:telas
+testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha +rev-duplo
+testes cfd37c36eeb7c148ee823abf0f0324da49ff25fe c2 caixa
+testes cfd37c36eeb7c148ee823abf0f0324da49ff25fe c2 encarte
