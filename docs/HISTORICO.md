@@ -2452,3 +2452,39 @@ No Firefox e no WebKit do Playwright, `movimento` passou nas 11 etapas que não 
 **Verificação.** Filmes de cada caminho até a Coleção, de cada tela em que ele aparece, no celular e no computador, na 2.8.10 e nesta. `tests/movimento.mjs` ganhou uma etapa, que falha na 2.8.10: o nome do artista em Tocando e na letra, a saída de "A seguir", a troca do CD do meio e a volta a todos com ele parado.
 
 **O que não foi.** Um celular de verdade e um iPhone.
+
+## Versão 2.8.12
+
+**O pedido.** "Procure por erros e mais problemas no trilha, além disso eu gostaria de que quando eu clicasse no cd ele começasse a tocar, ou fosse para 'tocando' e não abrisse o encarte. No caso da embalagem do CD."
+
+**A caixa toca.** Na Coleção, um toque na caixa do meio é o mesmo que **Ouvir**: o CD toca da primeira música, com a cena da caixa que se abre, e a tela vai para **Tocando**. Se ele já é o do aparelho, tocando ou em pausa, a tela só vai para lá, sem recomeçar. O encarte ficou no botão **Encarte**, à vista em todas as telas, também para playlists, Curtidas e Mix do dia. As decisões, que ela não precisou tomar:
+
+- **As caixas vizinhas continuam só a vir para o meio.** O pedido falava de abrir o encarte, e só a do meio abria.
+- **Com a estante ainda andando, o toque só a para.** Quem freia a estante com o dedo não escolheu aquele CD para ouvir.
+- **Uma playlist vazia** leva à janela de pôr músicas nela, porque não há o que tocar.
+- **Voltar**, de Tocando, dá na estante, na mesma caixa.
+
+Até a 2.2.3, um toque no disco, que então saía da caixa, já punha o CD para tocar. Ele tinha saído com a caixa que abre (2.3).
+
+**O que a busca achou.** Cada um visto na 2.8.11, antes de mudar qualquer coisa.
+
+| O que acontecia | O que era | Agora |
+| --- | --- | --- |
+| No celular, dois toques rápidos num álbum da Clássica tocavam uma música dele, ou abriam a página do artista | O primeiro abria a página, e o segundo caía no que apareceu embaixo do dedo | O segundo é do álbum, e não faz nada na página |
+| No Modo CD, dois toques rápidos no verso levavam a música para outro ponto (de 6 para 33 segundos, no teste) | O mesmo: o segundo caía numa linha da letra inteira | A letra abre, e a música continua onde estava |
+| Com a letra inteira aberta, vinha uma música sem letra, e o disco aparecia parado, com a música tocando | O giro perguntava se a pessoa tinha aberto a letra, e não se ela estava à vista | O disco gira |
+| No mesmo caso, o CD seguinte entrava num corte, e o fim do CD não aparecia no aparelho | A mesma pergunta errada, em mais três lugares | Troca como sempre, e **Tocar de novo** aparece |
+| A letra aberta pelo mini player, na Coleção, voltava sozinha por cima dela, músicas depois | A letra inteira ficava "aberta" à espera da próxima que tivesse uma | Na Coleção, ela não volta. Em Tocando, sim |
+| "Tocar a seguir" e "Adicionar à fila" numa playlist vazia diziam que deu certo | O aviso não olhava se havia música | "Nada para tocar aqui." |
+| Um atalho do ícone do app (Curtidas, Buscar) com uma janela aberta trocava a tela por baixo dela | Só o atalho que chega pelo endereço fechava as janelas | A janela fecha, e a tela pedida aparece |
+| Pelo teclado, "Mostrar outras", o + das sugestões e o nome do artista em Tocando perdiam o foco | Os botões da sugestão não eram reconhecidos ao redesenhar; o link sumia com a tela | O foco fica no botão, ou na caixa do CD |
+
+**O segundo toque** vale para o app inteiro (`stray`, em `ui.js`; as contas estão em `docs/ARQUITETURA.md`, 6.1). Um botão que continua no lugar recebe todos: dois toques em Próxima andam duas músicas, e duas setas de voltar, uma tela depois da outra, voltam duas.
+
+**Como foi a busca.** Os arquivos da tela, lidos de novo a partir do que a 2.8.10 e a 2.8.11 mudaram; e três robôs, no celular e no computador simulados: um aperta cada botão de cada tela, outro abre cada menu e cada janela, e o terceiro compara um toque com dois em cada botão. Eles procuram erros no console, textos quebrados, botões sem nome, a tela andando de lado, camadas que sobram e o foco perdido.
+
+**Dá para voltar.** Nenhum dado novo.
+
+**Verificação.** `tests/caixa.mjs` (18 etapas) e `tests/revisao-2812.mjs` (18) são novas; na 2.8.11, só passam as etapas do que já era assim. Em `tests/encarte.mjs`, duas etapas passaram a esperar o que o toque na caixa faz agora. Nos testes, o dedo do robô espera 0,4 s antes de tocar em outro botão no mesmo ponto da tela (`fingers`, em `tests/navegador.mjs`): mais depressa do que isso, é o segundo de dois toques.
+
+**O que não foi.** Um celular de verdade e um iPhone.
