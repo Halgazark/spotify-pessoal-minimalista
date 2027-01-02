@@ -106,8 +106,10 @@
           const c = e.candidate;
           if (!c) return end();
           const p = String(c.candidate).split(/\s+/);
-          const cost = +p[p.indexOf('network-cost') + 1] || 0; // a operadora usa as mesmas faixas no 4G: custo 250 ou mais
-          if (p.includes('host') && HOME.test(p[4]) && cost < 100) {
+          // A operadora e as VPNs usam as mesmas faixas: o custo as entrega (atHome, em sync.js). Sem a câmera permitida, o
+          // Chrome do Android dá 999, "não sei", ao endereço por onde o aparelho sai para a internet.
+          const cost = +p[p.indexOf('network-cost') + 1] || 0;
+          if (p.includes('host') && HOME.test(p[4]) && cost % 10 !== 1 && !(cost >= 100 && cost < 990)) {
             N.saw(p[4]);
             end();
           }

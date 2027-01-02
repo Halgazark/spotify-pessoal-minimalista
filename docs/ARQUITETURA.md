@@ -1281,7 +1281,7 @@ As faixas de outras casas saem pelo roteador, como a internet, e o sistema não 
 
 **A conferência** (`lanState`, no `sw.js`; `V.rede.check()`, em `js/rede.js`), desde a 2.8.13:
 
-1. A página descobre o endereço daqui (`locate`): uma `RTCPeerConnection` de descarte, sem servidor e sem falar com ninguém. No Android, ela o mostra sem permissão nenhuma. Serve também o que a conexão de verdade já viu (`saw`). Um endereço da operadora (custo de 100 para cima) não conta.
+1. A página descobre o endereço daqui (`locate`): uma `RTCPeerConnection` de descarte, sem servidor e sem falar com ninguém. No Android, ela o mostra sem permissão nenhuma. Serve também o que a conexão de verdade já viu (`saw`). Um endereço da operadora ou de uma VPN não conta: o custo que o Chromium escreve no candidato os entrega, como em `atHome` (16.14). Sem a câmera permitida, o Chrome do Android escreve 999, "não sei", no do Wi-Fi.
 2. `knock(hosts)` pede `https://<endereço>/` ao roteador (`.1`) e aos vizinhos do mesmo bloco de 8 endereços, que são da rede também num hotspot pequeno (o do iPhone tem 16), e espera até 1,5 s (`PATIENCE`).
 3. **Algum atendeu:** `ok`.
 4. **Todos recusados:** confere a internet, com um pedido do `manifest.json` ao próprio site (sem internet, `''`), e bate de novo. Recusados outra vez: `falta`, com o tempo da recusa em `ms`. Com a permissão, um endereço sem ninguém não recusa: espera uns 3 segundos.

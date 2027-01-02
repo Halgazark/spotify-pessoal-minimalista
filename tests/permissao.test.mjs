@@ -300,10 +300,14 @@ const pageTests = [
   },
   async () => {
     const mobile = 'candidate:1 1 udp 2122260223 10.33.1.9 40000 typ host generation 0 network-id 2 network-cost 900';
-    const a = phone({ addrs: ['b7d1.local', mobile, '192.168.7.23'], sw: () => ({ st: 'ok' }) });
+    const vpn = 'candidate:1 1 udp 2122260223 10.8.0.2 40000 typ host generation 0 network-id 3 network-cost 11';
+    const a = phone({ addrs: ['b7d1.local', mobile, vpn, '192.168.7.23'], sw: () => ({ st: 'ok' }) });
     await a.N.check();
     await a.N.check();
-    eq([a.log.sw[0].me, a.log.pcs, a.log.closed], ['192.168.7.23', 1, 1], 'descobre o endereço do Wi-Fi sozinha, uma vez, e não confunde com o da operadora');
+    eq([a.log.sw[0].me, a.log.pcs, a.log.closed], ['192.168.7.23', 1, 1], 'descobre o endereço do Wi-Fi sozinha, uma vez, e não confunde com o da operadora nem com o de uma VPN');
+    const any = phone({ addrs: ['candidate:1 1 udp 2113937151 192.168.7.23 40000 typ host generation 0 network-cost 999'], sw: () => ({ st: 'ok' }) });
+    await any.N.check();
+    eq(any.log.sw[0].me, '192.168.7.23', 'sem a câmera, o Chrome do Android não diz de que rede é o endereço (999): serve');
     const b = phone({ addrs: ['201.10.1.2'], sw: () => ({ st: '' }) });
     eq([await b.N.check(), b.log.sw[0].me], ['', ''], 'sem um endereço de rede de casa: não dá para saber');
   },
