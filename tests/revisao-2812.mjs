@@ -17,9 +17,10 @@ async function group(label, opts) {
   // Dois toques (ou um duplo clique) num ponto, no ritmo de quem toca depressa.
   const twice = async (x, y, n = 2) => {
     if (!g.touches) return p.mouse.click(x, y, { clickCount: n, delay: 20 });
-    for (let i = 0; i < n; i++) {
-      await g.touch('touchStart', x, y);
-      await g.touch('touchEnd', 0, 0);
+    for (let from = Date.now(), i = 0; i < n; i++) {
+      // A hora que cada toque diz ter: numa máquina lenta, o ritmo é o mesmo.
+      await g.touch('touchStart', x, y, from + i * 120);
+      await g.touch('touchEnd', 0, 0, from + i * 120 + 30);
       await wait(90);
     }
   };

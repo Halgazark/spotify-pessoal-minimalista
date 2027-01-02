@@ -70,9 +70,9 @@ async function group(label, opts, sizes) {
     for (const title of ['Janela Aberta', 'Café Lunar']) {
       await shelf(await of(title));
       const [x, y] = await box();
-      if (g.touches) for (let i = 0; i < 2; i++) {
-        await g.touch('touchStart', x, y);
-        await g.touch('touchEnd', 0, 0);
+      if (g.touches) for (let from = Date.now(), i = 0; i < 2; i++) {
+        await g.touch('touchStart', x, y, from + i * 120); // a hora que cada toque diz ter: numa máquina lenta, o ritmo é o mesmo
+        await g.touch('touchEnd', 0, 0, from + i * 120 + 30);
         await wait(60);
       } else await p.mouse.dblclick(x, y);
       await until((t) => na().visual === 'tocando' && na().de === t, title, 'ir para Tocando com ' + title);

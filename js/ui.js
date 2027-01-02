@@ -34,11 +34,12 @@
   // Ele é do botão em que o primeiro caiu. Se a tela mudou entre os dois, cairia no que apareceu embaixo do dedo: dois toques num
   // álbum tocavam uma música da página dele, e dois no verso levavam a música para outro ponto (2.8.12). Nesse caso ele não faz nada.
   // Um botão que continua ali, mesmo redesenhado ou passado adiante na lista, recebe os dois.
-  const partOf = (el) => el.closest('button, a, input, select, label, summary, [data-act], [data-go], .tr') || el;
+  const partOf = (el) => el.closest('button, a, input, select, label, summary, [data-act], [data-go], .tr, .mt-r') || el;
   const nameOf = (el) => {
-    const { act, go, id, book } = el.dataset;
-    if (act) return act;
-    if (go) return `${go} ${id || ''}`;
+    const { act, key = '', go, id = '', book, mt, grp } = el.dataset;
+    if (act) return act + key;
+    if (go) return go + id;
+    if (mt || grp) return mt || grp;
     if (book) return book === 'box' ? 'choose' : book; // as caixas da Coleção são uma estante só
     return el.id || (el.closest('.menu') ? el.textContent : `${el.tagName} ${el.classList[0] || ''}`);
   };
