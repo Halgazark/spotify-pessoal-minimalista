@@ -76,6 +76,7 @@ jobs:
           set +e
           for t in ${{ matrix.item }}; do
             case $t in
+              LIMITE=*) export "$t";;
               JS=*) git fetch -q origin "${t#JS=}" && git checkout -q FETCH_HEAD -- js sw.js index.html && git log -1 --format='js, sw.js e index.html de %h %s' FETCH_HEAD;;
               rede|rede:*) c=; [ "$t" != rede ] && c="${t#rede:}"; for o in celular computador; do nproc; uptime; sudo env "PATH=$PATH" PLAYWRIGHT=$PLAYWRIGHT PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright ORDEM=$o FALANTE=1 timeout -k 5 ${LIMITE:-150} node tests/rede.mjs /tmp/trilha-fixtures /tmp/capturas-$o $c 2>&1 | cut -c1-1600 | tail -400; echo "RESULTADO $t $o codigo ${PIPESTATUS[0]}"; done;;
               *) JUNTOS=1 timeout 1500 node tests/todos.mjs $t > /tmp/s.txt 2>&1; c=$?; tail -n 14 /tmp/s.txt; echo "RESULTADO $t codigo $c"; [ $c != 0 ] && grep -hA3 '✗' /tmp/trilha-testes/*.txt | grep -v pid= | cut -c1-700 | head -60;;

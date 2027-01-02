@@ -1,5 +1,5 @@
-# rodada 13: ao vivo, com limite de 150 s
-teste claude/trilha-2813 rede:cabo,volta
-teste claude/trilha-2813 rede:cabo,volta
-teste claude/trilha-2813 JS=main rede:cabo,volta
-teste claude/trilha-2813 rede:hotspot,android17-recusa
+# rodada 14: com a rede assentada: a rede inteira, e os quatro do Android 17 com o app no ar
+teste claude/trilha-2813 LIMITE=600 rede
+teste claude/trilha-2813 rede:cabo,volta rede:cabo,volta
+teste claude/trilha-2813 JS=main rede:android17,android17-recusa,android17-conecta,android17-mudo
+android 37 permitida APARELHO=pixel_tablet FORCAR=1 MODO=computador REF=claude/trilha-2813
