@@ -33,7 +33,8 @@
   /* ---------- o segundo de dois toques rápidos ---------- */
   // Ele é do botão em que o primeiro caiu. Se a tela mudou entre os dois, cairia no que apareceu embaixo do dedo: dois toques num
   // álbum tocavam uma música da página dele, e dois no verso levavam a música para outro ponto (2.8.12). Nesse caso ele não faz nada.
-  // Um botão que continua ali, mesmo redesenhado ou passado adiante na lista, recebe os dois.
+  // Um botão que continua ali recebe os dois, mesmo redesenhado, e o que tomou o lugar dele com o mesmo nome também: as setas de
+  // voltar, uma tela depois da outra.
   const partOf = (el) => el.closest('button, a, input, select, label, summary, [data-act], [data-go], .tr, .mt-r') || el;
   const nameOf = (el) => {
     const { act, key = '', go, id = '', book, mt, grp } = el.dataset;
@@ -43,20 +44,21 @@
     if (book) return book === 'box' ? 'choose' : book; // as caixas da Coleção são uma estante só
     return el.id || (el.closest('.menu') ? el.textContent : `${el.tagName} ${el.classList[0] || ''}`);
   };
-  let tapped = null; // o primeiro: { el, name, x, y, t }
+  let tapped = null; // o primeiro: { el, name, label, x, y, t }
   // Este toque (um click ou um pointerdown) é o segundo, e o que o primeiro tocou já não está ali?
   function stray(e) {
     const s = tapped;
     const since = s && e.timeStamp - s.t;
-    if (!s || since > 500 || !(e.detail > 1 || e.type === 'pointerdown' || (e.pointerType === 'touch' && since < 400)) || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 24 || !(e.target instanceof Element)) return false;
+    if (!s || since > 500 || !(e.detail > 1 || e.type === 'pointerdown' || (e.pointerType === 'touch' && since < 350)) || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 24 || !(e.target instanceof Element)) return false;
     const top = document.elementFromPoint(s.x, s.y);
-    return !(top && s.el.contains(top)) && nameOf(partOf(e.target)) !== s.name;
+    const el = partOf(e.target);
+    return !(top && s.el.contains(top)) && nameOf(el) !== s.name && !(s.label && el.ariaLabel === s.label);
   }
   addEventListener('click', (e) => {
     if (!e.detail || !(e.target instanceof Element)) return; // do teclado ou de um leitor de tela
     if (stray(e)) return void (e.preventDefault(), e.stopImmediatePropagation());
     const el = partOf(e.target);
-    tapped = { el, name: nameOf(el), x: e.clientX, y: e.clientY, t: e.timeStamp };
+    tapped = { el, name: nameOf(el), label: el.ariaLabel, x: e.clientX, y: e.clientY, t: e.timeStamp };
   }, true);
 
   /* Botão (ou gesto) Voltar do Android: fecha o que está por cima (menu, diálogo, seleção, Fluxo, tela

@@ -32,6 +32,38 @@ export const PHONE = 'Galaxy S24'; // um Android do Playwright: toque, e o botã
 // livre, e até 40 com vários testes juntos. Um arquivo de verdade abre em uns 15 ms, então demora aqui não é do app.
 export const COMPOSE = 60000;
 
+// Uma pessoa não toca em dois botões diferentes, no mesmo lugar da tela, com menos de um terço de segundo entre eles: o segundo toque
+// de dois tão juntos é do primeiro botão, e a Trilha o deixa de lado (stray, em ui.js). O robô toca mais depressa do que isso, e aqui
+// ele espera. Toques seguidos no mesmo botão continuam no ritmo do teste.
+function fingers(p) {
+  const last = { who: '', x: -99, y: -99, at: 0 };
+  const pace = async (who, x, y) => {
+    const left = 400 - (Date.now() - last.at);
+    if (left > 0 && who !== last.who && Math.hypot(x - last.x, y - last.y) < 40) await p.waitForTimeout(left);
+    Object.assign(last, { who, x, y });
+  };
+  const done = () => void (last.at = Date.now());
+  const screen = p.touchscreen.tap.bind(p.touchscreen);
+  p.touchscreen.tap = async (x, y) => {
+    await pace(`${x} ${y}`, x, y);
+    await screen(x, y);
+    done();
+  };
+  const Locator = Object.getPrototypeOf(p.locator('html'));
+  if (!Locator.fingers) {
+    const { tap } = Locator;
+    Locator.fingers = new WeakMap(); // de cada página, o dedo dela
+    Locator.tap = async function (o) {
+      const finger = Locator.fingers.get(this.page());
+      const r = finger && (await this.boundingBox().catch(() => null));
+      if (r) await finger.pace(String(this), r.x + r.width / 2, r.y + r.height / 2);
+      await tap.call(this, o);
+      finger?.done();
+    };
+  }
+  Locator.fingers.set(p, { pace, done });
+}
+
 export async function start({ args = [], expected = null, root = ROOT, home = '/index.html' } = {}) {
   const require = createRequire(import.meta.url);
   let pw = null;
@@ -66,6 +98,7 @@ export async function start({ args = [], expected = null, root = ROOT, home = '/
     if (before) await before(ctx);
     const p = await ctx.newPage();
     p.setDefaultTimeout(8000);
+    if (opts.hasTouch) fingers(p);
     p.on('console', (m) => m.type() === 'error' && !(expected && expected.test(m.text())) && errors.push(`[${label}] ${m.text()}`));
     p.on('pageerror', (e) => errors.push(`[${label}] ${e.message}`));
     await p.goto(`http://127.0.0.1:${port}${home}`);
