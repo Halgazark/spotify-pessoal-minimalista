@@ -1,5 +1,24 @@
-testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha +rev-2812
-testes 4324db5a109ac8eb22810ba5e8bf08486ec3a11b velha +rev-caixa
-testes 4889842f7e70342aa84b13b58471e2fa4309a493 c7 +rev-varre3
-testes 4889842f7e70342aa84b13b58471e2fa4309a493 c7 +rev-varre2
-testes 4889842f7e70342aa84b13b58471e2fa4309a493 c7 movimento caixa revisao-2812
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f ordem
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f revisao-288
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f conferencia atualizacao revisao-285
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f revisao-283 novidades-26 acentos timer interrupcao conexao tags.test
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-chrome e2e
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-chrome repetidas situacoes:pasta situacoes:android
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f situacoes:computador,volume,disco situacoes:iphone,dedo,abertura,deitado,contraste
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f situacoes:avisos,entalhe,pintado situacoes:abrir,tablet
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f situacoes:telas inicio
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f fluxo
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f encarte modo-cd
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f ouvir-cd passagens
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f movimento caixa revisao-2812
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f verso estresse:300,41
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f segundo-plano letras navegar playlists
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f equalizador imagens nativo amigos
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f aparelhos
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f envio duas-copias
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f avancar
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f regressao-252
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-mostra regressao-252-extra
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-outros
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-misto 4324db5a109ac8eb22810ba5e8bf08486ec3a11b CELULAR aparelhos
+testes b0069554a5d65e2bb7f53893654d07685e91f5e8 f +rev-misto 4324db5a109ac8eb22810ba5e8bf08486ec3a11b COMPUTADOR aparelhos
