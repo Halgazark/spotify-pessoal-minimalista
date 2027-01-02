@@ -56,7 +56,7 @@
     return !(top && s.el.contains(top)) && nameOf(el) !== s.name && !(s.label && el.ariaLabel === s.label);
   }
   addEventListener('click', (e) => {
-    if (!e.detail || !(e.target instanceof Element)) return; // do teclado ou de um leitor de tela
+    if (!e.detail || !e.isTrusted || !(e.target instanceof Element)) return; // do teclado, de um leitor de tela ou de um script
     if ((lost = stray(e))) return void (e.preventDefault(), e.stopImmediatePropagation());
     const el = partOf(e.target);
     tapped = { el, name: nameOf(el), label: el.ariaLabel, x: e.clientX, y: e.clientY, t: e.timeStamp };

@@ -12,6 +12,8 @@ Este guia tem duas partes: [para você](#para-você), que quer pedir uma mudanç
 
 ## Para você
 
+A versão [**2.8.12**](docs/HISTORICO.md#versão-2812) faz o toque na caixa do CD, na Coleção do Modo CD, tocar o CD, e corrige o que uma busca por erros encontrou: dois toques rápidos que agiam na tela seguinte e o disco parado depois de uma música sem letra, entre outros.
+
 As versões [**2.8.10**](docs/HISTORICO.md#versão-2810) e [**2.8.11**](docs/HISTORICO.md#versão-2811) tiram os trancos, os pulos e os cortes que restavam nas animações do Modo CD, sem mudar o jeito delas.
 
 A versão [**2.8.9**](docs/HISTORICO.md#versão-289) faz o que vem a seguir acompanhar a ordem da playlist que está tocando, quando ela muda.
