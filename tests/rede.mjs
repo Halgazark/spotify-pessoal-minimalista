@@ -526,7 +526,12 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
     await ctl('permitir', 1);
   });
   await page.goto(LOCAL + '/index.html');
-  await page.waitForSelector('html.ready', { timeout: 30000 });
+  await page.waitForSelector('html.ready', { timeout: 30000 }).catch(async (e) => {
+    // A Trilha não abriu: o que a página tinha até ali diz se foi a rede do teste, a máquina ou o app.
+    const has = page.evaluate(() => JSON.stringify({ classe: document.documentElement.className, estado: document.readyState, visivel: document.visibilityState, app: !!(window.V && V.plat && V.plat.booted), faltou: [...document.scripts].filter((x) => x.src && !performance.getEntriesByName(x.src).some((r) => r.responseEnd > 0)).map((x) => x.src.split('/').pop()), caixa: document.documentElement.getBoundingClientRect().toJSON() }));
+    say('a Trilha não abriu:', await Promise.race([has, sleep(5000).then(() => 'a página não responde')]).catch((x) => x.message));
+    throw e;
+  });
   // Quem tem o id menor abre a conexão direta.
   await page.evaluate(async (id) => {
     await V.sync.start();
