@@ -257,7 +257,7 @@ async function conductor(fixArg, shotsArg, only) {
     const procs = [];
     const kids = ['pc', 'cel'].map((who) => {
       const k = spawn('ip', ['netns', 'exec', w.ns[who], process.execPath, SELF, '--aparelho', who, base, FIX, String(limit), ...(opts[who] || []), who === first ? 'abre' : 'espera', ...shot], { env, stdio: ['ignore', 'pipe', 'pipe'] });
-      for (const s of [k.stdout, k.stderr]) s.on('data', (d) => logs[who].push(String(d)));
+      for (const s of [k.stdout, k.stderr]) s.on('data', (d) => (logs[who].push(String(d)), process.env.FALANTE && process.stdout.write(`${kind} ${d}`)));
       procs.push(k);
       // Se um aparelho termina com erro, o outro esperaria por ele para sempre.
       return new Promise((r) => k.on('exit', (code) => (code && setTimeout(() => procs.forEach((x) => x.kill()), 5000), r())));
@@ -521,6 +521,7 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
   if (opts.includes('4g')) await ctx.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { type: 'cellular' }) }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => say('erro na página:', e.message));
+  if (process.env.FALANTE) page.on('requestfailed', (r) => say('pedido que falhou:', r.url(), r.failure()?.errorText)).on('console', (m) => say('página:', m.text()));
   // Os avisos do Chrome e do Android: aparecem quando a página pede algo a um endereço da rede em que o aparelho está.
   // Quem aceita não recebe resposta nenhuma (não há ninguém ali); quem recusa recebe um erro.
   await page.route(/^https:\/\/10\.78\./, async (route) => {
@@ -529,7 +530,9 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
     if (opts.includes('recusar')) return route.abort('accessdenied');
     await ctl('permitir', 1);
   });
+  say('abrindo a Trilha');
   await page.goto(LOCAL + '/index.html');
+  say('página carregada');
   await page.waitForSelector('html.ready', { timeout: 30000 }).catch(async (e) => {
     // A Trilha não abriu: o que a página tinha até ali diz se foi a máquina, a rede do teste ou o app.
     const has = page.evaluate(async () => {
