@@ -65,6 +65,7 @@
 
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -253,10 +254,13 @@ async function conductor(fixArg, shotsArg, only) {
     const base = `http://${w.site}:${port}`;
     const first = process.env.ORDEM === 'computador' ? 'pc' : process.env.ORDEM === 'celular' ? 'cel' : Math.random() < 0.5 ? 'pc' : 'cel';
     const logs = { pc: [], cel: [] };
+    const procs = [];
     const kids = ['pc', 'cel'].map((who) => {
       const k = spawn('ip', ['netns', 'exec', w.ns[who], process.execPath, SELF, '--aparelho', who, base, FIX, String(limit), ...(opts[who] || []), who === first ? 'abre' : 'espera', ...shot], { env, stdio: ['ignore', 'pipe', 'pipe'] });
       for (const s of [k.stdout, k.stderr]) s.on('data', (d) => logs[who].push(String(d)));
-      return new Promise((r) => k.on('exit', r));
+      procs.push(k);
+      // Se um aparelho termina com erro, o outro esperaria por ele para sempre.
+      return new Promise((r) => k.on('exit', (code) => (code && setTimeout(() => procs.forEach((x) => x.kill()), 5000), r())));
     });
     // O celular avisa quando a pessoa permite: o sistema deixa de barrar.
     const watch = setInterval(() => {
@@ -527,9 +531,13 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
   });
   await page.goto(LOCAL + '/index.html');
   await page.waitForSelector('html.ready', { timeout: 30000 }).catch(async (e) => {
-    // A Trilha não abriu: o que a página tinha até ali diz se foi a rede do teste, a máquina ou o app.
-    const has = page.evaluate(() => JSON.stringify({ classe: document.documentElement.className, estado: document.readyState, visivel: document.visibilityState, app: !!(window.V && V.plat && V.plat.booted), faltou: [...document.scripts].filter((x) => x.src && !performance.getEntriesByName(x.src).some((r) => r.responseEnd > 0)).map((x) => x.src.split('/').pop()), caixa: document.documentElement.getBoundingClientRect().toJSON() }));
-    say('a Trilha não abriu:', await Promise.race([has, sleep(5000).then(() => 'a página não responde')]).catch((x) => x.message));
+    // A Trilha não abriu: o que a página tinha até ali diz se foi a máquina, a rede do teste ou o app.
+    const has = page.evaluate(async () => {
+      const locks = await Promise.race([navigator.locks.query(), new Promise((r) => setTimeout(r, 1000, {}))]);
+      const late = [...document.scripts].filter((x) => x.src && !performance.getEntriesByName(x.src).some((r) => r.responseEnd > 0)).map((x) => x.src.split('/').pop());
+      return JSON.stringify({ classe: document.documentElement.className, estado: document.readyState, visivel: document.visibilityState, tela: document.querySelector('#view')?.innerText.slice(0, 160), ativa: V.copia?.active, banco: V.store?.persistent, travas: [(locks.held || []).length, (locks.pending || []).length], musicas: V.lib?.tracks?.size, app: V.plat?.booted, faltou: late });
+    });
+    say('a Trilha não abriu:', await Promise.race([has, sleep(5000).then(() => 'a página não responde')]).catch((x) => x.message), 'carga da máquina:', os.loadavg().map((x) => x.toFixed(1)).join(' '));
     throw e;
   });
   // Quem tem o id menor abre a conexão direta.
