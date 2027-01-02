@@ -97,7 +97,8 @@
   //   redes    saídas diferentes para a internet (um no 4G ou em outro Wi-Fi);
   //   android  falta a permissão "Dispositivos por perto" do Android 17 (js/rede.js) neste aparelho, e
   //            android-la, no outro. O sistema segura tudo e parece defeito do Wi-Fi: vem antes dos
-  //            próximos. 'talvez' (não deu para conferir) só conta quando a rede parecia boa;
+  //            próximos. 'talvez' (não deu para conferir) só conta quando a rede parecia boa e nenhuma conexão
+  //            direta tinha aberto antes: se já abriu, a permissão estava lá;
   //   navegador    o navegador daqui nem tentou o endereço que o outro mostrou (permissão "Rede local");
   //   roteadores   os dois mostraram o endereço, e cada um está numa rede de casa diferente;
   //   isolado  havia endereço do Wi-Fi à mostra e mesmo assim não abriu (o celular dormindo, o roteador que
@@ -111,31 +112,37 @@
     if (n.mine.includes('mdns') || n.peer.includes('mdns')) return 'nomes';
     return '';
   }
-  function netWhy(f) {
+  function netWhy(f, p) {
     const n = f && f.why === 'sem conexão direta' && f.net;
     if (!n || !n.gotPeer) return '';
     if (n.up) return 'caiu';
     if (n.same === false || n.myNet === 'cellular' || n.peerNet === 'cellular') return 'redes';
     const wifi = wifiWhy(n);
-    if (n.lan === 'falta' || (n.lan === 'talvez' && wifi)) return 'android';
-    if (n.peerLan === 'falta' || (n.peerLan === 'talvez' && wifi)) return 'android-la';
+    if (n.lan === 'falta' || (n.lan === 'talvez' && wifi && !everHere())) return 'android';
+    if (n.peerLan === 'falta' || (n.peerLan === 'talvez' && wifi && !(p && p.via))) return 'android-la';
     return wifi;
   }
+  // Uma conexão direta já abriu neste aparelho, com qualquer par.
+  const everHere = () => S.ready && S.list().some((x) => x.via);
   // O motivo de agora. A permissão que falta aparece sem esperar uma falha, enquanto a conexão direta
   // com o par nunca abriu (ou abriu e depois falhou), e deixa de valer assim que chega.
   function whyNow(p) {
-    const w = netWhy(p.fail);
+    const w = netWhy(p.fail, p);
     if (w === 'caiu' || w === 'redes') return w;
     if (p.fail || !p.synced) {
       if (N.state === 'falta') return 'android';
       if (p.lan === 'falta') return 'android-la';
     }
-    if ((w === 'android' && N.report() !== 'talvez') || (w === 'android-la' && p.lan !== 'talvez')) return (w === 'android' ? N.state : p.lan) === 'ok' ? 'liberada' : wifiWhy(p.fail.net);
+    if ((w === 'android' && N.report() !== 'talvez') || (w === 'android-la' && p.lan !== 'talvez')) {
+      // Faltava mesmo e chegou, ou só não se sabia: aí o motivo é outro.
+      const [was, now] = w === 'android' ? [p.fail.net.lan, N.state] : [p.fail.net.peerLan, p.lan];
+      return was === 'falta' && now === 'ok' ? 'liberada' : wifiWhy(p.fail.net);
+    }
     return w;
   }
   // Falta a permissão do Android, aqui ou lá. Aparece também enquanto a Trilha tenta conectar (trying),
-  // que não vai dar.
-  const blocked = (p) => /^android/.test(whyNow(p));
+  // que não vai dar. Se só pode faltar ("talvez"), a tentativa aparece como qualquer outra.
+  const blocked = (p) => ((w) => (w === 'android' && N.state === 'falta') || (w === 'android-la' && p.lan === 'falta'))(whyNow(p));
   const trying = (p) => !!p.session && p.session.phase === 'conectando';
   // O outro é um celular com a Trilha aberta, mas fora da tela (outro app na frente, tela apagada). Ele ainda
   // avisa que está ali, e pode não responder à conexão direta: aí a culpa quase nunca é do Wi-Fi.
@@ -203,14 +210,20 @@
     for (const t of L.tracks.values()) if (t.from === p.id) n++;
     return n ? `${u.plural(n, 'música veio', 'músicas vieram')} de lá` : '';
   }
+  // O outro é um Android que pode precisar da permissão (17 ou mais novo, ou de versão desconhecida), e nada prova que ela
+  // está lá. Antes da 2.8.13, um tablet no modo computador dizia 'ok' sem prova: dele, o 'ok' não conta.
+  const before13 = (ver) => ((a) => a[0] < 2 || (a[0] === 2 && (a[1] < 8 || (a[1] === 8 && a[2] < 13))))(String(ver || '0.0.0').split('.').map(Number));
+  const doubt = (p) => /^Android($| (1[7-9]|[2-9]\d))/.test(p.os || '') && (p.lan !== 'ok' || (p.os === 'Android' && before13(p.fail && p.fail.net && p.fail.net.peerVer)));
   function failText(p) {
     const why = whyNow(p);
     const here = `deste ${u.kind()}`;
     const app = N.browser || 'navegador';
     const fix = showFix(p);
     if (why === 'android') {
-      if (N.asking) return `Aceite os avisos do ${app} e do Android. As músicas vêm em seguida.`;
-      if (N.asked) return `O Android ainda não deixa o ${app} falar com o ${p.name}. Nas configurações do ${u.kind()}, abra Apps → ${N.browser || 'o seu navegador'} → Permissões → Dispositivos por perto e escolha Permitir (a permissão é do ${app}, não da Trilha). Se já estiver permitida, negue e permita de novo. Depois, volte para cá.`;
+      if (N.asking) return N.state === 'falta' ? `Aceite os avisos do ${app} e do Android. As músicas vêm em seguida.` : `Se o ${app} ou o Android perguntar, aceite. As músicas vêm em seguida.`;
+      const path = `Nas configurações do ${u.kind()}, abra Apps → ${N.browser || 'o seu navegador'} → Permissões → Dispositivos por perto e escolha Permitir (a permissão é do ${app}, não da Trilha).`;
+      if (N.asked && N.state === 'falta') return `O Android ainda não deixa o ${app} falar com o ${p.name}. ${path} Se já estiver permitida, negue e permita de novo. Depois, volte para cá.`;
+      if (N.asked) return `O ${p.name} ainda não respondeu pelo Wi-Fi. ${path} Se ela já estiver permitida, ou se não houver essa opção, toque em “O que fazer”.`;
       return `${N.state === 'falta' ? 'Falta' : 'Pode faltar'} uma permissão: sem ela, o Android não deixa o ${app} falar com o ${p.name} pelo Wi-Fi. Toque em “Permitir no Android” e aceite os avisos. As músicas vêm em seguida.`;
     }
     if (why === 'android-la') return `${p.lan === 'talvez' ? 'Pode faltar' : 'Falta'} uma permissão no ${p.name}: sem ela, o Android não deixa os dois conversarem pelo Wi-Fi. Nele, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir no Android”.`;
@@ -223,7 +236,7 @@
     if (why === 'isolado') {
       // Num Android que exige a permissão, a falta dela vem primeiro, a não ser que já se saiba que ela
       // está lá (rede.js).
-      const unsure = N.android ? N.ver >= 17 && N.report() !== 'ok' : /^Android (1[7-9]|[2-9]\d)/.test(p.os) && p.lan !== 'ok';
+      const unsure = N.android ? N.report() === 'talvez' : doubt(p);
       const also = unsure ? (N.android ? ` Nas configurações do ${u.kind()}, confira também se o ${app} tem a permissão “Dispositivos por perto”.` : ` No ${p.name}, confira também se o navegador tem a permissão “Dispositivos por perto”.`) : '';
       const start = `O ${p.name} não respondeu pelo Wi-Fi.`;
       if (fix) return `${start} Toque em “${ASK[fix].label}”: só com essa permissão o navegador mostra o endereço ${here} aos seus aparelhos, e os dois ganham outro caminho para se achar. ${askNote(fix)}${also}`;
@@ -263,7 +276,7 @@
     const lan = whyNow(p) === 'android' ? (N.asking ? 'A' : 'a') : '';
     if (!p.fail || p.fail.why !== 'sem conexão direta') return lan;
     const show = showFix(p);
-    return lan + (show === 'camera' ? 'c' : show ? 'm' : '') + (['isolado', 'nomes', 'roteadores'].includes(whyNow(p)) ? 'q' : '') + (p.fail.net ? 'd' : '');
+    return lan + (show === 'camera' ? 'c' : show ? 'm' : '') + (['isolado', 'nomes', 'roteadores'].includes(whyNow(p)) || (/^android/.test(whyNow(p)) && !blocked(p)) ? 'q' : '') + (p.fail.net ? 'd' : '');
   }
   function fixHtml(p) {
     const k = fixKey(p);
@@ -762,6 +775,16 @@
     repaint();
     return st;
   }
+  // Acabou de conectar um aparelho aqui: se falta a permissão, os avisos do navegador e do Android vêm já, em vez de a
+  // primeira tentativa falhar em silêncio (V.rede.offer). Com a resposta, a tentativa que começou sem ela recomeça.
+  async function allowNow() {
+    const going = N.offer();
+    await u.sleep(50);
+    repaint();
+    if ((await going) === undefined) return;
+    repaint();
+    for (const p of S.list()) if (trying(p) || (p.online && !p.synced && p.fail)) retry(p.id, true);
+  }
   async function allowLan(id) {
     if (N.asking) return;
     const st = await askLan();
@@ -771,12 +794,12 @@
   }
   let offered = false; // uma vez por abertura da Trilha
   function offerLan() {
-    if (offered || N.state !== 'falta' || !S.ready) return;
+    if (offered || N.asking || !S.ready || !(N.state === 'falta' || (N.unsure() && !N.asked))) return;
     const p = S.list().find((x) => x.online && whyNow(x) === 'android');
     if (!p) return;
     offered = true;
     if (rowSeen()) return; // o botão já está na tela
-    UI.toast(`Para trocar músicas com o ${p.name}, falta uma permissão do Android.`, { action: 'Permitir', ms: 20000, run: () => allowLan(p.id) });
+    UI.toast(`Para trocar músicas com o ${p.name}, ${N.state === 'falta' ? 'falta' : 'pode faltar'} uma permissão do Android.`, { action: 'Permitir', ms: 20000, run: () => allowLan(p.id) });
   }
   V.on('rede', ({ was, now }) => {
     repaint();
@@ -828,6 +851,12 @@
     const steps = [];
     if (there) steps.push([`Abra a Trilha no ${p.name} e deixe na tela.`, 'Com a tela apagada ou outro app na frente, ele pode segurar a conexão.']);
     else steps.push([`Deixe a Trilha aberta no ${p.name}${here ? ' e esta tela acesa' : ' e aqui'}.`, '']);
+    // A permissão do Android vem antes do roteador: sem ela, a rede não tem culpa nenhuma, e parece que tem.
+    if (N.android ? N.report() === 'falta' || N.report() === 'talvez' : doubt(p))
+      steps.push([
+        `${N.android ? `Nas configurações deste ${u.kind()}` : `Nas configurações do ${p.name}`}, permita “Dispositivos por perto” ao navegador.`,
+        `Fica em Apps → ${N.android && N.browser ? N.browser : 'o navegador em que você abre a Trilha'} → Permissões. Se já estiver permitida, negue e permita de novo. Essa opção existe desde o Android 17.`,
+      ]);
     steps.push(['Ligue os dois no mesmo roteador,', 'pelo Wi-Fi ou pelo cabo. Rede de convidados não serve, e uma VPN ligada atrapalha.']);
     if (here || there) steps.push([`Desligue e ligue o Wi-Fi ${there ? `do ${p.name}` : 'deste aparelho'}.`, 'Às vezes ele deixa de ouvir os outros aparelhos da rede.']);
     // Um computador que esconde o endereço e não tem como pedir a permissão: sem câmera nem microfone, ou negada.
@@ -863,16 +892,17 @@
     const n = f.net || {};
     const yes = (v) => (v === true ? 'sim' : v === false ? 'não' : 'não deu para saber');
     const kinds = (a) => (a && a.length ? a.join(', ') : 'nenhum');
-    const lan = (st) => ({ falta: 'falta a permissão do Android', ok: 'liberada', talvez: 'não deu para conferir' })[st] || 'não se aplica';
+    const lan = (st) => ({ falta: 'falta a permissão do Android', ok: 'liberada', talvez: 'pode faltar a permissão do Android (não deu para conferir)' })[st] || 'não se aplica';
+    const there = p.lan || n.peerLan; // de um tablet de antes da 2.8.13, no modo computador, o "liberada" não tinha prova
     const via = p.via && `${new Date(p.via.at).toLocaleString('pt-BR')} · daqui ${p.via.mine}, de lá ${p.via.peer}${p.via.ip ? ` · IPv${p.via.ip}` : ''}${p.via.sought ? ' · achado na procura' : ''}${p.via.fails ? ` · depois de ${u.plural(p.via.fails, 'falha', 'falhas')}` : ''}`;
     const tries = (t) => (t ? `${t.out} enviadas, ${t.back} respondidas, ${t.seen} recebidas, ${t.lan} pelo Wi-Fi` : 'não informadas');
     const media1 = (name) => `${perm[name]}${looked && !gear[name] ? ' (não tem)' : ''}`;
     const text = [
       `Trilha ${V.versao} · conexão direta com o ${p.name} · ${new Date(f.at).toLocaleString('pt-BR')}`,
-      `Resultado: ${f.why}${netWhy(f) ? ` (motivo provável: ${netWhy(f)})` : ''}`,
+      `Resultado: ${f.why}${netWhy(f, p) ? ` (motivo provável: ${netWhy(f, p)})` : ''}`,
       `Falhas seguidas: ${p.fails} · última conexão que abriu: ${via || 'nenhuma ainda'}`,
       `Este aparelho: ${S.me ? S.me.name : '?'}${N.os ? ` · ${N.os}` : ''} · rede: ${n.myNet || 'não informada'} · rede local: ${lan(n.lan)}${n.lan === 'falta' && N.ms >= 0 ? ` (recusada em ${N.ms} ms)` : ''}, no navegador ${n.site || 'não informada'} · câmera: ${media1('camera')} · microfone: ${media1('microphone')} · instalado: ${V.nativo.on ? 'app do Android' : matchMedia('(display-mode: standalone)').matches ? 'sim' : 'não'}`,
-      `O outro: Trilha ${n.peerVer || 'anterior à 1.6.1'}${p.os ? ` · ${p.os}` : ''} · rede: ${n.peerNet || 'não informada'} · rede local: ${lan(p.lan || n.peerLan)} · na tela agora: ${p.front == null ? 'não informado' : yes(p.front)}`,
+      `O outro: Trilha ${n.peerVer || 'anterior à 1.6.1'}${p.os ? ` · ${p.os}` : ''} · rede: ${n.peerNet || 'não informada'} · rede local: ${there === 'ok' && doubt(p) ? 'liberada, sem prova' : lan(there)} · na tela agora: ${p.front == null ? 'não informado' : yes(p.front)}`,
       `Endereços daqui: ${kinds(n.mine)} · de lá: ${kinds(n.peer)}`,
       `Convite chegou ao outro lado: ${yes(n.gotPeer)} · chegou a conectar: ${yes(n.up)} · mesma saída para a internet: ${yes(n.same)} · estado final: ${n.ice || '?'}`,
       `Mesma rede de casa: ${yes(n.apart == null ? null : !n.apart)} · endereços procurados na rede: ${n.sought || 0} daqui, ${(p.last && p.last.sought) || 0} de lá`,
@@ -950,6 +980,7 @@
         await S.join(code, (state) => state === 'procurando' && setText(st, 'Procurando o outro aparelho…'), { signal: ac.signal });
         close('fim');
         showSection();
+        allowNow();
       } catch (e) {
         close('fim');
         if (e && e.code === 'cancelado') return;

@@ -9,17 +9,17 @@
  * docs/ARQUITETURA.md, 16.12.
  *
  *   check()   descobre se ela falta, sem mostrar aviso nenhum. Quem tenta é o service worker (sw.js):
- *             um pedido sem página não tem onde mostrar a pergunta, e o Chrome só o recusa, na hora.
- *             A permissão "Rede local" do site (site, abaixo) não atrapalha: o Chrome só olha para ela
- *             depois de a conexão abrir, e nos endereços tentados ninguém atende.
- *             O Android só segura o pedido, e ele acabaria em "tempo esgotado"; quem descobre o motivo na
- *             hora é o Chrome, que pergunta ao sistema. Num navegador de outra família (o Firefox), a falta
- *             passaria por 'ok': para o outro aparelho e para as telas, esse 'ok' conta como "não sei"
- *             (report), e o texto do Wi-Fi que não deixa lembra da permissão (aparelhos.js).
- *   ask()     pede: o mesmo pedido, feito pela página, faz o Chrome perguntar "Conectar a dispositivos
- *             por perto?" e, em seguida, o próprio Android.
+ *             um pedido sem página não tem onde mostrar a pergunta, e o Chrome só o recusa.
+ *             O Android só segura o pedido, e ele acabaria em "tempo esgotado"; quem descobre o motivo é
+ *             o Chrome, que pergunta ao sistema, e nem todo navegador faz isso na hora. Por isso só vale
+ *             'ok' com prova: o roteador respondeu, ou uma conexão direta abriu. Até a 2.8.12, um pedido
+ *             que ficava esperando valia 'ok', e um tablet com a permissão negada se dizia liberado.
+ *   ask()     pede: um pedido feito pela página faz o Chrome perguntar "Conectar a dispositivos por
+ *             perto?" e, em seguida, o próprio Android. Com a permissão dada, nada aparece.
+ *   offer()   o mesmo, sem botão, quando a pessoa acabou de conectar um aparelho.
  *   works()   uma conexão direta abriu: não falta nada.
- *   report()  o que contar ao outro aparelho: 'falta', 'ok', 'talvez' (não deu para conferir) ou ''.
+ *   unsure()  pode faltar: um Android que exige, ou que não diz a versão, e nenhuma prova.
+ *   report()  o que contar ao outro aparelho: 'falta', 'ok', 'talvez' (pode faltar) ou ''.
  *
  * state  'falta' (o Android não deixa), 'ok' (deixa) ou '' (não se aplica, ou não deu para saber).
  * ms     em quanto tempo a última conferência foi recusada ("Copiar detalhes"): o Android recusa em
@@ -30,7 +30,6 @@
 (() => {
   const V = window.V;
   const NEED = 17; // a versão do Android que passou a exigir a permissão
-  const DOOR = 'https://192.168.254.254/'; // rede de casa, num número que quase ninguém usa: ninguém responde
   const nav = typeof navigator !== 'undefined' ? navigator : {};
   const uad = nav.userAgentData;
   const ua = nav.userAgent || '';
@@ -44,7 +43,8 @@
   N.browser = known ? known[1] : /Firefox\//.test(ua) ? 'Firefox' : '';
   // A versão de verdade do sistema: o texto do Chrome diz "Android 10" e "Windows 10" para todos. O
   // Firefox não tem userAgentData, e nele o texto traz a versão (menos quando é 10, que pode ser fixo). Num
-  // tablet no modo computador (util.js), ninguém diz a versão: ela fica em 0, e check() descobre o resto.
+  // tablet no modo computador (util.js), a página não sabe a versão: ela fica em 0 até o service worker dizer
+  // (check), porque esse modo vale para a aba, e não para ele.
   const version = (async () => {
     const m = /Android (\d+)/.exec(ua);
     if (N.android) N.ver = m && +m[1] > 10 ? +m[1] : 0;
@@ -61,10 +61,9 @@
   const free = V.nativo.on;
   if (free) N.state = 'ok';
   const gated = () => N.android && !free && (!N.ver || N.ver >= NEED);
-  // Não deu para conferir (sem service worker, por exemplo) num Android que exige: vale pedir uma vez.
-  N.suspect = () => N.state === '' && N.android && N.ver >= NEED && !N.asked;
-  const asks = names.includes('Chromium');
-  N.report = () => (N.state === 'ok' && !asks && !proven ? '' : N.state || (N.suspect() ? 'talvez' : ''));
+  // Nenhuma prova de que a permissão está lá, num Android que exige ou que não diz a versão.
+  N.unsure = () => N.state === '' && gated() && netType() !== 'cellular';
+  N.report = () => N.state || (N.unsure() ? 'talvez' : '');
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const netType = () => (nav.connection && nav.connection.type) || '';
@@ -81,14 +80,49 @@
     if (N.android) set('ok');
   };
 
-  // O começo do endereço deste aparelho no Wi-Fi, quando o navegador mostra (com a câmera permitida):
-  // a conferência fica mais certa. Só serve para isso, e não sai daqui.
-  let near = '';
+  // O endereço deste aparelho no Wi-Fi: a conferência e o pedido precisam dele, porque o Android só segura os endereços da
+  // rede em que o aparelho está. No Android, o navegador o mostra sem permissão nenhuma a uma conexão WebRTC, também sem
+  // conectar com ninguém. Não sai daqui. saw: o que a conexão de verdade já viu (sync.js).
+  const HOME = /^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/;
+  let me = '';
   N.saw = (addr) => {
-    if (/^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(addr)) near = addr.replace(/\.\d+$/, '');
+    if (HOME.test(addr)) me = addr;
   };
+  function locate() {
+    if (me || typeof RTCPeerConnection !== 'function') return me;
+    return new Promise((resolve) => {
+      let pc = null;
+      const end = () => {
+        clearTimeout(t);
+        try {
+          pc.close();
+        } catch {}
+        resolve(me);
+      };
+      const t = setTimeout(end, 1500);
+      try {
+        pc = new RTCPeerConnection({ iceServers: [] });
+        pc.onicecandidate = (e) => {
+          const c = e.candidate;
+          if (!c) return end();
+          const p = String(c.candidate).split(/\s+/);
+          const cost = +p[p.indexOf('network-cost') + 1] || 0; // a operadora usa as mesmas faixas no 4G: custo 250 ou mais
+          if (p.includes('host') && HOME.test(p[4]) && cost < 100) {
+            N.saw(p[4]);
+            end();
+          }
+        };
+        pc.createDataChannel('x');
+        pc.setLocalDescription().catch(end);
+      } catch {
+        end();
+      }
+    });
+  }
+  // Um endereço da rede daqui em que quase nunca há um aparelho. O hotspot de um iPhone só tem 16.
+  const spare = () => (/^172\.20\.10\./.test(me) ? '172.20.10.14' : me.replace(/\.\d+$/, '.250'));
 
-  // Pergunta ao service worker: 'falta', 'ok' ou '' (sem service worker, ou um de antes da 1.6.2).
+  // Pergunta ao service worker: 'falta', 'ok' ou '' (sem service worker, ou um de antes da 2.8.13, que dizia 'ok' a todos).
   // Na primeira abertura depois de uma atualização, quem recebe a pergunta ainda é o service worker
   // antigo, que não conhece a mensagem: quando o novo assume (resend), a pergunta vai de novo, para ele.
   let resend = null;
@@ -100,18 +134,24 @@
       sw = c && (c.controller || ((await c.getRegistration()) || {}).active);
     } catch {}
     if (!sw) return '';
+    await locate();
     return new Promise((resolve) => {
       const end = (r) => {
         clearTimeout(t);
         resend = null;
         N.ms = r && r.ms >= 0 ? r.ms : -1;
-        resolve(r && (r.st === 'falta' || r.st === 'ok') ? r.st : '');
+        // A versão do Android, que a página de um tablet no modo computador não sabe (2.8.13).
+        if (r && r.ver > 0 && N.android && !N.ver) {
+          N.ver = r.ver;
+          N.os = 'Android ' + r.ver;
+        }
+        resolve(r && r.v === 2 && gated() && (r.st === 'falta' || r.st === 'ok') ? r.st : '');
       };
       const t = setTimeout(end, 12000, null);
       const send = (to) => {
         const ch = new MessageChannel();
         ch.port1.onmessage = (e) => (ch.port1.close(), end(e.data));
-        to.postMessage({ t: 'rede-local', near }, [ch.port2]);
+        to.postMessage({ t: 'rede-local', me }, [ch.port2]);
       };
       resend = () => nav.serviceWorker.controller && send(nav.serviceWorker.controller);
       send(sw);
@@ -134,22 +174,24 @@
   };
 
   // Pede a permissão e devolve como ficou. O pedido da página fica parado enquanto a pessoa responde aos
-  // avisos, e termina se ela recusa ou se o navegador não pergunta nada; se ela aceita, fica esperando a
-  // resposta que não vem. Por isso confere de tempos em tempos.
+  // avisos, e termina se ela recusa ou se o navegador não pergunta nada; se ela aceita, ou se já tinha aceitado,
+  // fica esperando a resposta que não vem. Por isso confere de tempos em tempos.
   let waiting = null;
   async function request() {
     await version;
-    if (!gated() || (await N.check()) === 'ok') return N.state;
+    if (!gated() || (await N.check()) === 'ok' || !gated()) return N.state;
     const ac = new AbortController();
     const t0 = Date.now();
     let over = false;
-    fetch(DOOR, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ac.signal })
+    await locate();
+    fetch(`https://${me ? spare() : '192.168.1.250'}/`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ac.signal })
       .catch(() => {})
       .then(() => (over = true));
     while (!over && Date.now() - t0 < 60000) {
       await wait(700);
       const st = await N.check();
-      if (st === 'ok' || (st === '' && Date.now() - t0 > 15000)) break; // sem como conferir: segue e tenta
+      // Sem prova de nada: dá tempo aos avisos (com um deles na tela, a página perde o foco), segue e tenta.
+      if (st === 'ok' || (st === '' && Date.now() - t0 > 15000 && document.hasFocus())) break;
     }
     ac.abort();
     N.asked = true;
@@ -161,15 +203,24 @@
       waiting = request().finally(() => {
         waiting = null;
         N.asking = false;
-        if (N.state === 'falta') follow();
+        if (N.state === 'falta' || N.unsure()) follow();
       });
     return waiting;
+  };
+  // A pessoa acabou de conectar um aparelho aqui: se a permissão falta, o navegador pergunta já, antes de a
+  // primeira tentativa falhar. Se ela está dada, o pedido não mostra nada. Uma vez por abertura da Trilha.
+  let offered = false;
+  N.offer = async () => {
+    if (offered || N.asked || N.asking) return;
+    offered = true;
+    await N.check();
+    if (N.report() === 'falta' || N.report() === 'talvez') return N.ask();
   };
   // Ainda falta: a pessoa pode aceitar um aviso que continuou na tela. Confere por mais 2 minutos.
   async function follow() {
     const until = Date.now() + 120000;
-    while (N.state === 'falta' && !waiting && Date.now() < until) {
-      await wait(3000);
+    while (!proven && N.report() !== 'ok' && gated() && !waiting && Date.now() < until) {
+      await wait(N.state === 'falta' ? 3000 : 8000);
       if (document.visibilityState === 'visible') await N.check();
     }
   }
@@ -188,6 +239,7 @@
       if (netType() === type) return;
       type = netType();
       proven = false;
+      me = '';
       setTimeout(() => wanted && N.check(), 1500);
     });
 

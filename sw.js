@@ -278,53 +278,70 @@ async function answer(req, net, wait) {
 }
 
 /* ---------- a rede local está liberada? (js/rede.js) ---------- */
-// Tenta uns endereços de rede de casa em que quase nunca há um aparelho. Sem a permissão "Dispositivos
-// por perto", o Android 17 recusa a conexão na hora; com ela, o pedido fica esperando uma resposta que
-// não vem. Daqui de dentro o Chrome não tem página onde perguntar nada: só recusa, em silêncio (a
-// pergunta aparece quando quem pede é a página, em V.rede.ask).
-// A resposta, { st, ms }:
-//   'ok'     algum endereço respondeu, ou ainda esperava resposta depois de PATIENCE;
-//   'falta'  todos recusados na hora, duas vezes, com a internet funcionando (em ms milissegundos);
-//   ''       sem internet, não dá para saber.
-// Um roteador que recuse na hora endereços que não conhece poderia parecer a falta da permissão. Por
-// isso a lista passa pelas faixas mais comuns, e a página manda o começo do endereço dela quando sabe
-// (near): num endereço vazio da própria rede, ninguém recusa, e a espera passa de PATIENCE.
-const DOORS = ['192.168.0', '192.168.1', '192.168.3', '192.168.15', '192.168.18', '192.168.68', '192.168.100', '10.0.0', '172.16.255'].map((net) => net + '.250');
+// Sem a permissão "Dispositivos por perto", o Android 17 não deixa o navegador falar com os endereços da rede em que o
+// aparelho está, e só com esses: os de outras faixas saem pelo roteador, como os da internet, e ficam sem resposta com ou
+// sem a permissão (medido num Android 17, docs/ARQUITETURA.md, 16.12). Por isso a página diz qual é o endereço daqui (me),
+// e a conferência bate no roteador (.1) e em alguns vizinhos. Daqui de dentro o Chrome não tem página onde perguntar
+// nada: só recusa, em silêncio (a pergunta aparece quando quem pede é a página, em V.rede.ask).
+// A resposta, { v, st, ms, ver }:
+//   'falta'  todos recusados na hora, duas vezes, com a internet funcionando (em ms milissegundos). Com a permissão, um
+//            endereço sem ninguém deixa o pedido esperando uns 3 segundos;
+//   'ok'     alguém atendeu; ou, duas vezes, um recusou na hora (o roteador, quase sempre) e outro ficou à espera. Sem a
+//            permissão, todos terminam iguais: se um é diferente, foi a rede que respondeu;
+//   ''       não dá para saber: sem internet, sem o endereço daqui, ou ninguém atendeu nem recusou. Esperar não prova
+//            nada: um navegador que não pergunta o motivo ao sistema também fica esperando.
+// ver: a versão do Android, quando o navegador a diz aqui. v: distingue esta conferência da de antes da 2.8.13, que batia
+// em outras redes e dizia 'ok' a todo mundo.
 const PATIENCE = 1500;
 
 self.addEventListener('message', (e) => {
   if (!e.data || e.data.t !== 'rede-local' || !e.ports[0]) return;
-  e.waitUntil(
-    lanState(e.data.near).then(
-      (r) => e.ports[0].postMessage(r),
-      () => e.ports[0].postMessage({ st: '' })
-    )
-  );
+  e.waitUntil(Promise.all([lanState(e.data.me).catch(() => ({ st: '' })), androidVersion()]).then(([r, ver]) => e.ports[0].postMessage({ v: 2, ...r, ver })));
 });
 
-async function lanState(near) {
-  const hosts = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(near || '') ? [near + '.250', near + '.251', ...DOORS] : DOORS;
-  if (navigator.onLine === false) return { st: '' };
-  if (await lets(hosts)) return { st: 'ok' };
+// Num tablet no modo computador, a página não sabe a versão do Android. Esse modo vale para a aba, e não para cá.
+async function androidVersion() {
   try {
-    await fetch('manifest.json', { cache: 'no-store' });
+    const d = await navigator.userAgentData.getHighEntropyValues(['platformVersion']);
+    return d.platform === 'Android' ? parseInt(d.platformVersion, 10) || 0 : 0;
   } catch {
-    return { st: '' };
+    return 0;
   }
-  const t0 = performance.now();
-  return (await lets(hosts)) ? { st: 'ok' } : { st: 'falta', ms: Math.round(performance.now() - t0) };
 }
 
-// Falso só quando todos os pedidos foram recusados antes de PATIENCE.
-function lets(hosts) {
+async function lanState(me) {
+  const m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})\.(\d{1,3})$/.exec(me || '');
+  if (!m || navigator.onLine === false) return { st: '' };
+  // Os vizinhos são do mesmo bloco de 8 endereços: dentro da rede também quando ela é pequena (o hotspot de um iPhone tem 16).
+  const near = [0, 1, 2, 3, 4, 5, 6, 7].map((x) => +m[2] ^ x).filter((n) => n !== +m[2] && n > 1 && n < 255);
+  const hosts = [...(m[2] === '1' ? [] : [1]), ...near].map((n) => `${m[1]}.${n}`);
+  const first = await knock(hosts);
+  if (first === 'ok' || !first.length) return { st: first === 'ok' ? 'ok' : '' };
+  if (first.length === hosts.length)
+    try {
+      await fetch('manifest.json', { cache: 'no-store' });
+    } catch {
+      return { st: '' };
+    }
+  const t0 = performance.now();
+  const again = await knock(hosts);
+  if (again === 'ok') return { st: 'ok' };
+  const both = hosts.filter((h) => first.includes(h) && again.includes(h));
+  if (both.length === hosts.length) return { st: 'falta', ms: Math.round(performance.now() - t0) };
+  return { st: both.length && hosts.some((h) => !first.includes(h) && !again.includes(h)) ? 'ok' : '' };
+}
+
+// Bate em cada endereço: 'ok' se alguém atendeu; senão, os que recusaram antes de PATIENCE.
+function knock(hosts) {
   const ac = new AbortController();
+  const no = [];
   return new Promise((done) => {
-    let left = hosts.length;
-    const timer = setTimeout(done, PATIENCE, true);
+    const timer = setTimeout(() => done([...no]), PATIENCE);
+    const end = (r) => (clearTimeout(timer), done(r));
     for (const h of hosts)
       fetch(`https://${h}/`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ac.signal }).then(
-        () => done(true),
-        () => --left || (clearTimeout(timer), done(false))
+        () => end('ok'),
+        () => no.push(h) === hosts.length && end([...no])
       );
   }).finally(() => ac.abort());
 }

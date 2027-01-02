@@ -1586,8 +1586,7 @@
       (mine ? n.mine : n.peer).add(c.kind);
       if (c.pub) (mine ? n.myPub : n.peerPub).add(c.pub);
       if (mine) {
-        if (c.addr) V.rede.saw(c.addr);
-        if (c.addr && atHome(c.addr, c.cost)) n.home.add(c.addr);
+        if (c.addr && atHome(c.addr, c.cost)) n.home.add(c.addr), V.rede.saw(c.addr);
         if (HOME.test(c.base || '')) n.base = n.base || c.base;
         if (c.kind === 'ip' || c.kind === 'mdns') shows = n.mine.has('ip');
       } else {
