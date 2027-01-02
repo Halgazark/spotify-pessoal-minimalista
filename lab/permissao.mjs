@@ -26,7 +26,7 @@ fs.writeFileSync(site + '/index.html', idx.replace(/<script/, `<script>window.__
 // O service worker também mede cada endereço à parte.
 fs.appendFileSync(site + '/sw.js', `
 self.addEventListener('message', (e) => { if (e.data && e.data.t === 'medir') e.waitUntil(Promise.all(e.data.urls.map(async (u) => { const t = performance.now(); let r; try { const ac = new AbortController(); const x = setTimeout(() => ac.abort(), e.data.ms); const q = await fetch(u, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ac.signal }); clearTimeout(x); r = 'respondeu ' + q.type; } catch (q) { r = q.name + ': ' + q.message; } return [u, Math.round(performance.now() - t), r]; })).then((r) => e.ports[0].postMessage(r))); });`);
-{ const w = fs.readFileSync(site + '/sw.js', 'utf8'); fs.writeFileSync(site + '/sw.js', w.replace("(m[2] === '1' ? [] : [1])", '[2]')); log('sw.js:', w.includes("[] : [1])") ? 'o de agora, com o roteador em .2' : 'o de antes'); }
+{ const w = fs.readFileSync(site + '/sw.js', 'utf8'); const x = w.replace("(m[2] === '1' ? [] : [1])", '[2]').replace("(m[2] === '1' ? [] : [`${m[1]}.1`])", '[`${m[1]}.2`]'); fs.writeFileSync(site + '/sw.js', x); log('sw.js:', x !== w ? 'o de agora, com o roteador em .2' : w.includes('v: 2') ? 'NÃO TROCOU O ROTEADOR' : 'o de antes'); }
 // O que o tablet manda a 10.0.2.2 sai em 127.0.0.1 na máquina de fora: daqui vai para o endereço em que o Chromium do computador ouve.
 const MEU = spawnSync('bash', ['-c', "ip -4 route get 1.1.1.1 | grep -oP 'src \\K\\S+'"], { encoding: 'utf8' }).stdout.trim();
 log('computador em', MEU, spawnSync('sudo', ['iptables', '-t', 'nat', '-I', 'OUTPUT', '-d', '127.0.0.1', '-p', 'udp', '--dport', '1024:65535', '-j', 'DNAT', '--to-destination', MEU], { encoding: 'utf8' }).stderr);
@@ -133,6 +133,12 @@ for (const estado of estados) {
     const s = await alvo('service_worker', 8000).catch((e) => (log(e.message), null));
     if (s) await s.send('Network.enable');
     if (s) log('o service worker se diz:', JSON.stringify(await s.run(async () => ({ ua: navigator.userAgent, plat: navigator.userAgentData?.platform, alta: await navigator.userAgentData?.getHighEntropyValues(['platformVersion']) })).catch((e) => e.message)));
+    // duas batidas seguidas, como na conferência: na segunda, os mesmos vizinhos (A) e outros (B)
+    if (s) for (const nome of ['A', 'B', 'B']) log('batidas', nome, await s.run(async (nome) => {
+      const bate = async (hosts) => { const ac = new AbortController(), r = {}, t = performance.now(); for (const h of hosts) fetch(`https://10.0.2.${h}/`, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ac.signal }).then(() => (r[h] = 'ok'), () => (r[h] = Math.round(performance.now() - t))); await new Promise((f) => setTimeout(f, 1500)); const q = JSON.stringify(r); ac.abort(); return q; };
+      const um = [2, 17, 18, 19, 20, 21, 22, 23];
+      return `${await bate(um)} depois ${await bate(nome === 'A' ? um : [2, 24, 25, 26, 27, 28, 29, 30, 31])}`;
+    }, nome).catch((e) => e.message)), await sleep(4000);
     for (let i = 0; i < (process.env.MEDIR ? 2 : 0); i++) {
       const r = await c.run(async (a) => { const sw = (await navigator.serviceWorker.ready).active; const ch = new MessageChannel(); return new Promise((ok) => { ch.port1.onmessage = (e) => ok(e.data); sw.postMessage({ t: 'medir', ...a }, [ch.port2]); }); }, { urls: URLS, ms: 9000 }, 40000);
       log('service worker:\n' + r.map((x) => '   ' + x.join(' · ')).join('\n'));

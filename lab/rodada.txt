@@ -1,2 +1,6 @@
-# rodada 8: conexao, com o tablet de toque de verdade, também com o js da versão no ar
-teste claude/trilha-2813 JS=main conexao
+# rodada 9: as batidas uma a uma, e a conferência com o roteador do emulador
+android 37 permitida APARELHO=pixel_6 FORCAR=1 REF=claude/trilha-2813
+android 37 permitida APARELHO=pixel_tablet FORCAR=1 MODO=computador REF=claude/trilha-2813
+android 37 negada APARELHO=pixel_6 FORCAR=1 REF=claude/trilha-2813
+teste claude/trilha-2813 rede:android17-recusa
+teste claude/trilha-2813 rede:volta,cabo
