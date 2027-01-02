@@ -35,7 +35,7 @@ export const COMPOSE = 60000;
 // Uma pessoa não toca em dois botões diferentes, no mesmo lugar da tela, com menos de um terço de segundo entre eles: o segundo toque
 // de dois tão juntos é do primeiro botão, e a Trilha o deixa de lado (stray, em ui.js). O robô toca mais depressa do que isso, e aqui
 // ele espera. Toques seguidos no mesmo botão continuam no ritmo do teste.
-function fingers(p) {
+export function fingers(p) {
   const last = { who: '', x: -99, y: -99, at: 0 };
   const pace = async (who, x, y) => {
     const left = 400 - (Date.now() - last.at);
