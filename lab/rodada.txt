@@ -1,4 +1,5 @@
-# rodada 12: o que a página tinha quando não abriu
-teste claude/trilha-2813 rede:cabo,volta rede:cabo,volta
-teste claude/trilha-2813 rede:cabo
-teste claude/trilha-2813 rede:hotspot
+# rodada 13: ao vivo, com limite de 150 s
+teste claude/trilha-2813 rede:cabo,volta
+teste claude/trilha-2813 rede:cabo,volta
+teste claude/trilha-2813 JS=main rede:cabo,volta
+teste claude/trilha-2813 rede:hotspot,android17-recusa
