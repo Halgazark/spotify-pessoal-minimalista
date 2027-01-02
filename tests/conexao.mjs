@@ -228,7 +228,7 @@ const phone = async () => {
 };
 
 // O Chrome de um tablet no modo computador: diz que é um Linux, e a versão do Android não aparece.
-const TABLET = { ...PHONE, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
+const TABLET = { ...t.devices[PHONE], userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
 const tablet = async () => {
   const g = await t.open('tablet no modo computador', TABLET, gear({ camera: 'prompt', microphone: 'prompt' }));
   const net = { mine: ['ip', 'stun'], peer: ['ip', 'stun'], apart: false, lan: 'talvez' };
