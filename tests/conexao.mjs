@@ -9,7 +9,9 @@
 //     valem para ele e, ao ligar um fone com microfone, o botão "Permitir o microfone", mesmo sem o navegador avisar;
 //   - um computador com a câmera bloqueada: o passo diz para liberar;
 //   - a Trilha fora da tela no celular; os dois em roteadores diferentes; o relatório copiado;
-//   - no celular: os passos vistos de lá, e a janela, mais alta que a tela, aberta no começo.
+//   - no celular: os passos vistos de lá, e a janela, mais alta que a tela, aberta no começo;
+//   - a permissão "Dispositivos por perto" que falta ou pode faltar, também num tablet que não diz a versão do Android (o
+//     relato de 2 de janeiro de 2027): o que o computador diz, o que o tablet diz antes e depois de pedir, e os passos.
 
 import { start, ok, PC, PHONE } from './navegador.mjs';
 
@@ -116,6 +118,32 @@ const pc = async () => {
     await fail(g, 'Celular Android', { apart: true }, { front: null });
     ok(/na tela agora: não informado$/m.test(await copied(g)) && /^Mesma rede de casa: não · /m.test(await copied(g)), await copied(g));
   });
+  const TAB = 'Tablet Android';
+  const net = { mine: ['ip', 'stun'], apart: false };
+  await g.step('um tablet de antes da 2.8.13, sem a versão do Android: o “liberada” dele não tem prova, e a tela lembra da permissão', async () => {
+    await fail(g, 'Celular Android', { ...net, peerLan: 'ok', peerVer: '2.8.12' }, { name: TAB, os: 'Android', lan: 'ok' });
+    ok(/não respondeu pelo Wi-Fi.* No Tablet Android, confira também se o navegador tem a permissão “Dispositivos por perto”/.test((await row(g)).warn), (await row(g)).warn);
+    ok(/· Android · rede: wifi · rede local: liberada, sem prova ·/.test(await copied(g)), await copied(g));
+    const h = await help(g);
+    ok(/Nas configurações do Tablet Android, permita “Dispositivos por perto” ao navegador\..*Permissões.*negue e permita de novo.*Android 17/.test(h.steps[1]), 'passo 2: ' + h.steps.join(' | '));
+    await shut(g);
+    await fail(g, 'Celular Android', { ...net, peerLan: 'ok', peerVer: '2.8.13' }, { name: TAB, os: 'Android', lan: 'ok' });
+    ok(!/Dispositivos por perto/.test((await row(g)).warn + (await help(g)).steps.join()) && /rede local: liberada ·/.test(await copied(g)), 'da 2.8.13 em diante, o “liberada” tem prova');
+    await shut(g);
+  });
+  await g.step('pode faltar a permissão no tablet: o computador diz onde tocar; se uma conexão já abriu, o motivo é outro', async () => {
+    await fail(g, 'Celular Android', { ...net, peerLan: 'talvez', peerVer: '2.8.13' }, { name: TAB, os: 'Android 17', lan: 'talvez' });
+    const r = await row(g);
+    ok(/^Pode faltar uma permissão no Tablet Android: .* Nele, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir no Android”\.$/.test(r.warn), r.warn);
+    same(r.buttons, ['O que fazer', 'Copiar detalhes'], 'botões');
+    ok(/motivo provável: android-la/.test(await copied(g)) && /rede local: pode faltar a permissão do Android \(não deu para conferir\)/.test(await copied(g)), await copied(g));
+    await fail(g, 'Celular Android', { ...net, peerLan: 'talvez', peerVer: '2.8.13' }, { name: TAB, os: 'Android 17', lan: 'ok' });
+    ok(/não respondeu pelo Wi-Fi/.test((await row(g)).warn), 'não sabia e agora sabe que está lá: não é a permissão, e ela não “faltava”: ' + (await row(g)).warn);
+    await fail(g, 'Celular Android', { ...net, peerLan: 'falta', peerVer: '2.8.13' }, { name: TAB, os: 'Android 17', lan: 'ok' });
+    ok(/^Faltava uma permissão do Android, que agora está liberada/.test((await row(g)).warn), (await row(g)).warn);
+    await fail(g, 'Celular Android', { ...net, peerLan: 'talvez', peerVer: '2.8.13' }, { name: TAB, os: 'Android 17', lan: 'talvez', via: { at: Date.now(), mine: 'host', peer: 'host', ip: 4, fails: 0, sought: false } });
+    ok(/^O Tablet Android não respondeu pelo Wi-Fi.* confira também/.test((await row(g)).warn), 'já tinha aberto antes: ' + (await row(g)).warn);
+  });
   await g.close();
 };
 
@@ -199,5 +227,37 @@ const phone = async () => {
   await g.close();
 };
 
-await Promise.all([pc(), calado(), blocked(), phone()]);
+// O Chrome de um tablet no modo computador: diz que é um Linux, e a versão do Android não aparece.
+const TABLET = { ...PHONE, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 }, deviceScaleFactor: 1 };
+const tablet = async () => {
+  const g = await t.open('tablet no modo computador', TABLET, gear({ camera: 'prompt', microphone: 'prompt' }));
+  const net = { mine: ['ip', 'stun'], peer: ['ip', 'stun'], apart: false, lan: 'talvez' };
+  await g.step('sem saber a versão nem se a permissão está lá: diz que pode faltar e oferece o botão', async () => {
+    await fail(g, 'Computador Windows', net);
+    same(await g.js(async () => (await V.rede.check(), [V.u.kind(), V.rede.os, V.rede.report()])), ['tablet', 'Android', 'talvez'], 'o que a Trilha sabe');
+    const r = await row(g);
+    ok(/^Pode faltar uma permissão: sem ela, o Android não deixa o \S+ falar com o Computador Windows pelo Wi-Fi\. Toque em “Permitir no Android” e aceite os avisos\./.test(r.warn), r.warn);
+    same(r.buttons, ['Permitir no Android', 'O que fazer', 'Copiar detalhes'], 'botões');
+    await g.shot('conexao tablet');
+  });
+  await g.step('pediu, e não mudou nada: o caminho pelas configurações do tablet, e os passos', async () => {
+    await g.js(() => (V.rede.asked = true));
+    await fail(g, 'Computador Windows', net);
+    const r = await row(g);
+    ok(/^O Computador Windows ainda não respondeu pelo Wi-Fi\. Nas configurações do tablet, abra Apps → .* → Permissões → Dispositivos por perto e escolha Permitir .*toque em “O que fazer”\.$/.test(r.warn), r.warn);
+    same(r.buttons, ['Permitir no Android', 'O que fazer', 'Copiar detalhes'], 'botões');
+    ok(/^Nas configurações deste tablet, permita “Dispositivos por perto” ao navegador\./.test((await help(g)).steps[1]), 'passo 2');
+    await g.shot('conexao tablet passos');
+    await shut(g);
+  });
+  await g.step('uma conexão direta abriu: a permissão está lá, e ninguém fala mais dela', async () => {
+    await g.js(() => V.rede.works());
+    await fail(g, 'Computador Windows', { ...net, lan: 'ok' });
+    ok(/não respondeu pelo Wi-Fi\. Deixe a Trilha aberta/.test((await row(g)).warn) && !/Dispositivos por perto/.test((await row(g)).warn + (await help(g)).steps.join()), (await row(g)).warn);
+    await shut(g);
+  });
+  await g.close();
+};
+
+await Promise.all([pc(), calado(), blocked(), phone(), tablet()]);
 await t.done();

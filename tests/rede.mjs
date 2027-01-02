@@ -45,16 +45,21 @@
 //                     pessoa permite também no computador, não adianta, e os dois dizem por quê;
 //   android17         celular com Android 17 sem a permissão, na tela Início: um aviso oferece
 //                     "Permitir", o computador aponta para o celular, e as músicas chegam em seguida;
+//   android17-conecta um tablet no modo computador, que não diz a versão do Android, lê o código do computador: os
+//                     avisos do Android vêm sozinhos, e as músicas chegam sem ninguém procurar o motivo;
+//   android17-mudo    um navegador que não pergunta o motivo ao sistema: tudo fica à espera, e a Trilha diz nos dois
+//                     que pode faltar a permissão (até a 2.8.12, dizia "liberada" e culpava o Wi-Fi);
 //   android17-recusa  o mesmo em Ajustes, com o botão "Permitir no Android"; a pessoa recusa, lê o
 //                     caminho pelas configurações do celular e permite por lá: a Trilha percebe sozinha.
 //
 // Por dentro: este arquivo é o maestro e também cada aparelho (--aparelho pc|cel, rodando dentro da
 // rede dele com `ip netns exec`). O site e o relay (tests/servidor.mjs) ficam na rede principal, e
 // cada aparelho os vê em 127.0.0.1 (contexto seguro) por um encaminhamento local.
-// O Android 17 é imitado com iptables na rede do celular: conexões para endereços de rede local são
-// recusadas na hora e pacotes UDP são barrados (o envio dá erro, como lá); o site e o relay fazem as
-// vezes da internet e continuam passando. O pedido que faria o Chrome perguntar é visto pelo teste, que
-// responde como a pessoa e tira o bloqueio.
+// O Android 17 é imitado com iptables na rede do celular: conexões para os endereços da rede em que ele está são
+// recusadas na hora e pacotes UDP são barrados (o envio dá erro, como lá). Os das outras faixas ficam sem resposta, como
+// num Android 17 de verdade (docs/ARQUITETURA.md, 16.12): até a 2.8.12, este teste recusava todos, e por isso não pegou o
+// defeito do relato de 2 de janeiro de 2027. O site e o relay fazem as vezes da internet e continuam passando. O pedido que
+// faria o Chrome perguntar é visto pelo teste, que responde como a pessoa e tira o bloqueio.
 
 import fs from 'node:fs';
 import net from 'node:net';
@@ -191,11 +196,13 @@ async function conductor(fixArg, shotsArg, only) {
         if (/^android17/.test(kind)) {
           inside('cel', 'iptables', '-F');
           for (const [chain, side] of [['OUTPUT', '-d'], ['INPUT', '-s']]) {
-            inside('cel', 'iptables', '-A', chain, side, site, '-j', 'ACCEPT');
-            for (const range of [...LOCAL, '224.0.0.0/4']) {
+            // Só o site e o relay: a porta 443 do roteador, que a conferência tenta, é da rede de casa.
+            inside('cel', 'iptables', '-A', chain, side, site, '-p', 'tcp', '-m', 'tcp', chain === 'OUTPUT' ? '--dport' : '--sport', '1024:65535', '-j', 'ACCEPT');
+            for (const range of [`10.78.${n}.0/24`, '224.0.0.0/4']) {
               inside('cel', 'iptables', '-A', chain, '-p', 'udp', side, range, '-j', 'DROP');
-              if (chain === 'OUTPUT') inside('cel', 'iptables', '-A', chain, '-p', 'tcp', side, range, '-j', 'REJECT');
+              if (chain === 'OUTPUT') inside('cel', 'iptables', '-A', chain, '-p', 'tcp', side, range, '-j', kind === 'android17-mudo' ? 'DROP' : 'REJECT');
             }
+            if (chain === 'OUTPUT') for (const range of LOCAL) inside('cel', 'iptables', '-A', chain, '-p', 'tcp', side, range, '-j', 'DROP');
           }
         }
       },
@@ -398,6 +405,29 @@ async function conductor(fixArg, shotsArg, only) {
       },
       120
     ),
+    scenario(
+      'um tablet que não diz a versão do Android lê o código, sem a permissão: os avisos do Android vêm sozinhos, e as músicas chegam',
+      'android17-conecta',
+      { cel: ['camera', 'android17', 'tablet', 'codigo'] },
+      (r) => {
+        ok(r.recebidas === 21, `recebidas: ${r.recebidas} · tablet: ${r.telas.cel.slice(-600)}`);
+        ok(r.tempo < 30000, `demorou ${r.tempo} ms`);
+        ok(!/não respondeu pelo Wi-Fi/.test(r.telas.cel + r.telas.pc), 'culpou o Wi-Fi: ' + (r.telas.cel + r.telas.pc).slice(-600));
+      },
+      60
+    ),
+    scenario(
+      'um navegador que não diz o motivo: os dois dizem que pode faltar a permissão, o botão pede, e as músicas chegam',
+      'android17-mudo',
+      { cel: ['camera', 'android17', 'tablet', 'mudo'] },
+      (r) => {
+        ok(/aviso: Pode faltar uma permissão: sem ela, o Android não deixa o \S+ falar com o Computador .* · botões: Permitir no Android, O que fazer, Copiar detalhes/.test(r.telas.cel), 'tablet: ' + r.telas.cel.slice(-900));
+        ok(/Pode faltar uma permissão no Tablet Android: .* Nele, abra a Trilha em Ajustes → Seus aparelhos e toque em “Permitir no Android”/.test(r.telas.pc), 'computador: ' + r.telas.pc.slice(-900));
+        ok(/motivo provável: android-la/.test(r.detalhes.pc) && /rede local: pode faltar a permissão do Android/.test(r.detalhes.pc) && !/rede local: liberada/.test(r.detalhes.pc), 'detalhes: ' + r.detalhes.pc);
+        ok(r.recebidas === 21, `recebidas depois da permissão: ${r.recebidas}`);
+      },
+      110
+    ),
   ]);
   if (only && !passed && !failed.length) (console.log(`Não há o cenário "${only}".`), failed.push(only));
   console.log(`\n${failed.length ? '✗' : '✓'} ${passed}/${passed + failed.length} cenários de rede`);
@@ -445,6 +475,8 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
   });
   const phone = pw.devices['Galaxy S24'];
   if (opts.includes('android17')) phone.userAgent = phone.userAgent.replace(/Android \d+/, 'Android 17');
+  // Um tablet no modo computador do Chrome: diz que é um Linux, sem a versão do Android. O toque o entrega.
+  if (opts.includes('tablet')) Object.assign(phone, { userAgent: phone.userAgent.replace(/\(Linux; Android[^)]*\)/, '(X11; Linux x86_64)').replace(' Mobile', ''), viewport: { width: 1280, height: 800 }, screen: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const ctx = await browser.newContext({ ...(role === 'cel' ? phone : { viewport: { width: 1280, height: 860 } }), permissions: opts.includes('camera') ? ['camera'] : [] });
   await ctx.addInitScript((cfg) => (window.__trilhaSync = cfg), { relays: [LOCAL.replace(/^http/, 'ws') + '/relay'], ice: [] });
   // Sem tela, o Chromium diz "denied" para uma permissão em que ninguém mexeu. Para uma pessoa, seria "prompt".
@@ -460,9 +492,9 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
   if (opts.includes('4g')) await ctx.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: Object.assign(new EventTarget(), { type: 'cellular' }) }));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => say('erro na página:', e.message));
-  // Os avisos do Chrome e do Android: aparecem quando a página pede algo a um endereço da rede local.
+  // Os avisos do Chrome e do Android: aparecem quando a página pede algo a um endereço da rede em que o aparelho está.
   // Quem aceita não recebe resposta nenhuma (não há ninguém ali); quem recusa recebe um erro.
-  await page.route(/^https:\/\/192\.168\./, async (route) => {
+  await page.route(/^https:\/\/10\.78\./, async (route) => {
     say('aviso do Android na tela');
     await sleep(1500);
     if (opts.includes('recusar')) return route.abort('accessdenied');
@@ -485,7 +517,8 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
     await page.evaluate(() => (V.sync.ui.ask = async () => 'tudo'));
     let url = '';
     while (!url) (url = await ctl('url')) || (await sleep(300));
-    await page.evaluate((c) => V.sync.join(c), url.split('#parear=')[1]);
+    // codigo: como quem lê o código pela Trilha (aparelhos.js); os outros cenários vão direto ao motor.
+    await page.evaluate(([c, asPerson]) => (asPerson ? V.devices.join(c, true) : V.sync.join(c)), [url.split('#parear=')[1], opts.includes('codigo')]);
   }
   await page.evaluate((v) => V.ui.go(v), opts.includes('inicio') ? 'inicio' : 'ajustes');
   if (!opts.includes('inicio')) await page.click('.set-list [data-id=sync]');
@@ -552,9 +585,9 @@ async function device([role, BASE, FIX, limitS, ...opts]) {
       }
       // A permissão do Android: a pessoa vê o que o computador diz e toca no botão (do aviso ou de
       // Ajustes). Se recusar, lê o que aparece e permite pelas configurações do celular.
-      if (opts.includes('android17') && !fixed && /botões: Permitir/.test(sc)) {
+      if (opts.includes('android17') && !opts.includes('codigo') && !fixed && /botões: Permitir/.test(sc)) {
         const t1 = Date.now();
-        while (!/Permitir no Android/.test(await ctl('telas-pc')) && Date.now() - t1 < 15000) await sleep(400);
+        while (!(/Permitir no Android/.test(await ctl('telas-pc')) && (!opts.includes('mudo') || (await ctl('detalhes-pc')))) && Date.now() - t1 < 15000) await sleep(400);
         fixed = true;
         await page.click(opts.includes('inicio') ? '#toasts .toast button' : '[data-act="sync-lan"]');
         continue;
