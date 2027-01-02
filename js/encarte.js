@@ -220,7 +220,8 @@
     const { name } = L.artists.get(id);
     UI.closeDialogs();
     clearReturn();
-    if (!byArtist(name, L.albumOf.get(P.current))) find(name); // não tem CD em nome dele: as músicas aparecem na janela
+    if (byArtist(name, L.albumOf.get(P.current))) focus('box'); // o link que tinha o foco ficou em Tocando
+    else find(name); // não tem CD em nome dele: as músicas aparecem na janela
     return true;
   };
 

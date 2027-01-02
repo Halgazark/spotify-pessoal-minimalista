@@ -153,6 +153,28 @@ async function group(label, opts) {
       ok(text === 'Nada para tocar aqui.', `${item}: “${text}”`);
     }
   });
+  await step('pelo teclado, o foco não se perde: “Mostrar outras” e o + das sugestões, e o artista em Tocando', async () => {
+    const where = () => js(() => { const a = document.activeElement; return a === document.body ? '' : a.dataset.mt || a.dataset.book || a.id || a.tagName; });
+    await js(() => V.ui.go({ v: 'playlist', id: V.lib.createPlaylist('Com sugestões', [...V.lib.tracks.keys()].slice(0, 2)).id }));
+    await until(() => document.querySelector('.mt-sug [data-mt="page-others"]'), null, 'as sugestões');
+    await p.locator('.mt-sug [data-mt="page-others"]').focus();
+    await p.keyboard.press('Enter');
+    await wait(500);
+    ok((await where()) === 'page-others', 'depois de “Mostrar outras”: ' + (await where()));
+    await p.locator('.mt-sug [data-mt="add"]').first().focus();
+    await p.keyboard.press('Enter');
+    await until(() => [...V.lib.playlists.values()].find((x) => x.name === 'Com sugestões').ids.length === 3, null, 'a sugestão entrar');
+    await wait(700);
+    ok((await where()) === 'add', 'depois de pôr uma sugestão: ' + (await where()));
+    await js(() => (V.fluxo.show(true, { instant: true }), V.fluxo.visual('tocando')));
+    await quiet();
+    if (!(await p.locator('#fx-sub [data-go="artista"]').first().isVisible())) return;
+    await p.locator('#fx-sub [data-go="artista"]').first().focus();
+    await p.keyboard.press('Enter');
+    await until(() => V.fluxo.state().visual === 'encarte', null, 'os CDs do artista');
+    await wait(300);
+    ok((await where()) === 'box', 'depois do artista: ' + (await where()));
+  });
   await g.close();
 }
 

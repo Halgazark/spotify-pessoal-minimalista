@@ -126,6 +126,27 @@ async function group(label, opts, sizes) {
     const now = await see();
     ok(r.seen === r.at + 1 && r.end === r.seen && now.visual === 'encarte' && now.toca === was, say({ ...r, ...now, was }));
   });
+  await step('arrastar a caixa passa os CDs, sem tocar nenhum, mesmo se ela volta para o lugar', async () => {
+    const was = (await see()).toca;
+    for (const far of [28, 180]) {
+      const [x, y] = await box();
+      const at = await js(() => +caixa().dataset.at);
+      const way = at ? 1 : -1;
+      if (g.touches) await g.swipe(x, y, x + way * far, y, { hold: 120 });
+      else {
+        await p.mouse.move(x, y);
+        await p.mouse.down();
+        await p.mouse.move(x + way * far, y, { steps: 8 });
+        await wait(120);
+        await p.mouse.up();
+      }
+      await wait(400);
+      await box();
+      const now = await see();
+      const to = await js(() => +caixa().dataset.at);
+      ok(now.toca === was && now.visual === 'encarte' && !now.encarte && (far < 60 ? to === at : to !== at), `${far} px: ` + say({ ...now, was, at, to }));
+    }
+  });
   await step('a caixa vizinha só vem para o meio, e quem chegou ao meio já pode tocar', async () => {
     const was = (await see()).toca;
     const next = await js(() => {

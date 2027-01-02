@@ -954,7 +954,7 @@ ${this.o.album ? `<div class="al">${t.album ? `<a data-go="album" data-id="${L.a
   }
   // Redesenha a tela atual mantendo a rolagem e o foco (depois de importar, curtir, etc.).
   // O foco volta para o controle equivalente na tela nova: mesmo id, ou mesma ação e mesmo item.
-  const FOCUS_ATTRS = ['data-act', 'data-go', 'data-id', 'data-ctx', 'data-i', 'data-k', 'data-key', 'data-val', 'data-tab', 'data-dir'];
+  const FOCUS_ATTRS = ['data-act', 'data-go', 'data-id', 'data-ctx', 'data-i', 'data-k', 'data-key', 'data-val', 'data-tab', 'data-dir', 'data-mt'];
   // As partes da página que são refeitas com o foco dentro.
   const zoneOf = (el) => (!el ? '' : view.contains(el) ? '#view' : el.closest('#side-pls') ? '#side-pls' : '');
   function focusKey(el) {
